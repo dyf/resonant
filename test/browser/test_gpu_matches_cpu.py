@@ -1,0 +1,44 @@
+"""The WebGPU and WebAssembly backends, generated from the same instrument definitions, must produce the same sound."""
+import pytest
+
+UI = {'tension': 0.6, 'damp': 0.3, 'wash': 0.0, 'shape': 'round'}
+HIT = dict(w=1.2, amp=0.8, durS=6, startS=0)
+FINGER = [{'k': 40}, {'k': 40, 'finger': None, 'rub': 0.7}, {'k': 40}]   # finger position filled in per grid
+
+
+def scenario(instrument, G, R, ui, tol, early=None):
+    c = G / 2
+    batches = [dict(b) for b in FINGER]
+    batches[1]['finger'] = [c - 4, c + 2]
+    return dict(instrument=instrument, G=G, R=R, ui=ui, mic=0.3, batches=batches,
+                hits=[dict(x=c + 5.3, y=c - 3.1, **HIT)], tol=tol, early=early)
+
+
+CASES = {
+    'drum-round': scenario('drum', 64, 28, UI, 1e-4),
+    'drum-heart': scenario('drum', 64, 28, {**UI, 'shape': 'heart'}, 1e-4),
+    'drum-star-small': scenario('drum', 32, 14, {**UI, 'shape': 'star'}, 1e-4),
+    'cymbal-clean': scenario('cymbal', 64, 25.6, UI, 1e-3),
+    # The crash is chaotic: rounding differences between GPU and CPU grow exponentially. These cases must
+    # match tightly over the first 40 samples (catches real bugs) and loosely over the whole run.
+    'cymbal-crash': scenario('cymbal', 64, 25.6, {**UI, 'wash': 1.0}, 1e-2, early=1e-3),
+    'cymbal-crash-small': scenario('cymbal', 28, 12, {**UI, 'wash': 1.0}, 1e-2, early=1e-3),
+}
+
+
+@pytest.mark.parametrize('name', CASES)
+def test_gpu_matches_cpu(page, server, name):
+    sc = CASES[name]
+    page.goto(f'{server}/dist/test/harness.html')
+    page.wait_for_function('window.harnessReady === true')
+    r = page.evaluate('sc => runBoth(sc)', sc)
+    assert not page.errors, page.errors
+    g, c = r['gpu'], r['cpu']
+    assert len(g) == len(c) == sum(b['k'] for b in sc['batches'])
+    peak = max(abs(v) for v in c)
+    assert peak > 0, 'the scenario should make sound'
+    err = max(abs(a - b) for a, b in zip(g, c))
+    if sc['early']:
+        early = max(abs(a - b) for a, b in zip(g[:40], c[:40]))
+        assert early <= sc['early'] * peak, f'{name}: first 40 samples differ by {early:.3g} vs peak {peak:.3g}'
+    assert err <= sc['tol'] * peak, f'{name}: max difference {err:.3g} vs peak {peak:.3g} on {r["gpuName"]}'

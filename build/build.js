@@ -1,0 +1,61 @@
+/**
+ * Build: generate C for every instrument, compile it to WebAssembly with clang,
+ * bundle the app and the audio worklet with esbuild, and inline everything
+ * into single-file pages:
+ *   dist/drumkit.html      production
+ *   dist/drumkit-dev.html  with the benchmark (open with #bench)
+ * Also writes dist/kit.wasm, dist/kit.c and dist/wasm-meta.json for tests.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as esbuild from 'esbuild';
+import { INSTRUMENTS } from '../src/instruments/index.js';
+import { genCProgram } from '../src/engine/c.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dist = join(root, 'dist');
+export const CPU_GRID_MAX = 96;
+
+export function buildWasm(outDir = dist) {
+  mkdirSync(outDir, { recursive: true });
+  const cfgs = {}, meta = {};
+  for (const s of Object.values(INSTRUMENTS)) {
+    cfgs[s.id] = { G: s.grid.cpu.G, GMAX: CPU_GRID_MAX };
+    meta[s.id] = { ...s.grid.cpu, GMAX: CPU_GRID_MAX };
+  }
+  const c = join(outDir, 'kit.c'), wasm = join(outDir, 'kit.wasm');
+  writeFileSync(c, genCProgram(INSTRUMENTS, cfgs));
+  execFileSync('clang', ['--target=wasm32', '-O3', '-msimd128', '-mbulk-memory', '-ffast-math', '-nostdlib',
+    '-Wall', '-Werror', '-Wl,--no-entry', '-Wl,--export-dynamic', '-o', wasm, c], { stdio: 'inherit' });
+  writeFileSync(join(outDir, 'wasm-meta.json'), JSON.stringify(meta));
+  return { wasm: readFileSync(wasm), meta };
+}
+
+async function bundle(entry, dev) {
+  const r = await esbuild.build({
+    entryPoints: [join(root, entry)], bundle: true, format: 'iife', write: false, target: 'es2022',
+    define: { __DEV__: String(dev) }, minifySyntax: !dev, legalComments: 'none',
+  });
+  return r.outputFiles[0].text.replaceAll('</script', '<\\/script');
+}
+
+export async function build() {
+  const { wasm, meta } = buildWasm();
+  const template = readFileSync(join(root, 'src/app/ui.html'), 'utf8');
+  const worklet = await bundle('src/cpu/worklet.js', false);
+  for (const dev of [false, true]) {
+    const app = await bundle('src/app/main.js', dev);
+    const page = template
+      .replace('{{WORKLET}}', () => worklet)
+      .replace('{{WASM}}', () => wasm.toString('base64'))
+      .replace('{{WASM_META}}', () => JSON.stringify(meta))
+      .replace('{{APP}}', () => app);
+    const out = join(dist, dev ? 'drumkit-dev.html' : 'drumkit.html');
+    writeFileSync(out, page);
+    console.log(`built ${out} (${(page.length / 1024).toFixed(0)} KB)`);
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await build();

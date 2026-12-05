@@ -1,0 +1,48 @@
+import { ADDR } from '../engine/c.js';
+import { layout, packParams } from '../engine/params.js';
+
+/**
+ * Drives one instrument's generated WebAssembly functions.
+ * Used in the AudioWorklet, in the benchmark, and in tests (node).
+ */
+export class CpuCore {
+  constructor(instance, spec) {
+    this.spec = spec; this.p = spec.id + '_'; this.x = instance.exports; this.mem = this.x.memory;
+    this.lay = layout(spec);
+    const a = (slot) => this.x[this.p + 'addr'](slot);
+    this.at = {
+      params: a(ADDR.params), state: a(ADDR.state), energy: a(ADDR.energy), tape: a(ADDR.tape),
+      mask: a(ADDR.mask), rowLo: a(ADDR.rowLo), rowHi: a(ADDR.rowHi),
+      fields: spec.fields.map((f, i) => a(ADDR.field + i)),
+    };
+  }
+  /** Load a grid from buildGrid(): mask, row spans, fields; then zero the state. */
+  setup(grid) {
+    if (grid.G > this.x[this.p + 'gmax']()) throw new Error(`${this.spec.name}: grid ${grid.G} exceeds the CPU maximum`);
+    this.grid = grid;
+    this.x[this.p + 'setG'](grid.G);
+    const b = this.mem.buffer, G = grid.G;
+    const M = new Float32Array(b, this.at.mask, grid.NN), LO = new Uint32Array(b, this.at.rowLo, G), HI = new Uint32Array(b, this.at.rowHi, G);
+    M.fill(0); LO.fill(0); HI.fill(0);
+    for (let j = 0; j < G; j++) {
+      let lo = G, hi = 0;
+      for (let i = 0; i < G; i++) if (grid.inside[j * G + i]) { M[j * G + i] = 1; lo = Math.min(lo, i); hi = i + 1; }
+      if (hi > lo) { LO[j] = lo; HI[j] = hi; }
+    }
+    this.spec.fields.forEach((f, i) => new Float32Array(b, this.at.fields[i], grid.NN).set(grid.fields[f]));
+    this.reset();
+  }
+  reset() { this.x[this.p + 'reset'](); }
+  /** Simulate k audio samples. Returns a view of the k mic samples (valid until the next call). */
+  run(k, P, ex, K, fs) {
+    const b = this.mem.buffer, n = this.lay.size / 4;
+    packParams(this.spec, this.lay, ex, P, K, k, fs, new Float32Array(b, this.at.params, n), new Uint32Array(b, this.at.params, n));
+    const got = this.x[this.p + 'run']();
+    return new Float32Array(this.mem.buffer, this.at.tape, got);
+  }
+  /** Views of the current displacement and energy (valid until the next call). */
+  state() {
+    const b = this.mem.buffer, NN = this.grid.NN, cu = this.x[this.p + 'cur']();
+    return { u: new Float32Array(b, this.at.state + cu * NN * 4, NN), e: new Float32Array(b, this.at.energy, NN) };
+  }
+}

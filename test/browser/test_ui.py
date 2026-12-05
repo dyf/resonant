@@ -1,0 +1,61 @@
+"""Smoke test of the built page: engines, instruments, shapes, grid size, and the dev benchmark."""
+
+
+def set_grid(page, G):
+    page.evaluate('G => { const s = document.getElementById("gridsz"); s.value = G; s.dispatchEvent(new Event("change")); }', G)
+
+
+def wait_status(page, text, timeout=60000):
+    page.wait_for_function('t => document.getElementById("stat").textContent.includes(t)', arg=text, timeout=timeout)
+
+
+def centre(page):
+    b = page.locator('#fig').bounding_box()
+    return b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
+
+
+def test_page_plays_on_both_engines(page, server):
+    page.goto(f'{server}/dist/drumkit.html')
+    wait_status(page, 'Drum on the GPU')
+    cx, cy = centre(page)
+    page.mouse.click(cx + 60, cy - 30)                     # first hit starts audio
+    page.click('#engine button[data-v=cpu]')
+    wait_status(page, 'Drum on the CPU')
+    page.mouse.click(cx - 40, cy + 20)
+    page.wait_for_function('document.getElementById("gpuPct").textContent.includes("%")', timeout=20000)
+    assert page.inner_text('#mTitle').startswith('CPU load')
+
+    page.click('#shape button[data-v=heart]')
+    wait_status(page, '1,8')                                # heart has fewer cells than the round drum
+    set_grid(page, 96)
+    wait_status(page, '96×96')
+    page.click('#inst button[data-v=cymbal]')
+    wait_status(page, 'Cymbal on the CPU')
+    assert page.inner_text('#hz') == 'No pitch'
+    assert page.is_hidden('#shapeGrp') and page.is_visible('#washGrp')
+    set_grid(page, 32)
+    wait_status(page, '32×32')
+    page.mouse.click(cx + 40, cy - 40)
+    page.click('#engine button[data-v=gpu]')
+    wait_status(page, 'Cymbal on the GPU', timeout=120000)  # software WebGPU compiles slowly
+    page.click('#inst button[data-v=drum]')
+    wait_status(page, 'Drum on the GPU', timeout=120000)
+    assert '96×96' not in page.inner_text('#stat'), 'each engine remembers its own grid size'
+    assert not page.errors, page.errors
+
+
+def test_production_page_has_no_benchmark(page, server):
+    page.goto(f'{server}/dist/drumkit.html#bench')
+    wait_status(page, 'Drum on the GPU')
+    page.wait_for_timeout(1500)
+    assert page.locator('pre').count() == 0
+    assert not page.errors, page.errors
+
+
+def test_dev_benchmark_runs(page, server):
+    page.goto(f'{server}/dist/drumkit-dev.html#bench')
+    page.wait_for_function('() => { const p = document.querySelector("pre"); return p && p.textContent.includes("Cymbal CPU"); }', timeout=300000)
+    text = page.inner_text('pre')
+    for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU full', 'Cymbal CPU']:
+        assert line in text, text
+    assert not page.errors, page.errors

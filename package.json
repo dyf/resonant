@@ -1,0 +1,17 @@
+{
+  "name": "drumkit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time physical drum and cymbal simulator: instrument physics written once, run on WebGPU or WebAssembly",
+  "scripts": {
+    "build": "node build/build.js",
+    "test": "npm run build && npm run test:unit && npm run test:browser",
+    "test:unit": "node --test \"test/unit/*.test.js\"",
+    "test:browser": "python3 -m pytest -q test/browser",
+    "golden": "python3 test/reference/make_golden.py"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0"
+  }
+}

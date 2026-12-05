@@ -1,0 +1,146 @@
+import { compileInstrument, emit } from '../lang/lang.js';
+import { layout } from './params.js';
+
+/**
+ * CPU backend: C compiled to WebAssembly at build time. The grid size is a
+ * runtime value (up to GMAX). Rows are swept over each row's inside span with
+ * a 0/1 mask so the compiler can vectorise; a separate loop runs while a hit
+ * or the finger is active. Semantics match the WGSL backend exactly.
+ *
+ * Exports per instrument (prefix p = "<id>_"): p_setG, p_addr(slot), p_cur,
+ * p_reset, p_run. addr slots: 0 params, 1 state, 2 energy, 4 tape, 5 mask,
+ * 6 row starts, 7 row ends, 10+ fields, 20+ carries.
+ */
+export const ADDR = { params: 0, state: 1, energy: 2, tape: 4, mask: 5, rowLo: 6, rowHi: 7, field: 10, carry: 20 };
+
+export const C_PRELUDE = `
+#define EXPORT __attribute__((visibility("default")))
+#define UNUSED __attribute__((unused))
+static inline UNUSED float fabsf(float x) { return __builtin_fabsf(x); }
+static inline UNUSED float fmaxf(float a, float b) { return a > b ? a : b; }
+static inline UNUSED float fminf(float a, float b) { return a < b ? a : b; }
+static inline UNUSED float sqrtf(float x) { return __builtin_sqrtf(x); }
+/* exp(x) = 2^(x log2 e): integer part via the exponent bits, polynomial for the fraction (rel. error < 2e-7) */
+static inline UNUSED float expf(float x) {
+  if (x < -80.f) return 0.f; if (x > 80.f) x = 80.f;
+  float t = x * 1.44269504f, fi = __builtin_floorf(t), f = t - fi;
+  float p = 1.f + f*(0.6931472f + f*(0.2402265f + f*(0.0555041f + f*(0.0096181f + f*0.0013334f))));
+  union { float f; int i; } u; u.i = ((int)fi + 127) << 23; return p * u.f;
+}
+/* sin: reduce to [-pi/2, pi/2], odd polynomial (abs. error < 1e-6) */
+static inline UNUSED float sinf(float x) {
+  x -= __builtin_rintf(x * 0.159154943f) * 6.28318531f;
+  if (x > 1.57079633f) x = 3.14159265f - x; else if (x < -1.57079633f) x = -3.14159265f - x;
+  float x2 = x*x;
+  return x*(1.f - x2*(0.16666667f - x2*(0.0083333310f - x2*(0.00019840874f - x2*2.7525562e-6f))));
+}
+static inline UNUSED float cosf(float x) { return sinf(x + 1.57079633f); }
+static inline UNUSED float hsh(unsigned x) {
+  unsigned h = x*747796405u + 2891336453u; h = ((h >> ((h >> 28u) + 4u)) ^ h)*277803737u; h = (h >> 22u) ^ h;
+  return (float)h/4294967295.0f*2.0f - 1.0f;
+}
+`;
+
+export function genC(spec, cfg) {
+  const prog = compileInstrument(spec), p = `${spec.id}_`, lay = layout(spec);
+  const qFields = lay.names.map((n, i) => `${i < 4 ? 'unsigned' : 'float'} ${n};`).join(' ');
+  const helpers = prog.helpers.map((h) =>
+    `static inline float ${p}${h.name}(${h.args.map((a) => `float ${a}`).join(', ')}) {\n${emit(h.ast, 'c', { indent: '  ' })}\n}`).join('\n');
+  const update = emit(prog.update, 'c', { helperPrefix: p, indent: '          ' });
+
+  const sweep = (touched) => `
+      for (unsigned j = 2; j < G - 2; j++) {
+        const unsigned lo = ${p}LO[j], hi = ${p}HI[j];
+        for (unsigned i = lo; i < hi; i++) {
+          const unsigned k = j*G + i;
+          float hitF = 0, fingerDamp = 0, fingerForce = 0;
+          ${touched ? `{
+            const float qx = (float)i + .5f, qy = (float)j + .5f;
+            if (fingerOn) { float dx = qx - Q.fx, dy = qy - Q.fy; float fg = expf(-(dx*dx + dy*dy)/(2*Q.frad*Q.frad)); fingerDamp = Q.fdamp*fg; fingerForce = fF*fg; }
+            if (hitOn) for (int h = 0; h < 4; h++) if (hf[h] != 0) { float dx = qx - Q.hit[h*4], dy = qy - Q.hit[h*4 + 1], w = Q.hit[h*4 + 2]; hitF += hf[h]*expf(-(dx*dx + dy*dy)/(2*w*w)); }
+          }` : ''}
+          float un = 0;
+${update}
+          un *= ${p}M[k];
+          A[V + k] = un;
+          ${p}E[k] = fmaxf(fabsf(un), ${p}E[k]*Q.edec);
+        }
+      }`;
+
+  return `
+/* ===== ${spec.name} ===== */
+#define GM ${cfg.GMAX}u
+static unsigned ${p}G = ${cfg.G}u;
+#define G ${p}G
+#define NN (${p}G*${p}G)
+#define Q ${p}Q
+#define A ${p}A
+${spec.fields.map((f) => `#define F_${f} ${p}F_${f}`).join('\n')}
+${spec.carries.map((c) => `#define C_${c} ${p}C_${c}`).join('\n')}
+typedef struct { float hit[16]; float ht[16]; ${qFields} } ${p}Params;
+static ${p}Params Q;
+static float A[2*GM*GM], ${p}E[GM*GM], ${p}M[GM*GM], ${p}TAPE[8192];
+static unsigned ${p}LO[GM], ${p}HI[GM], ${p}cu = 0;
+${spec.fields.map((f) => `static float F_${f}[GM*GM];`).join('\n')}
+${spec.carries.map((c) => `static float C_${c}[GM*GM];`).join('\n')}
+${helpers}
+
+EXPORT void ${p}setG(unsigned g) { ${p}G = g; }
+EXPORT unsigned ${p}gmax(void) { return GM; }
+EXPORT void *${p}addr(int w) {
+  switch (w) {
+    case 0: return &Q; case 1: return A; case 2: return ${p}E; case 4: return ${p}TAPE;
+    case 5: return ${p}M; case 6: return ${p}LO; case 7: return ${p}HI;
+    ${spec.fields.map((f, i) => `case ${10 + i}: return F_${f};`).join(' ')}
+    ${spec.carries.map((c, i) => `case ${20 + i}: return C_${c};`).join(' ')}
+  }
+  return 0;
+}
+EXPORT unsigned ${p}cur(void) { return ${p}cu; }
+EXPORT void ${p}reset(void) {
+  for (unsigned i = 0; i < 2*NN; i++) A[i] = 0;
+  for (unsigned i = 0; i < NN; i++) ${p}E[i] = 0;
+  ${spec.carries.map((c) => `for (unsigned i = 0; i < NN; i++) C_${c}[i] = 0;`).join('\n  ')}
+  ${p}cu = 0;
+}
+EXPORT unsigned ${p}run(void) {
+  unsigned oi = 0; float acc = 0;
+  const int fingerOn = Q.fdamp > 0 || Q.pl0 != 0 || Q.pl1 != 0 || Q.rb0 != 0 || Q.rb1 != 0;
+  for (unsigned s = 0; s < Q.steps; s++) {
+    const float fs = (float)s; int hitOn = 0; float hf[4];
+    for (int h = 0; h < 4; h++) {
+      float ph = (fs - Q.ht[h*4]) / fmaxf(Q.ht[h*4 + 1], 1.0f); hf[h] = 0;
+      if (ph >= 0 && ph < 1) { float q = sinf(3.14159265f*ph); hf[h] = Q.hit[h*4 + 3]*q*q; hitOn = 1; }
+    }
+    const float fr = fs / (float)Q.steps;
+    float fF = 0;
+    if (fingerOn) fF = Q.pl0 + (Q.pl1 - Q.pl0)*fr + (Q.rb0 + (Q.rb1 - Q.rb0)*fr)*hsh(Q.seed + s);
+    const unsigned U = ${p}cu*NN, V = (1u - ${p}cu)*NN;
+    const int last = (s % Q.K) == Q.K - 1u;
+    { /* mic: 5-point average of the current displacement, averaged over the K steps of one sample */
+      const unsigned k = Q.mk;
+      acc += A[U + k] + .5f*(A[U + k - 1u] + A[U + k + 1u] + A[U + k - G] + A[U + k + G]);
+      if (last) { ${p}TAPE[oi] = acc / (3.0f*(float)Q.K); acc = 0; }
+    }
+    if (fingerOn || hitOn) {${sweep(true)}
+    } else {${sweep(false)}
+    }
+    if (last) oi++;
+    ${p}cu = 1u - ${p}cu;
+  }
+  return oi;
+}
+#undef GM
+#undef G
+#undef NN
+#undef Q
+#undef A
+${spec.fields.map((f) => `#undef F_${f}`).join('\n')}
+${spec.carries.map((c) => `#undef C_${c}`).join('\n')}
+`;
+}
+
+/** Full C translation unit for all instruments. cfgs: {id: {G, GMAX}} */
+export function genCProgram(instruments, cfgs) {
+  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n');
+}

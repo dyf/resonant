@@ -1,0 +1,263 @@
+/**
+ * The instrument language: a tiny, checked subset shared by WGSL and C.
+ *
+ * An instrument's per-cell update is written once in this language and
+ * compiled to both backends. Grammar:
+ *
+ *   stmt   := 'let' NAME '=' expr ';'          immutable local
+ *           | 'var' NAME '=' expr ';'          mutable local
+ *           | lvalue '=' expr ';'              lvalue: a var, `un`, or C_name
+ *           | 'if' '(' expr ')' block ('else' (block | if-stmt))?
+ *           | 'return' expr ';'                helpers only
+ *   expr   := usual precedence: || && == != < > <= >= + - * / unary-
+ *   atom   := FLOAT | NAME | $param | U(dx,dy) | F_field(dx,dy) | C_carry
+ *           | PREV | fn(args) | '(' expr ')'
+ *
+ * Names provided by the engine: hitF, fingerDamp, fingerForce.
+ * Built-in functions: exp sin cos sqrt abs max min.
+ * Float literals must contain a dot or exponent (2.0, not 2).
+ */
+
+export const STENCIL_RADIUS = 2;
+export const ENGINE_INPUTS = ['hitF', 'fingerDamp', 'fingerForce'];
+const BUILTINS = { exp: 1, sin: 1, cos: 1, sqrt: 1, abs: 1, max: 2, min: 2 };
+const KEYWORDS = new Set(['let', 'var', 'if', 'else', 'return']);
+
+export class LangError extends Error {
+  constructor(msg, tok, where) {
+    super(`${where ? where + ': ' : ''}${msg}${tok ? ` (line ${tok.line}, column ${tok.col})` : ''}`);
+    this.name = 'LangError';
+  }
+}
+
+/* ------------------------------ tokenizer ------------------------------ */
+
+function tokenize(src, where) {
+  const toks = [];
+  let i = 0, line = 1, col = 1;
+  const push = (t, v) => toks.push({ t, v, line, col });
+  const adv = (n) => { for (let k = 0; k < n; k++) { if (src[i] === '\n') { line++; col = 1; } else col++; i++; } };
+  while (i < src.length) {
+    const c = src[i];
+    if (/\s/.test(c)) { adv(1); continue; }
+    if (src.startsWith('//', i)) { while (i < src.length && src[i] !== '\n') adv(1); continue; }
+    let m;
+    if ((m = /^(\d+\.\d*|\.\d+|\d+)([eE][+-]?\d+)?/.exec(src.slice(i)))) {
+      const isFloat = m[0].includes('.') || /[eE]/.test(m[0]);
+      push(isFloat ? 'float' : 'int', m[0]); adv(m[0].length); continue;
+    }
+    if ((m = /^\$?[A-Za-z_]\w*/.exec(src.slice(i)))) {
+      push(m[0][0] === '$' ? 'param' : KEYWORDS.has(m[0]) ? 'kw' : 'name', m[0].replace(/^\$/, ''));
+      adv(m[0].length); continue;
+    }
+    if ((m = /^(<=|>=|==|!=|&&|\|\||[-+*/<>=(){},;!])/.exec(src.slice(i)))) { push('p', m[0]); adv(m[0].length); continue; }
+    throw new LangError(`unexpected character '${c}'`, { line, col }, where);
+  }
+  toks.push({ t: 'eof', v: '', line, col });
+  return toks;
+}
+
+/* ------------------------------- parser -------------------------------- */
+
+/**
+ * Parse and check source.
+ * ctx: { params, fields, carries, helpers: {name: arity}, mode: 'update'|'helper', args: [], where }
+ */
+export function parse(src, ctx) {
+  const where = ctx.where || '';
+  const toks = tokenize(src, where);
+  let p = 0;
+  const peek = () => toks[p];
+  const next = () => toks[p++];
+  const err = (msg, tok = peek()) => { throw new LangError(msg, tok, where); };
+  const expect = (v) => { const t = next(); if (t.v !== v || (t.t !== 'p' && t.t !== 'kw')) err(`expected '${v}' but found '${t.v || 'end of input'}'`, t); return t; };
+
+  // scopes: each maps name -> {mutable}
+  const scopes = [new Map((ctx.args || []).map((a) => [a, { mutable: false }]))];
+  const lookup = (n) => { for (let s = scopes.length - 1; s >= 0; s--) if (scopes[s].has(n)) return scopes[s].get(n); return null; };
+  let assignedUn = false, sawReturn = false;
+
+  function intArg() {
+    let sign = 1;
+    if (peek().v === '-') { next(); sign = -1; }
+    const t = next();
+    if (t.t !== 'int') err('grid offsets must be whole numbers like -1, 0, 2', t);
+    const v = sign * parseInt(t.v, 10);
+    if (Math.abs(v) > STENCIL_RADIUS) err(`offset ${v} is outside the stencil (at most ±${STENCIL_RADIUS})`, t);
+    return v;
+  }
+  function offsetPair() { expect('('); const dx = intArg(); expect(','); const dy = intArg(); expect(')'); return [dx, dy]; }
+
+  function atom() {
+    const t = next();
+    if (t.t === 'float') return { t: 'num', v: t.v };
+    if (t.t === 'int') err(`write ${t.v}.0, not ${t.v}: numbers must be floats`, t);
+    if (t.t === 'param') {
+      if (!ctx.params.includes(t.v)) err(`unknown parameter '$${t.v}' (declared: ${ctx.params.map((x) => '$' + x).join(', ') || 'none'})`, t);
+      return { t: 'param', name: t.v };
+    }
+    if (t.v === '(' && t.t === 'p') { const e = expr(); expect(')'); return e; }
+    if (t.t !== 'name') err(`unexpected '${t.v || 'end of input'}'`, t);
+    const n = t.v;
+    const inUpdate = ctx.mode === 'update';
+    if (n === 'U') { if (!inUpdate) err('U() is only available in the update, not in helpers', t); const [dx, dy] = offsetPair(); return { t: 'U', dx, dy }; }
+    if (n === 'PREV') { if (!inUpdate) err('PREV is only available in the update', t); return { t: 'PREV' }; }
+    if (n.startsWith('F_')) {
+      const f = n.slice(2);
+      if (!ctx.fields.includes(f)) err(`unknown field '${n}' (declared: ${ctx.fields.map((x) => 'F_' + x).join(', ') || 'none'})`, t);
+      if (!inUpdate) err('fields are only available in the update', t);
+      const [dx, dy] = offsetPair(); return { t: 'F', name: f, dx, dy };
+    }
+    if (n.startsWith('C_')) {
+      const c = n.slice(2);
+      if (!ctx.carries.includes(c)) err(`unknown carried value '${n}' (declared: ${ctx.carries.map((x) => 'C_' + x).join(', ') || 'none'})`, t);
+      if (!inUpdate) err('carried values are only available in the update', t);
+      return { t: 'C', name: c };
+    }
+    if (peek().v === '(') {
+      const arity = BUILTINS[n] ?? (ctx.helpers || {})[n];
+      if (arity === undefined) err(`unknown function '${n}'`, t);
+      next(); const args = [];
+      if (peek().v !== ')') { args.push(expr()); while (peek().v === ',') { next(); args.push(expr()); } }
+      expect(')');
+      if (args.length !== arity) err(`'${n}' takes ${arity} argument${arity > 1 ? 's' : ''}, got ${args.length}`, t);
+      return { t: 'call', fn: n, helper: !(n in BUILTINS), args };
+    }
+    if (ENGINE_INPUTS.includes(n)) { if (!inUpdate) err(`'${n}' is only available in the update`, t); return { t: 'ext', name: n }; }
+    if (n === 'un') err("'un' is the output; it can be assigned but not read", t);
+    if (!lookup(n)) err(`unknown name '${n}'`, t);
+    return { t: 'var', name: n };
+  }
+  function unary() { if (peek().v === '-' || peek().v === '!') { const op = next().v; return { t: 'neg', op, a: unary() }; } return atom(); }
+  const LEVELS = [['||'], ['&&'], ['==', '!='], ['<', '>', '<=', '>='], ['+', '-'], ['*', '/']];
+  function binary(level) {
+    if (level === LEVELS.length) return unary();
+    let a = binary(level + 1);
+    while (peek().t === 'p' && LEVELS[level].includes(peek().v)) { const op = next().v; a = { t: 'bin', op, a, b: binary(level + 1) }; }
+    return a;
+  }
+  function expr() { return binary(0); }
+
+  function block() { expect('{'); scopes.push(new Map()); const body = []; while (peek().v !== '}') { if (peek().t === 'eof') err("missing '}'"); body.push(stmt()); } next(); scopes.pop(); return body; }
+
+  function stmt() {
+    const t = peek();
+    if (sawReturn) err('nothing may follow return', t);
+    if (t.t === 'kw' && (t.v === 'let' || t.v === 'var')) {
+      next(); const nt = next();
+      if (nt.t !== 'name') err('expected a name', nt);
+      if (nt.v === 'un' || nt.v.startsWith('C_') || nt.v.startsWith('F_') || ENGINE_INPUTS.includes(nt.v) || nt.v in BUILTINS || nt.v === 'U' || nt.v === 'PREV')
+        err(`'${nt.v}' is reserved`, nt);
+      if (scopes[scopes.length - 1].has(nt.v)) err(`'${nt.v}' is already declared`, nt);
+      expect('='); const e = expr(); expect(';');
+      scopes[scopes.length - 1].set(nt.v, { mutable: t.v === 'var' });
+      return { t: 'decl', mutable: t.v === 'var', name: nt.v, e };
+    }
+    if (t.t === 'kw' && t.v === 'if') {
+      next(); expect('('); const cond = expr(); expect(')');
+      const then = block(); let els = null;
+      if (peek().v === 'else') { next(); els = peek().v === 'if' ? [stmt()] : block(); }
+      return { t: 'if', cond, then, els };
+    }
+    if (t.t === 'kw' && t.v === 'return') {
+      if (ctx.mode !== 'helper') err('return is only allowed in helpers', t);
+      next(); const e = expr(); expect(';'); sawReturn = true; return { t: 'return', e };
+    }
+    if (t.t === 'name') {
+      next(); let target;
+      if (t.v === 'un') { if (ctx.mode !== 'update') err("'un' can only be set in the update", t); target = { kind: 'un' }; assignedUn = true; }
+      else if (t.v.startsWith('C_')) {
+        const c = t.v.slice(2); if (!ctx.carries.includes(c)) err(`unknown carried value '${t.v}'`, t);
+        target = { kind: 'carry', name: c };
+      } else {
+        const v = lookup(t.v); if (!v) err(`unknown name '${t.v}'`, t); if (!v.mutable) err(`'${t.v}' was declared with let; use var to change it`, t);
+        target = { kind: 'var', name: t.v };
+      }
+      expect('='); const e = expr(); expect(';');
+      return { t: 'assign', target, e };
+    }
+    err(`unexpected '${t.v || 'end of input'}'`, t);
+  }
+
+  const body = [];
+  while (peek().t !== 'eof') body.push(stmt());
+  if (ctx.mode === 'update' && !assignedUn) throw new LangError("the update never sets 'un'", null, where);
+  if (ctx.mode === 'helper' && !sawReturn) throw new LangError('a helper must end with return', null, where);
+  return body;
+}
+
+/* ------------------------------- emitters ------------------------------ */
+
+/** Index offset for neighbour (dx,dy) on a row-major grid of width G, in unsigned arithmetic. */
+export function offsetExpr(dx, dy) {
+  let s = '';
+  if (dy) s += `${dy > 0 ? '+' : '-'}${Math.abs(dy)}u*G`;
+  if (dx) s += `${dx > 0 ? '+' : '-'}${Math.abs(dx)}u`;
+  return s;
+}
+export const fieldId = (name, dx, dy) => `f_${name}_${dx < 0 ? 'm' + -dx : dx}_${dy < 0 ? 'm' + -dy : dy}`;
+
+const C_FN = { exp: 'expf', sin: 'sinf', cos: 'cosf', sqrt: 'sqrtf', abs: 'fabsf', max: 'fmaxf', min: 'fminf' };
+
+/**
+ * target: 'wgsl' | 'c'
+ * names: { helperPrefix, slot } — slot suffix for per-cell GPU registers
+ */
+export function emit(ast, target, names = {}) {
+  const W = target === 'wgsl';
+  const sfx = names.slot ?? '';
+  const ex = (e) => {
+    switch (e.t) {
+      case 'num': return W ? e.v : `${e.v}f`;
+      case 'var': return e.name;
+      case 'param': return `Q.${e.name}`;
+      case 'U': return `A[U+k${offsetExpr(e.dx, e.dy)}]`;
+      case 'PREV': return 'A[V+k]';
+      case 'F': return W ? `${fieldId(e.name, e.dx, e.dy)}${sfx}` : `F_${e.name}[k${offsetExpr(e.dx, e.dy)}]`;
+      case 'C': return W ? `c_${e.name}${sfx}` : `C_${e.name}[k]`;
+      case 'ext': return e.name;
+      case 'call': return `${e.helper ? (names.helperPrefix || '') + e.fn : W ? e.fn : C_FN[e.fn]}(${e.args.map(ex).join(', ')})`;
+      case 'neg': return `${e.op}(${ex(e.a)})`;
+      case 'bin': return `(${ex(e.a)} ${e.op} ${ex(e.b)})`;
+    }
+    throw new Error('emit: unknown node ' + e.t);
+  };
+  const st = (s, ind) => {
+    switch (s.t) {
+      case 'decl': return `${ind}${W ? (s.mutable ? 'var' : 'let') : s.mutable ? 'float' : 'const float'} ${s.name} = ${ex(s.e)};`;
+      case 'assign': {
+        const lhs = s.target.kind === 'un' ? 'un' : s.target.kind === 'carry' ? (W ? `c_${s.target.name}${sfx}` : `C_${s.target.name}[k]`) : s.target.name;
+        return `${ind}${lhs} = ${ex(s.e)};`;
+      }
+      case 'if': return `${ind}if (${ex(s.cond)}) {\n${s.then.map((x) => st(x, ind + '  ')).join('\n')}\n${ind}}` +
+        (s.els ? ` else {\n${s.els.map((x) => st(x, ind + '  ')).join('\n')}\n${ind}}` : '');
+      case 'return': return `${ind}return ${ex(s.e)};`;
+    }
+    throw new Error('emit: unknown statement ' + s.t);
+  };
+  return ast.map((s) => st(s, names.indent || '')).join('\n');
+}
+
+/** All distinct (field, dx, dy) references in an AST. */
+export function fieldRefs(ast) {
+  const out = new Map();
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) return n.forEach(walk);
+    if (n.t === 'F') out.set(`${n.name}|${n.dx}|${n.dy}`, { name: n.name, dx: n.dx, dy: n.dy });
+    for (const k of Object.keys(n)) if (typeof n[k] === 'object') walk(n[k]);
+  };
+  walk(ast);
+  return [...out.values()];
+}
+
+/** Parse and check an instrument's update and helpers. Throws LangError with the instrument name. */
+export function compileInstrument(spec) {
+  const helpers = Object.fromEntries((spec.helpers || []).map((h) => [h.name, h.args.length]));
+  const base = { params: spec.params, fields: spec.fields, carries: spec.carries, helpers };
+  const helperAsts = (spec.helpers || []).map((h) => ({
+    ...h, ast: parse(h.body, { ...base, helpers: {}, mode: 'helper', args: h.args, where: `${spec.name} helper ${h.name}` }),
+  }));
+  const update = parse(spec.update, { ...base, mode: 'update', where: `${spec.name} update` });
+  return { update, helpers: helperAsts, fieldRefs: fieldRefs(update) };
+}

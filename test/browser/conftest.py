@@ -1,0 +1,47 @@
+"""Shared fixtures: a static server for the repo, a bundled test harness, and headless Chromium with software WebGPU."""
+import functools
+import http.server
+import pathlib
+import subprocess
+import threading
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CHROMIUM_ARGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-angle=swiftshader',
+                 '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required']
+
+
+@pytest.fixture(scope='session')
+def server():
+    assert (ROOT / 'dist' / 'drumkit.html').exists(), 'run `npm run build` first'
+    out = ROOT / 'dist' / 'test'
+    out.mkdir(parents=True, exist_ok=True)
+    subprocess.run([str(ROOT / 'node_modules' / '.bin' / 'esbuild'), str(ROOT / 'test' / 'browser' / 'harness.js'),
+                    '--bundle', '--format=iife', f'--outfile={out / "harness.js"}', '--log-level=warning'], check=True)
+    (out / 'harness.html').write_text('<!DOCTYPE html><html><body><script src="harness.js"></script></body></html>')
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
+    handler.log_message = lambda *a: None
+    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield f'http://127.0.0.1:{httpd.server_address[1]}'
+    httpd.shutdown()
+
+
+@pytest.fixture(scope='session')
+def browser():
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=CHROMIUM_ARGS)
+        yield b
+        b.close()
+
+
+@pytest.fixture
+def page(browser):
+    pg = browser.new_page(viewport={'width': 1200, 'height': 950})
+    pg.errors = []
+    pg.on('pageerror', lambda e: pg.errors.append(str(e)))
+    pg.on('console', lambda m: pg.errors.append(m.text) if m.type == 'error' else None)
+    yield pg
+    pg.close()
