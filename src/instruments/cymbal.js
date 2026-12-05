@@ -27,6 +27,18 @@ export const cymbal = {
     const T60 = 0.6 + 9 * (1 - ui.damp) ** 1.5;
     return { mu2: mu * mu, s0: 6.9 / (T60 * fs * K), s1: 3e-6 + 1e-5 * ui.damp, nla: 40 * ui.wash };
   },
+  /**
+   * Linear part for the modal engine (src/modal). One explicit step is
+   *   (1 + s0) u' = 2u - (1 - s0) u_ - k B u + s1 L (u - u_)
+   * with B and L read off this instrument's own update by probing.
+   */
+  modal: {
+    operators: { B: { params: { mu2: 1 }, sign: -1 }, L: { params: { s1: 1 }, sign: 1 } },
+    coef: (P) => ({ k: P.mu2, s0: P.s0, s1: P.s1 }),
+    kMin: (K) => (0.5 / K) ** 2,               // softest plate (thickness 0): bounds which modes can be audible
+    nonlinear: (P) => P.nla,                     // wash: slope-squared gain of the crash term
+    carries: { lp: { op: 'L', of: 'prev' } },    // C_lp is the previous step's Laplacian
+  },
   pitch: () => null,
   noPitch: ['No pitch', 'hundreds of crowded partials · try the bell'],
 

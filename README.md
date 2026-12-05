@@ -44,6 +44,9 @@ src/
   cpu/
     core.js             drives one instrument's WebAssembly functions
     worklet.js          AudioWorklet: plays GPU samples or runs the CPU engine
+  modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
+                        symmetry-split eigen-solve), eigh.js, bank.js (per-mode tables), kernel.js
+                        (C), engine.js, policy.js (when to use which), solver.js + worker.js
   app/                  page: main.js (state and wiring), gpu.js, audio.js, draw.js, meter.js,
                         bench.js (dev build only), ui.html (markup and styles)
 build/build.js          generate C → clang → WebAssembly; esbuild bundles; inline into one HTML
@@ -86,6 +89,29 @@ tests check that it parses, generates and compiles; add a scenario to
 for a reference check, and to `test/browser/test_gpu_matches_cpu.py` for GPU/CPU
 equivalence.
 
+## Hybrid playing: modes and grid
+
+The cymbal has a second engine. While it is behaving linearly it is played as a
+bank of modes, 15–60 times cheaper than the grid; the grid takes over for
+anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
+
+- **Modes from the instrument itself.** `probeOperators` runs single explicit
+  steps of the compiled CPU engine on spaced impulses and reads off the plate's
+  stiffness and loss operators, so there is no second copy of the physics.
+  The grid's mirror symmetries split the eigenproblem into blocks a quarter to an
+  eighth the size (under a second for 64×64, in a Web Worker; cached).
+- **Exact per mode.** Each mode follows the explicit scheme's own step
+  recursion, raised to K steps per sample, with matching hit and mic tables, so
+  the two engines agree to a few per cent (the rest is modes above 20 kHz,
+  which are dropped) and handovers are seamless in both directions.
+- **When the grid plays:** the finger; and, with wash above zero, every hit and
+  the crash afterwards until its nonlinear term has faded (about 0.7–1.2 s after
+  a hard crash at high wash, sooner for lighter playing). With wash at zero the
+  cymbal never needs the grid except for the finger.
+- On the GPU backend the modes run on the page (WebAssembly) and the grid on the
+  GPU; on the CPU backend both run in the audio worklet. The load meter's title
+  says which engine is sounding.
+
 ## What the tests establish
 
 - **Physics:** the CPU engine reproduces an independent NumPy implementation of
@@ -98,6 +124,11 @@ equivalence.
 - **Stability:** hard rolls at maximum thickness, zero damping and maximum wash
   fade away afterwards (this test found a lock-up, fixed by amplitude-dependent
   damping in the cymbal).
+- **Modes:** the symmetry-split solve gives the same spectrum as a full solve;
+  the modal engine matches the explicit cymbal without wash; handovers both ways
+  are seamless; after a crash the hand-back level is within 1.5 dB of the grid
+  alone; a state handed from modes into the GPU grid matches the CPU grid; on
+  both backends the page switches to the grid for a crash and back afterwards.
 - **Page:** switching engine, instrument, shape and grid size works without
   errors; the production build contains no benchmark.
 
@@ -106,8 +137,13 @@ equivalence.
 - One GPU workgroup holds the grid, so GPU grids are at most 64×64 (32 KB of
   workgroup memory), and one GPU compute unit does all the work: other GPU jobs
   (training) compete with it. The load meter says when that is happening.
-- The CPU cymbal runs in real time only on small grids (about 28×28 on a
-  typical desktop core), so it has fewer, higher partials than the GPU one.
+- The CPU cymbal's grid runs in real time only on small grids (about 28×28 on a
+  typical desktop core), so it has fewer, higher partials than the GPU one. The
+  modes would allow 64×64 on the CPU, but crashes and the finger still need the
+  grid at the same size, so the default stays small.
+- After a crash the modes keep slightly more high-frequency energy than the grid
+  would (they lack the amplitude-dependent bending loss); the hand-back threshold
+  keeps the difference small.
 - The cymbal is a flat plate held at its edge, and its crash nonlinearity is a
   simplified local model, not full von Kármán plate theory.
 - The engine skeleton (hits, finger, mic, energy) exists in two hand-written

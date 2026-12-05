@@ -7,6 +7,9 @@ import { buildGrid } from '../../src/engine/grid.js';
 import { makeExcitation, addHit, packParams } from '../../src/engine/params.js';
 import { GpuEngine } from '../../src/app/gpu.js';
 import { CpuCore } from '../../src/cpu/core.js';
+import { probeOperators, solveModes } from '../../src/modal/modes.js';
+import { lambdaBound } from '../../src/modal/bank.js';
+import { ModalEngine } from '../../src/modal/engine.js';
 
 let gpu, wasm;
 async function setup() {
@@ -50,4 +53,30 @@ async function runBoth(sc) {
   return { gpu: outG, cpu: outC, cells: grid.ix.length, gpuName: gpu.name };
 }
 window.runBoth = runBoth;
+
+/**
+ * Modes play a hit for 'pre' samples, then hand over to the grid on the GPU and
+ * on the CPU; both must continue identically (checks GPU state and carry layout).
+ */
+async function runHandover({ G, R, ui, pre, post }) {
+  await setup();
+  const spec = INSTRUMENTS.cymbal, grid = buildGrid(spec, G, R, ui), K = spec.stepsPerSample.gpu, fs = 48000, P = spec.setParams(ui, fs, K, R);
+  const ops = probeOperators(new CpuCore(wasm, spec), spec, grid), modes = solveModes(ops.B, ops.L, grid, { lambdaMax: lambdaBound(spec, K) });
+  const m = new ModalEngine(wasm, spec); m.setModes(modes, grid, ops); m.setParams(P, K, fs);
+  const mk = grid.ix[Math.floor(grid.ix.length * 0.3)]; m.setMic(mk);
+  const ex = makeExcitation(); ex.mk = mk; addHit(ex, { x: G / 2 + 0.3 * R, y: G / 2 - 0.2 * R, w: 1.2, amp: 0.8, durS: 6 }, 0);
+  m.run(pre, ex); ex.samp += pre; ex.hits = [];
+  const st = m.toGrid();
+  await gpu.use(spec, grid); gpu.writeState(st);
+  const k = gpu.kernel, block = new ArrayBuffer(k.lay.size), exG = { ...ex, hits: [] };
+  packParams(spec, k.lay, exG, P, K, post, fs, new Float32Array(block), new Uint32Array(block));
+  gpu.submit(k, block);
+  const rb = gpu.device.createBuffer({ size: post * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const enc = gpu.device.createCommandEncoder(); enc.copyBufferToBuffer(k.tape, 0, rb, 0, post * 4); gpu.device.queue.submit([enc.finish()]);
+  await rb.mapAsync(GPUMapMode.READ); const outG = Array.from(new Float32Array(rb.getMappedRange())); rb.unmap();
+  const core = new CpuCore(wasm, spec); core.setup(grid); core.setState(st);
+  const outC = Array.from(core.run(post, P, { ...ex, hits: [] }, K, fs));
+  return { gpu: outG, cpu: outC, modes: modes.count };
+}
+window.runHandover = runHandover;
 window.harnessReady = true;

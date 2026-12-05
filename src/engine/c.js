@@ -1,5 +1,6 @@
 import { compileInstrument, emit } from '../lang/lang.js';
 import { layout } from './params.js';
+import { MODAL_C } from '../modal/kernel.js';
 
 /**
  * CPU backend: C compiled to WebAssembly at build time. The grid size is a
@@ -142,5 +143,5 @@ ${spec.carries.map((c) => `#undef C_${c}`).join('\n')}
 
 /** Full C translation unit for all instruments. cfgs: {id: {G, GMAX}} */
 export function genCProgram(instruments, cfgs) {
-  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n');
+  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n') + MODAL_C;
 }

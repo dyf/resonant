@@ -1,7 +1,10 @@
 import { INSTRUMENTS } from '../instruments/index.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
 import { buildGrid, nearestInside } from '../engine/grid.js';
-import { makeExcitation, makeOutput, addHit, ENGINE } from '../engine/params.js';
+import { makeExcitation, makeOutput, addHit, advance, ENGINE } from '../engine/params.js';
+import { ModeSolver } from '../modal/solver.js';
+import { ModalEngine } from '../modal/engine.js';
+import { needsGrid, canUseModes } from '../modal/policy.js';
 import { GpuEngine, TAPE_CAPACITY } from './gpu.js';
 import { AudioOut } from './audio.js';
 import { Renderer } from './draw.js';
@@ -20,7 +23,9 @@ const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 const ui = { inst: 'drum', backend: 'gpu', shape: 'round', tool: 'stick', snapshot: false,
   tension: 0.4, damp: 0.3, hard: 0.55, vol: 0.6, wash: 0.6, gridSize: {} };
 const run = { spec: null, grid: null, P: null, K: 1, fs: 48000, ex: makeExcitation(), out: null,
-  backend: 'gpu', busy: true, paused: false, produced: 0, mic: MIC_DEFAULT.drum, finger: null, surface: null };
+  backend: 'gpu', busy: true, paused: false, produced: 0, mic: MIC_DEFAULT.drum, finger: null, surface: null,
+  // hybrid playing (src/modal): which engine is sounding, and the page's modal engine for the GPU backend
+  engine: 'grid', modal: null, modes: '', gridSince: 0, draining: false, lastVis: null, frames: 0 };
 
 const wasm = Uint8Array.from(atob($('wasm').textContent.trim()), (c) => c.charCodeAt(0));
 const wasmMeta = JSON.parse($('wasm-meta').textContent);
@@ -32,6 +37,8 @@ const renderer = new Renderer($('gl'), $('ov'), fail);
 const meter = new Meter({ pct: $('gpuPct'), bar: $('gpuBar'), note: $('gpuNote'), hist: $('gpuHist'), title: $('mTitle') });
 const audio = new AudioOut({ workletSource: $('worklet-src').textContent, wasm, onMessage: onWorkletMessage });
 let gpu = null;
+const wasmReady = WebAssembly.instantiate(wasm).then((r) => r.instance);
+let solver = null;
 
 /* --------------------------- grid coordinates -------------------------- */
 
@@ -66,23 +73,46 @@ async function configure() {
   run.out = makeOutput(spec);
   Object.assign(run.ex, makeExcitation(), { frad: ENGINE.fingerRadius * R, mk: micCell() });
   renderer.setGrid(run.grid);
+  Object.assign(run, { engine: 'grid', modal: null, draining: false, lastVis: null, modes: spec.modal ? 'computing modes…' : '' });
   const slider = $('gridsz'); slider.max = max; slider.value = G;
 
   if (backend === 'gpu') {
     try { await gpu.use(spec, run.grid); } catch (e) { fail(e.message); return; }
     audio.post({ t: 'ring' });
   } else {
-    audio.post({ t: 'cpu', id: spec.id, G, R, ui: { shape: ui.shape }, K: run.K, frad: run.ex.frad, mk: run.ex.mk });
+    audio.post({ t: 'cpu', id: spec.id, G, R, ui: { shape: ui.shape }, K: run.K, frad: run.ex.frad, mk: run.ex.mk, cfg: token });
     audio.post({ t: 'params', P: run.P });
   }
   if (token !== cfgToken) return;  // a newer configure() superseded this one
   meter.reset();
   run.busy = false;
   showPitch(); describe();
+  if (spec.modal) loadModes(token, spec, run.grid, backend);
+}
+
+/** Solve for the instrument's modes (cached), then hand them to whichever engine plays. */
+async function loadModes(token, spec, grid, backend) {
+  try {
+    solver ??= new ModeSolver({ wasmInstance: await wasmReady, workerSource: $('modes-worker').textContent });
+    const { modes, ops } = await solver.get(spec, grid, run.K);
+    if (token !== cfgToken) return;
+    if (backend === 'gpu') {
+      const m = new ModalEngine(await wasmReady, spec);
+      m.setModes(modes, grid, ops); m.setParams(run.P, run.K, run.fs); m.setMic(run.ex.mk);
+      if (token !== cfgToken) return;
+      run.modal = m;
+    } else audio.post({ t: 'modes', cfg: token, modes, ops });
+    run.modes = `${modes.count.toLocaleString()} modes`;
+  } catch (e) {
+    console.warn('modes unavailable', e);
+    run.modes = 'modes unavailable, grid only';
+  }
+  if (token === cfgToken) describe();
 }
 
 function updateParams() {
   run.P = run.spec.setParams(ui, run.fs, run.K, run.grid.R);
+  run.modal?.setParams(run.P, run.K, run.fs);
   if (run.backend === 'cpu') audio.post({ t: 'params', P: run.P });
   showPitch();
 }
@@ -100,7 +130,7 @@ function describe() {
   $('gridLab').textContent = `${g.G}×${g.G} · ${g.ix.length.toLocaleString()} cells`;
   const where = onGpu ? `GPU (${gpu.name}${gpu.software ? ', software mode, will be slow' : ''})` : 'CPU (WebAssembly in the audio thread)';
   setStatus(`${run.spec.name} on the ${where}: ${g.G}×${g.G} grid, ${g.ix.length.toLocaleString()} cells, ` +
-    `${(run.fs * run.K).toLocaleString()} steps a second.` + (audio.ready ? '' : ' Sound starts on your first hit.') +
+    `${(run.fs * run.K).toLocaleString()} steps a second` + (run.modes ? `; ${run.modes} for clean ringing (the grid plays crashes and the finger).` : '.') + (audio.ready ? '' : ' Sound starts on your first hit.') +
     (ui.backend === 'gpu' && !gpu ? ' No WebGPU in this browser, so the CPU engine is running.' : ''), onGpu && gpu.software);
 }
 
@@ -117,7 +147,7 @@ function ensureAudio() {
 const volumeGain = () => 0.4 + 4 * ui.vol ** 2;
 
 function onWorkletMessage(d) {
-  if (d.t === 'vis' && run.backend === 'cpu') { run.surface = d; meter.sample(d.load); }
+  if (d.t === 'vis' && run.backend === 'cpu') { run.surface = d; run.engine = d.engine; meter.sample(d.load); }
   else if (d.t === 'err') { console.warn('audio engine:', d.m); setStatus('Audio engine error: ' + d.m.split('\n')[0], true); }
 }
 
@@ -143,6 +173,7 @@ function setFinger(on, u, rub = 0) {
 function setMic(u) {
   if (!insideAt(u)) return;
   run.mic = u; run.ex.mk = micCell();
+  run.modal?.setMic(run.ex.mk);
   if (run.backend === 'cpu') audio.post({ t: 'mic', mk: run.ex.mk });
 }
 
@@ -155,22 +186,54 @@ function frame(now) {
 
 function tick(now) {
   if (!run.paused && !run.busy && run.backend === 'gpu') {
-    // keep the GPU engine exactly in step with the audio clock, GPU_LATENCY ahead
+    // keep the engines exactly in step with the audio clock, GPU_LATENCY ahead
     const fs = run.fs, send = audio.ready;
     let k;
     if (send) { const t = audio.now * fs; if (run.produced < t) run.produced = t; k = Math.min(TAPE_CAPACITY, Math.round(t + GPU_LATENCY * fs - run.produced)); }
     else k = Math.round(fs / 60);
-    const out = run.out;
-    if (k > 0 && gpu.dispatch(k, run, {
-      samples: (s) => { if (send) audio.post({ t: 'samples', s: out(s) }); },
-      vis: (v) => { run.surface = v; },
-      timing: (wallMs, gpuMs, audioMs) => meter.sample(wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
-    }) && send) run.produced += k;
+    if (k > 0) (run.engine === 'modal' ? playModes : playGrid)(k, send);
   }
   if (run.surface) { renderer.setSurface(run.surface); run.surface = null; }
   if (run.grid) renderer.draw({ look: run.spec.look, shape: run.spec.look ? 0 : SHAPE_NAMES.indexOf(ui.shape), snapshot: ui.snapshot,
     mic: run.mic, finger: run.finger, fingerRadius: FINGER_DRAW_RADIUS });
-  meter.draw(now, run.backend, run.backend === 'gpu' && gpu.software);
+  meter.draw(now, run.backend, run.backend === 'gpu' && gpu.software, run.engine);
+}
+
+/** GPU backend, modes sounding: run them here on the page; hand over to the GPU grid when needed. */
+function playModes(k, send) {
+  const m = run.modal;
+  if (!m?.ready || needsGrid(run.spec, run.P, run.ex, k)) {
+    if (m?.ready) gpu.writeState(m.toGrid());
+    run.engine = 'grid'; run.gridSince = run.ex.samp;
+    return playGrid(k, send);
+  }
+  const t0 = performance.now();
+  const s = m.run(k, run.ex);
+  advance(run.ex, k, run.fs);
+  if (send) { audio.post({ t: 'samples', s: run.out(s) }); run.produced += k; }
+  if (++run.frames % 3 === 0) run.surface = m.field(Math.exp(-0.05 / ENGINE.glowTime));
+  meter.sample((performance.now() - t0) / ((k / run.fs) * 1000));
+}
+
+/** GPU backend, grid sounding. Once the crash has faded, stop submitting, let the GPU finish, and hand its state to the modes. */
+function playGrid(k, send) {
+  if (run.draining) {
+    if (gpu.busy || !run.lastVis) return;
+    const v = run.lastVis;
+    run.modal.fromGrid(v.u, v.prev); run.modal.setGlow(v.e);
+    run.engine = 'modal'; run.draining = false;
+    return playModes(k, send);
+  }
+  const out = run.out;
+  if (gpu.dispatch(k, run, {
+    samples: (s) => { if (send) audio.post({ t: 'samples', s: out(s) }); },
+    vis: (v) => {
+      run.surface = v; run.lastVis = v;
+      if (run.modal?.ready && run.engine === 'grid' && !run.draining &&
+          canUseModes(run.spec, run.P, run.grid, run.ex, v.u, (run.ex.samp - run.gridSince) / run.fs, 128)) run.draining = true;
+    },
+    timing: (wallMs, gpuMs, audioMs) => meter.sample(wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
+  }) && send) run.produced += k;
 }
 
 /* -------------------------------- input --------------------------------- */
@@ -245,7 +308,7 @@ const gridSlider = $('gridsz');
 gridSlider.addEventListener('input', () => { $('gridLab').textContent = `${gridSlider.value}×${gridSlider.value} · release to rebuild`; });
 gridSlider.addEventListener('change', () => { (ui.gridSize[ui.inst] ||= {})[run.backend] = +gridSlider.value; configure(); });
 $('clear').addEventListener('click', () => {
-  if (run.backend === 'gpu') gpu.clear(); else audio.post({ t: 'clear' });
+  if (run.backend === 'gpu') { gpu.clear(); run.modal?.reset(); } else audio.post({ t: 'clear' });
   renderer.setSurface(null);
 });
 

@@ -92,6 +92,20 @@ export class GpuEngine {
     this.device.queue.writeBuffer(k.carries, 0, new Float32Array(Math.max(4, k.spec.carries.length * k.grid.ix.length)));
   }
 
+  /** Load a state (from the modal engine): displacement, previous step, carried values by name, glow. */
+  writeState({ cur, prev, carries = {}, e }) {
+    const k = this.kernel; if (!k) return;
+    const NN = k.NN, ix = k.grid.ix, NI = ix.length, st = new Float32Array(3 * NN);
+    st.set(cur, 0); st.set(prev, NN); if (e) st.set(e, 2 * NN);
+    this.device.queue.writeBuffer(k.state, 0, st);
+    const cr = new Float32Array(Math.max(4, k.spec.carries.length * NI));
+    k.spec.carries.forEach((c, ci) => { const g = carries[c]; if (g) for (let n = 0; n < NI; n++) cr[ci * NI + n] = g[ix[n]]; });
+    this.device.queue.writeBuffer(k.carries, 0, cr);
+  }
+
+  /** Batches submitted but not yet read back. */
+  get busy() { return this.kernel ? this.kernel.inFlight : 0; }
+
   /** Run one batch synchronously in submission order with the given block; used by the benchmark. */
   submit(k, block) {
     this.device.queue.writeBuffer(k.params, 0, block);
@@ -134,7 +148,7 @@ export class GpuEngine {
     Promise.all(maps).then(() => {
       const samples = new Float32Array(rb.tape.getMappedRange(0, k * 4)).slice();
       const sv = new Float32Array(rb.state.getMappedRange());
-      const vis = { u: sv.slice(0, NN), e: sv.slice(2 * NN, 3 * NN) };
+      const vis = { u: sv.slice(0, NN), prev: sv.slice(NN, 2 * NN), e: sv.slice(2 * NN, 3 * NN) };
       let gpuMs = null;
       if (rb.time) { const t = new BigUint64Array(rb.time.getMappedRange()); gpuMs = Number(t[1] - t[0]) / 1e6; rb.time.unmap(); }
       rb.tape.unmap(); rb.state.unmap(); rb.busy = false; K.inFlight--;

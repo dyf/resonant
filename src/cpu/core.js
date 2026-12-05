@@ -40,6 +40,19 @@ export class CpuCore {
     const got = this.x[this.p + 'run']();
     return new Float32Array(this.mem.buffer, this.at.tape, got);
   }
+  /** Copies of the displacement now and one step earlier. */
+  getState() {
+    const b = this.mem.buffer, NN = this.grid.NN, cu = this.x[this.p + 'cur']();
+    return { cur: new Float32Array(b, this.at.state + cu * NN * 4, NN).slice(), prev: new Float32Array(b, this.at.state + (1 - cu) * NN * 4, NN).slice() };
+  }
+  /** Load a state (from the modal engine): displacement, previous step, carried values by name, glow. */
+  setState({ cur, prev, carries = {}, e }) {
+    const b = this.mem.buffer, NN = this.grid.NN, cu = this.x[this.p + 'cur']();
+    new Float32Array(b, this.at.state + cu * NN * 4, NN).set(cur);
+    new Float32Array(b, this.at.state + (1 - cu) * NN * 4, NN).set(prev);
+    this.spec.carries.forEach((c, i) => { if (carries[c]) new Float32Array(b, this.x[this.p + 'addr'](ADDR.carry + i), NN).set(carries[c]); });
+    if (e) new Float32Array(b, this.at.energy, NN).set(e);
+  }
   /** Views of the current displacement and energy (valid until the next call). */
   state() {
     const b = this.mem.buffer, NN = this.grid.NN, cu = this.x[this.p + 'cur']();
