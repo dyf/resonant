@@ -1,4 +1,5 @@
 import { genWGSL, genRetimeWGSL, WG_BINDINGS, reductionFloats } from '../engine/wgsl.js';
+import { genWGSLSplit, splitCounts, splitFloats } from '../engine/wgsl-split.js';
 import { VK_EPS } from '../engine/coupling.js';
 import { layout, packParams } from '../engine/params.js';
 
@@ -53,6 +54,10 @@ export class GpuEngine {
   /** Largest grid side whose kernel fits in workgroup memory (two grids, or one plus reduction space for coupled instruments). */
   maxGrid(spec) {
     const floats = this.workgroupBytes / 4;
+    if (spec?.contact) {   // two plates, one workgroup each: each holds a (G/2)^2 window
+      let G = 4; while (G + 4 <= 160 && splitFloats(G + 4, this.wgFor(spec)) <= floats) G += 4;
+      return G;
+    }
     const NN = spec?.coupling ? floats - reductionFloats(spec, this.wgFor(spec)) : floats / 2;
     return Math.min(64, Math.floor(Math.sqrt(NN) / 4) * 4);
   }
@@ -67,7 +72,8 @@ export class GpuEngine {
 
   async build(spec, grid, VAR = 0, WG = this.wgFor(spec)) {
     const dev = this.device, U = GPUBufferUsage, NN = grid.NN, NI = grid.ix.length;
-    const module = dev.createShaderModule({ code: genWGSL(spec, grid, WG, { subgroups: this.subgroups }) });
+    const split = !!spec.contact;
+    const module = dev.createShaderModule({ code: (split ? genWGSLSplit : genWGSL)(spec, grid, WG, { subgroups: this.subgroups }) });
     const info = await module.getCompilationInfo();
     const errors = info.messages.filter((m) => m.type === 'error');
     if (errors.length) throw new Error(`${spec.name} GPU kernel failed to compile: ${errors.map((m) => m.message).join('; ')}`);
@@ -77,14 +83,16 @@ export class GpuEngine {
     const k = {
       spec, grid, lay, pipeline, NN,
       params: buf(lay.size, U.UNIFORM | U.COPY_DST),
-      state: buf(NN * 12 + 16, U.STORAGE | U.COPY_SRC | U.COPY_DST),   // [u | u_prev | energy | coupling r, stress-mode count]
+      state: buf(NN * 12 + 32, U.STORAGE | U.COPY_SRC | U.COPY_DST),   // [u | u_prev | energy | coupling r, stress-mode count (per plate)]
       fields: buf(spec.fields.length * NN * 4, U.STORAGE | U.COPY_DST),
       tape: buf(TAPE_CAPACITY * 4, U.STORAGE | U.COPY_SRC),
       index: buf(NI * 4, U.STORAGE | U.COPY_DST),
       carries: buf(spec.carries.length * NI * 4, U.STORAGE | U.COPY_DST),
       psi: buf(!spec.coupling ? 16 : spec.coupling.kind === 'stretch' ? NN * 4 : (spec.coupling.airyModes + 2) * NI * 4, U.STORAGE | U.COPY_DST),
       cp: buf(spec.coupling ? 3 * NN * 4 : 16, U.STORAGE),
-      na: 0,
+      na: 0, split, groups: split ? 2 : 1,
+      order: split ? splitCounts(grid).order : grid.ix,     // inside cells in the order the kernel (and the carries) use
+      xb: buf(split ? (4 + 4 * NN) * 4 : 16, U.STORAGE | U.COPY_DST),
       block: new ArrayBuffer(lay.size), inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0,
     };
     if (spec.fields.length) {
@@ -92,11 +100,11 @@ export class GpuEngine {
       spec.fields.forEach((n, i) => f.set(grid.fields[n], i * NN));
       dev.queue.writeBuffer(k.fields, 0, f);
     }
-    dev.queue.writeBuffer(k.index, 0, grid.ix);
+    dev.queue.writeBuffer(k.index, 0, k.order);
     this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
     k.bind = dev.createBindGroup({
       layout: this.bindLayout,
-      entries: [k.params, k.state, k.fields, k.tape, k.index, k.carries, k.psi, k.cp].map((buffer, binding) => ({ binding, resource: { buffer } })),
+      entries: [k.params, k.state, k.fields, k.tape, k.index, k.carries, k.psi, k.cp, k.xb].map((buffer, binding) => ({ binding, resource: { buffer } })),
     });
     // the step-length change pass (see retime)
     k.rtParams = buf(16, U.UNIFORM | U.COPY_DST);
@@ -125,7 +133,16 @@ export class GpuEngine {
     this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
   }
   /** The coupling's SAV variable r (consistent with the displacement) and the stress-mode count. */
-  writeCoupling(k, r, vk = -1, q2 = 0) { this.device.queue.writeBuffer(k.state, k.NN * 12, new Float32Array([r, k.na, vk, q2])); }
+  writeCoupling(k, r, vk = -1, q2 = 0) {
+    const v = new Float32Array([r, k.na, vk, q2]);
+    for (let p = 0; p < k.groups; p++) this.device.queue.writeBuffer(k.state, k.NN * 12 + 16 * p, v);
+  }
+  /** Encode one batch: split kernels start with the exchange's barrier counter at zero. */
+  encodeRun(enc, k, timestamps) {
+    if (k.split) enc.clearBuffer(k.xb, 0, 16);
+    const pass = enc.beginComputePass(timestamps);
+    pass.setPipeline(k.pipeline); pass.setBindGroup(0, k.bind); pass.dispatchWorkgroups(k.groups); pass.end();
+  }
 
   clear() {
     const k = this.kernel; if (!k) return;
@@ -138,7 +155,7 @@ export class GpuEngine {
   writeState({ cur, prev, carries = {}, e, r = Math.sqrt(2 * VK_EPS), vk = -1 }) {
     const k = this.kernel; if (!k) return;
     this.writeCoupling(k, r, vk);   // vk: the strength r was computed for (else the kernel recomputes r)
-    const NN = k.NN, ix = k.grid.ix, NI = ix.length, st = new Float32Array(3 * NN);
+    const NN = k.NN, ix = k.order, NI = ix.length, st = new Float32Array(3 * NN);
     st.set(cur, 0); st.set(prev, NN); if (e) st.set(e, 2 * NN);
     this.device.queue.writeBuffer(k.state, 0, st);
     const cr = new Float32Array(Math.max(4, k.spec.carries.length * NI));
@@ -166,8 +183,8 @@ export class GpuEngine {
   /** Run one batch synchronously in submission order with the given block; used by the benchmark. */
   submit(k, block) {
     this.device.queue.writeBuffer(k.params, 0, block);
-    const enc = this.device.createCommandEncoder(), pass = enc.beginComputePass();
-    pass.setPipeline(k.pipeline); pass.setBindGroup(0, k.bind); pass.dispatchWorkgroups(1); pass.end();
+    const enc = this.device.createCommandEncoder();
+    this.encodeRun(enc, k);
     this.device.queue.submit([enc.finish()]);
   }
 
@@ -178,8 +195,7 @@ export class GpuEngine {
     dev.queue.writeBuffer(k.params, 0, block);
     const rb = dev.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     const enc = dev.createCommandEncoder();
-    const pass = enc.beginComputePass({ timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } });
-    pass.setPipeline(k.pipeline); pass.setBindGroup(0, k.bind); pass.dispatchWorkgroups(1); pass.end();
+    this.encodeRun(enc, k, { timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } });
     enc.resolveQuerySet(this.querySet, 0, 2, this.queryBuf, 0); enc.copyBufferToBuffer(this.queryBuf, 0, rb, 0, 16);
     dev.queue.submit([enc.finish()]);
     await rb.mapAsync(GPUMapMode.READ);
@@ -208,8 +224,7 @@ export class GpuEngine {
       K.pool.push(rb);
     }
     const enc = dev.createCommandEncoder();
-    const pass = enc.beginComputePass(this.timestamps ? { timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : undefined);
-    pass.setPipeline(K.pipeline); pass.setBindGroup(0, K.bind); pass.dispatchWorkgroups(1); pass.end();
+    this.encodeRun(enc, K, this.timestamps ? { timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : undefined);
     if (rb.time) { enc.resolveQuerySet(this.querySet, 0, 2, this.queryBuf, 0); enc.copyBufferToBuffer(this.queryBuf, 0, rb.time, 0, 16); }
     enc.copyBufferToBuffer(K.tape, 0, rb.tape, 0, k * 4);
     enc.copyBufferToBuffer(K.state, 0, rb.state, 0, NN * 12);

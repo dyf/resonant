@@ -7,6 +7,7 @@ import { Resampler } from '../engine/resample.js';
 import { ModeSolver } from '../modal/solver.js';
 import { ModalEngine } from '../modal/engine.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
+import { airyModes } from '../engine/coupling.js';
 import { GpuEngine, TAPE_CAPACITY } from './gpu.js';
 import { AudioOut } from './audio.js';
 import { Renderer } from './draw.js';
@@ -17,7 +18,7 @@ import { runBench } from './bench.js';
 const $ = (id) => document.getElementById(id);
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const GPU_LATENCY = 0.1;            // seconds of audio the GPU engine computes ahead
-const MIC_DEFAULT = { drum: [0.3, -0.15], cymbal: [0.55, -0.3], kick: [0.18, 0] };
+const MIC_DEFAULT = { drum: [0.3, -0.15], cymbal: [0.55, -0.3], kick: [0.18, 0], hihat: [-0.86, -0.1] };
 const ALL = { ...INSTRUMENTS, kick };   // the kick is modal (src/kick), outside the grid instruments' code generators
 const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 
@@ -25,7 +26,7 @@ const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 
 const ui = { inst: 'drum', backend: 'gpu', shape: 'round', tool: 'stick', snapshot: false, simRate: 48000,
   tension: 0.4, damp: 0.3, hard: 0.55, vol: 0.6, wash: 0.6, gridSize: {},
-  reso: 0.2, port: 0, kmic: 'inside' };
+  reso: 0.2, port: 0, kmic: 'inside', pedal: 0.15, foot: false };
 const run = { spec: null, grid: null, P: null, K: 1, fs: 48000, ex: makeExcitation(), out: null,
   backend: 'gpu', busy: true, paused: false, produced: 0, mic: MIC_DEFAULT.drum, finger: null, surface: null,
   // hybrid playing (src/modal): which engine is sounding, and the page's modal engine for the GPU backend
@@ -77,15 +78,17 @@ async function configure() {
   run.P = spec.setParams(ui, run.fs, run.K, R);
   run.out = makeOutput(spec, run.fs); run.rs = null;
   Object.assign(run.ex, makeExcitation(), { frad: ENGINE.fingerRadius * R, mk: micCell() });
+  if (spec.rodTarget) { const z = rodTarget(); run.ex.act = { z, v: 0, T: z, w: PEDAL_RATE }; }
   renderer.setGrid(run.grid);
   Object.assign(run, { engine: 'grid', modal: null, draining: false, lastVis: null, modes: spec.modal ? 'computing modes…' : '' });
   const slider = $('gridsz'); slider.max = max; slider.value = G;
 
   if (backend === 'gpu') {
     try { await gpu.use(spec, run.grid); } catch (e) { fail(e.message); return; }
+    if (spec.coupling?.kind === 'stretch' && !spec.modal) gpu.setAiry(airyModes(null, run.grid, 0, 'stretch'));
     audio.post({ t: 'ring' });
   } else {
-    audio.post({ t: 'cpu', id: spec.id, G, R, ui: { shape: ui.shape }, K: run.K, fs: run.fs, frad: run.ex.frad, mk: run.ex.mk, cfg: token });
+    audio.post({ t: 'cpu', id: spec.id, G, R, ui: { shape: ui.shape }, K: run.K, fs: run.fs, frad: run.ex.frad, mk: run.ex.mk, cfg: token, act: run.ex.act });
     audio.post({ t: 'params', P: run.P, K: run.K });
   }
   if (token !== cfgToken) return;  // a newer configure() superseded this one
@@ -93,6 +96,21 @@ async function configure() {
   run.busy = false;
   showPitch(); describe();
   if (spec.modal) loadModes(token, spec, run.grid, backend);
+}
+
+/* hi-hat pedal: the rod moves towards the pedal's position, critically damped; the foot closes it fast */
+const PEDAL_RATE = 2 * Math.PI * 12, FOOT_RATE = 2 * Math.PI * 200, RELEASE_RATE = 2 * Math.PI * 25;
+const rodTarget = () => run.spec.rodTarget(ui.foot ? 1 : ui.pedal);
+function movePedal(rate) {
+  if (!run.spec?.rodTarget) return;
+  const act = { T: rodTarget(), w: rate };
+  if (run.backend === 'gpu') Object.assign(run.ex.act, act);
+  else audio.post({ t: 'act', act });
+}
+function setFoot(down) {
+  if (ui.foot === down || !run.spec?.rodTarget) return;
+  ui.foot = down; ensureAudio(); movePedal(down ? FOOT_RATE : RELEASE_RATE);
+  $('foot').setAttribute('aria-pressed', String(down));
 }
 
 /** The kick: its modal engine runs in the audio worklet whichever engine is chosen; the page draws the batter. */
@@ -263,7 +281,7 @@ function tick(now) {
   }
   if (run.surface) { renderer.setSurface(run.surface); run.surface = null; }
   if (run.grid) renderer.draw({ look: run.spec.look, shape: run.spec.look ? 0 : SHAPE_NAMES.indexOf(ui.shape), snapshot: ui.snapshot,
-    mic: run.mic, finger: run.finger, fingerRadius: FINGER_DRAW_RADIUS });
+    mic: run.mic, finger: run.finger, fingerRadius: FINGER_DRAW_RADIUS, draw: run.spec.draw });
   meter.draw(now, run.backend, run.backend === 'gpu' && gpu.software, run.engine);
 }
 
@@ -296,7 +314,10 @@ function playGrid(k, send) {
     return playModes(k, send);
   }
   const Kd = run.K;
-  if (gpu.dispatch(k, run, {
+  // instruments that know when parts of the GPU work don't matter (the hi-hat) say so per batch
+  const P0 = run.P;
+  if (run.spec.schedule) run.P = { ...P0, ...run.spec.schedule(P0, run.grid, run.ex, run.lastVis, run.fs) };
+  const sent = gpu.dispatch(k, run, {
     samples: (s) => { if (send) sendSamples(s); },
     vis: (v) => {
       v.K = Kd;                      // the step count this state was simulated with
@@ -305,7 +326,9 @@ function playGrid(k, send) {
           canUseModes(run.spec, run.P, run.grid, run.ex, v.u, prevAtK(v), (run.ex.samp - run.gridSince) / run.fs, 128, run.modal.ctx)) run.draining = true;
     },
     timing: (wallMs, gpuMs, audioMs) => meter.sample(wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
-  }) && send) run.produced += (k * audio.sampleRate) / run.fs;
+  });
+  run.P = P0;
+  if (sent && send) run.produced += (k * audio.sampleRate) / run.fs;
 }
 
 /* -------------------------------- input --------------------------------- */
@@ -362,15 +385,16 @@ segmented('view', (v) => { ui.snapshot = v === '1'; });
 segmented('inst', (v) => {
   ui.inst = v;
   const cym = v === 'cymbal', kk = v === 'kick';
-  $('shapeGrp').hidden = cym || kk; $('washGrp').hidden = !cym; $('kickGrp').hidden = !kk;
-  $('tLab').textContent = cym ? 'Thickness' : kk ? 'Batter tuning' : 'Tension';
-  $('tLo').textContent = cym ? 'thin, dark' : 'slack, low';
-  $('tHi').textContent = cym ? 'thick, bright' : 'tight, high';
+  const hh = v === 'hihat', plate = cym || hh;
+  $('shapeGrp').hidden = plate || kk; $('washGrp').hidden = !plate; $('kickGrp').hidden = !kk; $('hhGrp').hidden = !hh;
+  $('tLab').textContent = plate ? 'Thickness' : kk ? 'Batter tuning' : 'Tension';
+  $('tLo').textContent = plate ? 'thin, dark' : 'slack, low';
+  $('tHi').textContent = plate ? 'thick, bright' : 'tight, high';
   $('dLab').textContent = kk ? 'Muffling' : 'Damping';
   $('hLab').textContent = kk ? 'Beater' : 'Mallet';
   $('hLo').textContent = kk ? 'felt' : 'felt';
   $('hHi').textContent = kk ? 'plastic' : 'wood stick';
-  if (kk) { ui.shape = 'round'; pressSegment('shape', 'round'); }
+  if (kk || hh) { ui.shape = 'round'; pressSegment('shape', 'round'); }
   if (cym) { ui.shape = 'round'; pressSegment('shape', 'round'); }
   run.mic = MIC_DEFAULT[v];
   configure();
@@ -384,6 +408,11 @@ for (const id of ['tension', 'damp', 'hard', 'vol', 'wash', 'reso']) {
   });
 }
 segmented('port', (v) => { ui.port = +v; updateParams(); });
+$('pedal').addEventListener('input', (e) => { ui.pedal = +e.target.value; movePedal(PEDAL_RATE); });
+$('foot').addEventListener('pointerdown', (e) => { e.preventDefault(); setFoot(true); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('foot').addEventListener(ev, () => setFoot(false));
+document.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && e.target === document.body) setFoot(true); });
+document.addEventListener('keyup', (e) => { if (e.code === 'KeyF') setFoot(false); });
 segmented('kmic', (v) => { ui.kmic = v; if (run.spec?.kind === 'kick') audio.post({ t: 'kickMic', mic: v, gain: run.spec.outGain[v] }); });
 const gridSlider = $('gridsz');
 gridSlider.addEventListener('input', () => { $('gridLab').textContent = `${gridSlider.value}×${gridSlider.value} · release to rebuild`; });
@@ -406,6 +435,11 @@ $('clear').addEventListener('click', () => {
     addHit(run.ex, { x: G / 2 + 0.4 * R, y: G / 2 - 0.2 * R, w: 0.045 * R, amp: 0.5, durS: 60 }, 2);
   }
   requestAnimationFrame(frame);
+  // dev build: #bench, or the ` key (an artifact's address can't carry the #)
+  if (__DEV__) document.addEventListener('keydown', async (e) => {
+    if (e.code !== 'Backquote' || run.paused) return;
+    run.paused = true; await runBench({ gpu, wasm, wasmMeta, ui, output: status }); run.paused = false; configure();
+  });
   if (__DEV__ && location.hash === '#bench') {
     run.paused = true;
     await runBench({ gpu, wasm, wasmMeta, ui, output: status });

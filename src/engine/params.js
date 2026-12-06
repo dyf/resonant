@@ -5,10 +5,12 @@
  *   ht[16]   four hits: start step (relative to this batch), duration in steps
  *   steps K mk seed  (u32)
  *   fx fy fdamp frad pl0 pl1 rb0 rb1 edec  (f32)  finger and display
+ *   az0 av0 aT aw ah  (f32)  actuator (a hi-hat rod): position and speed at the batch start,
+ *                    target, approach rate (critically damped), step length in seconds
  *   ...instrument parameters (f32)
  */
 export const ENGINE_U32 = ['steps', 'K', 'mk', 'seed'];
-export const ENGINE_F32 = ['fx', 'fy', 'fdamp', 'frad', 'pl0', 'pl1', 'rb0', 'rb1', 'edec'];
+export const ENGINE_F32 = ['fx', 'fy', 'fdamp', 'frad', 'pl0', 'pl1', 'rb0', 'rb1', 'edec', 'az0', 'av0', 'aT', 'aw', 'ah'];
 /**
  * Forces and per-step losses are defined per step at 48 kHz with one step per
  * sample. stepScale(K, fs) is how many steps a 48 kHz sample is split into at
@@ -35,7 +37,8 @@ export function layout(spec) {
 
 /** Excitation state: hits, finger, mic. Positions are in grid cells. */
 export function makeExcitation() {
-  return { hits: [], finger: false, fpos: [0, 0], frad: 2, press: 0, rub: 0, mk: 0, seed: 1, samp: 0 };
+  // act: an actuator moving towards T, critically damped at rate w (1/s); z, v in displacement units and per second
+  return { hits: [], finger: false, fpos: [0, 0], frad: 2, press: 0, rub: 0, mk: 0, seed: 1, samp: 0, act: { z: 0, v: 0, T: 0, w: 0 } };
 }
 
 /**
@@ -62,6 +65,8 @@ export function packParams(spec, lay, ex, P, K, k, fs, f32, u32) {
   f32[O.pl0] = (ENGINE.pressForce * ex.press) / (r * r); f32[O.pl1] = (ENGINE.pressForce * press1) / (r * r);
   f32[O.rb0] = (ENGINE.rubForce * ex.rub) / r ** 1.5; f32[O.rb1] = (ENGINE.rubForce * rub1) / r ** 1.5;
   f32[O.edec] = Math.exp(-1 / (ENGINE.glowTime * fs * K));
+  const a = ex.act ?? { z: 0, v: 0, T: 0, w: 0 };
+  f32[O.az0] = a.z; f32[O.av0] = a.v; f32[O.aT] = a.T; f32[O.aw] = a.w; f32[O.ah] = 1 / (fs * K);
   for (const n of spec.params) f32[O[n]] = P[n];
   advance(ex, k, fs);
 }
@@ -75,7 +80,14 @@ function fingerAfter(ex, k, fs) {
 export function advance(ex, k, fs) {
   const { press1, rub1 } = fingerAfter(ex, k, fs);
   ex.press = press1; ex.rub = rub1; ex.samp += k;
+  if (ex.act) Object.assign(ex.act, actuatorAt(ex.act, k / fs));
   ex.hits = ex.hits.filter((h) => h.startS + h.durS > ex.samp - 1);
+}
+
+/** The actuator t seconds on: z = T + (A + B t) e^(-w t), A = z0 - T, B = v0 + w A (the kernels use the same form). */
+export function actuatorAt(a, t) {
+  const A = a.z - a.T, B = a.v + a.w * A, e = Math.exp(-a.w * t);
+  return { z: a.T + (A + B * t) * e, v: (B - a.w * (A + B * t)) * e };
 }
 
 /** Is the finger touching, or still settling or ringing from a rub? */
@@ -83,7 +95,7 @@ export const fingerActive = (ex) => ex.finger || ex.press > 1e-4 || ex.rub > 1e-
 
 /** Add a hit; keeps at most four. `h` is {x, y, w, amp, durS} in grid units. */
 export function addHit(ex, h, startS) {
-  ex.hits.push({ ...h, startS });
+  ex.hits.push({ ...h, startS }); ex.lastHit = Math.max(ex.lastHit ?? -1e9, startS);
   if (ex.hits.length > 4) ex.hits.shift();
 }
 

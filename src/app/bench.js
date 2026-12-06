@@ -21,28 +21,36 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
   log(gpu ? `GPU: ${gpu.name}${gpu.subgroups ? ' (subgroups)' : ''}` : 'GPU: none');
   const instance = new WebAssembly.Instance(new WebAssembly.Module(wasm));
 
-  const airyFor = (spec, grid) => (spec.coupling ? airyModes(probeOperators(new CpuCore(instance, spec), spec, grid).L, grid, spec.coupling.airyModes, spec.coupling.kind) : null);
+  const airyFor = (spec, grid) => (spec.coupling ? airyModes(spec.coupling.kind === 'stretch' ? null : probeOperators(new CpuCore(instance, spec), spec, grid).L, grid, spec.coupling.airyModes, spec.coupling.kind) : null);
   for (const spec of Object.values(INSTRUMENTS)) {
     const u = { ...ui, shape: 'round', wash: 0.6 };
     if (gpu) {
-      const { G, R } = spec.grid.gpu, grid = buildGrid(spec, G, R, u), WG = gpu.wgFor(spec);
-      const airy = airyFor(spec, grid);
+      const { G, R } = spec.grid.gpu, grid0 = buildGrid(spec, G, R, u), WG = gpu.wgFor(spec);
+      const airy0 = airyFor(spec, grid0);
       // every simulation rate at the page's settings; for the cymbal also the clean ring (no wash)
-      const runs = [...RATES.map((fs) => [fs, spec.coupling ? 'crash' : 'full', u.wash]), ...(spec.coupling ? [[48000, 'no wash', 0]] : [])];
-      const k = await gpu.build(spec, grid, 0, WG); gpu.setAiry(airy, k);
-      for (const [fs, label, wash] of runs) {
-        const K = spec.steps(u, fs, R);
+      const runs = [...RATES.map((fs) => [fs, spec.coupling ? 'crash' : 'full', u.wash, WG]), ...(spec.coupling ? [[48000, 'no wash', 0, WG]] : []),
+        // two workgroups in contact: compare thread counts
+        // two plates in contact: without the edge exchange (open), and without either
+        ...(spec.contact ? [[48000, 'crash, no exchange', u.wash, WG], [48000, 'no wash, no exchange', 0, WG], [48000, 'pressed shut', u.wash, WG], [48000, 'pressed shut, no wash', 0, WG], [48000, 'pressed shut, no exchange', u.wash, WG], [48000, 'pressed shut @96', u.wash, WG], [48000, 'pressed shut @112', u.wash, WG]] : [])];
+      for (const [fs, label, wash, WG] of runs) {
+        // a label ending '@N' runs on an N-wide grid instead of the default
+        const at = /@(\d+)$/.exec(label), Gr = at ? +at[1] : G, Rr = at ? (R * Gr) / G : R;
+        const grid = at ? buildGrid(spec, Gr, Rr, u) : grid0, airy = at ? airyFor(spec, grid) : airy0;
+        const k = await gpu.build(spec, grid, 0, WG); gpu.setAiry(airy, k);
+        const K = spec.steps(u, fs, Rr);
         const lay = layout(spec), block = new ArrayBuffer(lay.size), ex = makeExcitation();
         ex.mk = grid.ix[grid.ix.length >> 1];
-        packParams(spec, lay, ex, spec.setParams({ ...u, wash }, fs, K, R), K, batch, fs, new Float32Array(block), new Uint32Array(block));
+        if (label.startsWith('pressed')) { const z = spec.rodTarget(1); Object.assign(ex.act, { z, v: 0, T: z, w: 2 * Math.PI * 12 }); }
+        const P = spec.setParams({ ...u, wash }, fs, K, Rr); if (label.includes('no exchange')) P.cx = 0;
+        packParams(spec, lay, ex, P, K, batch, fs, new Float32Array(block), new Uint32Array(block));
         const time = async (n) => { const t0 = performance.now(); for (let i = 0; i < n; i++) gpu.submit(k, block); await gpu.device.queue.onSubmittedWorkDone(); return (performance.now() - t0) / n; };
-        await time(gpu.software ? 1 : 3);
+        await time(gpu.software ? 1 : label.startsWith('pressed') ? 120 : 3);   // pressed: let the cymbals settle into contact
         const ms = await time(gpu.software ? 2 : 15);              // software WebGPU: just check it runs
         // the kernel's own GPU time (timestamps): what it would take with the GPU to itself; best of several
         let own = Infinity;
         for (let i = 0; i < (gpu.software ? 1 : 15); i++) { const t = await gpu.timedSubmit(k, block); if (t != null) own = Math.min(own, t); }
         const rt = (x) => `${(((batch / fs) * 1000) / x).toFixed(2)}× real time (${((x * 1000) / (batch * K)).toFixed(2)} µs/step)`;
-        log(`${spec.name} GPU ${label} at ${fs / 1000} kHz, ${K} steps/sample (${G}×${G}, ${WG} threads): wall ${rt(ms)}${Number.isFinite(own) ? `; GPU alone ${rt(own)}` : ''}`);
+        log(`${spec.name} GPU ${label} at ${fs / 1000} kHz, ${K} steps/sample (${Gr}×${Gr}, ${WG} threads): wall ${rt(ms)}${Number.isFinite(own) ? `; GPU alone ${rt(own)}` : ''}`);
       }
     }
     const { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, u);

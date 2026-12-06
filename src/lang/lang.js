@@ -13,7 +13,8 @@
  *   atom   := FLOAT | NAME | $param | U(dx,dy) | F_field(dx,dy) | C_carry
  *           | PREV | fn(args) | '(' expr ')'
  *
- * Names provided by the engine: hitF, fingerDamp, fingerForce.
+ * Names provided by the engine: hitF, fingerDamp, fingerForce, actA (the actuator's
+ * acceleration in displacement per step^2: a hi-hat rod carrying a cymbal).
  * Outputs: `un` (next displacement, required); `ud` (optional, default 1): the
  * factor that turns a force into displacement in this update, 1/(1 + damping),
  * which the engine's plate coupling (src/engine/coupling.js) needs.
@@ -22,7 +23,7 @@
  */
 
 export const STENCIL_RADIUS = 2;
-export const ENGINE_INPUTS = ['hitF', 'fingerDamp', 'fingerForce'];
+export const ENGINE_INPUTS = ['hitF', 'fingerDamp', 'fingerForce', 'actA'];
 const BUILTINS = { exp: 1, sin: 1, cos: 1, sqrt: 1, abs: 1, max: 2, min: 2 };
 const KEYWORDS = new Set(['let', 'var', 'if', 'else', 'return']);
 

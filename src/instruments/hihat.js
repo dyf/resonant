@@ -1,0 +1,135 @@
+/**
+ * Hi-hat: two cymbals facing each other, drawn side by side (top cymbal left,
+ * bottom right). Each is the cymbal's stiff plate with its stretching crash
+ * (src/engine/coupling.js). The engine's contact (spec.contact) presses the
+ * pair of cells that face each other apart whenever they meet: the top cymbal's
+ * cell at (i, j) faces the bottom one's at (i + G/2, j).
+ *
+ * The top cymbal is clamped at its centre to the rod, which the pedal moves
+ * (the engine's actuator, ex.act). The top cymbal is simulated in the rod's
+ * frame: its displacement is relative to the rod, it feels the rod's
+ * acceleration as a body force (actA), and the gap to the bottom cymbal is
+ * the rest separation (field gap) plus the rod's position (actZ). Pedal up:
+ * the rod sits OPEN above the closed position; pedal down: PRESS below it, so
+ * the cymbals clamp together and bend.
+ *
+ * Displacement unit: about a millimetre at the edge (see MM).
+ */
+const XC = 16 / 31, RD = 13.5 / 31;           // disc centre offset and radius in units of the grid R (R = G * 31/64): 2.5 empty cells between the discs, so the plate stencils never reach across
+export const MM = 0.14;                         // displacement units per millimetre: a full stick hit moves the edge ~1.5 mm (0.21 units)
+
+/** The facing pairs (top cells), the offset to their partners, and the narrowest rest gap. */
+function pairsOf(grid) {
+  const off = grid.G / 2, pairs = [];
+  let gapMin = Infinity;
+  for (const k of grid.ix) if (grid.fields.gap[k] < 1e8 && grid.inside[k + off]) { pairs.push(k); gapMin = Math.min(gapMin, grid.fields.gap[k]); }
+  return { off, pairs, gapMin };
+}
+
+function disc(x, y) {
+  const top = x < 0, cx = top ? -XC : XC, dx = x - cx, rho = Math.hypot(dx, y) / RD;
+  return { top, rho, xl: dx / RD };
+}
+
+export const hihat = {
+  id: 'hihat',
+  name: 'Hi-hat',
+  look: 2,
+  output: { pickup: 'acceleration', gain: 40 },
+  // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
+  grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 32, R: 15.5 } },
+  draw: { xc: XC, rd: RD },
+  stepsPerSample: { gpu: 4, cpu: 4 },
+  params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx'],
+  fields: ['dk', 'top', 'clamp', 'gap', 'felt'],
+  carries: ['lp'],
+  helpers: [],
+  coupling: { kind: 'stretch', airyModes: 8, strength: 'vk' },
+  // the cells facing each other G/2 apart; gap: rest separation of the top cell from the one it faces (huge: never meet)
+  contact: { field: 'gap', offset: (grid) => grid.G / 2, K: 'ck', lam: 'cl', visc: 'cv', friction: 'cf', squeeze: 'sq', squeezeMin: 'sm' },
+  mask: (x, y) => { const d = disc(x, y); return d.rho < 1 && d.rho > 0.1; },
+  fieldValue: {
+    dk: (x, y) => { const d = disc(x, y), r = d.rho; return (r < 0.3 ? 1 : 0.42 - (0.15 * (r - 0.3)) / 0.7) * (d.top ? 1 : 1.25); },
+    top: (x, y) => (disc(x, y).top ? 1 : 0),
+    clamp: (x, y) => (disc(x, y).rho < 0.17 ? 1 : 0),
+    felt: (x, y) => { const r = disc(x, y).rho; return r < 0.32 ? 1 : 0; },   // the felt washers around the clamp
+    // the cymbals bow towards each other: a few mm apart near the edge, ~15 mm further in; the bottom one is
+    // tilted, so its edge meets the top first on the side away from the player (x > 0 locally)
+    // (cells more than 2 mm apart at rest never meet, even pressed, and the air between them barely matters: no pair, nothing to exchange)
+    gap: (x, y) => { const d = disc(x, y), g = 14 * (1 - d.rho) ** 1.5 + 0.8 * (1 - d.xl); return d.top && d.rho >= 0.17 && g < 2 ? MM * g : 1e9; },
+  },
+  hit: { width: (hard) => 0.018 + 0.036 * (1 - hard), seconds: (hard) => 0.00006 + 0.0009 * (1 - hard), amp: 0.5 },
+  finger: { damp: 0.012 },
+
+  /** The pedal: rod position (displacement units) for pedal 0 (up, open) ... 1 (down, pressed). */
+  OPEN: 9 * MM, PRESS: 1.5 * MM,
+  rodTarget(pedal) { return this.OPEN - pedal * (this.OPEN + this.PRESS); },
+
+  steps(ui, fs) { return Math.max(2, Math.ceil((((0.5 + 0.45 * ui.tension) * 48000) / fs) / 0.2375 - 1e-9)); },
+  setParams(ui, fs, K, R) {
+    const r = (K * fs) / 48000;
+    const mu = (0.5 + 0.45 * ui.tension) / r;
+    const T60 = 0.4 + 6 * (1 - ui.damp) ** 1.5;
+    // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth per step)
+    return { mu2: mu * mu, s0: 6.9 / (T60 * fs * K), s1: ((4e-6 + 1.2e-5 * ui.damp) * 4) / r, vk: (300 * ui.wash) / (r * r),
+      ck: (this.contactK ?? 400) / (r * r), cl: (this.contactLam ?? 0) * r, cv: (this.contactVisc ?? 0.05) / r, cf: 1 - (1 - (this.contactRub ?? 0.01)) ** (1 / r), sf: (this.felt ?? 0.0005) / r,
+      // squeeze film: relative damping rate ~80/s at a 0.5 mm gap over a ~2 cm band (12 mu L^2 / h^3 / (rho H)), per step
+      sq: ((this.squeeze ?? 1) * 80 * (0.5 * MM) ** 3) / (fs * K), sm: 0.05 * MM, cx: 1 };
+  },
+  /**
+   * GPU work to skip for the next batch (the page calls this; the CPU engine always does everything):
+   *   cx 0  no edge exchange: the cymbals can't come within ~1 mm of each other during the batch (the air
+   *         between them is negligible there too): the rod isn't moving, and the gap at its narrowest stays
+   *         wider than both edges' motion plus what a recent hit could add.
+   *   vk 0  no crash: the vibration's stretching is under 3% of the bending stiffness everywhere and no hit is
+   *         starting (the vibration: the state minus a running average, so a closed hat's static bend doesn't count).
+   * v: the latest state read back (a few batches old: without hits or the rod, motion only decays).
+   */
+  schedule(P, grid, ex, v, fs) {
+    if (!v) return {};
+    const c = (this._cache?.grid === grid) ? this._cache : (this._cache = { grid, ...pairsOf(grid) });
+    const since = (ex.samp - Math.max(-1e9, ...ex.hits.map((h) => h.startS), ex.lastHit ?? -1e9)) / fs;
+    const hitBound = since < 0.3 ? 0.6 : 0;
+    const a = ex.act, moving = Math.abs(a.v) > 0.05 || Math.abs(a.T - a.z) > 0.01;
+    let At = 0, Ab = 0;
+    for (const k of c.pairs) { At = Math.max(At, Math.abs(v.u[k])); Ab = Math.max(Ab, Math.abs(v.u[k + c.off])); }
+    const open = !moving && c.gapMin + Math.min(a.z, a.T) - (At + Ab + hitBound) > 1 * MM;
+    // the crash is only dropped while the cymbals are apart and quiet; once dropped it stays off until the next hit
+    // or until they come together (pressed cymbals hold a static bend that the stretching stiffens)
+    if (!open || since < 0.05) c.off2 = false;
+    let crash = !open || since < 0.05;
+    if (!crash && !c.off2 && P.vk > 0) {
+      const G = grid.G, lim = (0.03 * P.mu2) / P.vk, u = v.u;
+      if (!c.mean || c.vis === undefined) c.mean = Float32Array.from(u);
+      if (c.vis !== v) { c.vis = v; for (const k of grid.ix) c.mean[k] = 0.8 * c.mean[k] + 0.2 * u[k]; }
+      const d = (k) => u[k] - c.mean[k];
+      for (const k of grid.ix) {
+        const gx = 0.5 * (d(k + 1) - d(k - 1)), gy = 0.5 * (d(k + G) - d(k - G));
+        if (0.5 * (gx * gx + gy * gy) > lim) { crash = true; break; }
+      }
+      if (!crash) c.off2 = true;
+    }
+    return { cx: open ? 0 : 1, ...(crash ? {} : { vk: 0 }) };
+  },
+
+  pitch: () => null,
+  noPitch: ['No pitch', 'two cymbals clashing · pedal to open and close'],
+
+  update: `
+    let c = U(0,0); let l = U(-1,0); let r = U(1,0); let d = U(0,-1); let t = U(0,1);
+    let L2 = U(-2,0); let R2 = U(2,0); let D2 = U(0,-2); let T2 = U(0,2);
+    let LU = U(-1,1); let LD = U(-1,-1); let RU = U(1,1); let RD = U(1,-1);
+    let lap = l + r + d + t - 4.0*c;
+    let bi = F_dk(-1,0)*(L2 + c + LU + LD - 4.0*l) + F_dk(1,0)*(R2 + c + RU + RD - 4.0*r)
+           + F_dk(0,-1)*(D2 + c + LD + RD - 4.0*d) + F_dk(0,1)*(T2 + c + LU + RU - 4.0*t)
+           - 4.0*F_dk(0,0)*lap;
+    let sd = $s0 + fingerDamp + $sf*F_felt(0,0);
+    let inv = 1.0 / (1.0 + sd);
+    ud = inv;
+    // the top cymbal rides on the rod: in the rod's frame it feels the rod's acceleration
+    un = (2.0*c - (1.0 - sd)*PREV - $mu2*bi + $s1*(lap - C_lp)) * inv - hitF - fingerForce - actA*F_top(0,0);
+    // both cymbals are held at the centre (the top by the clutch, the bottom by the stand's cup)
+    if (F_clamp(0,0) > 0.5) { un = 0.0; ud = 0.0; }
+    C_lp = lap;
+  `,
+};

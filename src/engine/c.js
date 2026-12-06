@@ -1,6 +1,7 @@
 import { compileInstrument, emit } from '../lang/lang.js';
 import { layout } from './params.js';
 import { MODAL_C } from '../modal/kernel.js';
+import { contactSolve } from './wgsl.js';
 import { KICK_C } from '../kick/kernel.js';
 import { cCoupling } from './coupling.js';
 
@@ -50,7 +51,7 @@ export function genC(spec, cfg) {
   const helpers = prog.helpers.map((h) =>
     `static inline float ${p}${h.name}(${h.args.map((a) => `float ${a}`).join(', ')}) {\n${emit(h.ast, 'c', { indent: '  ' })}\n}`).join('\n');
   const update = emit(prog.update, 'c', { helperPrefix: p, indent: '          ' });
-  const cc = cCoupling(spec, p);
+  const cc = cCoupling(spec, p), CT = spec.contact;
 
   const sweep = (touched) => `
       for (unsigned j = 2; j < G - 2; j++) {
@@ -66,7 +67,8 @@ export function genC(spec, cfg) {
           float un = 0, ud = 1; const float pv = A[V + k]; (void)ud; (void)pv;
 ${update}
           un *= ${p}M[k];
-          ${cc ? cc.sweep : ''}
+          ${cc ? cc.sweep : ''}${CT ? `
+          ${p}CUD[k] = ud;` : ''}
           A[V + k] = un;
           ${p}E[k] = fmaxf(fabsf(un), ${p}E[k]*Q.edec);
         }
@@ -90,6 +92,9 @@ ${spec.fields.map((f) => `static float F_${f}[GM*GM];`).join('\n')}
 ${spec.carries.map((c) => `static float C_${c}[GM*GM];`).join('\n')}
 ${helpers}
 ${cc ? cc.decl : ''}
+${CT ? `static float ${p}CUD[GM*GM];
+${contactSolve('c', CT).replace('contactF', `${p}contactF`)}
+#define contactF ${p}contactF` : ''}
 
 EXPORT void ${p}setG(unsigned g) { ${p}G = g; }
 EXPORT unsigned ${p}gmax(void) { return GM; }
@@ -121,6 +126,9 @@ EXPORT unsigned ${p}run(void) {
       if (ph >= 0 && ph < 1) { float q = sinf(3.14159265f*ph); hf[h] = Q.hit[h*4 + 3]*q*q; hitOn = 1; }
     }
     const float fr = fs / (float)Q.steps;
+    const float at = fs*Q.ah, aA = Q.az0 - Q.aT, aB = Q.av0 + Q.aw*aA, ae = expf(-Q.aw*at);
+    const float actZ = Q.aT + (aA + aB*at)*ae, actA = ae*(Q.aw*Q.aw*(aA + aB*at) - 2.0f*Q.aw*aB)*Q.ah*Q.ah;
+    (void)actZ; (void)actA;
     float fF = 0;
     if (fingerOn) fF = Q.pl0 + (Q.pl1 - Q.pl0)*fr + (Q.rb0 + (Q.rb1 - Q.rb0)*fr)*hsh(Q.seed + s);
     const unsigned U = ${p}cu*NN, V = (1u - ${p}cu)*NN;
@@ -132,7 +140,29 @@ EXPORT unsigned ${p}run(void) {
     }
     if (fingerOn || hitOn) {${sweep(true)}
     } else {${sweep(false)}
-    }${cc ? cc.post : ''}
+    }${CT ? `
+    { /* contact: press the facing cells apart (see contactF) */
+      const unsigned OFF = G / 2u;
+      for (unsigned j = 2; j < G - 2; j++) for (unsigned i = ${p}LO[j]; i < ${p}HI[j]; i++) {
+        const unsigned k = j*G + i; const float gp = F_${CT.field}[k];
+        const unsigned kb = k + OFF;
+        if (!(gp < 1e8f) || ${p}M[k] == 0 || ${p}M[kb] == 0) continue;   /* both cells inside (outside cells have no gap: 0) */
+        const float u = 1.0f / (1.0f + Q.s0);   /* both cymbals' force factor, as the GPU's split kernel (the finger's damping left out) */
+        { /* the air squeezed between them (see the WGSL) */
+          const float hs = fmaxf(gp + actZ + A[V + k] - A[V + kb], Q.${CT.squeezeMin}), eta = fminf(0.5f, Q.${CT.squeeze} / (hs*hs*hs));
+          const float sqd = 0.5f*eta*((A[V + k] - A[U + k]) - (A[V + kb] - A[U + kb]));
+          ${cc ? `if (vkOn) { vkP1[0] += -${p}GV[k]*sqd; vkP1[1] += ${p}GV[kb]*sqd; }` : ''}
+          A[V + k] -= sqd; A[V + kb] += sqd;
+        }
+        const float F = contactF(gp + actZ + A[V + k] - A[V + kb], -(gp + actZ + A[U + k] - A[U + kb]), 2.0f * u);
+        if (F > 0) {
+          const float at = A[V + k] + u*F, ab = A[V + kb] - u*F;
+          const float nt = at - Q.${CT.friction}*(at - A[U + k]), nb = ab - Q.${CT.friction}*(ab - A[U + kb]);   /* rubbing loss */
+          ${cc ? `if (vkOn) { vkP1[0] += ${p}GV[k]*(nt - A[V + k]); vkP1[1] += ${p}GV[kb]*(nb - A[V + kb]); }` : ''}
+          A[V + k] = nt; A[V + kb] = nb;
+        }
+      }
+    }` : ''}${cc ? cc.post : ''}
     if (last) oi++;
     ${p}cu = 1u - ${p}cu;
   }
@@ -140,6 +170,7 @@ EXPORT unsigned ${p}run(void) {
   for (unsigned i = 0; i < 2*NN; i++) if (fabsf(A[i]) < 1e-25f) A[i] = 0;
   return oi;
 }
+${CT ? '#undef contactF' : ''}
 #undef GM
 #undef G
 #undef NN
