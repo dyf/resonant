@@ -10,7 +10,7 @@ export const drum = {
   look: 0,                         // drawing style: 0 = drum skin, 1 = cymbal
   output: { pickup: 'displacement', gain: 1 },
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },
-  stepsPerSample: { gpu: 1, cpu: 1 },
+  stepsPerSample: { gpu: 1, cpu: 1 },   // the tests' fixed step count (the page uses steps())
   params: ['c2', 's0', 's1'],
   fields: [],
   carries: ['lp'],                 // previous step's Laplacian, for the frequency-dependent loss

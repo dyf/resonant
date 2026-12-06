@@ -39,12 +39,12 @@ export const hihat = {
   // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
   grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 32, R: 15.5 } },
   draw: { xc: XC, rd: RD },
-  stepsPerSample: { gpu: 4, cpu: 4 },
+  stepsPerSample: { gpu: 4, cpu: 4 },   // the tests' fixed step count (the page uses steps())
   params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx'],
   fields: ['dk', 'top', 'clamp', 'gap', 'felt'],
   carries: ['lp'],
   helpers: [],
-  coupling: { kind: 'stretch', airyModes: 8, strength: 'vk' },
+  coupling: { kind: 'stretch', strength: 'vk' },
   // the cells facing each other G/2 apart; gap: rest separation of the top cell from the one it faces (huge: never meet)
   contact: { field: 'gap', offset: (grid) => grid.G / 2, K: 'ck', lam: 'cl', visc: 'cv', friction: 'cf', squeeze: 'sq', squeezeMin: 'sm' },
   mask: (x, y) => { const d = disc(x, y); return d.rho < 1 && d.rho > 0.1; },
