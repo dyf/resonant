@@ -1,7 +1,7 @@
 import { INSTRUMENTS } from '../instruments/index.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
 import { buildGrid, nearestInside } from '../engine/grid.js';
-import { makeExcitation, makeOutput, addHit, advance, retime, carriesFor, ENGINE } from '../engine/params.js';
+import { makeExcitation, makeOutput, addHit, advance, retime, ENGINE } from '../engine/params.js';
 import { Resampler } from '../engine/resample.js';
 import { ModeSolver } from '../modal/solver.js';
 import { ModalEngine } from '../modal/engine.js';
@@ -71,7 +71,7 @@ async function configure() {
   run.fs = ui.simRate;                                  // simulation rate; the output is resampled to the sound card's
   run.K = spec.steps(ui, run.fs, R);
   run.P = spec.setParams(ui, run.fs, run.K, R);
-  run.out = makeOutput(spec, run.fs); run.rs = null; run.pendingK = 0;
+  run.out = makeOutput(spec, run.fs); run.rs = null;
   Object.assign(run.ex, makeExcitation(), { frad: ENGINE.fingerRadius * R, mk: micCell() });
   renderer.setGrid(run.grid);
   Object.assign(run, { engine: 'grid', modal: null, draining: false, lastVis: null, modes: spec.modal ? 'computing modes…' : '' });
@@ -115,25 +115,14 @@ async function loadModes(token, spec, grid, backend) {
 function updateParams() {
   const K = run.spec.steps(ui, run.fs, run.grid.R);
   if (K !== run.K && run.backend === 'gpu' && !run.busy) {
-    // the step length changes: the modes retime now; the GPU grid once its batches in flight are back (see playGrid)
-    if (run.engine === 'modal' || !run.lastVis) { run.modal?.retime(K / run.K); run.K = K; }
-    else { run.pendingK = K; showPitch(); return; }
-  } else run.K = K;
+    // the step length changes: retime the modes and (queued between batches) the GPU grid, keeping the motion
+    run.modal?.retime(K / run.K); gpu.retime(K / run.K);
+  }
+  run.K = K;
   run.P = run.spec.setParams(ui, run.fs, run.K, run.grid.R);
   run.modal?.setParams(run.P, run.K, run.fs);
   if (run.backend === 'cpu') audio.post({ t: 'params', P: run.P, K: run.K });
   showPitch(); describe();
-}
-
-/** The GPU grid is idle and its last state is known: move to the new step count. */
-function applyPendingK() {
-  const K = run.pendingK, ratio = K / run.K, v = run.lastVis;
-  run.pendingK = 0;
-  const prev = retime(v.u, v.prev, ratio);
-  gpu.writeState({ cur: v.u, prev, carries: carriesFor(run.spec, run.grid, v.u, prev), e: v.e });
-  run.modal?.retime(ratio);
-  run.K = K;
-  updateParams();
 }
 
 /** Resample the simulation's output to the sound card's rate and send it. */
@@ -242,25 +231,26 @@ function playModes(k, send) {
   meter.sample((performance.now() - t0) / ((k / run.fs) * 1000));
 }
 
+/** A read-back state's previous step, retimed if the step count has changed since it was simulated. */
+const prevAtK = (v) => (v.K === run.K ? v.prev : retime(v.u, v.prev, run.K / v.K));
+
 /** GPU backend, grid sounding. Once the crash has faded, stop submitting, let the GPU finish, and hand its state to the modes. */
 function playGrid(k, send) {
-  if (run.pendingK) {                       // wait for the batches in flight, then change the step count
-    if (gpu.busy) return;
-    applyPendingK();
-  }
   if (run.draining) {
     if (gpu.busy || !run.lastVis) return;
     const v = run.lastVis;
-    run.modal.fromGrid(v.u, v.prev); run.modal.setGlow(v.e);
+    run.modal.fromGrid(v.u, prevAtK(v)); run.modal.setGlow(v.e);
     run.engine = 'modal'; run.draining = false;
     return playModes(k, send);
   }
+  const Kd = run.K;
   if (gpu.dispatch(k, run, {
     samples: (s) => { if (send) sendSamples(s); },
     vis: (v) => {
+      v.K = Kd;                      // the step count this state was simulated with
       run.surface = v; run.lastVis = v;
       if (run.modal?.ready && run.engine === 'grid' && !run.draining &&
-          canUseModes(run.spec, run.P, run.grid, run.ex, v.u, v.prev, (run.ex.samp - run.gridSince) / run.fs, 128, run.modal.ctx)) run.draining = true;
+          canUseModes(run.spec, run.P, run.grid, run.ex, v.u, prevAtK(v), (run.ex.samp - run.gridSince) / run.fs, 128, run.modal.ctx)) run.draining = true;
     },
     timing: (wallMs, gpuMs, audioMs) => meter.sample(wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
   }) && send) run.produced += (k * audio.sampleRate) / run.fs;

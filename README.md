@@ -120,7 +120,8 @@ pitch, decay, hit strength, the finger and the crash do not depend on the rate
 or the step count. Each instrument picks the fewest steps per sample that keep
 its explicit scheme stable (`steps(ui, fs, R)`); for the cymbal that depends on
 thickness, so it changes while you play, and both engines retime their state
-(keep the velocity) when it does.
+(keep the velocity) when it does. On the GPU that is a small pass queued between
+two batches, so nothing waits and there is no gap.
 
 The stable step length of a stiff plate is fixed in seconds, so a lower rate
 does not make the cymbal cheaper: it needs about 140,000 steps a second at the
@@ -195,7 +196,5 @@ anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
 - The engine skeleton (hits, finger, mic, energy) exists in two hand-written
   forms, WGSL (`engine/wgsl.js`) and C (`engine/c.js`); the browser tests keep
   them in agreement.
-- Nothing above half the simulation rate is heard (16 kHz at 32 kHz). On the
-  GPU, a change of step count waits for the batches in flight (a few
-  milliseconds) and can leave a short gap if the audio buffer runs dry.
+- Nothing above half the simulation rate is heard (16 kHz at 32 kHz).
 - Tested in Chromium. Safari and Firefox are untested.

@@ -19,6 +19,37 @@ export const WG_BINDINGS = ['uniform', 'storage', 'read-only-storage', 'storage'
 /** Workgroup floats the kernel needs besides the grid itself. */
 export const reductionFloats = (spec, WG) => (spec.coupling ? (spec.coupling.airyModes + 2) * Math.max(WG / 4, 32) : 0);
 
+/**
+ * A small pass run between batches when the step length changes (ratio = old
+ * step / new step): keep each cell's velocity by moving its previous value, and
+ * update carried Laplacians of the previous step to match (they are linear in it).
+ * Same state layout for both kernels: [u | u_prev | ...], carries per inside cell.
+ */
+export function genRetimeWGSL(spec, grid) {
+  const lapPrev = spec.carries.map((c, ci) => {
+    const m = spec.modal?.carries?.[c];
+    if (!m || m.op !== 'L' || m.of !== 'prev') return '';   // a carry of the current step is unchanged
+    return `{ let lc = st[k - 1u] + st[k + 1u] + st[k - ${grid.G}u] + st[k + ${grid.G}u] - 4.0 * cur; let i = ${ci}u * NI + n; cr[i] = a * lc + cr[i] / ratio; }`;
+  }).join('\n    ');
+  return `
+struct RT { ratio: f32, p0: f32, p1: f32, p2: f32 }
+@group(0) @binding(0) var<uniform> R: RT;
+@group(0) @binding(1) var<storage, read_write> st: array<f32>;
+@group(0) @binding(2) var<storage, read> ix: array<u32>;
+@group(0) @binding(3) var<storage, read_write> cr: array<f32>;
+const NN = ${grid.NN}u; const NI = ${grid.ix.length}u;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) g: vec3u) {
+  let n = g.x;
+  if (n >= NI) { return; }
+  let ratio = R.ratio; let a = 1.0 - 1.0 / ratio;
+  let k = ix[n]; let cur = st[k];
+  st[NN + k] = cur - (cur - st[NN + k]) / ratio;   // only the previous half is written; neighbours read the current half
+  ${lapPrev}
+  _ = cr[0];
+}`;
+}
+
 export function genWGSL(spec, grid, WG, opts = {}) {
   if (spec.coupling) return genWGSLCoupled(spec, grid, WG, opts);
   const prog = compileInstrument(spec);
@@ -315,7 +346,14 @@ fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgro
   var acc = 0.0; var oi = 0u;
   let fingerOn = Q.fdamp > 0.0 || Q.pl0 != 0.0 || Q.pl1 != 0.0 || Q.rb0 != 0.0 || Q.rb1 != 0.0;
   let vkOn = ${VK} > 0.0 && na > 0u;${ST ? `
-  var Q2 = st[3u*NN + 3u];   // sum of q^2 for the latest state (the energy V that scales g lags one step)` : ''}
+  var Q2 = st[3u*NN + 3u];   // sum of q^2 for the latest state (the energy V that scales g lags one step)
+  if (vkOn && resync) {      // restarting r (strength changed, or a handover): V of the current state, as the CPU does
+    var z0: array<f32, 3>; var z1: array<f32, 3>; z0[0] = 0.0; z0[1] = 0.0; z0[2] = 0.0; z1[0] = 0.0; z1[1] = 0.0; z1[2] = 0.0;
+    ${slots.map((m) => `if (k${m} < NN) { let q = sq(k${m}); z0[0] += q * q; }`).join(' ')}
+    ${reduce(1, 'z0', 'z1')}
+    Q2 = z1[0];
+    workgroupBarrier();
+  }` : ''}
   for (var s = 0u; s < Q.steps; s++) {
     let fs = f32(s); var hitOn = false;
     ${[0, 1, 2, 3].map((h) => `var hf${h} = 0.0; { let t = Q.ht[${h}]; let ph = (fs - t.x) / max(t.y, 1.0); if (ph >= 0.0 && ph < 1.0) { let q = sin_acc(3.14159265 * ph); hf${h} = Q.hit[${h}].w * q * q; hitOn = true; } }`).join('\n    ')}

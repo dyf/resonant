@@ -24,6 +24,12 @@ CASES = {
     'cymbal-crash': scenario('cymbal', 64, 25.6, {**UI, 'wash': 1.0}, 1e-2, early=1e-3),
     'cymbal-crash-small': scenario('cymbal', 28, 12, {**UI, 'wash': 1.0}, 1e-2, early=1e-3),
 }
+# the step count changes mid-ring (as thickness does on the page): the GPU's retime pass must match the CPU's
+# (with the crash on, this also checks that both restart the SAV variable the same way when the strength changes)
+for name, wash in [('cymbal-retime', 0.0), ('cymbal-retime-crash', 1.0)]:
+    sc = scenario('cymbal', 28, 12, {**UI, 'wash': wash}, 1e-3)
+    sc['batches'] = [{'k': 40}, {'k': 40, 'K': 3}, {'k': 40, 'K': 6}, {'k': 40, 'K': 4}]
+    CASES[name] = sc
 
 
 @pytest.mark.parametrize('name', CASES)

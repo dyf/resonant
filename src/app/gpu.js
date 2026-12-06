@@ -1,4 +1,4 @@
-import { genWGSL, WG_BINDINGS, reductionFloats } from '../engine/wgsl.js';
+import { genWGSL, genRetimeWGSL, WG_BINDINGS, reductionFloats } from '../engine/wgsl.js';
 import { VK_EPS } from '../engine/coupling.js';
 import { layout, packParams } from '../engine/params.js';
 
@@ -98,6 +98,13 @@ export class GpuEngine {
       layout: this.bindLayout,
       entries: [k.params, k.state, k.fields, k.tape, k.index, k.carries, k.psi, k.cp].map((buffer, binding) => ({ binding, resource: { buffer } })),
     });
+    // the step-length change pass (see retime)
+    k.rtParams = buf(16, U.UNIFORM | U.COPY_DST);
+    k.rtPipeline = await dev.createComputePipelineAsync({ layout: 'auto', compute: { module: dev.createShaderModule({ code: genRetimeWGSL(spec, grid) }), entryPoint: 'main' } });
+    k.rtBind = dev.createBindGroup({
+      layout: k.rtPipeline.getBindGroupLayout(0),
+      entries: [k.rtParams, k.state, k.index, k.carries].map((buffer, binding) => ({ binding, resource: { buffer } })),
+    });
     return k;
   }
 
@@ -137,6 +144,20 @@ export class GpuEngine {
     const cr = new Float32Array(Math.max(4, k.spec.carries.length * NI));
     k.spec.carries.forEach((c, ci) => { const g = carries[c]; if (g) for (let n = 0; n < NI; n++) cr[ci * NI + n] = g[ix[n]]; });
     this.device.queue.writeBuffer(k.carries, 0, cr);
+  }
+
+  /**
+   * The step length changes (ratio = old step / new step, e.g. new K / old K):
+   * keep the grid's motion. Queued like a batch, so it lands exactly between the
+   * batches submitted before and after it; nothing waits.
+   */
+  retime(ratio, k = this.kernel) {
+    if (!k || ratio === 1) return;
+    const dev = this.device;
+    dev.queue.writeBuffer(k.rtParams, 0, new Float32Array([ratio, 0, 0, 0]));
+    const enc = dev.createCommandEncoder(), pass = enc.beginComputePass();
+    pass.setPipeline(k.rtPipeline); pass.setBindGroup(0, k.rtBind); pass.dispatchWorkgroups(Math.ceil(k.grid.ix.length / 64)); pass.end();
+    dev.queue.submit([enc.finish()]);
   }
 
   /** Batches submitted but not yet read back. */
