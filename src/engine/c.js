@@ -1,6 +1,7 @@
 import { compileInstrument, emit } from '../lang/lang.js';
 import { layout } from './params.js';
 import { MODAL_C } from '../modal/kernel.js';
+import { KICK_C } from '../kick/kernel.js';
 import { cCoupling } from './coupling.js';
 
 /**
@@ -151,5 +152,5 @@ ${spec.carries.map((c) => `#undef C_${c}`).join('\n')}
 
 /** Full C translation unit for all instruments. cfgs: {id: {G, GMAX}} */
 export function genCProgram(instruments, cfgs) {
-  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n') + MODAL_C;
+  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n') + MODAL_C + KICK_C;
 }

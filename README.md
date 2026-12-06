@@ -13,6 +13,9 @@ small checked language, and compiled to two backends:
 The page lets you switch engine, instrument, drum shape and grid size while it
 plays, and shows a load meter for whichever engine is running.
 
+The kick drum is the exception to "one grid": two heads and the air between
+them don't fit the grid engines, so it is a modal model of its own (below).
+
 ## Build and test
 
 Requirements: Node 20+, clang 18+ with the `wasm32` target and `wasm-ld`,
@@ -44,6 +47,8 @@ src/
   cpu/
     core.js             drives one instrument's WebAssembly functions
     worklet.js          AudioWorklet: plays GPU samples or runs the CPU engine
+  kick/                 the kick drum: bessel.js, model.js (physics → modes and couplings),
+                        kernel.js (C), engine.js
   modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
                         symmetry-split eigen-solve), eigh.js, bank.js (per-mode tables), kernel.js
                         (C), engine.js, policy.js (when to use which), solver.js + worker.js
@@ -54,7 +59,8 @@ test/
   unit/                 node --test: language, grids and parameter layout, code generation,
                         CPU engine vs golden recordings, stability, finger muting
   browser/              pytest + Playwright: GPU vs CPU equivalence, page smoke test, benchmark
-  reference/            independent NumPy implementation of the physics; golden generator
+  reference/            independent NumPy implementation of the physics; golden generator;
+                        kick/ the kick's NumPy prototype (kick.py, sim.py, validate.py)
   golden/               recorded reference outputs
 ```
 
@@ -154,6 +160,46 @@ anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
   GPU; on the CPU backend both run in the audio worklet. The load meter's title
   says which engine is sounding.
 
+## The kick drum
+
+A 22 × 16 inch kick: two Mylar heads, the air in the shell, an optional port in
+the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick.js`).
+
+- **Heads** are the exact modes of a circular membrane fixed at the rim (Bessel
+  functions), up to 5 kHz on the batter and 1.5 kHz on the front head. Only the
+  cos(mθ) half is needed: the beater and port lie on one axis and nothing else
+  breaks the symmetry. The batter modes the beater barely reaches are left out
+  (at most 1,200 modes in all).
+- **Air in the shell** is the cylinder's pressure modes up to 1.2 kHz, including
+  the uniform one (the air spring between the heads), coupled to both heads
+  through closed-form overlap integrals in a symmetric form. This gives the
+  kick's two families: the **boom**, both heads moving the same way (little air
+  compressed), and the **punch**, ~120–220 Hz, where both push into the shell
+  together against the air spring. The page shows both frequencies.
+- **Port**: the air plug in the hole is a piston with the plug's inertance.
+- **Room**: passive networks on each head's volume velocity give radiation
+  loading and damping: the compressing modes radiate well and die in tens of
+  milliseconds; the boom radiates as a dipole, weakly, and lasts. Without this
+  the model rang at ~190 Hz. The front mic is the far field of both heads
+  (the batter delayed by the shell); the inside mic is the pressure in the shell.
+- **Pitch glide**: each head's tension rises with its stretch
+  (Kirchhoff–Carrier), entered by a scalar auxiliary variable so the energy can
+  only fall; a hard stroke starts up to a few semitones sharp.
+- **Beater**: a nonlinear felt or plastic contact (Hunt–Crossley) on a 60 g
+  beater, solved implicitly each step. The finger buries the beater: the foot
+  keeps it on the head and the leg soaks up the motion.
+- **Scheme**: one explicit step per sample; each head mode has its exact
+  frequency and decay; the air modes take the plain central-difference stiffness,
+  which keeps the coupled quadratic form non-negative (the exact-frequency
+  version made a port or a slack head grow).
+- **Cost**: ~2–3× real time on one CPU core at the slackest tuning; it runs in
+  the audio worklet whichever engine is chosen.
+- **Checked against** a NumPy prototype (same coupled frequencies to 0.15 Hz;
+  the WebAssembly engine's output correlates 0.97 with the prototype's for the
+  first 50 ms) and, qualitatively, published bass drum measurements (Fletcher &
+  Bassett 1978: mode pairs from the coupled heads, a pitch glide of up to ~10%
+  on hard strokes, fast-decaying upper partials).
+
 ## What the tests establish
 
 - **Physics:** the CPU engine reproduces an independent NumPy implementation of
@@ -174,6 +220,11 @@ anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
 - **Simulation rate:** the resampler keeps a tone's pitch and level; the drum
   and the cymbal have the same strongest partial (within 2%), loudness and decay
   at 40 kHz as at 48 kHz; changing the cymbal's step count mid-ring makes no click.
+- **Kick:** Bessel functions and zeros; coupled frequencies equal to the NumPy
+  prototype's; stable and decaying at every corner of the controls; a harder
+  stroke starts sharp and glides to the same boom; same boom and level at
+  40 and 48 kHz; a buried stroke mutes the boom; model changes mid-ring keep the
+  sound; faster than real time; plays on the page with every control.
 - **Page:** switching engine, instrument, shape, grid size, simulation rate and
   (through thickness) the step count works without errors; the production build
   contains no benchmark.
@@ -197,4 +248,8 @@ anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
   forms, WGSL (`engine/wgsl.js`) and C (`engine/c.js`); the browser tests keep
   them in agreement.
 - Nothing above half the simulation rate is heard (16 kHz at 32 kHz).
+- The kick's click above ~2 kHz is weak: the felt stays on the head 10–15 ms and
+  the head's high modes radiate poorly. The beater's own sound and the shell's
+  vibration are not modelled. Exterior air loading is only the room networks,
+  not a full radiation solution, and the heads are perfectly flexible.
 - Tested in Chromium. Safari and Firefox are untested.

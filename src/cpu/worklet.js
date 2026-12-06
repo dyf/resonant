@@ -5,7 +5,9 @@
  *                explicit grid, and (once the page sends mode shapes) the modal
  *                engine, switching between them as src/modal/policy.js says.
  *                It simulates at its own rate (fs) and resamples to the sound card's.
- * Messages in:  wasm, ring, samples, cpu, modes, params, hit, finger, mic, clear, gain.
+ *   mode 'kick': runs the kick drum's modal engine (src/kick) the same way.
+ * Messages in:  wasm, ring, samples, cpu, modes, params, hit, finger, mic, clear, gain,
+ *               kick (model), kickStroke, kickRelease, kickBeater, kickMic.
  * Messages out: vis (displacement, energy, load, engine) about 30 times a second; err.
  */
 import { INSTRUMENTS } from '../instruments/index.js';
@@ -14,6 +16,7 @@ import { makeExcitation, makeOutput, addHit, advance, retime, carriesFor, ENGINE
 import { Resampler } from '../engine/resample.js';
 import { CpuCore } from './core.js';
 import { ModalEngine } from '../modal/engine.js';
+import { KickEngine } from '../kick/engine.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
 
 const RING = 32768;
@@ -37,6 +40,7 @@ class KitProcessor extends AudioWorkletProcessor {
       case 'ring': this.mode = 'ring'; this.n = 0; this.r = this.w; break;
       case 'samples': for (const v of d.s) { this.ring[this.w] = v; this.w = (this.w + 1) & (RING - 1); } this.n = Math.min(RING, this.n + d.s.length); break;
       case 'cpu': {
+        this.kick = null;
         const spec = INSTRUMENTS[d.id];
         this.core = new CpuCore(this.instance, spec);
         this.core.setup(buildGrid(spec, d.G, d.R, d.ui));
@@ -69,7 +73,19 @@ class KitProcessor extends AudioWorkletProcessor {
       case 'hit': if (this.mode === 'cpu') addHit(this.ex, d.h, this.ex.samp); break;
       case 'finger': if (this.mode === 'cpu') { this.ex.finger = d.on; this.ex.fpos = d.pos; if (d.rub) this.ex.rub = Math.max(this.ex.rub, d.rub); } break;
       case 'mic': if (this.ex) { this.ex.mk = d.mk; this.modal?.setMic(d.mk); } break;
-      case 'clear': if (this.core) this.core.reset(); this.modal?.reset(); break;
+      case 'clear': if (this.core) this.core.reset(); this.modal?.reset(); this.kick?.reset(); break;
+      case 'kick': {
+        if (this.mode !== 'kick' || !this.kick) { this.kick = new KickEngine(this.instance); this.core = null; this.modal = null; }
+        if (this.fs !== d.model.fs || !this.rs) { this.fs = d.model.fs; this.rs = new Resampler(d.model.fs, sampleRate); this.fifo = new Float32Array(0); }
+        this.kick.setModel(d.model); if (d.beater) this.kick.setBeater(d.beater);
+        this.display = d.display; this.kgain = d.gain; this.mode = 'kick'; this.engine = 'modes';
+        this.disp = new Float32Array(d.NN); this.glow = new Float32Array(d.NN); this.dispU = new Float32Array(d.display.ix.length);
+        break;
+      }
+      case 'kickStroke': this.kick?.stroke(d.v, d.hold); break;
+      case 'kickRelease': this.kick?.release(); break;
+      case 'kickBeater': this.kick?.setBeater(d.beater); break;
+      case 'kickMic': this.kmic = d.mic; this.kgain = d.gain; break;
     }
   }
 
@@ -105,7 +121,26 @@ class KitProcessor extends AudioWorkletProcessor {
   render(out) {
     const L = out[0].length;
     let src = null;
-    if (this.mode === 'cpu' && this.core && this.P) {
+    if (this.mode === 'kick' && this.kick?.ready) {
+      const t0 = nowMs();
+      while (this.fifo.length < L) {
+        const n = Math.max(16, Math.ceil(((L - this.fifo.length) * this.fs) / sampleRate) + 4);
+        const o = this.kick.run(n), x = this.kmic === 'front' ? o.front : o.inside, g = this.kgain;
+        for (let i = 0; i < n; i++) x[i] *= g;
+        const y = this.rs.push(x);
+        const f = new Float32Array(this.fifo.length + y.length); f.set(this.fifo); f.set(y, this.fifo.length); this.fifo = f;
+      }
+      src = this.fifo.subarray(0, L); this.fifo = this.fifo.slice(L);
+      this.busyMs += nowMs() - t0; this.audioMs += (L / sampleRate) * 1000;
+      if (++this.blocks % 12 === 0) {
+        // the batter from its low modes, scaled for drawing; glow = recent peak
+        const D = this.display, u = this.kick.field(D, this.dispU), dec = Math.exp((-12 * L) / (ENGINE.glowTime * sampleRate));
+        this.disp.fill(0);
+        for (let n = 0; n < D.ix.length; n++) { const k = D.ix[n], v = u[n] * D.scale; this.disp[k] = v; this.glow[k] = Math.max(Math.abs(v), this.glow[k] * dec); }
+        this.port.postMessage({ t: 'vis', u: this.disp.slice(), e: this.glow.slice(), load: this.busyMs / this.audioMs, engine: 'modes', modes: this.kick.count, beater: this.kick.beaterState });
+        this.busyMs = this.audioMs = 0;
+      }
+    } else if (this.mode === 'cpu' && this.core && this.P) {
       const t0 = nowMs();
       // simulate in chunks at the simulation rate until there is a block's worth at the card's rate
       while (this.fifo.length < L) {

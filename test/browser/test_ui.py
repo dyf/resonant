@@ -82,8 +82,8 @@ def test_production_page_has_no_benchmark(page, server):
 
 def test_dev_benchmark_runs(page, server):
     page.goto(f'{server}/dist/drumkit-dev.html#bench')
-    page.wait_for_function('() => { const p = document.querySelector("pre"); return p && p.textContent.includes("Cymbal CPU at 40"); }', timeout=300000)
+    page.wait_for_function('() => { const p = document.querySelector("pre"); return p && p.textContent.includes("Kick CPU at 40"); }', timeout=300000)
     text = page.inner_text('pre')
-    for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU crash', 'Cymbal GPU no wash', 'Cymbal CPU']:
+    for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU crash', 'Cymbal GPU no wash', 'Cymbal CPU', 'Kick CPU']:
         assert line in text, text
     assert not page.errors, page.errors

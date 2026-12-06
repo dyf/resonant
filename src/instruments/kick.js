@@ -1,0 +1,82 @@
+import { SHAPES } from './shapes.js';
+import { kickModel, kickDisplay, C_AIR } from '../kick/model.js';
+import { eigh } from '../modal/eigh.js';
+
+/**
+ * Kick drum: a modal instrument (src/kick), not a grid one, so it is not in
+ * INSTRUMENTS (whose members the code generators compile). The page draws the
+ * batter head on a display grid from the model's low modes.
+ */
+const PORTS = { 0: 0, 4: 0.0508, 6: 0.0762 };          // hole in the resonant head: diameter in inches -> radius in m
+
+export const kick = {
+  id: 'kick',
+  name: 'Kick',
+  kind: 'kick',
+  look: 0,
+  grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },   // drawing only
+  fields: [], fieldValue: {}, carries: [], params: [],
+  mask: (x, y) => SHAPES.round(x, y),
+  steps: () => 1,
+  noPitch: ['', ''],
+  outGain: { inside: 1 / 800, front: 1 / 24 },          // Pa -> output units, about the drum's level for a full stroke
+
+  /** Physical parameters from the page's controls. */
+  modelParams(ui) {
+    const fB = 32 * 2 ** (1.4 * ui.tension);            // batter in vacuo 32–85 Hz
+    return {
+      fB, fR: fB * 2 ** (0.5 * (ui.reso ?? 0.2)),        // resonant head up to half an octave either way
+      t60: 2.5 * 0.05 ** ui.damp,                        // ringing 2.5 s ... muffled 0.13 s
+      hfDb: 60 * 10 ** ui.damp,
+      portR: PORTS[ui.port ?? 0] ?? 0,
+    };
+  },
+  /** Beater contact law: felt (soft, gradual) to plastic (stiff). */
+  beater(hard) {
+    return { K: Math.exp((1 - hard) * Math.log(3e8) + hard * Math.log(7e7)), p: 2.3 - 0.8 * hard, lam: 0.3 - 0.2 * hard };
+  },
+  /** Beater speed (m/s) for a click (vel 1) or a roll stroke. */
+  speed: (vel) => 3.5 * vel,
+  hold: 40,                                              // foot pushing a buried stroke into the head, N
+
+  build(ui, fs) { return kickModel(this.modelParams(ui), fs); },
+  display: (model, grid) => kickDisplay(model, grid),
+
+  /**
+   * Boom and punch: the lowest coupled mode in which the heads move together
+   * (little air compressed) and the strongest compressing one, from the m = 0
+   * modes below 400 Hz and the axisymmetric air modes.
+   */
+  tones(model) {
+    const { kept, W, CW, rowPtr, col, val, cav } = model;
+    const sel = []; kept.forEach((md, i) => { if (md.m === 0 && W[i] < 2 * Math.PI * 400) sel.push(i); });
+    const ks = []; cav.forEach((c, k) => { if (c.m === 0) ks.push(k); });
+    const n = sel.length + ks.length, A = new Float64Array(n * n), pos = new Map(sel.map((i, r) => [i, r]));
+    sel.forEach((i, r) => { A[r * n + r] = W[i] * W[i]; });
+    ks.forEach((k, kk) => {
+      const c = new Float64Array(sel.length);
+      for (let o = rowPtr[k]; o < rowPtr[k + 1]; o++) { const r = pos.get(col[o]); if (r !== undefined) c[r] = val[o]; }
+      const q = sel.length + kk;
+      A[q * n + q] = CW[k] * CW[k];
+      for (let r = 0; r < sel.length; r++) {
+        A[r * n + q] = A[q * n + r] = CW[k] * c[r];
+        for (let s = 0; s < sel.length; s++) A[r * n + s] += c[r] * c[s];
+      }
+    });
+    const { values, vectors } = eigh(A, n);
+    // volume change of each coupled mode (batter in + resonant head in): compressing modes have a large one
+    const vol = sel.map((i) => (kept[i].head === 0 ? 1 : 1) * model.VOL[i]);
+    let boom = null, punch = null, best = 0;
+    for (let e = 0; e < n; e++) {
+      const f = Math.sqrt(Math.max(values[e], 0)) / (2 * Math.PI);
+      if (f < 15) continue;
+      let dv = 0, mot = 0;
+      sel.forEach((i, r) => { const x = vectors[e * n + r]; dv += vol[r] * x; mot += x * x; });
+      if (mot < 0.2) continue;                                  // mostly air
+      const comp = Math.abs(dv) / Math.sqrt(mot);
+      if (boom === null) boom = f;
+      if (comp > best && f < 300) { best = comp; punch = f; }
+    }
+    return { boom, punch, sound: C_AIR };
+  },
+};

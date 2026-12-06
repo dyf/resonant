@@ -4,6 +4,8 @@ import { layout, makeExcitation, packParams } from '../engine/params.js';
 import { CpuCore } from '../cpu/core.js';
 import { probeOperators } from '../modal/modes.js';
 import { airyModes } from '../engine/coupling.js';
+import { kick } from '../instruments/kick.js';
+import { KickEngine } from '../kick/engine.js';
 
 /**
  * Development benchmark (dev build, open with #bench): every instrument on
@@ -53,5 +55,13 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
       for (let i = 0; i < 100; i++) core.run(128, P, ex, K, fs);
       log(`${spec.name} CPU at ${fs / 1000} kHz, ${K} steps/sample: ${((100 * 128 * 1000) / fs / (performance.now() - t0)).toFixed(2)}× real time (${G}×${G}, max ${wasmMeta[spec.id].GMAX})`);
     }
+  }
+  // the kick: modal, CPU only; the slackest batter has the most modes
+  for (const fs of [48000, 40000]) {
+    const e = new KickEngine(instance), u = { ...ui, tension: 0, reso: 0.2, port: 0 };
+    e.setModel(kick.build(u, fs)); e.setBeater(kick.beater(0.5)); e.stroke(kick.speed(1));
+    e.run(Math.round(fs * 0.05));
+    const t0 = performance.now(), n = Math.round(fs * 0.5); e.run(n);
+    log(`Kick CPU at ${fs / 1000} kHz: ${((n / fs) * 1000 / (performance.now() - t0)).toFixed(2)}× real time (${e.count} modes)`);
   }
 }
