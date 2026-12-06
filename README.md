@@ -103,11 +103,31 @@ time-stepped so that it can never make the plate unstable
   motion; the variable is also restarted when the strength changes, kept
   non-negative, and pulled down if it drifts high (each guard only removes energy).
 - **Cost.** One workgroup-wide sum per step on the GPU, everything else from
-  workgroup memory: 1.1× real time at 64×64 on an RTX 2080 Ti (4 steps per sample).
+  workgroup memory: 1.6× real time at 64×64 on an RTX 2080 Ti (512 threads,
+  3 steps per 48 kHz sample at the default thickness).
 - **Von Kármán variant.** The full in-plane stress coupling (8 stress modes,
   smoothed curvature) is also implemented: `VK_KIND=vk npm run build`. It sounds
   about the same but costs ~5× more on the GPU (0.17× real time on the same card),
   so it is for offline experiments.
+
+## Simulation rate and steps per sample
+
+The page simulates at a chosen rate (32, 40, 44.1 or 48 kHz) and resamples to
+the sound card's rate (`engine/resample.js`: 32-tap Kaiser polyphase, better
+than −78 dB in band). Every instrument parameter is defined per 48 kHz sample
+and scaled by the steps per 48 kHz sample (`engine/params.js: stepScale`), so
+pitch, decay, hit strength, the finger and the crash do not depend on the rate
+or the step count. Each instrument picks the fewest steps per sample that keep
+its explicit scheme stable (`steps(ui, fs, R)`); for the cymbal that depends on
+thickness, so it changes while you play, and both engines retime their state
+(keep the velocity) when it does.
+
+The stable step length of a stiff plate is fixed in seconds, so a lower rate
+does not make the cymbal cheaper: it needs about 140,000 steps a second at the
+default thickness whatever the rate, and whole steps per sample only round that
+up. Measured on an RTX 2080 Ti, crash at 64×64: 1.59× real time at 48 kHz
+(3 steps), 1.44× at 40 kHz (4 steps), 1.44× at 32 kHz (5 steps). The drum takes
+one step per sample, so for it a lower rate is proportionally cheaper.
 
 ## Hybrid playing: modes and grid
 
@@ -150,8 +170,12 @@ anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
   are seamless; after a crash the hand-back level is within 1.5 dB of the grid
   alone; a state handed from modes into the GPU grid matches the CPU grid; on
   both backends the page switches to the grid for a crash and back afterwards.
-- **Page:** switching engine, instrument, shape and grid size works without
-  errors; the production build contains no benchmark.
+- **Simulation rate:** the resampler keeps a tone's pitch and level; the drum
+  and the cymbal have the same strongest partial (within 2%), loudness and decay
+  at 40 kHz as at 48 kHz; changing the cymbal's step count mid-ring makes no click.
+- **Page:** switching engine, instrument, shape, grid size, simulation rate and
+  (through thickness) the step count works without errors; the production build
+  contains no benchmark.
 
 ## Known limits
 
@@ -166,9 +190,12 @@ anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
   stretching model, not full von Kármán plate theory (that variant exists but is
   too slow for real time). On the CPU the crash runs at about 0.3–0.5× real time
   at 28×28, so crashes drop out there; the GPU plays them.
-- The crash runs at 1.1× real time on an RTX 2080 Ti with the GPU to itself;
+- The crash runs at about 1.6× real time on an RTX 2080 Ti with the GPU to itself;
   heavy other GPU work (training) can push it under.
 - The engine skeleton (hits, finger, mic, energy) exists in two hand-written
   forms, WGSL (`engine/wgsl.js`) and C (`engine/c.js`); the browser tests keep
   them in agreement.
+- Nothing above half the simulation rate is heard (16 kHz at 32 kHz). On the
+  GPU, a change of step count waits for the batches in flight (a few
+  milliseconds) and can leave a short gap if the audio buffer runs dry.
 - Tested in Chromium. Safari and Firefox are untested.

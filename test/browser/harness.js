@@ -64,7 +64,7 @@ window.runBoth = runBoth;
 async function runHandover({ G, R, ui, pre, post }) {
   await setup();
   const spec = INSTRUMENTS.cymbal, grid = buildGrid(spec, G, R, ui), K = spec.stepsPerSample.gpu, fs = 48000, P = spec.setParams(ui, fs, K, R);
-  const ops = probeOperators(new CpuCore(wasm, spec), spec, grid), modes = solveModes(ops.B, ops.L, grid, { lambdaMax: lambdaBound(spec, K) });
+  const ops = probeOperators(new CpuCore(wasm, spec), spec, grid), modes = solveModes(ops.B, ops.L, grid, { lambdaMax: lambdaBound(spec) });
   const m = new ModalEngine(wasm, spec); m.setModes(modes, grid, ops); m.setParams(P, K, fs);
   const mk = grid.ix[Math.floor(grid.ix.length * 0.3)]; m.setMic(mk);
   const ex = makeExcitation(); ex.mk = mk; addHit(ex, { x: G / 2 + 0.3 * R, y: G / 2 - 0.2 * R, w: 1.2, amp: 0.8, durS: 6 }, 0);

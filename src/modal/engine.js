@@ -11,6 +11,7 @@
  *   fromGrid(cur, prev)   toGrid() -> {cur, prev, carries, e}   field() -> {u, e}
  */
 import { makeBank } from './bank.js';
+import { stepScale } from '../engine/params.js';
 import { spmv } from './modes.js';
 import { couplingEnergy, VK_EPS } from '../engine/coupling.js';
 
@@ -111,7 +112,7 @@ export class ModalEngine {
         const F = this.f32('F', HITS * m * K), proj = this.f32('proj', HITS * count);
         F.fill(0, 0, hits.length * m * K);
         hits.forEach((h, hi) => {
-          const steps = h.durS * K, start = (h.startS - samp) * K, peak = ((h.amp / K) * 2) / steps;
+          const steps = h.durS * K, start = (h.startS - samp) * K, peak = ((h.amp / stepScale(K, this.bank.fs)) * 2) / steps;
           for (let g = Math.max(0, Math.ceil(start)); g < m * K; g++) {
             const ph = (g - start) / Math.max(steps, 1);
             if (ph >= 1) break;
@@ -173,6 +174,13 @@ export class ModalEngine {
     const u = new Float32Array(NN), e = new Float32Array(NN);
     for (let n = 0; n < NI; n++) { u[ix[n]] = ua[n]; e[ix[n]] = this.e[n]; }
     return { u, e };
+  }
+
+  /** The step length changed (ratio = old / new): move each mode's earlier value to keep its velocity. */
+  retime(ratio) {
+    if (!this.modes) return;
+    const n = this.modes.count, x = this.f32('x', n), y = this.f32('y', n);
+    for (let i = 0; i < n; i++) y[i] = x[i] - (x[i] - y[i]) / ratio;
   }
 
   /** Policy context for grid states: stress modes and the stiffness operator. */

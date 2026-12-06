@@ -21,16 +21,19 @@ export const drum = {
   hit: { width: (hard) => 0.025 + 0.059 * (1 - hard), seconds: (hard) => 0.00025 + 0.0032 * (1 - hard), amp: 0.5 },
   finger: { damp: 0.03 },
 
+  /** One step per sample unless the wave speed would pass the stability limit (high tension, low rate, fine grid). */
+  steps(ui, fs, R) { return Math.max(1, Math.ceil((60 * 2 ** (ui.tension * 2) * R) / (0.3828 * fs * 0.68) - 1e-9)); },
+
   setParams(ui, fs, K, R) {
     const fTarget = 60 * 2 ** (ui.tension * 2);                 // 60–240 Hz
-    const c = Math.min(0.68, (fTarget * R) / (0.3828 * fs));     // wave speed, cells per step (stability < 0.707)
+    const c = Math.min(0.68, (fTarget * R) / (0.3828 * fs * K)); // wave speed, cells per step (stability < 0.707)
     const T60 = 0.15 + 3.8 * (1 - ui.damp) ** 1.6;
-    return { c2: c * c, s0: 6.9 / (T60 * fs), s1: 0.0004 + 0.0035 * ui.damp, _c: c };
+    return { c2: c * c, s0: 6.9 / (T60 * fs * K), s1: ((0.0004 + 0.0035 * ui.damp) * 48000) / (fs * K), _c: c };
   },
   /** Fundamental in Hz, or null when the shape has no closed form. */
   pitch(ui, fs, K, R, p) {
-    if ((ui.shape || 'round') === 'round') return (0.3828 * p._c * fs) / R;       // j01 / 2π
-    if (ui.shape === 'square') return (p._c * fs * Math.SQRT2) / (2 * 1.772 * R);
+    if ((ui.shape || 'round') === 'round') return (0.3828 * p._c * fs * K) / R;   // j01 / 2π
+    if (ui.shape === 'square') return (p._c * fs * K * Math.SQRT2) / (2 * 1.772 * R);
     return null;
   },
   noPitch: ['By ear', 'no formula for this shape'],

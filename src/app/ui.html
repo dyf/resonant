@@ -82,6 +82,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--brass);outline-
     </div>
     <div class="grp"><span>Engine</span><div class="seg" id="engine">
       <button data-v="gpu" aria-pressed="true">GPU</button><button data-v="cpu" aria-pressed="false">CPU</button></div></div>
+    <div class="grp"><span>Simulation rate</span><div class="seg" id="rate">
+      <button data-v="32000" aria-pressed="false">32k</button><button data-v="40000" aria-pressed="false">40k</button><button data-v="44100" aria-pressed="false">44.1k</button><button data-v="48000" aria-pressed="true">48k</button></div>
+      <small>Lower is cheaper; the sound card's rate is reached by resampling, and nothing above half the simulation rate is heard.</small></div>
     <label class="sl"><span>Grid size <span id="gridLab" class="gl"></span></span><input id="gridsz" type="range" min="16" max="64" step="4" value="64"><small><span>fast, fewer tones</span><span>more tones, slower</span></small></label>
     <div class="grp"><span>Instrument</span><div class="seg" id="inst">
       <button data-v="drum" aria-pressed="true">Drum</button><button data-v="cymbal" aria-pressed="false">Cymbal</button></div></div>

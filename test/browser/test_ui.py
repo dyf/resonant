@@ -46,6 +46,32 @@ def test_page_plays_on_both_engines(page, server):
     assert not page.errors, page.errors
 
 
+def test_simulation_rate_and_step_count_changes(page, server):
+    page.goto(f'{server}/dist/drumkit.html')
+    wait_status(page, 'Drum on the GPU')
+    cx, cy = centre(page)
+    page.mouse.click(cx + 60, cy - 30)
+    page.click('#rate button[data-v="40000"]')
+    wait_status(page, '40,000 steps a second')               # the drum takes one step per sample
+    page.mouse.click(cx - 30, cy + 10)
+    page.click('#inst button[data-v=cymbal]')
+    page.evaluate('() => { const w = document.getElementById("wash"); w.value = 0; w.dispatchEvent(new Event("input")); }')
+    page.click('#engine button[data-v=cpu]')
+    wait_status(page, 'Cymbal on the CPU')
+    page.mouse.click(cx + 40, cy - 40)
+    for t in (1, 0, 0.4):                                     # thickness changes the steps per sample while it rings
+        page.evaluate('t => { const w = document.getElementById("tension"); w.value = t; w.dispatchEvent(new Event("input")); }', t)
+        page.wait_for_timeout(300)
+    wait_status(page, '160,000 steps a second')               # 4 steps per 40 kHz sample at thickness 0.4
+    page.click('#engine button[data-v=gpu]')
+    wait_status(page, 'Cymbal on the GPU', timeout=120000)
+    page.mouse.click(cx + 40, cy - 40)
+    for t in (1, 0.4):
+        page.evaluate('t => { const w = document.getElementById("tension"); w.value = t; w.dispatchEvent(new Event("input")); }', t)
+        page.wait_for_timeout(500)
+    assert not page.errors, page.errors
+
+
 def test_production_page_has_no_benchmark(page, server):
     page.goto(f'{server}/dist/drumkit.html#bench', timeout=180000)   # software WebGPU may still be finishing the last test's work
     wait_status(page, 'Drum on the GPU')
@@ -56,7 +82,7 @@ def test_production_page_has_no_benchmark(page, server):
 
 def test_dev_benchmark_runs(page, server):
     page.goto(f'{server}/dist/drumkit-dev.html#bench')
-    page.wait_for_function('() => { const p = document.querySelector("pre"); return p && p.textContent.includes("Cymbal CPU"); }', timeout=300000)
+    page.wait_for_function('() => { const p = document.querySelector("pre"); return p && p.textContent.includes("Cymbal CPU at 40"); }', timeout=300000)
     text = page.inner_text('pre')
     for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU crash', 'Cymbal GPU no wash', 'Cymbal CPU']:
         assert line in text, text

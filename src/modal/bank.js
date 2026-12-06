@@ -10,11 +10,19 @@
  * (ell_i = -phi_i' L phi_i); its weight s1 is tiny.
  */
 export const AUDIBLE_HZ = 20000;          // modes above this are dropped
+export const SIM_RATES = [32000, 40000, 44100, 48000];   // simulation rates the page offers
 
-/** Largest eigenvalue that can ever be audible: the softest stiffness, the lowest sample rate we expect. */
-export function lambdaBound(spec, K, fs = 44100) {
-  const th = Math.min(Math.PI * 0.95, (2 * Math.PI * AUDIBLE_HZ) / fs) / K;
-  return (2 - 2 * Math.cos(th)) / spec.modal.kMin(K);
+/**
+ * Largest eigenvalue that can ever be audible: the softest stiffness, over every
+ * simulation rate and step count the instrument may use.
+ */
+export function lambdaBound(spec) {
+  let b = 0;
+  for (const fs of SIM_RATES) for (let K = 1; K <= 8; K++) {
+    const th = Math.min(Math.PI * 0.95, (2 * Math.PI * AUDIBLE_HZ) / fs) / K;
+    b = Math.max(b, (2 - 2 * Math.cos(th)) / spec.modal.kMin(K, fs));
+  }
+  return b;
 }
 
 const mul = (A, B) => [A[0] * B[0] + A[1] * B[2], A[0] * B[1] + A[1] * B[3], A[2] * B[0] + A[3] * B[2], A[2] * B[1] + A[3] * B[3]];
@@ -58,5 +66,5 @@ export function makeBank(modes, coef, K, fs) {
     const c = S[0] / (2 * Math.sqrt(-S[1]));
     cos[i] = c; inv[i] = 1 / (1 - c * c);
   }
-  return { M, K, C, kin, kout, cos, inv };
+  return { M, K, fs, C, kin, kout, cos, inv };
 }
