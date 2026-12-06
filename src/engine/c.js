@@ -146,18 +146,19 @@ EXPORT unsigned ${p}run(void) {
       for (unsigned j = 2; j < G - 2; j++) for (unsigned i = ${p}LO[j]; i < ${p}HI[j]; i++) {
         const unsigned k = j*G + i; const float gp = F_${CT.field}[k];
         const unsigned kb = k + OFF;
-        if (!(gp < 1e8f) || ${p}M[k] == 0 || ${p}M[kb] == 0) continue;   /* both cells inside (outside cells have no gap: 0) */ const float u = ${p}CUD[k];
+        if (!(gp < 1e8f) || ${p}M[k] == 0 || ${p}M[kb] == 0) continue;   /* both cells inside (outside cells have no gap: 0) */
+        const float u = 1.0f / (1.0f + Q.s0);   /* both cymbals' force factor, as the GPU's split kernel (the finger's damping left out) */
         { /* the air squeezed between them (see the WGSL) */
           const float hs = fmaxf(gp + actZ + A[V + k] - A[V + kb], Q.${CT.squeezeMin}), eta = fminf(0.5f, Q.${CT.squeeze} / (hs*hs*hs));
           const float sqd = 0.5f*eta*((A[V + k] - A[U + k]) - (A[V + kb] - A[U + kb]));
-          ${cc ? `if (vkOn) vkP1 += -${p}GV[k]*sqd + ${p}GV[kb]*sqd;` : ''}
+          ${cc ? `if (vkOn) { vkP1[0] += -${p}GV[k]*sqd; vkP1[1] += ${p}GV[kb]*sqd; }` : ''}
           A[V + k] -= sqd; A[V + kb] += sqd;
         }
         const float F = contactF(gp + actZ + A[V + k] - A[V + kb], -(gp + actZ + A[U + k] - A[U + kb]), 2.0f * u);
         if (F > 0) {
           const float at = A[V + k] + u*F, ab = A[V + kb] - u*F;
           const float nt = at - Q.${CT.friction}*(at - A[U + k]), nb = ab - Q.${CT.friction}*(ab - A[U + kb]);   /* rubbing loss */
-          ${cc ? `if (vkOn) vkP1 += ${p}GV[k]*(nt - A[V + k]) + ${p}GV[kb]*(nb - A[V + kb]);` : ''}
+          ${cc ? `if (vkOn) { vkP1[0] += ${p}GV[k]*(nt - A[V + k]); vkP1[1] += ${p}GV[kb]*(nb - A[V + kb]); }` : ''}
           A[V + k] = nt; A[V + kb] = nb;
         }
       }

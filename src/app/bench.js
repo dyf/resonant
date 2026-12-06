@@ -28,9 +28,11 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
       const { G, R } = spec.grid.gpu, grid = buildGrid(spec, G, R, u), WG = gpu.wgFor(spec);
       const airy = airyFor(spec, grid);
       // every simulation rate at the page's settings; for the cymbal also the clean ring (no wash)
-      const runs = [...RATES.map((fs) => [fs, spec.coupling ? 'crash' : 'full', u.wash]), ...(spec.coupling ? [[48000, 'no wash', 0]] : [])];
-      const k = await gpu.build(spec, grid, 0, WG); gpu.setAiry(airy, k);
-      for (const [fs, label, wash] of runs) {
+      const runs = [...RATES.map((fs) => [fs, spec.coupling ? 'crash' : 'full', u.wash, WG]), ...(spec.coupling ? [[48000, 'no wash', 0, WG]] : []),
+        // two workgroups in contact: compare thread counts
+        ...(spec.contact ? [256, 1024].filter((w) => w <= gpu.WG).map((w) => [48000, 'crash', u.wash, w]) : [])];
+      for (const [fs, label, wash, WG] of runs) {
+        const k = await gpu.build(spec, grid, 0, WG); gpu.setAiry(airy, k);
         const K = spec.steps(u, fs, R);
         const lay = layout(spec), block = new ArrayBuffer(lay.size), ex = makeExcitation();
         ex.mk = grid.ix[grid.ix.length >> 1];

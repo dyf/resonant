@@ -16,7 +16,7 @@ import { genCProgram } from '../src/engine/c.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
-export const CPU_GRID_MAX = 96;
+export const CPU_GRID_MAX = 128;
 
 export function buildWasm(outDir = dist) {
   mkdirSync(outDir, { recursive: true });

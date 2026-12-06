@@ -220,38 +220,49 @@ export function wgslCouplingFns() {
  */
 function cStretch(spec, p) {
   const Q = `Q.${spec.coupling.strength}`;
+  // one SAV variable per plate: the hi-hat's two cymbals (spec.contact) each keep their own, like the GPU's workgroups
+  const NP = spec.contact ? 2 : 1, PL = NP === 1 ? '0' : '(F_top[k] > 0.5f ? 0 : 1)';
   const rows = (body) => `for (unsigned j = 2; j < G - 2; j++) { const unsigned lo = ${p}LO[j], hi = ${p}HI[j]; for (unsigned i = lo; i < hi; i++) { const unsigned k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
   const sums = `
-      const float *Au = A + U; float Q2 = 0;
-      ${rows(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); Q2 += q*q; ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
+      const float *Au = A + U; float Q2[${NP}] = {0};
+      ${rows(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); Q2[${PL}] += q*q; ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
   return {
     decl: `
 static float ${p}QX[GM*GM], ${p}QY[GM*GM], ${p}GV[GM*GM], ${p}UD[GM*GM];
-static float ${p}vk[3] = { 1.4142136e-6f, 0, 0 };   /* [0] SAV variable r, [1] sum q^2 of the latest state, [2] strength r was set for */
+/* per plate: [0] SAV variable r, [1] sum q^2 of the latest state, [2] strength r was set for */
+static float ${p}vk[${3 * NP}] = { ${Array.from({ length: NP }, () => '1.4142136e-6f, 0, 0').join(', ')} };
 EXPORT void ${p}vkInit(void) {
   const unsigned U = ${p}cu*NN;
   ${sums}
-  ${p}vk[1] = Q2; ${p}vk[0] = sqrtf(2*(0.5f*${Q}*Q2 + ${VK_EPS}f)); ${p}vk[2] = ${Q};
+  for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl + 1] = Q2[pl]; ${p}vk[3*pl] = sqrtf(2*(0.5f*${Q}*Q2[pl] + ${VK_EPS}f)); ${p}vk[3*pl + 2] = ${Q}; }
 }`,
     addr: `case 31: return ${p}vk;`,
-    reset: `for (unsigned i = 0; i < NN; i++) { ${p}QX[i] = ${p}QY[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } ${p}vk[0] = 1.4142136e-6f; ${p}vk[1] = 0;`,
+    reset: `for (unsigned i = 0; i < NN; i++) { ${p}QX[i] = ${p}QY[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl] = 1.4142136e-6f; ${p}vk[3*pl + 1] = 0; }`,
     pre: `
-    float vkP1 = 0, vkP2 = 0;
+    float vkP1[${NP}] = {0}, vkP2[${NP}] = {0};
     const int vkOn = ${Q} > 0;
     if (vkOn && ${p}vk[2] != ${Q}) ${p}vkInit();
     if (vkOn) {
-      const float tgt = sqrtf(2*(0.5f*${Q}*${p}vk[1] + ${VK_EPS}f)), c = -${Q}/tgt;   /* V of the previous state */
-      if (${p}vk[0] > ${RELAX.toFixed(1)}f*tgt) ${p}vk[0] = ${RELAX.toFixed(1)}f*tgt;
+      float c[${NP}];
+      for (int pl = 0; pl < ${NP}; pl++) {
+        const float tgt = sqrtf(2*(0.5f*${Q}*${p}vk[3*pl + 1] + ${VK_EPS}f));   /* V of the previous state */
+        c[pl] = -${Q}/tgt;
+        if (${p}vk[3*pl] > ${RELAX.toFixed(1)}f*tgt) ${p}vk[3*pl] = ${RELAX.toFixed(1)}f*tgt;
+      }
       ${sums}
-      ${p}vk[1] = Q2;
-      ${rows(`${p}GV[k] = m*c*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(${p}QY[k+G] - ${p}QY[k-G]));`)}
+      for (int pl = 0; pl < ${NP}; pl++) ${p}vk[3*pl + 1] = Q2[pl];
+      ${rows(`${p}GV[k] = m*c[${PL}]*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(${p}QY[k+G] - ${p}QY[k-G]));`)}
     }`,
-    sweep: `if (vkOn) { const float gk = ${p}GV[k]; ${p}UD[k] = ud; vkP1 += gk*(un - pv); vkP2 += ud*gk*gk; }`,
+    sweep: `if (vkOn) { const float gk = ${p}GV[k]; ${p}UD[k] = ud; vkP1[${PL}] += gk*(un - pv); vkP2[${PL}] += ud*gk*gk; }`,
     post: `
     if (vkOn) {
-      const float r = ${p}vk[0], gy = vkP1 - r*vkP2, beta = gy/(4 + vkP2), f = r + beta;
-      ${rows(`A[V + k] -= ${p}UD[k]*${p}GV[k]*f; (void)m;`)}
-      ${p}vk[0] = fmaxf(0, r + 0.5f*(gy - beta*vkP2));
+      float f[${NP}];
+      for (int pl = 0; pl < ${NP}; pl++) {
+        const float r = ${p}vk[3*pl], gy = vkP1[pl] - r*vkP2[pl], beta = gy/(4 + vkP2[pl]);
+        f[pl] = r + beta;
+        ${p}vk[3*pl] = fmaxf(0, r + 0.5f*(gy - beta*vkP2[pl]));
+      }
+      ${rows(`A[V + k] -= ${p}UD[k]*${p}GV[k]*f[${PL}]; (void)m;`)}
     }`,
   };
 }

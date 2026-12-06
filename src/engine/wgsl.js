@@ -14,7 +14,7 @@ import { wgslCouplingFns, VK_EPS, RELAX } from './coupling.js';
  * coupling, which get their own kernel: genWGSLCoupled below).
  * Override VAR (benchmarks only): 2 = skip the maths, 3 = skip the syncs.
  */
-export const WG_BINDINGS = ['uniform', 'storage', 'read-only-storage', 'storage', 'read-only-storage', 'storage', 'read-only-storage', 'storage'];
+export const WG_BINDINGS = ['uniform', 'storage', 'read-only-storage', 'storage', 'read-only-storage', 'storage', 'read-only-storage', 'storage', 'storage'];   // 8: split kernels' exchange
 
 /** Workgroup floats the kernel needs besides the grid itself. */
 export const reductionFloats = (spec, WG) => (spec.coupling ? (spec.coupling.airyModes + 2) * Math.max(WG / 4, 32) : 0);

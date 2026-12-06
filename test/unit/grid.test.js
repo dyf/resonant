@@ -1,3 +1,4 @@
+import { splitFloats } from '../../src/engine/wgsl-split.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
@@ -18,7 +19,11 @@ test('inside cells keep clear of the grid edge, for every instrument, shape and 
 });
 
 test('default GPU grids fit in 32 KB of workgroup memory', () => {
-  for (const spec of Object.values(INSTRUMENTS)) assert.ok(spec.grid.gpu.G ** 2 * 8 <= 32768, spec.id);
+  for (const spec of Object.values(INSTRUMENTS)) {
+    // two plates in contact run one workgroup each, holding a (G/2)^2 window (engine/wgsl-split.js)
+    const floats = spec.contact ? splitFloats(spec.grid.gpu.G, 512) : 2 * spec.grid.gpu.G ** 2;
+    assert.ok(floats * 4 <= 32768, spec.id);
+  }
 });
 
 test('parameter block layout is 16-byte aligned and puts the engine values first', () => {

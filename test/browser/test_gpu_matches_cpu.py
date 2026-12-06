@@ -36,6 +36,7 @@ def hihat(G, R, ui, pedal_from, pedal_to, tol, hit=True):
 
 HH = {'tension': 0.6, 'damp': 0.3, 'wash': 0.0}
 CASES['hihat-open-hit'] = hihat(32, 15.5, HH, 0, 0, 1e-3)
+CASES['hihat-big-chick-crash'] = hihat(120, 58.125, {**HH, 'wash': 1.0}, 0.9, 1, 1e-2, hit=True)
 CASES['hihat-closed-hit'] = hihat(32, 15.5, HH, 1, 1, 1e-3)
 CASES['hihat-chick'] = hihat(32, 15.5, HH, 0, 1, 1e-3, hit=False)
 CASES['hihat-chick-crash'] = hihat(32, 15.5, {**HH, 'wash': 1.0}, 0.9, 1, 1e-2, hit=True)

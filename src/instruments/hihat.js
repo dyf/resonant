@@ -28,7 +28,8 @@ export const hihat = {
   name: 'Hi-hat',
   look: 2,
   output: { pickup: 'acceleration', gain: 40 },
-  grid: { gpu: { G: 64, R: 31 }, cpu: { G: 32, R: 15.5 } },
+  // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
+  grid: { gpu: { G: 112, R: 54.25 }, cpu: { G: 32, R: 15.5 } },
   draw: { xc: XC, rd: RD },
   stepsPerSample: { gpu: 4, cpu: 4 },
   params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm'],
@@ -46,7 +47,8 @@ export const hihat = {
     felt: (x, y) => { const r = disc(x, y).rho; return r < 0.32 ? 1 : 0; },   // the felt washers around the clamp
     // the cymbals bow towards each other: a few mm apart near the edge, ~15 mm further in; the bottom one is
     // tilted, so its edge meets the top first on the side away from the player (x > 0 locally)
-    gap: (x, y) => { const d = disc(x, y); return d.top && d.rho >= 0.17 ? MM * (14 * (1 - d.rho) ** 1.5 + 0.8 * (1 - d.xl)) : 1e9; },
+    // (cells more than 2 mm apart at rest never meet, even pressed, and the air between them barely matters: no pair, nothing to exchange)
+    gap: (x, y) => { const d = disc(x, y), g = 14 * (1 - d.rho) ** 1.5 + 0.8 * (1 - d.xl); return d.top && d.rho >= 0.17 && g < 2 ? MM * g : 1e9; },
   },
   hit: { width: (hard) => 0.018 + 0.036 * (1 - hard), seconds: (hard) => 0.00006 + 0.0009 * (1 - hard), amp: 0.5 },
   finger: { damp: 0.012 },
@@ -62,7 +64,7 @@ export const hihat = {
     const T60 = 0.4 + 6 * (1 - ui.damp) ** 1.5;
     // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth per step)
     return { mu2: mu * mu, s0: 6.9 / (T60 * fs * K), s1: ((4e-6 + 1.2e-5 * ui.damp) * 4) / r, vk: (300 * ui.wash) / (r * r),
-      ck: (this.contactK ?? 400) / (r * r), cl: (this.contactLam ?? 0) * r, cv: (this.contactVisc ?? 0.05) / r, cf: 1 - (1 - (this.contactRub ?? 0.01)) ** (1 / r), sf: (this.felt ?? 0.002) / r,
+      ck: (this.contactK ?? 400) / (r * r), cl: (this.contactLam ?? 0) * r, cv: (this.contactVisc ?? 0.05) / r, cf: 1 - (1 - (this.contactRub ?? 0.01)) ** (1 / r), sf: (this.felt ?? 0.0005) / r,
       // squeeze film: relative damping rate ~80/s at a 0.5 mm gap over a ~2 cm band (12 mu L^2 / h^3 / (rho H)), per step
       sq: ((this.squeeze ?? 1) * 80 * (0.5 * MM) ** 3) / (fs * K), sm: 0.05 * MM };
   },
