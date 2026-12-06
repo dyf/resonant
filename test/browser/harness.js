@@ -10,6 +10,7 @@ import { CpuCore } from '../../src/cpu/core.js';
 import { probeOperators, solveModes } from '../../src/modal/modes.js';
 import { lambdaBound } from '../../src/modal/bank.js';
 import { ModalEngine } from '../../src/modal/engine.js';
+import { airyModes } from '../../src/engine/coupling.js';
 
 let gpu, wasm;
 async function setup() {
@@ -34,8 +35,10 @@ async function runBoth(sc) {
     if (b.rub) ex.rub = b.rub;
   };
 
+  const airy = spec.coupling ? airyModes(probeOperators(new CpuCore(wasm, spec), spec, grid).L, grid, spec.coupling.airyModes) : null;
   // GPU
   const k = await gpu.build(spec, grid), dev = gpu.device, exG = fresh(), outG = [];
+  gpu.setAiry(airy, k);
   for (const b of sc.batches) {
     steer(exG, b);
     packParams(spec, k.lay, exG, P, K, b.k, fs, new Float32Array(k.block), new Uint32Array(k.block));
@@ -46,11 +49,11 @@ async function runBoth(sc) {
   }
 
   // CPU
-  const core = new CpuCore(wasm, spec); core.setup(grid);
+  const core = new CpuCore(wasm, spec); core.setup(grid); core.setAiry(airy);
   const exC = fresh(), outC = [];
   for (const b of sc.batches) { steer(exC, b); outC.push(...core.run(b.k, P, exC, K, fs)); }
 
-  return { gpu: outG, cpu: outC, cells: grid.ix.length, gpuName: gpu.name };
+  return { gpu: outG, cpu: outC, cells: grid.ix.length, gpuName: gpu.name, subgroups: gpu.subgroups };
 }
 window.runBoth = runBoth;
 
@@ -80,3 +83,4 @@ async function runHandover({ G, R, ui, pre, post }) {
 }
 window.runHandover = runHandover;
 window.harnessReady = true;
+

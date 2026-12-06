@@ -30,6 +30,8 @@ def test_page_plays_on_both_engines(page, server):
     set_grid(page, 96)
     wait_status(page, '96×96')
     page.click('#inst button[data-v=cymbal]')
+    # software WebGPU can't run the crash kernel at a useful speed; keep the cymbal linear for the GPU leg below
+    page.evaluate('() => { const w = document.getElementById("wash"); w.value = 0; w.dispatchEvent(new Event("input")); }')
     wait_status(page, 'Cymbal on the CPU')
     assert page.inner_text('#hz') == 'No pitch'
     assert page.is_hidden('#shapeGrp') and page.is_visible('#washGrp')
@@ -45,7 +47,7 @@ def test_page_plays_on_both_engines(page, server):
 
 
 def test_production_page_has_no_benchmark(page, server):
-    page.goto(f'{server}/dist/drumkit.html#bench')
+    page.goto(f'{server}/dist/drumkit.html#bench', timeout=180000)   # software WebGPU may still be finishing the last test's work
     wait_status(page, 'Drum on the GPU')
     page.wait_for_timeout(1500)
     assert page.locator('pre').count() == 0

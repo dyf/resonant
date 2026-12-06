@@ -1,14 +1,17 @@
 /**
  * Web Worker that solves for mode shapes off the page's main thread.
- * In:  { id, B, L, G, ix, lambdaMax }    Out: { id, modes } or { id, error }
+ * In:  { id, B, L, G, ix, lambdaMax, airy }    Out: { id, modes, airy } or { id, error }
+ * (airy: how many in-plane stress modes the plate coupling wants, 0 for none)
  */
 import { solveModes } from './modes.js';
+import { airyModes } from '../engine/coupling.js';
 
 self.onmessage = (e) => {
-  const { id, B, L, G, ix, lambdaMax } = e.data;
+  const { id, B, L, G, ix, lambdaMax, airy: want } = e.data;
   try {
     const modes = solveModes(B, L, { G, ix }, { lambdaMax });
-    self.postMessage({ id, modes }, [modes.phi.buffer]);
+    const airy = want ? airyModes(L, { G, ix }, want) : null;
+    self.postMessage({ id, modes, airy }, [modes.phi.buffer]);
   } catch (err) {
     self.postMessage({ id, error: String(err?.stack || err) });
   }

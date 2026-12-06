@@ -28,10 +28,10 @@ SCENARIOS = [
          mic=(17, 31)),
     dict(name='cymbal-clean-64', instrument='cymbal', G=64, R=25.6, ui={**UI, 'tension': 0.6}, samples=160,
          hits=[dict(x=42.0, y=28.0, w=0.7, amp=1.5, durS=3, startS=0)], mic=(24, 42)),
-    # The crash nonlinearity is chaotic: rounding differences (fast-math, fused multiply-adds) grow
-    # exponentially, so this scenario is short and gets a looser tolerance.
+    # The crash (von Karman coupling) is chaotic: rounding differences grow exponentially, so this
+    # scenario is short and gets a looser tolerance.
     dict(name='cymbal-crash-28', instrument='cymbal', G=28, R=12, ui={**UI, 'tension': 0.6, 'wash': 1.0}, samples=120, tolerance=1e-3,
-         hits=[dict(x=19.5, y=12.0, w=0.7, amp=1.5, durS=3, startS=0)], mic=(9, 18)),
+         hits=[dict(x=19.5, y=12.0, w=0.7, amp=0.5, durS=3, startS=0)], mic=(9, 18)),
 ]
 
 

@@ -11,6 +11,16 @@ export function wasmInstance() {
   return instance;
 }
 export const cpuCore = (spec) => new CpuCore(wasmInstance(), spec);
+/** A CPU core set up on a grid, with the plate coupling's stress modes loaded when the instrument has one. */
+export async function coupledCore(spec, grid) {
+  const core = cpuCore(spec); core.setup(grid);
+  if (spec.coupling) {
+    const { probeOperators } = await import('../../src/modal/modes.js');
+    const { airyModes } = await import('../../src/engine/coupling.js');
+    core.setAiry(airyModes(probeOperators(cpuCore(spec), spec, grid).L, grid, spec.coupling.airyModes));
+  }
+  return core;
+}
 export const goldens = () => readdirSync(join(ROOT, 'test', 'golden')).filter((f) => f.endsWith('.json'))
   .map((f) => JSON.parse(readFileSync(join(ROOT, 'test', 'golden', f), 'utf8')));
 export const maxAbs = (a) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);

@@ -12,11 +12,21 @@ import { genCProgram } from '../../src/engine/c.js';
 test('WGSL is generated for every instrument at several sizes and thread counts', () => {
   for (const spec of Object.values(INSTRUMENTS)) for (const G of [24, 44, 64]) for (const WG of [256, 1024]) {
     const g = buildGrid(spec, G, (spec.grid.gpu.R * G) / spec.grid.gpu.G, { shape: 'round' });
-    const code = genWGSL(spec, g, WG);
-    assert.match(code, new RegExp(`var<workgroup> A: array<f32, ${2 * G * G}>`));
-    assert.doesNotMatch(code, /undefined|NaN/);
-    // every per-cell slot is processed
-    assert.equal((code.match(/if \(k\d+ < NN && VAR != 2u\)/g) || []).length, Math.ceil(g.ix.length / WG));
+    for (const subgroups of [false, true]) {
+      const code = genWGSL(spec, g, WG, { subgroups });
+      assert.doesNotMatch(code, /undefined|NaN/);
+      const slots = Math.ceil(g.ix.length / WG);
+      if (spec.coupling) {
+        // one grid in workgroup memory (the previous step lives in registers); every slot updates, weighs and writes
+        assert.match(code, new RegExp(`var<workgroup> A: array<f32, ${G * G}>`));
+        assert.equal((code.match(/let N = 2\.0/g) || []).length, slots);
+        assert.equal((code.match(/A\[k\] = un;/g) || []).length, slots);
+        assert.equal(code.includes('subgroupAdd'), subgroups);
+      } else {
+        assert.match(code, new RegExp(`var<workgroup> A: array<f32, ${2 * G * G}>`));
+        assert.equal((code.match(/if \(k\d+ < NN && VAR != 2u\)/g) || []).length, slots);
+      }
+    }
   }
 });
 

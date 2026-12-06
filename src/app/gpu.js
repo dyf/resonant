@@ -1,4 +1,5 @@
-import { genWGSL, WG_BINDINGS } from '../engine/wgsl.js';
+import { genWGSL, WG_BINDINGS, reductionFloats } from '../engine/wgsl.js';
+import { VK_EPS } from '../engine/coupling.js';
 import { layout, packParams } from '../engine/params.js';
 
 export const TAPE_CAPACITY = 4096; // most audio samples one dispatch can produce
@@ -33,7 +34,9 @@ export class GpuEngine {
     const requiredLimits = { maxComputeWorkgroupStorageSize: this.workgroupBytes };
     if (this.WG === 1024) Object.assign(requiredLimits, { maxComputeInvocationsPerWorkgroup: 1024, maxComputeWorkgroupSizeX: 1024 });
     this.timestamps = adapter.features.has('timestamp-query');
-    this.device = await adapter.requestDevice({ requiredLimits, requiredFeatures: this.timestamps ? ['timestamp-query'] : [] });
+    this.subgroups = adapter.features.has('subgroups');
+    const requiredFeatures = [...(this.timestamps ? ['timestamp-query'] : []), ...(this.subgroups ? ['subgroups'] : [])];
+    this.device = await adapter.requestDevice({ requiredLimits, requiredFeatures });
     this.lost = this.device.lost;
     if (this.timestamps) {
       this.querySet = this.device.createQuerySet({ type: 'timestamp', count: 2 });
@@ -47,13 +50,17 @@ export class GpuEngine {
     return this;
   }
 
-  /** Largest grid side whose two displacement copies fit in workgroup memory. */
-  maxGrid() { return Math.floor(Math.sqrt(this.workgroupBytes / 8) / 4) * 4; }
+  /** Largest grid side whose kernel fits in workgroup memory (two grids, or one plus reduction space for coupled instruments). */
+  maxGrid(spec) {
+    const floats = this.workgroupBytes / 4;
+    const NN = spec?.coupling ? floats - reductionFloats(spec, this.WG) : floats / 2;
+    return Math.min(64, Math.floor(Math.sqrt(NN) / 4) * 4);
+  }
 
   /** Compile and allocate a kernel for this instrument and grid. VAR is for benchmarks only. */
   async build(spec, grid, VAR = 0) {
     const dev = this.device, U = GPUBufferUsage, NN = grid.NN, NI = grid.ix.length;
-    const module = dev.createShaderModule({ code: genWGSL(spec, grid, this.WG) });
+    const module = dev.createShaderModule({ code: genWGSL(spec, grid, this.WG, { subgroups: this.subgroups }) });
     const info = await module.getCompilationInfo();
     const errors = info.messages.filter((m) => m.type === 'error');
     if (errors.length) throw new Error(`${spec.name} GPU kernel failed to compile: ${errors.map((m) => m.message).join('; ')}`);
@@ -63,11 +70,14 @@ export class GpuEngine {
     const k = {
       spec, grid, lay, pipeline, NN,
       params: buf(lay.size, U.UNIFORM | U.COPY_DST),
-      state: buf(NN * 12, U.STORAGE | U.COPY_SRC | U.COPY_DST),
+      state: buf(NN * 12 + 16, U.STORAGE | U.COPY_SRC | U.COPY_DST),   // [u | u_prev | energy | coupling r, stress-mode count]
       fields: buf(spec.fields.length * NN * 4, U.STORAGE | U.COPY_DST),
       tape: buf(TAPE_CAPACITY * 4, U.STORAGE | U.COPY_SRC),
       index: buf(NI * 4, U.STORAGE | U.COPY_DST),
       carries: buf(spec.carries.length * NI * 4, U.STORAGE | U.COPY_DST),
+      psi: buf(spec.coupling ? (spec.coupling.airyModes + 2) * NI * 4 : 16, U.STORAGE | U.COPY_DST),
+      cp: buf(spec.coupling ? 3 * NN * 4 : 16, U.STORAGE),
+      na: 0,
       block: new ArrayBuffer(lay.size), inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0,
     };
     if (spec.fields.length) {
@@ -76,9 +86,10 @@ export class GpuEngine {
       dev.queue.writeBuffer(k.fields, 0, f);
     }
     dev.queue.writeBuffer(k.index, 0, grid.ix);
+    this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
     k.bind = dev.createBindGroup({
       layout: this.bindLayout,
-      entries: [k.params, k.state, k.fields, k.tape, k.index, k.carries].map((buffer, binding) => ({ binding, resource: { buffer } })),
+      entries: [k.params, k.state, k.fields, k.tape, k.index, k.carries, k.psi, k.cp].map((buffer, binding) => ({ binding, resource: { buffer } })),
     });
     return k;
   }
@@ -86,15 +97,27 @@ export class GpuEngine {
   /** Switch to a new kernel. Results from the old one that are still in flight are dropped. */
   async use(spec, grid) { this.kernel = await this.build(spec, grid); }
 
+  /** Stress modes for the plate coupling (airyModes() output, scaled); null turns it off. */
+  setAiry(airy, k = this.kernel) {
+    if (!k?.spec.coupling) return;
+    k.na = airy ? airy.na : 0;
+    if (airy) this.device.queue.writeBuffer(k.psi, 0, airy.psi);
+    this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
+  }
+  /** The coupling's SAV variable r (consistent with the displacement) and the stress-mode count. */
+  writeCoupling(k, r, vk = -1) { this.device.queue.writeBuffer(k.state, k.NN * 12, new Float32Array([r, k.na, vk])); }
+
   clear() {
     const k = this.kernel; if (!k) return;
     this.device.queue.writeBuffer(k.state, 0, new Float32Array(k.NN * 3));
+    this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
     this.device.queue.writeBuffer(k.carries, 0, new Float32Array(Math.max(4, k.spec.carries.length * k.grid.ix.length)));
   }
 
   /** Load a state (from the modal engine): displacement, previous step, carried values by name, glow. */
-  writeState({ cur, prev, carries = {}, e }) {
+  writeState({ cur, prev, carries = {}, e, r = Math.sqrt(2 * VK_EPS), vk = -1 }) {
     const k = this.kernel; if (!k) return;
+    this.writeCoupling(k, r, vk);   // vk: the strength r was computed for (else the kernel recomputes r)
     const NN = k.NN, ix = k.grid.ix, NI = ix.length, st = new Float32Array(3 * NN);
     st.set(cur, 0); st.set(prev, NN); if (e) st.set(e, 2 * NN);
     this.device.queue.writeBuffer(k.state, 0, st);
