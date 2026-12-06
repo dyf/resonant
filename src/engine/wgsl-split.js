@@ -117,7 +117,9 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
     }`;
 
   // swap the facing cells' predictions with the other workgroup
+  // (skipped for a whole batch when the page knows the cymbals are too far apart to touch: Q.cx = 0)
   const exchange = `
+    if (Q.cx > 0.5) {
     let X0 = 4u + (s & 1u) * 2u * NN; let udc = 1.0 / (1.0 + Q.s0);
     ${slots.map((m) => `if (pr${m} != 0u) { atomicStore(&xb[X0 + kg${m}], bitcast<u32>(un${m})); atomicStore(&xb[X0 + NN + kg${m}], bitcast<u32>(cu${m})); }`).join('\n    ')}
     storageBarrier(); workgroupBarrier();
@@ -136,6 +138,7 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
       let r2 = pairUpdate(bitcast<f32>(atomicLoad(&xb[X0 + kt])), un${m}, bitcast<f32>(atomicLoad(&xb[X0 + NN + kt])), cu${m}, gp${m}, udc, actZ);
       un${m} = r2.y;
     }`).join('\n    ')}
+    }
     ${slots.map((m) => `if (k${m} < NW && vkOn) { qs[0] += gv${m} * (un${m} - pv${m}); }`).join(' ')}`;
 
   const write = (m) => `

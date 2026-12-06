@@ -314,7 +314,10 @@ function playGrid(k, send) {
     return playModes(k, send);
   }
   const Kd = run.K;
-  if (gpu.dispatch(k, run, {
+  // instruments that know when parts of the GPU work don't matter (the hi-hat) say so per batch
+  const P0 = run.P;
+  if (run.spec.schedule) run.P = { ...P0, ...run.spec.schedule(P0, run.grid, run.ex, run.lastVis, run.fs) };
+  const sent = gpu.dispatch(k, run, {
     samples: (s) => { if (send) sendSamples(s); },
     vis: (v) => {
       v.K = Kd;                      // the step count this state was simulated with
@@ -323,7 +326,9 @@ function playGrid(k, send) {
           canUseModes(run.spec, run.P, run.grid, run.ex, v.u, prevAtK(v), (run.ex.samp - run.gridSince) / run.fs, 128, run.modal.ctx)) run.draining = true;
     },
     timing: (wallMs, gpuMs, audioMs) => meter.sample(wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
-  }) && send) run.produced += (k * audio.sampleRate) / run.fs;
+  });
+  run.P = P0;
+  if (sent && send) run.produced += (k * audio.sampleRate) / run.fs;
 }
 
 /* -------------------------------- input --------------------------------- */
@@ -430,6 +435,11 @@ $('clear').addEventListener('click', () => {
     addHit(run.ex, { x: G / 2 + 0.4 * R, y: G / 2 - 0.2 * R, w: 0.045 * R, amp: 0.5, durS: 60 }, 2);
   }
   requestAnimationFrame(frame);
+  // dev build: #bench, or the ` key (an artifact's address can't carry the #)
+  if (__DEV__) document.addEventListener('keydown', async (e) => {
+    if (e.code !== 'Backquote' || run.paused) return;
+    run.paused = true; await runBench({ gpu, wasm, wasmMeta, ui, output: status }); run.paused = false; configure();
+  });
   if (__DEV__ && location.hash === '#bench') {
     run.paused = true;
     await runBench({ gpu, wasm, wasmMeta, ui, output: status });

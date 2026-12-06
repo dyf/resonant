@@ -18,6 +18,14 @@
 const XC = 16 / 31, RD = 13.5 / 31;           // disc centre offset and radius in units of the grid R (R = G * 31/64): 2.5 empty cells between the discs, so the plate stencils never reach across
 export const MM = 0.14;                         // displacement units per millimetre: a full stick hit moves the edge ~1.5 mm (0.21 units)
 
+/** The facing pairs (top cells), the offset to their partners, and the narrowest rest gap. */
+function pairsOf(grid) {
+  const off = grid.G / 2, pairs = [];
+  let gapMin = Infinity;
+  for (const k of grid.ix) if (grid.fields.gap[k] < 1e8 && grid.inside[k + off]) { pairs.push(k); gapMin = Math.min(gapMin, grid.fields.gap[k]); }
+  return { off, pairs, gapMin };
+}
+
 function disc(x, y) {
   const top = x < 0, cx = top ? -XC : XC, dx = x - cx, rho = Math.hypot(dx, y) / RD;
   return { top, rho, xl: dx / RD };
@@ -32,7 +40,7 @@ export const hihat = {
   grid: { gpu: { G: 112, R: 54.25 }, cpu: { G: 32, R: 15.5 } },
   draw: { xc: XC, rd: RD },
   stepsPerSample: { gpu: 4, cpu: 4 },
-  params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm'],
+  params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx'],
   fields: ['dk', 'top', 'clamp', 'gap', 'felt'],
   carries: ['lp'],
   helpers: [],
@@ -66,8 +74,44 @@ export const hihat = {
     return { mu2: mu * mu, s0: 6.9 / (T60 * fs * K), s1: ((4e-6 + 1.2e-5 * ui.damp) * 4) / r, vk: (300 * ui.wash) / (r * r),
       ck: (this.contactK ?? 400) / (r * r), cl: (this.contactLam ?? 0) * r, cv: (this.contactVisc ?? 0.05) / r, cf: 1 - (1 - (this.contactRub ?? 0.01)) ** (1 / r), sf: (this.felt ?? 0.0005) / r,
       // squeeze film: relative damping rate ~80/s at a 0.5 mm gap over a ~2 cm band (12 mu L^2 / h^3 / (rho H)), per step
-      sq: ((this.squeeze ?? 1) * 80 * (0.5 * MM) ** 3) / (fs * K), sm: 0.05 * MM };
+      sq: ((this.squeeze ?? 1) * 80 * (0.5 * MM) ** 3) / (fs * K), sm: 0.05 * MM, cx: 1 };
   },
+  /**
+   * GPU work to skip for the next batch (the page calls this; the CPU engine always does everything):
+   *   cx 0  no edge exchange: the cymbals can't come within ~1 mm of each other during the batch (the air
+   *         between them is negligible there too): the rod isn't moving, and the gap at its narrowest stays
+   *         wider than both edges' motion plus what a recent hit could add.
+   *   vk 0  no crash: the vibration's stretching is under 3% of the bending stiffness everywhere and no hit is
+   *         starting (the vibration: the state minus a running average, so a closed hat's static bend doesn't count).
+   * v: the latest state read back (a few batches old: without hits or the rod, motion only decays).
+   */
+  schedule(P, grid, ex, v, fs) {
+    if (!v) return {};
+    const c = (this._cache?.grid === grid) ? this._cache : (this._cache = { grid, ...pairsOf(grid) });
+    const since = (ex.samp - Math.max(-1e9, ...ex.hits.map((h) => h.startS), ex.lastHit ?? -1e9)) / fs;
+    const hitBound = since < 0.3 ? 0.6 : 0;
+    const a = ex.act, moving = Math.abs(a.v) > 0.05 || Math.abs(a.T - a.z) > 0.01;
+    let At = 0, Ab = 0;
+    for (const k of c.pairs) { At = Math.max(At, Math.abs(v.u[k])); Ab = Math.max(Ab, Math.abs(v.u[k + c.off])); }
+    const open = !moving && c.gapMin + Math.min(a.z, a.T) - (At + Ab + hitBound) > 1 * MM;
+    // the crash is only dropped while the cymbals are apart and quiet; once dropped it stays off until the next hit
+    // or until they come together (pressed cymbals hold a static bend that the stretching stiffens)
+    if (!open || since < 0.05) c.off2 = false;
+    let crash = !open || since < 0.05;
+    if (!crash && !c.off2 && P.vk > 0) {
+      const G = grid.G, lim = (0.03 * P.mu2) / P.vk, u = v.u;
+      if (!c.mean || c.vis === undefined) c.mean = Float32Array.from(u);
+      if (c.vis !== v) { c.vis = v; for (const k of grid.ix) c.mean[k] = 0.8 * c.mean[k] + 0.2 * u[k]; }
+      const d = (k) => u[k] - c.mean[k];
+      for (const k of grid.ix) {
+        const gx = 0.5 * (d(k + 1) - d(k - 1)), gy = 0.5 * (d(k + G) - d(k - G));
+        if (0.5 * (gx * gx + gy * gy) > lim) { crash = true; break; }
+      }
+      if (!crash) c.off2 = true;
+    }
+    return { cx: open ? 0 : 1, ...(crash ? {} : { vk: 0 }) };
+  },
+
   pitch: () => null,
   noPitch: ['No pitch', 'two cymbals clashing · pedal to open and close'],
 

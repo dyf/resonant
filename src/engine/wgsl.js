@@ -187,37 +187,29 @@ fn main(@builtin(local_invocation_index) li: u32) {
  *   s: separation the step predicts without contact; dcur: overlap now; returns F >= 0.
  */
 export const contactSolve = (lang, CT) => {
-  const K = `Q.${CT.K}`, L = `Q.${CT.lam}`, CV = `Q.${CT.visc}`, sq = lang === 'wgsl' ? 'sqrt' : 'sqrtf';
+  // Implicit contact: the overlap d after the step solves g(d) = d - d0 + c*phi(d) = 0, with
+  // phi(d) = K d^1.5 (1 + lam (d - dcur)) + visc (d - dcur) the force law. g is increasing and convex in d, so Newton
+  // from d0 (the no-force overlap) comes down onto the root without overshooting: a fixed 6 steps, no branches, is
+  // exact to single precision for any stiffness we use (and the same count everywhere keeps a GPU warp together).
+  const K = `Q.${CT.K}`, L = `Q.${CT.lam}`, CV = `Q.${CT.visc}`, w = lang === 'wgsl';
+  const sq = w ? 'sqrt' : 'sqrtf', mx = w ? 'max' : 'fmaxf', f = (x) => (w ? x : `${x}f`), v = w ? 'var' : 'float', l = w ? 'let' : 'const float';
   const body = `
-  let d0 = -s;
-  if (d0 <= 0.0) { return 0.0; }
-  var lo = 0.0; var hi = d0 / c; var F = 0.5 * hi;
-  for (var it = 0; it < 16; it++) {
-    let d = d0 - c * F; let rd = ${sq}(max(d, 0.0)); var dm = 1.0 + ${L} * (d - dcur); if (dm < 0.0) { dm = 0.0; }
-    let ph = ${K} * d * rd * dm + ${CV} * (d - dcur); let res = F - max(ph, 0.0);
-    if (res > 0.0) { hi = F; } else { lo = F; }
-    let dphi = select(0.0, (${K} * (1.5 * rd * dm + d * rd * ${L}) + ${CV}) * c, ph > 0.0);
-    var Fn = F - res / (1.0 + dphi);
-    if (!(Fn > lo && Fn < hi)) { Fn = 0.5 * (lo + hi); }
-    F = Fn;
+  ${l} d0 = -s;
+  if (d0 <= ${f('0.0')}) { return ${f('0.0')}; }
+  // the force law grows with the overlap, so with no force it is largest: if that is not pushing, F = 0
+  if (${K} * d0 * ${sq}(d0) * ${mx}(${f('1.0')} + ${L} * (d0 - dcur), ${f('0.0')}) + ${CV} * (d0 - dcur) <= ${f('0.0')}) { return ${f('0.0')}; }
+  ${v} d = d0;
+  for (${w ? 'var it = 0' : 'int it = 0'}; it < 6; it++) {
+    ${l} rd = ${sq}(d); ${l} dm = ${mx}(${f('1.0')} + ${L} * (d - dcur), ${f('0.0')});
+    ${l} ph = ${K} * d * rd * dm + ${CV} * (d - dcur);
+    ${l} on = ${w ? `select(0.0, 1.0, ph > 0.0)` : '(ph > 0.0f ? 1.0f : 0.0f)'};
+    ${l} g = d - d0 + c * on * ph;
+    ${l} dg = ${f('1.0')} + c * on * (${K} * (${f('1.5')} * rd * dm + d * rd * ${L}) + ${CV});
+    d = ${mx}(d - g / dg, ${f('0.0')});
   }
-  return F;`;
-  if (lang === 'wgsl') return `fn contactF(s: f32, dcur: f32, c: f32) -> f32 {${body}\n}`;
-  return `static float contactF(float s, float dcur, float c) {
-  const float d0 = -s;
-  if (d0 <= 0.0f) return 0.0f;
-  float lo = 0.0f, hi = d0 / c, F = 0.5f * hi;
-  for (int it = 0; it < 16; it++) {
-    const float d = d0 - c * F, rd = sqrtf(fmaxf(d, 0.0f)); float dm = 1.0f + ${L} * (d - dcur); if (dm < 0.0f) dm = 0.0f;
-    const float ph = ${K} * d * rd * dm + ${CV} * (d - dcur), res = F - fmaxf(ph, 0.0f);
-    if (res > 0.0f) hi = F; else lo = F;
-    const float dphi = ph > 0.0f ? (${K} * (1.5f * rd * dm + d * rd * ${L}) + ${CV}) * c : 0.0f;
-    float Fn = F - res / (1.0f + dphi);
-    if (!(Fn > lo && Fn < hi)) Fn = 0.5f * (lo + hi);
-    F = Fn;
-  }
-  return F;
-}`;
+  return ${mx}((d0 - d) / c, ${f('0.0')});`;
+  if (w) return `fn contactF(s: f32, dcur: f32, c: f32) -> f32 {${body}\n}`;
+  return `static float contactF(float s, float dcur, float c) {${body}\n}`;
 };
 const contactWGSL = (CT) => contactSolve('wgsl', CT);
 

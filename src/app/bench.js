@@ -30,15 +30,18 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
       // every simulation rate at the page's settings; for the cymbal also the clean ring (no wash)
       const runs = [...RATES.map((fs) => [fs, spec.coupling ? 'crash' : 'full', u.wash, WG]), ...(spec.coupling ? [[48000, 'no wash', 0, WG]] : []),
         // two workgroups in contact: compare thread counts
-        ...(spec.contact ? [256, 1024].filter((w) => w <= gpu.WG).map((w) => [48000, 'crash', u.wash, w]) : [])];
+        // two plates in contact: without the edge exchange (open), and without either
+        ...(spec.contact ? [[48000, 'crash, no exchange', u.wash, WG], [48000, 'no wash, no exchange', 0, WG], [48000, 'pressed shut', u.wash, WG], [48000, 'pressed shut, no wash', 0, WG]] : [])];
       for (const [fs, label, wash, WG] of runs) {
         const k = await gpu.build(spec, grid, 0, WG); gpu.setAiry(airy, k);
         const K = spec.steps(u, fs, R);
         const lay = layout(spec), block = new ArrayBuffer(lay.size), ex = makeExcitation();
         ex.mk = grid.ix[grid.ix.length >> 1];
-        packParams(spec, lay, ex, spec.setParams({ ...u, wash }, fs, K, R), K, batch, fs, new Float32Array(block), new Uint32Array(block));
+        if (label.startsWith('pressed')) { const z = spec.rodTarget(1); Object.assign(ex.act, { z, v: 0, T: z, w: 2 * Math.PI * 12 }); }
+        const P = spec.setParams({ ...u, wash }, fs, K, R); if (label.includes('no exchange')) P.cx = 0;
+        packParams(spec, lay, ex, P, K, batch, fs, new Float32Array(block), new Uint32Array(block));
         const time = async (n) => { const t0 = performance.now(); for (let i = 0; i < n; i++) gpu.submit(k, block); await gpu.device.queue.onSubmittedWorkDone(); return (performance.now() - t0) / n; };
-        await time(gpu.software ? 1 : 3);
+        await time(gpu.software ? 1 : label.startsWith('pressed') ? 120 : 3);   // pressed: let the cymbals settle into contact
         const ms = await time(gpu.software ? 2 : 15);              // software WebGPU: just check it runs
         // the kernel's own GPU time (timestamps): what it would take with the GPU to itself; best of several
         let own = Infinity;

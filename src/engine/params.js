@@ -95,7 +95,7 @@ export const fingerActive = (ex) => ex.finger || ex.press > 1e-4 || ex.rub > 1e-
 
 /** Add a hit; keeps at most four. `h` is {x, y, w, amp, durS} in grid units. */
 export function addHit(ex, h, startS) {
-  ex.hits.push({ ...h, startS });
+  ex.hits.push({ ...h, startS }); ex.lastHit = Math.max(ex.lastHit ?? -1e9, startS);
   if (ex.hits.length > 4) ex.hits.shift();
 }
 
