@@ -58,6 +58,6 @@ def test_dev_benchmark_runs(page, server):
     page.goto(f'{server}/dist/drumkit-dev.html#bench')
     page.wait_for_function('() => { const p = document.querySelector("pre"); return p && p.textContent.includes("Cymbal CPU"); }', timeout=300000)
     text = page.inner_text('pre')
-    for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU full', 'Cymbal CPU']:
+    for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU crash', 'Cymbal GPU no wash', 'Cymbal CPU']:
         assert line in text, text
     assert not page.errors, page.errors

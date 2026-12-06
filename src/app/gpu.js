@@ -53,14 +53,21 @@ export class GpuEngine {
   /** Largest grid side whose kernel fits in workgroup memory (two grids, or one plus reduction space for coupled instruments). */
   maxGrid(spec) {
     const floats = this.workgroupBytes / 4;
-    const NN = spec?.coupling ? floats - reductionFloats(spec, this.WG) : floats / 2;
+    const NN = spec?.coupling ? floats - reductionFloats(spec, this.wgFor(spec)) : floats / 2;
     return Math.min(64, Math.floor(Math.sqrt(NN) / 4) * 4);
   }
 
   /** Compile and allocate a kernel for this instrument and grid. VAR is for benchmarks only. */
-  async build(spec, grid, VAR = 0) {
+  /**
+   * Threads per workgroup for an instrument. Coupled kernels (the cymbal crash) run
+   * fastest at 512 on an RTX 2080 Ti (4.30 vs 4.57 us/step at 1024, 5.28 at 256):
+   * fewer threads make the per-step sum cheaper.
+   */
+  wgFor(spec) { return spec.coupling ? Math.min(512, this.WG) : this.WG; }
+
+  async build(spec, grid, VAR = 0, WG = this.wgFor(spec)) {
     const dev = this.device, U = GPUBufferUsage, NN = grid.NN, NI = grid.ix.length;
-    const module = dev.createShaderModule({ code: genWGSL(spec, grid, this.WG, { subgroups: this.subgroups }) });
+    const module = dev.createShaderModule({ code: genWGSL(spec, grid, WG, { subgroups: this.subgroups }) });
     const info = await module.getCompilationInfo();
     const errors = info.messages.filter((m) => m.type === 'error');
     if (errors.length) throw new Error(`${spec.name} GPU kernel failed to compile: ${errors.map((m) => m.message).join('; ')}`);

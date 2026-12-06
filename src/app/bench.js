@@ -25,11 +25,13 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
     if (gpu) {
       const { G, R } = spec.grid.gpu, grid = buildGrid(spec, G, R, u), K = spec.stepsPerSample.gpu;
       const airy = airyFor(spec, grid);
+      // thread counts to compare: the default, and smaller workgroups with more cells per thread
+      const wgs = spec.coupling ? [...new Set([gpu.WG, 512, 256].filter((w) => w <= gpu.WG))] : [gpu.WG];
       const runs = spec.coupling
-        ? [[0, `full, crash${gpu.subgroups ? ' (subgroups)' : ''}`, u.wash], [0, 'full, no wash', 0]]
-        : [[0, 'full', u.wash], [2, 'syncs only', u.wash], [3, 'maths only', u.wash]];
-      for (const [VAR, label, wash] of runs) {
-        const k = await gpu.build(spec, grid, VAR); gpu.setAiry(airy, k);
+        ? [...wgs.map((w) => [0, `crash, ${w} threads${gpu.subgroups ? ' (subgroups)' : ''}`, u.wash, w]), ...wgs.map((w) => [0, `no wash, ${w} threads`, 0, w])]
+        : [[0, 'full', u.wash, gpu.WG], [2, 'syncs only', u.wash, gpu.WG], [3, 'maths only', u.wash, gpu.WG]];
+      for (const [VAR, label, wash, WG] of runs) {
+        const k = await gpu.build(spec, grid, VAR, WG); gpu.setAiry(airy, k);
         const lay = layout(spec), block = new ArrayBuffer(lay.size), ex = makeExcitation();
         ex.mk = grid.ix[grid.ix.length >> 1];
         packParams(spec, lay, ex, spec.setParams({ ...u, wash }, fs, K, R), K, batch, fs, new Float32Array(block), new Uint32Array(block));
