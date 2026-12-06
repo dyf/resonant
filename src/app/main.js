@@ -17,7 +17,10 @@ import { runBench } from './bench.js';
 /* global __DEV__ */ // replaced at build time: true in the dev build, false in production
 const $ = (id) => document.getElementById(id);
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-const GPU_LATENCY = 0.1;            // seconds of audio the GPU engine computes ahead
+// seconds of audio the GPU engine computes ahead: what a hit waits before it sounds. Starts low; each time the
+// worklet runs dry it grows (up to the max), and it creeps back down after a while without dropouts.
+const LATENCY = { min: 0.04, max: 0.15, up: 0.02, down: 0.005, calm: 8000 };
+let gpuLatency = LATENCY.min, lastUnder = 0;
 const MIC_DEFAULT = { drum: [0.3, -0.15], cymbal: [0.55, -0.3], kick: [0.18, 0], hihat: [-0.86, -0.1] };
 const ALL = { ...INSTRUMENTS, kick };   // the kick is modal (src/kick), outside the grid instruments' code generators
 const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
@@ -80,7 +83,7 @@ async function configure() {
   Object.assign(run.ex, makeExcitation(), { frad: ENGINE.fingerRadius * R, mk: micCell() });
   if (spec.rodTarget) { const z = rodTarget(); run.ex.act = { z, v: 0, T: z, w: PEDAL_RATE }; }
   renderer.setGrid(run.grid);
-  Object.assign(run, { engine: 'grid', modal: null, draining: false, lastVis: null, modes: spec.modal ? 'computing modes…' : '' });
+  Object.assign(run, { engine: 'grid', modal: null, draining: false, lastVis: null, schedMem: {}, modes: spec.modal ? 'computing modes…' : '' });
   const slider = $('gridsz'); slider.max = max; slider.value = G;
 
   if (backend === 'gpu') {
@@ -180,7 +183,7 @@ function updateParams() {
 /** Resample the simulation's output to the sound card's rate and send it. */
 function sendSamples(s) {
   if (!run.rs || run.rs.outRate !== audio.sampleRate || run.rs.inRate !== run.fs) run.rs = new Resampler(run.fs, audio.sampleRate);
-  audio.post({ t: 'samples', s: run.rs.push(run.out(s)) });
+  audio.post({ t: 'samples', s: run.rs.push(run.out(s)).slice() });   // a compact copy: those are views of reused buffers
 }
 
 function showPitch() {
@@ -227,6 +230,7 @@ const volumeGain = () => 0.4 + 4 * ui.vol ** 2;
 
 function onWorkletMessage(d) {
   if (d.t === 'vis' && run.backend === 'cpu') { run.surface = d; run.engine = d.engine; meter.sample(d.load); }
+  else if (d.t === 'under') { gpuLatency = Math.min(LATENCY.max, gpuLatency + LATENCY.up); lastUnder = performance.now(); }
   else if (d.t === 'err') { console.warn('audio engine:', d.m); setStatus('Audio engine error: ' + d.m.split('\n')[0], true); }
 }
 
@@ -271,11 +275,12 @@ function frame(now) {
 
 function tick(now) {
   if (!run.paused && !run.busy && run.backend === 'gpu') {
-    // keep the engines exactly in step with the audio clock, GPU_LATENCY ahead
+    if (now - lastUnder > LATENCY.calm && gpuLatency > LATENCY.min) { gpuLatency = Math.max(LATENCY.min, gpuLatency - LATENCY.down); lastUnder = now; }
+    // keep the engines exactly in step with the audio clock, gpuLatency ahead
     // run.produced counts output samples (the sound card's rate); k is in simulation samples
     const fs = run.fs, out = audio.sampleRate, send = audio.ready;
     let k;
-    if (send) { const t = audio.now * out; if (run.produced < t) run.produced = t; k = Math.min(TAPE_CAPACITY, Math.round(((t + GPU_LATENCY * out - run.produced) * fs) / out)); }
+    if (send) { const t = audio.now * out; if (run.produced < t) run.produced = t; k = Math.min(TAPE_CAPACITY, Math.round(((t + gpuLatency * out - run.produced) * fs) / out)); }
     else k = Math.round(fs / 60);
     if (k > 0) (run.engine === 'modal' ? playModes : playGrid)(k, send);
   }
@@ -316,7 +321,7 @@ function playGrid(k, send) {
   const Kd = run.K;
   // instruments that know when parts of the GPU work don't matter (the hi-hat) say so per batch
   const P0 = run.P;
-  if (run.spec.schedule) run.P = { ...P0, ...run.spec.schedule(P0, run.grid, run.ex, run.lastVis, run.fs) };
+  if (run.spec.schedule) run.P = { ...P0, ...run.spec.schedule(P0, run.grid, run.ex, run.lastVis, run.fs, (run.schedMem ??= {})) };
   const sent = gpu.dispatch(k, run, {
     samples: (s) => { if (send) sendSamples(s); },
     vis: (v) => {

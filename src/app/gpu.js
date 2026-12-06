@@ -1,5 +1,5 @@
 import { genWGSL, genRetimeWGSL, WG_BINDINGS, reductionFloats } from '../engine/wgsl.js';
-import { genWGSLSplit, splitCounts, splitFloats } from '../engine/wgsl-split.js';
+import { splitCounts, splitFloats } from '../engine/wgsl-split.js';
 import { VK_EPS } from '../engine/coupling.js';
 import { layout, packParams } from '../engine/params.js';
 
@@ -62,7 +62,6 @@ export class GpuEngine {
     return Math.min(64, Math.floor(Math.sqrt(NN) / 4) * 4);
   }
 
-  /** Compile and allocate a kernel for this instrument and grid. VAR is for benchmarks only. */
   /**
    * Threads per workgroup for an instrument. Coupled kernels (the cymbal crash) run
    * fastest at 512 on an RTX 2080 Ti (4.30 vs 4.57 us/step at 1024, 5.28 at 256):
@@ -70,10 +69,11 @@ export class GpuEngine {
    */
   wgFor(spec) { return spec.coupling ? Math.min(512, this.WG) : this.WG; }
 
+  /** Compile and allocate a kernel for this instrument and grid (genWGSL picks which kind). VAR is for benchmarks only. */
   async build(spec, grid, VAR = 0, WG = this.wgFor(spec)) {
     const dev = this.device, U = GPUBufferUsage, NN = grid.NN, NI = grid.ix.length;
-    const split = !!spec.contact;
-    const module = dev.createShaderModule({ code: (split ? genWGSLSplit : genWGSL)(spec, grid, WG, { subgroups: this.subgroups }) });
+    const split = !!spec.contact;   // two plates, one workgroup each (wgsl-split.js): two groups and the exchange buffer
+    const module = dev.createShaderModule({ code: genWGSL(spec, grid, WG, { subgroups: this.subgroups }) });
     const info = await module.getCompilationInfo();
     const errors = info.messages.filter((m) => m.type === 'error');
     if (errors.length) throw new Error(`${spec.name} GPU kernel failed to compile: ${errors.map((m) => m.message).join('; ')}`);

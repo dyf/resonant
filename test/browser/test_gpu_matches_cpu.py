@@ -41,6 +41,10 @@ CASES['hihat-closed-hit'] = hihat(32, 15.5, HH, 1, 1, 1e-3)
 CASES['hihat-chick'] = hihat(32, 15.5, HH, 0, 1, 1e-3, hit=False)
 CASES['hihat-chick-crash'] = hihat(32, 15.5, {**HH, 'wash': 1.0}, 0.9, 1, 1e-2, hit=True)
 
+# the same kernels without subgroup operations (their workgroup sums take another path)
+for name in ['cymbal-crash', 'hihat-chick-crash']:
+    CASES[name + '-no-subgroups'] = {**CASES[name], 'subgroups': False}
+
 # the step count changes mid-ring (as thickness does on the page): the GPU's retime pass must match the CPU's
 # (with the crash on, this also checks that both restart the SAV variable the same way when the strength changes)
 for name, wash in [('cymbal-retime', 0.0), ('cymbal-retime-crash', 1.0)]:

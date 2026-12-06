@@ -1,7 +1,7 @@
 import { compileInstrument, emit } from '../lang/lang.js';
 import { layout } from './params.js';
 import { MODAL_C } from '../modal/kernel.js';
-import { contactSolve } from './wgsl.js';
+import { contactSolve } from './contact.js';
 import { KICK_C } from '../kick/kernel.js';
 import { cCoupling } from './coupling.js';
 
@@ -67,8 +67,7 @@ export function genC(spec, cfg) {
           float un = 0, ud = 1; const float pv = A[V + k]; (void)ud; (void)pv;
 ${update}
           un *= ${p}M[k];
-          ${cc ? cc.sweep : ''}${CT ? `
-          ${p}CUD[k] = ud;` : ''}
+          ${cc ? cc.sweep : ''}
           A[V + k] = un;
           ${p}E[k] = fmaxf(fabsf(un), ${p}E[k]*Q.edec);
         }
@@ -92,7 +91,7 @@ ${spec.fields.map((f) => `static float F_${f}[GM*GM];`).join('\n')}
 ${spec.carries.map((c) => `static float C_${c}[GM*GM];`).join('\n')}
 ${helpers}
 ${cc ? cc.decl : ''}
-${CT ? `static float ${p}CUD[GM*GM];
+${CT ? `static unsigned ${p}PAIRS[GM*GM/2], ${p}NPAIRS = 0;   /* the top cells that face an inside bottom cell (built by reset) */
 ${contactSolve('c', CT).replace('contactF', `${p}contactF`)}
 #define contactF ${p}contactF` : ''}
 
@@ -114,7 +113,12 @@ EXPORT void ${p}reset(void) {
   for (unsigned i = 0; i < NN; i++) ${p}E[i] = 0;
   ${spec.carries.map((c) => `for (unsigned i = 0; i < NN; i++) C_${c}[i] = 0;`).join('\n  ')}
   ${p}cu = 0;
-  ${cc ? cc.reset : ''}
+  ${cc ? cc.reset : ''}${CT ? `
+  ${p}NPAIRS = 0;   /* fields and mask are loaded before every reset (CpuCore.setup) */
+  for (unsigned j = 2; j < G - 2; j++) for (unsigned i = ${p}LO[j]; i < ${p}HI[j]; i++) {
+    const unsigned k = j*G + i;
+    if (F_${CT.field}[k] < 1e8f && ${p}M[k] != 0 && ${p}M[k + G/2u] != 0) ${p}PAIRS[${p}NPAIRS++] = k;
+  }` : ''}
 }
 EXPORT unsigned ${p}run(void) {
   unsigned oi = 0; float acc = 0;
@@ -143,11 +147,9 @@ EXPORT unsigned ${p}run(void) {
     }${CT ? `
     { /* contact: press the facing cells apart (see contactF) */
       const unsigned OFF = G / 2u;
-      for (unsigned j = 2; j < G - 2; j++) for (unsigned i = ${p}LO[j]; i < ${p}HI[j]; i++) {
-        const unsigned k = j*G + i; const float gp = F_${CT.field}[k];
-        const unsigned kb = k + OFF;
-        if (!(gp < 1e8f) || ${p}M[k] == 0 || ${p}M[kb] == 0) continue;   /* both cells inside (outside cells have no gap: 0) */
-        const float u = 1.0f / (1.0f + Q.s0);   /* both cymbals' force factor, as the GPU's split kernel (the finger's damping left out) */
+      const float u = 1.0f / (1.0f + Q.s0);   /* both cymbals' force factor, as the GPU's split kernel (the finger's damping left out) */
+      for (unsigned n = 0; n < ${p}NPAIRS; n++) {
+        const unsigned k = ${p}PAIRS[n], kb = k + OFF; const float gp = F_${CT.field}[k];
         { /* the air squeezed between them (see the WGSL) */
           const float hs = fmaxf(gp + actZ + A[V + k] - A[V + kb], Q.${CT.squeezeMin}), eta = fminf(0.5f, Q.${CT.squeeze} / (hs*hs*hs));
           const float sqd = 0.5f*eta*((A[V + k] - A[U + k]) - (A[V + kb] - A[U + kb]));

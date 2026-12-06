@@ -42,7 +42,12 @@ src/
   engine/
     grid.js             masks, per-cell fields, inside-cell lists, draw mask
     params.js           the parameter block shared by both backends; hits, finger, output stage
-    wgsl.js             GPU kernel generator
+    wgsl.js             GPU kernel generators: plain, and with a plate coupling (one workgroup)
+    wgsl-split.js       GPU kernel for two plates in contact (the hi-hat: one workgroup per plate)
+    wgsl-common.js      WGSL pieces all three kernels share (parameters, hits, rod, sums, SAV step)
+    coupling.js         the cymbal crash (stretching, or von Kármán stress modes): JS, C and WGSL
+    contact.js          the contact force solve between facing cells, for C and WGSL
+    resample.js         simulation rate → sound card rate
     c.js                C generator (compiled to WebAssembly by the build)
   cpu/
     core.js             drives one instrument's WebAssembly functions
@@ -254,7 +259,8 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
 - **Backends agree:** in headless WebGPU, the GPU kernel matches the CPU engine
   for three drum shapes and the cymbal with and without the crash, with hits and
   the finger active — to 10⁻⁴ of peak for linear cases; chaotic cases tightly
-  for the first 40 samples and to 10⁻² over 120.
+  for the first 40 samples and to 10⁻² over 120. The crash cases also run with
+  subgroup operations switched off (the path for GPUs and browsers without them).
 - **Stability:** hard rolls at maximum stiffness, zero damping and maximum wash
   fade away afterwards (this test found a lock-up in an earlier crash model, and
   turning the wash up mid-ring once locked the plate before the SAV guards).
@@ -271,7 +277,9 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   air couples them); open rings longer than half-open or closed; the foot
   makes a chick and the cymbals never overlap more than 0.35 mm; stable at
   every corner of thickness, wash and damping with slams and clamped crashes;
-  plays on the page on both engines with the pedal and foot.
+  the GPU schedule skips the exchange only while the cymbals are apart and the
+  crash only once open and quiet; plays on the page on both engines with the
+  pedal and foot.
 - **Kick:** Bessel functions and zeros; coupled frequencies equal to the NumPy
   prototype's; stable and decaying at every corner of the controls; a harder
   stroke starts sharp and glides to the same boom; same boom and level at
@@ -292,8 +300,8 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   grid at the same size, so the default stays small.
 - The cymbal is a flat plate held at its edge, and its crash is a local
   stretching model, not full von Kármán plate theory (that variant exists but is
-  too slow for real time). On the CPU the crash runs at about 0.3–0.5× real time
-  at 28×28, so crashes drop out there; the GPU plays them.
+  too slow for real time). On the CPU the crash runs at about 1.5× real time at
+  28×28 (the hi-hat at 32×32 about 1.7×, in Chrome on a desktop core).
 - The crash runs at about 1.6× real time on an RTX 2080 Ti with the GPU to itself;
   heavy other GPU work (training) can push it under.
 - The engine skeleton (hits, finger, mic, energy) exists in two hand-written
@@ -304,7 +312,7 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   rim band ever meets; closed, the pair still rings faintly near 1.5 kHz,
   longer than a real closed hi-hat (the pressed pair's modes that keep the rim
   still lose little). No friction along the surfaces. The CPU runs it at
-  32×32 (the GPU at 64×64), and there is no modal hand-off: contact is always
+  32×32 (the GPU at 88×88), and there is no modal hand-off: contact is always
   possible.
 - The kick's click above ~2 kHz is weak: the felt stays on the head 10–15 ms and
   the head's high modes radiate poorly. The beater's own sound and the shell's

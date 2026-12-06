@@ -55,6 +55,11 @@ export class CpuCore {
     const got = this.x[this.p + 'run']();
     return new Float32Array(this.mem.buffer, this.at.tape, got);
   }
+  /** Views of the displacement now and one step earlier (valid until the next run). */
+  views() {
+    const b = this.mem.buffer, NN = this.grid.NN, cu = this.x[this.p + 'cur']();
+    return { cur: new Float32Array(b, this.at.state + cu * NN * 4, NN), prev: new Float32Array(b, this.at.state + (1 - cu) * NN * 4, NN) };
+  }
   /** Copies of the displacement now and one step earlier. */
   getState() {
     const b = this.mem.buffer, NN = this.grid.NN, cu = this.x[this.p + 'cur']();

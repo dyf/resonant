@@ -8,7 +8,7 @@
  *   mode 'kick': runs the kick drum's modal engine (src/kick) the same way.
  * Messages in:  wasm, ring, samples, cpu, modes, params, hit, finger, mic, clear, gain,
  *               kick (model), kickStroke, kickRelease, kickBeater, kickMic, act (actuator target).
- * Messages out: vis (displacement, energy, load, engine) about 30 times a second; err.
+ * Messages out: vis (displacement, energy, load, engine) about 30 times a second; under (GPU samples ran out); err.
  */
 import { INSTRUMENTS } from '../instruments/index.js';
 import { buildGrid } from '../engine/grid.js';
@@ -20,7 +20,8 @@ import { KickEngine } from '../kick/engine.js';
 import { airyModes } from '../engine/coupling.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
 
-const RING = 32768;
+const RING = 32768;          // GPU mode: samples posted by the page
+const FIFO = 16384;          // CPU and kick modes: resampled output waiting for the next blocks
 const nowMs = () => (globalThis.performance?.now ? performance.now() : Date.now());
 
 class KitProcessor extends AudioWorkletProcessor {
@@ -30,6 +31,7 @@ class KitProcessor extends AudioWorkletProcessor {
     this.ring = new Float32Array(RING); this.w = 0; this.r = 0; this.n = 0;
     this.gain = 1; this.x1 = 0; this.y1 = 0;
     this.blocks = 0; this.busyMs = 0; this.audioMs = 0;
+    this.fifo = new Float32Array(FIFO); this.fr = 0; this.fn = 0; this.blk = new Float32Array(128);
     this.port.onmessage = (e) => { try { this.onMessage(e.data); } catch (err) { this.report(err); } };
   }
   report(err) { this.port.postMessage({ t: 'err', m: String(err?.stack || err) }); }
@@ -38,8 +40,8 @@ class KitProcessor extends AudioWorkletProcessor {
     switch (d.t) {
       case 'gain': this.gain = d.g; break;
       case 'wasm': this.instance = new WebAssembly.Instance(new WebAssembly.Module(d.bytes)); break;
-      case 'ring': this.mode = 'ring'; this.n = 0; this.r = this.w; break;
-      case 'samples': for (const v of d.s) { this.ring[this.w] = v; this.w = (this.w + 1) & (RING - 1); } this.n = Math.min(RING, this.n + d.s.length); break;
+      case 'ring': this.mode = 'ring'; this.n = 0; this.r = this.w; this.fed = false; break;
+      case 'samples': this.fed = true; for (const v of d.s) { this.ring[this.w] = v; this.w = (this.w + 1) & (RING - 1); } this.n = Math.min(RING, this.n + d.s.length); break;
       case 'cpu': {
         this.kick = null;
         const spec = INSTRUMENTS[d.id];
@@ -49,7 +51,7 @@ class KitProcessor extends AudioWorkletProcessor {
         if (spec.coupling?.kind === 'stretch' && !spec.modal) this.core.setAiry(airyModes(null, this.core.grid, 0, 'stretch'));
         this.K = d.K; this.fs = d.fs; this.ex = makeExcitation(); this.ex.frad = d.frad; this.ex.mk = d.mk;
         if (d.act) Object.assign(this.ex.act, d.act);
-        this.out = makeOutput(spec, d.fs); this.rs = new Resampler(d.fs, sampleRate); this.fifo = new Float32Array(0);
+        this.out = makeOutput(spec, d.fs); this.rs = new Resampler(d.fs, sampleRate); this.fn = 0;
         this.P = null; this.mode = 'cpu';
         this.cfg = d.cfg; this.modal = null; this.engine = 'grid'; this.since = 0;
         break;
@@ -80,7 +82,7 @@ class KitProcessor extends AudioWorkletProcessor {
       case 'clear': if (this.core) this.core.reset(); this.modal?.reset(); this.kick?.reset(); break;
       case 'kick': {
         if (this.mode !== 'kick' || !this.kick) { this.kick = new KickEngine(this.instance); this.core = null; this.modal = null; }
-        if (this.fs !== d.model.fs || !this.rs) { this.fs = d.model.fs; this.rs = new Resampler(d.model.fs, sampleRate); this.fifo = new Float32Array(0); }
+        if (this.fs !== d.model.fs || !this.rs) { this.fs = d.model.fs; this.rs = new Resampler(d.model.fs, sampleRate); this.fn = 0; }
         this.kick.setModel(d.model); if (d.beater) this.kick.setBeater(d.beater);
         this.display = d.display; this.kgain = d.gain; this.mode = 'kick'; this.engine = 'modes';
         this.disp = new Float32Array(d.NN); this.glow = new Float32Array(d.NN); this.dispU = new Float32Array(d.display.ix.length);
@@ -111,7 +113,7 @@ class KitProcessor extends AudioWorkletProcessor {
       this.gridRan = true;
       this.since += L / this.fs;
       if (m) {
-        const st = this.core.getState();
+        const st = this.core.views();   // read in place: no copy every chunk
         if (canUseModes(spec, this.P, this.core.grid, this.ex, st.cur, st.prev, this.since, L, m.ctx)) {
           m.fromGrid(st.cur, st.prev); m.setGlow(this.core.state().e); this.engine = 'modal';
         }
@@ -123,20 +125,34 @@ class KitProcessor extends AudioWorkletProcessor {
     return out;
   }
 
+  /**
+   * L samples at the card's rate into this.blk: simulate in chunks at the simulation rate (produce(n) returns n
+   * samples), resample, and queue in the FIFO until there is a block's worth. Allocates nothing once warmed up.
+   */
+  fill(L, produce) {
+    const t0 = nowMs();
+    while (this.fn < L) {
+      const n = Math.max(16, Math.ceil(((L - this.fn) * this.fs) / sampleRate) + 4);
+      const y = this.rs.push(produce(n));
+      for (let i = 0; i < y.length; i++) this.fifo[(this.fr + this.fn + i) & (FIFO - 1)] = y[i];
+      this.fn += y.length;
+    }
+    if (this.blk.length !== L) this.blk = new Float32Array(L);
+    for (let i = 0; i < L; i++) this.blk[i] = this.fifo[(this.fr + i) & (FIFO - 1)];
+    this.fr = (this.fr + L) & (FIFO - 1); this.fn -= L;
+    this.busyMs += nowMs() - t0; this.audioMs += (L / sampleRate) * 1000;
+    return this.blk;
+  }
+
   render(out) {
     const L = out[0].length;
     let src = null;
     if (this.mode === 'kick' && this.kick?.ready) {
-      const t0 = nowMs();
-      while (this.fifo.length < L) {
-        const n = Math.max(16, Math.ceil(((L - this.fifo.length) * this.fs) / sampleRate) + 4);
+      src = this.fill(L, (n) => {
         const o = this.kick.run(n), x = this.kmic === 'front' ? o.front : o.inside, g = this.kgain;
         for (let i = 0; i < n; i++) x[i] *= g;
-        const y = this.rs.push(x);
-        const f = new Float32Array(this.fifo.length + y.length); f.set(this.fifo); f.set(y, this.fifo.length); this.fifo = f;
-      }
-      src = this.fifo.subarray(0, L); this.fifo = this.fifo.slice(L);
-      this.busyMs += nowMs() - t0; this.audioMs += (L / sampleRate) * 1000;
+        return x;
+      });
       if (++this.blocks % 12 === 0) {
         // the batter from its low modes, scaled for drawing; glow = recent peak
         const D = this.display, u = this.kick.field(D, this.dispU), dec = Math.exp((-12 * L) / (ENGINE.glowTime * sampleRate));
@@ -146,21 +162,15 @@ class KitProcessor extends AudioWorkletProcessor {
         this.busyMs = this.audioMs = 0;
       }
     } else if (this.mode === 'cpu' && this.core && this.P) {
-      const t0 = nowMs();
-      // simulate in chunks at the simulation rate until there is a block's worth at the card's rate
-      while (this.fifo.length < L) {
-        const n = Math.max(16, Math.ceil(((L - this.fifo.length) * this.fs) / sampleRate) + 4);
-        const y = this.rs.push(this.out(this.step(n)));
-        const f = new Float32Array(this.fifo.length + y.length); f.set(this.fifo); f.set(y, this.fifo.length); this.fifo = f;
-      }
-      src = this.fifo.subarray(0, L); this.fifo = this.fifo.slice(L);
-      this.busyMs += nowMs() - t0; this.audioMs += (L / sampleRate) * 1000;
+      src = this.fill(L, (n) => this.out(this.step(n)));
       if (++this.blocks % 12 === 0) {
         const s = this.engine === 'modal' ? this.modal.field(Math.exp((-12 * L) / (ENGINE.glowTime * sampleRate))) : this.core.state();
         this.port.postMessage({ t: 'vis', u: s.u.slice(), e: s.e.slice(), load: this.busyMs / this.audioMs, engine: this.gridRan ? 'grid' : this.engine, modes: this.modal?.count ?? 0 });
         this.busyMs = this.audioMs = 0; this.gridRan = false;   // report the grid if it ran at all since the last report
       }
     }
+    // GPU mode: the page's samples ran out mid-stream (not just before the first): tell it to work further ahead
+    if (this.mode === 'ring' && this.fed && this.n < L && currentTime - (this.underAt ?? -1) > 0.25) { this.underAt = currentTime; this.port.postMessage({ t: 'under' }); }
     for (let i = 0; i < L; i++) {
       let x = 0;
       if (src) x = src[i];

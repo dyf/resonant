@@ -99,13 +99,14 @@ export function addHit(ex, h, startS) {
   if (ex.hits.length > 4) ex.hits.shift();
 }
 
-/** Output stage: displacement or acceleration at the mic, times the instrument's gain. */
+/** Output stage: displacement or acceleration at the mic, times the instrument's gain. Returns a view of its own buffer, valid until the next call. */
 export function makeOutput(spec, fs = REF_RATE) {
-  let a1 = 0, a2 = 0;
+  let a1 = 0, a2 = 0, buf = new Float32Array(1024);
   // an acceleration pickup takes second differences, which shrink with the square of the sample rate
   const accel = spec.output.pickup === 'acceleration', g = spec.output.gain * (accel ? (fs / REF_RATE) ** 2 : 1);
   return (x) => {
-    const o = new Float32Array(x.length);
+    if (x.length > buf.length) buf = new Float32Array(2 * x.length);
+    const o = buf.subarray(0, x.length);
     for (let i = 0; i < x.length; i++) { const v = x[i]; o[i] = (accel ? v - 2 * a1 + a2 : v) * g; a2 = a1; a1 = v; }
     return o;
   };

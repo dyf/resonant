@@ -83,8 +83,10 @@ export class KickEngine {
     Hf[KK.zb] = -0.02; Hf[KK.r] = Math.sqrt(2e-12);
   }
 
+  /** n samples at both mics: views of the engine's own buffers, valid until the next run. */
   run(n) {
-    const inside = new Float32Array(n), front = new Float32Array(n);
+    if (!this.tapes || this.tapes.inside.length < n) this.tapes = { inside: new Float32Array(Math.max(n, 1024)), front: new Float32Array(Math.max(n, 1024)) };
+    const inside = this.tapes.inside.subarray(0, n), front = this.tapes.front.subarray(0, n);
     for (let t0 = 0; t0 < n; t0 += MAX_BATCH) {
       const m = Math.min(MAX_BATCH, n - t0);
       this.x.kk_run(this.base, m, this.base + this.lay.tin * 4, this.base + this.lay.tfr * 4);

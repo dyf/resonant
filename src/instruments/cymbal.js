@@ -12,12 +12,13 @@ export const cymbal = {
   look: 1,
   output: { pickup: 'acceleration', gain: 40 },
   grid: { gpu: { G: 64, R: 25.6 }, cpu: { G: 28, R: 12 } },
-  stepsPerSample: { gpu: 4, cpu: 4 },   // at 48 kHz and the stiffest setting; steps() picks per setting and rate
+  stepsPerSample: { gpu: 4, cpu: 4 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
   params: ['mu2', 's0', 's1', 'vk'],
   fields: ['dk'],                  // bending stiffness: 1 in the bell, thinner towards the edge
   carries: ['lp'],
   helpers: [],
   // von Karman coupling through the lowest in-plane stress modes, strength $vk (see src/engine/coupling.js)
+  // the stretching crash; VK_KIND=vk at build time swaps in the von Karman stress modes (airyModes of them; README)
   coupling: { kind: globalThis.process?.env?.VK_KIND ?? 'stretch', airyModes: 8, strength: 'vk' },
   mask: (x, y) => { const r = Math.hypot(x, y); return r < 1 && r > 0.1; },
   fieldValue: { dk: (x, y) => { const r = Math.hypot(x, y); return r < 0.3 ? 1 : 0.42 - (0.15 * (r - 0.3)) / 0.7; } },

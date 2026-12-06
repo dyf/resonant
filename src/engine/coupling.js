@@ -70,15 +70,24 @@ export function airyModes(L, grid, want, kind = 'vk') {
   return { na, NI, psi: out };
 }
 
+/**
+ * The smoothed second differences (d2 along x or y, or d/dx d/dy, times the 3x3 binomial smoothing) as
+ * [weight, dx, dy] terms, nonzero weights only, and the scale that multiplies their sum. The JS, C and WGSL
+ * versions below all come from this one table, in this order.
+ */
+const STENCIL = (() => {
+  const X = [1, 0, -2, 0, 1], W = [1, 2, 1], D = [-1, -2, 0, 2, 1], xx = [], yy = [], xy = [];
+  for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) xx.push([X[i + 2] * W[j + 1], i, j]);
+  for (let j = -2; j <= 2; j++) for (let i = -1; i <= 1; i++) yy.push([W[i + 1] * X[j + 2], i, j]);
+  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) xy.push([D[i + 2] * D[j + 2], i, j]);
+  const nz = (l) => l.filter(([w]) => w);
+  return { xx: { terms: nz(xx), scale: 1 / 16 }, yy: { terms: nz(yy), scale: 1 / 16 }, xy: { terms: nz(xy), scale: 1 / 64 } };
+})();
+
 /** Smoothed second differences at grid cell k (zero outside): [Cxx u, Cyy u, Cxy u], 5x5 stencils. */
 export function d2s(u, k, G) {
-  const a = (dx, dy) => u[k + dx + dy * G];
-  let xx = 0, yy = 0, xy = 0;
-  const X = [1, 0, -2, 0, 1], W = [1, 2, 1], D = [-1, -2, 0, 2, 1];
-  for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) { const w = X[i + 2] * W[j + 1]; if (w) xx += w * a(i, j); }
-  for (let j = -2; j <= 2; j++) for (let i = -1; i <= 1; i++) { const w = W[i + 1] * X[j + 2]; if (w) yy += w * a(i, j); }
-  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const w = D[i + 2] * D[j + 2]; if (w) xy += w * a(i, j); }
-  return [xx / 16, yy / 16, xy / 64];
+  const at = (w) => { const { terms, scale } = STENCIL[w]; let s = 0; for (const [c, dx, dy] of terms) s += c * u[k + dx + dy * G]; return s * scale; };
+  return [at('xx'), at('yy'), at('xy')];
 }
 
 /** Coupling energy V of grid displacement u. */
@@ -109,19 +118,11 @@ export function linearEnergy(B, k, grid, u, up) {
 
 /* --------------------------------- C ---------------------------------- */
 
-/**
- * C pieces for genC (names use the instrument prefix p). Grid-indexed arrays:
- * PSI (stress modes), P1..P3 (S times second differences), GV (g), UD.
- */
 /** C expressions for the smoothed second differences of array a at index k (G = row length). */
 export function cStencils(a) {
   const t = (dx, dy) => `${a}[k${dy ? (dy > 0 ? '+' : '-') + (Math.abs(dy) === 1 ? 'G' : '2*G') : ''}${dx ? (dx > 0 ? '+' : '-') + Math.abs(dx) : ''}]`;
-  const X = [1, 0, -2, 0, 1], W = [1, 2, 1], D = [-1, -2, 0, 2, 1], terms = (list) => list.filter(([w]) => w).map(([w, dx, dy]) => `${w}*${t(dx, dy)}`).join(' + ').replace(/\+ -/g, '- ');
-  const xx = [], yy = [], xy = [];
-  for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) xx.push([X[i + 2] * W[j + 1], i, j]);
-  for (let j = -2; j <= 2; j++) for (let i = -1; i <= 1; i++) yy.push([W[i + 1] * X[j + 2], i, j]);
-  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) xy.push([D[i + 2] * D[j + 2], i, j]);
-  return { xx: `0.0625f*(${terms(xx)})`, yy: `0.0625f*(${terms(yy)})`, xy: `0.015625f*(${terms(xy)})` };
+  const one = (w) => `${STENCIL[w].scale}f*(${STENCIL[w].terms.map(([c, dx, dy]) => `${c}*${t(dx, dy)}`).join(' + ').replace(/\+ -/g, '- ')})`;
+  return { xx: one('xx'), yy: one('yy'), xy: one('xy') };
 }
 
 /**
@@ -171,7 +172,8 @@ EXPORT void ${p}vkInit(void) {   /* r = sqrt(2 (V + EPS)) for the current displa
       ${rows(`${p}GV[k] = m*two_r*(${P1.yy} + ${P2.xx} - 2*${P3.xy});`)}
     }`,
     // inside the sweep, after the instrument's update (un, ud, pv = previous displacement)
-    sweep: `if (vkOn) { const float gk = ${p}GV[k]; ${p}UD[k] = ud; vkP1 += gk*(un - pv); vkP2 += ud*gk*gk; }`,
+    // unconditional, so the sweep vectorises (with the coupling off the sums go unused)
+    sweep: `{ const float gk = ${p}GV[k]; ${p}UD[k] = ud; vkP1 += gk*(un - pv); vkP2 += ud*gk*gk; }`,
     // after the sweep: the Sherman-Morrison correction and the SAV update
     post: `
     if (vkOn) {
@@ -192,12 +194,8 @@ function wStencil(arr, which, b = '') {
     if (dx) o += `${dx > 0 ? '+' : '-'}${Math.abs(dx)}u`;
     return `${arr}[${b}k${o}]`;
   };
-  const X = [1, 0, -2, 0, 1], W = [1, 2, 1], D = [-1, -2, 0, 2, 1], list = [];
-  if (which === 'xx') for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) list.push([X[i + 2] * W[j + 1], i, j]);
-  if (which === 'yy') for (let j = -2; j <= 2; j++) for (let i = -1; i <= 1; i++) list.push([W[i + 1] * X[j + 2], i, j]);
-  if (which === 'xy') for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) list.push([D[i + 2] * D[j + 2], i, j]);
-  const body = list.filter(([w]) => w).map(([w, dx, dy]) => `${w.toFixed(1)}*${t(dx, dy)}`).join(' + ').replace(/\+ -/g, '- ');
-  return `${which === 'xy' ? '0.015625' : '0.0625'}*(${body})`;
+  const body = STENCIL[which].terms.map(([w, dx, dy]) => `${w.toFixed(1)}*${t(dx, dy)}`).join(' + ').replace(/\+ -/g, '- ');
+  return `${STENCIL[which].scale}*(${body})`;
 }
 
 /** WGSL helper functions for the coupling kernel (A: workgroup displacement, cp: storage scratch). */
@@ -221,11 +219,15 @@ export function wgslCouplingFns() {
 function cStretch(spec, p) {
   const Q = `Q.${spec.coupling.strength}`;
   // one SAV variable per plate: the hi-hat's two cymbals (spec.contact) each keep their own, like the GPU's workgroups
-  const NP = spec.contact ? 2 : 1, PL = NP === 1 ? '0' : '(F_top[k] > 0.5f ? 0 : 1)';
+  const NP = spec.contact ? 2 : 1;
+  // per-plate sums: a cell adds to plate 0 (top) or 1 by weight, and per-plate values are picked by select, never by
+  // an index computed per cell, which would stop the compiler vectorising the row loops
+  const add = (arr, x) => (NP === 1 ? `${arr}[0] += ${x};` : `{ const float w_ = F_top[k], x_ = ${x}; ${arr}[0] += w_*x_; ${arr}[1] += (1 - w_)*x_; }`);
+  const pick = (arr) => (NP === 1 ? `${arr}[0]` : `(F_top[k] > 0.5f ? ${arr}[0] : ${arr}[1])`);
   const rows = (body) => `for (unsigned j = 2; j < G - 2; j++) { const unsigned lo = ${p}LO[j], hi = ${p}HI[j]; for (unsigned i = lo; i < hi; i++) { const unsigned k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
   const sums = `
       const float *Au = A + U; float Q2[${NP}] = {0};
-      ${rows(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); Q2[${PL}] += q*q; ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
+      ${rows(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); ${add('Q2', 'q*q')} ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
   return {
     decl: `
 static float ${p}QX[GM*GM], ${p}QY[GM*GM], ${p}GV[GM*GM], ${p}UD[GM*GM];
@@ -251,9 +253,10 @@ EXPORT void ${p}vkInit(void) {
       }
       ${sums}
       for (int pl = 0; pl < ${NP}; pl++) ${p}vk[3*pl + 1] = Q2[pl];
-      ${rows(`${p}GV[k] = m*c[${PL}]*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(${p}QY[k+G] - ${p}QY[k-G]));`)}
+      ${rows(`${p}GV[k] = m*${pick('c')}*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(${p}QY[k+G] - ${p}QY[k-G]));`)}
     }`,
-    sweep: `if (vkOn) { const float gk = ${p}GV[k]; ${p}UD[k] = ud; vkP1[${PL}] += gk*(un - pv); vkP2[${PL}] += ud*gk*gk; }`,
+    // unconditional, so the sweep vectorises (with the crash off the sums go unused)
+    sweep: `{ const float gk = ${p}GV[k]; ${p}UD[k] = ud; ${add('vkP1', 'gk*(un - pv)')} ${add('vkP2', 'ud*gk*gk')} }`,
     post: `
     if (vkOn) {
       float f[${NP}];
@@ -262,7 +265,7 @@ EXPORT void ${p}vkInit(void) {
         f[pl] = r + beta;
         ${p}vk[3*pl] = fmaxf(0, r + 0.5f*(gy - beta*vkP2[pl]));
       }
-      ${rows(`A[V + k] -= ${p}UD[k]*${p}GV[k]*f[${PL}]; (void)m;`)}
+      ${rows(`A[V + k] -= ${p}UD[k]*${p}GV[k]*${pick('f')}; (void)m;`)}
     }`,
   };
 }
