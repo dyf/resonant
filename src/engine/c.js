@@ -129,6 +129,8 @@ EXPORT unsigned ${p}run(void) {
     if (last) oi++;
     ${p}cu = 1u - ${p}cu;
   }
+  /* flush values heading for subnormal floats (WebAssembly doesn't, and they are ~100x slower) */
+  for (unsigned i = 0; i < 2*NN; i++) if (fabsf(A[i]) < 1e-25f) A[i] = 0;
   return oi;
 }
 #undef GM

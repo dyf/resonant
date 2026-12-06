@@ -45,6 +45,8 @@ EXPORT void md_run(unsigned n, unsigned M, unsigned K, float *x, float *y, const
     }
     tape[t] = out;
   }
+  /* flush values heading for subnormal floats: WebAssembly doesn't flush them, and arithmetic on them is ~100x slower */
+  for (unsigned i = 0; i < M; i++) { if (__builtin_fabsf(x[i]) < 1e-25f && __builtin_fabsf(y[i]) < 1e-25f) { x[i] = 0; y[i] = 0; } }
 }
 /* q[i] = phi_i . u  (phi: M rows of NI) */
 EXPORT void md_project(unsigned M, unsigned NI, const float *phi, const float *u, float *q) {
