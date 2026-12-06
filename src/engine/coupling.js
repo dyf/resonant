@@ -70,15 +70,24 @@ export function airyModes(L, grid, want, kind = 'vk') {
   return { na, NI, psi: out };
 }
 
+/**
+ * The smoothed second differences (d2 along x or y, or d/dx d/dy, times the 3x3 binomial smoothing) as
+ * [weight, dx, dy] terms, nonzero weights only, and the scale that multiplies their sum. The JS, C and WGSL
+ * versions below all come from this one table, in this order.
+ */
+const STENCIL = (() => {
+  const X = [1, 0, -2, 0, 1], W = [1, 2, 1], D = [-1, -2, 0, 2, 1], xx = [], yy = [], xy = [];
+  for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) xx.push([X[i + 2] * W[j + 1], i, j]);
+  for (let j = -2; j <= 2; j++) for (let i = -1; i <= 1; i++) yy.push([W[i + 1] * X[j + 2], i, j]);
+  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) xy.push([D[i + 2] * D[j + 2], i, j]);
+  const nz = (l) => l.filter(([w]) => w);
+  return { xx: { terms: nz(xx), scale: 1 / 16 }, yy: { terms: nz(yy), scale: 1 / 16 }, xy: { terms: nz(xy), scale: 1 / 64 } };
+})();
+
 /** Smoothed second differences at grid cell k (zero outside): [Cxx u, Cyy u, Cxy u], 5x5 stencils. */
 export function d2s(u, k, G) {
-  const a = (dx, dy) => u[k + dx + dy * G];
-  let xx = 0, yy = 0, xy = 0;
-  const X = [1, 0, -2, 0, 1], W = [1, 2, 1], D = [-1, -2, 0, 2, 1];
-  for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) { const w = X[i + 2] * W[j + 1]; if (w) xx += w * a(i, j); }
-  for (let j = -2; j <= 2; j++) for (let i = -1; i <= 1; i++) { const w = W[i + 1] * X[j + 2]; if (w) yy += w * a(i, j); }
-  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const w = D[i + 2] * D[j + 2]; if (w) xy += w * a(i, j); }
-  return [xx / 16, yy / 16, xy / 64];
+  const at = (w) => { const { terms, scale } = STENCIL[w]; let s = 0; for (const [c, dx, dy] of terms) s += c * u[k + dx + dy * G]; return s * scale; };
+  return [at('xx'), at('yy'), at('xy')];
 }
 
 /** Coupling energy V of grid displacement u. */
@@ -109,19 +118,11 @@ export function linearEnergy(B, k, grid, u, up) {
 
 /* --------------------------------- C ---------------------------------- */
 
-/**
- * C pieces for genC (names use the instrument prefix p). Grid-indexed arrays:
- * PSI (stress modes), P1..P3 (S times second differences), GV (g), UD.
- */
 /** C expressions for the smoothed second differences of array a at index k (G = row length). */
 export function cStencils(a) {
   const t = (dx, dy) => `${a}[k${dy ? (dy > 0 ? '+' : '-') + (Math.abs(dy) === 1 ? 'G' : '2*G') : ''}${dx ? (dx > 0 ? '+' : '-') + Math.abs(dx) : ''}]`;
-  const X = [1, 0, -2, 0, 1], W = [1, 2, 1], D = [-1, -2, 0, 2, 1], terms = (list) => list.filter(([w]) => w).map(([w, dx, dy]) => `${w}*${t(dx, dy)}`).join(' + ').replace(/\+ -/g, '- ');
-  const xx = [], yy = [], xy = [];
-  for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) xx.push([X[i + 2] * W[j + 1], i, j]);
-  for (let j = -2; j <= 2; j++) for (let i = -1; i <= 1; i++) yy.push([W[i + 1] * X[j + 2], i, j]);
-  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) xy.push([D[i + 2] * D[j + 2], i, j]);
-  return { xx: `0.0625f*(${terms(xx)})`, yy: `0.0625f*(${terms(yy)})`, xy: `0.015625f*(${terms(xy)})` };
+  const one = (w) => `${STENCIL[w].scale}f*(${STENCIL[w].terms.map(([c, dx, dy]) => `${c}*${t(dx, dy)}`).join(' + ').replace(/\+ -/g, '- ')})`;
+  return { xx: one('xx'), yy: one('yy'), xy: one('xy') };
 }
 
 /**
@@ -193,12 +194,8 @@ function wStencil(arr, which, b = '') {
     if (dx) o += `${dx > 0 ? '+' : '-'}${Math.abs(dx)}u`;
     return `${arr}[${b}k${o}]`;
   };
-  const X = [1, 0, -2, 0, 1], W = [1, 2, 1], D = [-1, -2, 0, 2, 1], list = [];
-  if (which === 'xx') for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) list.push([X[i + 2] * W[j + 1], i, j]);
-  if (which === 'yy') for (let j = -2; j <= 2; j++) for (let i = -1; i <= 1; i++) list.push([W[i + 1] * X[j + 2], i, j]);
-  if (which === 'xy') for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) list.push([D[i + 2] * D[j + 2], i, j]);
-  const body = list.filter(([w]) => w).map(([w, dx, dy]) => `${w.toFixed(1)}*${t(dx, dy)}`).join(' + ').replace(/\+ -/g, '- ');
-  return `${which === 'xy' ? '0.015625' : '0.0625'}*(${body})`;
+  const body = STENCIL[which].terms.map(([w, dx, dy]) => `${w.toFixed(1)}*${t(dx, dy)}`).join(' + ').replace(/\+ -/g, '- ');
+  return `${STENCIL[which].scale}*(${body})`;
 }
 
 /** WGSL helper functions for the coupling kernel (A: workgroup displacement, cp: storage scratch). */

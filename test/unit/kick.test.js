@@ -94,7 +94,7 @@ test('kick: a buried stroke mutes the boom', () => {
 test('kick: changing the model mid-ring keeps the sound going', () => {
   const e = new KickEngine(wasmInstance());
   e.setModel(kick.build(UI, 48000)); e.setBeater(kick.beater(UI.hard)); e.stroke(kick.speed(1));
-  const a = e.run(9600).front;
+  const a = e.run(9600).front.slice();   // run() returns views of the engine's buffers
   e.setModel(kick.build({ ...UI, damp: 0.31 }, 48000));
   const b = e.run(2400).front;
   const before = rms(a, 9600 - 960, 960), after = rms(b, 0, 960);

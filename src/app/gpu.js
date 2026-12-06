@@ -1,5 +1,5 @@
 import { genWGSL, genRetimeWGSL, WG_BINDINGS, reductionFloats } from '../engine/wgsl.js';
-import { genWGSLSplit, splitCounts, splitFloats } from '../engine/wgsl-split.js';
+import { splitCounts, splitFloats } from '../engine/wgsl-split.js';
 import { VK_EPS } from '../engine/coupling.js';
 import { layout, packParams } from '../engine/params.js';
 
@@ -73,7 +73,7 @@ export class GpuEngine {
   async build(spec, grid, VAR = 0, WG = this.wgFor(spec)) {
     const dev = this.device, U = GPUBufferUsage, NN = grid.NN, NI = grid.ix.length;
     const split = !!spec.contact;
-    const module = dev.createShaderModule({ code: (split ? genWGSLSplit : genWGSL)(spec, grid, WG, { subgroups: this.subgroups }) });
+    const module = dev.createShaderModule({ code: genWGSL(spec, grid, WG, { subgroups: this.subgroups }) });
     const info = await module.getCompilationInfo();
     const errors = info.messages.filter((m) => m.type === 'error');
     if (errors.length) throw new Error(`${spec.name} GPU kernel failed to compile: ${errors.map((m) => m.message).join('; ')}`);

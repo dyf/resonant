@@ -16,7 +16,14 @@ test('WGSL is generated for every instrument at several sizes and thread counts'
       const code = genWGSL(spec, g, WG, { subgroups });
       assert.doesNotMatch(code, /undefined|NaN/);
       const slots = Math.ceil(g.ix.length / WG);
-      if (spec.coupling) {
+      if (spec.contact) {
+        // two plates, one workgroup each (wgsl-split.js): a quarter-size window each, a pair update per slot
+        const perPlate = Math.ceil(Math.max(...[0, 1].map((p) => g.ix.filter((k) => (k % G < G / 2) === (p === 0)).length)) / WG);
+        assert.match(code, new RegExp(`var<workgroup> A: array<f32, ${(G / 2) ** 2}>`));
+        assert.equal((code.match(/let r2 = pairUpdate/g) || []).length, perPlate);
+        assert.match(code, /var<storage, read_write> xb: array<atomic<u32>>/);
+        assert.equal(code.includes('subgroupAdd'), subgroups);
+      } else if (spec.coupling) {
         // one grid in workgroup memory (the previous step lives in registers); every slot updates, weighs and writes
         assert.match(code, new RegExp(`var<workgroup> A: array<f32, ${G * G}>`));
         const perCell = spec.coupling.kind === 'stretch' ? /sqx\(k \+ 1u\)/g : /let N = 2\.0/g;

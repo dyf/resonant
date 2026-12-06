@@ -7,7 +7,7 @@
  *   setModes(modes, grid, ops, airy)  modes from solveModes(); ops = probed operators (carries, energy);
  *                     airy = in-plane stress modes for the plate coupling (or null)
  *   setParams(P, K, fs)  setMic(mk)  reset()
- *   run(n, ex)        -> Float32Array of n mic samples (displacement, like the explicit tape)
+ *   run(n, ex)        -> Float32Array of n mic samples (displacement, like the explicit tape; valid until the next run)
  *   fromGrid(cur, prev)   toGrid() -> {cur, prev, carries, e}   field() -> {u, e}
  */
 import { makeBank } from './bank.js';
@@ -104,7 +104,8 @@ export class ModalEngine {
    */
   run(n, ex) {
     const { M, K } = this.bank, count = this.modes.count;
-    const tape = new Float32Array(n);
+    if (!this.tape || this.tape.length < n) this.tape = new Float32Array(Math.max(n, 1024));
+    const tape = this.tape.subarray(0, n);
     for (let t0 = 0; t0 < n; t0 += MAX_BATCH) {
       const m = Math.min(MAX_BATCH, n - t0), samp = ex.samp + t0;
       const hits = ex.hits.filter((h) => h.startS < samp + m && h.startS + h.durS > samp).slice(-HITS);

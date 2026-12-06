@@ -1,7 +1,7 @@
 import { compileInstrument, emit } from '../lang/lang.js';
 import { layout } from './params.js';
 import { MODAL_C } from '../modal/kernel.js';
-import { contactSolve } from './wgsl.js';
+import { contactSolve } from './contact.js';
 import { KICK_C } from '../kick/kernel.js';
 import { cCoupling } from './coupling.js';
 

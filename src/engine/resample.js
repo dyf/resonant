@@ -6,6 +6,9 @@
  *
  *   const rs = new Resampler(40000, 48000);
  *   const out = rs.push(input);      // as many output samples as the input allows
+ *
+ * push() returns a view of an internal buffer, valid until the next push (the
+ * audio thread calls it every block, so it allocates nothing once warmed up).
  */
 const TAPS = 32, PHASES = 256, BETA = 8;
 
@@ -31,16 +34,19 @@ export class Resampler {
       }
       for (let t = 0; t < TAPS; t++) this.table[p * TAPS + t] /= sum;   // unity gain at DC
     }
-    this.buf = new Float32Array(TAPS);               // history before the current input
-    this.hist = this.buf; this.pos = TAPS;           // next output position, in input samples from the start of hist (the first real input)
+    // hist[0, len): the input still needed (zeros before the first real input); pos: the next output position in it
+    this.hist = new Float32Array(1024); this.len = TAPS; this.pos = TAPS;
+    this.out = new Float32Array(1024);
   }
 
   push(x) {
     if (this.same) return x;
-    const all = new Float32Array(this.hist.length + x.length);
-    all.set(this.hist); all.set(x, this.hist.length);
-    const out = [], T = this.table, last = all.length - TAPS / 2;
-    let pos = this.pos;
+    if (this.len + x.length > this.hist.length) { const h = new Float32Array(2 * (this.len + x.length)); h.set(this.hist.subarray(0, this.len)); this.hist = h; }
+    const all = this.hist; all.set(x, this.len); this.len += x.length;
+    const most = Math.ceil(x.length / this.step) + 2;
+    if (most > this.out.length) this.out = new Float32Array(2 * most);
+    const out = this.out, T = this.table, last = this.len - TAPS / 2;
+    let pos = this.pos, no = 0;
     while (pos + TAPS / 2 - 1 < last) {
       const n = Math.floor(pos), f = (pos - n) * PHASES, p = Math.floor(f), a = f - p;
       const r0 = p * TAPS, r1 = r0 + TAPS, base = n - (TAPS / 2 - 1);
@@ -49,11 +55,11 @@ export class Resampler {
         const i = base + t;
         if (i >= 0) s += all[i] * (T[r0 + t] + a * (T[r1 + t] - T[r0 + t]));
       }
-      out.push(s); pos += this.step;
+      out[no++] = s; pos += this.step;
     }
     // keep enough history for the next call
     const keep = Math.max(0, Math.floor(pos) - (TAPS - 1));
-    this.hist = all.subarray(keep).slice(); this.pos = pos - keep;
-    return Float32Array.from(out);
+    all.copyWithin(0, keep, this.len); this.len -= keep; this.pos = pos - keep;
+    return out.subarray(0, no);
   }
 }

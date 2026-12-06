@@ -24,9 +24,8 @@
  * The C engine computes the same thing in one pass (engine/c.js, contact).
  */
 import { compileInstrument, emit, fieldId } from '../lang/lang.js';
-import { layout } from './params.js';
-import { VK_EPS, RELAX } from './coupling.js';
-import { contactSolve, redFloats } from './wgsl.js';
+import { contactSolve } from './contact.js';
+import { redFloats, BINDINGS_WGSL, paramsStruct, MATH_WGSL, STRETCH_WGSL, helpersWGSL, STEP_INPUTS_WGSL, cellForcesWGSL, FINGER_ON_WGSL, reduceWGSL, stretchStepWGSL, savUpdateWGSL } from './wgsl-common.js';
 
 export const splitCounts = (grid) => {
   const half = grid.G / 2, top = [], bot = [];
@@ -42,9 +41,8 @@ export function genWGSLSplit(spec, grid, WG, { subgroups = false } = {}) {
   const GG = grid.G, NN = grid.NN, GW = GG / 2, NW = GW * GW, J0 = GG / 4, OFF = CT.offset(grid);
   const { NI0, NI1 } = splitCounts(grid), NI = grid.ix.length, CPT = Math.ceil(Math.max(NI0, NI1) / WG);
   const GAPI = spec.fields.indexOf(CT.field), VK = `Q.${spec.coupling.strength}`;
-  const lay = layout(spec), slots = [...Array(CPT).keys()];
-  const qFields = lay.names.map((n, i) => `${n}: ${i < 4 ? 'u32' : 'f32'}`).join(', ');
-  const NSG = Math.max(WG / 4, 32), RED = redFloats(3, WG);
+  const slots = [...Array(CPT).keys()];
+  const RED = redFloats(3, WG), reduce = reduceWGSL(subgroups, WG);
   // fields are read from the global grid: offsets use the global row stride
   const offG = (dx, dy) => `${dy ? `${dy > 0 ? '+' : '-'}${Math.abs(dy)}u*GG` : ''}${dx ? `${dx > 0 ? '+' : '-'}${Math.abs(dx)}u` : ''}`;
   const Q = (n) => `Q.${n}`;
@@ -72,36 +70,9 @@ export function genWGSLSplit(spec, grid, WG, { subgroups = false } = {}) {
     if (n < cnt) { st[NN + kg${m}] = pv${m}; st[2u*NN + kg${m}] = e${m}; ${spec.carries.map((c, ci) => `cr[${ci}u*NI + base + n] = c_${c}${m};`).join(' ')} }
   }`).join('\n  ');
 
-  const reduce = (R, v, out) => subgroups ? `{
-      let nsg = WG / sgs; let sg = li / sgs;
-      for (var a = 0u; a < ${R}u; a++) { let t = subgroupAdd(${v}[a]); if (sgi == 0u) { red[a * ${NSG}u + sg] = t; } }
-      workgroupBarrier();
-      for (var a = 0u; a < ${R}u; a++) { var t = 0.0; for (var q = sgi; q < nsg; q += sgs) { t += red[a * ${NSG}u + q]; } ${out}[a] = subgroupAdd(t); }
-    }` : `{
-      let seg = WG / 32u;
-      for (var a = 0u; a < ${R}u; a++) {
-        red[li] = ${v}[a];
-        workgroupBarrier();
-        if (li < 32u) { var t = 0.0; for (var q = 0u; q < seg; q++) { t += red[li * seg + q]; } red[li * seg] = t; }
-        workgroupBarrier();
-        var t = 0.0; for (var q = 0u; q < 32u; q++) { t += red[q * seg]; } ${out}[a] = t;
-        workgroupBarrier();
-      }
-    }`;
-
   const cell = (m) => `
     if (k${m} < NW) {
-      let k = k${m}; let kg = kg${m}; cu${m} = A[k];
-      var hitF = 0.0; var fingerDamp = 0.0; var fingerForce = 0.0;
-      if (fingerOn || hitOn) {
-        let q = vec2f(f32(kg % GG) + 0.5, f32(kg / GG) + 0.5);
-        if (fingerOn) {
-          let fd = q - vec2f(Q.fx, Q.fy);
-          let fg = exp_acc(-dot(fd, fd) / (2.0 * Q.frad * Q.frad));
-          fingerDamp = Q.fdamp * fg; fingerForce = fF * fg;
-        }
-        ${[0, 1, 2, 3].map((h) => `if (hf${h} != 0.0) { let dd = q - Q.hit[${h}].xy; hitF += hf${h} * exp_acc(-dot(dd, dd) / (2.0 * Q.hit[${h}].z * Q.hit[${h}].z)); }`).join('\n        ')}
-      }
+      let k = k${m}; let kg = kg${m}; cu${m} = A[k];${cellForcesWGSL('kg', 'GG')}
       var un = 0.0; var ud = 1.0;
 ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', prev: 'pv' })}
       un${m} = un; ud${m} = ud;
@@ -141,19 +112,9 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
   const write = (m) => `
     if (k${m} < NW) { let k = k${m}; let un = un${m} - ud${m} * gv${m} * corr; pv${m} = cu${m}; A[k] = un; e${m} = max(abs(un), e${m} * Q.edec); }`;
 
-  const helpers = prog.helpers.map((h) =>
-    `fn h_${h.name}(${h.args.map((a) => `${a}: f32`).join(', ')}) -> f32 {\n${emit(h.ast, 'wgsl', { indent: '  ' })}\n}`).join('\n');
-
   return `${subgroups ? 'enable subgroups;\n' : ''}// ${spec.name}: two plates in contact, one workgroup each: ${GG}x${GG} grid, ${GW}x${GW} windows, ${NI0}+${NI1} cells, ${WG} threads${subgroups ? ', subgroups' : ''}
-struct Params { hit: array<vec4f, 4>, ht: array<vec4f, 4>, ${qFields} };
-@group(0) @binding(0) var<uniform> Q: Params;
-@group(0) @binding(1) var<storage, read_write> st: array<f32>;
-@group(0) @binding(2) var<storage, read> fld: array<f32>;
-@group(0) @binding(3) var<storage, read_write> tape: array<f32>;
-@group(0) @binding(4) var<storage, read> ix: array<u32>;
-@group(0) @binding(5) var<storage, read_write> cr: array<f32>;
-@group(0) @binding(6) var<storage, read> psi: array<f32>;
-@group(0) @binding(7) var<storage, read_write> cp: array<f32>;
+${paramsStruct(spec)}
+${BINDINGS_WGSL}
 @group(0) @binding(8) var<storage, read_write> xb: array<atomic<u32>>;
 override VAR: u32 = 0u;
 const GG: u32 = ${GG}u; const G: u32 = ${GW}u; const NN: u32 = ${NN}u; const NW: u32 = ${NW}u; const J0: u32 = ${J0}u;
@@ -164,28 +125,8 @@ var<workgroup> wna: u32;
 var<workgroup> MB: array<u32, ${Math.ceil(NW / 32)}>;   // inside-cell mask of the window, one bit per cell
 
 fn loc(kg: u32, I0: u32) -> u32 { return (kg / GG - J0) * G + (kg % GG - I0); }
-fn exp_acc(x0: f32) -> f32 {
-  if (x0 < -80.0) { return 0.0; }
-  let x = min(x0, 80.0);
-  let t = x * 1.44269504; let fi = floor(t); let f = t - fi;
-  let p = 1.0 + f * (0.6931472 + f * (0.2402265 + f * (0.0555041 + f * (0.0096181 + f * 0.0013334))));
-  return p * bitcast<f32>(u32(i32(fi) + 127) << 23u);
-}
-fn sin_acc(x0: f32) -> f32 {
-  var x = x0 - round(x0 * 0.159154943) * 6.28318531;
-  if (x > 1.57079633) { x = 3.14159265 - x; } else if (x < -1.57079633) { x = -3.14159265 - x; }
-  let x2 = x * x;
-  return x * (1.0 - x2 * (0.16666667 - x2 * (0.0083333310 - x2 * (0.00019840874 - x2 * 2.7525562e-6))));
-}
-fn hsh(x: u32) -> f32 {
-  var h = x * 747796405u + 2891336453u;
-  h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u; h = (h >> 22u) ^ h;
-  return f32(h) / 4294967295.0 * 2.0 - 1.0;
-}
-fn inside(n: u32) -> f32 { return f32((MB[n >> 5u] >> (n & 31u)) & 1u); }
-fn sq(n: u32) -> f32 { let gx = 0.5 * (A[n + 1u] - A[n - 1u]); let gy = 0.5 * (A[n + G] - A[n - G]); return inside(n) * 0.5 * (gx * gx + gy * gy); }
-fn sqx(n: u32) -> f32 { return sq(n) * 0.5 * (A[n + 1u] - A[n - 1u]); }
-fn sqy(n: u32) -> f32 { return sq(n) * 0.5 * (A[n + G] - A[n - G]); }
+${MATH_WGSL}
+${STRETCH_WGSL}
 ${contactSolve('wgsl', CT)}
 // one facing pair, top value t and bottom b (predicted), ct, cb (now): squeeze film, contact, rubbing (as engine/c.js)
 fn pairUpdate(ut: f32, ub: f32, ct: f32, cb: f32, gp: f32, ud: f32, actZ: f32) -> vec2f {
@@ -199,7 +140,7 @@ fn pairUpdate(ut: f32, ub: f32, ct: f32, cb: f32, gp: f32, ud: f32, actZ: f32) -
   }
   return vec2f(t, b);
 }
-${helpers}
+${helpersWGSL(prog)}
 
 @compute @workgroup_size(${WG})
 fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: vec3u${subgroups ? ', @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32' : ''}) {
@@ -215,7 +156,7 @@ fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: ve
   if (li == 0u) { wna = select(0u, 1u, st[SB + 2u] != ${VK}); }
   let resync = workgroupUniformLoad(&wna) == 1u;
   var acc = 0.0; var oi = 0u;
-  let fingerOn = Q.fdamp > 0.0 || Q.pl0 != 0.0 || Q.pl1 != 0.0 || Q.rb0 != 0.0 || Q.rb1 != 0.0;
+  ${FINGER_ON_WGSL}
   let vkOn = ${VK} > 0.0 && na > 0u;
   var Q2 = st[SB + 3u];
   if (vkOn && resync) {
@@ -225,24 +166,11 @@ fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: ve
     Q2 = z1[0];
     workgroupBarrier();
   }
-  for (var s = 0u; s < Q.steps; s++) {
-    let fs = f32(s); var hitOn = false;
-    ${[0, 1, 2, 3].map((h) => `var hf${h} = 0.0; { let t = Q.ht[${h}]; let ph = (fs - t.x) / max(t.y, 1.0); if (ph >= 0.0 && ph < 1.0) { let q = sin_acc(3.14159265 * ph); hf${h} = Q.hit[${h}].w * q * q; hitOn = true; } }`).join('\n    ')}
-    let fr = fs / f32(Q.steps);
-    let at = fs * Q.ah; let aA = Q.az0 - Q.aT; let aB = Q.av0 + Q.aw * aA; let ae = exp_acc(-Q.aw * at);
-    let actZ = Q.aT + (aA + aB * at) * ae;
-    let actA = ae * (Q.aw * Q.aw * (aA + aB * at) - 2.0 * Q.aw * aB) * Q.ah * Q.ah;
-    var fF = 0.0;
-    if (fingerOn) { fF = mix(Q.pl0, Q.pl1, fr) + mix(Q.rb0, Q.rb1, fr) * hsh(Q.seed + s); }
+  for (var s = 0u; s < Q.steps; s++) {${STEP_INPUTS_WGSL}
     let last = s % Q.K == Q.K - 1u;
     let U = 0u;
     var two_r = 0.0;
-    if (vkOn) {
-      let tgt = sqrt(2.0 * (0.5 * ${VK} * Q2 + ${VK_EPS}));
-      two_r = -${VK} / tgt;
-      if (s == 0u && resync) { r = tgt; }
-      r = min(r, ${RELAX.toFixed(1)} * tgt);
-    }
+    ${stretchStepWGSL(VK)}
     var qs: array<f32, 3>; var qt: array<f32, 3>;
     qs[0] = 0.0; qs[1] = 0.0; qs[2] = 0.0; qt[0] = 0.0; qt[1] = 0.0; qt[2] = 0.0;
     ${slots.map(cell).join('')}
@@ -250,10 +178,7 @@ fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: ve
     var corr = 0.0;
     if (vkOn) {
       ${reduce(3, 'qs', 'qt')}
-      Q2 = qt[2];
-      let gy = qt[0] - r * qt[1]; let beta = gy / (4.0 + qt[1]);
-      corr = r + beta;
-      r = max(0.0, r + 0.5 * (gy - beta * qt[1]));
+      Q2 = qt[2];${savUpdateWGSL}
     } else { workgroupBarrier(); }
     ${slots.map(write).join('')}
     if (last) { oi++; }

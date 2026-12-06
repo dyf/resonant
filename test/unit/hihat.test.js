@@ -67,3 +67,19 @@ test('hi-hat: stable at every corner, including slams and clamped crashes', asyn
     assert.ok(r.overlap < 0.6 * 0.14, `${JSON.stringify(ui)}: overlap ${r.overlap}`);
   }
 });
+
+test('hi-hat GPU schedule: skips the exchange only while the cymbals are apart, and the crash only once open and quiet', async () => {
+  const run = async (pedal) => {
+    const K = spec.steps(UI, fs), P = spec.setParams(UI, fs, K, R), core = await coupledCore(spec, grid), ex = makeExcitation(), mem = {};
+    const z = spec.rodTarget(pedal); Object.assign(ex.act, { z, v: 0, T: z, w: 2 * Math.PI * 12 });
+    for (let b = 0; b < 20; b++) core.run(128, P, ex, K, fs);
+    addHit(ex, { x: 4.6, y: 17.5, w: 1.0, amp: 0.5, durS: 8 }, ex.samp);
+    const seen = [];
+    for (let b = 0; b < 60; b++) { seen.push(spec.schedule(P, grid, ex, { u: core.getState().cur }, fs, mem)); core.run(400, P, ex, K, fs); }
+    return seen;
+  };
+  const open = await run(0), closed = await run(1);
+  assert.ok(open.every((d) => d.cx === 0), 'open: the cymbals never come close, no exchange');
+  assert.ok(open[0].vk === undefined && open.at(-1).vk === 0, 'open: the crash runs through the hit, then stops once quiet');
+  assert.ok(closed.every((d) => d.cx === 1 && d.vk === undefined), 'closed: exchange and crash always on');
+});

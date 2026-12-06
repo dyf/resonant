@@ -84,11 +84,13 @@ export const hihat = {
    *   vk 0  no crash: the vibration's stretching is under 3% of the bending stiffness everywhere and no hit is
    *         starting (the vibration: the state minus a running average, so a closed hat's static bend doesn't count).
    * v: the latest state read back (a few batches old: without hits or the rod, motion only decays).
+   * mem: the caller's object for this run (the pairs, the running average, whether the crash is off), {} to start.
    */
-  schedule(P, grid, ex, v, fs) {
+  schedule(P, grid, ex, v, fs, mem) {
     if (!v) return {};
-    const c = (this._cache?.grid === grid) ? this._cache : (this._cache = { grid, ...pairsOf(grid) });
-    const since = (ex.samp - Math.max(-1e9, ...ex.hits.map((h) => h.startS), ex.lastHit ?? -1e9)) / fs;
+    if (mem.grid !== grid) Object.assign(mem, { grid, ...pairsOf(grid), mean: null, vis: null, off: false });
+    const c = mem;
+    const since = (ex.samp - (ex.lastHit ?? -1e9)) / fs;   // addHit keeps lastHit
     const hitBound = since < 0.3 ? 0.6 : 0;
     const a = ex.act, moving = Math.abs(a.v) > 0.05 || Math.abs(a.T - a.z) > 0.01;
     let At = 0, Ab = 0;
@@ -96,18 +98,18 @@ export const hihat = {
     const open = !moving && c.gapMin + Math.min(a.z, a.T) - (At + Ab + hitBound) > 1 * MM;
     // the crash is only dropped while the cymbals are apart and quiet; once dropped it stays off until the next hit
     // or until they come together (pressed cymbals hold a static bend that the stretching stiffens)
-    if (!open || since < 0.05) c.off2 = false;
+    if (!open || since < 0.05) c.off = false;
     let crash = !open || since < 0.05;
-    if (!crash && !c.off2 && P.vk > 0) {
+    if (!crash && !c.off && P.vk > 0) {
       const G = grid.G, lim = (0.03 * P.mu2) / P.vk, u = v.u;
-      if (!c.mean || c.vis === undefined) c.mean = Float32Array.from(u);
+      if (!c.mean) c.mean = Float32Array.from(u);
       if (c.vis !== v) { c.vis = v; for (const k of grid.ix) c.mean[k] = 0.8 * c.mean[k] + 0.2 * u[k]; }
       const d = (k) => u[k] - c.mean[k];
       for (const k of grid.ix) {
         const gx = 0.5 * (d(k + 1) - d(k - 1)), gy = 0.5 * (d(k + G) - d(k - G));
         if (0.5 * (gx * gx + gy * gy) > lim) { crash = true; break; }
       }
-      if (!crash) c.off2 = true;
+      if (!crash) c.off = true;
     }
     return { cx: open ? 0 : 1, ...(crash ? {} : { vk: 0 }) };
   },
