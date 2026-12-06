@@ -12,7 +12,7 @@ export const cymbal = {
   look: 1,
   output: { pickup: 'acceleration', gain: 40 },
   grid: { gpu: { G: 64, R: 25.6 }, cpu: { G: 28, R: 12 } },
-  stepsPerSample: { gpu: 4, cpu: 4 },   // 4 keeps the stiffest setting inside the stability limit (k*lambda <= 3.6 < 4)
+  stepsPerSample: { gpu: 4, cpu: 4 },   // at 48 kHz and the stiffest setting; steps() picks per setting and rate
   params: ['mu2', 's0', 's1', 'vk'],
   fields: ['dk'],                  // bending stiffness: 1 in the bell, thinner towards the edge
   carries: ['lp'],
@@ -24,11 +24,19 @@ export const cymbal = {
   hit: { width: (hard) => 0.018 + 0.036 * (1 - hard), seconds: (hard) => 0.00006 + 0.0009 * (1 - hard), amp: 0.5 },
   finger: { damp: 0.012 },
 
+  /**
+   * Fewest steps per sample that keep the explicit scheme stable: per-step
+   * stiffness k = mu^2 with k * lambda_max <= 3.6 (lambda_max <= 64 on any grid),
+   * i.e. mu <= 0.2375. Softer plates and higher simulation rates need fewer.
+   */
+  steps(ui, fs, R) { return Math.max(2, Math.ceil((((0.5 + 0.45 * ui.tension) * 48000) / fs) / 0.2375 - 1e-9)); },
+
   setParams(ui, fs, K, R) {
-    const mu = (0.5 + 0.45 * ui.tension) / K;        // per-step stiffness; tones depend on K*mu only
+    const r = (K * fs) / 48000;                        // steps per 48 kHz sample: keeps tones and decay rate-independent
+    const mu = (0.5 + 0.45 * ui.tension) / r;          // per-step stiffness
     const T60 = 0.6 + 9 * (1 - ui.damp) ** 1.5;
-    // coupling strength per step^2; 300 per sample^2 at 48 kHz at full wash (calibrated against the old crash's brightness)
-    return { mu2: mu * mu, s0: 6.9 / (T60 * fs * K), s1: 3e-6 + 1e-5 * ui.damp, vk: (300 * ui.wash * (48000 / fs) ** 2) / (K * K) };
+    // s1 was tuned at 4 steps per 48 kHz sample; coupling strength per step^2: 300 per (48 kHz sample)^2 at full wash
+    return { mu2: mu * mu, s0: 6.9 / (T60 * fs * K), s1: ((3e-6 + 1e-5 * ui.damp) * 4) / r, vk: (300 * ui.wash) / (r * r) };
   },
   /**
    * Linear part for the modal engine (src/modal). One explicit step is
@@ -38,7 +46,7 @@ export const cymbal = {
   modal: {
     operators: { B: { params: { mu2: 1 }, sign: -1 }, L: { params: { s1: 1 }, sign: 1 } },
     coef: (P) => ({ k: P.mu2, s0: P.s0, s1: P.s1 }),
-    kMin: (K) => (0.5 / K) ** 2,               // softest plate (thickness 0): bounds which modes can be audible
+    kMin: (K, fs) => (0.5 / ((K * fs) / 48000)) ** 2,   // softest plate (tension 0): bounds which modes can be audible
     nonlinear: (P) => P.vk,                      // wash: strength of the plate coupling
     carries: { lp: { op: 'L', of: 'prev' } },    // C_lp is the previous step's Laplacian
   },

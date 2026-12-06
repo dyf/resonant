@@ -4,12 +4,14 @@
  *   mode 'cpu':  runs the instrument itself with the WebAssembly engines: the
  *                explicit grid, and (once the page sends mode shapes) the modal
  *                engine, switching between them as src/modal/policy.js says.
+ *                It simulates at its own rate (fs) and resamples to the sound card's.
  * Messages in:  wasm, ring, samples, cpu, modes, params, hit, finger, mic, clear, gain.
  * Messages out: vis (displacement, energy, load, engine) about 30 times a second; err.
  */
 import { INSTRUMENTS } from '../instruments/index.js';
 import { buildGrid } from '../engine/grid.js';
-import { makeExcitation, makeOutput, addHit, advance, ENGINE } from '../engine/params.js';
+import { makeExcitation, makeOutput, addHit, advance, retime, carriesFor, ENGINE } from '../engine/params.js';
+import { Resampler } from '../engine/resample.js';
 import { CpuCore } from './core.js';
 import { ModalEngine } from '../modal/engine.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
@@ -38,8 +40,9 @@ class KitProcessor extends AudioWorkletProcessor {
         const spec = INSTRUMENTS[d.id];
         this.core = new CpuCore(this.instance, spec);
         this.core.setup(buildGrid(spec, d.G, d.R, d.ui));
-        this.K = d.K; this.ex = makeExcitation(); this.ex.frad = d.frad; this.ex.mk = d.mk;
-        this.out = makeOutput(spec); this.P = null; this.mode = 'cpu';
+        this.K = d.K; this.fs = d.fs; this.ex = makeExcitation(); this.ex.frad = d.frad; this.ex.mk = d.mk;
+        this.out = makeOutput(spec, d.fs); this.rs = new Resampler(d.fs, sampleRate); this.fifo = new Float32Array(0);
+        this.P = null; this.mode = 'cpu';
         this.cfg = d.cfg; this.modal = null; this.engine = 'grid'; this.since = 0;
         break;
       }
@@ -48,12 +51,21 @@ class KitProcessor extends AudioWorkletProcessor {
         const m = new ModalEngine(this.instance, this.core.spec);
         m.setModes(d.modes, this.core.grid, d.ops, d.airy);
         this.core.setAiry(d.airy);
-        if (this.P) m.setParams(this.P, this.K, sampleRate);
+        if (this.P) m.setParams(this.P, this.K, this.fs);
         m.setMic(this.ex.mk);
         this.modal = m;
         break;
       }
-      case 'params': this.P = d.P; this.modal?.setParams(d.P, this.K, sampleRate); break;
+      case 'params': {
+        if (d.K !== this.K && this.core) {        // step count changed: keep the motion of both engines
+          const ratio = d.K / this.K, st = this.core.getState(), prev = retime(st.cur, st.prev, ratio);
+          this.core.setState({ cur: st.cur, prev, carries: carriesFor(this.core.spec, this.core.grid, st.cur, prev) });
+          this.modal?.retime(ratio);
+          this.K = d.K;
+        }
+        this.P = d.P; this.modal?.setParams(d.P, this.K, this.fs);
+        break;
+      }
       case 'hit': if (this.mode === 'cpu') addHit(this.ex, d.h, this.ex.samp); break;
       case 'finger': if (this.mode === 'cpu') { this.ex.finger = d.on; this.ex.fpos = d.pos; if (d.rub) this.ex.rub = Math.max(this.ex.rub, d.rub); } break;
       case 'mic': if (this.ex) { this.ex.mk = d.mk; this.modal?.setMic(d.mk); } break;
@@ -74,8 +86,9 @@ class KitProcessor extends AudioWorkletProcessor {
       this.engine = 'grid'; this.since = 0;
     }
     if (this.engine === 'grid') {
-      const out = this.core.run(L, this.P, this.ex, this.K, sampleRate);
-      this.since += L / sampleRate;
+      const out = this.core.run(L, this.P, this.ex, this.K, this.fs);
+      this.gridRan = true;
+      this.since += L / this.fs;
       if (m) {
         const st = this.core.getState();
         if (canUseModes(spec, this.P, this.core.grid, this.ex, st.cur, st.prev, this.since, L, m.ctx)) {
@@ -85,7 +98,7 @@ class KitProcessor extends AudioWorkletProcessor {
       return out;
     }
     const out = m.run(L, this.ex);
-    advance(this.ex, L, sampleRate);
+    advance(this.ex, L, this.fs);
     return out;
   }
 
@@ -94,12 +107,18 @@ class KitProcessor extends AudioWorkletProcessor {
     let src = null;
     if (this.mode === 'cpu' && this.core && this.P) {
       const t0 = nowMs();
-      src = this.out(this.step(L));
+      // simulate in chunks at the simulation rate until there is a block's worth at the card's rate
+      while (this.fifo.length < L) {
+        const n = Math.max(16, Math.ceil(((L - this.fifo.length) * this.fs) / sampleRate) + 4);
+        const y = this.rs.push(this.out(this.step(n)));
+        const f = new Float32Array(this.fifo.length + y.length); f.set(this.fifo); f.set(y, this.fifo.length); this.fifo = f;
+      }
+      src = this.fifo.subarray(0, L); this.fifo = this.fifo.slice(L);
       this.busyMs += nowMs() - t0; this.audioMs += (L / sampleRate) * 1000;
       if (++this.blocks % 12 === 0) {
         const s = this.engine === 'modal' ? this.modal.field(Math.exp((-12 * L) / (ENGINE.glowTime * sampleRate))) : this.core.state();
-        this.port.postMessage({ t: 'vis', u: s.u.slice(), e: s.e.slice(), load: this.busyMs / this.audioMs, engine: this.engine, modes: this.modal?.count ?? 0 });
-        this.busyMs = this.audioMs = 0;
+        this.port.postMessage({ t: 'vis', u: s.u.slice(), e: s.e.slice(), load: this.busyMs / this.audioMs, engine: this.gridRan ? 'grid' : this.engine, modes: this.modal?.count ?? 0 });
+        this.busyMs = this.audioMs = 0; this.gridRan = false;   // report the grid if it ran at all since the last report
       }
     }
     for (let i = 0; i < L; i++) {

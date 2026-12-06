@@ -14,7 +14,7 @@ import { cpuCore, wasmInstance, rms } from './helpers.js';
 const spec = INSTRUMENTS.cymbal, K = 5, fs = 48000, B = 128;
 const G = 28, R = 12, grid = buildGrid(spec, G, R, {});
 const ops = probeOperators(cpuCore(spec), spec, grid);
-const modes = solveModes(ops.B, ops.L, grid, { lambdaMax: lambdaBound(spec, K) });
+const modes = solveModes(ops.B, ops.L, grid, { lambdaMax: lambdaBound(spec) });
 const mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
 const airy = airyModes(ops.L, grid, spec.coupling.airyModes, spec.coupling.kind), ctx = { airy, B: ops.B };
 const hit = () => ({ x: G / 2 + 0.25 * R, y: G / 2 - 0.35 * R, w: 0.05 * R, amp: 0.5, durS: 12 });

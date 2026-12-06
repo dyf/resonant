@@ -9,6 +9,15 @@
  */
 export const ENGINE_U32 = ['steps', 'K', 'mk', 'seed'];
 export const ENGINE_F32 = ['fx', 'fy', 'fdamp', 'frad', 'pl0', 'pl1', 'rb0', 'rb1', 'edec'];
+/**
+ * Forces and per-step losses are defined per step at 48 kHz with one step per
+ * sample. stepScale(K, fs) is how many steps a 48 kHz sample is split into at
+ * another simulation rate, so the physics (pitch, decay, how hard a hit lands)
+ * does not depend on the simulation rate or the steps per sample.
+ */
+export const REF_RATE = 48000;
+export const stepScale = (K, fs) => (K * fs) / REF_RATE;
+
 export const ENGINE = {
   pressForce: 0.007,   // finger press, per audio-rate step
   rubForce: 0.004,     // finger rub noise
@@ -39,7 +48,7 @@ export function packParams(spec, lay, ex, P, K, k, fs, f32, u32) {
     const x = ex.hits[h];
     if (x) {
       const steps = x.durS * K;
-      f32.set([x.x, x.y, Math.max(0.7, x.w), (x.amp / K) * 2 / steps], h * 4);
+      f32.set([x.x, x.y, Math.max(0.7, x.w), (x.amp / stepScale(K, fs)) * 2 / steps], h * 4);
       f32.set([(x.startS - ex.samp) * K, steps], 16 + h * 4);
     } else f32.set([-1e9, 1], 16 + h * 4);
   }
@@ -48,9 +57,10 @@ export function packParams(spec, lay, ex, P, K, k, fs, f32, u32) {
   u32[O.steps] = k * K; u32[O.K] = K; u32[O.mk] = ex.mk; u32[O.seed] = ex.seed;
   const { press1, rub1 } = fingerAfter(ex, k, fs);
   f32[O.fx] = ex.fpos[0]; f32[O.fy] = ex.fpos[1];
-  f32[O.fdamp] = ex.finger ? spec.finger.damp / K : 0; f32[O.frad] = ex.frad;
-  f32[O.pl0] = (ENGINE.pressForce * ex.press) / (K * K); f32[O.pl1] = (ENGINE.pressForce * press1) / (K * K);
-  f32[O.rb0] = (ENGINE.rubForce * ex.rub) / K ** 1.5; f32[O.rb1] = (ENGINE.rubForce * rub1) / K ** 1.5;
+  const r = stepScale(K, fs);
+  f32[O.fdamp] = ex.finger ? spec.finger.damp / r : 0; f32[O.frad] = ex.frad;
+  f32[O.pl0] = (ENGINE.pressForce * ex.press) / (r * r); f32[O.pl1] = (ENGINE.pressForce * press1) / (r * r);
+  f32[O.rb0] = (ENGINE.rubForce * ex.rub) / r ** 1.5; f32[O.rb1] = (ENGINE.rubForce * rub1) / r ** 1.5;
   f32[O.edec] = Math.exp(-1 / (ENGINE.glowTime * fs * K));
   for (const n of spec.params) f32[O[n]] = P[n];
   advance(ex, k, fs);
@@ -78,12 +88,38 @@ export function addHit(ex, h, startS) {
 }
 
 /** Output stage: displacement or acceleration at the mic, times the instrument's gain. */
-export function makeOutput(spec) {
+export function makeOutput(spec, fs = REF_RATE) {
   let a1 = 0, a2 = 0;
-  const accel = spec.output.pickup === 'acceleration', g = spec.output.gain;
+  // an acceleration pickup takes second differences, which shrink with the square of the sample rate
+  const accel = spec.output.pickup === 'acceleration', g = spec.output.gain * (accel ? (fs / REF_RATE) ** 2 : 1);
   return (x) => {
     const o = new Float32Array(x.length);
     for (let i = 0; i < x.length; i++) { const v = x[i]; o[i] = (accel ? v - 2 * a1 + a2 : v) * g; a2 = a1; a1 = v; }
     return o;
   };
+}
+
+/**
+ * Keep the motion when the simulation step changes length (another step count
+ * or rate): the state is the displacement now and one step ago, so the earlier
+ * one is moved to keep the velocity. ratio = old step length / new step length.
+ */
+export function retime(cur, prev, ratio) {
+  const p = new Float32Array(prev.length);
+  for (let i = 0; i < p.length; i++) p[i] = cur[i] - (cur[i] - prev[i]) / ratio;
+  return p;
+}
+
+/** The engines' 5-point Laplacian over inside cells (outside cells are zero), for carried values. */
+export function gridLaplacian(grid, v) {
+  const { G, ix } = grid, o = new Float32Array(v.length);
+  for (const k of ix) o[k] = v[k - 1] + v[k + 1] + v[k - G] + v[k + G] - 4 * v[k];
+  return o;
+}
+
+/** Carried values for a grid state (src/modal: spec.modal.carries), e.g. the previous step's Laplacian. */
+export function carriesFor(spec, grid, cur, prev) {
+  const out = {};
+  for (const [name, c] of Object.entries(spec.modal?.carries ?? {})) if (c.op === 'L') out[name] = gridLaplacian(grid, c.of === 'prev' ? prev : cur);
+  return out;
 }

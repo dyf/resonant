@@ -1,7 +1,8 @@
 import { INSTRUMENTS } from '../instruments/index.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
 import { buildGrid, nearestInside } from '../engine/grid.js';
-import { makeExcitation, makeOutput, addHit, advance, ENGINE } from '../engine/params.js';
+import { makeExcitation, makeOutput, addHit, advance, retime, carriesFor, ENGINE } from '../engine/params.js';
+import { Resampler } from '../engine/resample.js';
 import { ModeSolver } from '../modal/solver.js';
 import { ModalEngine } from '../modal/engine.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
@@ -20,7 +21,7 @@ const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 
 /* ------------------------------- state ------------------------------- */
 
-const ui = { inst: 'drum', backend: 'gpu', shape: 'round', tool: 'stick', snapshot: false,
+const ui = { inst: 'drum', backend: 'gpu', shape: 'round', tool: 'stick', snapshot: false, simRate: 48000,
   tension: 0.4, damp: 0.3, hard: 0.55, vol: 0.6, wash: 0.6, gridSize: {} };
 const run = { spec: null, grid: null, P: null, K: 1, fs: 48000, ex: makeExcitation(), out: null,
   backend: 'gpu', busy: true, paused: false, produced: 0, mic: MIC_DEFAULT.drum, finger: null, surface: null,
@@ -66,11 +67,11 @@ async function configure() {
   const spec = (run.spec = INSTRUMENTS[ui.inst]);
   const backend = (run.backend = ui.backend === 'gpu' && gpu ? 'gpu' : 'cpu');
   const { G, R, max } = gridFor(spec, backend);
-  run.K = spec.stepsPerSample[backend];
   run.grid = buildGrid(spec, G, R, { shape: ui.shape });
-  run.fs = audio.sampleRate;
+  run.fs = ui.simRate;                                  // simulation rate; the output is resampled to the sound card's
+  run.K = spec.steps(ui, run.fs, R);
   run.P = spec.setParams(ui, run.fs, run.K, R);
-  run.out = makeOutput(spec);
+  run.out = makeOutput(spec, run.fs); run.rs = null; run.pendingK = 0;
   Object.assign(run.ex, makeExcitation(), { frad: ENGINE.fingerRadius * R, mk: micCell() });
   renderer.setGrid(run.grid);
   Object.assign(run, { engine: 'grid', modal: null, draining: false, lastVis: null, modes: spec.modal ? 'computing modes…' : '' });
@@ -80,8 +81,8 @@ async function configure() {
     try { await gpu.use(spec, run.grid); } catch (e) { fail(e.message); return; }
     audio.post({ t: 'ring' });
   } else {
-    audio.post({ t: 'cpu', id: spec.id, G, R, ui: { shape: ui.shape }, K: run.K, frad: run.ex.frad, mk: run.ex.mk, cfg: token });
-    audio.post({ t: 'params', P: run.P });
+    audio.post({ t: 'cpu', id: spec.id, G, R, ui: { shape: ui.shape }, K: run.K, fs: run.fs, frad: run.ex.frad, mk: run.ex.mk, cfg: token });
+    audio.post({ t: 'params', P: run.P, K: run.K });
   }
   if (token !== cfgToken) return;  // a newer configure() superseded this one
   meter.reset();
@@ -112,10 +113,33 @@ async function loadModes(token, spec, grid, backend) {
 }
 
 function updateParams() {
+  const K = run.spec.steps(ui, run.fs, run.grid.R);
+  if (K !== run.K && run.backend === 'gpu' && !run.busy) {
+    // the step length changes: the modes retime now; the GPU grid once its batches in flight are back (see playGrid)
+    if (run.engine === 'modal' || !run.lastVis) { run.modal?.retime(K / run.K); run.K = K; }
+    else { run.pendingK = K; showPitch(); return; }
+  } else run.K = K;
   run.P = run.spec.setParams(ui, run.fs, run.K, run.grid.R);
   run.modal?.setParams(run.P, run.K, run.fs);
-  if (run.backend === 'cpu') audio.post({ t: 'params', P: run.P });
-  showPitch();
+  if (run.backend === 'cpu') audio.post({ t: 'params', P: run.P, K: run.K });
+  showPitch(); describe();
+}
+
+/** The GPU grid is idle and its last state is known: move to the new step count. */
+function applyPendingK() {
+  const K = run.pendingK, ratio = K / run.K, v = run.lastVis;
+  run.pendingK = 0;
+  const prev = retime(v.u, v.prev, ratio);
+  gpu.writeState({ cur: v.u, prev, carries: carriesFor(run.spec, run.grid, v.u, prev), e: v.e });
+  run.modal?.retime(ratio);
+  run.K = K;
+  updateParams();
+}
+
+/** Resample the simulation's output to the sound card's rate and send it. */
+function sendSamples(s) {
+  if (!run.rs || run.rs.outRate !== audio.sampleRate || run.rs.inRate !== run.fs) run.rs = new Resampler(run.fs, audio.sampleRate);
+  audio.post({ t: 'samples', s: run.rs.push(run.out(s)) });
 }
 
 function showPitch() {
@@ -189,9 +213,10 @@ function frame(now) {
 function tick(now) {
   if (!run.paused && !run.busy && run.backend === 'gpu') {
     // keep the engines exactly in step with the audio clock, GPU_LATENCY ahead
-    const fs = run.fs, send = audio.ready;
+    // run.produced counts output samples (the sound card's rate); k is in simulation samples
+    const fs = run.fs, out = audio.sampleRate, send = audio.ready;
     let k;
-    if (send) { const t = audio.now * fs; if (run.produced < t) run.produced = t; k = Math.min(TAPE_CAPACITY, Math.round(t + GPU_LATENCY * fs - run.produced)); }
+    if (send) { const t = audio.now * out; if (run.produced < t) run.produced = t; k = Math.min(TAPE_CAPACITY, Math.round(((t + GPU_LATENCY * out - run.produced) * fs) / out)); }
     else k = Math.round(fs / 60);
     if (k > 0) (run.engine === 'modal' ? playModes : playGrid)(k, send);
   }
@@ -212,13 +237,17 @@ function playModes(k, send) {
   const t0 = performance.now();
   const s = m.run(k, run.ex);
   advance(run.ex, k, run.fs);
-  if (send) { audio.post({ t: 'samples', s: run.out(s) }); run.produced += k; }
+  if (send) { sendSamples(s); run.produced += (k * audio.sampleRate) / run.fs; }
   if (++run.frames % 3 === 0) run.surface = m.field(Math.exp(-0.05 / ENGINE.glowTime));
   meter.sample((performance.now() - t0) / ((k / run.fs) * 1000));
 }
 
 /** GPU backend, grid sounding. Once the crash has faded, stop submitting, let the GPU finish, and hand its state to the modes. */
 function playGrid(k, send) {
+  if (run.pendingK) {                       // wait for the batches in flight, then change the step count
+    if (gpu.busy) return;
+    applyPendingK();
+  }
   if (run.draining) {
     if (gpu.busy || !run.lastVis) return;
     const v = run.lastVis;
@@ -226,16 +255,15 @@ function playGrid(k, send) {
     run.engine = 'modal'; run.draining = false;
     return playModes(k, send);
   }
-  const out = run.out;
   if (gpu.dispatch(k, run, {
-    samples: (s) => { if (send) audio.post({ t: 'samples', s: out(s) }); },
+    samples: (s) => { if (send) sendSamples(s); },
     vis: (v) => {
       run.surface = v; run.lastVis = v;
       if (run.modal?.ready && run.engine === 'grid' && !run.draining &&
           canUseModes(run.spec, run.P, run.grid, run.ex, v.u, v.prev, (run.ex.samp - run.gridSince) / run.fs, 128, run.modal.ctx)) run.draining = true;
     },
     timing: (wallMs, gpuMs, audioMs) => meter.sample(wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
-  }) && send) run.produced += k;
+  }) && send) run.produced += (k * audio.sampleRate) / run.fs;
 }
 
 /* -------------------------------- input --------------------------------- */
@@ -285,6 +313,7 @@ function segmented(id, onPick) {
 const pressSegment = (id, v) => { for (const b of $(id).children) b.setAttribute('aria-pressed', String(b.dataset.v === v)); };
 
 segmented('engine', (v) => { ui.backend = v; configure(); });
+segmented('rate', (v) => { ui.simRate = +v; configure(); });
 segmented('shape', (v) => { ui.shape = v; configure(); });
 segmented('tool', (v) => { ui.tool = v; });
 segmented('view', (v) => { ui.snapshot = v === '1'; });
