@@ -36,7 +36,11 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
         const time = async (n) => { const t0 = performance.now(); for (let i = 0; i < n; i++) gpu.submit(k, block); await gpu.device.queue.onSubmittedWorkDone(); return (performance.now() - t0) / n; };
         await time(gpu.software ? 1 : 3);
         const ms = await time(gpu.software ? 2 : 15);              // software WebGPU: just check it runs
-        log(`${spec.name} GPU ${label}: ${(((batch / fs) * 1000) / ms).toFixed(2)}× real time (${G}×${G}, ${((ms * 1000) / (batch * K)).toFixed(2)} µs/step)`);
+        // the kernel's own GPU time (timestamps): what it would take with the GPU to itself; best of several
+        let own = Infinity;
+        for (let i = 0; i < (gpu.software ? 1 : 15); i++) { const t = await gpu.timedSubmit(k, block); if (t != null) own = Math.min(own, t); }
+        const rt = (x) => `${(((batch / fs) * 1000) / x).toFixed(2)}× real time (${((x * 1000) / (batch * K)).toFixed(2)} µs/step)`;
+        log(`${spec.name} GPU ${label} (${G}×${G}): wall ${rt(ms)}${Number.isFinite(own) ? `; GPU alone ${rt(own)}` : ''}`);
       }
     }
     const { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, u), K = spec.stepsPerSample.cpu;

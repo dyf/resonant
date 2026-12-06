@@ -137,6 +137,23 @@ export class GpuEngine {
     this.device.queue.submit([enc.finish()]);
   }
 
+  /** Run one batch and return the kernel's own GPU time in ms (timestamp queries), or null without them. */
+  async timedSubmit(k, block) {
+    if (!this.timestamps) { this.submit(k, block); return null; }
+    const dev = this.device;
+    dev.queue.writeBuffer(k.params, 0, block);
+    const rb = dev.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = dev.createCommandEncoder();
+    const pass = enc.beginComputePass({ timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } });
+    pass.setPipeline(k.pipeline); pass.setBindGroup(0, k.bind); pass.dispatchWorkgroups(1); pass.end();
+    enc.resolveQuerySet(this.querySet, 0, 2, this.queryBuf, 0); enc.copyBufferToBuffer(this.queryBuf, 0, rb, 0, 16);
+    dev.queue.submit([enc.finish()]);
+    await rb.mapAsync(GPUMapMode.READ);
+    const t = new BigUint64Array(rb.getMappedRange()), ms = Number(t[1] - t[0]) / 1e6;
+    rb.unmap(); rb.destroy();
+    return ms;
+  }
+
   /**
    * Simulate k audio samples. Results arrive in submission order through
    * on.samples(Float32Array), on.vis({u, e}) and on.timing(wallMs, gpuMs|null).
