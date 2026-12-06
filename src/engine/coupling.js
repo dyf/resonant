@@ -171,7 +171,8 @@ EXPORT void ${p}vkInit(void) {   /* r = sqrt(2 (V + EPS)) for the current displa
       ${rows(`${p}GV[k] = m*two_r*(${P1.yy} + ${P2.xx} - 2*${P3.xy});`)}
     }`,
     // inside the sweep, after the instrument's update (un, ud, pv = previous displacement)
-    sweep: `if (vkOn) { const float gk = ${p}GV[k]; ${p}UD[k] = ud; vkP1 += gk*(un - pv); vkP2 += ud*gk*gk; }`,
+    // unconditional, so the sweep vectorises (with the coupling off the sums go unused)
+    sweep: `{ const float gk = ${p}GV[k]; ${p}UD[k] = ud; vkP1 += gk*(un - pv); vkP2 += ud*gk*gk; }`,
     // after the sweep: the Sherman-Morrison correction and the SAV update
     post: `
     if (vkOn) {
@@ -221,11 +222,15 @@ export function wgslCouplingFns() {
 function cStretch(spec, p) {
   const Q = `Q.${spec.coupling.strength}`;
   // one SAV variable per plate: the hi-hat's two cymbals (spec.contact) each keep their own, like the GPU's workgroups
-  const NP = spec.contact ? 2 : 1, PL = NP === 1 ? '0' : '(F_top[k] > 0.5f ? 0 : 1)';
+  const NP = spec.contact ? 2 : 1;
+  // per-plate sums: a cell adds to plate 0 (top) or 1 by weight, and per-plate values are picked by select, never by
+  // an index computed per cell, which would stop the compiler vectorising the row loops
+  const add = (arr, x) => (NP === 1 ? `${arr}[0] += ${x};` : `{ const float w_ = F_top[k], x_ = ${x}; ${arr}[0] += w_*x_; ${arr}[1] += (1 - w_)*x_; }`);
+  const pick = (arr) => (NP === 1 ? `${arr}[0]` : `(F_top[k] > 0.5f ? ${arr}[0] : ${arr}[1])`);
   const rows = (body) => `for (unsigned j = 2; j < G - 2; j++) { const unsigned lo = ${p}LO[j], hi = ${p}HI[j]; for (unsigned i = lo; i < hi; i++) { const unsigned k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
   const sums = `
       const float *Au = A + U; float Q2[${NP}] = {0};
-      ${rows(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); Q2[${PL}] += q*q; ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
+      ${rows(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); ${add('Q2', 'q*q')} ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
   return {
     decl: `
 static float ${p}QX[GM*GM], ${p}QY[GM*GM], ${p}GV[GM*GM], ${p}UD[GM*GM];
@@ -251,9 +256,10 @@ EXPORT void ${p}vkInit(void) {
       }
       ${sums}
       for (int pl = 0; pl < ${NP}; pl++) ${p}vk[3*pl + 1] = Q2[pl];
-      ${rows(`${p}GV[k] = m*c[${PL}]*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(${p}QY[k+G] - ${p}QY[k-G]));`)}
+      ${rows(`${p}GV[k] = m*${pick('c')}*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(${p}QY[k+G] - ${p}QY[k-G]));`)}
     }`,
-    sweep: `if (vkOn) { const float gk = ${p}GV[k]; ${p}UD[k] = ud; vkP1[${PL}] += gk*(un - pv); vkP2[${PL}] += ud*gk*gk; }`,
+    // unconditional, so the sweep vectorises (with the crash off the sums go unused)
+    sweep: `{ const float gk = ${p}GV[k]; ${p}UD[k] = ud; ${add('vkP1', 'gk*(un - pv)')} ${add('vkP2', 'ud*gk*gk')} }`,
     post: `
     if (vkOn) {
       float f[${NP}];
@@ -262,7 +268,7 @@ EXPORT void ${p}vkInit(void) {
         f[pl] = r + beta;
         ${p}vk[3*pl] = fmaxf(0, r + 0.5f*(gy - beta*vkP2[pl]));
       }
-      ${rows(`A[V + k] -= ${p}UD[k]*${p}GV[k]*f[${PL}]; (void)m;`)}
+      ${rows(`A[V + k] -= ${p}UD[k]*${p}GV[k]*${pick('f')}; (void)m;`)}
     }`,
   };
 }
