@@ -26,7 +26,7 @@
 import { compileInstrument, emit, fieldId } from '../lang/lang.js';
 import { layout } from './params.js';
 import { VK_EPS, RELAX } from './coupling.js';
-import { contactSolve } from './wgsl.js';
+import { contactSolve, redFloats } from './wgsl.js';
 
 export const splitCounts = (grid) => {
   const half = grid.G / 2, top = [], bot = [];
@@ -34,7 +34,7 @@ export const splitCounts = (grid) => {
   return { order: Uint32Array.from(top.concat(bot)), NI0: top.length, NI1: bot.length };
 };
 /** Workgroup floats a split kernel needs: the window, the reduction, the mask bits. */
-export const splitFloats = (G, WG) => (G / 2) ** 2 * (1 + 1 / 32) + 3 * Math.max(WG / 4, 32) + 8;
+export const splitFloats = (G, WG) => (G / 2) ** 2 * (1 + 1 / 32) + redFloats(3, WG) + 8;
 
 export function genWGSLSplit(spec, grid, WG, { subgroups = false } = {}) {
   const prog = compileInstrument(spec), CT = spec.contact;
@@ -44,7 +44,7 @@ export function genWGSLSplit(spec, grid, WG, { subgroups = false } = {}) {
   const GAPI = spec.fields.indexOf(CT.field), VK = `Q.${spec.coupling.strength}`;
   const lay = layout(spec), slots = [...Array(CPT).keys()];
   const qFields = lay.names.map((n, i) => `${n}: ${i < 4 ? 'u32' : 'f32'}`).join(', ');
-  const NSG = Math.max(WG / 4, 32), RED = 3 * NSG;
+  const NSG = Math.max(WG / 4, 32), RED = redFloats(3, WG);
   // fields are read from the global grid: offsets use the global row stride
   const offG = (dx, dy) => `${dy ? `${dy > 0 ? '+' : '-'}${Math.abs(dy)}u*GG` : ''}${dx ? `${dx > 0 ? '+' : '-'}${Math.abs(dx)}u` : ''}`;
   const Q = (n) => `Q.${n}`;

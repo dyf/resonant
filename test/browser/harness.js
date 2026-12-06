@@ -39,7 +39,9 @@ async function runBoth(sc) {
 
   const airy = spec.coupling ? airyModes(spec.coupling.kind === 'stretch' ? null : probeOperators(new CpuCore(wasm, spec), spec, grid).L, grid, spec.coupling.airyModes, spec.coupling.kind) : null;
   // GPU
-  const k = await gpu.build(spec, grid), dev = gpu.device, exG = fresh(), outG = [];
+  // sc.subgroups === false: build the kernel without subgroup operations (the path for GPUs/browsers without them)
+  const sg = gpu.subgroups; if (sc.subgroups === false) gpu.subgroups = false;
+  const k = await gpu.build(spec, grid).finally(() => { gpu.subgroups = sg; }), dev = gpu.device, exG = fresh(), outG = [];
   gpu.setAiry(airy, k);
   let K = K0;
   for (const b of sc.batches) {

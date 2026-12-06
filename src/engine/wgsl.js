@@ -16,8 +16,15 @@ import { wgslCouplingFns, VK_EPS, RELAX } from './coupling.js';
  */
 export const WG_BINDINGS = ['uniform', 'storage', 'read-only-storage', 'storage', 'read-only-storage', 'storage', 'read-only-storage', 'storage', 'storage'];   // 8: split kernels' exchange
 
+/**
+ * Floats of the 'red' workgroup array for NA sums at once: one partial per subgroup and sum, and at least one slot
+ * per thread, which the path without subgroups writes before folding (smaller, and those writes went out of bounds).
+ */
+export const redFloats = (NA, WG) => Math.max(NA * Math.max(WG / 4, 32), WG);
+/** Sums per step: stretching crash 3 (two SAV dot products and sum q^2), von Karman its stress modes + 2. */
+export const sumsPerStep = (spec) => (spec.coupling.kind === 'stretch' ? 3 : spec.coupling.airyModes + 2);
 /** Workgroup floats the kernel needs besides the grid itself. */
-export const reductionFloats = (spec, WG) => (spec.coupling ? (spec.coupling.airyModes + 2) * Math.max(WG / 4, 32) : 0);
+export const reductionFloats = (spec, WG) => (spec.coupling ? redFloats(sumsPerStep(spec), WG) + 1 : 0);
 
 /**
  * A small pass run between batches when the step length changes (ratio = old
@@ -217,13 +224,13 @@ export function genWGSLCoupled(spec, grid, WG, { subgroups = false } = {}) {
   const prog = compileInstrument(spec);
   const NN = grid.NN, NI = grid.ix.length, CPN = Math.ceil(NN / WG), CPT = Math.ceil(NI / WG);
   const ST = spec.coupling.kind === 'stretch';          // local stretching (no stress modes): one sum per step
-  const NA = ST ? 3 : spec.coupling.airyModes + 2, VK = `Q.${spec.coupling.strength}`;
+  const NA = sumsPerStep(spec), VK = `Q.${spec.coupling.strength}`;
   const lay = layout(spec), slots = [...Array(CPT).keys()];
   // contact between facing cells (src/instruments/hihat.js): the cell with a finite gap meets the one OFF cells on
   const CT = spec.contact, OFF = CT ? CT.offset(grid) : 0, GAPI = CT ? spec.fields.indexOf(CT.field) : -1;
   if (CT && spec.coupling.kind !== 'stretch') throw new Error('contact needs the stretching coupling (its inside-cell mask)');
   const qFields = lay.names.map((n, i) => `${n}: ${i < 4 ? 'u32' : 'f32'}`).join(', ');
-  const NSG = Math.max(WG / 4, 32), RED = NA * NSG;
+  const NSG = Math.max(WG / 4, 32), RED = redFloats(NA, WG);
 
   const decl = slots.map((m) => [
     `var k${m} = NN; var e${m} = 0.0; var pv${m} = 0.0; var cu${m} = 0.0; var un${m} = 0.0; var ud${m} = 1.0; var gv${m} = 0.0; var q1_${m} = 0.0; var q2_${m} = 0.0; var q3_${m} = 0.0;`,
