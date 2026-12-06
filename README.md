@@ -300,8 +300,8 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   grid at the same size, so the default stays small.
 - The cymbal is a flat plate held at its edge, and its crash is a local
   stretching model, not full von Kármán plate theory (that variant exists but is
-  too slow for real time). On the CPU the crash runs at about 0.3–0.5× real time
-  at 28×28, so crashes drop out there; the GPU plays them.
+  too slow for real time). On the CPU the crash runs at about 1.5× real time at
+  28×28 (the hi-hat at 32×32 about 1.7×, in Chrome on a desktop core).
 - The crash runs at about 1.6× real time on an RTX 2080 Ti with the GPU to itself;
   heavy other GPU work (training) can push it under.
 - The engine skeleton (hits, finger, mic, energy) exists in two hand-written
