@@ -12,7 +12,7 @@ export const cymbal = {
   look: 1,
   output: { pickup: 'acceleration', gain: 40 },
   grid: { gpu: { G: 64, R: 25.6 }, cpu: { G: 28, R: 12 } },
-  stepsPerSample: { gpu: 5, cpu: 5 },
+  stepsPerSample: { gpu: 4, cpu: 4 },   // 4 keeps the stiffest setting inside the stability limit (k*lambda <= 3.6 < 4)
   params: ['mu2', 's0', 's1', 'vk'],
   fields: ['dk'],                  // bending stiffness: 1 in the bell, thinner towards the edge
   carries: ['lp'],
