@@ -2,6 +2,8 @@ import { INSTRUMENTS } from '../instruments/index.js';
 import { buildGrid } from '../engine/grid.js';
 import { layout, makeExcitation, packParams } from '../engine/params.js';
 import { CpuCore } from '../cpu/core.js';
+import { probeOperators } from '../modal/modes.js';
+import { airyModes } from '../engine/coupling.js';
 
 /**
  * Development benchmark (dev build, open with #bench): every instrument on
@@ -17,22 +19,32 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
   log(gpu ? `GPU: ${gpu.name}, ${gpu.WG} threads` : 'GPU: none');
   const instance = new WebAssembly.Instance(new WebAssembly.Module(wasm));
 
+  const airyFor = (spec, grid) => (spec.coupling ? airyModes(probeOperators(new CpuCore(instance, spec), spec, grid).L, grid, spec.coupling.airyModes, spec.coupling.kind) : null);
   for (const spec of Object.values(INSTRUMENTS)) {
     const u = { ...ui, shape: 'round', wash: 0.6 };
     if (gpu) {
       const { G, R } = spec.grid.gpu, grid = buildGrid(spec, G, R, u), K = spec.stepsPerSample.gpu;
-      for (const [VAR, label] of [[0, 'full'], [2, 'syncs only'], [3, 'maths only']]) {
-        const k = await gpu.build(spec, grid, VAR), lay = layout(spec), block = new ArrayBuffer(lay.size), ex = makeExcitation();
+      const airy = airyFor(spec, grid);
+      const runs = spec.coupling
+        ? [[0, `full, crash${gpu.subgroups ? ' (subgroups)' : ''}`, u.wash], [0, 'full, no wash', 0]]
+        : [[0, 'full', u.wash], [2, 'syncs only', u.wash], [3, 'maths only', u.wash]];
+      for (const [VAR, label, wash] of runs) {
+        const k = await gpu.build(spec, grid, VAR); gpu.setAiry(airy, k);
+        const lay = layout(spec), block = new ArrayBuffer(lay.size), ex = makeExcitation();
         ex.mk = grid.ix[grid.ix.length >> 1];
-        packParams(spec, lay, ex, spec.setParams(u, fs, K, R), K, batch, fs, new Float32Array(block), new Uint32Array(block));
+        packParams(spec, lay, ex, spec.setParams({ ...u, wash }, fs, K, R), K, batch, fs, new Float32Array(block), new Uint32Array(block));
         const time = async (n) => { const t0 = performance.now(); for (let i = 0; i < n; i++) gpu.submit(k, block); await gpu.device.queue.onSubmittedWorkDone(); return (performance.now() - t0) / n; };
-        await time(3);
-        const ms = await time(15);
-        log(`${spec.name} GPU ${label}: ${(((batch / fs) * 1000) / ms).toFixed(2)}× real time (${G}×${G}, ${((ms * 1000) / (batch * K)).toFixed(2)} µs/step)`);
+        await time(gpu.software ? 1 : 3);
+        const ms = await time(gpu.software ? 2 : 15);              // software WebGPU: just check it runs
+        // the kernel's own GPU time (timestamps): what it would take with the GPU to itself; best of several
+        let own = Infinity;
+        for (let i = 0; i < (gpu.software ? 1 : 15); i++) { const t = await gpu.timedSubmit(k, block); if (t != null) own = Math.min(own, t); }
+        const rt = (x) => `${(((batch / fs) * 1000) / x).toFixed(2)}× real time (${((x * 1000) / (batch * K)).toFixed(2)} µs/step)`;
+        log(`${spec.name} GPU ${label} (${G}×${G}): wall ${rt(ms)}${Number.isFinite(own) ? `; GPU alone ${rt(own)}` : ''}`);
       }
     }
     const { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, u), K = spec.stepsPerSample.cpu;
-    const core = new CpuCore(instance, spec); core.setup(grid);
+    const core = new CpuCore(instance, spec); core.setup(grid); core.setAiry(airyFor(spec, grid));
     const P = spec.setParams(u, fs, K, R), ex = makeExcitation(); ex.mk = grid.ix[grid.ix.length >> 1];
     for (let i = 0; i < 20; i++) core.run(128, P, ex, K, fs);
     const t0 = performance.now();

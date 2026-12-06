@@ -53,7 +53,7 @@ const micCell = () => nearestInside(run.grid, ...toGrid(run.mic));
 
 function gridFor(spec, backend) {
   const base = spec.grid[backend];
-  const max = backend === 'gpu' ? gpu.maxGrid() : wasmMeta[spec.id].GMAX;
+  const max = backend === 'gpu' ? gpu.maxGrid(spec) : wasmMeta[spec.id].GMAX;
   const G = Math.max(16, Math.min(max, ui.gridSize[spec.id]?.[backend] ?? base.G));
   return { G, R: (base.R * G) / base.G, max };
 }
@@ -94,14 +94,15 @@ async function configure() {
 async function loadModes(token, spec, grid, backend) {
   try {
     solver ??= new ModeSolver({ wasmInstance: await wasmReady, workerSource: $('modes-worker').textContent });
-    const { modes, ops } = await solver.get(spec, grid, run.K);
+    const { modes, ops, airy } = await solver.get(spec, grid, run.K);
     if (token !== cfgToken) return;
     if (backend === 'gpu') {
       const m = new ModalEngine(await wasmReady, spec);
-      m.setModes(modes, grid, ops); m.setParams(run.P, run.K, run.fs); m.setMic(run.ex.mk);
+      m.setModes(modes, grid, ops, airy); m.setParams(run.P, run.K, run.fs); m.setMic(run.ex.mk);
       if (token !== cfgToken) return;
+      gpu.setAiry(airy);
       run.modal = m;
-    } else audio.post({ t: 'modes', cfg: token, modes, ops });
+    } else audio.post({ t: 'modes', cfg: token, modes, ops, airy });
     run.modes = `${modes.count.toLocaleString()} modes`;
   } catch (e) {
     console.warn('modes unavailable', e);
@@ -128,9 +129,10 @@ function showPitch() {
 function describe() {
   const g = run.grid, onGpu = run.backend === 'gpu';
   $('gridLab').textContent = `${g.G}×${g.G} · ${g.ix.length.toLocaleString()} cells`;
+  const crash = run.spec.coupling && run.modes === 'computing modes…' ? ' The crash (wash) starts once the modes are ready.' : '';
   const where = onGpu ? `GPU (${gpu.name}${gpu.software ? ', software mode, will be slow' : ''})` : 'CPU (WebAssembly in the audio thread)';
   setStatus(`${run.spec.name} on the ${where}: ${g.G}×${g.G} grid, ${g.ix.length.toLocaleString()} cells, ` +
-    `${(run.fs * run.K).toLocaleString()} steps a second` + (run.modes ? `; ${run.modes} for clean ringing (the grid plays crashes and the finger).` : '.') + (audio.ready ? '' : ' Sound starts on your first hit.') +
+    `${(run.fs * run.K).toLocaleString()} steps a second` + (run.modes ? `; ${run.modes} for clean ringing (the grid plays crashes and the finger).` : '.') + crash + (audio.ready ? '' : ' Sound starts on your first hit.') +
     (ui.backend === 'gpu' && !gpu ? ' No WebGPU in this browser, so the CPU engine is running.' : ''), onGpu && gpu.software);
 }
 
@@ -230,7 +232,7 @@ function playGrid(k, send) {
     vis: (v) => {
       run.surface = v; run.lastVis = v;
       if (run.modal?.ready && run.engine === 'grid' && !run.draining &&
-          canUseModes(run.spec, run.P, run.grid, run.ex, v.u, (run.ex.samp - run.gridSince) / run.fs, 128)) run.draining = true;
+          canUseModes(run.spec, run.P, run.grid, run.ex, v.u, v.prev, (run.ex.samp - run.gridSince) / run.fs, 128, run.modal.ctx)) run.draining = true;
     },
     timing: (wallMs, gpuMs, audioMs) => meter.sample(wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
   }) && send) run.produced += k;

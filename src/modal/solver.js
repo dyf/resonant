@@ -6,6 +6,7 @@
 import { CpuCore } from '../cpu/core.js';
 import { probeOperators, solveModes } from './modes.js';
 import { lambdaBound } from './bank.js';
+import { airyModes } from '../engine/coupling.js';
 
 export class ModeSolver {
   constructor({ wasmInstance, workerSource }) {
@@ -13,7 +14,7 @@ export class ModeSolver {
     this.cache = new Map(); this.waiting = new Map(); this.seq = 0; this.worker = null;
   }
 
-  /** Resolves to { modes, ops } for this instrument and grid. */
+  /** Resolves to { modes, ops, airy } for this instrument and grid (airy: the plate coupling's stress modes, or null). */
   get(spec, grid, K) {
     const key = `${spec.id}:${grid.G}:${grid.R}`;
     if (this.cache.has(key)) return this.cache.get(key);
@@ -25,12 +26,15 @@ export class ModeSolver {
 
   async solve(spec, grid, K) {
     const ops = probeOperators(new CpuCore(this.instance, spec), spec, grid);
-    const job = { B: ops.B, L: ops.L, G: grid.G, ix: grid.ix, lambdaMax: lambdaBound(spec, K) };
+    const job = { B: ops.B, L: ops.L, G: grid.G, ix: grid.ix, lambdaMax: lambdaBound(spec, K), airy: spec.coupling?.airyModes ?? 0, kind: spec.coupling?.kind };
     const w = this.startWorker();
-    if (!w) { await new Promise((r) => setTimeout(r, 0)); return { modes: solveModes(job.B, job.L, grid, job), ops }; }
+    if (!w) {
+      await new Promise((r) => setTimeout(r, 0));
+      return { modes: solveModes(job.B, job.L, grid, job), ops, airy: job.airy ? airyModes(ops.L, grid, job.airy, job.kind) : null };
+    }
     const id = ++this.seq;
-    const modes = await new Promise((resolve, reject) => { this.waiting.set(id, { resolve, reject }); w.postMessage({ id, ...job }); });
-    return { modes, ops };
+    const { modes, airy } = await new Promise((resolve, reject) => { this.waiting.set(id, { resolve, reject }); w.postMessage({ id, ...job }); });
+    return { modes, ops, airy };
   }
 
   startWorker() {
@@ -41,10 +45,10 @@ export class ModeSolver {
       try { this.worker = new Worker('data:application/javascript;charset=utf-8,' + encodeURIComponent(this.src)); } catch { this.worker = false; }
     }
     if (this.worker) this.worker.onmessage = (e) => {
-      const { id, modes, error } = e.data, w = this.waiting.get(id);
+      const { id, modes, airy, error } = e.data, w = this.waiting.get(id);
       if (!w) return;
       this.waiting.delete(id);
-      error ? w.reject(new Error(error)) : w.resolve(modes);
+      error ? w.reject(new Error(error)) : w.resolve({ modes, airy });
     };
     return this.worker;
   }

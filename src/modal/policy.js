@@ -3,14 +3,15 @@
  * Modes reproduce the linear instrument (src/modal/bank.js). The grid is needed
  * for anything local or nonlinear:
  *   - the finger (touching, settling, or still ringing from a rub)
- *   - with wash on: every hit, and afterwards until the crash term has faded
- *     below QUIET (the largest nonlinear gain over the plate, wash x slope^2).
+ *   - with wash on: every hit, and afterwards until the plate coupling's energy
+ *     has fallen below QUIET of the vibration's linear energy (crashLevel).
  * After switching to the grid we stay at least MIN_GRID seconds, so short
  * flurries don't flip back and forth.
  */
 import { fingerActive } from '../engine/params.js';
+import { couplingEnergy, linearEnergy } from '../engine/coupling.js';
 
-export const QUIET = 5e-4;      // calibrated: hard crashes hand over after ~0.7-1.2 s with level within 0.5 dB
+export const QUIET = 3e-3;     // calibrated: hard crashes hand back after ~0.6-0.9 s, level within 0.5 dB
 export const MIN_GRID = 0.05;
 
 /** Does the next batch of k samples need the grid? */
@@ -20,23 +21,18 @@ export function needsGrid(spec, P, ex, k) {
   return false;
 }
 
-/** Largest nonlinear gain over the grid state u (the same slope measure the cymbal uses for its bending loss). */
-export function crashLevel(spec, P, grid, u) {
+/**
+ * Coupling energy as a fraction of the linear energy for grid state (u, up).
+ * ctx: { airy, B } (stress modes and the probed stiffness operator).
+ */
+export function crashLevel(spec, P, grid, u, up, ctx) {
   const g = spec.modal.nonlinear(P);
-  if (!(g > 0)) return 0;
-  const G = grid.G;
-  let m = 0;
-  for (const k of grid.ix) {
-    const sx = u[k + 1] - u[k - 1], sy = u[k + G] - u[k - G], s = sx * sx + sy * sy;
-    if (s > m) m = s;
-  }
-  return g * m;
+  if (!(g > 0) || !ctx?.airy) return 0;
+  const E = linearEnergy(ctx.B, spec.modal.coef(P).k, grid, u, up);
+  return E > 0 ? couplingEnergy(ctx.airy, grid, u, g) / E : 0;
 }
 
-/**
- * Can the grid hand back to the modes now? `since` is how long (seconds) the
- * grid has been running, u its current displacement.
- */
-export function canUseModes(spec, P, grid, ex, u, since, k) {
-  return since >= MIN_GRID && !needsGrid(spec, P, ex, k) && crashLevel(spec, P, grid, u) < QUIET;
+/** Can the grid hand back to the modes now? `since` is how long (seconds) the grid has been running. */
+export function canUseModes(spec, P, grid, ex, u, up, since, k, ctx) {
+  return since >= MIN_GRID && !needsGrid(spec, P, ex, k) && crashLevel(spec, P, grid, u, up, ctx) < QUIET;
 }

@@ -33,6 +33,21 @@ export class CpuCore {
     this.reset();
   }
   reset() { this.x[this.p + 'reset'](); }
+
+  /** Load in-plane stress modes for the plate coupling (from airyModes(); null switches the coupling off). */
+  setAiry(airy) {
+    if (!this.spec.coupling) return;
+    if (this.spec.coupling.kind === 'stretch') { this.x[this.p + 'vkInit'](); return; }
+    const b = this.mem.buffer, NN = this.grid.NN, max = this.spec.coupling.airyModes + 2;
+    const P = new Float32Array(b, this.x[this.p + 'addr'](30), max * NN), vk = new Float32Array(b, this.x[this.p + 'addr'](31), 2);
+    P.fill(0);
+    if (!airy) { vk[1] = 0; return; }
+    if (airy.na > max) throw new Error('too many stress modes');
+    const ix = this.grid.ix;
+    for (let n = 0; n < airy.na; n++) for (let c = 0; c < ix.length; c++) P[n * NN + ix[c]] = airy.psi[n * airy.NI + c];
+    vk[1] = airy.na;
+    this.x[this.p + 'vkInit']();
+  }
   /** Simulate k audio samples. Returns a view of the k mic samples (valid until the next call). */
   run(k, P, ex, K, fs) {
     const b = this.mem.buffer, n = this.lay.size / 4;
@@ -52,6 +67,7 @@ export class CpuCore {
     new Float32Array(b, this.at.state + (1 - cu) * NN * 4, NN).set(prev);
     this.spec.carries.forEach((c, i) => { if (carries[c]) new Float32Array(b, this.x[this.p + 'addr'](ADDR.carry + i), NN).set(carries[c]); });
     if (e) new Float32Array(b, this.at.energy, NN).set(e);
+    if (this.spec.coupling) this.x[this.p + 'vkInit']();
   }
   /** Views of the current displacement and energy (valid until the next call). */
   state() {

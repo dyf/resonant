@@ -4,13 +4,15 @@
  * to and from the explicit engines' grid (for handovers). Runs in the audio
  * worklet (CPU backend) and in the page (GPU backend).
  *
- *   setModes(modes, grid, ops)  modes from solveModes(); ops = probed operators (for carries)
+ *   setModes(modes, grid, ops, airy)  modes from solveModes(); ops = probed operators (carries, energy);
+ *                     airy = in-plane stress modes for the plate coupling (or null)
  *   setParams(P, K, fs)  setMic(mk)  reset()
  *   run(n, ex)        -> Float32Array of n mic samples (displacement, like the explicit tape)
  *   fromGrid(cur, prev)   toGrid() -> {cur, prev, carries, e}   field() -> {u, e}
  */
 import { makeBank } from './bank.js';
 import { spmv } from './modes.js';
+import { couplingEnergy, VK_EPS } from '../engine/coupling.js';
 
 const MAX_BATCH = 4096;       // samples per run() call
 const HITS = 4;
@@ -23,8 +25,8 @@ export class ModalEngine {
   get ready() { return !!(this.modes && this.bank); }
   get count() { return this.bank ? this.bank.M : 0; }
 
-  setModes(modes, grid, ops) {
-    this.modes = modes; this.grid = grid; this.ops = ops; this.ver++;
+  setModes(modes, grid, ops, airy = null) {
+    this.modes = modes; this.grid = grid; this.ops = ops; this.airy = airy; this.ver++;
     const { count, NI } = modes;
     this.at = new Int32Array(grid.NN).fill(-1);
     grid.ix.forEach((k, n) => { this.at[k] = n; });
@@ -48,6 +50,7 @@ export class ModalEngine {
   ptr(name) { return this.base + this.lay[name] * 4; }
 
   setParams(P, K, fs) {
+    this.P = P;
     if (!this.modes) return;
     const old = this.bank?.M ?? 0;
     this.bank = makeBank(this.modes, this.spec.modal.coef(P), K, fs);
@@ -154,7 +157,7 @@ export class ModalEngine {
       for (let n = 0; n < NI; n++) g[ix[n]] = r[n];
       carries[name] = g;
     }
-    return { cur, prev, carries, e: this.field().e };
+    return { cur, prev, carries, e: this.field().e, r: Math.sqrt(2 * (couplingEnergy(this.airy, this.grid, cur, this.P ? this.spec.modal.nonlinear(this.P) : 0) + VK_EPS)) };
   }
 
   /** Displacement and a smooth amplitude envelope over the grid, for drawing. */
@@ -171,6 +174,9 @@ export class ModalEngine {
     for (let n = 0; n < NI; n++) { u[ix[n]] = ua[n]; e[ix[n]] = this.e[n]; }
     return { u, e };
   }
+
+  /** Policy context for grid states: stress modes and the stiffness operator. */
+  get ctx() { return { airy: this.airy, B: this.ops?.B }; }
 
   /** Seed the glow envelope from an explicit engine's energy field. */
   setGlow(eGrid) { const ix = this.grid.ix; for (let n = 0; n < ix.length; n++) this.e[n] = eGrid[ix[n]]; }

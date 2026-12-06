@@ -46,7 +46,8 @@ class KitProcessor extends AudioWorkletProcessor {
       case 'modes': {
         if (d.cfg !== this.cfg || !this.core) break;          // for an older configuration
         const m = new ModalEngine(this.instance, this.core.spec);
-        m.setModes(d.modes, this.core.grid, d.ops);
+        m.setModes(d.modes, this.core.grid, d.ops, d.airy);
+        this.core.setAiry(d.airy);
         if (this.P) m.setParams(this.P, this.K, sampleRate);
         m.setMic(this.ex.mk);
         this.modal = m;
@@ -77,7 +78,7 @@ class KitProcessor extends AudioWorkletProcessor {
       this.since += L / sampleRate;
       if (m) {
         const st = this.core.getState();
-        if (canUseModes(spec, this.P, this.core.grid, this.ex, st.cur, this.since, L)) {
+        if (canUseModes(spec, this.P, this.core.grid, this.ex, st.cur, st.prev, this.since, L, m.ctx)) {
           m.fromGrid(st.cur, st.prev); m.setGlow(this.core.state().e); this.engine = 'modal';
         }
       }

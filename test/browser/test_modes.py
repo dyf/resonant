@@ -18,21 +18,30 @@ def engine_title(page):
     return page.inner_text('#mTitle')
 
 
-def play_cymbal(page, backend):
+def set_wash(page, v):
+    page.evaluate('v => { const w = document.getElementById("wash"); w.value = v; w.dispatchEvent(new Event("input")); }', v)
+
+
+def play_cymbal(page, backend, crash):
+    """Hits ring on modes; the grid takes over (a crash, or the finger) and hands back afterwards."""
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)                      # first hit starts audio
     page.click(f'#engine button[data-v={backend}]')
     page.click('#inst button[data-v=cymbal]')
+    set_wash(page, 0)                                      # (software WebGPU can't keep up with the crash kernel)
     wait_status(page, f'Cymbal on the {backend.upper()}', timeout=120000)
     set_grid(page, 28)
     wait_status(page, 'modes for clean ringing', timeout=60000)
-    page.evaluate('() => { const w = document.getElementById("wash"); w.value = 0; w.dispatchEvent(new Event("input")); }')
     page.mouse.click(cx + 40, cy - 40)
-    page.wait_for_function('document.getElementById("mTitle").textContent.includes("modes")', timeout=20000)
-    page.evaluate('() => { const w = document.getElementById("wash"); w.value = 1; w.dispatchEvent(new Event("input")); }')
-    page.mouse.click(cx - 40, cy + 30)
+    page.wait_for_function('document.getElementById("mTitle").textContent.includes("modes")', timeout=120000)
+    if crash:
+        set_wash(page, 1)
+        page.mouse.click(cx - 40, cy + 30)
+    else:                                                    # finger press
+        page.mouse.move(cx - 40, cy + 30); page.keyboard.down('Shift'); page.mouse.down()
     page.wait_for_function('document.getElementById("mTitle").textContent.includes("grid")', timeout=20000)
-    # a crash fades and hands back (software WebGPU is slow, so allow plenty of time)
+    if not crash:
+        page.mouse.up(); page.keyboard.up('Shift')
     page.wait_for_function('document.getElementById("mTitle").textContent.includes("modes")', timeout=120000)
     assert not page.errors, page.errors
 
@@ -40,10 +49,11 @@ def play_cymbal(page, backend):
 def test_cpu_backend_switches_engines(page, server):
     page.goto(f'{server}/dist/drumkit.html')
     wait_status(page, 'Drum on the GPU')
-    play_cymbal(page, 'cpu')
+    play_cymbal(page, 'cpu', crash=True)
 
 
 def test_gpu_backend_switches_engines(page, server):
     page.goto(f'{server}/dist/drumkit.html')
     wait_status(page, 'Drum on the GPU')
-    play_cymbal(page, 'gpu')
+    # software WebGPU is far too slow for the crash kernel in real time, so the GPU round trip uses the finger
+    play_cymbal(page, 'gpu', crash=False)

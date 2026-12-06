@@ -8,6 +8,7 @@ import { probeOperators, solveModes, spmv } from '../../src/modal/modes.js';
 import { lambdaBound } from '../../src/modal/bank.js';
 import { ModalEngine } from '../../src/modal/engine.js';
 import { needsGrid, canUseModes, crashLevel } from '../../src/modal/policy.js';
+import { airyModes } from '../../src/engine/coupling.js';
 import { cpuCore, wasmInstance, rms } from './helpers.js';
 
 const spec = INSTRUMENTS.cymbal, K = 5, fs = 48000, B = 128;
@@ -15,6 +16,7 @@ const G = 28, R = 12, grid = buildGrid(spec, G, R, {});
 const ops = probeOperators(cpuCore(spec), spec, grid);
 const modes = solveModes(ops.B, ops.L, grid, { lambdaMax: lambdaBound(spec, K) });
 const mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
+const airy = airyModes(ops.L, grid, spec.coupling.airyModes, spec.coupling.kind), ctx = { airy, B: ops.B };
 const hit = () => ({ x: G / 2 + 0.25 * R, y: G / 2 - 0.35 * R, w: 0.05 * R, amp: 0.5, durS: 12 });
 const accel = (x) => x.map((v, i) => (i < 2 ? 0 : v - 2 * x[i - 1] + x[i - 2]));
 const relErr = (a, b, i0, n) => rms(a.map((v, i) => v - b[i]), i0, n) / rms(a, i0, n);
@@ -104,21 +106,23 @@ test('policy: hits stay on modes without wash; with wash the grid plays the cras
   const hard = { ...hit(), w: 0.02 * R, durS: 4 };
   const e0 = makeExcitation(); addHit(e0, { ...hard }, 3);
   assert.equal(needsGrid(spec, P, e0, B), true, 'a hit with wash needs the grid');
-  const ref = accel(explicit(P, 450, e0).out);
+  const c0 = cpuCore(spec); c0.setup(grid); c0.setAiry(airy);
+  const ref = accel(explicit(P, 700, e0, c0).out);
 
   const e1 = makeExcitation(); e1.mk = mk; addHit(e1, { ...hard }, 3);
-  const core = cpuCore(spec); core.setup(grid);
+  const core = cpuCore(spec); core.setup(grid); core.setAiry(airy);
   const m = engine(P), out = [];
   let since = 0, switched = -1;
-  for (let b = 0; b < 450; b++) {
+  for (let b = 0; b < 700; b++) {
     if (switched < 0) {
       out.push(...core.run(B, P, e1, K, fs)); since += B / fs;
       const st = core.getState();
-      if (canUseModes(spec, P, grid, e1, st.cur, since, B)) { m.fromGrid(st.cur, st.prev); switched = b; }
+      if (canUseModes(spec, P, grid, e1, st.cur, st.prev, since, B, ctx)) { m.fromGrid(st.cur, st.prev); switched = b; }
     } else { out.push(...m.run(B, e1)); advance(e1, B, fs); }
   }
   assert.ok(switched > 0, 'hands back to the modes once the crash fades');
   const t = (switched + 30) * B, d = 20 * Math.log10(rms(accel(out), t, 9600) / rms(ref, t, 9600));
   assert.ok(Math.abs(d) < 1.5, `level after the handover within 1.5 dB of the grid alone (${d.toFixed(2)} dB)`);
-  assert.ok(crashLevel(spec, clean, grid, core.getState().cur) === 0, 'no crash term without wash');
+  const st = core.getState();
+  assert.ok(crashLevel(spec, clean, grid, st.cur, st.prev, ctx) === 0, 'no crash term without wash');
 });

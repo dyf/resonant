@@ -6,7 +6,7 @@
  *
  *   stmt   := 'let' NAME '=' expr ';'          immutable local
  *           | 'var' NAME '=' expr ';'          mutable local
- *           | lvalue '=' expr ';'              lvalue: a var, `un`, or C_name
+ *           | lvalue '=' expr ';'              lvalue: a var, `un`, `ud`, or C_name
  *           | 'if' '(' expr ')' block ('else' (block | if-stmt))?
  *           | 'return' expr ';'                helpers only
  *   expr   := usual precedence: || && == != < > <= >= + - * / unary-
@@ -14,6 +14,9 @@
  *           | PREV | fn(args) | '(' expr ')'
  *
  * Names provided by the engine: hitF, fingerDamp, fingerForce.
+ * Outputs: `un` (next displacement, required); `ud` (optional, default 1): the
+ * factor that turns a force into displacement in this update, 1/(1 + damping),
+ * which the engine's plate coupling (src/engine/coupling.js) needs.
  * Built-in functions: exp sin cos sqrt abs max min.
  * Float literals must contain a dot or exponent (2.0, not 2).
  */
@@ -124,7 +127,7 @@ export function parse(src, ctx) {
       return { t: 'call', fn: n, helper: !(n in BUILTINS), args };
     }
     if (ENGINE_INPUTS.includes(n)) { if (!inUpdate) err(`'${n}' is only available in the update`, t); return { t: 'ext', name: n }; }
-    if (n === 'un') err("'un' is the output; it can be assigned but not read", t);
+    if (n === 'un' || n === 'ud') err(`'${n}' is an output; it can be assigned but not read`, t);
     if (!lookup(n)) err(`unknown name '${n}'`, t);
     return { t: 'var', name: n };
   }
@@ -146,7 +149,7 @@ export function parse(src, ctx) {
     if (t.t === 'kw' && (t.v === 'let' || t.v === 'var')) {
       next(); const nt = next();
       if (nt.t !== 'name') err('expected a name', nt);
-      if (nt.v === 'un' || nt.v.startsWith('C_') || nt.v.startsWith('F_') || ENGINE_INPUTS.includes(nt.v) || nt.v in BUILTINS || nt.v === 'U' || nt.v === 'PREV')
+      if (nt.v === 'un' || nt.v === 'ud' || nt.v.startsWith('C_') || nt.v.startsWith('F_') || ENGINE_INPUTS.includes(nt.v) || nt.v in BUILTINS || nt.v === 'U' || nt.v === 'PREV')
         err(`'${nt.v}' is reserved`, nt);
       if (scopes[scopes.length - 1].has(nt.v)) err(`'${nt.v}' is already declared`, nt);
       expect('='); const e = expr(); expect(';');
@@ -166,6 +169,7 @@ export function parse(src, ctx) {
     if (t.t === 'name') {
       next(); let target;
       if (t.v === 'un') { if (ctx.mode !== 'update') err("'un' can only be set in the update", t); target = { kind: 'un' }; assignedUn = true; }
+      else if (t.v === 'ud') { if (ctx.mode !== 'update') err("'ud' can only be set in the update", t); target = { kind: 'ud' }; }
       else if (t.v.startsWith('C_')) {
         const c = t.v.slice(2); if (!ctx.carries.includes(c)) err(`unknown carried value '${t.v}'`, t);
         target = { kind: 'carry', name: c };
@@ -212,7 +216,7 @@ export function emit(ast, target, names = {}) {
       case 'var': return e.name;
       case 'param': return `Q.${e.name}`;
       case 'U': return `A[U+k${offsetExpr(e.dx, e.dy)}]`;
-      case 'PREV': return 'A[V+k]';
+      case 'PREV': return names.prev ? `${names.prev}${sfx}` : 'A[V+k]';
       case 'F': return W ? `${fieldId(e.name, e.dx, e.dy)}${sfx}` : `F_${e.name}[k${offsetExpr(e.dx, e.dy)}]`;
       case 'C': return W ? `c_${e.name}${sfx}` : `C_${e.name}[k]`;
       case 'ext': return e.name;
@@ -226,7 +230,7 @@ export function emit(ast, target, names = {}) {
     switch (s.t) {
       case 'decl': return `${ind}${W ? (s.mutable ? 'var' : 'let') : s.mutable ? 'float' : 'const float'} ${s.name} = ${ex(s.e)};`;
       case 'assign': {
-        const lhs = s.target.kind === 'un' ? 'un' : s.target.kind === 'carry' ? (W ? `c_${s.target.name}${sfx}` : `C_${s.target.name}[k]`) : s.target.name;
+        const lhs = s.target.kind === 'un' || s.target.kind === 'ud' ? s.target.kind : s.target.kind === 'carry' ? (W ? `c_${s.target.name}${sfx}` : `C_${s.target.name}[k]`) : s.target.name;
         return `${ind}${lhs} = ${ex(s.e)};`;
       }
       case 'if': return `${ind}if (${ex(s.cond)}) {\n${s.then.map((x) => st(x, ind + '  ')).join('\n')}\n${ind}}` +

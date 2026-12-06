@@ -1,6 +1,7 @@
 import { compileInstrument, emit } from '../lang/lang.js';
 import { layout } from './params.js';
 import { MODAL_C } from '../modal/kernel.js';
+import { cCoupling } from './coupling.js';
 
 /**
  * CPU backend: C compiled to WebAssembly at build time. The grid size is a
@@ -48,6 +49,7 @@ export function genC(spec, cfg) {
   const helpers = prog.helpers.map((h) =>
     `static inline float ${p}${h.name}(${h.args.map((a) => `float ${a}`).join(', ')}) {\n${emit(h.ast, 'c', { indent: '  ' })}\n}`).join('\n');
   const update = emit(prog.update, 'c', { helperPrefix: p, indent: '          ' });
+  const cc = cCoupling(spec, p);
 
   const sweep = (touched) => `
       for (unsigned j = 2; j < G - 2; j++) {
@@ -60,9 +62,10 @@ export function genC(spec, cfg) {
             if (fingerOn) { float dx = qx - Q.fx, dy = qy - Q.fy; float fg = expf(-(dx*dx + dy*dy)/(2*Q.frad*Q.frad)); fingerDamp = Q.fdamp*fg; fingerForce = fF*fg; }
             if (hitOn) for (int h = 0; h < 4; h++) if (hf[h] != 0) { float dx = qx - Q.hit[h*4], dy = qy - Q.hit[h*4 + 1], w = Q.hit[h*4 + 2]; hitF += hf[h]*expf(-(dx*dx + dy*dy)/(2*w*w)); }
           }` : ''}
-          float un = 0;
+          float un = 0, ud = 1; const float pv = A[V + k]; (void)ud; (void)pv;
 ${update}
           un *= ${p}M[k];
+          ${cc ? cc.sweep : ''}
           A[V + k] = un;
           ${p}E[k] = fmaxf(fabsf(un), ${p}E[k]*Q.edec);
         }
@@ -85,6 +88,7 @@ static unsigned ${p}LO[GM], ${p}HI[GM], ${p}cu = 0;
 ${spec.fields.map((f) => `static float F_${f}[GM*GM];`).join('\n')}
 ${spec.carries.map((c) => `static float C_${c}[GM*GM];`).join('\n')}
 ${helpers}
+${cc ? cc.decl : ''}
 
 EXPORT void ${p}setG(unsigned g) { ${p}G = g; }
 EXPORT unsigned ${p}gmax(void) { return GM; }
@@ -94,6 +98,7 @@ EXPORT void *${p}addr(int w) {
     case 5: return ${p}M; case 6: return ${p}LO; case 7: return ${p}HI;
     ${spec.fields.map((f, i) => `case ${10 + i}: return F_${f};`).join(' ')}
     ${spec.carries.map((c, i) => `case ${20 + i}: return C_${c};`).join(' ')}
+    ${cc ? cc.addr : ''}
   }
   return 0;
 }
@@ -103,6 +108,7 @@ EXPORT void ${p}reset(void) {
   for (unsigned i = 0; i < NN; i++) ${p}E[i] = 0;
   ${spec.carries.map((c) => `for (unsigned i = 0; i < NN; i++) C_${c}[i] = 0;`).join('\n  ')}
   ${p}cu = 0;
+  ${cc ? cc.reset : ''}
 }
 EXPORT unsigned ${p}run(void) {
   unsigned oi = 0; float acc = 0;
@@ -117,7 +123,7 @@ EXPORT unsigned ${p}run(void) {
     float fF = 0;
     if (fingerOn) fF = Q.pl0 + (Q.pl1 - Q.pl0)*fr + (Q.rb0 + (Q.rb1 - Q.rb0)*fr)*hsh(Q.seed + s);
     const unsigned U = ${p}cu*NN, V = (1u - ${p}cu)*NN;
-    const int last = (s % Q.K) == Q.K - 1u;
+    const int last = (s % Q.K) == Q.K - 1u;${cc ? cc.pre : ''}
     { /* mic: 5-point average of the current displacement, averaged over the K steps of one sample */
       const unsigned k = Q.mk;
       acc += A[U + k] + .5f*(A[U + k - 1u] + A[U + k + 1u] + A[U + k - G] + A[U + k + G]);
@@ -125,7 +131,7 @@ EXPORT unsigned ${p}run(void) {
     }
     if (fingerOn || hitOn) {${sweep(true)}
     } else {${sweep(false)}
-    }
+    }${cc ? cc.post : ''}
     if (last) oi++;
     ${p}cu = 1u - ${p}cu;
   }
