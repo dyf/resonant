@@ -160,6 +160,35 @@ anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
   GPU; on the CPU backend both run in the audio worklet. The load meter's title
   says which engine is sounding.
 
+## The hi-hat
+
+Two 14 inch cymbals facing each other, drawn side by side (top left, bottom
+right), in one grid and one GPU workgroup (`instruments/hihat.js`). Each is the
+cymbal's plate with its stretching crash; what is new is in the engine:
+
+- **Contact.** The top cymbal's cell (i, j) faces the bottom one's at
+  (i + G/2, j) (`spec.contact`). After each step's update, every facing pair
+  whose cells would overlap is pushed apart by a stiff Hertz-like force
+  (F ∝ overlap^1.5, plus a small viscous part), solved implicitly per pair
+  (Newton with bisection, a fixed 16 iterations in both backends). It needs no
+  workgroup sums: one extra pass between barriers. Overlap stays a fraction of
+  a millimetre under full pedal pressure.
+- **Losses where they meet:** a rubbing loss on touching cells, and the air
+  squeezed between the cymbals (squeeze film), which damps their relative
+  motion roughly as 1/gap³ — negligible when open, strong when half-open.
+  Felt washers damp the plates near the clamp.
+- **Pedal.** The top cymbal is clamped at its centre to the rod; the bottom
+  one sits on the stand. The rod is an actuator in the parameter block
+  (critically damped towards the pedal's target, evaluated per step in both
+  kernels). The top cymbal is simulated in the rod's frame: it feels the rod's
+  acceleration as a body force, and the rod's position enters the gap. The
+  rest gap follows the cymbals' bow towards each other, and the bottom one is
+  tilted, so the edges meet first on one side (half-open slosh).
+- **Controls:** Pedal (open … pressed), the Foot (button or hold F) for a fast
+  close: the chick. Thickness, Wash, Damping as for the cymbal.
+- **Units:** displacement 0.14 per mm, set so a full stick hit moves the edge
+  about 1.5 mm; the open gap is 9 mm and full pedal presses 1.5 mm past touching.
+
 ## The kick drum
 
 A 22 × 16 inch kick: two Mylar heads, the air in the shell, an optional port in
@@ -220,6 +249,12 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
 - **Simulation rate:** the resampler keeps a tone's pitch and level; the drum
   and the cymbal have the same strongest partial (within 2%), loudness and decay
   at 40 kHz as at 48 kHz; changing the cymbal's step count mid-ring makes no click.
+- **Hi-hat:** the GPU kernel matches the CPU engine open, closed, through a
+  chick and with the crash on; open, the bottom cymbal stays still (only the
+  air couples them); open rings longer than half-open or closed; the foot
+  makes a chick and the cymbals never overlap more than 0.35 mm; stable at
+  every corner of thickness, wash and damping with slams and clamped crashes;
+  plays on the page on both engines with the pedal and foot.
 - **Kick:** Bessel functions and zeros; coupled frequencies equal to the NumPy
   prototype's; stable and decaying at every corner of the controls; a harder
   stroke starts sharp and glides to the same boom; same boom and level at
@@ -248,6 +283,12 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   forms, WGSL (`engine/wgsl.js`) and C (`engine/c.js`); the browser tests keep
   them in agreement.
 - Nothing above half the simulation rate is heard (16 kHz at 32 kHz).
+- The hi-hat's cymbals are flat plates (no bell, no cone), so only the outer
+  rim band ever meets; closed, the pair still rings faintly near 1.5 kHz,
+  longer than a real closed hi-hat (the pressed pair's modes that keep the rim
+  still lose little). No friction along the surfaces. The CPU runs it at
+  32×32 (the GPU at 64×64), and there is no modal hand-off: contact is always
+  possible.
 - The kick's click above ~2 kHz is weak: the felt stays on the head 10–15 ms and
   the head's high modes radiate poorly. The beater's own sound and the shell's
   vibration are not modelled. Exterior air loading is only the room networks,

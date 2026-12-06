@@ -7,7 +7,7 @@
  *                It simulates at its own rate (fs) and resamples to the sound card's.
  *   mode 'kick': runs the kick drum's modal engine (src/kick) the same way.
  * Messages in:  wasm, ring, samples, cpu, modes, params, hit, finger, mic, clear, gain,
- *               kick (model), kickStroke, kickRelease, kickBeater, kickMic.
+ *               kick (model), kickStroke, kickRelease, kickBeater, kickMic, act (actuator target).
  * Messages out: vis (displacement, energy, load, engine) about 30 times a second; err.
  */
 import { INSTRUMENTS } from '../instruments/index.js';
@@ -17,6 +17,7 @@ import { Resampler } from '../engine/resample.js';
 import { CpuCore } from './core.js';
 import { ModalEngine } from '../modal/engine.js';
 import { KickEngine } from '../kick/engine.js';
+import { airyModes } from '../engine/coupling.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
 
 const RING = 32768;
@@ -44,7 +45,10 @@ class KitProcessor extends AudioWorkletProcessor {
         const spec = INSTRUMENTS[d.id];
         this.core = new CpuCore(this.instance, spec);
         this.core.setup(buildGrid(spec, d.G, d.R, d.ui));
+        // a plate coupling with no modes to wait for (the hi-hat): the stretching crash needs only the mask
+        if (spec.coupling?.kind === 'stretch' && !spec.modal) this.core.setAiry(airyModes(null, this.core.grid, 0, 'stretch'));
         this.K = d.K; this.fs = d.fs; this.ex = makeExcitation(); this.ex.frad = d.frad; this.ex.mk = d.mk;
+        if (d.act) Object.assign(this.ex.act, d.act);
         this.out = makeOutput(spec, d.fs); this.rs = new Resampler(d.fs, sampleRate); this.fifo = new Float32Array(0);
         this.P = null; this.mode = 'cpu';
         this.cfg = d.cfg; this.modal = null; this.engine = 'grid'; this.since = 0;
@@ -83,6 +87,7 @@ class KitProcessor extends AudioWorkletProcessor {
         break;
       }
       case 'kickStroke': this.kick?.stroke(d.v, d.hold); break;
+      case 'act': if (this.ex) Object.assign(this.ex.act, d.act); break;   // the hi-hat pedal: new target and rate
       case 'kickRelease': this.kick?.release(); break;
       case 'kickBeater': this.kick?.setBeater(d.beater); break;
       case 'kickMic': this.kmic = d.mic; this.kgain = d.gain; break;

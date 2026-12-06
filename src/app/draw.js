@@ -11,7 +11,7 @@ const FS = `#version 300 es
 precision highp float; precision highp int;
 uniform sampler2D S, Mk;
 uniform int N, shp, look;
-uniform float mode, gv, AR;
+uniform float mode, gv, AR, XC, RDK;   // XC, RDK: hi-hat (look 2) disc centre offset and radius, in units of AR
 in vec2 v; out vec4 o;
 const float RIM = 44.;
 float H(vec2 p) {            // implicit outline (negative inside), matching src/instruments/shapes.js
@@ -36,11 +36,16 @@ void main() {
   vec2 g = vec2(v.x, 1. - v.y) * float(N);
   vec4 mk = bl(Mk, g);
   float dd = mk.b * 8. > 4. ? -1. : SD(g) + .8;
-  if (look == 1) {
-    float rr = length(g - float(N) * .5) / AR;
+  float ar = AR; vec2 cen = vec2(float(N) * .5);
+  if (look == 2) {                       // hi-hat: two cymbals side by side, drawn like the cymbal
+    cen.x += (g.x < float(N) * .5 ? -XC : XC) * AR; ar = RDK * AR; dd = -1.;
+  }
+  if (look >= 1) {
+    float rr = length(g - cen) / ar;
     if (rr > 1.) { float e = (rr - 1.) * RIM; if (e < 1.4) { o = vec4(.25, .16, .05, 1. - e / 1.4); } else discard; return; }
     if (rr < .1) { o = vec4(.15, .1, .05, 1.); return; }
   }
+  if (look == 2 && mk.r < .5) { o = vec4(vec3(.8, .6, .27) * .86, 1.); return; }   // hi-hat: rim cells the grid leaves out
   if (dd > 0. || mk.r < .5) {          // brass hoop, then the red shell
     dd = max(dd, 0.);
     vec2 p = (g - float(N) * .5) / AR * RIM;
@@ -51,13 +56,13 @@ void main() {
   }
   vec4 s = bl(S, g);
   vec3 skin = vec3(.95, .9, .8), col;
-  if (look == 1) {
-    vec2 q = (g - float(N) * .5) / AR; float rr = length(q), an = atan(q.y, q.x);
+  if (look >= 1) {
+    vec2 q = (g - cen) / ar; float rr = length(q), an = atan(q.y, q.x);
     skin = vec3(.8, .6, .27) * (.9 + .07 * sin(rr * RIM * 5.) + .12 * cos(2. * an - .6)) * (rr < .3 ? 1.08 : 1.);
   }
   if (mode < .5) {                     // vibration: log-scaled recent peak amplitude
     float e = clamp(log(1. + s.b * gv) / log(1. + gv), 0., 1.);
-    vec3 hot = look == 1 ? vec3(.95, .45, .15) : vec3(.83, .24, .1);
+    vec3 hot = look >= 1 ? vec3(.95, .45, .15) : vec3(.83, .24, .1);
     col = mix(skin * .93, hot, smoothstep(0., .55, e));
     col = mix(col, vec3(1., .9, .6), smoothstep(.55, 1., e));
   } else {                             // snapshot: shaded displacement
@@ -144,7 +149,7 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.visTex); gl.uniform1i(U.S, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.maskTex); gl.uniform1i(U.Mk, 1);
     gl.uniform1i(U.N, g.G); gl.uniform1i(U.look, opts.look); gl.uniform1i(U.shp, opts.shape);
-    gl.uniform1f(U.AR, g.R); gl.uniform1f(U.mode, opts.snapshot ? 1 : 0); gl.uniform1f(U.gv, opts.snapshot ? 3 : 30);
+    gl.uniform1f(U.AR, g.R); gl.uniform1f(U.XC, opts.draw?.xc ?? 0); gl.uniform1f(U.RDK, opts.draw?.rd ?? 1); gl.uniform1f(U.mode, opts.snapshot ? 1 : 0); gl.uniform1f(U.gv, opts.snapshot ? 3 : 30);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     const c = this.octx, cx = W / 2, cy = H / 2;

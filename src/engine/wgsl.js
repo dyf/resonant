@@ -152,6 +152,9 @@ fn main(@builtin(local_invocation_index) li: u32) {
     let fs = f32(s); var hitOn = false;
     ${[0, 1, 2, 3].map((h) => `var hf${h} = 0.0; { let t = Q.ht[${h}]; let ph = (fs - t.x) / max(t.y, 1.0); if (ph >= 0.0 && ph < 1.0) { let q = sin_acc(3.14159265 * ph); hf${h} = Q.hit[${h}].w * q * q; hitOn = true; } }`).join('\n    ')}
     let fr = fs / f32(Q.steps);
+    let at = fs * Q.ah; let aA = Q.az0 - Q.aT; let aB = Q.av0 + Q.aw * aA; let ae = exp_acc(-Q.aw * at);
+    let actZ = Q.aT + (aA + aB * at) * ae;   // actuator (hi-hat rod) position and acceleration per step^2
+    let actA = ae * (Q.aw * Q.aw * (aA + aB * at) - 2.0 * Q.aw * aB) * Q.ah * Q.ah;
     var fF = 0.0;
     if (fingerOn) { fF = mix(Q.pl0, Q.pl1, fr) + mix(Q.rb0, Q.rb1, fr) * hsh(Q.seed + s); }
     let U = cu * NN; let V = (1u - cu) * NN; let last = s % Q.K == Q.K - 1u;
@@ -176,17 +179,63 @@ fn main(@builtin(local_invocation_index) li: u32) {
  * S-weighted second differences in storage for the neighbours' force stencil.
  * Uses subgroup operations for the sums when the device has them.
  */
+/**
+ * Contact force between two facing cells (both backends use this exact iteration):
+ * F = max(0, K d^1.5 (1 + lam d') + visc d') (instrument parameters named by spec.contact), d the overlap after the push, d' its growth this step; the
+ * cells move apart by c F (c = the two cells' force-to-displacement factors), so F is
+ * solved implicitly: Newton with bisection, a fixed 16 iterations.
+ *   s: separation the step predicts without contact; dcur: overlap now; returns F >= 0.
+ */
+export const contactSolve = (lang, CT) => {
+  const K = `Q.${CT.K}`, L = `Q.${CT.lam}`, CV = `Q.${CT.visc}`, sq = lang === 'wgsl' ? 'sqrt' : 'sqrtf';
+  const body = `
+  let d0 = -s;
+  if (d0 <= 0.0) { return 0.0; }
+  var lo = 0.0; var hi = d0 / c; var F = 0.5 * hi;
+  for (var it = 0; it < 16; it++) {
+    let d = d0 - c * F; let rd = ${sq}(max(d, 0.0)); var dm = 1.0 + ${L} * (d - dcur); if (dm < 0.0) { dm = 0.0; }
+    let ph = ${K} * d * rd * dm + ${CV} * (d - dcur); let res = F - max(ph, 0.0);
+    if (res > 0.0) { hi = F; } else { lo = F; }
+    let dphi = select(0.0, (${K} * (1.5 * rd * dm + d * rd * ${L}) + ${CV}) * c, ph > 0.0);
+    var Fn = F - res / (1.0 + dphi);
+    if (!(Fn > lo && Fn < hi)) { Fn = 0.5 * (lo + hi); }
+    F = Fn;
+  }
+  return F;`;
+  if (lang === 'wgsl') return `fn contactF(s: f32, dcur: f32, c: f32) -> f32 {${body}\n}`;
+  return `static float contactF(float s, float dcur, float c) {
+  const float d0 = -s;
+  if (d0 <= 0.0f) return 0.0f;
+  float lo = 0.0f, hi = d0 / c, F = 0.5f * hi;
+  for (int it = 0; it < 16; it++) {
+    const float d = d0 - c * F, rd = sqrtf(fmaxf(d, 0.0f)); float dm = 1.0f + ${L} * (d - dcur); if (dm < 0.0f) dm = 0.0f;
+    const float ph = ${K} * d * rd * dm + ${CV} * (d - dcur), res = F - fmaxf(ph, 0.0f);
+    if (res > 0.0f) hi = F; else lo = F;
+    const float dphi = ph > 0.0f ? (${K} * (1.5f * rd * dm + d * rd * ${L}) + ${CV}) * c : 0.0f;
+    float Fn = F - res / (1.0f + dphi);
+    if (!(Fn > lo && Fn < hi)) Fn = 0.5f * (lo + hi);
+    F = Fn;
+  }
+  return F;
+}`;
+};
+const contactWGSL = (CT) => contactSolve('wgsl', CT);
+
 export function genWGSLCoupled(spec, grid, WG, { subgroups = false } = {}) {
   const prog = compileInstrument(spec);
   const NN = grid.NN, NI = grid.ix.length, CPN = Math.ceil(NN / WG), CPT = Math.ceil(NI / WG);
   const ST = spec.coupling.kind === 'stretch';          // local stretching (no stress modes): one sum per step
   const NA = ST ? 3 : spec.coupling.airyModes + 2, VK = `Q.${spec.coupling.strength}`;
   const lay = layout(spec), slots = [...Array(CPT).keys()];
+  // contact between facing cells (src/instruments/hihat.js): the cell with a finite gap meets the one OFF cells on
+  const CT = spec.contact, OFF = CT ? CT.offset(grid) : 0, GAPI = CT ? spec.fields.indexOf(CT.field) : -1;
+  if (CT && spec.coupling.kind !== 'stretch') throw new Error('contact needs the stretching coupling (its inside-cell mask)');
   const qFields = lay.names.map((n, i) => `${n}: ${i < 4 ? 'u32' : 'f32'}`).join(', ');
   const NSG = Math.max(WG / 4, 32), RED = NA * NSG;
 
   const decl = slots.map((m) => [
-    `var k${m} = NN; var e${m} = 0.0; var pv${m} = 0.0; var un${m} = 0.0; var ud${m} = 1.0; var gv${m} = 0.0; var q1_${m} = 0.0; var q2_${m} = 0.0; var q3_${m} = 0.0;`,
+    `var k${m} = NN; var e${m} = 0.0; var pv${m} = 0.0; var cu${m} = 0.0; var un${m} = 0.0; var ud${m} = 1.0; var gv${m} = 0.0; var q1_${m} = 0.0; var q2_${m} = 0.0; var q3_${m} = 0.0;`,
+    CT ? `var gp${m} = 1e9; var pc${m} = 0.0;` : '',
     ...spec.carries.map((c) => `var c_${c}${m} = 0.0;`),
     ...prog.fieldRefs.map((f) => `var ${fieldId(f.name, f.dx, f.dy)}${m} = 0.0;`),
   ].join(' ')).join('\n  ');
@@ -194,7 +243,7 @@ export function genWGSLCoupled(spec, grid, WG, { subgroups = false } = {}) {
   const load = slots.map((m) => `{
     let n = li + ${m}u * WG;
     if (n < NI) {
-      let k = ix[n]; k${m} = k; e${m} = st[2u*NN + k]; pv${m} = st[NN + k];
+      let k = ix[n]; k${m} = k; e${m} = st[2u*NN + k]; pv${m} = st[NN + k];${CT ? ` gp${m} = fld[${GAPI}u*NN + k];` : ''}
       ${spec.carries.map((c, ci) => `c_${c}${m} = cr[${ci}u*NI + n];`).join(' ')}
       ${prog.fieldRefs.map((f) => `${fieldId(f.name, f.dx, f.dy)}${m} = fld[${spec.fields.indexOf(f.name)}u*NN + k${offsetExpr(f.dx, f.dy)}];`).join('\n      ')}
     }
@@ -239,7 +288,7 @@ export function genWGSLCoupled(spec, grid, WG, { subgroups = false } = {}) {
       }`;
   const cell = (m) => `
     if (k${m} < NN) {
-      let k = k${m};
+      let k = k${m}; cu${m} = A[k];${CT ? ` if (gp${m} < 1e8) { pc${m} = A[k + ${OFF}u]; }` : ''}
       var hitF = 0.0; var fingerDamp = 0.0; var fingerForce = 0.0;
       if (fingerOn || hitOn) {
         let q = vec2f(f32(k % G) + 0.5, f32(k / G) + 0.5);
@@ -257,7 +306,7 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
         ${ST ? `gv${m} = two_r * (0.5 * (sqx(k + 1u) - sqx(k - 1u)) + 0.5 * (sqy(k + G) - sqy(k - G)));
         let gx = 0.5 * (A[k + 1u] - A[k - 1u]); let gy = 0.5 * (A[k + G] - A[k - G]); let q = 0.5 * (gx * gx + gy * gy);
         qs[2] += q * q;` : `gv${m} = two_r * (cyy(0u, k) + cxx(NN, k) - 2.0 * cxy(2u*NN, k));`}
-        qs[0] += gv${m} * (un - pv${m}); qs[1] += ud * gv${m} * gv${m};
+        ${CT ? '' : `qs[0] += gv${m} * (un - pv${m}); `}qs[1] += ud * gv${m} * gv${m};
       }
       if (k == Q.mk) {
         acc += A[k] + 0.5 * (A[k - 1u] + A[k + 1u] + A[k - G] + A[k + G]);
@@ -265,7 +314,25 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
       }
     }`;
   const write = (m) => `
-    if (k${m} < NN) { let k = k${m}; let un = un${m} - ud${m} * gv${m} * corr; pv${m} = A[k]; A[k] = un; e${m} = max(abs(un), e${m} * Q.edec); }`;
+    if (k${m} < NN) { let k = k${m}; let un = un${m} - ud${m} * gv${m} * corr; pv${m} = cu${m}; A[k] = un; e${m} = max(abs(un), e${m} * Q.edec); }`;
+  // contact: stage every predicted displacement in A, press the facing pairs apart, read back
+  const contactPhase = !CT ? '' : `
+    workgroupBarrier();
+    ${slots.map((m) => `if (k${m} < NN) { A[k${m}] = un${m}; }`).join(' ')}
+    workgroupBarrier();
+    ${slots.map((m) => `if (k${m} < NN && gp${m} < 1e8 && inside(k${m} + ${OFF}u) > 0.5) {
+      let k = k${m}; let kb = k + ${OFF}u;
+      // the air squeezed between them: damps their relative motion, strongly once they are close (~1/gap^3)
+      let hs = max(gp${m} + actZ + A[k] - A[kb], Q.${CT.squeezeMin}); let eta = min(0.5, Q.${CT.squeeze} / (hs * hs * hs));
+      let sqd = 0.5 * eta * ((A[k] - cu${m}) - (A[kb] - pc${m})); A[k] -= sqd; A[kb] += sqd;
+      let F = contactF(gp${m} + actZ + A[k] - A[kb], -(gp${m} + actZ + cu${m} - pc${m}), 2.0 * ud${m});
+      if (F > 0.0) {
+        let at = A[k] + ud${m} * F; let ab = A[kb] - ud${m} * F;
+        A[k] = at - Q.${CT.friction} * (at - cu${m}); A[kb] = ab - Q.${CT.friction} * (ab - pc${m});   // rubbing loss where they touch
+      }
+    }`).join('\n    ')}
+    workgroupBarrier();
+    ${slots.map((m) => `if (k${m} < NN) { un${m} = A[k${m}]; if (vkOn) { qs[0] += gv${m} * (un${m} - pv${m}); } }`).join(' ')}`;
 
   // von Karman only: stress-mode amplitudes from the displacement, then the stress-weighted fields
   const stressPhase = ST ? '' : `    if (vkOn) {
@@ -331,6 +398,7 @@ fn sq(n: u32) -> f32 { let gx = 0.5 * (A[n + 1u] - A[n - 1u]); let gy = 0.5 * (A
 fn sqx(n: u32) -> f32 { return sq(n) * 0.5 * (A[n + 1u] - A[n - 1u]); }
 fn sqy(n: u32) -> f32 { return sq(n) * 0.5 * (A[n + G] - A[n - G]); }` : wgslCouplingFns()}
 ${helpers}
+${CT ? contactWGSL(CT) : ''}
 
 @compute @workgroup_size(${WG})
 fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32' : ''}) {
@@ -358,6 +426,9 @@ fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgro
     let fs = f32(s); var hitOn = false;
     ${[0, 1, 2, 3].map((h) => `var hf${h} = 0.0; { let t = Q.ht[${h}]; let ph = (fs - t.x) / max(t.y, 1.0); if (ph >= 0.0 && ph < 1.0) { let q = sin_acc(3.14159265 * ph); hf${h} = Q.hit[${h}].w * q * q; hitOn = true; } }`).join('\n    ')}
     let fr = fs / f32(Q.steps);
+    let at = fs * Q.ah; let aA = Q.az0 - Q.aT; let aB = Q.av0 + Q.aw * aA; let ae = exp_acc(-Q.aw * at);
+    let actZ = Q.aT + (aA + aB * at) * ae;   // actuator (hi-hat rod) position and acceleration per step^2
+    let actA = ae * (Q.aw * Q.aw * (aA + aB * at) - 2.0 * Q.aw * aB) * Q.ah * Q.ah;
     var fF = 0.0;
     if (fingerOn) { fF = mix(Q.pl0, Q.pl1, fr) + mix(Q.rb0, Q.rb1, fr) * hsh(Q.seed + s); }
     let last = s % Q.K == Q.K - 1u;
@@ -372,7 +443,7 @@ fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgro
     }` : ''}
     var qs: array<f32, 3>; var qt: array<f32, 3>;
     qs[0] = 0.0; qs[1] = 0.0; qs[2] = 0.0; qt[0] = 0.0; qt[1] = 0.0; qt[2] = 0.0;
-    ${slots.map(cell).join('')}
+    ${slots.map(cell).join('')}${contactPhase}
     var corr = 0.0;
     if (vkOn) {
       ${reduce(ST ? 3 : 2, 'qs', 'qt')}${ST ? `

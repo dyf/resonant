@@ -24,6 +24,22 @@ CASES = {
     'cymbal-crash': scenario('cymbal', 64, 25.6, {**UI, 'wash': 1.0}, 1e-2, early=1e-3),
     'cymbal-crash-small': scenario('cymbal', 28, 12, {**UI, 'wash': 1.0}, 1e-2, early=1e-3),
 }
+# the hi-hat: two plates, contact between facing cells, the rod (actuator) carrying the top one
+def hihat(G, R, ui, pedal_from, pedal_to, tol, hit=True):
+    OPEN, PRESS, MM = 9 * 0.14, 1.5 * 0.14, 0.14
+    z = lambda p: OPEN - p * (OPEN + PRESS)
+    c = G / 2
+    batches = [{'k': 40}, {'k': 40, 'act': {'T': z(pedal_to), 'w': 1256.6}}, {'k': 40}]
+    return dict(instrument='hihat', G=G, R=R, ui=ui, mic=0.05, batches=batches, act={'z': z(pedal_from), 'v': 0, 'T': z(pedal_from), 'w': 0},
+                hits=[dict(x=G * 0.08, y=c + 0.5, w=1.2, amp=0.8, durS=6, startS=0)] if hit else [], tol=tol, early=None)
+
+
+HH = {'tension': 0.6, 'damp': 0.3, 'wash': 0.0}
+CASES['hihat-open-hit'] = hihat(32, 15.5, HH, 0, 0, 1e-3)
+CASES['hihat-closed-hit'] = hihat(32, 15.5, HH, 1, 1, 1e-3)
+CASES['hihat-chick'] = hihat(32, 15.5, HH, 0, 1, 1e-3, hit=False)
+CASES['hihat-chick-crash'] = hihat(32, 15.5, {**HH, 'wash': 1.0}, 0.9, 1, 1e-2, hit=True)
+
 # the step count changes mid-ring (as thickness does on the page): the GPU's retime pass must match the CPU's
 # (with the crash on, this also checks that both restart the SAV variable the same way when the strength changes)
 for name, wash in [('cymbal-retime', 0.0), ('cymbal-retime-crash', 1.0)]:

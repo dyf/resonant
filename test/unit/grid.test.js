@@ -26,7 +26,7 @@ test('parameter block layout is 16-byte aligned and puts the engine values first
     const lay = layout(spec);
     assert.equal(lay.size % 16, 0);
     assert.equal(lay.off.steps, 32);
-    assert.equal(lay.off[spec.params[0]], 32 + 13);
+    assert.equal(lay.off[spec.params[0]], 32 + 18);   // 4 u32 + 14 f32 engine values
     assert.ok(lay.size >= (32 + lay.names.length) * 4);
   }
 });

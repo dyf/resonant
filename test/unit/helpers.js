@@ -17,7 +17,8 @@ export async function coupledCore(spec, grid) {
   if (spec.coupling) {
     const { probeOperators } = await import('../../src/modal/modes.js');
     const { airyModes } = await import('../../src/engine/coupling.js');
-    core.setAiry(airyModes(probeOperators(cpuCore(spec), spec, grid).L, grid, spec.coupling.airyModes, spec.coupling.kind));
+    const L = spec.coupling.kind === 'stretch' ? null : probeOperators(cpuCore(spec), spec, grid).L;
+    core.setAiry(airyModes(L, grid, spec.coupling.airyModes, spec.coupling.kind));
   }
   return core;
 }

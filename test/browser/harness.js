@@ -26,16 +26,18 @@ async function runBoth(sc) {
   const K0 = spec.stepsPerSample.gpu, fs = 48000, Pfor = (K) => spec.setParams(sc.ui, fs, K, sc.R);
   const fresh = () => {
     const ex = makeExcitation(); ex.mk = grid.ix[Math.floor(grid.ix.length * sc.mic)]; ex.frad = 0.05 * sc.R;
+    if (sc.act) Object.assign(ex.act, sc.act);
     for (const h of sc.hits) addHit(ex, h, h.startS);
     return ex;
   };
   const steer = (ex, b) => {
+    if (b.act) Object.assign(ex.act, b.act);   // hi-hat pedal: new target and rate
     ex.finger = !!b.finger;
     if (b.finger) ex.fpos = b.finger;
     if (b.rub) ex.rub = b.rub;
   };
 
-  const airy = spec.coupling ? airyModes(probeOperators(new CpuCore(wasm, spec), spec, grid).L, grid, spec.coupling.airyModes, spec.coupling.kind) : null;
+  const airy = spec.coupling ? airyModes(spec.coupling.kind === 'stretch' ? null : probeOperators(new CpuCore(wasm, spec), spec, grid).L, grid, spec.coupling.airyModes, spec.coupling.kind) : null;
   // GPU
   const k = await gpu.build(spec, grid), dev = gpu.device, exG = fresh(), outG = [];
   gpu.setAiry(airy, k);
@@ -94,3 +96,22 @@ async function runHandover({ G, R, ui, pre, post }) {
 window.runHandover = runHandover;
 window.harnessReady = true;
 
+
+/** Debug: GPU and CPU states after one batch of k samples of a scenario (no finger). */
+async function runStates(sc, k) {
+  await setup();
+  const spec = INSTRUMENTS[sc.instrument], grid = buildGrid(spec, sc.G, sc.R, sc.ui), K = spec.stepsPerSample.gpu, fs = 48000, P = spec.setParams(sc.ui, fs, K, sc.R);
+  const fresh = () => { const ex = makeExcitation(); ex.mk = grid.ix[0]; if (sc.act) Object.assign(ex.act, sc.act); for (const h of sc.hits) addHit(ex, h, h.startS); return ex; };
+  const airy = spec.coupling ? airyModes(null, grid, 0, 'stretch') : null;
+  const kk = await gpu.build(spec, grid), dev = gpu.device, exG = fresh(); gpu.setAiry(airy, kk);
+  packParams(spec, kk.lay, exG, P, K, k, fs, new Float32Array(kk.block), new Uint32Array(kk.block)); gpu.submit(kk, kk.block);
+  const rb = dev.createBuffer({ size: grid.NN * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const enc = dev.createCommandEncoder(); enc.copyBufferToBuffer(kk.state, 0, rb, 0, grid.NN * 4); dev.queue.submit([enc.finish()]);
+  await rb.mapAsync(GPUMapMode.READ); const g = Array.from(new Float32Array(rb.getMappedRange())); rb.unmap();
+  const core = new CpuCore(wasm, spec); core.setup(grid); core.setAiry(airy); core.run(k, P, fresh(), K, fs);
+  const c = Array.from(core.getState().cur);
+  const diffs = []; for (const q of grid.ix) diffs.push([q % sc.G, Math.floor(q / sc.G), g[q], c[q], grid.fields.gap?.[q] ?? 0]);
+  diffs.sort((a, b) => Math.abs(b[2] - b[3]) - Math.abs(a[2] - a[3]));
+  return diffs.slice(0, 12);
+}
+window.runStates = runStates;
