@@ -189,8 +189,8 @@ fn main(@builtin(local_invocation_index) li: u32) {
 export const contactSolve = (lang, CT) => {
   // Implicit contact: the overlap d after the step solves g(d) = d - d0 + c*phi(d) = 0, with
   // phi(d) = K d^1.5 (1 + lam (d - dcur)) + visc (d - dcur) the force law. g is increasing and convex in d, so Newton
-  // from d0 (the no-force overlap) comes down onto the root without overshooting: a fixed 6 steps, no branches, is
-  // exact to single precision for any stiffness we use (and the same count everywhere keeps a GPU warp together).
+  // from d0 (the no-force overlap) comes down onto the root without overshooting: a fixed 4 steps, no branches, is
+  // within 1e-4 of the exact force at the stiffness we use (always a touch under it) (and the same count everywhere keeps a GPU warp together).
   const K = `Q.${CT.K}`, L = `Q.${CT.lam}`, CV = `Q.${CT.visc}`, w = lang === 'wgsl';
   const sq = w ? 'sqrt' : 'sqrtf', mx = w ? 'max' : 'fmaxf', f = (x) => (w ? x : `${x}f`), v = w ? 'var' : 'float', l = w ? 'let' : 'const float';
   const body = `
@@ -199,7 +199,7 @@ export const contactSolve = (lang, CT) => {
   // the force law grows with the overlap, so with no force it is largest: if that is not pushing, F = 0
   if (${K} * d0 * ${sq}(d0) * ${mx}(${f('1.0')} + ${L} * (d0 - dcur), ${f('0.0')}) + ${CV} * (d0 - dcur) <= ${f('0.0')}) { return ${f('0.0')}; }
   ${v} d = d0;
-  for (${w ? 'var it = 0' : 'int it = 0'}; it < 6; it++) {
+  for (${w ? 'var it = 0' : 'int it = 0'}; it < 4; it++) {
     ${l} rd = ${sq}(d); ${l} dm = ${mx}(${f('1.0')} + ${L} * (d - dcur), ${f('0.0')});
     ${l} ph = ${K} * d * rd * dm + ${CV} * (d - dcur);
     ${l} on = ${w ? `select(0.0, 1.0, ph > 0.0)` : '(ph > 0.0f ? 1.0f : 0.0f)'};

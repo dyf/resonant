@@ -163,16 +163,18 @@ anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
 ## The hi-hat
 
 Two 14 inch cymbals facing each other, drawn side by side (top left, bottom
-right), in one grid and one GPU workgroup (`instruments/hihat.js`). Each is the
-cymbal's plate with its stretching crash; what is new is in the engine:
+right), in one grid (`instruments/hihat.js`). Each is the cymbal's plate with
+its stretching crash; what is new is in the engine:
 
 - **Contact.** The top cymbal's cell (i, j) faces the bottom one's at
   (i + G/2, j) (`spec.contact`). After each step's update, every facing pair
   whose cells would overlap is pushed apart by a stiff Hertz-like force
-  (F ∝ overlap^1.5, plus a small viscous part), solved implicitly per pair
-  (Newton with bisection, a fixed 16 iterations in both backends). It needs no
-  workgroup sums: one extra pass between barriers. Overlap stays a fraction of
-  a millimetre under full pedal pressure.
+  (F ∝ overlap^1.5, plus a small viscous part), solved implicitly per pair:
+  Newton on the overlap, which comes down onto the root without overshooting
+  (the equation is convex), a fixed 4 steps in both backends. Overlap stays a
+  fraction of a millimetre under full pedal pressure. The contact has to be
+  solved every step: once a sample (one third as often) went unstable when
+  pressed, at any stiffness that still sounded right.
 - **Losses where they meet:** a rubbing loss on touching cells, and the air
   squeezed between the cymbals (squeeze film), which damps their relative
   motion roughly as 1/gap³ — negligible when open, strong when half-open.
@@ -184,6 +186,21 @@ cymbal's plate with its stretching crash; what is new is in the engine:
   acceleration as a body force, and the rod's position enters the gap. The
   rest gap follows the cymbals' bow towards each other, and the bottom one is
   tilted, so the edges meet first on one side (half-open slosh).
+- **GPU: one workgroup per cymbal** (`engine/wgsl-split.js`), each holding a
+  quarter-size window of the grid, so the default grid can be 88 rather than
+  the 64 one workgroup could hold (64 sounded much too clean). Each step the
+  facing cells' values are swapped through a storage buffer, with a spin
+  barrier between the two workgroups — about 2 µs a step, whatever the grid.
+- **Skipping work that can't matter** (`spec.schedule`, decided per batch from
+  the last state read back): the swap and contact while the cymbals can't come
+  within 1 mm of each other, and the crash while they are apart and its
+  stretching is under 3% of the bending stiffness (the crash stays on whenever
+  they touch: a closed hat's pressed shape is stiffened by it). On an RTX 2080
+  Ti at 48 kHz and grid 88 (GPU time alone): pressed shut 1.15× real time,
+  half-open with everything on 1.4×, open and ringing 2×, idle 4×. Grid 112 is
+  about 0.9× pressed shut. 48 kHz is the hi-hat's cheapest rate: its step rate
+  is fixed by its highest frequencies, and lower rates round up to more steps
+  per sample (40 kHz takes 4, 32 kHz 5).
 - **Controls:** Pedal (open … pressed), the Foot (button or hold F) for a fast
   close: the chick. Thickness, Wash, Damping as for the cymbal.
 - **Units:** displacement 0.14 per mm, set so a full stick hit moves the edge

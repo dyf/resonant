@@ -37,7 +37,7 @@ export const hihat = {
   look: 2,
   output: { pickup: 'acceleration', gain: 40 },
   // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
-  grid: { gpu: { G: 112, R: 54.25 }, cpu: { G: 32, R: 15.5 } },
+  grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 32, R: 15.5 } },
   draw: { xc: XC, rd: RD },
   stepsPerSample: { gpu: 4, cpu: 4 },
   params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx'],

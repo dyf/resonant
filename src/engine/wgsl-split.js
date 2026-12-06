@@ -129,14 +129,11 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
       loop { if (atomicLoad(&xb[0]) >= 2u * (s + 1u) || spin > 4000000u) { break; } spin++; }
     }
     workgroupBarrier(); storageBarrier();
-    ${slots.map((m) => `if (pr${m} == 1u) {
-      let kb = kg${m} + ${OFF}u;
-      let r2 = pairUpdate(un${m}, bitcast<f32>(atomicLoad(&xb[X0 + kb])), cu${m}, bitcast<f32>(atomicLoad(&xb[X0 + NN + kb])), gp${m}, udc, actZ);
-      un${m} = r2.x;
-    } else if (pr${m} == 2u) {
-      let kt = kg${m} - ${OFF}u;
-      let r2 = pairUpdate(bitcast<f32>(atomicLoad(&xb[X0 + kt])), un${m}, bitcast<f32>(atomicLoad(&xb[X0 + NN + kt])), cu${m}, gp${m}, udc, actZ);
-      un${m} = r2.y;
+    ${slots.map((m) => `if (pr${m} != 0u) {   // one call site per slot (top or bottom of the pair): half the code, fewer registers
+      let isT = pr${m} == 1u; let ko = select(kg${m} - ${OFF}u, kg${m} + ${OFF}u, isT);
+      let po = bitcast<f32>(atomicLoad(&xb[X0 + ko])); let pc = bitcast<f32>(atomicLoad(&xb[X0 + NN + ko]));
+      let r2 = pairUpdate(select(po, un${m}, isT), select(un${m}, po, isT), select(pc, cu${m}, isT), select(cu${m}, pc, isT), gp${m}, udc, actZ);
+      un${m} = select(r2.y, r2.x, isT);
     }`).join('\n    ')}
     }
     ${slots.map((m) => `if (k${m} < NW && vkOn) { qs[0] += gv${m} * (un${m} - pv${m}); }`).join(' ')}`;
