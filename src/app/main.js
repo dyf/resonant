@@ -1,4 +1,5 @@
 import { INSTRUMENTS } from '../instruments/index.js';
+import { kick } from '../instruments/kick.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
 import { buildGrid, nearestInside } from '../engine/grid.js';
 import { makeExcitation, makeOutput, addHit, advance, retime, ENGINE } from '../engine/params.js';
@@ -16,13 +17,15 @@ import { runBench } from './bench.js';
 const $ = (id) => document.getElementById(id);
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const GPU_LATENCY = 0.1;            // seconds of audio the GPU engine computes ahead
-const MIC_DEFAULT = { drum: [0.3, -0.15], cymbal: [0.55, -0.3] };
+const MIC_DEFAULT = { drum: [0.3, -0.15], cymbal: [0.55, -0.3], kick: [0.18, 0] };
+const ALL = { ...INSTRUMENTS, kick };   // the kick is modal (src/kick), outside the grid instruments' code generators
 const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 
 /* ------------------------------- state ------------------------------- */
 
 const ui = { inst: 'drum', backend: 'gpu', shape: 'round', tool: 'stick', snapshot: false, simRate: 48000,
-  tension: 0.4, damp: 0.3, hard: 0.55, vol: 0.6, wash: 0.6, gridSize: {} };
+  tension: 0.4, damp: 0.3, hard: 0.55, vol: 0.6, wash: 0.6, gridSize: {},
+  reso: 0.2, port: 0, kmic: 'inside' };
 const run = { spec: null, grid: null, P: null, K: 1, fs: 48000, ex: makeExcitation(), out: null,
   backend: 'gpu', busy: true, paused: false, produced: 0, mic: MIC_DEFAULT.drum, finger: null, surface: null,
   // hybrid playing (src/modal): which engine is sounding, and the page's modal engine for the GPU backend
@@ -64,7 +67,8 @@ let cfgToken = 0;
 async function configure() {
   const token = ++cfgToken;
   run.busy = true;
-  const spec = (run.spec = INSTRUMENTS[ui.inst]);
+  const spec = (run.spec = ALL[ui.inst]);
+  if (spec.kind === 'kick') return configureKick(token, spec);
   const backend = (run.backend = ui.backend === 'gpu' && gpu ? 'gpu' : 'cpu');
   const { G, R, max } = gridFor(spec, backend);
   run.grid = buildGrid(spec, G, R, { shape: ui.shape });
@@ -91,6 +95,35 @@ async function configure() {
   if (spec.modal) loadModes(token, spec, run.grid, backend);
 }
 
+/** The kick: its modal engine runs in the audio worklet whichever engine is chosen; the page draws the batter. */
+function configureKick(token, spec) {
+  const { G, R } = spec.grid.cpu;
+  run.backend = 'cpu'; run.K = 1; run.fs = ui.simRate;
+  run.grid = buildGrid(spec, G, R, { shape: 'round' });
+  Object.assign(run, { engine: 'modes', modal: null, draining: false, lastVis: null, modes: '' });
+  Object.assign(run.ex, makeExcitation(), { mk: micCell() });
+  renderer.setGrid(run.grid);
+  const slider = $('gridsz'); slider.max = G; slider.value = G;
+  sendKick(true);
+  if (token !== cfgToken) return;
+  meter.reset(); run.busy = false;
+  showPitch(); describe();
+}
+
+/** Build the kick model for the current controls and send it to the worklet (which keeps the motion). */
+function sendKick(first = false) {
+  const spec = run.spec, model = spec.build(ui, run.fs), display = spec.display(model, run.grid);
+  run.kick = model; run.kickTones = spec.tones(model);
+  const { kept, cav, P, ...plain } = model;                 // what the engine needs
+  const dmax = 2e-3;                                        // draw 2 mm of head motion as full scale
+  audio.post({ t: 'kick', model: plain, beater: spec.beater(ui.hard), gain: spec.outGain[ui.kmic],
+    display: { idx: display.idx, basis: display.basis, ix: run.grid.ix, scale: 1 / (30 * dmax) }, NN: run.grid.NN });
+  if (first) audio.post({ t: 'kickMic', mic: ui.kmic, gain: spec.outGain[ui.kmic] });
+  run.modes = `${model.M.toLocaleString()} modes`;
+}
+let kickTimer = 0;
+const kickLater = () => { clearTimeout(kickTimer); kickTimer = setTimeout(() => { if (run.spec.kind === 'kick') { sendKick(); showPitch(); describe(); } }, 60); };
+
 /** Solve for the instrument's modes (cached), then hand them to whichever engine plays. */
 async function loadModes(token, spec, grid, backend) {
   try {
@@ -113,6 +146,7 @@ async function loadModes(token, spec, grid, backend) {
 }
 
 function updateParams() {
+  if (run.spec.kind === 'kick') { kickLater(); return; }
   const K = run.spec.steps(ui, run.fs, run.grid.R);
   if (K !== run.K && run.backend === 'gpu' && !run.busy) {
     // the step length changes: retime the modes and (queued between batches) the GPU grid, keeping the motion
@@ -132,6 +166,12 @@ function sendSamples(s) {
 }
 
 function showPitch() {
+  if (run.spec.kind === 'kick') {
+    const t = run.kickTones ?? {};
+    $('hz').textContent = t.boom ? `${Math.round(t.boom)} Hz` : '—';
+    $('note').textContent = t.punch ? `boom · punch near ${Math.round(t.punch)} Hz (air in the shell)` : 'boom';
+    return;
+  }
   const s = run.spec, f = s.pitch(ui, run.fs, run.K, run.grid.R, run.P);
   if (!f) { $('hz').textContent = s.noPitch[0]; $('note').textContent = s.noPitch[1]; return; }
   const n = Math.round(12 * Math.log2(f / 440) + 69);
@@ -141,6 +181,12 @@ function showPitch() {
 
 function describe() {
   const g = run.grid, onGpu = run.backend === 'gpu';
+  if (run.spec.kind === 'kick') {
+    $('gridLab').textContent = 'drawing only';
+    setStatus(`Kick on the CPU (WebAssembly in the audio thread): both heads, the air in the shell and the room as ${run.modes}, ` +
+      `${run.fs.toLocaleString()} steps a second. Click or press space to kick; the finger buries the beater.` + (audio.ready ? '' : ' Sound starts on your first hit.'));
+    return;
+  }
   $('gridLab').textContent = `${g.G}×${g.G} · ${g.ix.length.toLocaleString()} cells`;
   const crash = run.spec.coupling && run.modes === 'computing modes…' ? ' The crash (wash) starts once the modes are ready.' : '';
   const where = onGpu ? `GPU (${gpu.name}${gpu.software ? ', software mode, will be slow' : ''})` : 'CPU (WebAssembly in the audio thread)';
@@ -171,6 +217,7 @@ function onWorkletMessage(d) {
 function strike(u, vel) {
   if (run.busy || !insideAt(u)) return;
   ensureAudio();
+  if (run.spec.kind === 'kick') { audio.post({ t: 'kickStroke', v: run.spec.speed(vel), hold: 0 }); return; }
   const s = run.spec, [x, y] = toGrid(u), R = run.grid.R;
   const h = { x, y, w: s.hit.width(ui.hard) * R, amp: s.hit.amp * vel, durS: Math.max(3, Math.round(run.fs * s.hit.seconds(ui.hard))) };
   if (run.backend === 'gpu') addHit(run.ex, h, run.ex.samp + 1);
@@ -180,13 +227,18 @@ function strike(u, vel) {
 function setFinger(on, u, rub = 0) {
   run.finger = on ? u : null;
   if (!run.grid) return;
+  if (run.spec.kind === 'kick') {   // a buried stroke: the foot keeps the beater on the head while the finger is down
+    if (on && !rub) audio.post({ t: 'kickStroke', v: run.spec.speed(0.8), hold: run.spec.hold });
+    else if (!on) audio.post({ t: 'kickRelease' });
+    return;
+  }
   const pos = on ? toGrid(u) : run.ex.fpos;
   if (run.backend === 'gpu') { run.ex.finger = on; run.ex.fpos = pos; if (rub) run.ex.rub = Math.max(run.ex.rub, rub); }
   else audio.post({ t: 'finger', on, pos, rub });
 }
 
 function setMic(u) {
-  if (!insideAt(u)) return;
+  if (!insideAt(u) || run.spec.kind === 'kick') return;
   run.mic = u; run.ex.mk = micCell();
   run.modal?.setMic(run.ex.mk);
   if (run.backend === 'cpu') audio.post({ t: 'mic', mk: run.ex.mk });
@@ -309,22 +361,30 @@ segmented('tool', (v) => { ui.tool = v; });
 segmented('view', (v) => { ui.snapshot = v === '1'; });
 segmented('inst', (v) => {
   ui.inst = v;
-  const cym = v === 'cymbal';
-  $('shapeGrp').hidden = cym; $('washGrp').hidden = !cym;
-  $('tLab').textContent = cym ? 'Thickness' : 'Tension';
+  const cym = v === 'cymbal', kk = v === 'kick';
+  $('shapeGrp').hidden = cym || kk; $('washGrp').hidden = !cym; $('kickGrp').hidden = !kk;
+  $('tLab').textContent = cym ? 'Thickness' : kk ? 'Batter tuning' : 'Tension';
   $('tLo').textContent = cym ? 'thin, dark' : 'slack, low';
   $('tHi').textContent = cym ? 'thick, bright' : 'tight, high';
+  $('dLab').textContent = kk ? 'Muffling' : 'Damping';
+  $('hLab').textContent = kk ? 'Beater' : 'Mallet';
+  $('hLo').textContent = kk ? 'felt' : 'felt';
+  $('hHi').textContent = kk ? 'plastic' : 'wood stick';
+  if (kk) { ui.shape = 'round'; pressSegment('shape', 'round'); }
   if (cym) { ui.shape = 'round'; pressSegment('shape', 'round'); }
   run.mic = MIC_DEFAULT[v];
   configure();
 });
-for (const id of ['tension', 'damp', 'hard', 'vol', 'wash']) {
+for (const id of ['tension', 'damp', 'hard', 'vol', 'wash', 'reso']) {
   $(id).addEventListener('input', (e) => {
     ui[id] = +e.target.value;
     if (id === 'vol') audio.post({ t: 'gain', g: volumeGain() });
-    else if (id !== 'hard') updateParams();
+    else if (id === 'hard') { if (run.spec?.kind === 'kick') audio.post({ t: 'kickBeater', beater: run.spec.beater(ui.hard) }); }
+    else updateParams();
   });
 }
+segmented('port', (v) => { ui.port = +v; updateParams(); });
+segmented('kmic', (v) => { ui.kmic = v; if (run.spec?.kind === 'kick') audio.post({ t: 'kickMic', mic: v, gain: run.spec.outGain[v] }); });
 const gridSlider = $('gridsz');
 gridSlider.addEventListener('input', () => { $('gridLab').textContent = `${gridSlider.value}×${gridSlider.value} · release to rebuild`; });
 gridSlider.addEventListener('change', () => { (ui.gridSize[ui.inst] ||= {})[run.backend] = +gridSlider.value; configure(); });
