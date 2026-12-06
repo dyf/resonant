@@ -89,6 +89,26 @@ tests check that it parses, generates and compiles; add a scenario to
 for a reference check, and to `test/browser/test_gpu_matches_cpu.py` for GPU/CPU
 equivalence.
 
+## The cymbal's crash
+
+The crash (the Wash control) is a stretching energy added to the plate,
+time-stepped so that it can never make the plate unstable
+(`src/engine/coupling.js`):
+
+- **Local stretching.** Each cell stores membrane strain energy from its own
+  slope: V = γ/2 · Σ q², q = |∇w|²/2 with central differences. Because V is a
+  sum of squares, a scalar auxiliary variable (SAV) step keeps a modified energy
+  that can only fall, however hard the plate is hit. Central differences see the
+  grid-scale ripples as flat, which keeps the SAV variable in step with the
+  motion; the variable is also restarted when the strength changes, kept
+  non-negative, and pulled down if it drifts high (each guard only removes energy).
+- **Cost.** One workgroup-wide sum per step on the GPU, everything else from
+  workgroup memory: 1.1× real time at 64×64 on an RTX 2080 Ti (4 steps per sample).
+- **Von Kármán variant.** The full in-plane stress coupling (8 stress modes,
+  smoothed curvature) is also implemented: `VK_KIND=vk npm run build`. It sounds
+  about the same but costs ~5× more on the GPU (0.17× real time on the same card),
+  so it is for offline experiments.
+
 ## Hybrid playing: modes and grid
 
 The cymbal has a second engine. While it is behaving linearly it is played as a
@@ -105,9 +125,10 @@ anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
   the two engines agree to a few per cent (the rest is modes above 20 kHz,
   which are dropped) and handovers are seamless in both directions.
 - **When the grid plays:** the finger; and, with wash above zero, every hit and
-  the crash afterwards until its nonlinear term has faded (about 0.7–1.2 s after
-  a hard crash at high wash, sooner for lighter playing). With wash at zero the
-  cymbal never needs the grid except for the finger.
+  the crash afterwards until the stretching energy is below 0.3% of the linear
+  vibration energy (well under a second after a hard crash at high wash, sooner
+  for lighter playing). With wash at zero the cymbal never needs the grid except
+  for the finger.
 - On the GPU backend the modes run on the page (WebAssembly) and the grid on the
   GPU; on the CPU backend both run in the audio worklet. The load meter's title
   says which engine is sounding.
@@ -121,9 +142,9 @@ anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
   for three drum shapes and the cymbal with and without the crash, with hits and
   the finger active — to 10⁻⁴ of peak for linear cases; chaotic cases tightly
   for the first 40 samples and to 10⁻² over 120.
-- **Stability:** hard rolls at maximum thickness, zero damping and maximum wash
-  fade away afterwards (this test found a lock-up, fixed by amplitude-dependent
-  damping in the cymbal).
+- **Stability:** hard rolls at maximum stiffness, zero damping and maximum wash
+  fade away afterwards (this test found a lock-up in an earlier crash model, and
+  turning the wash up mid-ring once locked the plate before the SAV guards).
 - **Modes:** the symmetry-split solve gives the same spectrum as a full solve;
   the modal engine matches the explicit cymbal without wash; handovers both ways
   are seamless; after a crash the hand-back level is within 1.5 dB of the grid
@@ -141,11 +162,12 @@ anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
   typical desktop core), so it has fewer, higher partials than the GPU one. The
   modes would allow 64×64 on the CPU, but crashes and the finger still need the
   grid at the same size, so the default stays small.
-- After a crash the modes keep slightly more high-frequency energy than the grid
-  would (they lack the amplitude-dependent bending loss); the hand-back threshold
-  keeps the difference small.
-- The cymbal is a flat plate held at its edge, and its crash nonlinearity is a
-  simplified local model, not full von Kármán plate theory.
+- The cymbal is a flat plate held at its edge, and its crash is a local
+  stretching model, not full von Kármán plate theory (that variant exists but is
+  too slow for real time). On the CPU the crash runs at about 0.3–0.5× real time
+  at 28×28, so crashes drop out there; the GPU plays them.
+- The crash runs at 1.1× real time on an RTX 2080 Ti with the GPU to itself;
+  heavy other GPU work (training) can push it under.
 - The engine skeleton (hits, finger, mic, energy) exists in two hand-written
   forms, WGSL (`engine/wgsl.js`) and C (`engine/c.js`); the browser tests keep
   them in agreement.
