@@ -19,7 +19,8 @@ test('WGSL is generated for every instrument at several sizes and thread counts'
       if (spec.coupling) {
         // one grid in workgroup memory (the previous step lives in registers); every slot updates, weighs and writes
         assert.match(code, new RegExp(`var<workgroup> A: array<f32, ${G * G}>`));
-        assert.equal((code.match(/let N = 2\.0/g) || []).length, slots);
+        const perCell = spec.coupling.kind === 'stretch' ? /sqx\(k \+ 1u\)/g : /let N = 2\.0/g;
+        assert.equal((code.match(perCell) || []).length, slots);
         assert.equal((code.match(/A\[k\] = un;/g) || []).length, slots);
         assert.equal(code.includes('subgroupAdd'), subgroups);
       } else {

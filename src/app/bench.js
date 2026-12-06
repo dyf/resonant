@@ -19,7 +19,7 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
   log(gpu ? `GPU: ${gpu.name}, ${gpu.WG} threads` : 'GPU: none');
   const instance = new WebAssembly.Instance(new WebAssembly.Module(wasm));
 
-  const airyFor = (spec, grid) => (spec.coupling ? airyModes(probeOperators(new CpuCore(instance, spec), spec, grid).L, grid, spec.coupling.airyModes) : null);
+  const airyFor = (spec, grid) => (spec.coupling ? airyModes(probeOperators(new CpuCore(instance, spec), spec, grid).L, grid, spec.coupling.airyModes, spec.coupling.kind) : null);
   for (const spec of Object.values(INSTRUMENTS)) {
     const u = { ...ui, shape: 'round', wash: 0.6 };
     if (gpu) {

@@ -56,7 +56,8 @@ function gram(A) {
  * L is the probed Laplacian over inside cells. Never splits a degenerate pair, so
  * the coupling does not depend on how a solver happens to rotate one.
  */
-export function airyModes(L, grid, want) {
+export function airyModes(L, grid, want, kind = 'vk') {
+  if (kind === 'stretch') return { kind, na: 0, NI: grid.ix.length };
   const B0 = gram(L);
   const all = solveModes(B0, L, grid);
   let na = Math.min(want, all.count);
@@ -83,6 +84,11 @@ export function d2s(u, k, G) {
 /** Coupling energy V of grid displacement u. */
 export function couplingEnergy(airy, grid, u0, gamma) {
   if (!(gamma > 0) || !airy) return 0;
+  if (airy.kind === 'stretch') {
+    const { G, ix } = grid; let s = 0;
+    for (const k of ix) { const gx = 0.5 * (u0[k + 1] - u0[k - 1]), gy = 0.5 * (u0[k + G] - u0[k - G]), q = 0.5 * (gx * gx + gy * gy); s += q * q; }
+    return 0.5 * gamma * s;
+  }
   const { G, ix } = grid, g = new Float64Array(airy.na), u = u0;
   ix.forEach((k, c) => {
     const [xx, yy, xy] = d2s(u, k, G), N = 2 * (xx * yy - xy * xy);
@@ -124,6 +130,7 @@ export function cStencils(a) {
  */
 export function cCoupling(spec, p) {
   if (!spec.coupling) return null;
+  if (spec.coupling.kind === 'stretch') return cStretch(spec, p);
   const NA = spec.coupling.airyModes + 2, Q = `Q.${spec.coupling.strength}`;
   // row sweeps over each row's inside span; m is the 0/1 mask, so the compiler can vectorise
   const rows = (body) => `for (unsigned j = 2; j < G - 2; j++) { const unsigned lo = ${p}LO[j], hi = ${p}HI[j]; for (unsigned i = lo; i < hi; i++) { const unsigned k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
@@ -197,4 +204,54 @@ function wStencil(arr, which, b = '') {
 export function wgslCouplingFns() {
   return ['xx', 'yy', 'xy'].map((w) => `fn s${w}(k: u32) -> f32 { return ${wStencil('A', w)}; }`).join('\n') + '\n' +
     ['xx', 'yy', 'xy'].map((w) => `fn c${w}(b: u32, k: u32) -> f32 { return ${wStencil('cp', w, 'b+')}; }`).join('\n');
+}
+
+/* ------------------------- local stretching (prototype) ------------------------- */
+
+/**
+ * Local stretching: each cell stores membrane strain energy from its own slope,
+ *   V = gamma/2 * sum_c q_c^2,   q_c = (gx_c^2 + gy_c^2) / 2   (central differences),
+ *   dV/dw = -gamma (Dx(q gx) + Dy(q gy)).
+ * Still a sum of squares, so the same SAV step is energy-stable; but no in-plane
+ * stress modes and no stress fields. Central differences ignore the grid-scale
+ * ripples (their slope reads zero), which keeps SAV's variable on track without
+ * extra smoothing. V for g uses the previous step's state (any g keeps the energy
+ * guarantee), so a GPU step needs only one workgroup-wide sum.
+ */
+function cStretch(spec, p) {
+  const Q = `Q.${spec.coupling.strength}`;
+  const rows = (body) => `for (unsigned j = 2; j < G - 2; j++) { const unsigned lo = ${p}LO[j], hi = ${p}HI[j]; for (unsigned i = lo; i < hi; i++) { const unsigned k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
+  const sums = `
+      const float *Au = A + U; float Q2 = 0;
+      ${rows(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); Q2 += q*q; ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
+  return {
+    decl: `
+static float ${p}QX[GM*GM], ${p}QY[GM*GM], ${p}GV[GM*GM], ${p}UD[GM*GM];
+static float ${p}vk[3] = { 1.4142136e-6f, 0, 0 };   /* [0] SAV variable r, [1] sum q^2 of the latest state, [2] strength r was set for */
+EXPORT void ${p}vkInit(void) {
+  const unsigned U = ${p}cu*NN;
+  ${sums}
+  ${p}vk[1] = Q2; ${p}vk[0] = sqrtf(2*(0.5f*${Q}*Q2 + ${VK_EPS}f)); ${p}vk[2] = ${Q};
+}`,
+    addr: `case 31: return ${p}vk;`,
+    reset: `for (unsigned i = 0; i < NN; i++) { ${p}QX[i] = ${p}QY[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } ${p}vk[0] = 1.4142136e-6f; ${p}vk[1] = 0;`,
+    pre: `
+    float vkP1 = 0, vkP2 = 0;
+    const int vkOn = ${Q} > 0;
+    if (vkOn && ${p}vk[2] != ${Q}) ${p}vkInit();
+    if (vkOn) {
+      const float tgt = sqrtf(2*(0.5f*${Q}*${p}vk[1] + ${VK_EPS}f)), c = -${Q}/tgt;   /* V of the previous state */
+      if (${p}vk[0] > ${RELAX.toFixed(1)}f*tgt) ${p}vk[0] = ${RELAX.toFixed(1)}f*tgt;
+      ${sums}
+      ${p}vk[1] = Q2;
+      ${rows(`${p}GV[k] = m*c*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(${p}QY[k+G] - ${p}QY[k-G]));`)}
+    }`,
+    sweep: `if (vkOn) { const float gk = ${p}GV[k]; ${p}UD[k] = ud; vkP1 += gk*(un - pv); vkP2 += ud*gk*gk; }`,
+    post: `
+    if (vkOn) {
+      const float r = ${p}vk[0], gy = vkP1 - r*vkP2, beta = gy/(4 + vkP2), f = r + beta;
+      ${rows(`A[V + k] -= ${p}UD[k]*${p}GV[k]*f; (void)m;`)}
+      ${p}vk[0] = fmaxf(0, r + 0.5f*(gy - beta*vkP2));
+    }`,
+  };
 }

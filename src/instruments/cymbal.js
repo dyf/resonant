@@ -18,7 +18,7 @@ export const cymbal = {
   carries: ['lp'],
   helpers: [],
   // von Karman coupling through the lowest in-plane stress modes, strength $vk (see src/engine/coupling.js)
-  coupling: { airyModes: 8, strength: 'vk' },
+  coupling: { kind: globalThis.process?.env?.VK_KIND ?? 'stretch', airyModes: 8, strength: 'vk' },
   mask: (x, y) => { const r = Math.hypot(x, y); return r < 1 && r > 0.1; },
   fieldValue: { dk: (x, y) => { const r = Math.hypot(x, y); return r < 0.3 ? 1 : 0.42 - (0.15 * (r - 0.3)) / 0.7; } },
   hit: { width: (hard) => 0.018 + 0.036 * (1 - hard), seconds: (hard) => 0.00006 + 0.0009 * (1 - hard), amp: 0.5 },

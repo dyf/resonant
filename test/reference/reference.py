@@ -100,7 +100,9 @@ def run(sc):
     plate = sc['instrument'] == 'cymbal'
     dk = stiffness(G, R, inside) if plate else None
     vk = float(P.get('vk', 0))
-    psi = stress_modes(inside, sc.get('airyModes', 8)) if plate and vk > 0 else None
+    stretch = sc.get('coupling') == 'stretch'
+    psi = stress_modes(inside, sc.get('airyModes', 8)) if plate and vk > 0 and not stretch else None
+    Q2 = 0.0                                  # local stretching: sum of q^2 of the latest state
     r = np.sqrt(2 * EPS)                     # SAV variable (float64 here; float32 in the engines)
 
     u = np.zeros((G, G), f32); up = np.zeros((G, G), f32)
@@ -121,6 +123,21 @@ def run(sc):
             if 0 <= ph < 1:
                 un = un - f32(peak * np.sin(np.pi * ph) ** 2) * g
         un = np.where(inside, un, 0).astype(f32)
+        if plate and vk > 0 and stretch:
+            # local stretching with a scalar auxiliary variable (src/engine/coupling.js, cStretch)
+            m = inside.astype(np.float64); ud = 1 / (1 + float(P['s0'])); uu = u.astype(np.float64)
+            tgt = np.sqrt(2 * (0.5 * vk * Q2 + EPS))
+            r = min(r, 2 * tgt)
+            gx = 0.5 * (shift(uu, 1, 0) - shift(uu, -1, 0)); gy = 0.5 * (shift(uu, 0, 1) - shift(uu, 0, -1))
+            q = m * 0.5 * (gx * gx + gy * gy)
+            Q2 = float((q * q).sum())
+            qx, qy = q * gx, q * gy
+            gv = m * (-vk / tgt) * (0.5 * (shift(qx, 1, 0) - shift(qx, -1, 0)) + 0.5 * (shift(qy, 0, 1) - shift(qy, 0, -1)))
+            xl = un.astype(np.float64) - up
+            q1, q2 = (gv * xl).sum(), (ud * gv * gv).sum()
+            gy_ = q1 - r * q2; beta = gy_ / (4 + q2)
+            un = (un - ud * gv * (r + beta)).astype(f32)
+            r = max(0.0, r + 0.5 * (gy_ - beta * q2))
         if psi is not None:
             # von Karman coupling with a scalar auxiliary variable (src/engine/coupling.js)
             m = inside.astype(np.float64); ud = 1 / (1 + float(P['s0']))

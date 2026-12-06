@@ -26,11 +26,11 @@ export class ModeSolver {
 
   async solve(spec, grid, K) {
     const ops = probeOperators(new CpuCore(this.instance, spec), spec, grid);
-    const job = { B: ops.B, L: ops.L, G: grid.G, ix: grid.ix, lambdaMax: lambdaBound(spec, K), airy: spec.coupling?.airyModes ?? 0 };
+    const job = { B: ops.B, L: ops.L, G: grid.G, ix: grid.ix, lambdaMax: lambdaBound(spec, K), airy: spec.coupling?.airyModes ?? 0, kind: spec.coupling?.kind };
     const w = this.startWorker();
     if (!w) {
       await new Promise((r) => setTimeout(r, 0));
-      return { modes: solveModes(job.B, job.L, grid, job), ops, airy: job.airy ? airyModes(ops.L, grid, job.airy) : null };
+      return { modes: solveModes(job.B, job.L, grid, job), ops, airy: job.airy ? airyModes(ops.L, grid, job.airy, job.kind) : null };
     }
     const id = ++this.seq;
     const { modes, airy } = await new Promise((resolve, reject) => { this.waiting.set(id, { resolve, reject }); w.postMessage({ id, ...job }); });

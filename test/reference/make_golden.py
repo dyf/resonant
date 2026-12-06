@@ -40,7 +40,7 @@ def js_params(sc):
     code = (f"const {{INSTRUMENTS}} = await import('{ROOT.as_uri()}/src/instruments/index.js');"
             f"const s = INSTRUMENTS['{sc['instrument']}'];"
             f"const p = s.setParams({json.dumps(sc['ui'])}, {FS}, s.stepsPerSample.cpu, {sc['R']});"
-            f"console.log(JSON.stringify({{K: s.stepsPerSample.cpu, params: Object.fromEntries(s.params.map(n => [n, p[n]]))}}));")
+            f"console.log(JSON.stringify({{K: s.stepsPerSample.cpu, coupling: s.coupling?.kind ?? null, params: Object.fromEntries(s.params.map(n => [n, p[n]]))}}));")
     return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', code], text=True))
 
 

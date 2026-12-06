@@ -35,7 +35,7 @@ async function runBoth(sc) {
     if (b.rub) ex.rub = b.rub;
   };
 
-  const airy = spec.coupling ? airyModes(probeOperators(new CpuCore(wasm, spec), spec, grid).L, grid, spec.coupling.airyModes) : null;
+  const airy = spec.coupling ? airyModes(probeOperators(new CpuCore(wasm, spec), spec, grid).L, grid, spec.coupling.airyModes, spec.coupling.kind) : null;
   // GPU
   const k = await gpu.build(spec, grid), dev = gpu.device, exG = fresh(), outG = [];
   gpu.setAiry(airy, k);

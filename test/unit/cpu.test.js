@@ -48,7 +48,7 @@ test('cymbal: hard rolls at maximum thickness and wash fade away afterwards', as
     assert.ok(out.every(Number.isFinite), 'no NaN or infinity');
     const a = level(out, 0.5), b = level(out, 1.4), c = level(out, 2.3);
     // a locked plate stays flat or grows; a healthy one keeps falling (slowly at zero damping: T60 is ~10 s)
-    assert.ok(b < a / 2 && c < 0.8 * b, `G=${G} amp=${amp}: keeps fading (${a.toExponential(1)} -> ${b.toExponential(1)} -> ${c.toExponential(1)})`);
+    assert.ok(b < 0.75 * a && c < 0.8 * b, `G=${G} amp=${amp}: keeps fading (${a.toExponential(1)} -> ${b.toExponential(1)} -> ${c.toExponential(1)})`);
   }
 });
 

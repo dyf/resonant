@@ -37,6 +37,7 @@ export class CpuCore {
   /** Load in-plane stress modes for the plate coupling (from airyModes(); null switches the coupling off). */
   setAiry(airy) {
     if (!this.spec.coupling) return;
+    if (this.spec.coupling.kind === 'stretch') { this.x[this.p + 'vkInit'](); return; }
     const b = this.mem.buffer, NN = this.grid.NN, max = this.spec.coupling.airyModes + 2;
     const P = new Float32Array(b, this.x[this.p + 'addr'](30), max * NN), vk = new Float32Array(b, this.x[this.p + 'addr'](31), 2);
     P.fill(0);

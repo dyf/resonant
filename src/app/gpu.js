@@ -75,7 +75,7 @@ export class GpuEngine {
       tape: buf(TAPE_CAPACITY * 4, U.STORAGE | U.COPY_SRC),
       index: buf(NI * 4, U.STORAGE | U.COPY_DST),
       carries: buf(spec.carries.length * NI * 4, U.STORAGE | U.COPY_DST),
-      psi: buf(spec.coupling ? (spec.coupling.airyModes + 2) * NI * 4 : 16, U.STORAGE | U.COPY_DST),
+      psi: buf(!spec.coupling ? 16 : spec.coupling.kind === 'stretch' ? NN * 4 : (spec.coupling.airyModes + 2) * NI * 4, U.STORAGE | U.COPY_DST),
       cp: buf(spec.coupling ? 3 * NN * 4 : 16, U.STORAGE),
       na: 0,
       block: new ArrayBuffer(lay.size), inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0,
@@ -100,12 +100,18 @@ export class GpuEngine {
   /** Stress modes for the plate coupling (airyModes() output, scaled); null turns it off. */
   setAiry(airy, k = this.kernel) {
     if (!k?.spec.coupling) return;
+    if (k.spec.coupling.kind === 'stretch') {        // no stress modes: the table holds the inside-cell mask
+      const mask = new Float32Array(k.NN); for (const c of k.grid.ix) mask[c] = 1;
+      this.device.queue.writeBuffer(k.psi, 0, mask); k.na = 1;
+      this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
+      return;
+    }
     k.na = airy ? airy.na : 0;
     if (airy) this.device.queue.writeBuffer(k.psi, 0, airy.psi);
     this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
   }
   /** The coupling's SAV variable r (consistent with the displacement) and the stress-mode count. */
-  writeCoupling(k, r, vk = -1) { this.device.queue.writeBuffer(k.state, k.NN * 12, new Float32Array([r, k.na, vk])); }
+  writeCoupling(k, r, vk = -1, q2 = 0) { this.device.queue.writeBuffer(k.state, k.NN * 12, new Float32Array([r, k.na, vk, q2])); }
 
   clear() {
     const k = this.kernel; if (!k) return;

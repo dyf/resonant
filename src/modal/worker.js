@@ -7,10 +7,10 @@ import { solveModes } from './modes.js';
 import { airyModes } from '../engine/coupling.js';
 
 self.onmessage = (e) => {
-  const { id, B, L, G, ix, lambdaMax, airy: want } = e.data;
+  const { id, B, L, G, ix, lambdaMax, airy: want, kind } = e.data;
   try {
     const modes = solveModes(B, L, { G, ix }, { lambdaMax });
-    const airy = want ? airyModes(L, { G, ix }, want) : null;
+    const airy = want ? airyModes(L, { G, ix }, want, kind) : null;
     self.postMessage({ id, modes, airy }, [modes.phi.buffer]);
   } catch (err) {
     self.postMessage({ id, error: String(err?.stack || err) });

@@ -148,7 +148,8 @@ fn main(@builtin(local_invocation_index) li: u32) {
 export function genWGSLCoupled(spec, grid, WG, { subgroups = false } = {}) {
   const prog = compileInstrument(spec);
   const NN = grid.NN, NI = grid.ix.length, CPN = Math.ceil(NN / WG), CPT = Math.ceil(NI / WG);
-  const NA = spec.coupling.airyModes + 2, VK = `Q.${spec.coupling.strength}`;
+  const ST = spec.coupling.kind === 'stretch';          // local stretching (no stress modes): one sum per step
+  const NA = ST ? 3 : spec.coupling.airyModes + 2, VK = `Q.${spec.coupling.strength}`;
   const lay = layout(spec), slots = [...Array(CPT).keys()];
   const qFields = lay.names.map((n, i) => `${n}: ${i < 4 ? 'u32' : 'f32'}`).join(', ');
   const NSG = Math.max(WG / 4, 32), RED = NA * NSG;
@@ -222,7 +223,9 @@ export function genWGSLCoupled(spec, grid, WG, { subgroups = false } = {}) {
 ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', prev: 'pv' })}
       un${m} = un; ud${m} = ud;
       if (vkOn) {
-        gv${m} = two_r * (cyy(0u, k) + cxx(NN, k) - 2.0 * cxy(2u*NN, k));
+        ${ST ? `gv${m} = two_r * (0.5 * (sqx(k + 1u) - sqx(k - 1u)) + 0.5 * (sqy(k + G) - sqy(k - G)));
+        let gx = 0.5 * (A[k + 1u] - A[k - 1u]); let gy = 0.5 * (A[k + G] - A[k - G]); let q = 0.5 * (gx * gx + gy * gy);
+        qs[2] += q * q;` : `gv${m} = two_r * (cyy(0u, k) + cxx(NN, k) - 2.0 * cxy(2u*NN, k));`}
         qs[0] += gv${m} * (un - pv${m}); qs[1] += ud * gv${m} * gv${m};
       }
       if (k == Q.mk) {
@@ -232,6 +235,23 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
     }`;
   const write = (m) => `
     if (k${m} < NN) { let k = k${m}; let un = un${m} - ud${m} * gv${m} * corr; pv${m} = A[k]; A[k] = un; e${m} = max(abs(un), e${m} * Q.edec); }`;
+
+  // von Karman only: stress-mode amplitudes from the displacement, then the stress-weighted fields
+  const stressPhase = ST ? '' : `    if (vkOn) {
+      // zeroed explicitly: a compiler seen in testing hoisted these out of the loop without re-zeroing
+      var gp: array<f32, ${NA}>; var gs: array<f32, ${NA}>;
+      for (var a = 0u; a < ${NA}u; a++) { gp[a] = 0.0; gs[a] = 0.0; }
+      ${slots.map(stressCell).join('')}
+      ${reduce(NA, 'gp', 'gs')}
+      var V = 0.0; for (var a = 0u; a < na; a++) { V += gs[a] * gs[a]; gs[a] *= ${VK}; }
+      V *= 0.5 * ${VK};
+      two_r = 2.0 / sqrt(2.0 * (V + ${VK_EPS}));
+      if (s == 0u && resync) { r = sqrt(2.0 * (V + ${VK_EPS})); }
+      r = min(r, ${RELAX.toFixed(1)} * sqrt(2.0 * (V + ${VK_EPS})));   // relaxation (see coupling.js)
+      ${slots.map(weightCell).join('')}
+      storageBarrier(); workgroupBarrier();
+    }
+`;
 
   const helpers = prog.helpers.map((h) =>
     `fn h_${h.name}(${h.args.map((a) => `${a}: f32`).join(', ')}) -> f32 {\n${emit(h.ast, 'wgsl', { indent: '  ' })}\n}`).join('\n');
@@ -251,6 +271,7 @@ const G: u32 = ${grid.G}u; const NN: u32 = ${NN}u; const CPN: u32 = ${CPN}u; con
 var<workgroup> A: array<f32, ${NN}>;
 var<workgroup> red: array<f32, ${RED}>;
 var<workgroup> wna: u32;
+${ST ? `var<workgroup> MB: array<u32, ${Math.ceil(NN / 32)}>;   // inside-cell mask, one bit per cell (from psi)` : ''}
 
 
 // sin with the C engine's polynomial: WGSL only promises sin to 2^-11, which the plate coupling notices
@@ -273,14 +294,19 @@ fn hsh(x: u32) -> f32 {
   h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u; h = (h >> 22u) ^ h;
   return f32(h) / 4294967295.0 * 2.0 - 1.0;
 }
-${wgslCouplingFns()}
+${ST ? `// local stretching: q = |slope|^2 / 2 (central differences), and q times each slope component, zero outside (mask in psi)
+fn inside(n: u32) -> f32 { return f32((MB[n >> 5u] >> (n & 31u)) & 1u); }
+fn sq(n: u32) -> f32 { let gx = 0.5 * (A[n + 1u] - A[n - 1u]); let gy = 0.5 * (A[n + G] - A[n - G]); return inside(n) * 0.5 * (gx * gx + gy * gy); }
+fn sqx(n: u32) -> f32 { return sq(n) * 0.5 * (A[n + 1u] - A[n - 1u]); }
+fn sqy(n: u32) -> f32 { return sq(n) * 0.5 * (A[n + G] - A[n - G]); }` : wgslCouplingFns()}
 ${helpers}
 
 @compute @workgroup_size(${WG})
 fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32' : ''}) {
   ${decl}
   for (var m = 0u; m < CPN; m++) { let k = li + WG * m; if (k < NN) { A[k] = st[k]; } }
-  if (li == 0u) { wna = u32(st[3u*NN + 1u]); }
+  if (li == 0u) { wna = u32(st[3u*NN + 1u]); }${ST ? `
+  if (li < ${Math.ceil(NN / 32)}u) { var b = 0u; for (var i = 0u; i < 32u; i++) { let n = li * 32u + i; if (n < NN && psi[n] > 0.0) { b |= 1u << i; } } MB[li] = b; }` : ''}
   ${load}
   let na = workgroupUniformLoad(&wna);
   var r = st[3u*NN];
@@ -288,7 +314,8 @@ fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgro
   let resync = workgroupUniformLoad(&wna) == 1u;   // the strength changed since r was set: restart r from V
   var acc = 0.0; var oi = 0u;
   let fingerOn = Q.fdamp > 0.0 || Q.pl0 != 0.0 || Q.pl1 != 0.0 || Q.rb0 != 0.0 || Q.rb1 != 0.0;
-  let vkOn = ${VK} > 0.0 && na > 0u;
+  let vkOn = ${VK} > 0.0 && na > 0u;${ST ? `
+  var Q2 = st[3u*NN + 3u];   // sum of q^2 for the latest state (the energy V that scales g lags one step)` : ''}
   for (var s = 0u; s < Q.steps; s++) {
     let fs = f32(s); var hitOn = false;
     ${[0, 1, 2, 3].map((h) => `var hf${h} = 0.0; { let t = Q.ht[${h}]; let ph = (fs - t.x) / max(t.y, 1.0); if (ph >= 0.0 && ph < 1.0) { let q = sin_acc(3.14159265 * ph); hf${h} = Q.hit[${h}].w * q * q; hitOn = true; } }`).join('\n    ')}
@@ -298,26 +325,20 @@ fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgro
     let last = s % Q.K == Q.K - 1u;
     let U = 0u;
     var two_r = 0.0;
-    if (vkOn) {
-      // zeroed explicitly: a compiler seen in testing hoisted these out of the loop without re-zeroing
-      var gp: array<f32, ${NA}>; var gs: array<f32, ${NA}>;
-      for (var a = 0u; a < ${NA}u; a++) { gp[a] = 0.0; gs[a] = 0.0; }
-      ${slots.map(stressCell).join('')}
-      ${reduce(NA, 'gp', 'gs')}
-      var V = 0.0; for (var a = 0u; a < na; a++) { V += gs[a] * gs[a]; gs[a] *= ${VK}; }
-      V *= 0.5 * ${VK};
-      two_r = 2.0 / sqrt(2.0 * (V + ${VK_EPS}));
-      if (s == 0u && resync) { r = sqrt(2.0 * (V + ${VK_EPS})); }
-      r = min(r, ${RELAX.toFixed(1)} * sqrt(2.0 * (V + ${VK_EPS})));   // relaxation (see coupling.js)
-      ${slots.map(weightCell).join('')}
-      storageBarrier(); workgroupBarrier();
-    }
-    var qs: array<f32, 2>; var qt: array<f32, 2>;
-    qs[0] = 0.0; qs[1] = 0.0; qt[0] = 0.0; qt[1] = 0.0;
+    ${ST ? '' : stressPhase}
+    ${ST ? `if (vkOn) {
+      let tgt = sqrt(2.0 * (0.5 * ${VK} * Q2 + ${VK_EPS}));
+      two_r = -${VK} / tgt;
+      if (s == 0u && resync) { r = tgt; }
+      r = min(r, ${RELAX.toFixed(1)} * tgt);
+    }` : ''}
+    var qs: array<f32, 3>; var qt: array<f32, 3>;
+    qs[0] = 0.0; qs[1] = 0.0; qs[2] = 0.0; qt[0] = 0.0; qt[1] = 0.0; qt[2] = 0.0;
     ${slots.map(cell).join('')}
     var corr = 0.0;
     if (vkOn) {
-      ${reduce(2, 'qs', 'qt')}
+      ${reduce(ST ? 3 : 2, 'qs', 'qt')}${ST ? `
+      Q2 = qt[2];` : ''}
       let gy = qt[0] - r * qt[1]; let beta = gy / (4.0 + qt[1]);
       corr = r + beta;
       r = max(0.0, r + 0.5 * (gy - beta * qt[1]));   // r >= 0: clamping only removes energy
@@ -328,7 +349,7 @@ fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgro
   }
   for (var m = 0u; m < CPN; m++) { let k = li + WG * m; if (k < NN) { st[k] = A[k]; } }
   ${save}
-  if (li == 0u) { st[3u*NN] = r; st[3u*NN + 2u] = ${VK}; }
+  if (li == 0u) { st[3u*NN] = r; st[3u*NN + 2u] = ${VK};${ST ? ' st[3u*NN + 3u] = Q2;' : ''} }
 }
 `;
 }

@@ -16,7 +16,7 @@ const G = 28, R = 12, grid = buildGrid(spec, G, R, {});
 const ops = probeOperators(cpuCore(spec), spec, grid);
 const modes = solveModes(ops.B, ops.L, grid, { lambdaMax: lambdaBound(spec, K) });
 const mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
-const airy = airyModes(ops.L, grid, spec.coupling.airyModes), ctx = { airy, B: ops.B };
+const airy = airyModes(ops.L, grid, spec.coupling.airyModes, spec.coupling.kind), ctx = { airy, B: ops.B };
 const hit = () => ({ x: G / 2 + 0.25 * R, y: G / 2 - 0.35 * R, w: 0.05 * R, amp: 0.5, durS: 12 });
 const accel = (x) => x.map((v, i) => (i < 2 ? 0 : v - 2 * x[i - 1] + x[i - 2]));
 const relErr = (a, b, i0, n) => rms(a.map((v, i) => v - b[i]), i0, n) / rms(a, i0, n);
