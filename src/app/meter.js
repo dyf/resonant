@@ -11,13 +11,14 @@ export class Meter {
     this.load = this.load ? this.load * 0.85 + load * 0.15 : load;
     if (own != null) this.own = this.own ? this.own * 0.85 + own * 0.15 : own;
   }
-  /** backend: 'gpu' | 'cpu'; software: GPU runs in software; engine: 'grid' | 'modal' (what is sounding) */
+  /** backend: 'gpu' | 'cpu'; software: GPU runs in software; engine: 'grid' | 'modal' | 'asleep' (what is sounding) */
   draw(now, backend, software, engine = 'grid') {
     if (now - this.last < 100) return;
     this.last = now;
     const { pct, bar, note, hist, title } = this.el, L = this.load * 100;
     this.engine = engine;
-    title.textContent = engine === 'modal' ? (backend === 'gpu' ? 'Load · modes (on the page)' : 'CPU load · modes') : backend === 'gpu' ? 'GPU load · grid' : 'CPU load · grid';
+    title.textContent = engine === 'asleep' ? (backend === 'gpu' ? 'GPU load · asleep' : 'CPU load · asleep')
+      : engine === 'modal' ? (backend === 'gpu' ? 'Load · modes (on the page)' : 'CPU load · modes') : backend === 'gpu' ? 'GPU load · grid' : 'CPU load · grid';
     this.hist.push(L); if (this.hist.length > 80) this.hist.shift();
     pct.textContent = this.load ? Math.round(L) + '%' : '–';
     const col = L >= 95 ? '#c8371e' : L >= 70 ? '#d69a2d' : '#3f9a5a';
@@ -27,6 +28,7 @@ export class Meter {
   }
   explain(backend, software) {
     const busy = this.load >= 0.95;
+    if (this.engine === 'asleep') return 'Silent, so not simulating: it wakes at the next hit.';
     if (this.engine === 'modal') return busy ? 'Even the modes cannot keep up. Make the grid smaller.' : 'Playing the cymbal as modes: cheap. Crashes and the finger switch to the grid.';
     if (backend === 'cpu') return busy ? 'The CPU cannot keep up at this grid size. Make the grid smaller, or switch to GPU.' : 'Share of each audio frame spent computing it. Over 100% means dropouts.';
     if (this.own && this.load > 0.6 && this.load > 2 * this.own)

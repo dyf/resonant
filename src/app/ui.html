@@ -20,6 +20,8 @@ h1,h2{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:800;line
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.keys{font-size:12px;line-height:1.5;opacity:.75;margin:6px 0 0}.keys kbd{font:inherit;border:1px solid currentColor;border-radius:3px;padding:0 4px;opacity:.9}
+.midi{display:flex;align-items:center;gap:10px}.midi button{font:inherit;padding:4px 12px;border-radius:6px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}.midi small{opacity:.75;font-size:12px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -110,6 +112,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--brass);outline-
     <label class="sl"><span id="dLab">Damping</span><input id="damp" type="range" min="0" max="1" step="0.01" value="0.3"><small><span>ringing</span><span>muffled</span></small></label>
     <label class="sl"><span id="hLab">Mallet</span><input id="hard" type="range" min="0" max="1" step="0.01" value="0.55"><small><span id="hLo">felt</span><span id="hHi">wood stick</span></small></label>
     <label class="sl">Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.6"><small><span>quiet</span><span>loud</span></small></label>
+    <label class="sl">Room<input id="room" type="range" min="0" max="1" step="0.01" value="0.15"><small><span>dry</span><span>live room</span></small></label>
+    <div class="grp"><span>MIDI kit</span><div class="midi"><button id="midi" type="button">Connect</button><small id="midiStat">Play the kit from an electronic drum kit.</small></div></div>
+    <p class="keys">Keys: <kbd>J</kbd> kick, <kbd>K</kbd> drum, <kbd>L</kbd> hi-hat, <kbd>;</kbd> cymbal, <kbd>F</kbd> hi-hat foot; with shift, softer. They play an instrument even while another is on show.</p>
     <p class="stat" id="stat">Sound off until your first hit.</p>
     <button class="ghost" id="clear">Still the skin</button>
   </aside>

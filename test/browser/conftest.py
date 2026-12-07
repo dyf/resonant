@@ -39,9 +39,12 @@ def browser():
 
 @pytest.fixture
 def page(browser):
-    pg = browser.new_page(viewport={'width': 1200, 'height': 950})
+    ctx = browser.new_context(viewport={'width': 1200, 'height': 950})   # a context each: nothing left over from the last test
+    pg = ctx.new_page()
+    # software WebGPU can still be finishing an earlier test's work, which holds up the next page's load event
+    pg.set_default_navigation_timeout(120000)
     pg.errors = []
     pg.on('pageerror', lambda e: pg.errors.append(str(e)))
     pg.on('console', lambda m: pg.errors.append(m.text) if m.type == 'error' else None)
     yield pg
-    pg.close()
+    ctx.close()

@@ -96,8 +96,13 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
     storageBarrier(); workgroupBarrier();
     if (li == 0u) {
       atomicAdd(&xb[0], 1u);
+      // WebGPU doesn't promise the two workgroups run at the same time (a software GPU may run them in turn): if
+      // the other never comes, give up waiting for the rest of this batch (xb[1]) rather than hold up the GPU
       var spin = 0u;
-      loop { if (atomicLoad(&xb[0]) >= 2u * (s + 1u) || spin > 4000000u) { break; } spin++; }
+      loop {
+        if (atomicLoad(&xb[0]) >= 2u * (s + 1u) || atomicLoad(&xb[1]) != 0u) { break; }
+        spin++; if (spin > 1000000u) { atomicStore(&xb[1], 1u); break; }
+      }
     }
     workgroupBarrier(); storageBarrier();
     ${slots.map((m) => `if (pr${m} != 0u) {   // one call site per slot (top or bottom of the pair): half the code, fewer registers

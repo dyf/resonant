@@ -87,3 +87,41 @@ def test_dev_benchmark_runs(page, server):
     for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU crash', 'Cymbal GPU no wash', 'Cymbal CPU', 'Kick CPU']:
         assert line in text, text
     assert not page.errors, page.errors
+
+
+def test_kit_plays_together(page, server):
+    """The kit's keys play every instrument at once on the CPU engine; each keeps its own settings; quiet voices sleep."""
+    page.goto(f'{server}/dist/drumkit.html')
+    wait_status(page, 'Drum on the GPU')
+    page.click('#engine button[data-v=cpu]')
+    wait_status(page, 'Drum on the CPU')
+    cx, cy = centre(page)
+    page.mouse.click(cx + 60, cy - 30)                     # first hit starts audio
+    page.evaluate('() => { const w = document.getElementById("tension"); w.value = 0.8; w.dispatchEvent(new Event("input")); }')
+    for key in ['j', 'l', 'Semicolon', 'k', 'j', 'l']:
+        page.keyboard.press(key)
+        page.wait_for_timeout(400)
+    assert 'Drum on the CPU' in page.inner_text('#stat')   # the keys don't change what's on show
+    page.click('#inst button[data-v=kick]')
+    wait_status(page, 'Kick on the CPU')
+    assert page.input_value('#tension') == '0.4'           # the kick's own tuning, not the drum's
+    page.click('#inst button[data-v=drum]')
+    wait_status(page, 'Drum on the CPU')
+    assert page.input_value('#tension') == '0.8'
+    page.wait_for_timeout(3000)                            # everything rings down, then sleeps
+    page.wait_for_function('document.getElementById("mTitle").textContent.includes("asleep")', timeout=20000)
+    page.keyboard.press('k')
+    page.wait_for_timeout(500)
+    assert not page.errors, page.errors
+
+
+def test_midi_connect_reports(page, server):
+    """Connect builds the whole kit and says what it found (here: no MIDI device, or no permission)."""
+    page.goto(f'{server}/dist/drumkit.html')
+    wait_status(page, 'Drum on the GPU')
+    page.click('#engine button[data-v=cpu]')
+    wait_status(page, 'Drum on the CPU')
+    page.click('#midi')
+    page.wait_for_function('document.getElementById("midiStat").textContent.includes("MIDI")', timeout=30000)
+    page.keyboard.press('j'); page.keyboard.press('l'); page.wait_for_timeout(500)
+    assert not page.errors, page.errors

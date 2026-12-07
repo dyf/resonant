@@ -4,13 +4,17 @@
  *
  *   configure(ui)        build or rebuild for the current controls; resolves false if superseded
  *   update(ui)           controls changed (no rebuild)
- *   strike(u, vel)       a hit at u (instrument units: radius 1, centre 0), velocity 0..1
+ *   strike(u, vel, at)   a hit at u (instrument units: radius 1, centre 0), velocity 0..1, due at audio time at
+ *                        (seconds on the AudioContext clock; left out: as soon as possible)
  *   setFinger(on, u, rub)  the finger rests at u (rub: 0..1 how fast it moves)
  *   setMic(u)            move the pickup
  *   setRod(T, rate)      the hi-hat pedal: the rod's target and approach rate (instruments with spec.rodTarget)
  *   tick(k, clock)       page-side engines: simulate k more samples and post them (clock: the shared audio clock)
  *   onWorklet(d)         a report from this voice's worklet side
  *   clear(), drop()      silence; remove
+ *   setMix(gain, pan)    level and place in the stereo mix
+ * Voices go to sleep (stop simulating) after half a second of silence with nothing driving them, and wake at the
+ * next hit, finger, pedal or control change: a kit of mostly quiet instruments costs little.
  *   pitch()              { hz, text } for the readout;  status() one line about the engine
  *   grid, mic, finger, surface, engine, backend, busy   for input mapping and drawing
  *
@@ -24,10 +28,12 @@ import { ModalEngine } from '../modal/engine.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
 import { airyModes } from '../engine/coupling.js';
 
+const SILENT = 1e-5, SLEEP_AFTER = 0.5;   // as in src/cpu/worklet.js
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 
 /**
- * env: what voices share — gpu (GpuEngine or null), audio (AudioOut), wasmReady (Promise of the instance),
+ * env: what voices share — gpu (GpuEngine or null), audio (AudioOut), instance() (a Promise of a new WebAssembly
+ * instance: one per voice, since the modal engine keeps its arrays in one heap per instance),
  * wasmMeta, solver() (the shared ModeSolver), load(voice, wall, gpu) (meter samples), changed(voice) (the
  * readout or status changed).
  */
@@ -49,6 +55,9 @@ class Voice {
   micCell() { return nearestInside(this.grid, ...this.toGrid(this.mic)); }
   /** To this voice's side in the worklet. */
   send(m) { this.env.audio.post({ t: 'to', id: this.id, m }); }
+  setMix(gain, pan) { this.mix = { gain, pan }; this.env.audio.post({ t: 'mix', id: this.id, gain, pan }); }
+  /** After (re)creating the worklet side: its level and pan again. */
+  postMix() { if (this.mix) this.env.audio.post({ t: 'mix', id: this.id, ...this.mix }); }
   drop() { this.env.audio.post({ t: 'drop', id: this.id }); }
   setRod() {}
   tick() {}
@@ -122,14 +131,15 @@ class GpuVoice extends GridVoice {
     if (cfg !== this.cfg) { gpu.release(kernel); return false; }
     gpu.release(this.kernel); this.kernel = kernel;
     if (this.spec.coupling?.kind === 'stretch' && !this.spec.modal) gpu.setAiry(airyModes(null, this.grid, 0, 'stretch'), this.kernel);
-    this.env.audio.post({ t: 'voice', id: this.id, kind: 'ring' });
+    this.env.audio.post({ t: 'voice', id: this.id, kind: 'ring' }); this.postMix();
+    this.wake();
     if (cfg !== this.cfg) return false;
     this.busy = false;
     if (this.spec.modal) this.loadModes(cfg);
     return true;
   }
   async useModes(modes, ops, airy) {
-    const m = new ModalEngine(await this.env.wasmReady, this.spec);
+    const m = new ModalEngine(await this.env.instance(), this.spec);
     m.setModes(modes, this.grid, ops, airy); m.setParams(this.P, this.K, this.fs); m.setMic(this.ex.mk);
     this.env.gpu.setAiry(airy, this.kernel);
     this.modal = m;
@@ -144,14 +154,34 @@ class GpuVoice extends GridVoice {
     this.ui = ui; this.K = K;
     this.P = this.spec.setParams(ui, this.fs, this.K, this.grid.R);
     this.modal?.setParams(this.P, this.K, this.fs);
+    this.wake();
   }
-  strike(u, vel) { addHit(this.ex, this.hitFor(u, vel), this.ex.samp + 1); }
+  /** Sim samples from now until audio time at (1: as soon as possible). */
+  delayFor(at) {
+    if (at == null || this.produced == null) return 1;
+    const rate = this.env.audio.sampleRate;
+    return Math.max(1, Math.round(((at * rate - this.produced) * this.fs) / rate));
+  }
+  strike(u, vel, at) { this.wake(); addHit(this.ex, this.hitFor(u, vel), this.ex.samp + this.delayFor(at)); }
+  wake() { if (this.asleep) { this.asleep = false; this.produced = null; } this.quiet = 0; }
+  /** Something is still driving the plate: a hit, the finger, the rod on its way. */
+  pushing() {
+    const a = this.ex.act;
+    return this.ex.hits.length > 0 || this.ex.finger || this.ex.rub > 1e-3 || Math.abs(a.z - a.T) > 1e-6 || Math.abs(a.v) > 1e-6;
+  }
+  /** After a batch's samples: count silence, and sleep once there has been enough. */
+  listen(s) {
+    let peak = 0; for (let i = 0; i < s.length; i++) peak = Math.max(peak, Math.abs(s[i]));
+    this.quiet = peak < SILENT && !this.pushing() ? this.quiet + s.length / this.fs : 0;
+    if (this.quiet > SLEEP_AFTER && !this.asleep) { this.asleep = true; this.send({ t: 'idle' }); this.surface = { u: new Float32Array(this.grid.NN), e: new Float32Array(this.grid.NN) }; }
+  }
   setFinger(on, u, rub = 0) {
+    this.wake();
     this.finger = on ? u : null;
     this.ex.finger = on; this.ex.fpos = on ? this.toGrid(u) : this.ex.fpos; if (rub) this.ex.rub = Math.max(this.ex.rub, rub);
   }
   setMic(u) { this.mic = u; this.ex.mk = this.micCell(); this.modal?.setMic(this.ex.mk); }
-  setRod(T, w) { Object.assign(this.ex.act, { T, w }); }
+  setRod(T, w) { this.wake(); Object.assign(this.ex.act, { T, w }); }
   clear() { this.env.gpu.clear(this.kernel); this.modal?.reset(); }
   drop() { super.drop(); this.cfg++; this.env.gpu?.release(this.kernel); }
 
@@ -160,7 +190,7 @@ class GpuVoice extends GridVoice {
    * rate); k is in simulation samples. Without audio yet, a frame's worth to keep the picture moving.
    */
   tick(clock) {
-    if (this.busy) return;
+    if (this.busy || this.asleep) return;
     const out = clock.rate, send = clock.running;
     let k;
     if (send) {
@@ -186,6 +216,7 @@ class GpuVoice extends GridVoice {
     const t0 = performance.now();
     const s = m.run(k, this.ex);
     advance(this.ex, k, this.fs);
+    this.listen(s);
     if (send) { this.sendSamples(s); this.produced += (k * clock.rate) / this.fs; }
     if (++this.frames % 3 === 0) this.surface = m.field(Math.exp(-0.05 / ENGINE.glowTime));
     this.env.load(this, (performance.now() - t0) / ((k / this.fs) * 1000), null);
@@ -206,7 +237,7 @@ class GpuVoice extends GridVoice {
     // instruments that know when parts of the GPU work don't matter (the hi-hat) say so per batch
     const P = this.spec.schedule ? { ...this.P, ...this.spec.schedule(this.P, this.grid, this.ex, this.lastVis, this.fs, this.schedMem) } : this.P;
     const sent = gpu.dispatch(K, k, { ex: this.ex, P, K: this.K, fs: this.fs }, {
-      samples: (s) => { if (send) this.sendSamples(s); },
+      samples: (s) => { if (send) this.sendSamples(s); this.listen(s); },
       vis: (v) => {
         v.K = Kd;                      // the step count this state was simulated with
         this.surface = v; this.lastVis = v;
@@ -229,6 +260,7 @@ class CpuVoice extends GridVoice {
     const { G, R } = this.grid;
     this.env.audio.post({ t: 'voice', id: this.id, kind: 'grid', inst: this.spec.id, G, R, ui: { shape: ui.shape }, K: this.K, fs: this.fs,
       frad: this.ex.frad, mk: this.ex.mk, cfg, act: this.spec.rodTarget ? this.ex.act : null });
+    this.postMix();
     this.send({ t: 'params', P: this.P, K: this.K });
     this.busy = false;
     if (this.spec.modal) this.loadModes(cfg);
@@ -242,7 +274,7 @@ class CpuVoice extends GridVoice {
     this.P = this.spec.setParams(ui, this.fs, this.K, this.grid.R);
     this.send({ t: 'params', P: this.P, K: this.K });
   }
-  strike(u, vel) { this.send({ t: 'hit', h: this.hitFor(u, vel) }); }
+  strike(u, vel, at) { this.send({ t: 'hit', h: this.hitFor(u, vel), at }); }
   setFinger(on, u, rub = 0) {
     this.finger = on ? u : null;
     if (on) this.fpos = this.toGrid(u);
@@ -251,7 +283,12 @@ class CpuVoice extends GridVoice {
   setMic(u) { this.mic = u; this.ex.mk = this.micCell(); this.send({ t: 'mic', mk: this.ex.mk }); }
   setRod(T, w) { this.send({ t: 'act', act: { T, w } }); }
   clear() { this.send({ t: 'clear' }); }
-  onWorklet(d) { if (d.t === 'vis') { this.surface = d; this.engine = d.engine; this.env.load(this, d.load, null); } }
+  onWorklet(d) {
+    if (d.t !== 'vis') return;
+    this.engine = d.engine; this.env.load(this, d.load, null);
+    if (d.asleep) { if (!this.surface?.asleep) this.surface = { asleep: true, u: new Float32Array(this.grid.NN), e: new Float32Array(this.grid.NN) }; }
+    else this.surface = d;
+  }
 }
 
 /** The kick: its modal engine runs in the audio worklet whichever engine is chosen; the page draws the batter. */
@@ -276,7 +313,7 @@ class KickVoice extends Voice {
     const setup = { model: plain, beater: spec.beater(ui.hard), gain: spec.outGain[ui.kmic],
       display: { idx: display.idx, basis: display.basis, ix: this.grid.ix, scale: 1 / (30 * dmax) }, NN: this.grid.NN };
     if (first) {
-      this.env.audio.post({ t: 'voice', id: this.id, kind: 'kick', ...setup });
+      this.env.audio.post({ t: 'voice', id: this.id, kind: 'kick', ...setup }); this.postMix();
       this.send({ t: 'mic', mic: ui.kmic, gain: spec.outGain[ui.kmic] });
     } else this.send({ t: 'model', ...setup });
     this.modes = `${model.M.toLocaleString()} modes`;
@@ -289,7 +326,7 @@ class KickVoice extends Voice {
   /** Controls that need no new model. */
   setBeater(ui) { this.ui = ui; this.send({ t: 'beater', beater: this.spec.beater(ui.hard) }); }
   setKickMic(ui) { this.ui = ui; this.send({ t: 'mic', mic: ui.kmic, gain: this.spec.outGain[ui.kmic] }); }
-  strike(_u, vel) { this.send({ t: 'stroke', v: this.spec.speed(vel), hold: 0 }); }
+  strike(_u, vel, at) { this.send({ t: 'stroke', v: this.spec.speed(vel), hold: 0, at }); }
   /** A buried stroke: the foot keeps the beater on the head while the finger is down. */
   setFinger(on, u, rub = 0) {
     this.finger = on ? u : null;
@@ -298,7 +335,11 @@ class KickVoice extends Voice {
   }
   setMic() {}
   clear() { this.send({ t: 'clear' }); }
-  onWorklet(d) { if (d.t === 'vis') { this.surface = d; this.env.load(this, d.load, null); } }
+  onWorklet(d) {
+    if (d.t !== 'vis') return;
+    this.env.load(this, d.load, null);
+    if (!d.asleep) this.surface = d;
+  }
   pitch() {
     const t = this.tones ?? {};
     return { hz: t.boom ? `${Math.round(t.boom)} Hz` : '—', text: t.punch ? `boom · punch near ${Math.round(t.punch)} Hz (air in the shell)` : 'boom' };

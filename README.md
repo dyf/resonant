@@ -212,6 +212,28 @@ its stretching crash; what is new is in the engine:
 - **Units:** displacement 0.14 per mm, set so a full stick hit moves the edge
   about 1.5 mm; the open gap is 9 mm and full pedal presses 1.5 mm past touching.
 
+## Playing a kit
+
+Every instrument that has been played stays alive as a **voice** (`app/voices.js`), whichever engine runs it:
+the grid on the GPU with modes on the page, the grid and modes in the audio thread, or the kick's modal
+engine. The instrument buttons choose which one is on show (its picture, controls and readouts); the others
+keep sounding and keep their own settings. The audio thread (`cpu/worklet.js`) mixes all voices: each has a
+level and a pan (kick centre, drum a little left, hi-hat left, cymbal right, as the drummer hears them), and
+the mix gets a small room (Freeverb's combs and allpasses; the Room control), a DC blocker and a soft limiter.
+
+- **Keys:** J kick, K drum, L hi-hat, ; cymbal, F the hi-hat foot; with shift, softer. They play their
+  instrument wherever it is (building it the first time).
+- **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
+  map (`app/midi.js`): kick, snare and side stick and rim shot, the toms (on the drum for now), hi-hat closed,
+  open and pedal, crash, ride and bell. Controller 4 moves the hi-hat pedal. Each stroke is placed on the audio
+  clock at its own time stamp plus a fixed delay (the GPU's look-ahead, or 12 ms on the CPU), so a roll keeps
+  its spacing. Inside an embedded page the browser may refuse MIDI; the downloaded page works.
+- **Sleeping voices:** a voice that has been silent (below -100 dB) for half a second with nothing driving it
+  (no hit under way, no finger, the hi-hat rod at rest) stops simulating until the next hit, finger, pedal or
+  control change. A kit of mostly quiet instruments then costs little on either engine.
+- **One WebAssembly instance per voice:** the modal and kick engines keep their arrays in one heap per
+  instance, so voices sharing an instance would overwrite each other.
+
 ## The kick drum
 
 A 22 × 16 inch kick: two Mylar heads, the air in the shell, an optional port in

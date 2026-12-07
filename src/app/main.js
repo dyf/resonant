@@ -9,6 +9,7 @@ import { Renderer } from './draw.js';
 import { Meter } from './meter.js';
 import { runBench } from './bench.js';
 import { makeVoice } from './voices.js';
+import { MidiIn } from './midi.js';
 
 /* global __DEV__ */ // replaced at build time: true in the dev build, false in production
 const $ = (id) => document.getElementById(id);
@@ -17,17 +18,28 @@ const $ = (id) => document.getElementById(id);
 const LATENCY = { min: 0.04, max: 0.15, up: 0.02, down: 0.005, calm: 8000 };
 let gpuLatency = LATENCY.min, lastUnder = 0;
 const MIC_DEFAULT = { drum: [0.3, -0.15], cymbal: [0.55, -0.3], kick: [0.18, 0], hihat: [-0.86, -0.1] };
+// the kit as a drummer hears it: level and pan (-1 left, 1 right) per instrument, and the key that plays each
+// where its stick usually lands (instrument units)
+const KIT = {
+  kick: { gain: 1, pan: 0, key: 'KeyJ', at: [0, 0] },
+  drum: { gain: 0.9, pan: -0.1, key: 'KeyK', at: [0.35, 0.1] },
+  hihat: { gain: 0.8, pan: -0.45, key: 'KeyL', at: [-0.72, 0.05] },
+  cymbal: { gain: 0.8, pan: 0.45, key: 'Semicolon', at: [0.75, -0.1] },
+};
 const ALL = { ...INSTRUMENTS, kick };   // the kick is modal (src/kick), outside the grid instruments' code generators
 const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 
 /* ------------------------------- state ------------------------------- */
 
-const ui = { inst: 'drum', backend: 'gpu', shape: 'round', tool: 'stick', snapshot: false, simRate: 48000,
-  tension: 0.4, damp: 0.3, hard: 0.55, vol: 0.6, wash: 0.6, gridSize: {},
-  reso: 0.2, port: 0, kmic: 'inside', pedal: 0.15, foot: false };
-// the voices playing (one for now: the instrument on show), and the one the controls and the picture are for
+// settings for the whole page; each instrument's own (below) fall back to these
+const shared = { inst: 'drum', backend: 'gpu', tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, room: 0.15, gridSize: {}, foot: false };
+const KNOBS = { shape: 'round', tension: 0.4, damp: 0.3, hard: 0.55, wash: 0.6, reso: 0.2, port: 0, kmic: 'inside', pedal: 0.15 };
+const settings = {};   // per instrument: its knobs and mic, over the shared settings
+const settingsFor = (inst) => (settings[inst] ??= Object.assign(Object.create(shared), KNOBS, { mic: MIC_DEFAULT[inst] }));
+let ui = settingsFor('drum');   // the instrument on show: the controls read and write its settings
+// the voices playing, one per instrument once it has been played, and the one on show
 const voices = new Map();
-let voice = null, paused = false, mic = MIC_DEFAULT.drum;
+let voice = null, paused = false;
 
 const wasm = Uint8Array.from(atob($('wasm').textContent.trim()), (c) => c.charCodeAt(0));
 const wasmMeta = JSON.parse($('wasm-meta').textContent);
@@ -39,10 +51,11 @@ const renderer = new Renderer($('gl'), $('ov'), fail);
 const meter = new Meter({ pct: $('gpuPct'), bar: $('gpuBar'), note: $('gpuNote'), hist: $('gpuHist'), title: $('mTitle') });
 const audio = new AudioOut({ workletSource: $('worklet-src').textContent, wasm, onMessage: onWorkletMessage });
 let gpu = null, solver = null;
-const wasmReady = WebAssembly.instantiate(wasm).then((r) => r.instance);
+const wasmModule = WebAssembly.compile(wasm), wasmReady = wasmModule.then((m) => WebAssembly.instantiate(m));
 // what voices share
 const env = {
-  get gpu() { return gpu; }, audio, wasmReady, wasmMeta,
+  get gpu() { return gpu; }, audio, wasmMeta,
+  instance: async () => WebAssembly.instantiate(await wasmModule),
   solver: async () => (solver ??= new ModeSolver({ wasmInstance: await wasmReady, workerSource: $('modes-worker').textContent })),
   load: (v, wall, gpuFrac) => { if (v === voice) meter.sample(wall, gpuFrac); },
   changed: (v) => { if (v === voice) { showPitch(); describe(); } },
@@ -52,36 +65,62 @@ const env = {
 
 /* hi-hat pedal: the rod moves towards the pedal's position, critically damped; the foot closes it fast */
 const PEDAL_RATE = 2 * Math.PI * 12, FOOT_RATE = 2 * Math.PI * 200, RELEASE_RATE = 2 * Math.PI * 25;
-const rod = (spec, rate = PEDAL_RATE) => (spec.rodTarget ? { T: spec.rodTarget(ui.foot ? 1 : ui.pedal), w: rate } : null);
+const rod = (spec, s, rate = PEDAL_RATE) => (spec.rodTarget ? { T: spec.rodTarget(shared.foot ? 1 : s.pedal), w: rate } : null);
 
-let cfgToken = 0;
-/** Rebuild after any change of instrument, engine, shape, grid size or sample rate. */
-async function configure() {
-  const token = ++cfgToken, spec = ALL[ui.inst];
-  const backend = ui.backend === 'gpu' && gpu ? 'gpu' : 'cpu';
-  // the same kind of voice rebuilds in place; another replaces it
-  let v = voice;
-  if (!v || v.spec !== spec || (spec.kind !== 'kick' && v.backend !== backend)) {
-    if (v) { v.drop(); voices.delete(v.id); }
-    v = makeVoice(`v${token}`, spec, backend, env);
-    voices.set(v.id, v); voice = v;
+let vid = 0;
+/**
+ * (Re)build one instrument's voice: after a change of engine, shape, grid size or sample rate. The same kind of
+ * voice rebuilds in place (keeping its id, level and pan); another replaces it.
+ */
+async function build(inst) {
+  const spec = ALL[inst], s = settingsFor(inst), backend = shared.backend === 'gpu' && gpu ? 'gpu' : 'cpu';
+  let v = voices.get(inst);
+  if (!v || (spec.kind !== 'kick' && v.backend !== backend)) {
+    if (v) v.drop();
+    v = makeVoice(`v${++vid}`, spec, backend, env);
+    voices.set(inst, v);
+    const k = KIT[inst]; v.mix = { gain: k.gain, pan: k.pan };
   }
-  let ok;
-  try { ok = await v.configure(ui, { mic, rod: rod(spec) }); } catch (e) { fail(e.message); return; }
-  if (!ok || token !== cfgToken) return;  // a newer configure() superseded this one
+  try { return (await v.configure(s, { mic: s.mic, rod: rod(spec, s) })) ? v : null; } catch (e) { fail(e.message); return null; }
+}
+/** Show an instrument: its picture, controls and readouts (building its voice the first time). */
+let showToken = 0;
+async function show(inst) {
+  const token = ++showToken;
+  shared.inst = inst; ui = settingsFor(inst); syncControls();
+  const v = voices.get(inst)?.grid ? voices.get(inst) : await build(inst);
+  if (!v || token !== showToken) return;
+  voice = v;
+  renderer.setGrid(v.grid); renderer.setSurface(null);
+  const slider = $('gridsz'); slider.max = v.maxG; slider.value = v.grid.G;
+  meter.reset();
+  showPitch(); describe();
+}
+/** Rebuild the instrument on show (a change that only it needs). */
+async function configure() {
+  const token = ++showToken, inst = shared.inst, v = await build(inst);
+  if (!v || token !== showToken) return;
+  voice = v;
   renderer.setGrid(v.grid);
   const slider = $('gridsz'); slider.max = v.maxG; slider.value = v.grid.G;
   meter.reset();
   showPitch(); describe();
 }
+/** Rebuild every voice (engine or sample rate changed). */
+async function configureAll() {
+  const others = [...voices.keys()].filter((i) => i !== shared.inst);
+  await configure();
+  for (const i of others) await build(i);
+}
 
+/** The hi-hat's rod follows the pedal (and the foot), whether or not the hi-hat is on show. */
 function movePedal(rate) {
-  if (!voice?.spec.rodTarget) return;
-  const r = rod(voice.spec, rate); voice.setRod(r.T, r.w);
+  const v = voices.get('hihat'); if (!v || v.busy) return;
+  const r = rod(v.spec, settingsFor('hihat'), rate); v.setRod(r.T, r.w);
 }
 function setFoot(down) {
-  if (ui.foot === down || !voice?.spec.rodTarget) return;
-  ui.foot = down; ensureAudio(); movePedal(down ? FOOT_RATE : RELEASE_RATE);
+  if (shared.foot === down) return;
+  shared.foot = down; ensureAudio(); movePedal(down ? FOOT_RATE : RELEASE_RATE);
   $('foot').setAttribute('aria-pressed', String(down));
 }
 
@@ -101,27 +140,61 @@ function describe() {
 function ensureAudio() {
   if (audio.ctx) return audio.start();
   return audio.start().then(() => {
-    audio.post({ t: 'gain', g: volumeGain() });
-    return configure();
+    audio.post({ t: 'gain', g: volumeGain() }); audio.post({ t: 'room', v: shared.room });
+    return configureAll();   // the worklet sides of the voices are made now
   }).catch((e) => { console.warn(e); setStatus('Could not start audio in this browser.', true); });
 }
-const volumeGain = () => 0.4 + 4 * ui.vol ** 2;
+const volumeGain = () => 0.4 + 4 * shared.vol ** 2;
 
 function onWorkletMessage(d) {
   if (d.t === 'under') { gpuLatency = Math.min(LATENCY.max, gpuLatency + LATENCY.up); lastUnder = performance.now(); }
   else if (d.t === 'err') { console.warn('audio engine:', d.m); setStatus('Audio engine error: ' + d.m.split('\n')[0], true); }
-  else if (d.id) voices.get(d.id)?.onWorklet(d);
+  else if (d.id) { for (const v of voices.values()) if (v.id === d.id) v.onWorklet(d); }
 }
 
 /* --------------------------- hits, finger, mic -------------------------- */
 
-function strike(u, vel) {
-  if (!voice || voice.busy || !voice.insideAt(u)) return;
+function strike(u, vel, v = voice, at) {
+  if (!v || v.busy || !v.insideAt(u)) return;
   ensureAudio();
-  voice.strike(u, vel);
+  v.strike(u, vel, at);
+}
+/** Play an instrument whether or not it is on show (keys, MIDI): at its usual spot, building it the first time. */
+async function play(inst, vel, at, where) {
+  let v = voices.get(inst);
+  if (!v) { v = await build(inst); if (!v) return; }
+  const [x, y] = where ?? KIT[inst].at, j = 0.04;   // a little scatter, as real sticks have
+  for (let n = 0; n < 20; n++) { const u = [x + j * (Math.random() * 2 - 1), y + j * (Math.random() * 2 - 1)]; if (v.insideAt(u)) return strike(u, vel, v, at); }
 }
 function setFinger(on, u, rub = 0) { if (voice?.grid) voice.setFinger(on, u, rub); }
-function setMic(u) { if (!voice?.grid || !voice.insideAt(u) || voice.spec.kind === 'kick') return; mic = u; voice.setMic(u); }
+function setMic(u) { if (!voice?.grid || !voice.insideAt(u) || voice.spec.kind === 'kick') return; ui.mic = u; voice.setMic(u); }
+
+/* --------------------------------- MIDI --------------------------------- */
+
+const MIDI_CPU_DELAY = 0.012;   // s: a MIDI stroke sounds this long after it was played on the CPU engine (the GPU's look-ahead on the GPU)
+/** A time on the performance clock (ms) on the audio clock (s). */
+function toAudioTime(ms) {
+  const ts = audio.ctx?.getOutputTimestamp?.();
+  return ts?.performanceTime ? ts.contextTime + (ms - ts.performanceTime) / 1000 : audio.now;
+}
+const midi = new MidiIn({
+  play: (inst, vel, ms, where) => {
+    const v = voices.get(inst), delay = v?.backend === 'gpu' ? gpuLatency : MIDI_CPU_DELAY;
+    play(inst, vel, toAudioTime(ms) + delay, where);
+  },
+  pedal: (p, fast) => {
+    settingsFor('hihat').pedal = p;
+    if (shared.inst === 'hihat') $('pedal').value = p;
+    movePedal(fast ? FOOT_RATE : 2 * Math.PI * 40);   // follow the foot closely: the kit sends its position often
+  },
+  chick: () => { setFoot(true); setTimeout(() => setFoot(false), 90); },
+  status: (t) => { $('midiStat').textContent = t; },
+});
+$('midi').addEventListener('click', async () => {
+  await ensureAudio();
+  for (const inst of Object.keys(KIT)) if (!voices.get(inst)) await build(inst);   // the whole kit, ready for the first stroke
+  midi.connect();
+});
 
 /* ------------------------------ main loop ------------------------------- */
 
@@ -141,7 +214,7 @@ function tick(now) {
   if (voice.surface) { renderer.setSurface(voice.surface); voice.surface = null; }
   renderer.draw({ look: voice.spec.look, shape: voice.spec.look ? 0 : SHAPE_NAMES.indexOf(ui.shape), snapshot: ui.snapshot,
     mic: voice.mic, finger: voice.finger, fingerRadius: FINGER_DRAW_RADIUS, draw: voice.spec.draw });
-  meter.draw(now, voice.backend, voice.backend === 'gpu' && gpu.software, voice.engine);
+  meter.draw(now, voice.backend, voice.backend === 'gpu' && gpu.software, voice.asleep ? 'asleep' : voice.engine);
 }
 
 /* -------------------------------- input --------------------------------- */
@@ -174,9 +247,14 @@ const lift = () => { if (drag?.tool === 'finger') setFinger(false); drag = null;
 fig.addEventListener('pointerup', lift);
 fig.addEventListener('pointercancel', lift);
 document.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.target !== document.body) return;
-  e.preventDefault();
-  for (let n = 0; n < 50; n++) { const u = [Math.random() * 2 - 1, Math.random() * 2 - 1]; if (voice?.grid && voice.insideAt(u)) { strike(u, 1); break; } }
+  if (e.target !== document.body || e.repeat) return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    for (let n = 0; n < 50; n++) { const u = [Math.random() * 2 - 1, Math.random() * 2 - 1]; if (voice?.grid && voice.insideAt(u)) { strike(u, 1); break; } }
+    return;
+  }
+  // the kit's keys play each instrument, on show or not
+  for (const [inst, k] of Object.entries(KIT)) if (e.code === k.key) { e.preventDefault(); play(inst, e.shiftKey ? 0.5 : 1); }
 });
 
 function segmented(id, onPick) {
@@ -190,38 +268,39 @@ function segmented(id, onPick) {
 }
 const pressSegment = (id, v) => { for (const b of $(id).children) b.setAttribute('aria-pressed', String(b.dataset.v === v)); };
 
-segmented('engine', (v) => { ui.backend = v; configure(); });
-segmented('rate', (v) => { ui.simRate = +v; configure(); });
-segmented('shape', (v) => { ui.shape = v; configure(); });
-segmented('tool', (v) => { ui.tool = v; });
-segmented('view', (v) => { ui.snapshot = v === '1'; });
-segmented('inst', (v) => {
-  ui.inst = v;
-  const cym = v === 'cymbal', kk = v === 'kick';
-  const hh = v === 'hihat', plate = cym || hh;
+/** Show the instrument on show's settings in the controls, and only the controls it has. */
+function syncControls() {
+  const v = shared.inst, cym = v === 'cymbal', kk = v === 'kick', hh = v === 'hihat', plate = cym || hh;
+  pressSegment('inst', v);
   $('shapeGrp').hidden = plate || kk; $('washGrp').hidden = !plate; $('kickGrp').hidden = !kk; $('hhGrp').hidden = !hh;
   $('tLab').textContent = plate ? 'Thickness' : kk ? 'Batter tuning' : 'Tension';
   $('tLo').textContent = plate ? 'thin, dark' : 'slack, low';
   $('tHi').textContent = plate ? 'thick, bright' : 'tight, high';
   $('dLab').textContent = kk ? 'Muffling' : 'Damping';
   $('hLab').textContent = kk ? 'Beater' : 'Mallet';
-  $('hLo').textContent = kk ? 'felt' : 'felt';
   $('hHi').textContent = kk ? 'plastic' : 'wood stick';
-  if (kk || hh) { ui.shape = 'round'; pressSegment('shape', 'round'); }
-  if (cym) { ui.shape = 'round'; pressSegment('shape', 'round'); }
-  mic = MIC_DEFAULT[v];
-  configure();
-});
-for (const id of ['tension', 'damp', 'hard', 'vol', 'wash', 'reso']) {
+  if (kk || plate) ui.shape = 'round';
+  for (const id of ['tension', 'damp', 'hard', 'wash', 'reso', 'pedal']) $(id).value = ui[id];
+  pressSegment('shape', ui.shape); pressSegment('port', String(ui.port)); pressSegment('kmic', ui.kmic);
+}
+
+segmented('engine', (v) => { shared.backend = v; configureAll(); });
+segmented('rate', (v) => { shared.simRate = +v; configureAll(); });
+segmented('shape', (v) => { ui.shape = v; configure(); });
+segmented('tool', (v) => { shared.tool = v; });
+segmented('view', (v) => { shared.snapshot = v === '1'; });
+segmented('inst', (v) => { show(v); });
+for (const id of ['tension', 'damp', 'hard', 'wash', 'reso']) {
   $(id).addEventListener('input', (e) => {
     ui[id] = +e.target.value;
-    if (id === 'vol') audio.post({ t: 'gain', g: volumeGain() });
-    else if (id === 'hard') voice?.setBeater?.(ui);   // the mallet changes with the next hit; the kick's beater now
+    if (id === 'hard') voice?.setBeater?.(ui);   // the mallet changes with the next hit; the kick's beater now
     else updateParams();
   });
 }
+$('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; audio.post({ t: 'gain', g: volumeGain() }); });
+$('room').addEventListener('input', (e) => { shared.room = +e.target.value; audio.post({ t: 'room', v: shared.room }); });
 segmented('port', (v) => { ui.port = +v; updateParams(); });
-$('pedal').addEventListener('input', (e) => { ui.pedal = +e.target.value; movePedal(PEDAL_RATE); });
+$('pedal').addEventListener('input', (e) => { settingsFor('hihat').pedal = +e.target.value; movePedal(PEDAL_RATE); });
 $('foot').addEventListener('pointerdown', (e) => { e.preventDefault(); setFoot(true); });
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('foot').addEventListener(ev, () => setFoot(false));
 document.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && e.target === document.body) setFoot(true); });
@@ -229,7 +308,7 @@ document.addEventListener('keyup', (e) => { if (e.code === 'KeyF') setFoot(false
 segmented('kmic', (v) => { ui.kmic = v; voice?.setKickMic?.(ui); });
 const gridSlider = $('gridsz');
 gridSlider.addEventListener('input', () => { $('gridLab').textContent = `${gridSlider.value}×${gridSlider.value} · release to rebuild`; });
-gridSlider.addEventListener('change', () => { (ui.gridSize[ui.inst] ||= {})[voice.backend] = +gridSlider.value; configure(); });
+gridSlider.addEventListener('change', () => { (shared.gridSize[shared.inst] ||= {})[voice.backend] = +gridSlider.value; configure(); });
 $('clear').addEventListener('click', () => {
   voice?.clear();
   renderer.setSurface(null);
@@ -241,8 +320,8 @@ $('clear').addEventListener('click', () => {
   renderer.resize(fig.clientWidth, fig.clientHeight);
   gpu = await GpuEngine.create();
   if (gpu) gpu.lost.then(() => { gpu = null; if (voice?.backend === 'gpu') setStatus('The GPU was lost. Switch to CPU, or reload.', true); });
-  else { ui.backend = 'cpu'; pressSegment('engine', 'cpu'); $('engine').querySelector('[data-v=gpu]').disabled = true; }
-  await configure();
+  else { shared.backend = 'cpu'; pressSegment('engine', 'cpu'); $('engine').querySelector('[data-v=gpu]').disabled = true; }
+  await show(shared.inst);
   if (voice?.backend === 'gpu') { // a gentle first ripple so the page isn't static
     const { G, R } = voice.grid;
     addHit(voice.ex, { x: G / 2 + 0.4 * R, y: G / 2 - 0.2 * R, w: 0.045 * R, amp: 0.5, durS: 60 }, 2);
@@ -251,12 +330,12 @@ $('clear').addEventListener('click', () => {
   // dev build: #bench, or the ` key (an artifact's address can't carry the #)
   if (__DEV__) document.addEventListener('keydown', async (e) => {
     if (e.code !== 'Backquote' || paused) return;
-    paused = true; await runBench({ gpu, wasm, wasmMeta, ui, output: status }); paused = false; configure();
+    paused = true; await runBench({ gpu, wasm, wasmMeta, ui: { ...shared, ...ui }, output: status }); paused = false; configureAll();
   });
   if (__DEV__ && location.hash === '#bench') {
     paused = true;
-    await runBench({ gpu, wasm, wasmMeta, ui, output: status });
+    await runBench({ gpu, wasm, wasmMeta, ui: { ...shared, ...ui }, output: status });
     paused = false;
-    configure();
+    configureAll();
   }
 })();
