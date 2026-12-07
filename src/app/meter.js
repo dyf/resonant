@@ -32,7 +32,7 @@ export class Meter {
     if (this.engine === 'modal') return busy ? 'Even the modes cannot keep up. Make the grid smaller.' : 'Playing the cymbal as modes: cheap. Crashes and the finger switch to the grid.';
     if (backend === 'cpu') return busy ? 'The CPU cannot keep up at this grid size. Make the grid smaller, or switch to GPU.' : 'Share of each audio frame spent computing it. Over 100% means dropouts.';
     if (this.own && this.load > 0.6 && this.load > 2 * this.own)
-      return `The simulation itself needs only ${Math.round(this.own * 100)}% of the GPU's time; the rest is waiting behind other GPU work, such as a training job. Try CPU.`;
+      return `The simulation needs only ${Math.round(this.own * 100)}% of the GPU; the rest is waiting behind other GPU work (other instruments, or a training job).`;
     if (busy && software) return 'Not keeping up: the browser is running the GPU code in software. Try CPU.';
     if (busy) return 'Not keeping up, so you will hear dropouts. Other GPU work is the usual cause. Try CPU or a smaller grid.';
     if (this.own) return `GPU time for the simulation alone: ${Math.round(this.own * 100)}% of real time.`;
