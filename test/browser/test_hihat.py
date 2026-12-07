@@ -4,7 +4,7 @@ from test_kick import set_slider
 
 
 def test_hihat_plays(page, server):
-    page.goto(f'{server}/dist/drumkit.html')
+    page.goto(f'{server}/dist/drumkit.html#engine=gpu')
     wait_status(page, 'Drum on the GPU')
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)

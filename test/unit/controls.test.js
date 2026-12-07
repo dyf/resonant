@@ -41,7 +41,7 @@ test("each instrument's physics runs on its defaults alone", () => {
 });
 
 test("the kit's pieces: each is an instrument with settings its controls have", async () => {
-  const { PIECES, gmMap } = await import('../../src/app/kit.js');
+  const { PIECES, midiMap } = await import('../../src/app/kit.js');
   const keys = new Set();
   for (const [id, p] of Object.entries(PIECES)) {
     const spec = ALL[p.inst];
@@ -50,8 +50,12 @@ test("the kit's pieces: each is an instrument with settings its controls have", 
     for (const k of Object.keys(p.preset ?? {})) assert.ok(ids.has(k), `${id}: preset ${k} is one of its controls`);
     assert.ok(!keys.has(p.key), `${id}: key ${p.key} is its own`); keys.add(p.key);
   }
-  const notes = [...gmMap().keys()];
-  assert.equal(new Set(notes).size, notes.length);
+  const notes = Object.values(PIECES).flatMap((p) => Object.keys(p.gm ?? {}));
+  assert.equal(new Set(notes).size, notes.length, 'a note plays one piece');
+  const map = midiMap();
+  for (const { piece, gesture } of [...map.notes.values(), ...map.cc.values()]) {
+    assert.ok((ALL[PIECES[piece].inst].gestures ?? ['strike', 'press']).includes(gesture), `${piece} takes ${gesture}`);
+  }
 });
 
 test('a larger cymbal is lower: the ride rings below the crash', () => {

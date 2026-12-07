@@ -10,7 +10,7 @@
  */
 import { INSTRUMENTS } from '../instruments/index.js';
 import { buildGrid } from '../engine/grid.js';
-import { makeExcitation, makeOutput, addHit, advance, retime, carriesFor, ENGINE } from '../engine/params.js';
+import { makeExcitation, makeOutput, addHit, advance, retime, carriesFor, rampTo, ENGINE } from '../engine/params.js';
 import { Resampler } from '../engine/resample.js';
 import { CpuCore } from './core.js';
 import { ModalEngine } from '../modal/engine.js';
@@ -96,13 +96,14 @@ export class GridVoice extends SimVoice {
         break;
       }
       case 'params': {
+        const stepsChanged = d.K !== this.K;
         if (d.K !== this.K) {        // step count changed: keep the motion of both engines
           const ratio = d.K / this.K, st = this.core.getState(), prev = retime(st.cur, st.prev, ratio);
           this.core.setState({ cur: st.cur, prev, carries: carriesFor(this.core.spec, this.core.grid, st.cur, prev) });
           this.modal?.retime(ratio);
           this.K = d.K;
         }
-        this.P = d.P; this.modal?.setParams(d.P, this.K, this.fs);
+        rampTo(this.ex, this.core.spec, d.P, this.P, this.fs, stepsChanged); this.P = d.P; this.modal?.setParams(d.P, this.K, this.fs);
         break;
       }
       case 'hit': addHit(this.ex, d.h, this.ex.samp + this.delayFor(d.at)); break;

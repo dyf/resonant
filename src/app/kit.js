@@ -8,7 +8,8 @@
  *   mic      where its microphone starts (instrument units)
  *   gain, pan  its place in the mix (pan -1 left ... 1 right, as the drummer hears it)
  *   key      the computer key that plays it, if any; at: where that stroke lands (instrument units)
- *   gm       General MIDI notes that play it: note -> [where (null: at), velocity scale]
+ *   gm       General MIDI notes that play it: note -> [where (null: at), velocity scale, gesture (strike)]
+ *   cc       MIDI controllers that move it: controller -> gesture (the hi-hat's pedal on controller 4)
  */
 export const PIECES = {
   kick: {
@@ -24,7 +25,8 @@ export const PIECES = {
   },
   hihat: {
     inst: 'hihat', name: 'Hi-hat', mic: [-0.86, -0.1], gain: 0.8, pan: -0.45, key: 'KeyL', at: [-0.72, 0.05],
-    gm: { 42: [null, 1], 46: [null, 1], 22: [null, 1], 26: [null, 1] },   // closed, open; Roland's edge notes
+    gm: { 42: [null, 1], 46: [null, 1], 22: [null, 1], 26: [null, 1], 44: [null, 1, 'foot'] },   // closed, open, Roland's edge notes; the pedal
+    cc: { 4: 'pedal' },                                    // the foot controller: the pedal's position
   },
   tom1: {
     inst: 'tom', name: 'Tom 1', preset: { size: 10, tension: 0.5 }, gain: 0.85, pan: -0.2, key: 'KeyU',
@@ -52,14 +54,14 @@ export const PIECES = {
     inst: 'drum', name: 'Drum', mic: [0.3, -0.15], gain: 0.9, pan: 0,
   },
 };
-/** The hi-hat pedal note: a chick, not a stroke. */
-export const PEDAL_NOTE = 44;
-
-/** General MIDI note -> [piece, where, velocity scale]. */
-export function gmMap(pieces = PIECES) {
-  const m = new Map();
-  for (const [id, p] of Object.entries(pieces)) for (const [n, [where, scale]] of Object.entries(p.gm ?? {})) m.set(+n, [id, where, scale]);
-  return m;
+/** MIDI to gestures: notes -> {piece, where, scale, gesture}; controllers -> {piece, gesture}. */
+export function midiMap(pieces = PIECES) {
+  const notes = new Map(), cc = new Map();
+  for (const [id, p] of Object.entries(pieces)) {
+    for (const [n, [where, scale, gesture = 'strike']] of Object.entries(p.gm ?? {})) notes.set(+n, { piece: id, where, scale, gesture });
+    for (const [c, gesture] of Object.entries(p.cc ?? {})) cc.set(+c, { piece: id, gesture });
+  }
+  return { notes, cc };
 }
 /** The key hint: which key plays what. */
 export const keyName = (code) => ({ Semicolon: ';', Quote: "'" })[code] ?? code.replace(/^Key/, '');

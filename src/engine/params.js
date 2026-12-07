@@ -30,9 +30,33 @@ export const ENGINE = {
 };
 
 export function layout(spec) {
-  const names = [...ENGINE_U32, ...ENGINE_F32, ...spec.params];
+  const names = [...ENGINE_U32, ...ENGINE_F32, ...spec.params, ...(spec.ramps ?? []).map(rampName)];
   const words = 32 + names.length;
   return { names, size: Math.ceil((words * 4) / 16) * 16, off: Object.fromEntries(names.map((n, i) => [n, 32 + i])) };
+}
+
+/**
+ * Ramps: an instrument's spec.ramps names parameters that change smoothly through a batch rather than at its
+ * start (a bend, a slide, a tuning knob turned while it rings). The block carries each one's value at the
+ * batch's start and its change per step; the update reads $name as their sum at its step, on both engines.
+ * A ramp runs in samples, from where the parameter was to its new value over `over` seconds, whatever the
+ * batches: the GPU and the CPU, batching differently, follow the same line.
+ */
+export const RAMP_TIME = 0.03;   // s: a control turned while the instrument rings glides this long
+export const rampName = (n) => `${n}_step`;
+const rampAt = (r, t) => (t >= r.t1 ? r.to : t <= r.t0 ? r.from : r.from + ((r.to - r.from) * (t - r.t0)) / (r.t1 - r.t0));
+/**
+ * New parameters P for an instrument (prev: the ones before): the ramped ones glide from where they are to P's
+ * values over `over` seconds (fs: the simulation rate); a new step count (stepsChanged) jumps (the units change).
+ */
+export function rampTo(ex, spec, P, prev, fs, stepsChanged = false, over = RAMP_TIME) {
+  if (!spec.ramps) return;
+  const old = ex.ramps ?? {};
+  ex.ramps = {};
+  for (const n of spec.ramps) {
+    const from = stepsChanged || !prev ? P[n] : old[n] ? rampAt(old[n], ex.samp) : prev[n];
+    ex.ramps[n] = { from, to: P[n], t0: ex.samp, t1: ex.samp + Math.max(1, Math.round(over * fs)) };
+  }
 }
 
 /** Excitation state: hits, finger, mic. Positions are in grid cells. */
@@ -68,6 +92,11 @@ export function packParams(spec, lay, ex, P, K, k, fs, f32, u32) {
   const a = ex.act ?? { z: 0, v: 0, T: 0, w: 0 };
   f32[O.az0] = a.z; f32[O.av0] = a.v; f32[O.aT] = a.T; f32[O.aw] = a.w; f32[O.ah] = 1 / (fs * K);
   for (const n of spec.params) f32[O[n]] = P[n];
+  // ramped parameters: their value at the batch's start, and a step's change towards their value at its end
+  for (const n of spec.ramps ?? []) {
+    const r = ex.ramps?.[n], v0 = r ? rampAt(r, ex.samp) : P[n], v1 = r ? rampAt(r, ex.samp + k) : P[n];
+    f32[O[n]] = v0; f32[O[rampName(n)]] = (v1 - v0) / (k * K);
+  }
   advance(ex, k, fs);
 }
 

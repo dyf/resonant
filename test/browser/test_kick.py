@@ -7,7 +7,7 @@ def set_slider(page, id, v):
 
 
 def test_kick_plays(page, server):
-    page.goto(f'{server}/dist/drumkit.html')
+    page.goto(f'{server}/dist/drumkit.html#engine=gpu')
     wait_status(page, 'Drum on the GPU')
     page.click('#engine button[data-v=cpu]')
     wait_status(page, 'Drum on the CPU')
@@ -41,7 +41,7 @@ def test_kick_and_toms_on_the_gpu(page, server):
     """With the GPU engine the kick and toms run on its modal kernel (the harness checks it against the CPU);
     here: they build, a stroke is heard, retuning carries on. Software WebGPU runs it far slower than real time."""
     from test_ui import wait_status, centre
-    page.goto(f'{server}/dist/drumkit.html')
+    page.goto(f'{server}/dist/drumkit.html#engine=gpu')
     wait_status(page, 'Drum on the GPU')
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)                     # starts audio

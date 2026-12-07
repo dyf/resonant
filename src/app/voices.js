@@ -4,11 +4,9 @@
  *
  *   configure(ui)        build or rebuild for the current controls; resolves false if superseded
  *   update(ui)           controls changed (no rebuild)
- *   strike(u, vel, at)   a hit at u (instrument units: radius 1, centre 0), velocity 0..1, due at audio time at
- *                        (seconds on the AudioContext clock; left out: as soon as possible)
- *   setFinger(on, u, rub)  the finger rests at u (rub: 0..1 how fast it moves)
+ *   gesture(e)           a performer's gesture (instruments/gestures.js): strike, press, pedal, foot; timed by e.at
+ *     (strike(u, vel, at), setFinger(on, u, rub) and setRod(T, rate) do the work underneath)
  *   setMic(u)            move the pickup
- *   setRod(T, rate)      the hi-hat pedal: the rod's target and approach rate (instruments with spec.rodTarget)
  *   tick(k, clock)       page-side engines: simulate k more samples and post them (clock: the shared audio clock)
  *   onWorklet(d)         a report from this voice's worklet side
  *   clear(), drop()      silence; remove
@@ -22,13 +20,14 @@
  * (the kick's modal engine in the worklet). makeVoice picks one.
  */
 import { buildGrid, nearestInside } from '../engine/grid.js';
-import { makeExcitation, makeOutput, addHit, advance, retime, ENGINE } from '../engine/params.js';
+import { makeExcitation, makeOutput, addHit, advance, retime, rampTo, ENGINE } from '../engine/params.js';
 import { Resampler } from '../engine/resample.js';
 import { ModalEngine } from '../modal/engine.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
 import { airyModes } from '../engine/coupling.js';
 import { kickLayout, kickRestState, kickMoveState, KS } from '../kick/wgsl.js';
 import { strikeWeights, micWeights } from '../kick/model.js';
+import { DRUM_GESTURES, PEDAL_RATES } from '../instruments/gestures.js';
 
 const SILENT = 1e-5, SLEEP_AFTER = 0.5;   // as in src/cpu/worklet.js
 
@@ -122,6 +121,24 @@ class Voice {
   postMix() { if (this.mix) this.env.audio.post({ t: 'mix', id: this.id, ...this.mix }); }
   drop() { this.env.audio.post({ t: 'drop', id: this.id }); this.worker?.terminate(); this.worker = undefined; }
   setRod() {}
+  /** A gesture (instruments/gestures.js): what the performer does, at audio time e.at (null: now). */
+  gesture(e) {
+    if (!(this.spec.gestures ?? DRUM_GESTURES).includes(e.gesture)) return;
+    switch (e.gesture) {
+      case 'strike': return this.strike(e.u, e.vel, e.at);
+      case 'press': return this.setFinger(e.on, e.u, e.rub ?? 0);
+      case 'pedal': this.pedal = e.value; return this.moveRod(e.fast ? PEDAL_RATES.stamp : e.follow ? PEDAL_RATES.follow : PEDAL_RATES.calm);
+      case 'foot':
+        if (this.foot === e.down) return;
+        this.foot = e.down; return this.moveRod(e.down ? PEDAL_RATES.stamp : PEDAL_RATES.release);
+    }
+  }
+  /** The rod's target from the pedal and the foot (the foot holds it down), and the rate it moves at. */
+  rodAt(rate = PEDAL_RATES.calm) {
+    const s = this.spec;
+    return s.rodTarget ? { T: s.rodTarget(this.foot ? 1 : this.pedal ?? this.ui?.pedal ?? 0), w: rate } : null;
+  }
+  moveRod(rate) { const r = this.rodAt(rate); if (r && !this.busy) this.setRod(r.T, r.w); }
   tick() {}
   onWorklet() {}
   pitch() {
@@ -142,7 +159,7 @@ class GridVoice extends Voice {
     return { G, R: (base.R * G) / base.G, max };
   }
   /** Common setup; the subclass then starts its engine. */
-  setup(ui, mic, rod) {
+  setup(ui, mic) {
     const spec = this.spec, { G, R, max } = this.gridFor(ui, this.backend);
     this.ui = ui; this.maxG = max;
     this.grid = buildGrid(spec, G, R, { shape: ui.shape });
@@ -151,7 +168,9 @@ class GridVoice extends Voice {
     this.P = spec.setParams(ui, this.fs, this.K, R);
     this.mic = mic;
     Object.assign(this.ex, makeExcitation(), { frad: ENGINE.fingerRadius * R, mk: this.micCell() });
-    if (spec.rodTarget) this.ex.act = { z: rod.T, v: 0, T: rod.T, w: rod.w };
+    this.pedal ??= ui.pedal;
+    const rod = this.rodAt();
+    if (rod) this.ex.act = { z: rod.T, v: 0, T: rod.T, w: rod.w };
     Object.assign(this, { engine: 'grid', modal: null, modes: spec.modal ? 'computing modes…' : '' });
   }
   hitFor(u, vel) {
@@ -183,10 +202,10 @@ class GridVoice extends Voice {
 /** Grid on the GPU, modes on the page; both post their samples to a ring voice in the worklet. */
 class GpuVoice extends GridVoice {
   backend = 'gpu';
-  async configure(ui, { mic, rod }) {
+  async configure(ui, { mic }) {
     const cfg = ++this.cfg, gpu = this.env.gpu;
     this.busy = true;
-    this.setup(ui, mic, rod);
+    this.setup(ui, mic);
     Object.assign(this, { draining: false, lastVis: null, schedMem: {}, rs: null, produced: null, frames: 0 });
     this.out = makeOutput(this.spec, this.fs);
     const kernel = await gpu.addVoice(this.spec, this.grid);   // part of the kit: one dispatch for every GPU voice
@@ -213,8 +232,10 @@ class GpuVoice extends GridVoice {
       // the step length changes: retime the modes and (queued between batches) the GPU grid, keeping the motion
       this.modal?.retime(K / this.K); this.env.gpu.retime(K / this.K, this.kernel);
     }
+    const stepsChanged = K !== this.K, prev = this.P;
     this.ui = ui; this.K = K;
     this.P = this.spec.setParams(ui, this.fs, this.K, this.grid.R);
+    rampTo(this.ex, this.spec, this.P, prev, this.fs, stepsChanged);   // the ramped parameters glide there
     this.modal?.setParams(this.P, this.K, this.fs);
     this.wake();
   }
@@ -315,10 +336,10 @@ class GpuVoice extends GridVoice {
 /** Grid and modes in the audio worklet. */
 class CpuVoice extends GridVoice {
   backend = 'cpu';
-  async configure(ui, { mic, rod }) {
+  async configure(ui, { mic }) {
     const cfg = ++this.cfg;
     this.busy = true;
-    this.setup(ui, mic, rod);
+    this.setup(ui, mic);
     const { G, R } = this.grid;
     this.simulate('grid', { inst: this.spec.id, G, R, ui: { shape: ui.shape }, K: this.K, fs: this.fs,
       frad: this.ex.frad, mk: this.ex.mk, cfg, act: this.spec.rodTarget ? this.ex.act : null });

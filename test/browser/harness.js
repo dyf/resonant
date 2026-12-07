@@ -4,7 +4,7 @@
  */
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
-import { makeExcitation, addHit, packParams, retime, carriesFor } from '../../src/engine/params.js';
+import { makeExcitation, addHit, packParams, retime, carriesFor, rampTo } from '../../src/engine/params.js';
 import { GpuEngine } from '../../src/app/gpu.js';
 import { CpuCore } from '../../src/cpu/core.js';
 import { probeOperators, solveModes } from '../../src/modal/modes.js';
@@ -29,7 +29,11 @@ async function runBoth(sc) {
   await setup();
   if (!gpu) throw new Error('no WebGPU');
   const spec = INSTRUMENTS[sc.instrument], grid = buildGrid(spec, sc.G, sc.R, sc.ui);
-  const K0 = spec.stepsPerSample.gpu, fs = 48000, Pfor = (K) => spec.setParams(sc.ui, fs, K, sc.R);
+  const K0 = spec.stepsPerSample.gpu, fs = 48000;
+  let ui = sc.ui;
+  const Pfor = (K) => spec.setParams(ui, fs, K, sc.R);
+  // b.ui: the controls change before this batch; the ramped parameters glide there (on both, the same line)
+  const retune = (ex, b, K) => { if (!b.ui) return; const prev = Pfor(K); ui = { ...ui, ...b.ui }; rampTo(ex, spec, Pfor(K), prev, fs); };
   const fresh = () => {
     const ex = makeExcitation(); ex.mk = grid.ix[Math.floor(grid.ix.length * sc.mic)]; ex.frad = 0.05 * sc.R;
     if (sc.act) Object.assign(ex.act, sc.act);
@@ -53,6 +57,7 @@ async function runBoth(sc) {
   for (const b of sc.batches) {
     steer(exG, b);
     if (b.K && b.K !== K) { gpu.retime(b.K / K, k); K = b.K; }
+    retune(exG, b, K);
     packParams(spec, k.lay, exG, Pfor(K), K, b.k, fs, new Float32Array(k.block), new Uint32Array(k.block));
     gpu.submit(k, k.block);
     const rb = dev.createBuffer({ size: b.k * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
@@ -63,13 +68,14 @@ async function runBoth(sc) {
   // CPU
   const core = new CpuCore(wasm, spec); core.setup(grid); core.setAiry(airy);
   const exC = fresh(), outC = [];
-  K = K0;
+  K = K0; ui = sc.ui;
   for (const b of sc.batches) {
     steer(exC, b);
     if (b.K && b.K !== K) {
       const st = core.getState(), prev = retime(st.cur, st.prev, b.K / K);
       core.setState({ cur: st.cur, prev, carries: carriesFor(spec, grid, st.cur, prev) }); K = b.K;
     }
+    retune(exC, b, K);
     outC.push(...core.run(b.k, Pfor(K), exC, K, fs));
   }
 

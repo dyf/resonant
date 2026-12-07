@@ -15,6 +15,7 @@ const AHEAD = { start: 512, max: 4096, up: 256, down: 64, calm: 3000 };   // sam
 let module, rate, port, voice = null;
 let made = 0, played = 0, playAt = 0;   // samples sent; samples played by audio time playAt (when sample `played` plays)
 let ahead = AHEAD.start, lastUnder = 0, idle = false;
+let heard = false, early = [];   // until the player first reports, the audio clock is unknown: timed messages wait
 const block = new Float32Array(BLOCK);
 const post = (m) => self.postMessage(m);
 // audio time at which the next sample made plays
@@ -33,7 +34,8 @@ self.onmessage = (e) => {
       const t0 = performance.now();
       for (let i = 0; i < d.n; i++) { block.fill(0); voice.mixInto(block, BLOCK); }
       post({ t: 'bench', ms: performance.now() - t0 });
-    } else voice?.onMessage(d);
+    } else if (d.at != null && !heard) early.push(d);
+    else voice?.onMessage(d);
   } catch (err) { post({ t: 'err', m: String(err?.stack || err) }); }
 };
 
@@ -45,6 +47,7 @@ function fromPlayer(d) {
   }
   if (d.t !== 'played') return;
   played = d.C; playAt = d.T;
+  if (!heard) { heard = true; if (made < played) made = played; for (const m of early.splice(0)) voice?.onMessage(m); }
   if (now - lastUnder > AHEAD.calm && ahead > AHEAD.start) { ahead = Math.max(AHEAD.start, ahead - AHEAD.down); lastUnder = now - AHEAD.calm / 2; }
   if (made < played) made = played;   // a gap (it slept, or ran late): carry on from now
   if (!voice) return;

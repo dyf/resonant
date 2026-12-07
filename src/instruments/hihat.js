@@ -1,4 +1,5 @@
 import { THICKNESS, WASH, DAMPING, MALLET, slider, hold } from './controls.js';
+import { DRUM_GESTURES, PEDAL_GESTURES } from './gestures.js';
 /**
  * Hi-hat: two cymbals facing each other, drawn side by side (top cymbal left,
  * bottom right). Each is the cymbal's stiff plate with its stretching crash
@@ -38,12 +39,15 @@ export const hihat = {
   controls: [THICKNESS, WASH, slider('pedal', 'Pedal', ['open', 'closed, pressed'], 0.15, { on: 'rod' }),
     hold('foot', 'Foot (or hold F)', 'Chick: hold to close', 'foot'), DAMPING, MALLET],
   look: 2,
+  prefer: 'gpu',                  // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
+  gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
   output: { pickup: 'acceleration', gain: 40 },
   // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
   grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 32, R: 15.5 } },
   draw: { xc: XC, rd: RD },
   stepsPerSample: { gpu: 4, cpu: 4 },   // the tests' fixed step count (the page uses steps())
   params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx'],
+  ramps: ['mu2'],                   // glides through a batch when the control moves (engine/params.js)
   fields: ['dk', 'top', 'clamp', 'gap', 'felt'],
   carries: ['lp'],
   helpers: [],

@@ -27,10 +27,12 @@ export const snare = {
     DAMPING, MALLET,
   ],
   look: 0,
+  prefer: 'cpu',                  // where Auto runs it: CPU threads play it at ~3× real time
   output: { pickup: 'velocity', gain: 8 },   // a close mic: the head's velocity carries the wires' buzz
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },
   stepsPerSample: { gpu: 2, cpu: 2 },   // the tests' fixed step count (the page uses steps())
   params: ['c2', 's0', 's1', 'kw', 'kc', 'pre', 'mr', 'dw', 'son'],
+  ramps: ['c2'],                   // glides through a batch when the control moves (engine/params.js)
   fields: ['sn'],                  // 1 under the wires
   carries: ['lp', 'w', 'wo'],      // previous Laplacian (loss); the wire's displacement now and a step ago
   helpers: [],

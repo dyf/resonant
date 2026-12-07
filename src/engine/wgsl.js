@@ -83,7 +83,7 @@ export function genWGSL(spec, grid, WG, opts = {}) {
     if (k${m} < NN && VAR != 2u) {
       let k = k${m};${cellForcesWGSL('k', 'G')}
       var un = 0.0;
-${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ' })}
+${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', ramps: spec.ramps })}
       A[V + k] = un;
       e${m} = max(abs(un), e${m} * Q.edec);
       if (k == Q.mk) {
@@ -178,7 +178,7 @@ export function genWGSLCoupled(spec, grid, WG, { subgroups = false } = {}) {
     if (k${m} < NN) {
       let k = k${m}; cu${m} = A[k];${cellForcesWGSL('k', 'G')}
       var un = 0.0; var ud = 1.0;
-${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', prev: 'pv' })}
+${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', prev: 'pv', ramps: spec.ramps })}
       un${m} = un; ud${m} = ud;
       if (vkOn) {
         ${ST ? `gv${m} = two_r * (0.5 * (sqx(k + 1u) - sqx(k - 1u)) + 0.5 * (sqy(k + G) - sqy(k - G)));

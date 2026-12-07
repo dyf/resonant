@@ -87,7 +87,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--brass);outline-
       <small id="gpuNote">Share of each audio frame spent computing it. Over 100% means dropouts.</small>
     </div>
     <div class="grp"><span>Engine</span><div class="seg" id="engine">
-      <button data-v="gpu" aria-pressed="true">GPU</button><button data-v="cpu" aria-pressed="false">CPU</button></div></div>
+      <button data-v="auto" aria-pressed="true" title="Each instrument where it runs best: the cymbals and hi-hat on the GPU, the drums on CPU threads">Auto</button><button data-v="gpu" aria-pressed="false">GPU</button><button data-v="cpu" aria-pressed="false">CPU</button></div></div>
     <div class="grp"><span>Simulation rate</span><div class="seg" id="rate">
       <button data-v="32000" aria-pressed="false">32k</button><button data-v="40000" aria-pressed="false">40k</button><button data-v="44100" aria-pressed="false">44.1k</button><button data-v="48000" aria-pressed="true">48k</button></div>
       <small>Lower is cheaper; the sound card's rate is reached by resampling, and nothing above half the simulation rate is heard.</small></div>

@@ -10,10 +10,12 @@ export const drum = {
   name: 'Drum',
   controls: [SHAPE, slider('tension', 'Tension', ['slack, low', 'tight, high'], 0.4), DAMPING, MALLET],
   look: 0,                         // drawing style: 0 = drum skin, 1 = cymbal
+  prefer: 'cpu',                  // where Auto runs it: CPU threads play it at ~5× real time
   output: { pickup: 'displacement', gain: 1 },
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },
   stepsPerSample: { gpu: 1, cpu: 1 },   // the tests' fixed step count (the page uses steps())
   params: ['c2', 's0', 's1'],
+  ramps: ['c2'],                   // glides through a batch when the control moves (engine/params.js)
   fields: [],
   carries: ['lp'],                 // previous step's Laplacian, for the frequency-dependent loss
   helpers: [],

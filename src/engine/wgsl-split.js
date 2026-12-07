@@ -74,7 +74,7 @@ export function genWGSLSplit(spec, grid, WG, { subgroups = false } = {}) {
     if (k${m} < NW) {
       let k = k${m}; let kg = kg${m}; cu${m} = A[k];${cellForcesWGSL('kg', 'GG')}
       var un = 0.0; var ud = 1.0;
-${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', prev: 'pv' })}
+${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', prev: 'pv', ramps: spec.ramps })}
       un${m} = un; ud${m} = ud;
       if (vkOn) {
         gv${m} = two_r * (0.5 * (sqx(k + 1u) - sqx(k - 1u)) + 0.5 * (sqy(k + G) - sqy(k - G)));

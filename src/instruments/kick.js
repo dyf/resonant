@@ -22,6 +22,7 @@ export const kick = {
     slider('hard', 'Beater', ['felt', 'plastic'], 0.55, { on: 'setBeater' }),
   ],
   kind: 'kick',
+  prefer: 'cpu',                  // where Auto runs it: its modes run at ~4× real time on a CPU thread, 1.5× on the GPU
   look: 0,
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },   // drawing only
   fields: [], fieldValue: {}, carries: [], params: [],

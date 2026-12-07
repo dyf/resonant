@@ -32,6 +32,7 @@ def play_cymbal(page, backend, crash):
     wait_status(page, f'Crash on the {backend.upper()}', timeout=120000)
     set_grid(page, 28)
     wait_status(page, 'modes for clean ringing', timeout=60000)
+    cx, cy = centre(page)                                  # the panel clicks scrolled the page
     page.mouse.click(cx + 40, cy - 40)
     page.wait_for_function('document.getElementById("mTitle").textContent.includes("modes")', timeout=120000)
     if crash:
@@ -47,13 +48,13 @@ def play_cymbal(page, backend, crash):
 
 
 def test_cpu_backend_switches_engines(page, server):
-    page.goto(f'{server}/dist/drumkit.html')
+    page.goto(f'{server}/dist/drumkit.html#engine=gpu')
     wait_status(page, 'Drum on the GPU')
     play_cymbal(page, 'cpu', crash=True)
 
 
 def test_gpu_backend_switches_engines(page, server):
-    page.goto(f'{server}/dist/drumkit.html')
+    page.goto(f'{server}/dist/drumkit.html#engine=gpu')
     wait_status(page, 'Drum on the GPU')
     # software WebGPU is far too slow for the crash kernel in real time, so the GPU round trip uses the finger
     play_cymbal(page, 'gpu', crash=False)

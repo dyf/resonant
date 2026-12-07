@@ -13,12 +13,13 @@ def wait_status(page, text, timeout=60000):
 
 
 def centre(page):
+    page.evaluate('scrollTo(0, 0)')                      # clicking a control lower in the panel scrolls the page
     b = page.locator('#fig').bounding_box()
     return b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
 
 
 def test_page_plays_on_both_engines(page, server):
-    page.goto(f'{server}/dist/drumkit.html')
+    page.goto(f'{server}/dist/drumkit.html#engine=gpu')
     wait_status(page, 'Drum on the GPU')
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)                     # first hit starts audio
@@ -50,7 +51,7 @@ def test_page_plays_on_both_engines(page, server):
 
 
 def test_simulation_rate_and_step_count_changes(page, server):
-    page.goto(f'{server}/dist/drumkit.html')
+    page.goto(f'{server}/dist/drumkit.html#engine=gpu')
     wait_status(page, 'Drum on the GPU')
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)
@@ -77,14 +78,14 @@ def test_simulation_rate_and_step_count_changes(page, server):
 
 def test_production_page_has_no_benchmark(page, server):
     page.goto(f'{server}/dist/drumkit.html#bench', timeout=180000)   # software WebGPU may still be finishing the last test's work
-    wait_status(page, 'Drum on the GPU')
+    wait_status(page, 'Drum on the')
     page.wait_for_timeout(1500)
     assert page.locator('pre').count() == 0
     assert not page.errors, page.errors
 
 
 def test_dev_benchmark_runs(page, server):
-    page.goto(f'{server}/dist/drumkit-dev.html#bench')
+    page.goto(f'{server}/dist/drumkit-dev.html#engine=gpu&bench')
     page.wait_for_function('() => { const p = document.querySelector("pre"); return p && p.textContent.includes("Kick CPU at 40"); }', timeout=300000)
     text = page.inner_text('pre')
     for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU crash', 'Cymbal GPU no wash', 'Cymbal CPU', 'Kick CPU']:
@@ -94,7 +95,7 @@ def test_dev_benchmark_runs(page, server):
 
 def test_kit_plays_together(page, server):
     """The kit's keys play every instrument at once on the CPU engine; each keeps its own settings; quiet voices sleep."""
-    page.goto(f'{server}/dist/drumkit.html')
+    page.goto(f'{server}/dist/drumkit.html#engine=gpu')
     wait_status(page, 'Drum on the GPU')
     page.click('#engine button[data-v=cpu]')
     wait_status(page, 'Drum on the CPU')
@@ -120,7 +121,7 @@ def test_kit_plays_together(page, server):
 
 def test_midi_connect_reports(page, server):
     """Connect builds the whole kit and says what it found (here: no MIDI device, or no permission)."""
-    page.goto(f'{server}/dist/drumkit.html')
+    page.goto(f'{server}/dist/drumkit.html#engine=gpu')
     wait_status(page, 'Drum on the GPU')
     page.click('#engine button[data-v=cpu]')
     wait_status(page, 'Drum on the CPU')
@@ -148,7 +149,7 @@ def kit_on_cpu(page, url):
 
 def test_cpu_voices_in_threads(page, server):
     """On the CPU engine each instrument simulates in a worker thread of its own, heard through the worklet."""
-    peaks = kit_on_cpu(page, f'{server}/dist/drumkit.html')
+    peaks = kit_on_cpu(page, f'{server}/dist/drumkit.html#engine=gpu')
     assert set(peaks) == {'drum', 'kick', 'snare', 'tom1', 'tom2', 'floor', 'hihat', 'crash', 'ride'}, peaks
     for inst, p in peaks.items():
         assert p['where'] == 'WebAssembly in a thread of its own', (inst, p)
@@ -159,7 +160,7 @@ def test_cpu_voices_in_threads(page, server):
 
 def test_cpu_voices_without_threads(page, server):
     """With worker threads off (as in frames that refuse them) the voices simulate in the audio thread instead."""
-    peaks = kit_on_cpu(page, f'{server}/dist/drumkit.html#threads=0')
+    peaks = kit_on_cpu(page, f'{server}/dist/drumkit.html#engine=gpu&threads=0')
     for inst, p in peaks.items():
         assert p['where'] == 'WebAssembly in the audio thread', (inst, p)
         assert inst == 'drum' or p['peak'] > 1e-4, (inst, p)
@@ -168,7 +169,7 @@ def test_cpu_voices_without_threads(page, server):
 
 def test_snare_wires_throw_off(page, server):
     """The snare shows its own controls; throwing the snares off and on rebuilds nothing and keeps it playing."""
-    page.goto(f'{server}/dist/drumkit.html')
+    page.goto(f'{server}/dist/drumkit.html#engine=gpu')
     wait_status(page, 'Drum on the GPU')
     page.click('#inst button[data-v=snare]')
     wait_status(page, 'Snare on the GPU', timeout=120000)
@@ -183,3 +184,25 @@ def test_snare_wires_throw_off(page, server):
     page.wait_for_timeout(500)
     assert 'Snare on the GPU' in page.inner_text('#stat')
     assert not page.errors, page.errors
+
+
+def test_auto_places_each_instrument(page, server):
+    """Auto (the default) runs the heads on CPU threads and the plates on the GPU; keys play each where it is."""
+    page.goto(f'{server}/dist/drumkit.html')
+    wait_status(page, 'Drum on the CPU')
+    assert page.get_attribute('#engine button[data-v=auto]', 'aria-pressed') == 'true'
+    cx, cy = centre(page)
+    page.mouse.click(cx + 60, cy - 30)                     # starts audio
+    page.wait_for_timeout(1500)
+    page.evaluate('kitPeaks()')
+    for key in ['k', 'j']:
+        page.keyboard.press(key)
+    page.wait_for_timeout(1000)
+    peaks = page.evaluate('kitPeaks()')
+    for i in ['snare', 'kick']:
+        assert peaks[i]['where'] == 'WebAssembly in a thread of its own' and peaks[i]['peak'] > 1e-3, (i, peaks[i])
+    # software WebGPU shares the CPU with the threads: the plate on the GPU is checked on its own
+    page.click('#inst button[data-v=crash]')
+    page.evaluate('() => { const w = document.getElementById("wash"); w.value = 0; w.dispatchEvent(new Event("input")); }')
+    wait_status(page, 'Crash on the GPU', timeout=120000)
+    assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)

@@ -236,11 +236,30 @@ gets a small room (Freeverb's combs and allpasses; the Room control), a DC block
 
 - **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
   softer. They play their piece wherever it is (building it the first time), whatever control has focus.
+- **Gestures** (`instruments/gestures.js`): what a performer does to an instrument, as against its controls:
+  strike, press (the finger), and for the hi-hat pedal and foot (strings will add pluck, fret, bend, mute).
+  An instrument lists the gestures it takes. Keys, the pointer, MIDI and the controls that are really gestures
+  (the pedal slider, the foot button) all become timed gesture events for a piece, and a voice takes them through
+  one method. The pieces' MIDI notes and controllers map to gestures (`kit.js`: the hi-hat's pedal note is the
+  foot down and up, controller 4 its pedal).
+- **Ramps** (`engine/params.js`): an instrument names the parameters that should glide (`ramps`: the drums'
+  wave speed, the cymbals' stiffness). When a control moves while the instrument rings, they go from where they
+  were to their new values over 30 ms, step by step: each batch's block carries a start value and a change per
+  step, which the update adds up at its step. The ramp is laid out in samples, not batches, so the GPU and the
+  CPU, batching differently, follow the same line (every batch starts on it). Strings will bend and slide this way.
+- **One clock** (`app/clock.js`): every gesture (a key, a click, a MIDI note) is placed on the audio clock at its
+  time plus one output delay that every voice keeps, whichever engine runs it, so a voice on the CPU and one on
+  the GPU sound together. The delay is the GPU's look-ahead (40 ms, more after a dropout) while any voice runs
+  there, else 15 ms (the CPU threads keep ~11 ms ahead). A new CPU thread holds timed strokes until its player
+  first says where playback is.
+- **Placement:** the engine switch is Auto, GPU or CPU. Auto (the default; `#engine=gpu` or `cpu` in the
+  address picks another) puts each instrument where it runs best (`prefer` in its spec): the cymbals and hi-hat
+  on the GPU, where they get big grids, the drums (snare, kick, toms, the shaped drum) on CPU threads, which play
+  them at several times real time. With the whole kit ringing the two engines share the work.
 - **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
   map: kick, snare and side stick and rim shot, the six tom notes (two to each tom), hi-hat closed, open and
   pedal, crash, china and splash, ride and bell. Controller 4 moves the hi-hat pedal. Each stroke is placed on the audio
-  clock at its own time stamp plus a fixed delay (the GPU's look-ahead, or 12 ms on the CPU), so a roll keeps
-  its spacing. Inside an embedded page the browser may refuse MIDI; the downloaded page works.
+  clock at its own time stamp plus the output delay, so a roll keeps its spacing. Inside an embedded page the browser may refuse MIDI; the downloaded page works.
 - **Sleeping voices:** a voice that has been silent (below -100 dB) for half a second with nothing driving it
   (no hit under way, no finger, the hi-hat rod at rest) stops simulating until the next hit, finger, pedal or
   control change. A kit of mostly quiet instruments then costs little on either engine.

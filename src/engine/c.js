@@ -50,7 +50,7 @@ export function genC(spec, cfg) {
   const qFields = lay.names.map((n, i) => `${i < 4 ? 'unsigned' : 'float'} ${n};`).join(' ');
   const helpers = prog.helpers.map((h) =>
     `static inline float ${p}${h.name}(${h.args.map((a) => `float ${a}`).join(', ')}) {\n${emit(h.ast, 'c', { indent: '  ' })}\n}`).join('\n');
-  const update = emit(prog.update, 'c', { helperPrefix: p, indent: '          ' });
+  const update = emit(prog.update, 'c', { helperPrefix: p, indent: '          ', ramps: spec.ramps });
   const cc = cCoupling(spec, p), CT = spec.contact;
 
   const sweep = (touched) => `

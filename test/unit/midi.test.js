@@ -4,10 +4,13 @@ import { MidiIn } from '../../src/app/midi.js';
 
 const collect = () => {
   const got = [];
+  // MIDI arrives as gesture events (instruments/gestures.js) for the kit's pieces
   const m = new MidiIn({
-    play: (inst, vel, ms, where) => got.push(['play', inst, +vel.toFixed(3), ms, where]),
-    pedal: (p, fast) => got.push(['pedal', +p.toFixed(3), fast]),
-    chick: (ms) => got.push(['chick', ms]),
+    gesture: (piece, e, ms) => {
+      if (e.gesture === 'strike') got.push(['play', piece, +e.vel.toFixed(3), ms, e.u]);
+      else if (e.gesture === 'pedal') got.push(['pedal', piece, +e.value.toFixed(3), e.fast]);
+      else got.push([e.gesture, piece, e.down, ms]);
+    },
     status: () => {},
   });
   return { m, got, send: (bytes, ms = 0) => m.message({ data: bytes, timeStamp: ms }) };
@@ -30,9 +33,10 @@ test('MIDI: General MIDI drum notes play the kit with their velocity and time', 
   assert.deepEqual(got[4][4], [0.5, 0.1]);
 });
 
-test('MIDI: the hi-hat pedal follows controller 4, fast when it jumps; the pedal note is a chick', () => {
+test('MIDI: the hi-hat pedal follows controller 4, fast when it jumps; the pedal note is the foot down and up', () => {
   const { got, send } = collect();
   send([0xb9, 4, 0]); send([0xb9, 4, 20]); send([0xb9, 4, 127]);
   send([0x99, 44, 90], 5);
-  assert.deepEqual(got, [['pedal', 0, false], ['pedal', 0.157, false], ['pedal', 1, true], ['chick', 5]]);
+  assert.deepEqual(got, [['pedal', 'hihat', 0, false], ['pedal', 'hihat', 0.157, false], ['pedal', 'hihat', 1, true],
+    ['foot', 'hihat', true, 5], ['foot', 'hihat', false, 95]]);   // the pedal note: the foot down, then up
 });

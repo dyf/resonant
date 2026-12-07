@@ -2,7 +2,7 @@
  * MIDI input (Web MIDI): an electronic drum kit plays the simulated kit.
  *
  * Notes follow the General MIDI drum map, which e-kits send by default: kick, snare, toms,
- * hi-hat (closed, pedal, open), crash and ride; the pieces' notes are in kit.js. Velocity is the stroke's strength. The hi-hat pedal's
+ * hi-hat (closed, pedal, open), crash and ride; the pieces' notes and controllers are in kit.js. Velocity is the stroke's strength. The hi-hat pedal's
  * position arrives as controller 4 (foot controller), 0 open to 127 closed; kits that send only the pedal note
  * (44) get a quick chick instead.
  *
@@ -10,14 +10,16 @@
  * strokes keep their spacing exactly instead of moving with when the page happened to see them.
  */
 
-import { gmMap, PEDAL_NOTE } from './kit.js';
+import { midiMap } from './kit.js';
+
+const CHICK_MS = 90;   // a pedal note (no position controller): the foot down this long, then up
 
 /**
- * on.play(inst, vel, at, where), on.pedal(position 0..1, fast), on.chick(at), on.status(text).
- * toAudioTime(ms on the performance clock) -> seconds on the AudioContext clock.
+ * on.gesture(piece, e, ms): a gesture event (instruments/gestures.js) for a piece of the kit, played at ms on the
+ * performance clock; on.status(text). map: from the kit (kit.js midiMap): notes and controllers to gestures.
  */
 export class MidiIn {
-  constructor(on, gm = gmMap()) { this.on = on; this.gm = gm; this.access = null; this.inputs = []; this.lastCC4 = null; }
+  constructor(on, map = midiMap()) { this.on = on; this.map = map; this.access = null; this.inputs = []; this.last = new Map(); }
 
   /** Ask for MIDI (needs a click: the browser may ask the user). Resolves with a line for the status. */
   async connect() {
@@ -35,16 +37,21 @@ export class MidiIn {
     this.on.status(this.inputs.length ? `MIDI: ${this.inputs.map((i) => i.name).join(', ')}. Play the kit.` : 'MIDI is on, but no device is connected. Plug in the kit.');
   }
   message(e) {
-    const [st, a, b] = e.data, kind = st & 0xf0;
+    const [st, a, b] = e.data, kind = st & 0xf0, ms = e.timeStamp;
     if (kind === 0x90 && b > 0) {
-      if (a === PEDAL_NOTE) return this.on.chick(e.timeStamp);
-      const m = this.gm.get(a); if (!m) return;
-      const [inst, where, scale] = m;
-      this.on.play(inst, Math.min(1, (b / 127) * scale), e.timeStamp, where);
-    } else if (kind === 0xb0 && a === 4) {
-      // the pedal's travel: a big jump between messages is the foot slamming it (a chick), so follow it fast
-      const p = b / 127, fast = this.lastCC4 != null && Math.abs(p - this.lastCC4) > 0.25;
-      this.lastCC4 = p; this.on.pedal(p, fast);
+      const m = this.map.notes.get(a); if (!m) return;
+      if (m.gesture === 'foot') {   // a pedal note: a quick chick
+        this.on.gesture(m.piece, { gesture: 'foot', down: true }, ms);
+        this.on.gesture(m.piece, { gesture: 'foot', down: false }, ms + CHICK_MS);
+        return;
+      }
+      this.on.gesture(m.piece, { gesture: m.gesture, u: m.where, vel: Math.min(1, (b / 127) * m.scale) }, ms);
+    } else if (kind === 0xb0) {
+      const m = this.map.cc.get(a); if (!m) return;
+      // a pedal's travel: a big jump between messages is the foot slamming it (a chick), so follow it fast
+      const v = b / 127, before = this.last.get(a), fast = before != null && Math.abs(v - before) > 0.25;
+      this.last.set(a, v);
+      this.on.gesture(m.piece, { gesture: m.gesture, value: v, fast, follow: true }, ms);
     }
   }
 }

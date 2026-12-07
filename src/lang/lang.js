@@ -215,7 +215,8 @@ export function emit(ast, target, names = {}) {
     switch (e.t) {
       case 'num': return W ? e.v : `${e.v}f`;
       case 'var': return e.name;
-      case 'param': return `Q.${e.name}`;
+      // a ramped parameter: its value at the batch's start plus its change per step times the step (s)
+      case 'param': return names.ramps?.includes(e.name) ? `(Q.${e.name} + Q.${e.name}_step * ${W ? 'f32(s)' : '(float)s'})` : `Q.${e.name}`;
       case 'U': return `A[U+k${offsetExpr(e.dx, e.dy)}]`;
       case 'PREV': return names.prev ? `${names.prev}${sfx}` : 'A[V+k]';
       case 'F': return W ? `${fieldId(e.name, e.dx, e.dy)}${sfx}` : `F_${e.name}[k${offsetExpr(e.dx, e.dy)}]`;

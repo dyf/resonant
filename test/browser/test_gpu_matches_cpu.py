@@ -28,6 +28,11 @@ CASES = {
     'snare-loose-small': scenario('snare', 32, 14, {**UI, 'snares': 1, 'wires': 0.0}, 1e-2, early=1e-4),
     'snare-off': scenario('snare', 64, 28, {**UI, 'snares': 0}, 1e-4),
 }
+# a control moved while it rings: the ramped parameter glides through the batches the same way on both
+CASES['drum-retuned'] = scenario('drum', 64, 28, UI, 1e-4)
+CASES['drum-retuned']['batches'] = [{'k': 300}, {'k': 700, 'ui': {'tension': 0.3}}, {'k': 500}, {'k': 400, 'ui': {'tension': 0.75}}, {'k': 600}]
+CASES['cymbal-retuned'] = scenario('cymbal', 28, 12, UI, 1e-3)
+CASES['cymbal-retuned']['batches'] = [{'k': 200}, {'k': 900, 'ui': {'tension': 0.2}}, {'k': 600}]
 # the hi-hat: two plates, contact between facing cells, the rod (actuator) carrying the top one
 def hihat(G, R, ui, pedal_from, pedal_to, tol, hit=True):
     OPEN, PRESS, MM = 9 * 0.14, 1.5 * 0.14, 0.14
