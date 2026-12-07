@@ -1,4 +1,8 @@
-import { THICKNESS, WASH, DAMPING, MALLET } from './controls.js';
+import { THICKNESS, WASH, DAMPING, MALLET, slider } from './controls.js';
+
+// size: a plate's tones go as thickness / diameter^2; the grid stays the same, the stiffness per step scales
+const SIZE_REF = 18;   // inches: the size the cymbal was tuned at
+const sizeScale = (ui) => (SIZE_REF / (ui.size ?? SIZE_REF)) ** 2;
 /**
  * Cymbal: a stiff plate (biharmonic operator) with a thicker bell and a
  * mounting hole. Its crash comes from the von Karman plate coupling: bending
@@ -10,7 +14,7 @@ import { THICKNESS, WASH, DAMPING, MALLET } from './controls.js';
 export const cymbal = {
   id: 'cymbal',
   name: 'Cymbal',
-  controls: [THICKNESS, WASH, DAMPING, MALLET],
+  controls: [slider('size', 'Size', ['14″', '22″'], 18, { min: 14, max: 22, step: 1 }), THICKNESS, WASH, DAMPING, MALLET],
   look: 1,
   output: { pickup: 'acceleration', gain: 40 },
   grid: { gpu: { G: 64, R: 25.6 }, cpu: { G: 28, R: 12 } },
@@ -32,11 +36,11 @@ export const cymbal = {
    * stiffness k = mu^2 with k * lambda_max <= 3.6 (lambda_max <= 64 on any grid),
    * i.e. mu <= 0.2375. Softer plates and higher simulation rates need fewer.
    */
-  steps(ui, fs, R) { return Math.max(2, Math.ceil((((0.5 + 0.45 * ui.tension) * 48000) / fs) / 0.2375 - 1e-9)); },
+  steps(ui, fs, R) { return Math.max(2, Math.ceil((((0.5 + 0.45 * ui.tension) * sizeScale(ui) * 48000) / fs) / 0.2375 - 1e-9)); },
 
   setParams(ui, fs, K, R) {
     const r = (K * fs) / 48000;                        // steps per 48 kHz sample: keeps tones and decay rate-independent
-    const mu = (0.5 + 0.45 * ui.tension) / r;          // per-step stiffness
+    const mu = ((0.5 + 0.45 * ui.tension) * sizeScale(ui)) / r;   // per-step stiffness
     const T60 = 0.6 + 9 * (1 - ui.damp) ** 1.5;
     // s1 was tuned at 4 steps per 48 kHz sample; coupling strength per step^2: 300 per (48 kHz sample)^2 at full wash
     return { mu2: mu * mu, s0: 6.9 / (T60 * fs * K), s1: ((3e-6 + 1e-5 * ui.damp) * 4) / r, vk: (300 * ui.wash) / (r * r) };
@@ -49,7 +53,7 @@ export const cymbal = {
   modal: {
     operators: { B: { params: { mu2: 1 }, sign: -1 }, L: { params: { s1: 1 }, sign: 1 } },
     coef: (P) => ({ k: P.mu2, s0: P.s0, s1: P.s1 }),
-    kMin: (K, fs) => (0.5 / ((K * fs) / 48000)) ** 2,   // softest plate (tension 0): bounds which modes can be audible
+    kMin: (K, fs) => ((0.5 * (SIZE_REF / 22) ** 2) / ((K * fs) / 48000)) ** 2,   // softest plate (thinnest, largest): bounds which modes can be audible
     nonlinear: (P) => P.vk,                      // wash: strength of the plate coupling
     carries: { lp: { op: 'L', of: 'prev' } },    // C_lp is the previous step's Laplacian
   },

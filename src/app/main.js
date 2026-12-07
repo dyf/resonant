@@ -11,6 +11,7 @@ import { Meter } from './meter.js';
 import { runBench } from './bench.js';
 import { makeVoice } from './voices.js';
 import { MidiIn } from './midi.js';
+import { PIECES, keyName } from './kit.js';
 import { startThread, refuseThreads } from './thread.js';
 
 /* global __DEV__ */ // replaced at build time: true in the dev build, false in production
@@ -19,24 +20,17 @@ const $ = (id) => document.getElementById(id);
 // worklet runs dry it grows (up to the max), and it creeps back down after a while without dropouts.
 const LATENCY = { min: 0.04, max: 0.15, up: 0.02, down: 0.005, calm: 8000 };
 let gpuLatency = LATENCY.min, lastUnder = 0;
-const MIC_DEFAULT = { drum: [0.3, -0.15], cymbal: [0.55, -0.3], kick: [0.18, 0], hihat: [-0.86, -0.1] };
-// the kit as a drummer hears it: level and pan (-1 left, 1 right) per instrument, and the key that plays each
-// where its stick usually lands (instrument units)
-const KIT = {
-  kick: { gain: 1, pan: 0, key: 'KeyJ', at: [0, 0] },
-  drum: { gain: 0.9, pan: -0.1, key: 'KeyK', at: [0.35, 0.1] },
-  hihat: { gain: 0.8, pan: -0.45, key: 'KeyL', at: [-0.72, 0.05] },
-  cymbal: { gain: 0.8, pan: 0.45, key: 'Semicolon', at: [0.75, -0.1] },
-};
 const ALL = { ...INSTRUMENTS, kick };   // the kick is modal (src/kick), outside the grid instruments' code generators
+const specOf = (piece) => ALL[PIECES[piece].inst];
 const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 
 /* ------------------------------- state ------------------------------- */
 
 // settings for the whole page; each instrument's own (below) fall back to these
-const shared = { inst: 'drum', backend: 'gpu', tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, room: 0.15, gridSize: {}, foot: false };
-const settings = {};   // per instrument: its controls' values (spec.controls) and mic, over the shared settings
-const settingsFor = (inst) => (settings[inst] ??= Object.assign(Object.create(shared), defaultsFor(ALL[inst]), { mic: MIC_DEFAULT[inst] }));
+const shared = { inst: 'drum', backend: 'gpu', tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, room: 0.15, foot: false };
+// per piece of the kit (kit.js): its controls' values (spec.controls, then the piece's preset) and mic, over the shared settings
+const settings = {};
+const settingsFor = (inst) => (settings[inst] ??= Object.assign(Object.create(shared), defaultsFor(specOf(inst)), PIECES[inst].preset, { mic: PIECES[inst].mic }));
 let ui = settingsFor('drum');   // the instrument on show: the controls read and write its settings
 // the voices playing, one per instrument once it has been played, and the one on show
 const voices = new Map();
@@ -77,13 +71,13 @@ let vid = 0;
  * voice rebuilds in place (keeping its id, level and pan); another replaces it.
  */
 async function build(inst) {
-  const spec = ALL[inst], s = settingsFor(inst), backend = shared.backend === 'gpu' && gpu ? 'gpu' : 'cpu';
+  const spec = specOf(inst), s = settingsFor(inst), backend = shared.backend === 'gpu' && gpu ? 'gpu' : 'cpu';
   let v = voices.get(inst);
   if (!v || (spec.kind !== 'kick' && v.backend !== backend)) {
     if (v) v.drop();
     v = makeVoice(`v${++vid}`, spec, backend, env);
     voices.set(inst, v);
-    const k = KIT[inst]; v.mix = { gain: k.gain, pan: k.pan };
+    const k = PIECES[inst]; v.mix = { gain: k.gain, pan: k.pan }; v.name = k.name;
   }
   try { return (await v.configure(s, { mic: s.mic, rod: rod(spec, s) })) ? v : null; } catch (e) { fail(e.message); return null; }
 }
@@ -173,7 +167,7 @@ function strike(u, vel, v = voice, at) {
 async function play(inst, vel, at, where) {
   let v = voices.get(inst);
   if (!v) { v = await build(inst); if (!v) return; }
-  const [x, y] = where ?? KIT[inst].at, j = 0.04;   // a little scatter, as real sticks have
+  const [x, y] = where ?? PIECES[inst].at, j = 0.04;   // a little scatter, as real sticks have
   for (let n = 0; n < 20; n++) { const u = [x + j * (Math.random() * 2 - 1), y + j * (Math.random() * 2 - 1)]; if (v.insideAt(u)) return strike(u, vel, v, at); }
 }
 function setFinger(on, u, rub = 0) { if (voice?.grid) voice.setFinger(on, u, rub); }
@@ -202,7 +196,7 @@ const midi = new MidiIn({
 });
 $('midi').addEventListener('click', async () => {
   await ensureAudio();
-  for (const inst of Object.keys(KIT)) if (!voices.get(inst)) await build(inst);   // the whole kit, ready for the first stroke
+  for (const inst of Object.keys(PIECES)) if (!voices.get(inst)) await build(inst);   // the whole kit, ready for the first stroke
   midi.connect();
 });
 
@@ -265,7 +259,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   // the kit's keys play each instrument, on show or not
-  for (const [inst, k] of Object.entries(KIT)) if (e.code === k.key) { e.preventDefault(); play(inst, e.shiftKey ? 0.5 : 1); }
+  for (const [inst, k] of Object.entries(PIECES)) if (e.code === k.key) { e.preventDefault(); play(inst, e.shiftKey ? 0.5 : 1); }
 });
 
 function segmented(id, onPick) {
@@ -285,7 +279,7 @@ const pressSegment = (id, v) => { for (const b of $(id).children) b.setAttribute
  */
 function syncControls() {
   pressSegment('inst', shared.inst);
-  const box = $('instControls'), spec = ALL[shared.inst];
+  const box = $('instControls'), spec = specOf(shared.inst);
   box.replaceChildren(...(spec.controls ?? []).map((c) => control(c)));
 }
 const HOLDS = { foot: setFoot };   // the page actions a held button can drive
@@ -333,6 +327,11 @@ segmented('engine', (v) => { shared.backend = v; configureAll(); });
 segmented('rate', (v) => { shared.simRate = +v; configureAll(); });
 segmented('tool', (v) => { shared.tool = v; });
 segmented('view', (v) => { shared.snapshot = v === '1'; });
+// the picker and the key hint, from the kit
+$('inst').replaceChildren(...Object.entries(PIECES).map(([id, p]) => {
+  const b = document.createElement('button'); b.dataset.v = id; b.textContent = p.name; b.setAttribute('aria-pressed', String(id === shared.inst)); return b;
+}));
+$('keys').innerHTML = `Keys: ${Object.values(PIECES).map((p) => `<kbd>${keyName(p.key)}</kbd> ${p.name.toLowerCase()}`).join(', ')}, <kbd>F</kbd> hi-hat foot; with shift, softer. They play an instrument even while another is on show.`;
 segmented('inst', (v) => { show(v); });
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; audio.post({ t: 'gain', g: volumeGain() }); });
 $('room').addEventListener('input', (e) => { shared.room = +e.target.value; audio.post({ t: 'room', v: shared.room }); });
@@ -340,7 +339,7 @@ document.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat
 document.addEventListener('keyup', (e) => { if (e.code === 'KeyF') setFoot(false); });
 const gridSlider = $('gridsz');
 gridSlider.addEventListener('input', () => { $('gridLab').textContent = `${gridSlider.value}×${gridSlider.value} · release to rebuild`; });
-gridSlider.addEventListener('change', () => { (shared.gridSize[shared.inst] ||= {})[voice.backend] = +gridSlider.value; configure(); });
+gridSlider.addEventListener('change', () => { (ui.gridSize ??= {})[voice.backend] = +gridSlider.value; configure(); });
 $('clear').addEventListener('click', () => {
   voice?.clear();
   renderer.setSurface(null);

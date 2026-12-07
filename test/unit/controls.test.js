@@ -24,7 +24,7 @@ test('every instrument declares well-formed controls', () => {
 
 test('the defaults are the settings the instruments were tuned with', () => {
   assert.deepEqual(defaultsFor(INSTRUMENTS.drum), { shape: 'round', tension: 0.4, damp: 0.3, hard: 0.55 });
-  assert.deepEqual(defaultsFor(INSTRUMENTS.cymbal), { shape: 'round', tension: 0.4, wash: 0.6, damp: 0.3, hard: 0.55 });
+  assert.deepEqual(defaultsFor(INSTRUMENTS.cymbal), { shape: 'round', size: 18, tension: 0.4, wash: 0.6, damp: 0.3, hard: 0.55 });
   assert.deepEqual(defaultsFor(INSTRUMENTS.hihat), { shape: 'round', tension: 0.4, wash: 0.6, pedal: 0.15, damp: 0.3, hard: 0.55 });
   assert.deepEqual(defaultsFor(kick), { shape: 'round', tension: 0.4, reso: 0.2, port: 0, kmic: 'inside', damp: 0.3, hard: 0.55 });
 });
@@ -37,4 +37,25 @@ test("each instrument's physics runs on its defaults alone", () => {
   }
   const m = kick.build(defaultsFor(kick), 48000);
   assert.ok(m.M > 0);
+});
+
+test("the kit's pieces: each is an instrument with settings its controls have", async () => {
+  const { PIECES, gmMap } = await import('../../src/app/kit.js');
+  const keys = new Set();
+  for (const [id, p] of Object.entries(PIECES)) {
+    const spec = ALL[p.inst];
+    assert.ok(spec, `${id}: instrument ${p.inst}`);
+    const ids = new Set(spec.controls.map((c) => c.id));
+    for (const k of Object.keys(p.preset ?? {})) assert.ok(ids.has(k), `${id}: preset ${k} is one of its controls`);
+    assert.ok(!keys.has(p.key), `${id}: key ${p.key} is its own`); keys.add(p.key);
+  }
+  const notes = [...gmMap().keys()];
+  assert.equal(new Set(notes).size, notes.length);
+});
+
+test('a larger cymbal is lower: the ride rings below the crash', () => {
+  const { cymbal } = INSTRUMENTS, K = 4, R = 12;
+  const mu2 = (size) => cymbal.setParams({ tension: 0.4, damp: 0.3, wash: 0, size }, 48000, K, R).mu2;
+  assert.ok(Math.abs(Math.sqrt(mu2(21) / mu2(17)) - (17 / 21) ** 2) < 1e-12);
+  assert.ok(cymbal.steps({ tension: 1, size: 14 }, 48000) > cymbal.steps({ tension: 1, size: 22 }, 48000));
 });

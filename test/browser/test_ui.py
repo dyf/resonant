@@ -6,7 +6,10 @@ def set_grid(page, G):
 
 
 def wait_status(page, text, timeout=60000):
-    page.wait_for_function('t => document.getElementById("stat").textContent.includes(t)', arg=text, timeout=timeout)
+    try:
+        page.wait_for_function('t => document.getElementById("stat").textContent.includes(t)', arg=text, timeout=timeout)
+    except Exception:
+        raise AssertionError(f'status never showed {text!r}; it reads {page.inner_text("#stat")!r}; errors {page.errors}')
 
 
 def centre(page):
@@ -29,17 +32,17 @@ def test_page_plays_on_both_engines(page, server):
     wait_status(page, '1,8')                                # heart has fewer cells than the round drum
     set_grid(page, 96)
     wait_status(page, '96×96')
-    page.click('#inst button[data-v=cymbal]')
+    page.click('#inst button[data-v=crash]')
     # software WebGPU can't run the crash kernel at a useful speed; keep the cymbal linear for the GPU leg below
     page.evaluate('() => { const w = document.getElementById("wash"); w.value = 0; w.dispatchEvent(new Event("input")); }')
-    wait_status(page, 'Cymbal on the CPU')
+    wait_status(page, 'Crash on the CPU')
     assert page.inner_text('#hz') == 'No pitch'
     assert page.is_hidden('#shapeGrp') and page.is_visible('#washGrp')
     set_grid(page, 32)
     wait_status(page, '32×32')
     page.mouse.click(cx + 40, cy - 40)
     page.click('#engine button[data-v=gpu]')
-    wait_status(page, 'Cymbal on the GPU', timeout=120000)  # software WebGPU compiles slowly
+    wait_status(page, 'Crash on the GPU', timeout=120000)  # software WebGPU compiles slowly
     page.click('#inst button[data-v=drum]')
     wait_status(page, 'Drum on the GPU', timeout=120000)
     assert '96×96' not in page.inner_text('#stat'), 'each engine remembers its own grid size'
@@ -54,17 +57,17 @@ def test_simulation_rate_and_step_count_changes(page, server):
     page.click('#rate button[data-v="40000"]')
     wait_status(page, '40,000 steps a second')               # the drum takes one step per sample
     page.mouse.click(cx - 30, cy + 10)
-    page.click('#inst button[data-v=cymbal]')
+    page.click('#inst button[data-v=crash]')
     page.evaluate('() => { const w = document.getElementById("wash"); w.value = 0; w.dispatchEvent(new Event("input")); }')
     page.click('#engine button[data-v=cpu]')
-    wait_status(page, 'Cymbal on the CPU')
+    wait_status(page, 'Crash on the CPU')
     page.mouse.click(cx + 40, cy - 40)
     for t in (1, 0, 0.4):                                     # thickness changes the steps per sample while it rings
         page.evaluate('t => { const w = document.getElementById("tension"); w.value = t; w.dispatchEvent(new Event("input")); }', t)
         page.wait_for_timeout(300)
     wait_status(page, '160,000 steps a second')               # 4 steps per 40 kHz sample at thickness 0.4
     page.click('#engine button[data-v=gpu]')
-    wait_status(page, 'Cymbal on the GPU', timeout=120000)
+    wait_status(page, 'Crash on the GPU', timeout=120000)
     page.mouse.click(cx + 40, cy - 40)
     for t in (1, 0.4):
         page.evaluate('t => { const w = document.getElementById("tension"); w.value = t; w.dispatchEvent(new Event("input")); }', t)
@@ -136,7 +139,7 @@ def kit_on_cpu(page, url):
     page.mouse.click(cx + 60, cy - 30)                     # first hit starts audio
     page.wait_for_timeout(1500)
     page.evaluate('kitPeaks()')
-    for key in ['j', 'k', 'l', 'Semicolon']:
+    for key in ['j', 'k', 'l', 'Semicolon', 'Quote']:
         page.keyboard.press(key)
     page.wait_for_timeout(600)
     return page.evaluate('kitPeaks()')
@@ -145,7 +148,7 @@ def kit_on_cpu(page, url):
 def test_cpu_voices_in_threads(page, server):
     """On the CPU engine each instrument simulates in a worker thread of its own, heard through the worklet."""
     peaks = kit_on_cpu(page, f'{server}/dist/drumkit.html')
-    assert set(peaks) == {'drum', 'kick', 'hihat', 'cymbal'}, peaks
+    assert set(peaks) == {'drum', 'kick', 'hihat', 'crash', 'ride'}, peaks
     for inst, p in peaks.items():
         assert p['where'] == 'WebAssembly in a thread of its own', (inst, p)
         assert p['peak'] > 1e-4, (inst, p)

@@ -105,7 +105,7 @@ class GridVoice extends Voice {
   gridFor(ui, backend) {
     const spec = this.spec, base = spec.grid[backend];
     const max = backend === 'gpu' ? this.env.gpu.maxGrid(spec) : this.env.wasmMeta[spec.id].GMAX;
-    const G = Math.max(16, Math.min(max, ui.gridSize[spec.id]?.[backend] ?? base.G));
+    const G = Math.max(16, Math.min(max, ui.gridSize?.[backend] ?? base.G));   // the piece's own choice, if any
     return { G, R: (base.R * G) / base.G, max };
   }
   /** Common setup; the subclass then starts its engine. */
@@ -141,7 +141,7 @@ class GridVoice extends Voice {
   }
   status(gpuNote) {
     const g = this.grid, crash = this.spec.coupling && this.modes === 'computing modes…' ? ' The crash (wash) starts once the modes are ready.' : '';
-    return `${this.spec.name} on the ${this.where()}: ${g.G}×${g.G} grid, ${g.ix.length.toLocaleString()} cells, ` +
+    return `${this.name ?? this.spec.name} on the ${this.where()}: ${g.G}×${g.G} grid, ${g.ix.length.toLocaleString()} cells, ` +
       `${(this.fs * this.K).toLocaleString()} steps a second` + (this.modes ? `; ${this.modes} for clean ringing (the grid plays crashes and the finger).` : '.') + crash + gpuNote;
   }
   gridLabel() { return `${this.grid.G}×${this.grid.G} · ${this.grid.ix.length.toLocaleString()} cells`; }

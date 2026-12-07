@@ -53,6 +53,7 @@ h1,h2{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:800;line
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed=true]{background:var(--red);color:#fff}
 .seg button:disabled{opacity:.4;cursor:not-allowed}
+#inst{grid-auto-flow:row;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line)}#inst button{border:0}#inst button:not([aria-pressed=true]){background:var(--panel)}
 .gl{font-weight:400;color:var(--mute);white-space:nowrap}
 label.sl{display:grid;gap:2px;font-size:14px;font-weight:600}
 label.sl small{display:flex;justify-content:space-between;color:var(--mute);font-weight:400;font-size:13px}
@@ -91,8 +92,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--brass);outline-
       <button data-v="32000" aria-pressed="false">32k</button><button data-v="40000" aria-pressed="false">40k</button><button data-v="44100" aria-pressed="false">44.1k</button><button data-v="48000" aria-pressed="true">48k</button></div>
       <small>Lower is cheaper; the sound card's rate is reached by resampling, and nothing above half the simulation rate is heard.</small></div>
     <label class="sl"><span>Grid size <span id="gridLab" class="gl"></span></span><input id="gridsz" type="range" min="16" max="64" step="4" value="64"><small><span>fast, fewer tones</span><span>more tones, slower</span></small></label>
-    <div class="grp"><span>Instrument</span><div class="seg" id="inst">
-      <button data-v="drum" aria-pressed="true">Drum</button><button data-v="cymbal" aria-pressed="false">Cymbal</button><button data-v="kick" aria-pressed="false">Kick</button><button data-v="hihat" aria-pressed="false">Hi-hat</button></div></div>
+    <div class="grp"><span>Instrument</span><div class="seg" id="inst"></div></div>
     <div class="grp"><span>Your hand</span><div class="seg" id="tool">
       <button data-v="stick" aria-pressed="true">Stick</button><button data-v="finger" aria-pressed="false">Finger</button><button data-v="mic" aria-pressed="false">Move mic</button></div></div>
     <div class="grp"><span>Show</span><div class="seg" id="view">
@@ -101,7 +101,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--brass);outline-
     <label class="sl">Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.6"><small><span>quiet</span><span>loud</span></small></label>
     <label class="sl">Room<input id="room" type="range" min="0" max="1" step="0.01" value="0.15"><small><span>dry</span><span>live room</span></small></label>
     <div class="grp"><span>MIDI kit</span><div class="midi"><button id="midi" type="button">Connect</button><small id="midiStat">Play the kit from an electronic drum kit.</small></div></div>
-    <p class="keys">Keys: <kbd>J</kbd> kick, <kbd>K</kbd> drum, <kbd>L</kbd> hi-hat, <kbd>;</kbd> cymbal, <kbd>F</kbd> hi-hat foot; with shift, softer. They play an instrument even while another is on show.</p>
+    <p class="keys" id="keys"></p>
     <p class="stat" id="stat">Sound off until your first hit.</p>
     <button class="ghost" id="clear">Still the skin</button>
   </aside>
