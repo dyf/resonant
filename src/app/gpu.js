@@ -3,7 +3,7 @@ import { splitCounts, splitFloats } from '../engine/wgsl-split.js';
 import { genWGSLKit, genRetimeWGSLKit, STORAGE } from '../engine/wgsl-kit.js';
 import { VK_EPS } from '../engine/coupling.js';
 import { layout, packParams } from '../engine/params.js';
-import { genKickWGSL, kickLayout, kickParams, KQ_WORDS, KICK_CAPACITY, MMAX } from '../kick/wgsl.js';
+import { genKickWGSL, kickLayout, kickParams, KQ_WORDS, KICK_CAPACITY } from '../kick/wgsl.js';
 
 export const TAPE_CAPACITY = 4096; // most audio samples one dispatch can produce
 const MAX_IN_FLIGHT = 3;
@@ -348,7 +348,7 @@ export class GpuEngine {
   async addModalVoice(name, kit = this.kit) {
     const dev = this.device;
     const k = { kit, modal: true, name, groups: 1, words: { st: KICK_CAPACITY.st, tape: 2 * TAPE_CAPACITY, md: KICK_CAPACITY.md, ix: KICK_CAPACITY.ix },
-      NN: (KICK_CAPACITY.st - 4 * MMAX) / 3, params: dev.createBuffer({ size: KQ_WORDS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+      NN: KICK_CAPACITY.read / 3, params: dev.createBuffer({ size: KQ_WORDS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
       block: new ArrayBuffer(KQ_WORDS * 4), inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0 };
     kit.slots.push(k);
     await this.rebuildKit(kit);
@@ -371,7 +371,7 @@ export class GpuEngine {
     K.tape = dev.createBuffer({ size: TAPE_CAPACITY * 8, usage: U.STORAGE | U.COPY_SRC });
     K.bind = dev.createBindGroup({ layout: this.modalPipe.getBindGroupLayout(0), entries: [K.params, K.st, K.md, K.ix, K.tape].map((buffer, binding) => ({ binding, resource: { buffer } })) });
     K.pipeline = this.modalPipe; K.model = model; K.lay = lay;
-    K.NN = (KICK_CAPACITY.st - 4 * MMAX) / 3;   // the read-back copies 3 NN words: the state that changes
+    K.NN = KICK_CAPACITY.read / 3;   // the read-back copies 3 NN words: the state that changes
     K.at = { tape: [K.tape, 0], st: [K.st, 0] };
     K.pool = [];                   // read-back buffers sized for this model
     return lay;
