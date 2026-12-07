@@ -11,6 +11,8 @@ import { DRUM2, DRUM2_CAP, DRUM2_CARRY, drum2Model, drum2Params } from '../parts
 
 export { MMAX };
 export const KQ_WORDS = wgslLayout(DRUM2).words;
+/** Where the batch's sample count sits in the parameter block (u32 word). */
+export const KQ_N = wgslLayout(DRUM2).nWord;
 /** State scalars (f32 slots at the start of the state buffer). */
 export const KS = wgslLayout(DRUM2).states;
 
@@ -39,8 +41,10 @@ export const KICK_CAPACITY = (() => {
 
 /** The parameter block for one batch of n samples (stroke at sample sAt, release at rAt: -1 for none). */
 export function kickParams(m, lay, beater, n, { sAt = -1, sV = 0, sHold = 0, rAt = -1, outside = { front: 1, top: 0 }, land = false } = {}) {
-  return gpuParams(lay, n, { ...drum2Params(m, beater, outside), sV, sHold, land: land && sAt >= 0 ? 1 : 0 },
-    { stroke: sAt >= 0 ? sAt : undefined, release: rAt >= 0 ? rAt : undefined });
+  const ev = [];
+  if (sAt >= 0) ev.push({ name: 'stroke', at: sAt, args: { sV, sHold, land: land ? 1 : 0 } });
+  if (rAt >= 0) ev.push({ name: 'release', at: rAt });
+  return gpuParams(lay, n, drum2Params(m, beater, outside), ev);
 }
 
 /** A fresh state: everything at rest, the beater on the pedal, r at its floor. */
@@ -65,3 +69,10 @@ export function kickMoveState(oldM, oldLay, old, m, lay) {
   s[KS.wm1] = a; s[KS.wm2] = b;
   return s;
 }
+
+/** The two-head drum as a kind of modal kernel for the GPU host (src/app/gpu.js). */
+export const DRUM2_KIND = {
+  name: 'drum2', tapes: 2, words: KQ_WORDS, nWord: KQ_N, capacity: KICK_CAPACITY,
+  wgsl: (o) => genKickWGSL(o), layout: kickLayout,
+  params: (K, n, beater, events) => kickParams(K.model, K.lay, beater, n, events),
+};

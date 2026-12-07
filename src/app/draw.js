@@ -74,6 +74,7 @@ void main() {
 }`;
 
 const SCREEN_RADIUS = 0.4231; // instrument radius as a fraction of the drawing square
+const BASS_FRETS = 20, BASS_MARKS = [3, 5, 7, 9, 12, 15, 17, 19];
 
 export class Renderer {
   constructor(glCanvas, overlayCanvas, onError) {
@@ -133,6 +134,68 @@ export class Renderer {
     const gl = this.gl, NN = this.grid.NN, V = this.vis;
     if (s) for (let i = 0; i < NN; i++) { V[i * 4] = s.u[i]; V[i * 4 + 2] = s.e[i]; } else V.fill(0);
     this.tex(this.visTex, this.grid.G, this.grid.G, gl.RGBA32F, gl.RGBA, gl.FLOAT, V);
+  }
+
+  /**
+   * The bass, as a player reads tablature: the neck to the left (nut, frets), the body to the right (pickups, the
+   * bridge), G on top. strings: [{ fret, y: displacement along the string from its fret to the bridge (m) }].
+   */
+  bassGeometry() {
+    const { W, H } = this.view, x0 = W * 0.04, x1 = W * 0.96, top = H * 0.36, gap = Math.min(H * 0.09, 34);
+    return { x0, x1, top, gap, xAt: (d, scale) => x1 - (d / scale) * (x1 - x0), yOf: (s) => top + (3 - s) * gap };
+  }
+  drawBass(strings, { scale, pickups, held }) {
+    const gl = this.gl, c = this.octx, { W, H } = this.view, g = this.bassGeometry(), { x0, x1, gap } = g;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    c.clearRect(0, 0, W, H);
+    const yT = g.yOf(3) - gap * 0.7, yB = g.yOf(0) + gap * 0.7, fx = (f) => g.xAt(scale * 2 ** (-f / 12), scale);
+    // the body, the neck, fret markers, frets, the nut
+    c.fillStyle = '#5a1f12'; c.beginPath(); c.roundRect(fx(BASS_FRETS) - 30, yT - gap * 1.2, x1 - fx(BASS_FRETS) + 50, yB - yT + gap * 2.4, 40); c.fill();
+    c.fillStyle = '#2b1a10'; c.fillRect(x0, yT, fx(BASS_FRETS) - x0 + 6, yB - yT);
+    c.fillStyle = 'rgba(240,225,200,.55)';
+    for (const f of BASS_MARKS) {
+      const x = (fx(f - 1) + fx(f)) / 2, ys = f === 12 ? [g.yOf(2.5) + gap * 0.5, g.yOf(0.5) - gap * 0.5] : [(yT + yB) / 2];
+      for (const y of ys) { c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); }
+    }
+    c.strokeStyle = '#c9c4bb'; c.lineWidth = 2;
+    for (let f = 1; f <= BASS_FRETS; f++) { const x = fx(f); c.beginPath(); c.moveTo(x, yT); c.lineTo(x, yB); c.stroke(); }
+    c.fillStyle = '#efe6d2'; c.fillRect(x0 - 4, yT, 6, yB - yT);
+    // pickups and the bridge
+    c.fillStyle = '#111';
+    for (const d of pickups) { const x = g.xAt(d, scale); c.beginPath(); c.roundRect(x - 9, yT - 4, 18, yB - yT + 8, 4); c.fill(); }
+    c.fillStyle = '#9a958c'; c.fillRect(x1 - 4, yT - 6, 10, yB - yT + 12);
+    // the strings: straight from the nut to the fret, moving from there to the bridge (1 mm drawn as 10 px)
+    for (let s = 0; s < 4; s++) {
+      const st = strings?.[s], fret = st?.fret ?? held?.[s] ?? 0, y0 = g.yOf(s), xf = fret ? fx(fret) : x0, ys = st?.y;
+      let amp = 0;
+      c.strokeStyle = '#d8d2c4'; c.lineWidth = 3.2 - 0.5 * s;
+      c.beginPath(); c.moveTo(x0, y0); c.lineTo(xf, y0); c.stroke();
+      c.beginPath(); c.moveTo(xf, y0);
+      if (ys) {
+        // the shape runs from the fret (index 0... at x = L (p + .5)/P from the bridge): draw it from the fret to the bridge
+        const P = ys.length;
+        for (let p = P - 1; p >= 0; p--) {
+          const d = ((p + 0.5) / P) * scale * 2 ** (-fret / 12), v = Math.max(-1, Math.min(1, ys[p] * 1e4 / gap)) * gap * 0.45;
+          amp = Math.max(amp, Math.abs(v));
+          c.lineTo(g.xAt(d, scale), y0 - v);
+        }
+      }
+      c.lineTo(x1, y0);
+      const hot = Math.min(1, amp / (gap * 0.25));
+      c.strokeStyle = `rgb(${216 + 39 * hot},${210 - 120 * hot},${196 - 170 * hot})`; c.stroke();
+      if (fret) { c.fillStyle = 'rgba(200,55,30,.85)'; c.beginPath(); c.arc((fx(fret - 1) + fx(fret)) / 2, y0, 7, 0, 7); c.fill(); }
+    }
+    c.fillStyle = '#fbf8f3'; c.font = '12px system-ui'; c.textAlign = 'right';
+    ['E', 'A', 'D', 'G'].forEach((n, s) => c.fillText(n, x0 - 10, g.yOf(s) + 4));
+  }
+  /** Where a pointer is on the bass: { s, fret } (fret 0 past the frets: the open string, plucked over the body). */
+  bassAt(px, py, scale) {
+    const g = this.bassGeometry(), s = Math.round(3 - (py - g.top) / g.gap);
+    if (s < 0 || s > 3 || Math.abs(py - g.yOf(s)) > g.gap * 0.6) return null;
+    const fx = (f) => g.xAt(scale * 2 ** (-f / 12), scale);
+    if (px < g.x0 - 10) return null;
+    for (let f = 1; f <= BASS_FRETS; f++) if (px < fx(f)) return { s, fret: f };
+    return { s, fret: 0 };
   }
 
   /** opts: { look, shape (index), snapshot, mic: [ux,uy], finger: [ux,uy]|null, fingerRadius } */

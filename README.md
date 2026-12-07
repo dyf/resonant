@@ -14,9 +14,10 @@ The page lets you switch engine, instrument, drum shape and grid size while it
 plays, and shows a load meter for whichever engine is running.
 
 The kit: kick, snare, three toms, hi-hat, crash and ride (and a drum of any
-shape to play with on its own). The kick and toms are the exception to "one
-grid": two heads and the air between them don't fit the grid engines, so they
-are a modal model of their own (below), with its own GPU kernel and C engine.
+shape to play with on its own), and an electric bass. The kick, toms and bass
+are the exception to "one grid": they are assemblies of modal parts (two heads
+and the air between them; four strings), written once in `src/parts` and
+compiled to a GPU kernel and to C, like the grid instruments.
 
 ## Build and test
 
@@ -55,10 +56,16 @@ src/
   cpu/
     core.js             drives one instrument's WebAssembly functions
     worklet.js          AudioWorklet: a mix of voices, each playing samples from the page or a worker, or simulating here
-    sim.js              the CPU voices (grid with modes, kick): simulate, resample, sleep; in a worker or the worklet
+    sim.js              the CPU voices (grid with modes, kick, bass): simulate, resample, sleep; in a worker or the worklet
     voice-worker.js     a worker thread for one CPU voice, sending its samples straight to the worklet
+  parts/                modal assemblies: assembly.js (parts, components, phases, events; emits C and
+                        WGSL; lays models out), components.js (tension modulation, shell air, room,
+                        contact, mics), strings.js (string components; the bass), drum2.js (kick, toms),
+                        cpu.js (an assembly on the CPU)
   kick/                 the two-head drums (kick, toms): bessel.js, model.js (physics → modes and
-                        couplings), kernel.js (C), engine.js, wgsl.js (the GPU kernel)
+                        couplings), engine.js (CPU), wgsl.js (GPU): the drum2 assembly
+  bass/                 the electric bass: model.js (strings → modes, frets, plucks, pickups),
+                        engine.js (CPU, and the host's steps both engines share), wgsl.js (GPU), amp.js
   modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
                         symmetry-split eigen-solve), eigh.js, bank.js (per-mode tables), kernel.js
                         (C), engine.js, policy.js (when to use which), solver.js + worker.js
@@ -316,6 +323,34 @@ wooden tip or a soft felt mallet).
   stroke landed; the close one hears every mode. The weights are worked out once for the mic at angle 0; for a
   stroke at angle phi each is that times cos(m (psi - phi)). When they change, the mic's last readings are read
   again through the new weights, or its acceleration would jump.
+
+## The bass
+
+A 34-inch-scale electric bass (`src/bass`, `instruments/bass.js`): four roundwound strings, E A D G, as modes.
+Each string is pinned at the bridge and at the fret that stops it: a stiff string (inharmonicity B 6e-5 on the
+E to 2.2e-4 on the G, open), in two polarizations (vertical, towards the frets and the pickups, a little more
+damped; horizontal, a hair higher, so the two beat slowly), losses s0 + s2 f² per mode (s2 grows with the
+strings' age), and Kirchhoff–Carrier tension modulation (a hard pluck starts a few cents sharp and settles).
+About 540 modes in all, up to 5 kHz.
+
+- **Hands:** a pluck pulls the string with a force that rises smoothly over a few milliseconds (a pick) to a
+  dozen or so (a finger), spread over the fingertip's or pick's width, at an angle between the two
+  polarizations, then lets go; while it holds the string it also damps it. Fretting stops the string at the
+  fret: the string's tables (frequencies, losses, pickup weights) switch at that sample, its modes keeping
+  their motion (a hammer-on). Lifting the finger damps the string (implicitly, so any rate is stable); the
+  thumb style rests the palm on the strings.
+- **Notes:** a note picks a string and fret near where the fretting hand already is (`bass.place`). Click a
+  string at a fret (past the frets: the open string); keys Z X C V B N M , . / play E minor pentatonic over
+  two octaves; MIDI notes on any channel but 10 (the drums').
+- **Pickups and amp:** two magnetic pickups (neck at 20 cm, bridge at 9 cm from the bridge) read the strings'
+  velocity over their poles, blended; then the pickups' resonance with the cable (the tone knob), a preamp
+  that saturates smoothly, and a cabinet. The amp runs wherever the samples are made (`bass/amp.js`).
+- **Engines:** the `bass` assembly (`parts/strings.js`) on the CPU (about 20× real time in a thread) and on
+  the GPU (in the kit's kernel). The host computes a string's tables for each fret in double precision and
+  writes them to the engine's next arrays before the batch whose event switches to them.
+- **Pitch in float32:** every mode advances as u' = 2u − u_prev − K1 u + K2 u_prev, K1 = 2 − 2R cos ωh and
+  K2 = 1 − R² kept apart from the 2 and the 1: stored as A1 = 2 − K1 they lose the low modes' pitch to
+  rounding (cents at 40 Hz). The C compiler is kept from folding it back (`pa_step`).
 
 ## The kick drum
 

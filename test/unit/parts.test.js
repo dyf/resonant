@@ -26,8 +26,9 @@ test('the neutral language reads the same on both targets', () => {
 test('the drum assembly lays out its parameter block and state for the GPU', () => {
   const L = wgslLayout(DRUM2);
   assert.equal(L.u32[0], 'n');
-  for (const k of ['M', 'e0', 'e1', 'NC', 'DLEN', 'at_stroke', 'at_release']) assert.ok(L.u32.includes(k), k);
-  for (const k of ['h', 'Kb', 'sV', 'land', 'betaB']) assert.ok(L.f32.includes(k), k);
+  for (const k of ['M', 'e0', 'e1', 'NC', 'DLEN']) assert.ok(L.u32.includes(k), k);
+  for (const k of ['h', 'Kb', 'betaB']) assert.ok(L.f32.includes(k), k);
+  assert.deepEqual(DRUM2.events.map((e) => [e.name, e.args]), [['stroke', ['sV', 'sHold', 'land']], ['release', []]]);
   for (const k of ['r', 'zb', 'Fc', 'hold', 'wm1']) assert.ok(k in L.states, k);
   const w = emitWGSL(DRUM2, { WG: 256 });
   assert.match(w, /@compute @workgroup_size\(256\)\nfn main\(/);
@@ -45,29 +46,38 @@ test('a stroke landing somewhere new mid-batch is the same as moving there befor
   const a = drum(), w = strikeWeights(a.m, 0.6);
   a.c.run(at);
   a.c.array('KINn').set(w);
-  a.c.set('sV', 1.2); a.c.set('land', 1);
-  const A = a.c.run(n, { stroke: 0 });
+  const A = a.c.run(n, [{ name: 'stroke', at: 0, args: { sV: 1.2, land: 1 } }]);
   const b = drum();
   b.c.run(at);
   b.c.array('KIN').set(w);
-  b.c.set('sV', 1.2); b.c.set('land', 0);
-  const B = b.c.run(n, { stroke: 0 });
+  const B = b.c.run(n, [{ name: 'stroke', at: 0, args: { sV: 1.2 } }]);
   assert.ok(maxAbs(A.inside) > 1);
   assert.deepEqual(Array.from(A.inside), Array.from(B.inside));
   // ...and an event at sample k of a batch is the same as one at the start of the next
-  const c = drum(); c.c.set('sV', 1.2);
-  const C = Float32Array.from(c.c.run(at + n, { stroke: at }).inside);
-  const d = drum(); d.c.run(at); d.c.set('sV', 1.2);
-  const D = d.c.run(n, { stroke: 0 }).inside;
+  const c = drum();
+  const C = Float32Array.from(c.c.run(at + n, [{ name: 'stroke', at, args: { sV: 1.2 } }]).inside);
+  const d = drum(); d.c.run(at);
+  const D = d.c.run(n, [{ name: 'stroke', at: 0, args: { sV: 1.2 } }]).inside;
   assert.deepEqual(Array.from(C.subarray(at)), Array.from(D));
 });
 
 test('a held stroke and its release: the beater stays in, then comes back', () => {
   const { c } = drum();
-  c.set('sV', 1.5); c.set('sHold', 40);
-  c.run(4800, { stroke: 0 });
+  c.run(4800, [{ name: 'stroke', at: 0, args: { sV: 1.5, sHold: 40 } }]);
   assert.ok(c.get('Fc') > 20, `held: ${c.get('Fc')} N`);
-  c.run(4800, { release: 0 });
+  c.run(4800, [{ name: 'release', at: 0 }]);
   assert.equal(c.get('Fc'), 0);
   assert.ok(c.get('zb') < 0);
+});
+
+test('events in one batch run in sample order, several of a kind', () => {
+  // a stroke, a release, a second stroke: as three batches cut at those samples
+  const ev = [{ name: 'stroke', at: 2000, args: { sV: 1 } }, { name: 'stroke', at: 100, args: { sV: 2, sHold: 30 } }, { name: 'release', at: 900 }];
+  const a = drum(), A = Float32Array.from(a.c.run(4000, ev).inside);
+  const b = drum(), parts = [];
+  b.c.run(100);
+  parts.push(Float32Array.from(b.c.run(800, [ev[1]].map((e) => ({ ...e, at: 0 }))).inside));
+  parts.push(Float32Array.from(b.c.run(1100, [{ name: 'release', at: 0 }]).inside));
+  parts.push(Float32Array.from(b.c.run(2000, [{ name: 'stroke', at: 0, args: { sV: 1 } }]).inside));
+  assert.deepEqual(Array.from(A.subarray(100)), parts.flatMap((x) => Array.from(x)));
 });

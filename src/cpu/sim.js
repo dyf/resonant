@@ -4,7 +4,8 @@
  * of the next sample this voice outputs) }.
  *   grid  an instrument with the WebAssembly engines: the explicit grid, and (once the page sends mode shapes)
  *         the modal engine, switching between them as src/modal/policy.js says;
- *   kick  the kick drum's modal engine (src/kick).
+ *   kick  the kick drum's modal engine (src/kick);
+ *   bass  the bass's strings (src/bass), its hands and its amp.
  * They simulate at their own rate (fs), resample to the sound card's, and go to sleep (stop simulating) once
  * they have been silent for a while, waking at the next message that could make sound.
  */
@@ -15,6 +16,9 @@ import { Resampler } from '../engine/resample.js';
 import { CpuCore } from './core.js';
 import { ModalEngine } from '../modal/engine.js';
 import { KickEngine } from '../kick/engine.js';
+import { BassEngine } from '../bass/engine.js';
+import { bassModel } from '../bass/model.js';
+import { BassAmp } from '../bass/amp.js';
 import { airyModes } from '../engine/coupling.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
 
@@ -189,5 +193,54 @@ export class KickVoice extends SimVoice {
     this.disp.fill(0);
     for (let n = 0; n < D.ix.length; n++) { const k = D.ix[n], v = u[n] * D.scale; this.disp[k] = v; this.glow[k] = Math.max(Math.abs(v), this.glow[k] * dec); }
     this.post({ t: 'vis', id: this.id, u: this.disp.slice(), e: this.glow.slice(), load: this.busyMs / this.audioMs, engine: 'modes', modes: this.kick.count, beater: this.kick.beaterState });
+  }
+}
+
+/**
+ * The bass: its strings' modes, the hands' events at their samples (from the page: note { s, fret, how, hold },
+ * off { s, damp }, strings { tables }), the amp after the pickups. Reports each string's shape for drawing.
+ */
+export class BassVoice extends SimVoice {
+  constructor(id, post, instance, d, host) {
+    super(id, post, d.fs, host);
+    this.e = new BassEngine(instance);
+    this.e.setModel(bassModel({}, d.fs, [0, 0, 0, 0], d.tables));
+    this.amp = new BassAmp(d.fs); this.amp.set(d.amp); this.gain = d.gain; this.due = [];
+    this.peak = new Float32Array(4);
+  }
+  ready() { return this.e.ready; }
+  pushing() { return this.due.length > 0; }
+  onMessage(d) {
+    this.wake();
+    switch (d.t) {
+      case 'note': case 'off': case 'strings': this.due.push({ n: this.delayFor(d.at), d }); break;
+      case 'amp': this.amp.set(d.amp); break;
+      case 'clear': { const m = this.e.model; this.e.setModel(bassModel({}, this.fs, m.frets, m.opts)); this.amp.reset(); break; }
+    }
+  }
+  apply(d, at) {
+    const e = this.e, m = e.model;
+    if (d.t === 'note') {
+      e.damp(d.s, d.hold ?? 0, at);
+      if (d.fret !== m.frets[d.s]) e.fret(d.s, d.fret, at);
+      e.pluck(d.s, d.how, at);
+    } else if (d.t === 'off') e.damp(d.s, d.damp, at);
+    else if (d.t === 'strings') { m.opts = d.tables; for (let s = 0; s < 4; s++) e.fret(s, m.frets[s], at); }
+  }
+  produce(n) {
+    if (this.due.length) {
+      const now = this.due.filter((x) => x.n < n);
+      this.due = this.due.filter((x) => x.n >= n);
+      for (const x of this.due) x.n -= n;
+      for (const x of now) this.apply(x.d, x.n);
+    }
+    const x = this.amp.run(this.e.run(n).pickup), g = this.gain;
+    for (let i = 0; i < n; i++) x[i] *= g;
+    return x;
+  }
+  report() {
+    if (this.asleep) { this.post({ t: 'vis', id: this.id, asleep: true, load: this.busyMs / this.audioMs, engine: 'asleep' }); return; }
+    const strings = [0, 1, 2, 3].map((s) => ({ fret: this.e.model.frets[s], y: this.e.shape(s, 48).slice() }));
+    this.post({ t: 'vis', id: this.id, strings, load: this.busyMs / this.audioMs, engine: 'modes', modes: this.e.model.M });
   }
 }

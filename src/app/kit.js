@@ -53,15 +53,20 @@ export const PIECES = {
   drum: {   // the shaped drum: no key, no notes: for playing with on its own
     inst: 'drum', name: 'Drum', mic: [0.3, -0.15], gain: 0.9, pan: 0,
   },
+  bass: {   // notes, not strokes: MIDI notes on any channel but the drums' (10), and BASS_KEYS
+    inst: 'bass', name: 'Bass', gain: 0.9, pan: 0, melodic: true,
+  },
 };
-/** MIDI to gestures: notes -> {piece, where, scale, gesture}; controllers -> {piece, gesture}. */
+/** The bottom row of keys plays the bass: E minor pentatonic from low E, two octaves. */
+export const BASS_KEYS = { KeyZ: 28, KeyX: 31, KeyC: 33, KeyV: 35, KeyB: 38, KeyN: 40, KeyM: 43, Comma: 45, Period: 47, Slash: 50 };
+/** MIDI to gestures: notes -> {piece, where, scale, gesture}; controllers -> {piece, gesture}; melodic: the piece that plays notes off channel 10. */
 export function midiMap(pieces = PIECES) {
-  const notes = new Map(), cc = new Map();
+  const notes = new Map(), cc = new Map(), melodic = Object.keys(pieces).find((id) => pieces[id].melodic) ?? null;
   for (const [id, p] of Object.entries(pieces)) {
     for (const [n, [where, scale, gesture = 'strike']] of Object.entries(p.gm ?? {})) notes.set(+n, { piece: id, where, scale, gesture });
     for (const [c, gesture] of Object.entries(p.cc ?? {})) cc.set(+c, { piece: id, gesture });
   }
-  return { notes, cc };
+  return { notes, cc, melodic };
 }
 /** The key hint: which key plays what. */
 export const keyName = (code) => ({ Semicolon: ';', Quote: "'" })[code] ?? code.replace(/^Key/, '');

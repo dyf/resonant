@@ -45,6 +45,7 @@ def page(browser):
     pg.set_default_navigation_timeout(120000)
     pg.errors = []
     pg.on('pageerror', lambda e: pg.errors.append(str(e)))
-    pg.on('console', lambda m: pg.errors.append(m.text) if m.type == 'error' else None)
+    # WebGPU reports invalid objects and commands as console warnings; a test must not pass on a kernel that never ran
+    pg.on('console', lambda m: pg.errors.append(m.text) if m.type == 'error' or (m.type == 'warning' and 'Invalid' in m.text) else None)
     yield pg
     ctx.close()

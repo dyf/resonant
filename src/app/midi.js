@@ -37,7 +37,12 @@ export class MidiIn {
     this.on.status(this.inputs.length ? `MIDI: ${this.inputs.map((i) => i.name).join(', ')}. Play the kit.` : 'MIDI is on, but no device is connected. Plug in the kit.');
   }
   message(e) {
-    const [st, a, b] = e.data, kind = st & 0xf0, ms = e.timeStamp;
+    const [st, a, b] = e.data, kind = st & 0xf0, ms = e.timeStamp, ch = st & 0x0f;
+    // a melodic instrument (the bass) takes notes on every channel but the drums' (10)
+    if (ch !== 9 && this.map.melodic && (kind === 0x90 || kind === 0x80)) {
+      this.on.gesture(this.map.melodic, { gesture: 'note', on: kind === 0x90 && b > 0, pitch: a, vel: b / 127 }, ms);
+      return;
+    }
     if (kind === 0x90 && b > 0) {
       const m = this.map.notes.get(a); if (!m) return;
       if (m.gesture === 'foot') {   // a pedal note: a quick chick

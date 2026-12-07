@@ -12,7 +12,7 @@ import { OUT_MAX } from '../parts/assembly.js';
 import { DRUM2, DRUM2_CARRY, drum2Model, drum2Params } from '../parts/drum2.js';
 
 export class KickEngine {
-  constructor(instance) { this.instance = instance; this.model = null; this.at = {}; this.outside = { front: 1, top: 0 }; }
+  constructor(instance) { this.instance = instance; this.model = null; this.events = []; this.outside = { front: 1, top: 0 }; }
   get ready() { return !!this.model; }
   get count() { return this.model ? this.model.M : 0; }
 
@@ -50,16 +50,20 @@ export class KickEngine {
   /** The outside channel: the front mic's gain (1: as the model says) and the close mic's. */
   setOutside(o) { this.outside = o; if (this.model) this.setBeater(this.beater); }
 
-  stroke(v, hold = 0) { this.c.set('sV', v); this.c.set('sHold', hold); this.c.set('land', 0); this.at = { stroke: 0 }; }
-  release() { if (this.at.stroke === undefined) this.at = { release: 0 }; else this.c.set('sHold', 0); }
-  get holding() { return this.model ? (this.at.stroke !== undefined ? this.c.get('sHold') : this.c.get('hold')) > 0 : false; }
+  stroke(v, hold = 0) { this.events = [{ name: 'stroke', at: 0, args: { sV: v, sHold: hold, land: 0 } }]; }
+  release() { this.events.push({ name: 'release', at: 0 }); }
+  get holding() {
+    if (!this.model) return false;
+    const last = this.events.at(-1);
+    return last ? last.name === 'stroke' && last.args.sHold > 0 : this.c.get('hold') > 0;
+  }
 
   reset() {
     if (!this.model) return;
     for (const k of ['u', 'up', 'F_', 'q', 'qp', 'z', 'dbuf']) this.c.array(k).fill(0);
     for (const k of DRUM2_CARRY) this.c.set(k, 0);
     this.c.set('zb', -0.02); this.c.set('r', Math.sqrt(2e-12));
-    this.at = {};
+    this.events = [];
   }
 
   /** n samples at both mics: views of the engine's own buffers, valid until the next run. */
@@ -67,8 +71,8 @@ export class KickEngine {
     if (!this.tapes || this.tapes.inside.length < n) this.tapes = { inside: new Float32Array(Math.max(n, 1024)), front: new Float32Array(Math.max(n, 1024)) };
     const inside = this.tapes.inside.subarray(0, n), front = this.tapes.front.subarray(0, n);
     for (let t0 = 0; t0 < n; t0 += OUT_MAX) {
-      const m = Math.min(OUT_MAX, n - t0), o = this.c.run(m, this.at);
-      this.at = {};
+      const m = Math.min(OUT_MAX, n - t0), o = this.c.run(m, this.events);
+      this.events = [];
       inside.set(o.inside, t0); front.set(o.front, t0);
     }
     return { inside, front };

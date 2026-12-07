@@ -1,4 +1,5 @@
 """Smoke test of the built page: engines, instruments, shapes, grid size, and the dev benchmark."""
+import pytest
 
 
 def set_grid(page, G):
@@ -205,4 +206,33 @@ def test_auto_places_each_instrument(page, server):
     page.click('#inst button[data-v=crash]')
     page.evaluate('() => { const w = document.getElementById("wash"); w.value = 0; w.dispatchEvent(new Event("input")); }')
     wait_status(page, 'Crash on the GPU', timeout=120000)
+    assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)
+
+
+@pytest.mark.parametrize('engine', ['cpu', 'gpu'])
+def test_bass_plays(page, server, engine):
+    """The bass on show: a click on a string at a fret plays it, keys play notes; its strings are drawn moving."""
+    page.goto(f'{server}/dist/drumkit.html#engine={engine}')
+    wait_status(page, 'Drum on the')
+    page.click('#inst button[data-v=bass]')
+    wait_status(page, 'Bass on the ' + ('CPU' if engine == 'cpu' else 'GPU'), timeout=120000)
+    page.evaluate('scrollTo(0, 0)')                      # the picker's click scrolled the page
+    box = page.locator('#fig').bounding_box()
+    # the A string (second from the bottom) at about the fifth fret: the strings' rows sit around 36% of the height
+    page.mouse.move(box['x'] + box['width'] * 0.3, box['y'] + box['height'] * 0.36 + 2 * min(box['height'] * 0.09, 34))
+    page.mouse.down(); page.wait_for_timeout(300); page.mouse.up()
+    # the first click starts the sound, and every voice is made again for it (software WebGPU recompiles the kit)
+    page.wait_for_function('() => { const v = kitVoices.get("bass"); return v && !v.busy; }', timeout=120000)
+    page.wait_for_timeout(1000)
+    page.evaluate('kitPeaks()')
+    page.keyboard.down('z'); page.wait_for_timeout(400); page.keyboard.up('z')
+    # software WebGPU runs the kit's kernel far slower than real time: the note arrives late there
+    for _ in range(40):
+        page.wait_for_timeout(800)
+        peaks = page.evaluate('kitPeaks()')
+        if peaks['bass']['peak'] > 1e-3:
+            break
+    assert peaks['bass']['peak'] > 1e-3, peaks['bass']
+    assert peaks['bass']['where'] == ('gpu' if engine == 'gpu' else 'WebAssembly in a thread of its own'), peaks['bass']
+    assert 'E1' in page.inner_text('#note') or 'string' in page.inner_text('#note')
     assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)

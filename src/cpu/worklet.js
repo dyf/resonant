@@ -14,7 +14,7 @@
  * Messages out: vis {id, ...} (displacement, energy, load, engine) about 30 times a second per simulating voice;
  *               under {id} (a ring voice's samples ran out); err.
  */
-import { GridVoice, KickVoice } from './sim.js';
+import { GridVoice, KickVoice, BassVoice } from './sim.js';
 
 const RING = 32768;          // a ring voice's samples posted by the page
 
@@ -107,7 +107,8 @@ class KitProcessor extends AudioWorkletProcessor {
         const v = d.kind === 'ring' ? new RingVoice(d.id, this.post)
           : d.kind === 'port' ? new PortVoice(d.id, this.post, d.port)
           : d.kind === 'grid' ? new GridVoice(d.id, this.post, inst(), d, this.host)
-          : d.kind === 'kick' ? new KickVoice(d.id, this.post, inst(), d, this.host) : null;
+          : d.kind === 'kick' ? new KickVoice(d.id, this.post, inst(), d, this.host)
+          : d.kind === 'bass' ? new BassVoice(d.id, this.post, inst(), d, this.host) : null;
         if (!v) throw new Error(`unknown voice kind ${d.kind}`);
         this.voices.set(d.id, v);
         break;

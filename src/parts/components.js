@@ -168,7 +168,7 @@ export const closeMic = ({ part }) => ({
   p3: { acc: ['wm'], mode: { [part]: 'wm += @TOP*@un;' } },
   s3: 'let top = (wm - 2.0*wm1 + wm2) / (h*h); wm2 = wm1; wm1 = wm;',
   events: {
-    stroke: { args: ['land'], acc: ['micA', 'micB'], mode: { [part]: 'if (land > 0.5) { @TOP = TOPn[i]; }\nmicA += @TOP*@u; micB += @TOP*@up;' }, s2: 'if (land > 0.5) { wm1 = micA; wm2 = micB; }' },
+    stroke: { args: ['sV', 'sHold', 'land'], acc: ['micA', 'micB'], mode: { [part]: 'if (land > 0.5) { @TOP = TOPn[i]; }\nmicA += @TOP*@u; micB += @TOP*@up;' }, s2: 'if (land > 0.5) { wm1 = micA; wm2 = micB; }' },
   },
 });
 

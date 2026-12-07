@@ -4,9 +4,9 @@
  *   load(model)        allocate and fill (model: counts, arrays, params, init: see src/parts/assembly.js)
  *   set(name, v)       a count, param or state;  get(name)
  *   array(name)        a view of an array (per-mode ones M long)
- *   run(n, at)         n samples; at: { event: sample } for events this batch -> { output: Float32Array view }
+ *   run(n, events)     n samples; events this batch: [{ name, at, args }] -> { output: Float32Array view }
  */
-import { cLayout, OUT_MAX } from './assembly.js';
+import { cLayout, eventSlots, EV_MAX, OUT_MAX } from './assembly.js';
 
 export class AssemblyCpu {
   constructor(instance, a) { this.x = instance.exports; this.a = a; this.L = cLayout(a); this.fn = this.x[`${a.id}_run`]; }
@@ -52,11 +52,11 @@ export class AssemblyCpu {
   }
 
   /** n samples (at most OUT_MAX); events at sample offsets this batch. Views valid until the next run. */
-  run(n, at = {}) {
-    const H = this.u32(), L = this.L;
-    for (const e of this.a.events) H[L.words[`at_${e.name}`]] = at[e.name] ?? 0xffffffff;
+  run(n, events = []) {
+    const H = this.u32(), F = this.f32(), L = this.L, ev = L.words.ev, eva = L.words.eva;
+    eventSlots(this.a, events, (k, at, kind) => { H[ev + 2 * k] = at; H[ev + 2 * k + 1] = kind; }, (k, j, v) => { F[eva + 4 * k + j] = v; });
     this.fn(this.base, n);
-    for (const e of this.a.events) H[L.words[`at_${e.name}`]] = 0xffffffff;
+    for (let k = 0; k < EV_MAX; k++) H[ev + 2 * k] = 0xffffffff;
     return Object.fromEntries(this.a.outputs.map((o) => [o, this.array(`out_${o}`).subarray(0, n)]));
   }
 }

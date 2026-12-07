@@ -55,7 +55,18 @@ Still to do: point couplings between parts (a bridge), constraints (a fret), 1-D
 and the kit kernel built without text rewriting. The bass brings the first three; they get built as it needs
 them.
 
-## Then: the bass
+## Step 7: the bass
 
-Strings (1-D grids, stiff, with tension modulation), frets and fingers (contact), a bridge into a body (modal),
-a magnetic pickup, an amp (signal processing in the audio thread, after the pickup).
+Done (README, "The bass"): four strings as one modal assembly with tension modulation, hands (plucks, fretting
+as retuning at the sample with the motion kept, damping), two pickups and an amp, on both engines; notes from
+the pointer, keys and MIDI. What it added to the assembly machinery: an event queue (up to 8 events a batch, in
+sample order, several of a kind), per-part events, `next` arrays the host fills, an implicit per-mode `post`
+hook, per-assembly mode caps, and the K1/K2 form of the modal step (float32 pitch).
+
+Not yet: bends and vibrato (the tables would need to ramp through a batch), slides, fret buzz and slap (the
+string meeting the frets: a contact on many points), the neck's and body's own modes at the bridge (dead
+spots), and choosing between the two pickups' tones by hand.
+
+## Then: guitar
+
+Six strings, the same parts; a body that matters more (acoustic), or the amp that matters most (electric).

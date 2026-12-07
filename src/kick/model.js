@@ -259,16 +259,17 @@ export function kickModel(p = {}, fs = 48000) {
   };
   const decay = (w) => { const f = w / (2 * Math.PI); return 6.9 / P.t60 + ((P.hfDb / 8.686) * (f / 1000) ** 2) / (1 + f / 4000); };
   const A1 = new Float32Array(M), A2 = new Float32Array(M), UD = new Float32Array(M), UDH = new Float32Array(M);
+  const K1 = new Float32Array(M), K2 = new Float32Array(M);   // 2 - A1, 1 - A2 from the doubles: small, so float32 keeps the pitch
   const LAM = new Float32Array(M), KIN = new Float32Array(M), VOL = new Float32Array(M), W = new Float32Array(M), TOP0 = new Float32Array(M);
   kept.forEach((md, i) => {
     const { s0, Kt } = coefs(md.w, decay(md.w));
-    A1[i] = (2 - Kt) / (1 + s0); A2[i] = (1 - s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
+    A1[i] = (2 - Kt) / (1 + s0); A2[i] = (1 - s0) / (1 + s0); K1[i] = (2 * s0 + Kt) / (1 + s0); K2[i] = (2 * s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
     LAM[i] = md.lam; KIN[i] = md.head === 0 ? md.kin : 0; VOL[i] = md.vol; W[i] = md.w;
   });
   if (P.topMic) closeMic(kept, a, P.topMic, TOP0);
   if (port) {
     const i = M - 1, wP = 2 * Math.PI * 60, dec = wP / (2 * P.portQ), { s0 } = coefs(0, dec);
-    A1[i] = 2 / (1 + s0); A2[i] = (1 - s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
+    A1[i] = 2 / (1 + s0); A2[i] = (1 - s0) / (1 + s0); K1[i] = (2 * s0) / (1 + s0); K2[i] = (2 * s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
     VOL[i] = portA / Math.sqrt(portMass);
   }
   const NC = cav.length, CW = new Float32Array(NC), B1 = new Float32Array(NC), B2 = new Float32Array(NC), CUDH = new Float32Array(NC), OUT = new Float32Array(NC);
@@ -289,7 +290,7 @@ export function kickModel(p = {}, fs = 48000) {
   const Mm = (RHO * 0.6133) / (Math.PI * a), Rm = (4 * Math.PI * C_AIR * Mm * Mm) / RHO;
   const Rf = (RHO * C_AIR) / area, Mf = Mm, Cf = a / C_AIR / Rf;
   return {
-    P, fs, h, M, Mb, Mr, port, NC, A1, A2, UD, UDH, LAM, KIN, VOL, W, TOP0, TOP: micTurn(kept, TOP0, P.topMic?.[2] ?? 0), CW, B1, B2, CUDH, OUT, rowPtr, col, val,
+    P, fs, h, M, Mb, Mr, port, NC, A1, A2, K1, K2, UD, UDH, LAM, KIN, VOL, W, TOP0, TOP: micTurn(kept, TOP0, P.topMic?.[2] ?? 0), CW, B1, B2, CUDH, OUT, rowPtr, col, val,
     betaB, betaR, room: { Mm, Rm, Mf, Rf, Cf }, beaterMass: P.beaterMass,
     front: { delay: Math.round((P.L / C_AIR) * fs), gain: RHO / (4 * Math.PI * P.frontDist) },
     ids: kept.map((md) => `${md.head}:${md.m}:${md.j.toFixed(6)}`).concat(port ? ['port'] : []),

@@ -52,7 +52,7 @@ export function drum2Model(m) {
   return {
     counts: { M, e0: m.Mb, e1: M, NC, NCH: chStart.length, nnz, DLEN },
     arrays: {
-      A1: m.A1, A2: m.A2, UD: m.UD, UDH: m.UDH, LAM: m.LAM, VOL: m.VOL, KIN: m.KIN, TOP, KINn: m.KIN, TOPn: TOP,
+      K1: m.K1, K2: m.K2, UD: m.UD, UDH: m.UDH, LAM: m.LAM, VOL: m.VOL, KIN: m.KIN, TOP, KINn: m.KIN, TOPn: TOP,
       u: zeros(M), up: zeros(M), CW: m.CW, B1: m.B1, B2: m.B2, CUDH: m.CUDH, OUT: m.OUT, val: m.val, valT,
       rowPtr: Uint32Array.from(m.rowPtr), col: Uint32Array.from(m.col), colPtr, rowT,
       chStart: Uint32Array.from(chStart), chLen: Uint32Array.from(chLen), rowCh,

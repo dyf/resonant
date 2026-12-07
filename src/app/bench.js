@@ -6,6 +6,9 @@ import { probeOperators } from '../modal/modes.js';
 import { airyModes } from '../engine/coupling.js';
 import { kick } from '../instruments/kick.js';
 import { KickEngine } from '../kick/engine.js';
+import { BassEngine, bassPluck } from '../bass/engine.js';
+import { bassModel } from '../bass/model.js';
+import { BASS_KIND, bassLayout, bassRestState } from '../bass/wgsl.js';
 import { tom } from '../instruments/tom.js';
 import { kickLayout, kickRestState, kickParams } from '../kick/wgsl.js';
 
@@ -160,6 +163,26 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output, threads }) {
     e.run(Math.round(fs * 0.05));
     const t0 = performance.now(), n = Math.round(fs * 0.5); e.run(n);
     log(`Kick CPU at ${fs / 1000} kHz: ${((n / fs) * 1000 / (performance.now() - t0)).toFixed(2)}× real time (${e.count} modes)`);
+  }
+  // the bass: four strings, one plucked after another (each still ringing), on the CPU and on the GPU
+  {
+    const fs = 48000, e = new BassEngine(instance), m = bassModel({}, fs);
+    e.setModel(m); for (let s = 0; s < 4; s++) e.pluck(s, { force: 3 });
+    e.run(Math.round(fs * 0.05));
+    const t0 = performance.now(), n = Math.round(fs * 0.5); e.run(n);
+    log(`Bass CPU at 48 kHz: ${((n / fs) * 1000 / (performance.now() - t0)).toFixed(2)}× real time (${m.M} modes)`);
+    if (gpu && !gpu.software) {
+      const batch = 2048, gm = bassModel({}, fs), K = await gpu.buildModal(BASS_KIND);
+      gpu.loadModal(K, gm, bassRestState(bassLayout(gm)));
+      const run = (events) => new Promise((res) => { let ms = null; gpu.dispatchModal(K, batch, events, null, { timing: (w, g) => { ms = g; }, vis: () => res(ms) }); });
+      const plucks = [0, 1, 2, 3].map((s) => { const p = bassPluck(gm, s, { force: 3 }); for (const w of p.writes) gpu.writeModal(K, w.name, w.data, w.at); return p.event; });
+      await run(plucks);
+      const t1 = performance.now(); let g = 0; const k = 10;
+      for (let i = 0; i < k; i++) g += (await run([])) ?? NaN;
+      const wall = (performance.now() - t1) / k, audio = (batch / fs) * 1000;
+      log(`Bass GPU at 48 kHz: wall ${(audio / wall).toFixed(2)}× real time; GPU alone ${(audio / (g / k)).toFixed(2)}× (${gm.M} modes)`);
+      gpu.release(K);
+    }
   }
   // the kick and toms on the GPU's modal kernel: batches one after another, as a voice runs them
   if (gpu && !gpu.software) {

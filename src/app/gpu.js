@@ -3,7 +3,7 @@ import { splitCounts, splitFloats } from '../engine/wgsl-split.js';
 import { genWGSLKit, genRetimeWGSLKit, STORAGE } from '../engine/wgsl-kit.js';
 import { VK_EPS } from '../engine/coupling.js';
 import { layout, packParams } from '../engine/params.js';
-import { genKickWGSL, kickLayout, kickParams, KQ_WORDS, KICK_CAPACITY } from '../kick/wgsl.js';
+import { DRUM2_KIND } from '../kick/wgsl.js';
 
 export const TAPE_CAPACITY = 4096; // most audio samples one dispatch can produce
 const MAX_IN_FLIGHT = 3;
@@ -266,7 +266,7 @@ export class GpuEngine {
     const ARENA = STORAGE, size = { rw: 0, ro: 0, rou: 0, xba: 0 };
     const bases = slots.map((k) => { const b = {}; for (const n in k.words) { b[n] = size[ARENA[n]]; size[ARENA[n]] += k.words[n]; } return b; });
     const WG = Math.min(512, this.WG);
-    const { code, groups } = genWGSLKit(slots.map((k, i) => (k.modal ? { modal: true, name: k.name, bases: bases[i], groups: 1 }
+    const { code, groups } = genWGSLKit(slots.map((k, i) => (k.modal ? { modal: true, kind: k.kind, name: k.name, bases: bases[i], groups: 1 }
       : { spec: k.spec, grid: k.grid, bases: bases[i], groups: k.groups })), WG, { subgroups: this.subgroups });
     const module = dev.createShaderModule({ code });
     const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error');
@@ -313,7 +313,7 @@ export class GpuEngine {
     const busy = new Set(jobs.map((j) => j.K));
     for (const k of this.kit.order) {
       if (busy.has(k)) continue;
-      const u32 = new Uint32Array(k.block); u32[k.modal ? 0 : k.lay.off.steps] = 0;   // no steps (a kick: n = 0)
+      const u32 = new Uint32Array(k.block); u32[k.modal ? k.kind.nWord : k.lay.off.steps] = 0;   // no steps (a kick: n = 0)
       this.device.queue.writeBuffer(k.params, 0, k.block);
     }
     const q = jobs[0].q;
@@ -327,36 +327,38 @@ export class GpuEngine {
     pass.setPipeline(kit.pipeline); pass.setBindGroup(0, kit.bind); pass.dispatchWorkgroups(kit.groups); pass.end();
   }
 
-  /* ------------------------ the two-head drums (kick, toms) ------------------------ */
+  /* ------------------------ modal assemblies (kick, toms, bass) ------------------------ */
 
   /**
-   * A modal kernel for a kick or tom (src/kick/wgsl.js): one workgroup. Its own dispatch in the frame (beside
-   * the kit's). loadModal() gives it a model and a state; dispatchModal() runs a batch like dispatch() does.
+   * A modal kernel: an assembly (src/parts) of some kind (DRUM2_KIND, BASS_KIND: its kernel, its layout, its
+   * batches' parameters), in one workgroup. Its own dispatch in the frame (beside the kit's). loadModal() gives
+   * it a model and a state; dispatchModal() runs a batch like dispatch() does.
    */
-  async buildModal() {
+  async buildModal(kind = DRUM2_KIND) {
     const dev = this.device;
-    if (!this.modalPipe) {
-      const code = genKickWGSL({ subgroups: this.subgroups, WG: this.WG }), module = dev.createShaderModule({ code });
+    this.modalPipes ??= {};
+    if (!this.modalPipes[kind.name]) {
+      const code = kind.wgsl({ subgroups: this.subgroups, WG: this.WG }), module = dev.createShaderModule({ code });
       const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error');
-      if (errors.length) { const lines = code.split('\n'); throw new Error(`The kick's GPU kernel failed to compile: ${errors.map((m) => `line ${m.lineNum}: ${m.message} [${lines[m.lineNum - 1]?.trim()}]`).join('; ')}`); }
-      this.modalPipe = await dev.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } });
+      if (errors.length) { const lines = code.split('\n'); throw new Error(`The ${kind.name}'s GPU kernel failed to compile: ${errors.map((m) => `line ${m.lineNum}: ${m.message} [${lines[m.lineNum - 1]?.trim()}]`).join('; ')}`); }
+      this.modalPipes[kind.name] = await dev.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } });
     }
-    return { modal: true, NN: 0, inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0, groups: 1,
-      params: dev.createBuffer({ size: KQ_WORDS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }) };
+    return { modal: true, kind, NN: 0, inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0, groups: 1,
+      params: dev.createBuffer({ size: kind.words * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }) };
   }
-  /** A kick or tom as part of the kit: its modal kernel among the kit's workgroups, its data in the shared buffers. */
-  async addModalVoice(name, kit = this.kit) {
-    const dev = this.device;
-    const k = { kit, modal: true, name, groups: 1, words: { st: KICK_CAPACITY.st, tape: 2 * TAPE_CAPACITY, md: KICK_CAPACITY.md, ix: KICK_CAPACITY.ix },
-      NN: KICK_CAPACITY.read / 3, params: dev.createBuffer({ size: KQ_WORDS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
-      block: new ArrayBuffer(KQ_WORDS * 4), inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0 };
+  /** A modal voice as part of the kit: its kernel among the kit's workgroups, its data in the shared buffers. */
+  async addModalVoice(name, kit = this.kit, kind = DRUM2_KIND) {
+    const dev = this.device, cap = kind.capacity;
+    const k = { kit, modal: true, kind, name, groups: 1, words: { st: cap.st, tape: kind.tapes * TAPE_CAPACITY, md: cap.md, ix: cap.ix },
+      NN: cap.read / 3, params: dev.createBuffer({ size: kind.words * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+      block: new ArrayBuffer(kind.words * 4), inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0 };
     kit.slots.push(k);
     await this.rebuildKit(kit);
     return k;
   }
-  /** Give a modal kernel its model and state (Float32Array, kickLayout's stateWords long); replaces its buffers. */
+  /** Give a modal kernel its model and state (Float32Array, its layout's stateWords long); replaces its buffers. */
   loadModal(K, model, state) {
-    const lay = kickLayout(model);
+    const lay = K.kind.layout(model);
     if (K.kit) {   // a kit slot: write into its regions (sized for any kick or tom)
       this.put(K, 'md', 0, lay.floats); this.put(K, 'ix', 0, lay.indices); this.put(K, 'st', 0, state);
       K.model = model; K.lay = lay; K.st = true;
@@ -368,10 +370,10 @@ export class GpuEngine {
     const mk = (data, usage) => { const b = dev.createBuffer({ size: data.byteLength, usage: usage | U.COPY_DST }); dev.queue.writeBuffer(b, 0, data); return b; };
     K.md = mk(lay.floats, U.STORAGE); K.ix = mk(lay.indices, U.STORAGE);
     K.st = mk(state, U.STORAGE | U.COPY_SRC);
-    K.tape = dev.createBuffer({ size: TAPE_CAPACITY * 8, usage: U.STORAGE | U.COPY_SRC });
-    K.bind = dev.createBindGroup({ layout: this.modalPipe.getBindGroupLayout(0), entries: [K.params, K.st, K.md, K.ix, K.tape].map((buffer, binding) => ({ binding, resource: { buffer } })) });
-    K.pipeline = this.modalPipe; K.model = model; K.lay = lay;
-    K.NN = KICK_CAPACITY.read / 3;   // the read-back copies 3 NN words: the state that changes
+    K.tape = dev.createBuffer({ size: TAPE_CAPACITY * 4 * K.kind.tapes, usage: U.STORAGE | U.COPY_SRC });
+    K.bind = dev.createBindGroup({ layout: this.modalPipes[K.kind.name].getBindGroupLayout(0), entries: [K.params, K.st, K.md, K.ix, K.tape].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+    K.pipeline = this.modalPipes[K.kind.name]; K.model = model; K.lay = lay;
+    K.NN = K.kind.capacity.read / 3;   // the read-back copies 3 NN words: the state that changes
     K.at = { tape: [K.tape, 0], st: [K.st, 0] };
     K.pool = [];                   // read-back buffers sized for this model
     return lay;
@@ -384,19 +386,25 @@ export class GpuEngine {
     put(K.lay.off.okinN, w);
     if (top?.length === w.length) put(K.lay.off.otopN, top);   // the close mic, turned with the stroke
   }
-  /** One batch of a modal kernel: k samples (both mics), events at sample offsets (kickParams). */
-  dispatchModal(K, k, beater, events, on) {
+  /** Write a modal kernel's state array (by name, from word `at` within it): the next tables a bass string takes. */
+  writeModal(K, name, data, at = 0) {
+    if (!K?.lay) return;
+    const off = (K.lay.off[name] + at) * 4;
+    if (K.kit) this.put(K, 'st', off, data); else this.device.queue.writeBuffer(K.st, off, data);
+  }
+  /** One batch of a modal kernel: k samples (each of its outputs), what the batch needs (its kind's params()). */
+  dispatchModal(K, k, a, b, on) {
     if (!K?.st || K.dropped || K.inFlight >= MAX_IN_FLIGHT) return false;
     const own = !this.frame;
     if (own) this.beginFrame();
     if (K.kit && (K.kit !== this.kit || !K.kit.ready || this.frame?.jobs.some((j) => j.K === K))) { if (own) this.endFrame(); return false; }
     const dev = this.device, f = this.frame;
-    K.block = kickParams(K.model, K.lay, beater, k, events);
+    K.block = K.kind.params(K, k, a, b);
     dev.queue.writeBuffer(K.params, 0, K.block);
     let rb = K.pool.find((b) => !b.busy);
     if (!rb) {
       const R = GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST;
-      rb = { tape: dev.createBuffer({ size: TAPE_CAPACITY * 8, usage: R }), state: dev.createBuffer({ size: K.NN * 12, usage: R }),
+      rb = { tape: dev.createBuffer({ size: TAPE_CAPACITY * 4 * K.kind.tapes, usage: R }), state: dev.createBuffer({ size: K.NN * 12, usage: R }),
         time: this.timestamps ? dev.createBuffer({ size: 16, usage: R }) : null };
       K.pool.push(rb);
     }
@@ -406,7 +414,7 @@ export class GpuEngine {
     else if (rb.time && timedSoFar < MAX_FRAME_JOBS) q = timedSoFar;
     if (!K.kit) this.encodeRun(f.enc, K, q != null ? { timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 2 * q, endOfPassWriteIndex: 2 * q + 1 } } : undefined);
     K.inFlight++; rb.busy = true;
-    f.jobs.push({ K, k, rb, q, on, fs: K.model.fs, seq: K.seq++, tapeWords: 2 * k });
+    f.jobs.push({ K, k, rb, q, on, fs: K.model.fs, seq: K.seq++, tapeWords: K.kind.tapes * k });
     if (own) this.endFrame();
     return true;
   }

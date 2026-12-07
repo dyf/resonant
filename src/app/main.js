@@ -1,6 +1,8 @@
 import { INSTRUMENTS } from '../instruments/index.js';
 import { kick } from '../instruments/kick.js';
 import { tom } from '../instruments/tom.js';
+import { bass, OPEN } from '../instruments/bass.js';
+import { BASS_DEFAULTS } from '../bass/model.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
 import { defaultsFor } from '../instruments/controls.js';
 import { addHit } from '../engine/params.js';
@@ -12,7 +14,7 @@ import { Meter } from './meter.js';
 import { runBench } from './bench.js';
 import { makeVoice } from './voices.js';
 import { MidiIn } from './midi.js';
-import { PIECES, keyName } from './kit.js';
+import { PIECES, keyName, BASS_KEYS } from './kit.js';
 import { Clock, placeVoice } from './clock.js';
 import { startThread, refuseThreads } from './thread.js';
 
@@ -20,7 +22,7 @@ import { startThread, refuseThreads } from './thread.js';
 const $ = (id) => document.getElementById(id);
 // seconds of audio the GPU engine computes ahead: what a hit waits before it sounds. Starts low; each time the
 // worklet runs dry it grows (up to the max), and it creeps back down after a while without dropouts.
-const ALL = { ...INSTRUMENTS, kick, tom };   // the kick and toms are modal (src/kick), outside the grid instruments' code generators
+const ALL = { ...INSTRUMENTS, kick, tom, bass };   // the kick, toms and bass are modal assemblies (src/parts), outside the grid instruments' code generators
 const specOf = (piece) => ALL[PIECES[piece].inst];
 const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 
@@ -37,6 +39,14 @@ let ui = settingsFor('drum');   // the instrument on show: the controls read and
 // the voices playing, one per instrument once it has been played, and the one on show
 const voices = new Map();
 let voice = null, paused = false;
+const isBass = (v) => v?.spec.kind === 'bass';
+const drawable = (v) => !!v && (!!v.grid || isBass(v));
+/** The picture for a voice: its grid, or (the bass) none: it draws its strings. */
+function showVoice(v) {
+  if (v.grid) { renderer.setGrid(v.grid); const slider = $('gridsz'); slider.max = v.maxG; slider.value = v.grid.G; }
+  else renderer.grid = null;
+  $('gridsz').closest('label').style.display = v.grid ? '' : 'none';
+}
 
 const wasm = Uint8Array.from(atob($('wasm').textContent.trim()), (c) => c.charCodeAt(0));
 const wasmMeta = JSON.parse($('wasm-meta').textContent);
@@ -86,11 +96,10 @@ let showToken = 0;
 async function show(inst) {
   const token = ++showToken;
   shared.inst = inst; ui = settingsFor(inst); syncControls();
-  const v = voices.get(inst)?.grid ? voices.get(inst) : await build(inst);
+  const v = drawable(voices.get(inst)) ? voices.get(inst) : await build(inst);
   if (!v || token !== showToken) return;
   voice = v;
-  renderer.setGrid(v.grid); renderer.setSurface(null);
-  const slider = $('gridsz'); slider.max = v.maxG; slider.value = v.grid.G;
+  showVoice(v); if (v.grid) renderer.setSurface(null);
   meter.reset();
   showPitch(); describe();
 }
@@ -99,8 +108,7 @@ async function configure() {
   const token = ++showToken, inst = shared.inst, v = await build(inst);
   if (!v || token !== showToken) return;
   voice = v;
-  renderer.setGrid(v.grid);
-  const slider = $('gridsz'); slider.max = v.maxG; slider.value = v.grid.G;
+  showVoice(v);
   meter.reset();
   showPitch(); describe();
 }
@@ -138,7 +146,7 @@ function updateParams() { if (!voice || voice.busy) return; voice.update(ui); sh
 function showPitch() { const p = voice.pitch(); $('hz').textContent = p.hz; $('note').textContent = p.text; }
 
 function describe() {
-  if (!voice?.grid) return;
+  if (!drawable(voice)) return;
   $('gridLab').textContent = voice.gridLabel();
   const noGpu = ui.backend === 'gpu' && !gpu ? ' No WebGPU in this browser, so the CPU engine is running.' : '';
   setStatus(voice.status('') + (audio.ready ? '' : ' Sound starts on your first hit.') + noGpu, voice.backend === 'gpu' && gpu.software);
@@ -157,6 +165,7 @@ const volumeGain = () => 0.4 + 4 * shared.vol ** 2;
 
 // for tests: each instrument's loudest output sample since the last call, as the worklet mixed it
 let peaksWanted = null;
+window.kitVoices = voices;   // for tests and debugging
 window.kitPeaks = () => new Promise((res) => { peaksWanted = res; audio.post({ t: 'peaks' }); })
   .then((v) => Object.fromEntries([...voices].map(([inst, x]) => [inst, { peak: v[x.id] ?? 0, where: x.backend === 'gpu' ? 'gpu' : x.thread() }])));
 
@@ -186,6 +195,7 @@ function setMic(u) { if (!voice?.grid || !voice.insideAt(u) || voice.spec.kind =
 const midi = new MidiIn({
   gesture: (piece, e, ms) => {
     if (e.gesture === 'strike') return play(piece, e.vel, ms, e.u);   // without a place: where its player usually hits
+    if (e.gesture === 'note') return perform(piece, e, ms);
     if (e.gesture === 'pedal') { settingsFor(piece).pedal = e.value; if (shared.inst === piece && $('pedal')) $('pedal').value = e.value; }
     if (e.gesture === 'foot') { shared.foot = e.down; $('foot')?.setAttribute('aria-pressed', String(e.down)); }
     perform(piece, e, ms);
@@ -213,6 +223,11 @@ function tick(now) {
     gpu?.beginFrame();   // every GPU voice's batch in one submit
     try { for (const v of voices.values()) v.tick(c); } finally { gpu?.endFrame(); }
   }
+  if (isBass(voice)) {
+    renderer.drawBass(voice.strings, { scale: bass.scale, pickups: [BASS_DEFAULTS.pickups.neck, BASS_DEFAULTS.pickups.bridge], held: bassHeld });
+    meter.draw(now, voice.backend, voice.backend === 'gpu' && gpu.software, voice.asleep ? 'asleep' : voice.engine);
+    return;
+  }
   if (!voice?.grid) return;
   if (voice.surface) { renderer.setSurface(voice.surface); voice.surface = null; }
   renderer.draw({ look: voice.spec.look, shape: voice.spec.look ? 0 : SHAPE_NAMES.indexOf(ui.shape), snapshot: ui.snapshot,
@@ -228,8 +243,20 @@ const pointer = (e) => { const r = fig.getBoundingClientRect(); return renderer.
 let drag = null;
 
 fig.addEventListener('contextmenu', (e) => e.preventDefault());
+// the bass: a string at a fret (past the frets: open), held while the pointer is down
+let bassHeld = [0, 0, 0, 0], bassPointer = null;
+function bassNote(on, at) {
+  if (on) {
+    const v = 0.55 + 0.45 * Math.random() * 0.4;
+    bassPointer = { pitch: OPEN[at.s] + at.fret, ...at };
+    bassHeld[at.s] = at.fret;
+    perform('bass', { gesture: 'note', on: true, pitch: bassPointer.pitch, s: at.s, fret: at.fret, vel: v });
+  } else if (bassPointer) { perform('bass', { gesture: 'note', on: false, pitch: bassPointer.pitch }); bassPointer = null; }
+}
+const bassPoint = (e) => { const r = fig.getBoundingClientRect(); return renderer.bassAt(e.clientX - r.left, e.clientY - r.top, bass.scale); };
 fig.addEventListener('pointerdown', (e) => {
   fig.setPointerCapture(e.pointerId);
+  if (isBass(voice)) { const at = bassPoint(e); if (at) { ensureAudio(); bassNote(true, at); drag = { tool: 'bass', at }; } return; }
   const u = pointer(e), tool = e.button === 2 || e.shiftKey ? 'finger' : ui.tool, t = performance.now();
   drag = { tool, u, t };
   if (tool === 'stick') strike(u, 1);
@@ -238,6 +265,11 @@ fig.addEventListener('pointerdown', (e) => {
 });
 fig.addEventListener('pointermove', (e) => {
   if (!drag) return;
+  if (drag.tool === 'bass') {   // sliding along the neck or across the strings: the next note
+    const at = bassPoint(e);
+    if (at && (at.s !== drag.at.s || at.fret !== drag.at.fret)) { bassNote(false); bassNote(true, at); drag.at = at; }
+    return;
+  }
   const u = pointer(e), t = performance.now();
   if (drag.tool === 'finger') {
     const speed = Math.hypot(u[0] - drag.u[0], u[1] - drag.u[1]) / Math.max(0.001, (t - drag.t) / 1000); // radii per second
@@ -246,7 +278,7 @@ fig.addEventListener('pointermove', (e) => {
   } else if (drag.tool === 'mic') setMic(u);
   else if (t - drag.t > 90 && Math.hypot(u[0] - drag.u[0], u[1] - drag.u[1]) > 0.045) { strike(u, 0.75); drag.u = u; drag.t = t; } // drum roll
 });
-const lift = () => { if (drag?.tool === 'finger') setFinger(false); drag = null; };
+const lift = () => { if (drag?.tool === 'finger') setFinger(false); if (drag?.tool === 'bass') bassNote(false); drag = null; };
 fig.addEventListener('pointerup', lift);
 fig.addEventListener('pointercancel', lift);
 // the kit's keys work wherever the focus is (a control just clicked, say), except where typing goes
@@ -261,6 +293,10 @@ document.addEventListener('keydown', (e) => {
   }
   // the kit's keys play each instrument, on show or not
   for (const [inst, k] of Object.entries(PIECES)) if (e.code === k.key) { e.preventDefault(); play(inst, e.shiftKey ? 0.5 : 1); }
+  if (BASS_KEYS[e.code] != null) { e.preventDefault(); perform('bass', { gesture: 'note', on: true, pitch: BASS_KEYS[e.code], vel: e.shiftKey ? 0.45 : 0.85 }); }
+});
+document.addEventListener('keyup', (e) => {
+  if (BASS_KEYS[e.code] != null) perform('bass', { gesture: 'note', on: false, pitch: BASS_KEYS[e.code] });
 });
 
 function segmented(id, onPick) {
@@ -332,7 +368,7 @@ segmented('view', (v) => { shared.snapshot = v === '1'; });
 $('inst').replaceChildren(...Object.entries(PIECES).map(([id, p]) => {
   const b = document.createElement('button'); b.dataset.v = id; b.textContent = p.name; b.setAttribute('aria-pressed', String(id === shared.inst)); return b;
 }));
-$('keys').innerHTML = `Keys: ${Object.values(PIECES).filter((p) => p.key).map((p) => `<kbd>${keyName(p.key)}</kbd> ${p.name.toLowerCase()}`).join(', ')}, <kbd>F</kbd> hi-hat foot; with shift, softer. They play an instrument even while another is on show.`;
+$('keys').innerHTML = `Keys: ${Object.values(PIECES).filter((p) => p.key).map((p) => `<kbd>${keyName(p.key)}</kbd> ${p.name.toLowerCase()}`).join(', ')}, <kbd>F</kbd> hi-hat foot; <kbd>Z</kbd>…<kbd>/</kbd> bass notes (E minor pentatonic); with shift, softer. They play an instrument even while another is on show.`;
 segmented('inst', (v) => { show(v); });
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; audio.post({ t: 'gain', g: volumeGain() }); });
 $('room').addEventListener('input', (e) => { shared.room = +e.target.value; audio.post({ t: 'room', v: shared.room }); });

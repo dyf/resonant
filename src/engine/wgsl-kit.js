@@ -16,7 +16,6 @@
  */
 import { genWGSL, genRetimeWGSL } from './wgsl.js';
 import { MATH_WGSL } from './wgsl-common.js';
-import { genKickWGSL } from '../kick/wgsl.js';
 
 /** Where an instrument's data sits in the shared buffers (in 4-byte words). */
 export const KIT_BUFFERS = ['rw', 'ro', 'rou', 'xba'];
@@ -89,7 +88,7 @@ function rewrite(code, i, bases) {
  * groups is the total workgroup count to dispatch.
  */
 export function genWGSLKit(voices, WG, { subgroups = false } = {}) {
-  const parts = voices.map((v, i) => rewrite(v.modal ? genKickWGSL({ subgroups, WG, kit: true }) : genWGSL(v.spec, v.grid, WG, { subgroups }), i, v.bases));
+  const parts = voices.map((v, i) => rewrite(v.modal ? v.kind.wgsl({ subgroups, WG, kit: true }) : genWGSL(v.spec, v.grid, WG, { subgroups }), i, v.bases));
   const WF = Math.max(1, ...parts.map((p) => p.wf));
   let first = 0;
   const calls = parts.map((p, i) => {
