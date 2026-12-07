@@ -1,5 +1,6 @@
 import { genWGSL, genRetimeWGSL, WG_BINDINGS, reductionFloats } from '../engine/wgsl.js';
 import { splitCounts, splitFloats } from '../engine/wgsl-split.js';
+import { genWGSLKit, genRetimeWGSLKit } from '../engine/wgsl-kit.js';
 import { VK_EPS } from '../engine/coupling.js';
 import { layout, packParams } from '../engine/params.js';
 
@@ -50,6 +51,7 @@ export class GpuEngine {
       entries: WG_BINDINGS.map((type, binding) => ({ binding, visibility: S, buffer: { type } })),
     });
     this.pipeLayout = this.device.createPipelineLayout({ bindGroupLayouts: [this.bindLayout] });
+    this.kit = this.newKit();   // the page's kit (the benchmark makes its own)
     return this;
   }
 
@@ -97,13 +99,9 @@ export class GpuEngine {
       xb: buf(split ? (4 + 4 * NN) * 4 : 16, U.STORAGE | U.COPY_DST),
       block: new ArrayBuffer(lay.size), inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0,
     };
-    if (spec.fields.length) {
-      const f = new Float32Array(spec.fields.length * NN);
-      spec.fields.forEach((n, i) => f.set(grid.fields[n], i * NN));
-      dev.queue.writeBuffer(k.fields, 0, f);
-    }
-    dev.queue.writeBuffer(k.index, 0, k.order);
-    this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
+    // where each array lives: its own buffer here (in the kit, a region of a shared one)
+    k.at = { st: [k.state, 0], fld: [k.fields, 0], tape: [k.tape, 0], ix: [k.index, 0], cr: [k.carries, 0], psi: [k.psi, 0], cp: [k.cp, 0], xb: [k.xb, 0] };
+    this.initData(k);
     k.bind = dev.createBindGroup({
       layout: this.bindLayout,
       entries: [k.params, k.state, k.fields, k.tape, k.index, k.carries, k.psi, k.cp, k.xb].map((buffer, binding) => ({ binding, resource: { buffer } })),
@@ -118,26 +116,44 @@ export class GpuEngine {
     return k;
   }
 
+  /** Write data into one of a kernel's arrays (name as in its regions: st, fld, tape, ix, cr, psi, cp, xb). */
+  put(k, name, byteOffset, data) { const [buf, off] = k.at[name]; this.device.queue.writeBuffer(buf, off + byteOffset, data); }
+  /** A new kernel's constant data: fields and inside-cell list; the coupling's r. */
+  initData(k) {
+    const { spec, grid, NN } = k;
+    if (spec.fields.length) {
+      const f = new Float32Array(spec.fields.length * NN);
+      spec.fields.forEach((n, i) => f.set(grid.fields[n], i * NN));
+      this.put(k, 'fld', 0, f);
+    }
+    this.put(k, 'ix', 0, k.order);
+    this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
+  }
+
   /** A kernel no longer wanted (its voice was rebuilt or removed): results still in flight are dropped. */
-  release(k) { if (k) k.dropped = true; }
+  release(k) {
+    if (!k || k.dropped) return;
+    k.dropped = true;
+    if (k.kit) { k.kit.slots = k.kit.slots.filter((x) => x !== k); this.rebuildKit(k.kit); }
+  }
 
   /** Stress modes for the plate coupling (airyModes() output, scaled); null turns it off. */
   setAiry(airy, k) {
     if (!k?.spec.coupling) return;
     if (k.spec.coupling.kind === 'stretch') {        // no stress modes: the table holds the inside-cell mask
       const mask = new Float32Array(k.NN); for (const c of k.grid.ix) mask[c] = 1;
-      this.device.queue.writeBuffer(k.psi, 0, mask); k.na = 1;
+      this.put(k, 'psi', 0, mask); k.na = 1;
       this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
       return;
     }
     k.na = airy ? airy.na : 0;
-    if (airy) this.device.queue.writeBuffer(k.psi, 0, airy.psi);
+    if (airy) this.put(k, 'psi', 0, airy.psi);
     this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
   }
   /** The coupling's SAV variable r (consistent with the displacement) and the stress-mode count. */
   writeCoupling(k, r, vk = -1, q2 = 0) {
     const v = new Float32Array([r, k.na, vk, q2]);
-    for (let p = 0; p < k.groups; p++) this.device.queue.writeBuffer(k.state, k.NN * 12 + 16 * p, v);
+    for (let p = 0; p < k.groups; p++) this.put(k, 'st', k.NN * 12 + 16 * p, v);
   }
   /** Encode one batch: split kernels start with the exchange's barrier counter at zero. */
   encodeRun(enc, k, timestamps) {
@@ -148,9 +164,9 @@ export class GpuEngine {
 
   clear(k) {
     if (!k) return;
-    this.device.queue.writeBuffer(k.state, 0, new Float32Array(k.NN * 3));
+    this.put(k, 'st', 0, new Float32Array(k.NN * 3));
     this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
-    this.device.queue.writeBuffer(k.carries, 0, new Float32Array(Math.max(4, k.spec.carries.length * k.grid.ix.length)));
+    this.put(k, 'cr', 0, new Float32Array(Math.max(4, k.spec.carries.length * k.grid.ix.length)));
   }
 
   /** Load a state (from the modal engine): displacement, previous step, carried values by name, glow. */
@@ -159,10 +175,10 @@ export class GpuEngine {
     this.writeCoupling(k, r, vk);   // vk: the strength r was computed for (else the kernel recomputes r)
     const NN = k.NN, ix = k.order, NI = ix.length, st = new Float32Array(3 * NN);
     st.set(cur, 0); st.set(prev, NN); if (e) st.set(e, 2 * NN);
-    this.device.queue.writeBuffer(k.state, 0, st);
+    this.put(k, 'st', 0, st);
     const cr = new Float32Array(Math.max(4, k.spec.carries.length * NI));
     k.spec.carries.forEach((c, ci) => { const g = carries[c]; if (g) for (let n = 0; n < NI; n++) cr[ci * NI + n] = g[ix[n]]; });
-    this.device.queue.writeBuffer(k.carries, 0, cr);
+    this.put(k, 'cr', 0, cr);
   }
 
   /**
@@ -203,20 +219,127 @@ export class GpuEngine {
     return ms;
   }
 
+  /* ------------------------------ the kit ------------------------------ */
+
+  /**
+   * A voice's kernel as part of the kit: every kit voice runs in one dispatch (wgsl-kit.js), side by side.
+   * Its arrays are regions of four shared buffers; adding or removing a voice rebuilds the kit's kernel and
+   * moves every other voice's state to its new place, keeping the motion.
+   */
+  newKit() { return { slots: [], ready: true }; }
+
+  async addVoice(spec, grid, kit = this.kit) {
+    const dev = this.device, U = GPUBufferUsage, NN = grid.NN, NI = grid.ix.length, lay = layout(spec), split = !!spec.contact;
+    const words = {   // each array's size in 4-byte words (at least 4: clear() writes 4)
+      st: NN * 3 + 8, tape: TAPE_CAPACITY, cr: spec.carries.length * NI, cp: spec.coupling ? 3 * NN : 0,
+      fld: spec.fields.length * NN, psi: !spec.coupling ? 0 : spec.coupling.kind === 'stretch' ? NN : (spec.coupling.airyModes + 2) * NI,
+      ix: NI, xb: split ? 4 + 4 * NN : 0,
+    };
+    for (const n in words) words[n] = Math.max(4, Math.ceil(words[n] / 4) * 4);
+    const k = {
+      kit, spec, grid, lay, NN, words, na: 0, split, groups: split ? 2 : 1,
+      order: split ? splitCounts(grid).order : grid.ix,
+      params: dev.createBuffer({ size: lay.size, usage: U.UNIFORM | U.COPY_DST }), rtParams: dev.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST }),
+      block: new ArrayBuffer(lay.size), inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0,
+    };
+    kit.slots.push(k);
+    await this.rebuildKit(kit);
+    if (k.dropped) return k;
+    this.initData(k);
+    return k;
+  }
+
+  /** Rebuild the kit's kernel for its current voices (queued: one rebuild at a time). */
+  rebuildKit(kit) {
+    kit.ready = false;
+    kit.building = (kit.building ?? Promise.resolve()).then(() => this.buildKit(kit)).catch((e) => { console.warn('kit build failed', e); throw e; });
+    return kit.building;
+  }
+
+  async buildKit(kit) {
+    // two-plate voices first: their two workgroups wait for each other every step, so they must be running at
+    // the same time, and GPUs start workgroups roughly in order (a software GPU may run only a few at once)
+    const dev = this.device, U = GPUBufferUsage, slots = kit.slots.slice().sort((a, b) => b.groups - a.groups);
+    if (!slots.length) { kit.ready = true; return; }
+    // lay the regions out in the four shared buffers
+    const ARENA = { st: 'rw', tape: 'rw', cr: 'rw', cp: 'rw', fld: 'ro', psi: 'ro', ix: 'rou', xb: 'xba' }, size = { rw: 0, ro: 0, rou: 0, xba: 0 };
+    const bases = slots.map((k) => { const b = {}; for (const n in ARENA) { b[n] = size[ARENA[n]]; size[ARENA[n]] += k.words[n]; } return b; });
+    const WG = Math.min(512, this.WG);
+    const { code, groups } = genWGSLKit(slots.map((k, i) => ({ spec: k.spec, grid: k.grid, bases: bases[i], groups: k.groups })), WG, { subgroups: this.subgroups });
+    const module = dev.createShaderModule({ code });
+    const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error');
+    if (errors.length) {
+      const lines = code.split('\n');
+      throw new Error(`The kit's GPU kernel failed to compile: ${errors.map((m) => `line ${m.lineNum}: ${m.message} [${lines[m.lineNum - 1]?.trim()}]`).join('; ')}`);
+    }
+    const S = GPUShaderStage.COMPUTE, n = slots.length;
+    const layoutK = dev.createBindGroupLayout({ entries: [
+      ...slots.map((_k, i) => ({ binding: i, visibility: S, buffer: { type: 'uniform' } })),
+      { binding: n, visibility: S, buffer: { type: 'storage' } }, { binding: n + 1, visibility: S, buffer: { type: 'read-only-storage' } },
+      { binding: n + 2, visibility: S, buffer: { type: 'read-only-storage' } }, { binding: n + 3, visibility: S, buffer: { type: 'storage' } }] });
+    const pipeline = await dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [layoutK] }), compute: { module, entryPoint: 'main' } });
+    const arena = {};
+    for (const a in size) arena[a] = dev.createBuffer({ size: Math.max(16, size[a] * 4), usage: U.STORAGE | U.COPY_SRC | U.COPY_DST });
+    // the voices already playing keep their state, fields and modes: copy their regions across
+    const enc = dev.createCommandEncoder();
+    slots.forEach((k, i) => {
+      if (!k.at) return;
+      for (const nm in ARENA) enc.copyBufferToBuffer(k.at[nm][0], k.at[nm][1], arena[ARENA[nm]], bases[i][nm] * 4, k.words[nm] * 4);
+    });
+    dev.queue.submit([enc.finish()]);
+    const old = kit.arena;
+    slots.forEach((k, i) => {
+      k.bases = bases[i];
+      k.at = Object.fromEntries(Object.keys(ARENA).map((nm) => [nm, [arena[ARENA[nm]], bases[i][nm] * 4]]));
+      // the step-length change pass, on the shared buffers
+      k.rtPipeline = dev.createComputePipeline({ layout: 'auto', compute: { module: dev.createShaderModule({ code: genRetimeWGSLKit(k.spec, k.grid, bases[i]) }), entryPoint: 'main' } });
+      k.rtBind = dev.createBindGroup({ layout: k.rtPipeline.getBindGroupLayout(0), entries: [k.rtParams, arena.rw, arena.rou].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+    });
+    Object.assign(kit, {
+      arena, pipeline, groups, n,
+      bind: dev.createBindGroup({ layout: layoutK, entries: [...slots.map((k) => k.params), arena.rw, arena.ro, arena.rou, arena.xba].map((buffer, binding) => ({ binding, resource: { buffer } })) }),
+      order: slots, ready: true,
+    });
+    if (old) dev.queue.onSubmittedWorkDone().then(() => { for (const b of Object.values(old)) b.destroy(); });
+  }
+
+  /** The kit's dispatch for this frame: voices without a batch run 0 steps (their last parameters, steps = 0). */
+  encodeKit(f) {
+    const jobs = f.jobs.filter((j) => j.K.kit === this.kit);
+    if (!jobs.length) return;
+    const busy = new Set(jobs.map((j) => j.K));
+    for (const k of this.kit.order) {
+      if (busy.has(k)) continue;
+      const u32 = new Uint32Array(k.block); u32[k.lay.off.steps] = 0;
+      this.device.queue.writeBuffer(k.params, 0, k.block);
+    }
+    const q = jobs[0].q;
+    this.encodeKitRun(f.enc, this.kit, q != null ? { timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 2 * q, endOfPassWriteIndex: 2 * q + 1 } } : undefined);
+  }
+
+  /** One run of a kit (each voice with the parameter block last written for it). */
+  encodeKitRun(enc, kit, passDesc) {
+    for (const k of kit.order) if (k.split) enc.clearBuffer(kit.arena.xba, k.bases.xb * 4, 16);
+    const pass = enc.beginComputePass(passDesc);
+    pass.setPipeline(kit.pipeline); pass.setBindGroup(0, kit.bind); pass.dispatchWorkgroups(kit.groups); pass.end();
+  }
+
   /** Collect the batches dispatched until endFrame() into one command buffer. */
   beginFrame() { this.frame = { enc: this.device.createCommandEncoder(), jobs: [] }; }
   /** Submit the frame's batches together, then read each back. */
   endFrame() {
     const f = this.frame; this.frame = null;
     if (!f?.jobs.length) return;
-    const timed = f.jobs.filter((j) => j.q != null);
+    this.encodeKit(f);
+    const timed = f.jobs.filter((j) => j.q != null), nq = new Set(timed.map((j) => j.q)).size;
     if (timed.length) {
-      f.enc.resolveQuerySet(this.querySet, 0, 2 * timed.length, this.queryBuf, 0);
+      f.enc.resolveQuerySet(this.querySet, 0, 2 * nq, this.queryBuf, 0);
       for (const j of timed) f.enc.copyBufferToBuffer(this.queryBuf, 16 * j.q, j.rb.time, 0, 16);
     }
     for (const j of f.jobs) {
-      f.enc.copyBufferToBuffer(j.K.tape, 0, j.rb.tape, 0, j.k * 4);
-      f.enc.copyBufferToBuffer(j.K.state, 0, j.rb.state, 0, j.K.NN * 12);
+      const [tb, to] = j.K.at.tape, [sb, so] = j.K.at.st;
+      f.enc.copyBufferToBuffer(tb, to, j.rb.tape, 0, j.k * 4);
+      f.enc.copyBufferToBuffer(sb, so, j.rb.state, 0, j.K.NN * 12);
     }
     this.device.queue.submit([f.enc.finish()]);
     const t0 = performance.now();
@@ -231,6 +354,7 @@ export class GpuEngine {
    */
   dispatch(K, k, run, on) {
     if (!K || K.dropped || K.inFlight >= MAX_IN_FLIGHT) return false;
+    if (K.kit && (K.kit !== this.kit || !K.kit.ready || this.frame?.jobs.some((j) => j.K === K))) return false;   // one batch per kit voice per frame
     const own = !this.frame;
     if (own) this.beginFrame();
     const dev = this.device, NN = K.NN, f = this.frame;
@@ -244,8 +368,12 @@ export class GpuEngine {
         time: this.timestamps ? dev.createBuffer({ size: 16, usage: R }) : null };
       K.pool.push(rb);
     }
-    const q = rb.time && f.jobs.filter((j) => j.q != null).length < MAX_FRAME_JOBS ? f.jobs.filter((j) => j.q != null).length : null;
-    this.encodeRun(f.enc, K, q != null ? { timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 2 * q, endOfPassWriteIndex: 2 * q + 1 } } : undefined);
+    // the kit's voices share one dispatch and one timing (encoded at endFrame); others get a pass and a timing each
+    const timedSoFar = new Set(f.jobs.filter((j) => j.q != null).map((j) => j.q)).size;
+    let q = null;
+    if (rb.time && K.kit) q = f.kitQ ??= timedSoFar < MAX_FRAME_JOBS ? timedSoFar : null;
+    else if (rb.time && timedSoFar < MAX_FRAME_JOBS) q = timedSoFar;
+    if (!K.kit) this.encodeRun(f.enc, K, q != null ? { timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 2 * q, endOfPassWriteIndex: 2 * q + 1 } } : undefined);
     K.inFlight++; rb.busy = true;
     f.jobs.push({ K, k, rb, q, on, fs: run.fs, seq: K.seq++ });
     if (own) this.endFrame();

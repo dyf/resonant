@@ -127,7 +127,7 @@ class GpuVoice extends GridVoice {
     this.setup(ui, mic, rod);
     Object.assign(this, { draining: false, lastVis: null, schedMem: {}, rs: null, produced: null, frames: 0 });
     this.out = makeOutput(this.spec, this.fs);
-    const kernel = await gpu.build(this.spec, this.grid);
+    const kernel = await gpu.addVoice(this.spec, this.grid);   // part of the kit: one dispatch for every GPU voice
     if (cfg !== this.cfg) { gpu.release(kernel); return false; }
     gpu.release(this.kernel); this.kernel = kernel;
     if (this.spec.coupling?.kind === 'stretch' && !this.spec.modal) gpu.setAiry(airyModes(null, this.grid, 0, 'stretch'), this.kernel);

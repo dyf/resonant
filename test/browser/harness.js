@@ -72,6 +72,66 @@ async function runBoth(sc) {
 window.runBoth = runBoth;
 
 /**
+ * Several scenarios as one kit: every GPU voice in the single kit kernel, batch i of each voice in frame
+ * i + join (a voice with join > 0 is added mid-run, so the kit is rebuilt and the others' state moved).
+ * Each voice must still match its own CPU run.
+ */
+async function runKit(scs) {
+  await setup();
+  const fs = 48000;
+  const vs = scs.map((sc) => {
+    const spec = INSTRUMENTS[sc.instrument], grid = buildGrid(spec, sc.G, sc.R, sc.ui);
+    const ex = makeExcitation(); ex.mk = grid.ix[Math.floor(grid.ix.length * sc.mic)]; ex.frad = 0.05 * sc.R;
+    if (sc.act) Object.assign(ex.act, sc.act);
+    for (const h of sc.hits) addHit(ex, h, h.startS);
+    const airy = spec.coupling ? airyModes(spec.coupling.kind === 'stretch' ? null : probeOperators(new CpuCore(wasm, spec), spec, grid).L, grid, spec.coupling.airyModes, spec.coupling.kind) : null;
+    return { sc, spec, grid, airy, ex, exC: structuredClone(ex), K: spec.stepsPerSample.gpu, out: [], join: sc.join ?? 0 };
+  });
+  const steer = (ex, b) => {
+    if (b.act) Object.assign(ex.act, b.act);
+    ex.finger = !!b.finger;
+    if (b.finger) ex.fpos = b.finger;
+    if (b.rub) ex.rub = b.rub;
+  };
+  const join = async (v) => { v.k = await gpu.addVoice(v.spec, v.grid); gpu.setAiry(v.airy, v.k); };
+  for (const v of vs) if (!v.join) await join(v);
+  const frames = Math.max(...vs.map((v) => v.join + v.sc.batches.length));
+  for (let f = 0; f < frames; f++) {
+    for (const v of vs) if (v.join === f && f > 0) await join(v);
+    await gpu.kit.building;
+    const waits = [];
+    gpu.beginFrame();
+    for (const v of vs) {
+      const b = v.sc.batches[f - v.join];
+      if (!b || !v.k) continue;
+      steer(v.ex, b);
+      if (b.K && b.K !== v.K) { gpu.retime(b.K / v.K, v.k); v.K = b.K; }
+      const P = v.spec.setParams(v.sc.ui, fs, v.K, v.sc.R);
+      waits.push(new Promise((res) => {
+        const ok = gpu.dispatch(v.k, b.k, { ex: v.ex, P, K: v.K, fs }, { samples: (s) => { v.out.push(...s); res(); } });
+        if (!ok) throw new Error('kit dispatch refused');
+      }));
+    }
+    gpu.endFrame();
+    await Promise.all(waits);
+  }
+  return vs.map((v) => {
+    const core = new CpuCore(wasm, v.spec); core.setup(v.grid); core.setAiry(v.airy);
+    const out = []; let K = v.spec.stepsPerSample.gpu;
+    for (const b of v.sc.batches) {
+      steer(v.exC, b);
+      if (b.K && b.K !== K) {
+        const st = core.getState(), prev = retime(st.cur, st.prev, b.K / K);
+        core.setState({ cur: st.cur, prev, carries: carriesFor(v.spec, v.grid, st.cur, prev) }); K = b.K;
+      }
+      out.push(...core.run(b.k, v.spec.setParams(v.sc.ui, fs, K, v.sc.R), v.exC, K, fs));
+    }
+    return { gpu: v.out, cpu: out, gpuName: gpu.name };
+  });
+}
+window.runKit = runKit;
+
+/**
  * Modes play a hit for 'pre' samples, then hand over to the grid on the GPU and
  * on the CPU; both must continue identically (checks GPU state and carry layout).
  */

@@ -69,3 +69,30 @@ def test_gpu_matches_cpu(page, server, name):
         early = max(abs(a - b) for a, b in zip(g[:40], c[:40]))
         assert early <= sc['early'] * peak, f'{name}: first 40 samples differ by {early:.3g} vs peak {peak:.3g}'
     assert err <= sc['tol'] * peak, f'{name}: max difference {err:.3g} vs peak {peak:.3g} on {r["gpuName"]}'
+
+
+# the kit: several instruments in the one kernel (wgsl-kit.js), side by side; each must match its own CPU run.
+# A voice joining mid-run rebuilds the kit and moves the others' state, which must carry on unbroken.
+KITS = {
+    'drum-cymbal-hihat': [CASES['drum-round'], CASES['cymbal-clean'], CASES['hihat-chick']],
+    'join-mid-run': [CASES['drum-star-small'], {**CASES['hihat-open-hit'], 'join': 1}, {**CASES['cymbal-retime'], 'join': 2}],
+    'crash-and-chick': [CASES['cymbal-crash-small'], CASES['hihat-chick-crash']],
+}
+
+
+@pytest.mark.parametrize('name', KITS)
+def test_kit_matches_cpu(page, server, name):
+    scs = KITS[name]
+    page.goto(f'{server}/dist/test/harness.html')
+    page.wait_for_function('window.harnessReady === true')
+    rs = page.evaluate('scs => runKit(scs)', scs)
+    assert not page.errors, page.errors
+    for sc, r in zip(scs, rs):
+        g, c = r['gpu'], r['cpu']
+        assert len(g) == len(c) == sum(b['k'] for b in sc['batches'])
+        peak = max(abs(v) for v in c)
+        assert peak > 0
+        err = max(abs(a - b) for a, b in zip(g, c))
+        if sc['early']:
+            assert max(abs(a - b) for a, b in zip(g[:40], c[:40])) <= sc['early'] * peak
+        assert err <= sc['tol'] * peak, f'{name}/{sc["instrument"]}: max difference {err:.3g} vs peak {peak:.3g}'

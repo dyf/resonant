@@ -65,10 +65,10 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
       log(`${spec.name} CPU at ${fs / 1000} kHz, ${K} steps/sample: ${((100 * 128 * 1000) / fs / (performance.now() - t0)).toFixed(2)}× real time (${G}×${G}, max ${wasmMeta[spec.id].GMAX})`);
     }
   }
-  // the kit on the GPU: drum, cymbal and hi-hat each frame, as separate submits, as passes in one submit (what
-  // the page does), and as dispatches in one pass
+  // the kit on the GPU: drum, cymbal and hi-hat each frame, as separate submits, as passes in one submit, as
+  // dispatches in one pass, and as one kernel (what the page does)
   if (gpu && !gpu.software) {
-    const fs = 48000, kit = [];
+    const fs = 48000, kit = [], one = gpu.newKit();
     for (const spec of Object.values(INSTRUMENTS)) {
       const u = { ...ui, shape: 'round', wash: 0.6 }, { G, R } = spec.grid.gpu, grid = buildGrid(spec, G, R, u);
       const K = spec.steps(u, fs, R), P = spec.setParams(u, fs, K, R), k = await gpu.build(spec, grid);
@@ -79,6 +79,10 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
       packParams(spec, lay, ex, P, K, batch, fs, new Float32Array(block), new Uint32Array(block));
       gpu.device.queue.writeBuffer(k.params, 0, block);
       kit.push(k);
+      // the same voice in a kit of its own: one kernel, every instrument's workgroups in one dispatch
+      const kk = await gpu.addVoice(spec, grid, one);
+      gpu.setAiry(airyFor(spec, grid), kk);
+      gpu.device.queue.writeBuffer(kk.params, 0, block); kk.block = block;
     }
     const dev = gpu.device;
     const ways = {
@@ -91,6 +95,7 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
         for (const k of kit) { p.setPipeline(k.pipeline); p.setBindGroup(0, k.bind); p.dispatchWorkgroups(k.groups); }
         p.end(); dev.queue.submit([e.finish()]);
       },
+      'one kernel (the page)': () => { const e = dev.createCommandEncoder(); gpu.encodeKitRun(e, one); dev.queue.submit([e.finish()]); },
     };
     for (const [name, go] of Object.entries(ways)) {
       for (let i = 0; i < 3; i++) go();
@@ -101,6 +106,7 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
       const ms = (performance.now() - t0) / n;
       log(`Kit GPU (${kit.map((k) => k.spec.name).join(', ')}), ${name}: ${(((batch / fs) * 1000) / ms).toFixed(2)}× real time`);
     }
+    for (const k of one.slots.slice()) gpu.release(k);
   }
   // the kick: modal, CPU only; the slackest batter has the most modes
   for (const fs of [48000, 40000]) {
