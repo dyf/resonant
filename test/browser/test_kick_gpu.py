@@ -7,6 +7,9 @@ CASES = {
     'kick': dict(inst='kick', ui=KICK, batches=[{'k': 300, 'stroke': {'at': 5, 'v': 3.5}}, {'k': 700}, {'k': 1000}]),
     'kick-port-buried': dict(inst='kick', ui={**KICK, 'port': 6}, batches=[{'k': 500, 'stroke': {'at': 0, 'v': 2.8, 'hold': 40}}, {'k': 800, 'release': 300}, {'k': 700}]),
     'tom-retuned': dict(inst='tom', ui=TOM, batches=[{'k': 600, 'stroke': {'at': 10, 'v': 5}}, {'k': 600}, {'k': 600, 'retune': {'tension': 0.6}}, {'k': 400, 'stroke': {'at': 100, 'v': 2}}]),
+    # the close mic, strokes landing at different places (each turns the modes' frame and the mic with it)
+    'tom-close-landings': dict(inst='tom', ui=TOM, outside={'front': 0, 'top': 1}, batches=[
+        {'k': 700, 'stroke': {'at': 3, 'v': 5, 'where': [0.7, 1.2]}}, {'k': 700, 'stroke': {'at': 200, 'v': 4, 'where': [0.1, -2.0]}}, {'k': 800}]),
     'floor-tom': dict(inst='tom', ui={**TOM, 'size': 16}, batches=[{'k': 1500, 'stroke': {'at': 0, 'v': 5}}, {'k': 1500}]),
 }
 

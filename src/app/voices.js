@@ -28,8 +28,40 @@ import { ModalEngine } from '../modal/engine.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
 import { airyModes } from '../engine/coupling.js';
 import { kickLayout, kickRestState, kickMoveState, KS } from '../kick/wgsl.js';
+import { strikeWeights, micWeights } from '../kick/model.js';
 
 const SILENT = 1e-5, SLEEP_AFTER = 0.5;   // as in src/cpu/worklet.js
+
+/**
+ * A round drum's picture turned by angle a (its modes are drawn with the stroke on the +x axis): each cell takes
+ * the value at its spot turned back. The cell maps are kept per grid and per 1/64 turn.
+ */
+const turnMaps = new WeakMap();
+function turned(grid, s, a) {
+  if (!a || !s?.u) return s;
+  const q = ((Math.round((a / (2 * Math.PI)) * 64) % 64) + 64) % 64;
+  if (!q) return s;
+  let maps = turnMaps.get(grid); if (!maps) turnMaps.set(grid, (maps = new Map()));
+  let map = maps.get(q);
+  if (!map) {
+    const { G } = grid, c = G / 2, t = (-q / 64) * 2 * Math.PI, cs = Math.cos(t), sn = Math.sin(t);
+    map = new Int32Array(grid.NN).fill(-1);
+    for (const k of grid.ix) {
+      const x = (k % G) + 0.5 - c, y = Math.floor(k / G) + 0.5 - c;
+      const sx = Math.floor(c + cs * x - sn * y), sy = Math.floor(c + sn * x + cs * y);
+      if (sx >= 0 && sy >= 0 && sx < G && sy < G) map[k] = sy * G + sx;
+    }
+    maps.set(q, map);
+  }
+  const out = {};
+  for (const key of ['u', 'e']) {
+    const src = s[key]; if (!src) continue;
+    const d = new Float32Array(src.length);
+    for (let k = 0; k < map.length; k++) if (map[k] >= 0) d[k] = src[map[k]];
+    out[key] = d;
+  }
+  return { ...s, ...out };
+}
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 
 /**
@@ -348,7 +380,7 @@ class KickVoice extends Voice {
       display: { idx: display.idx, basis: display.basis, ix: this.grid.ix, scale: 1 / (30 * dmax) }, NN: this.grid.NN };
     if (first) {
       this.simulate('kick', setup); this.postMix();
-      this.send({ t: 'mic', mic, gain: spec.outGain[mic] });
+      this.send({ t: 'mic', mic, gain: spec.outGain[mic], outside: this.outside() });
     } else this.send({ t: 'model', ...setup });
     this.modes = `${model.M.toLocaleString()} modes`;
   }
@@ -359,14 +391,24 @@ class KickVoice extends Voice {
   }
   /** Controls that need no new model. */
   setBeater(ui) { this.ui = ui; this.send({ t: 'beater', beater: this.spec.beater(ui.hard) }); }
-  setKickMic(ui) { this.ui = ui; const mic = this.micName(); this.send({ t: 'mic', mic, gain: this.spec.outGain[mic] }); }
+  setKickMic(ui) { this.ui = ui; const mic = this.micName(); this.send({ t: 'mic', mic, gain: this.spec.outGain[mic], outside: this.outside() }); }
   /** Which mic: the kick's choice, or the instrument's own. */
   micName() { return this.ui.kmic ?? this.spec.mic ?? 'inside'; }
-  strike(_u, vel, at) { this.send({ t: 'stroke', v: this.spec.speed(vel), hold: 0, at }); }
+  /** The outside channel's mix: the front mic (far) or the close one. */
+  outside() { return this.micName() === 'top' ? { front: 0, top: 1 } : { front: 1, top: 0 }; }
+  /**
+   * Where a stroke at u (instrument units) lands: the modes' weights for its distance from the centre (the drum is
+   * round, so that is all the sound depends on), and the angle the picture turns by.
+   */
+  landing(u) {
+    this.turn = Math.atan2(u[1], u[0]);
+    return { kin: strikeWeights(this.model, Math.hypot(u[0], u[1])).slice(), top: micWeights(this.model, this.turn)?.slice() };
+  }
+  strike(u, vel, at) { this.send({ t: 'stroke', v: this.spec.speed(vel), hold: 0, at, ...this.landing(u) }); }
   /** A buried stroke: the foot keeps the beater on the head while the finger is down. */
   setFinger(on, u, rub = 0) {
     this.finger = on ? u : null;
-    if (on && !rub) this.send({ t: 'stroke', v: this.spec.speed(0.8), hold: this.spec.hold });
+    if (on && !rub) this.send({ t: 'stroke', v: this.spec.speed(0.8), hold: this.spec.hold, ...this.landing(u) });
     else if (!on) this.send({ t: 'release' });
   }
   setMic() {}
@@ -374,7 +416,7 @@ class KickVoice extends Voice {
   onWorklet(d) {
     if (d.t !== 'vis') return;
     this.env.load(this, d.load, null);
-    if (!d.asleep) this.surface = d;
+    if (!d.asleep) this.surface = turned(this.grid, d, this.turn);
   }
   pitch() {
     const t = this.tones ?? {};
@@ -440,11 +482,11 @@ class GpuKickVoice extends KickVoice {
     return Math.max(1, Math.round(((at * rate - this.produced) * this.fs) / rate));
   }
   wake() { if (this.asleep) { this.asleep = false; this.produced = null; } this.quiet = 0; }
-  strike(_u, vel, at) { this.wake(); this.events.push({ at: this.samp + this.delayFor(at), sV: this.spec.speed(vel), sHold: 0 }); }
+  strike(u, vel, at) { this.wake(); this.events.push({ at: this.samp + this.delayFor(at), sV: this.spec.speed(vel), sHold: 0, ...this.landing(u) }); }
   setFinger(on, u, rub = 0) {
     this.wake();
     this.finger = on ? u : null;
-    if (on && !rub) this.events.push({ at: this.samp + 1, sV: this.spec.speed(0.8), sHold: this.spec.hold });
+    if (on && !rub) this.events.push({ at: this.samp + 1, sV: this.spec.speed(0.8), sHold: this.spec.hold, ...this.landing(u) });
     else if (!on) this.events.push({ at: this.samp + 1, release: true });
   }
   clear() { this.pendingClear = true; }
@@ -479,16 +521,17 @@ class GpuKickVoice extends KickVoice {
       if (e.at >= this.samp + k) break;
       const off = Math.max(0, e.at - this.samp);
       if (e.release ? ev.rAt != null : ev.sAt != null) { k = Math.max(1, off); break; }
-      if (e.release) ev.rAt = off; else Object.assign(ev, { sAt: off, sV: e.sV, sHold: e.sHold });
+      if (e.release) ev.rAt = off; else Object.assign(ev, { sAt: off, sV: e.sV, sHold: e.sHold, kin: e.kin, top: e.top });
       used.add(e);
     }
     for (const e of used) if (Math.max(0, e.at - this.samp) >= k) used.delete(e);   // cut off by a shorter batch: next time
-    if (ev.sAt >= k) delete ev.sAt;
+    if (ev.sAt >= k) { delete ev.sAt; delete ev.kin; delete ev.top; }
     if (ev.rAt >= k) delete ev.rAt;
     const n = k;
-    const sent = gpu.dispatchModal(K, n, this.beater, ev, {
+    if (ev.kin && K.inFlight < 3) gpu.setModalKin(K, ev.kin, ev.top);   // where this batch's stroke lands (before it, in the queue)
+    const sent = gpu.dispatchModal(K, n, this.beater, { ...ev, land: !!ev.kin, outside: this.outside() }, {
       samples: (s) => {
-        const x = (this.micName() === 'front' ? s.subarray(n, 2 * n) : s.subarray(0, n)).slice();
+        const x = (this.micName() === 'inside' ? s.subarray(0, n) : s.subarray(n, 2 * n)).slice();
         for (let i = 0; i < n; i++) x[i] *= this.gain;
         if (send) this.sendSamples(x);
         this.listen(x);
@@ -515,7 +558,7 @@ class GpuKickVoice extends KickVoice {
       for (let m = 0, o = q * ix.length; m < ix.length; m++) disp[ix[m]] += a * D.basis[o + m];
     }
     for (let m = 0; m < ix.length; m++) { const c = ix[m]; disp[c] *= scale; this.glow[c] = Math.max(Math.abs(disp[c]), this.glow[c] * dec); }
-    return { u: disp, e: this.glow.slice() };
+    return turned(this.grid, { u: disp, e: this.glow.slice() }, this.turn);
   }
   status() {
     const tom = this.spec.verb === 'hit';

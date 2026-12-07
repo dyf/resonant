@@ -22,17 +22,17 @@ const NCH_MAX = 512;            // chunks the kernel holds sums for
 const NNZ_MAX = 8192, DLEN_MAX = 256;   // air-coupling entries, front-mic delay
 /** What any kick or tom needs, in 4-byte words: the regions a kit slot reserves (state a multiple of 12: read back as 3 NN). */
 export const KICK_CAPACITY = {
-  st: Math.ceil((KS_N + 2 * MMAX + 2 * NC_MAX + DLEN_MAX) / 12) * 12,
-  md: 7 * MMAX + 5 * NC_MAX + 2 * NNZ_MAX,
+  st: Math.ceil((KS_N + 2 * MMAX + 2 * NC_MAX + DLEN_MAX) / 12) * 12 + 4 * MMAX,   // read back: all but the last 4 MMAX
+  md: 6 * MMAX + 5 * NC_MAX + 2 * NNZ_MAX,
   ix: 2 * (NC_MAX + 1) + 2 * NNZ_MAX + MMAX + 1 + 2 * NCH_MAX,
 };
 // state scalars (f32 slots at the start of the state buffer)
-export const KS = { r: 0, UMm: 1, UMf0: 2, UMf1: 3, Qf0: 4, Qf1: 5, zb: 6, vb: 7, hold: 8, dprev: 9, UrPrev: 10, UbPrev: 11, Fc: 12, Gb: 13, dpos: 14, N: 16 };
+export const KS = { r: 0, UMm: 1, UMf0: 2, UMf1: 3, Qf0: 4, Qf1: 5, zb: 6, vb: 7, hold: 8, dprev: 9, UrPrev: 10, UbPrev: 11, Fc: 12, wm1: 13, dpos: 14, wm2: 15, N: 16 };
 // the parameter block: u32 fields, then f32 fields, then u32 offsets (all 4 bytes, in this order)
-export const KQ_U32 = ['n', 'M', 'Mb', 'NC', 'DLEN', 'sAt', 'rAt', 'NCH'];
-export const KQ_F32 = ['h', 'betaB', 'betaR', 'eps', 'Mm', 'Rm', 'Mf', 'Rf', 'Cf', 'mb', 'Kb', 'pb', 'lb', 'gFront', 'sV', 'sHold'];
-export const KQ_OFF = ['oA1', 'oA2', 'oUD', 'oUDH', 'oLAM', 'oKIN', 'oVOL', 'oCW', 'oB1', 'oB2', 'oCUDH', 'oOUT', 'oVal', 'oValT',
-  'oRowPtr', 'oCol', 'oColPtr', 'oRowT', 'oChStart', 'oChLen', 'oRowCh', 'ou', 'oup', 'oq', 'oqp', 'odb'];
+export const KQ_U32 = ['n', 'M', 'Mb', 'NC', 'DLEN', 'sAt', 'rAt', 'NCH', 'land'];
+export const KQ_F32 = ['h', 'betaB', 'betaR', 'eps', 'Mm', 'Rm', 'Mf', 'Rf', 'Cf', 'mb', 'Kb', 'pb', 'lb', 'gFront', 'sV', 'sHold', 'gTop'];
+export const KQ_OFF = ['oA1', 'oA2', 'oUD', 'oUDH', 'oLAM', 'oVOL', 'oCW', 'oB1', 'oB2', 'oCUDH', 'oOUT', 'oVal', 'oValT',
+  'oRowPtr', 'oCol', 'oColPtr', 'oRowT', 'oChStart', 'oChLen', 'oRowCh', 'ou', 'oup', 'oq', 'oqp', 'odb', 'okin', 'otop', 'okinN', 'otopN'];
 export const KQ_WORDS = Math.ceil((KQ_U32.length + KQ_F32.length + KQ_OFF.length) / 4) * 4;
 
 /**
@@ -108,15 +108,15 @@ fn main(@builtin(local_invocation_index) li: u32${sg ? ', @builtin(subgroup_invo
   let M = Q.M; let Mb = Q.Mb; let NC = Q.NC; let h = Q.h;
   // this thread's modes: coefficients and state in registers
   var A1: array<f32, ${J}>; var A2: array<f32, ${J}>; var UD: array<f32, ${J}>; var UDH: array<f32, ${J}>;
-  var LAM: array<f32, ${J}>; var KIN: array<f32, ${J}>; var VOL: array<f32, ${J}>; var up: array<f32, ${J}>;
+  var LAM: array<f32, ${J}>; var KIN: array<f32, ${J}>; var VOL: array<f32, ${J}>; var TOP: array<f32, ${J}>; var up: array<f32, ${J}>;
   var u: array<f32, ${J}>; var F: array<f32, ${J}>;
   for (var j = 0u; j < ${J}u; j++) {
     let i = li + j*${KW}u;
     if (i < M) {
       A1[j] = md[Q.oA1 + i]; A2[j] = md[Q.oA2 + i]; UD[j] = md[Q.oUD + i]; UDH[j] = md[Q.oUDH + i];
-      LAM[j] = md[Q.oLAM + i]; KIN[j] = md[Q.oKIN + i]; VOL[j] = md[Q.oVOL + i];
+      LAM[j] = md[Q.oLAM + i]; KIN[j] = st[Q.okin + i]; VOL[j] = md[Q.oVOL + i]; TOP[j] = st[Q.otop + i];
       u[j] = st[Q.ou + i]; up[j] = st[Q.oup + i]; ush[i] = u[j];
-    } else { A1[j] = 0.0; A2[j] = 0.0; UD[j] = 0.0; UDH[j] = 0.0; LAM[j] = 0.0; KIN[j] = 0.0; VOL[j] = 0.0; u[j] = 0.0; up[j] = 0.0; }
+    } else { A1[j] = 0.0; A2[j] = 0.0; UD[j] = 0.0; UDH[j] = 0.0; LAM[j] = 0.0; KIN[j] = 0.0; VOL[j] = 0.0; TOP[j] = 0.0; u[j] = 0.0; up[j] = 0.0; }
     F[j] = 0.0;
   }
   // this thread's air mode
@@ -126,10 +126,20 @@ fn main(@builtin(local_invocation_index) li: u32${sg ? ', @builtin(subgroup_invo
   var r = st[${KS.r}]; var UMm = st[${KS.UMm}]; var UMf0 = st[${KS.UMf0}]; var UMf1 = st[${KS.UMf1}];
   var Qf0 = st[${KS.Qf0}]; var Qf1 = st[${KS.Qf1}]; var zb = st[${KS.zb}]; var vb = st[${KS.vb}]; var hold = st[${KS.hold}];
   var dprev = st[${KS.dprev}]; var UrPrev = st[${KS.UrPrev}]; var UbPrev = st[${KS.UbPrev}]; var Fc = st[${KS.Fc}];
-  var Gb = 0.0; var dpos = u32(st[${KS.dpos}]);
+  var Gb = 0.0; var dpos = u32(st[${KS.dpos}]); var wm1 = st[${KS.wm1}]; var wm2 = st[${KS.wm2}];
   workgroupBarrier();
   for (var t = 0u; t < Q.n; t++) {
-    if (t == Q.sAt) { zb = max(zb, -0.001); vb = Q.sV; hold = Q.sHold; }
+    if (t == Q.sAt) {
+      zb = max(zb, -0.001); vb = Q.sV; hold = Q.sHold;
+      if (Q.land != 0u) {   // where this stroke lands: its weights, and the close mic turned with it (its history read anew)
+        var R = vec4f(0.0);
+        for (var j = 0u; j < ${J}u; j++) {
+          let i = li + j*${KW}u;
+          if (i < M) { KIN[j] = st[Q.okinN + i]; TOP[j] = st[Q.otopN + i]; R.x += TOP[j]*u[j]; R.y += TOP[j]*up[j]; }
+        }
+        let SR = sum2(R, vec4f(0.0), li, sgi, sgs)[0]; wm1 = SR.x; wm2 = SR.y;
+      }
+    }
     if (t == Q.rAt) { hold = 0.0; }
     // 1. the heads' tension measures and volume velocities; the air pushed by the heads
     var A = vec4f(0.0);
@@ -200,24 +210,26 @@ ${rows}
       up[j] = a; u[j] = un; ush[i] = un;
     }
     var P = vec4f(0.0);
+    for (var j = 0u; j < ${J}u; j++) { P.y += TOP[j]*u[j]; }   // the close mic's reading of the head (0 past M)
     if (own) {
       let qn = b1*qk - b2*qpk - cudh*cw*zk;
       qpk = qk; qk = qn;
       P.x = ow*(cw*qn + zk);
     }
-    let pin = sum2(P, vec4f(0.0), li, sgi, sgs)[0].x;
+    let S3 = sum2(P, vec4f(0.0), li, sgi, sgs)[0]; let pin = S3.x;
+    let top = (S3.y - 2.0*wm1 + wm2) / (h*h); wm2 = wm1; wm1 = S3.y;
     // the front mic: far-field monopoles of each face's volume acceleration, the batter's delayed by the shell
     let aB = (Ub - UbPrev) / h; let aR = (Ur - UrPrev) / h;
     UbPrev = Ub; UrPrev = Ur;
-    if (li == 0u) { let aBd = st[Q.odb + dpos]; st[Q.odb + dpos] = aB; tape[t] = pin; tape[Q.n + t] = Q.gFront*(aR + aBd); }
+    if (li == 0u) { let aBd = st[Q.odb + dpos]; st[Q.odb + dpos] = aB; tape[t] = pin; tape[Q.n + t] = Q.gFront*(aR + aBd) + Q.gTop*top; }
     dpos = select(dpos + 1u, 0u, dpos + 1u == Q.DLEN);
   }
-  for (var j = 0u; j < ${J}u; j++) { let i = li + j*${KW}u; if (i < M) { st[Q.ou + i] = u[j]; st[Q.oup + i] = up[j]; } }
+  for (var j = 0u; j < ${J}u; j++) { let i = li + j*${KW}u; if (i < M) { st[Q.ou + i] = u[j]; st[Q.oup + i] = up[j]; st[Q.okin + i] = KIN[j]; st[Q.otop + i] = TOP[j]; } }
   if (own) { st[Q.oq + li] = qk; st[Q.oqp + li] = qpk; }
   if (li == 0u) {
     st[${KS.r}] = r; st[${KS.UMm}] = UMm; st[${KS.UMf0}] = UMf0; st[${KS.UMf1}] = UMf1; st[${KS.Qf0}] = Qf0; st[${KS.Qf1}] = Qf1;
     st[${KS.zb}] = zb; st[${KS.vb}] = vb; st[${KS.hold}] = hold; st[${KS.dprev}] = dprev; st[${KS.UrPrev}] = UrPrev;
-    st[${KS.UbPrev}] = UbPrev; st[${KS.Fc}] = Fc; st[${KS.Gb}] = Gb; st[${KS.dpos}] = f32(dpos);
+    st[${KS.UbPrev}] = UbPrev; st[${KS.Fc}] = Fc; st[${KS.wm1}] = wm1; st[${KS.wm2}] = wm2; st[${KS.dpos}] = f32(dpos);
   }
 }
 `;
@@ -241,7 +253,7 @@ export function kickLayout(m) {
   let nf = 0, ni = 0;
   const putF = (name, arr) => { off[name] = nf; fl.push(arr); nf += arr.length; };
   const putI = (name, arr) => { off[name] = ni; ints.push(arr); ni += arr.length; };
-  putF('oA1', m.A1); putF('oA2', m.A2); putF('oUD', m.UD); putF('oUDH', m.UDH); putF('oLAM', m.LAM); putF('oKIN', m.KIN); putF('oVOL', m.VOL);
+  putF('oA1', m.A1); putF('oA2', m.A2); putF('oUD', m.UD); putF('oUDH', m.UDH); putF('oLAM', m.LAM); putF('oVOL', m.VOL);
   putF('oCW', m.CW); putF('oB1', m.B1); putF('oB2', m.B2); putF('oCUDH', m.CUDH); putF('oOUT', m.OUT); putF('oVal', m.val); putF('oValT', valT);
   // each row in chunks of CHUNK entries (a subgroup sums one)
   const chStart = [], chLen = [], rowCh = new Uint32Array(NC + 1);
@@ -259,17 +271,23 @@ export function kickLayout(m) {
   const DLEN = Math.max(1, m.front.delay);
   let s = KS.N;
   for (const [name, n] of [['ou', M], ['oup', M], ['oq', NC], ['oqp', NC], ['odb', DLEN]]) { off[name] = s; s += n; }
-  return { floats, indices, off, stateWords: Math.ceil(s / 4) * 4, DLEN, NCH: chStart.length };
+  // where strokes land (the modes' weights) and the close mic's weights: now, and for the next stroke. Past the
+  // part of the state that is read back (they don't change by themselves)
+  const read = KICK_CAPACITY.st - 4 * MMAX;
+  if (s > read) throw new Error('kick state too large');
+  s = read;
+  for (const name of ['okin', 'otop', 'okinN', 'otopN']) { off[name] = s; s += M; }
+  return { floats, indices, off, stateWords: Math.ceil(s / 4) * 4, DLEN, NCH: chStart.length, model: m };
 }
 
 /** The parameter block for one batch of n samples (stroke at sample sAt, release at rAt: -1 for none). */
-export function kickParams(m, lay, beater, n, { sAt = -1, sV = 0, sHold = 0, rAt = -1 } = {}) {
+export function kickParams(m, lay, beater, n, { sAt = -1, sV = 0, sHold = 0, rAt = -1, outside = { front: 1, top: 0 }, land = false } = {}) {
   const buf = new ArrayBuffer(KQ_WORDS * 4), u = new Uint32Array(buf), f = new Float32Array(buf);
-  const U = { n, M: m.M, Mb: m.Mb, NC: m.NC, DLEN: lay.DLEN, sAt: sAt < 0 ? 0xffffffff : sAt, rAt: rAt < 0 ? 0xffffffff : rAt, NCH: lay.NCH };
+  const U = { n, M: m.M, Mb: m.Mb, NC: m.NC, DLEN: lay.DLEN, sAt: sAt < 0 ? 0xffffffff : sAt, rAt: rAt < 0 ? 0xffffffff : rAt, NCH: lay.NCH, land: land && sAt >= 0 ? 1 : 0 };
   KQ_U32.forEach((k, i) => { u[i] = U[k]; });
   const h = m.h, R = m.room;
   const F = { h, betaB: m.betaB * h * h, betaR: m.betaR * h * h, eps: 1e-12, Mm: R.Mm, Rm: R.Rm, Mf: R.Mf, Rf: R.Rf, Cf: R.Cf,
-    mb: m.beaterMass ?? 0.06, Kb: beater.K, pb: beater.p, lb: beater.lam, gFront: m.front.gain, sV, sHold };
+    mb: m.beaterMass ?? 0.06, Kb: beater.K, pb: beater.p, lb: beater.lam, gFront: m.front.gain * outside.front, sV, sHold, gTop: outside.top };
   KQ_F32.forEach((k, i) => { f[KQ_U32.length + i] = F[k]; });
   KQ_OFF.forEach((k, i) => { u[KQ_U32.length + KQ_F32.length + i] = lay.off[k]; });
   return buf;
@@ -277,9 +295,17 @@ export function kickParams(m, lay, beater, n, { sAt = -1, sV = 0, sHold = 0, rAt
 
 /** A fresh state: everything at rest, the beater on the pedal, r at its floor. */
 export function kickRestState(lay) {
-  const s = new Float32Array(lay.stateWords);
+  const s = new Float32Array(lay.stateWords), m = lay.model;
   s[KS.zb] = -0.02; s[KS.r] = Math.sqrt(2e-12);
+  s.set(m.KIN, lay.off.okin);
+  if (m.TOP) s.set(m.TOP, lay.off.otop);
   return s;
+}
+/** The next stroke's landing, written into a state (the kernel takes it up at that stroke). */
+export function kickLanding(lay, kin, top) {
+  const w = new Float32Array(2 * lay.model.M);
+  w.set(kin, 0); if (top) w.set(top, lay.model.M);
+  return { at: lay.off.okinN, words: top ? w : w.subarray(0, lay.model.M) };
 }
 
 /**
@@ -288,12 +314,16 @@ export function kickRestState(lay) {
  */
 export function kickMoveState(oldM, oldLay, old, m, lay) {
   const s = kickRestState(lay);
-  for (const k of ['r', 'UMm', 'UMf0', 'UMf1', 'Qf0', 'Qf1', 'zb', 'vb', 'hold', 'dprev', 'UrPrev', 'UbPrev']) s[KS[k]] = old[KS[k]];
+  for (const k of ['r', 'UMm', 'UMf0', 'UMf1', 'Qf0', 'Qf1', 'zb', 'vb', 'hold', 'dprev', 'UrPrev', 'UbPrev', 'wm1', 'wm2']) s[KS[k]] = old[KS[k]];
   const at = new Map(oldM.ids.map((id, i) => [id, i]));
   m.ids.forEach((id, i) => {
     const j = at.get(id); if (j === undefined) return;
     s[lay.off.ou + i] = old[oldLay.off.ou + j]; s[lay.off.oup + i] = old[oldLay.off.oup + j];
   });
   if (oldM.NC === m.NC) for (let k = 0; k < m.NC; k++) { s[lay.off.oq + k] = old[oldLay.off.oq + k]; s[lay.off.oqp + k] = old[oldLay.off.oqp + k]; }
+  // the close mic's last readings, through the new model's weights
+  let a = 0, b = 0;
+  for (let i = 0; i < m.M; i++) { const w = s[lay.off.otop + i]; a += w * s[lay.off.ou + i]; b += w * s[lay.off.oup + i]; }
+  s[KS.wm1] = a; s[KS.wm2] = b;
   return s;
 }

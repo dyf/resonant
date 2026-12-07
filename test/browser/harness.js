@@ -15,6 +15,7 @@ import { kick as kickSpec } from '../../src/instruments/kick.js';
 import { tom as tomSpec } from '../../src/instruments/tom.js';
 import { KickEngine } from '../../src/kick/engine.js';
 import { kickLayout, kickRestState, kickMoveState } from '../../src/kick/wgsl.js';
+import { strikeWeights, micWeights } from '../../src/kick/model.js';
 
 let gpu, wasm, wasmModule;
 async function setup() {
@@ -195,6 +196,8 @@ async function runModalBoth(sc) {
   const beater = spec.beater(ui.hard);
   const cpu = new KickEngine(new WebAssembly.Instance(wasmModule));
   cpu.setModel(model); cpu.setBeater(beater);
+  const outside = sc.outside ?? { front: 1, top: 0 };
+  cpu.setOutside(outside);
   const K = await gpu.buildModal();
   let lay = gpu.loadModal(K, model, kickRestState(kickLayout(model)));
   const out = { gpu: { inside: [], front: [] }, cpu: { inside: [], front: [] }, M: model.M, NC: model.NC };
@@ -211,13 +214,21 @@ async function runModalBoth(sc) {
     let done = 0;
     const runCpu = (n) => { if (n <= 0) return; const o = cpu.run(n); out.cpu.inside.push(...o.inside); out.cpu.front.push(...o.front); done += n; };
     const marks = [];
-    if (b.stroke) { ev.sAt = b.stroke.at; ev.sV = b.stroke.v; ev.sHold = b.stroke.hold ?? 0; marks.push([b.stroke.at, () => cpu.stroke(b.stroke.v, b.stroke.hold ?? 0)]); }
+    if (b.stroke) {
+      ev.sAt = b.stroke.at; ev.sV = b.stroke.v; ev.sHold = b.stroke.hold ?? 0;
+      let land = null;
+      if (b.stroke.where) {   // [distance from the centre (fraction), angle]: as the page sends a click
+        land = { kin: strikeWeights(model, b.stroke.where[0]), top: micWeights(model, b.stroke.where[1]) };
+        gpu.setModalKin(K, land.kin, land.top); ev.land = true;
+      }
+      marks.push([b.stroke.at, () => { if (land) { cpu.setKin(land.kin); if (land.top) cpu.setTop(land.top); } cpu.stroke(b.stroke.v, b.stroke.hold ?? 0); }]);
+    }
     if (b.release != null) { ev.rAt = b.release; marks.push([b.release, () => cpu.release()]); }
     marks.sort((x, y) => x[0] - y[0]);
     for (const [at, fn] of marks) { runCpu(at - done); fn(); }
     runCpu(b.k - done);
     await new Promise((res, rej) => {
-      const ok = gpu.dispatchModal(K, b.k, beater, ev, { samples: (s) => { out.gpu.inside.push(...s.subarray(0, b.k)); out.gpu.front.push(...s.subarray(b.k, 2 * b.k)); }, vis: (v) => { last = v; res(); } });
+      const ok = gpu.dispatchModal(K, b.k, beater, { ...ev, outside }, { samples: (s) => { out.gpu.inside.push(...s.subarray(0, b.k)); out.gpu.front.push(...s.subarray(b.k, 2 * b.k)); }, vis: (v) => { last = v; res(); } });
       if (!ok) rej(new Error('modal dispatch refused'));
     });
   }

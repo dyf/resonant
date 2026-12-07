@@ -164,18 +164,20 @@ export class KickVoice extends SimVoice {
         this.disp = new Float32Array(d.NN); this.glow = new Float32Array(d.NN); this.dispU = new Float32Array(d.display.ix.length);
         break;
       case 'stroke':
-        if (d.at != null && this.delayFor(d.at) > 0) { (this.due ??= []).push({ n: this.delayFor(d.at), v: d.v, hold: d.hold }); break; }
+        if (d.at != null && this.delayFor(d.at) > 0) { (this.due ??= []).push({ n: this.delayFor(d.at), v: d.v, hold: d.hold, kin: d.kin, top: d.top }); break; }
+        if (d.kin) this.kick.setKin(d.kin);
+        if (d.top) this.kick.setTop(d.top);
         this.kick.stroke(d.v, d.hold); break;
       case 'release': this.kick.release(); break;
       case 'beater': this.kick.setBeater(d.beater); break;
-      case 'mic': this.mic = d.mic; this.gain = d.gain; break;
+      case 'mic': this.mic = d.mic; this.gain = d.gain; if (d.outside) this.kick.setOutside(d.outside); break;
       case 'clear': this.kick.reset(); break;
     }
   }
   produce(n) {
     // strokes due later: start them at the chunk they fall in (a chunk is a fraction of a millisecond)
-    if (this.due?.length) { for (const s of this.due) s.n -= n; const now = this.due.filter((s) => s.n <= 0); this.due = this.due.filter((s) => s.n > 0); for (const s of now) this.kick.stroke(s.v, s.hold); }
-    const o = this.kick.run(n), x = this.mic === 'front' ? o.front : o.inside, g = this.gain;
+    if (this.due?.length) { for (const s of this.due) s.n -= n; const now = this.due.filter((s) => s.n <= 0); this.due = this.due.filter((s) => s.n > 0); for (const s of now) { if (s.kin) this.kick.setKin(s.kin); if (s.top) this.kick.setTop(s.top); this.kick.stroke(s.v, s.hold); } }
+    const o = this.kick.run(n), x = this.mic === 'inside' ? o.inside : o.front, g = this.gain;   // front and close mics share the outside channel
     for (let i = 0; i < n; i++) x[i] *= g;
     return x;
   }

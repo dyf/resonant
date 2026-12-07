@@ -35,10 +35,12 @@ export const KICK_DEFAULTS = {
   beatX: 0.03, beatRad: 0.03,               // beater offset from the axis and face radius
   t60: 0.8, hfDb: 120,                      // decay of the lowest modes; extra dB/s at 1 kHz (~f^2)
   cavQ: 30, portQ: 4,
+  strikeAt: null,                           // where strokes may land (fractions of the radius): modes are kept if any excites them
   keep: 3e-3,                               // batter modes the beater excites less than this (relative) are left out
   maxModes: 1200,                           // and at most this many modes in all (the CPU budget)
   beaterMass: 0.06,                         // kg: the beater (a drumstick's tip acts like ~0.025)
   mic: [0.05, 0, 0.12],                     // inside mic: x, y, distance from the batter
+  topMic: null,                             // close mic over the batter: [distance from the axis (fraction of a), height (m), angle (rad)]
   frontDist: 1.0,                           // front mic: distance in front of the resonant head
 };
 
@@ -77,19 +79,91 @@ function jpZeros(m, xmax) {
   return out;
 }
 
+/** Sample points over the beater's face (a disc of radius rad centred x metres from the axis, on the x axis). */
+function beaterDisc(x0, rad) {
+  const disc = [];
+  for (let i = 0; i < 12; i++) for (let t = 0; t < 32; t++) {
+    const r = rad * Math.sqrt((i + 0.5) / 12), th = (2 * Math.PI * (t + 0.5)) / 32;
+    const x = x0 + r * Math.cos(th), y = r * Math.sin(th);
+    disc.push([Math.hypot(x, y), Math.atan2(y, x)]);
+  }
+  return disc;
+}
+/** A head mode's mean displacement over the beater's face: how hard a stroke there pushes it. */
+function discWeight(T, m, j, a, norm, disc) {
+  let s = 0;
+  for (const [r, th] of disc) s += T.at(m, (j * r) / a) * Math.cos(m * th);
+  return (s * norm) / disc.length;
+}
+
+/**
+ * Where a stroke lands: the batter modes' weights (KIN) for a stroke at fraction f of the radius from the
+ * centre. The heads, the shell and the air are symmetric about the axis, so only the distance matters to the
+ * sound (the angle turns the picture, and the kick's inside mic and port a little: left out). Cached per model.
+ */
+export function strikeWeights(model, f) {
+  const P = model.P, a = P.a, T = J(), lim = Math.max(0, 0.95 - P.beatRad / a);
+  const fr = Math.round(Math.min(lim, Math.max(0, f)) * 40) / 40;   // 40 steps across the radius
+  const cache = (model.strikeCache ??= new Map());
+  let w = cache.get(fr);
+  if (!w) {
+    const disc = beaterDisc(fr * a, P.beatRad);
+    w = new Float32Array(model.M);
+    model.kept.forEach((md, i) => { if (md.head === 0) w[i] = discWeight(T, md.m, md.j, a, md.norm, disc); });
+    cache.set(fr, w);
+  }
+  return w;
+}
+
+/**
+ * A close mic over the batter, Rayleigh's integral without the travel time: the pressure is sum_i TOP_i a_i''
+ * with TOP_i = rho / (2 pi) * int phi_i(x') / |x - x'| dA' (the head in a baffle). For the mic at angle 0, the
+ * angular integral of cos(m theta') / R is done once per order m and radius, then each mode needs one sum over r.
+ * Fills TOP0 (batter modes; the resonant head is far from the mic).
+ */
+function closeMic(kept, a, [fm, hm], TOP0) {
+  const NR = 48, NT = 96, rm = fm * a, T = J();
+  const mmax = kept.reduce((x, md) => Math.max(x, md.m), 0);
+  const ang = new Float64Array((mmax + 1) * NR);   // int cos(m t) / R dt at each radius
+  for (let ir = 0; ir < NR; ir++) {
+    const r = ((ir + 0.5) / NR) * a;
+    for (let it = 0; it < NT; it++) {
+      const t = ((it + 0.5) / NT) * 2 * Math.PI, R = Math.sqrt(r * r + rm * rm - 2 * r * rm * Math.cos(t) + hm * hm);
+      for (let m = 0; m <= mmax; m++) ang[m * NR + ir] += Math.cos(m * t) / R;
+    }
+  }
+  const dA = (a / NR) * ((2 * Math.PI) / NT);
+  kept.forEach((md, i) => {
+    if (md.head !== 0) return;
+    let s = 0;
+    for (let ir = 0; ir < NR; ir++) { const r = ((ir + 0.5) / NR) * a; s += r * T.at(md.m, (md.j * r) / a) * ang[md.m * NR + ir]; }
+    TOP0[i] = (RHO / (2 * Math.PI)) * md.norm * s * dA;
+  });
+}
+/** The close mic's weights when it sits at angle psi from the stroke's direction: the modes are cos(m theta). */
+function micTurn(kept, TOP0, psi) {
+  const w = new Float32Array(TOP0.length);
+  kept.forEach((md, i) => { w[i] = TOP0[i] * Math.cos(md.m * psi); });
+  return w;
+}
+/** The close mic's weights after a stroke at angle phi (the modes' frame turns with the stroke). Cached per 1/64 turn. */
+export function micWeights(model, phi) {
+  if (!model.P.topMic) return null;
+  const q = ((Math.round(((model.P.topMic[2] - phi) / (2 * Math.PI)) * 64) % 64) + 64) % 64;
+  const cache = (model.micCache ??= new Map());
+  let w = cache.get(q);
+  if (!w) { w = micTurn(model.kept, model.TOP0, (q / 64) * 2 * Math.PI); cache.set(q, w); }
+  return w;
+}
+
 /**
  * The physical system: modes, air modes and couplings. Returns plain arrays.
  */
 export function kickSystem(p = {}) {
   const P = { ...KICK_DEFAULTS, ...p }, { a, L } = P, T = J();
   const cB = (2 * Math.PI * a * P.fB) / 2.404825557695773, cR = (2 * Math.PI * a * P.fR) / 2.404825557695773;
-  // beater face sample points (disc average)
-  const disc = [];
-  for (let i = 0; i < 12; i++) for (let t = 0; t < 32; t++) {
-    const r = P.beatRad * Math.sqrt((i + 0.5) / 12), th = (2 * Math.PI * (t + 0.5)) / 32;
-    const x = P.beatX + r * Math.cos(th), y = r * Math.sin(th);
-    disc.push([Math.hypot(x, y), Math.atan2(y, x)]);
-  }
+  const disc = beaterDisc(P.beatX, P.beatRad);
+  const reachAt = (P.strikeAt ?? []).map((f) => beaterDisc(f * a, P.beatRad));
   const modes = [];
   let kinMax = 0;
   for (const [head, c, fmax, sig] of [[0, cB, P.fmaxB, P.sigB], [1, cR, P.fmaxR, P.sigR]]) {
@@ -98,13 +172,14 @@ export function kickSystem(p = {}) {
       for (const j of jZeros(m, Math.min(jmax, XMAX - 2))) {
         const Jm1 = besselJAll(j, m + 1)[m + 1];
         const norm = 1 / Math.sqrt(sig * (m === 0 ? 2 * Math.PI : Math.PI) * (a * a / 2) * Jm1 * Jm1);
-        let kin = 0;
+        let kin = 0, reach = 0;
         if (head === 0) {
-          for (const [r, th] of disc) kin += T.at(m, (j * r) / a) * Math.cos(m * th);
-          kin *= norm / disc.length;
-          kinMax = Math.max(kinMax, Math.abs(kin));
+          kin = discWeight(T, m, j, a, norm, disc);
+          reach = Math.abs(kin);
+          for (const d of reachAt) reach = Math.max(reach, Math.abs(discWeight(T, m, j, a, norm, d)));
+          kinMax = Math.max(kinMax, reach);
         }
-        modes.push({ head, m, j, w: (c * j) / a, norm, Jm1, kin, lam: (j / a) ** 2 / sig,
+        modes.push({ head, m, j, w: (c * j) / a, norm, Jm1, kin, reach, lam: (j / a) ** 2 / sig,
           vol: m === 0 ? norm * 2 * Math.PI * (a * a * Jm1) / j : 0 });
       }
     }
@@ -147,8 +222,8 @@ export function kickModel(p = {}, fs = 48000) {
   const airM = new Set(cav.map((c) => c.m));
   const reach = (md) => airM.has(md.m) && md.w < 2 * Math.PI * 2 * P.fmaxCav;
   // the air-reached modes, then batter modes by how strongly the beater drives them, up to maxModes in all
-  const byAir = sys.modes.filter(reach), rest = sys.modes.filter((md) => !reach(md) && md.head === 0 && Math.abs(md.kin) > P.keep * sys.kinMax);
-  rest.sort((x, y) => Math.abs(y.kin) - Math.abs(x.kin));
+  const byAir = sys.modes.filter(reach), rest = sys.modes.filter((md) => !reach(md) && md.head === 0 && md.reach > P.keep * sys.kinMax);
+  rest.sort((x, y) => y.reach - x.reach);
   const kept = byAir.concat(rest.slice(0, Math.max(0, P.maxModes - byAir.length)));
   kept.sort((x, y) => x.head - y.head);
   const Mb = kept.filter((m) => m.head === 0).length, Mr = kept.length - Mb, port = P.portR > 0;
@@ -184,12 +259,13 @@ export function kickModel(p = {}, fs = 48000) {
   };
   const decay = (w) => { const f = w / (2 * Math.PI); return 6.9 / P.t60 + ((P.hfDb / 8.686) * (f / 1000) ** 2) / (1 + f / 4000); };
   const A1 = new Float32Array(M), A2 = new Float32Array(M), UD = new Float32Array(M), UDH = new Float32Array(M);
-  const LAM = new Float32Array(M), KIN = new Float32Array(M), VOL = new Float32Array(M), W = new Float32Array(M);
+  const LAM = new Float32Array(M), KIN = new Float32Array(M), VOL = new Float32Array(M), W = new Float32Array(M), TOP0 = new Float32Array(M);
   kept.forEach((md, i) => {
     const { s0, Kt } = coefs(md.w, decay(md.w));
     A1[i] = (2 - Kt) / (1 + s0); A2[i] = (1 - s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
     LAM[i] = md.lam; KIN[i] = md.head === 0 ? md.kin : 0; VOL[i] = md.vol; W[i] = md.w;
   });
+  if (P.topMic) closeMic(kept, a, P.topMic, TOP0);
   if (port) {
     const i = M - 1, wP = 2 * Math.PI * 60, dec = wP / (2 * P.portQ), { s0 } = coefs(0, dec);
     A1[i] = 2 / (1 + s0); A2[i] = (1 - s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
@@ -213,7 +289,7 @@ export function kickModel(p = {}, fs = 48000) {
   const Mm = (RHO * 0.6133) / (Math.PI * a), Rm = (4 * Math.PI * C_AIR * Mm * Mm) / RHO;
   const Rf = (RHO * C_AIR) / area, Mf = Mm, Cf = a / C_AIR / Rf;
   return {
-    P, fs, h, M, Mb, Mr, port, NC, A1, A2, UD, UDH, LAM, KIN, VOL, W, CW, B1, B2, CUDH, OUT, rowPtr, col, val,
+    P, fs, h, M, Mb, Mr, port, NC, A1, A2, UD, UDH, LAM, KIN, VOL, W, TOP0, TOP: micTurn(kept, TOP0, P.topMic?.[2] ?? 0), CW, B1, B2, CUDH, OUT, rowPtr, col, val,
     betaB, betaR, room: { Mm, Rm, Mf, Rf, Cf }, beaterMass: P.beaterMass,
     front: { delay: Math.round((P.L / C_AIR) * fs), gain: RHO / (4 * Math.PI * P.frontDist) },
     ids: kept.map((md) => `${md.head}:${md.m}:${md.j.toFixed(6)}`).concat(port ? ['port'] : []),

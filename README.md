@@ -284,7 +284,19 @@ snare the wires touch the bottom head, which the air in the shell drives from th
 
 The kick's two-head model at tom sizes (`instruments/tom.js`): 10, 12, 14 and 16 inch shells, single-ply
 batters and thinner resonant heads, tuned by the size's range, and a drumstick for the beater (25 g, a stiff
-wooden tip or a soft felt mallet). The stick lands a third of the way out. Heard from a metre in front.
+wooden tip or a soft felt mallet).
+
+- **Where the stick lands** (the kick's beater too): the page works out, for each stroke, how hard that spot
+  pushes each batter mode (the mode's mean over the stick's tip, `strikeWeights` in `kick/model.js`), and the
+  engine takes them at that stroke's sample. The drum is round, so only the distance from the centre changes the
+  sound: a centre stroke sets only the rings going (the m = 0 modes), one off the centre the nodal-diameter
+  modes too. The model keeps every mode a stroke anywhere could reach. The picture turns to the stroke.
+- **The close mic** (the toms' default; or 1 m in front): Rayleigh's integral over the batter, without the
+  travel time: the pressure is a weighted sum of the modes' accelerations, each weight the mode's shape seen
+  from the mic. The far front mic hears only the heads' pumping (the m = 0 modes), so it can't tell where a
+  stroke landed; the close one hears every mode. The weights are worked out once for the mic at angle 0; for a
+  stroke at angle phi each is that times cos(m (psi - phi)). When they change, the mic's last readings are read
+  again through the new weights, or its acceleration would jump.
 
 ## The kick drum
 
@@ -399,5 +411,8 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   cymbals and hi-hat); on the CPU a thread each still contends for memory. Sleeping voices make ordinary
   playing much cheaper.
 - The snare has one head with the wires against it (no air-coupled bottom head); the wires are lumped per
-  cell, with no tension along them. The toms are hit at one fixed place (a third of the way out).
+  cell, with no tension along them.
+- The kick and toms keep only the modes symmetric about the latest stroke's direction: a stroke at a new angle
+  turns the whole head's motion to it (and the close mic with it), so two strokes at different angles don't
+  ring side by side as they would on a real head. Only the close mic and the picture show the angle.
 - Tested in Chromium. Safari and Firefox are untested.

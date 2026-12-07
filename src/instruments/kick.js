@@ -38,6 +38,7 @@ export const kick = {
       t60: 2.5 * 0.05 ** ui.damp,                        // ringing 2.5 s ... muffled 0.13 s
       hfDb: 60 * 10 ** ui.damp,
       portR: PORTS[ui.port ?? 0] ?? 0,
+      strikeAt: [0.05, 0.35, 0.65],                     // the beater may be set anywhere from the centre out
     };
   },
   /** Beater contact law: felt (soft, gradual) to plastic (stiff). */

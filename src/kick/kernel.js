@@ -20,10 +20,10 @@ export const KK = {
   h: 8, betaB: 9, betaR: 10, r: 11, eps: 12,
   Mm: 13, Rm: 14, Mf: 15, Rf: 16, Cf: 17, UMm: 18, UMf0: 19, UMf1: 20, Qf0: 21, Qf1: 22,
   zb: 23, vb: 24, mb: 25, Kb: 26, pb: 27, lb: 28, hold: 29, dprev: 30, gFront: 31, UrPrev: 32, UbPrev: 33,
-  Fc: 34, Gb: 35,
+  Fc: 34, Gb: 35, wm1: 36, wm2: 37, gTop: 38,   // the close mic: its last two head readings, its gain
   // u32 word offsets of the arrays
   A1: 40, A2: 41, UD: 42, UDH: 43, LAM: 44, KIN: 45, VOL: 46, u: 47, up: 48, F: 49,
-  CW: 50, B1: 51, B2: 52, CUDH: 53, OUT: 54, q: 55, qp: 56, z: 57, rowPtr: 58, col: 59, val: 60, dbuf: 61,
+  CW: 50, B1: 51, B2: 52, CUDH: 53, OUT: 54, q: 55, qp: 56, z: 57, rowPtr: 58, col: 59, val: 60, dbuf: 61, TOP: 62,
   HEADER: 64,
 };
 
@@ -44,7 +44,8 @@ static float kk_powf(float x, float p) {   /* x > 0; exp(p log x) by bit tricks 
   return ex * s.f;
 }
 
-/* Run n samples; inside-mic pressure to tin[t], front-mic pressure to tfr[t]. */
+/* Run n samples; inside-mic pressure to tin[t], the outside mics' to tfr[t]: gFront times the front mic's (far
+   field, 1 m) plus gTop times the close mic's (Rayleigh's integral over the batter: sum TOP_i a_i'', no travel time). */
 EXPORT void kk_run(unsigned *H, unsigned n, float *tin, float *tfr) {
   float *Hf = (float *)H, *base = (float *)H;
   const unsigned M = H[0], Mb = H[1], NC = H[2], DLEN = H[3];
@@ -55,6 +56,8 @@ EXPORT void kk_run(unsigned *H, unsigned n, float *tin, float *tfr) {
               *KIN = base + H[45], *VOL = base + H[46], *CW = base + H[50], *B1 = base + H[51], *B2 = base + H[52],
               *CUDH = base + H[53], *OUT = base + H[54], *val = base + H[60];
   float *u = base + H[47], *up = base + H[48], *F = base + H[49], *q = base + H[55], *qp = base + H[56], *z = base + H[57], *dbuf = base + H[61];
+  const float *TOP = base + H[62], gTop = Hf[38];
+  float wm1 = Hf[36], wm2 = Hf[37];
   const unsigned *rowPtr = H + H[58], *col = H + H[59];
   float r = Hf[11], UMm = Hf[18], UMf0 = Hf[19], UMf1 = Hf[20], Qf0 = Hf[21], Qf1 = Hf[22];
   float zb = Hf[23], vb = Hf[24], hold = Hf[29], dprev = Hf[30], UrPrev = Hf[32], UbPrev = Hf[33];
@@ -125,7 +128,8 @@ EXPORT void kk_run(unsigned *H, unsigned n, float *tin, float *tfr) {
     }
     const float gy = p1 - r*p2, bt = gy / (4.0f + p2), corr = r + bt;
     r = r + 0.5f*(gy - bt*p2); if (r < 0) r = 0;    /* r >= 0: clamping only removes energy */
-    for (unsigned i = 0; i < Mb; i++) { const float un = F[i] + UDH[i]*KIN[i]*Fc - UD[i]*cb*LAM[i]*u[i]*corr; up[i] = u[i]; u[i] = un; F[i] = 0; }
+    float wm = 0;
+    for (unsigned i = 0; i < Mb; i++) { const float un = F[i] + UDH[i]*KIN[i]*Fc - UD[i]*cb*LAM[i]*u[i]*corr; up[i] = u[i]; u[i] = un; F[i] = 0; wm += TOP[i]*un; }
     for (unsigned i = Mb; i < M; i++) { const float un = F[i] - UD[i]*cr*LAM[i]*u[i]*corr; up[i] = u[i]; u[i] = un; F[i] = 0; }
     float pin = 0;
     for (unsigned k = 0; k < NC; k++) {
@@ -137,10 +141,11 @@ EXPORT void kk_run(unsigned *H, unsigned n, float *tin, float *tfr) {
     const float aB = (Ub - UbPrev) / h, aR = (Ur - UrPrev) / h;
     UbPrev = Ub; UrPrev = Ur;
     const float aBd = dbuf[dpos]; dbuf[dpos] = aB; dpos = dpos + 1 == DLEN ? 0 : dpos + 1;
-    tin[t] = pin; tfr[t] = gFront*(aR + aBd);
+    const float top = (wm - 2.0f*wm1 + wm2) / (h*h); wm2 = wm1; wm1 = wm;
+    tin[t] = pin; tfr[t] = gFront*(aR + aBd) + gTop*top;
   }
   for (unsigned i = 0; i < M; i++) { if (__builtin_fabsf(u[i]) < 1e-20f && __builtin_fabsf(up[i]) < 1e-20f) { u[i] = 0; up[i] = 0; } }
   Hf[11] = r; Hf[18] = UMm; Hf[19] = UMf0; Hf[20] = UMf1; Hf[21] = Qf0; Hf[22] = Qf1;
-  Hf[23] = zb; Hf[24] = vb; Hf[29] = hold; Hf[30] = dprev; Hf[32] = UrPrev; Hf[33] = UbPrev; Hf[34] = Fc; Hf[35] = Gb; H[4] = dpos;
+  Hf[23] = zb; Hf[24] = vb; Hf[29] = hold; Hf[30] = dprev; Hf[32] = UrPrev; Hf[33] = UbPrev; Hf[34] = Fc; Hf[35] = Gb; H[4] = dpos; Hf[36] = wm1; Hf[37] = wm2;
 }
 `;

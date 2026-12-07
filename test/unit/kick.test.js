@@ -122,3 +122,23 @@ test('toms: the two-head model at tom sizes rings lower the bigger the drum, at 
   assert.ok(got[0] > got[1] && got[1] > got[2], `fundamentals ${got}`);
   assert.ok(got[0] > 120 && got[0] < 220 && got[2] > 55 && got[2] < 100, `fundamentals ${got}`);
 });
+
+test('toms: where the stick lands changes the sound; the centre leaves the ring modes alone', async () => {
+  const { tom } = await import('../../src/instruments/tom.js');
+  const { strikeWeights, micWeights } = await import('../../src/kick/model.js');
+  const ui = { size: 12, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 }, m = tom.build(ui, 48000);
+  const centre = strikeWeights(m, 0), edge = strikeWeights(m, 0.8);
+  m.kept.forEach((md, i) => { if (md.m >= 2 && md.head === 0) assert.ok(Math.abs(centre[i]) < 1e-3 * Math.max(...edge.map(Math.abs)), `mode m=${md.m} at the centre`); });
+  assert.ok(strikeWeights(m, 0.8) === edge, 'cached');
+  const hit = (w) => {
+    const e = new KickEngine(wasmInstance());
+    e.setModel(m); e.setBeater(tom.beater(ui.hard)); e.setKin(w); e.setTop(micWeights(m, 0)); e.setOutside({ front: 0, top: 1 }); e.stroke(tom.speed(1), 0);
+    return Float32Array.from(e.run(9600).front, (v) => v * tom.outGain.top);   // the close mic
+  };
+  // the close mic hears the ring modes an off-centre stroke sets going: the two sounds differ in shape, not just level
+  const xc = hit(centre), xe = hit(edge);
+  const pk = (x) => x.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+  assert.ok(pk(xc) > 0.1 && pk(xc) < 1.5 && pk(xe) > 0.05, `a sensible level (${pk(xc)}, ${pk(xe)})`);
+  let xy = 0, xx = 0, yy = 0; for (let i = 0; i < xc.length; i++) { xy += xc[i] * xe[i]; xx += xc[i] ** 2; yy += xe[i] ** 2; }
+  assert.ok(Math.abs(xy) / Math.sqrt(xx * yy) < 0.8, `centre and edge sound alike (correlation ${(xy / Math.sqrt(xx * yy)).toFixed(2)})`);
+});

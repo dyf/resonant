@@ -12,7 +12,7 @@
  */
 export const PIECES = {
   kick: {
-    inst: 'kick', name: 'Kick', mic: [0.18, 0], gain: 1, pan: 0, key: 'KeyJ', at: [0, 0],
+    inst: 'kick', name: 'Kick', mic: [0.18, 0], gain: 1, pan: 0, key: 'KeyJ', at: [0.11, 0],   // the beater a little off centre
     gm: { 35: [null, 1], 36: [null, 1] },
   },
   snare: {
