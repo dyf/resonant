@@ -5,12 +5,14 @@ import { layout, packParams } from '../engine/params.js';
 
 export const TAPE_CAPACITY = 4096; // most audio samples one dispatch can produce
 const MAX_IN_FLIGHT = 3;
+const MAX_FRAME_JOBS = 16;          // batches one frame can carry with their own GPU timings
 
 export const isSoftwareRenderer = (name) => /swiftshader|llvmpipe|software|basic render|microsoft basic/i.test(name || '');
 
 /**
- * WebGPU backend: compiles an instrument's generated kernel and runs it one
- * dispatch per animation frame, reading back the mic samples and the grid.
+ * WebGPU backend: compiles each voice's generated kernel and runs them once per animation frame, reading back
+ * the mic samples and the grid. Between beginFrame() and endFrame() every voice's batch goes into one command
+ * buffer and one submit (a pass each, so each still gets its own GPU timing).
  */
 export class GpuEngine {
   static async create() {
@@ -40,8 +42,8 @@ export class GpuEngine {
     this.device = await adapter.requestDevice({ requiredLimits, requiredFeatures });
     this.lost = this.device.lost;
     if (this.timestamps) {
-      this.querySet = this.device.createQuerySet({ type: 'timestamp', count: 2 });
-      this.queryBuf = this.device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+      this.querySet = this.device.createQuerySet({ type: 'timestamp', count: 2 * MAX_FRAME_JOBS });
+      this.queryBuf = this.device.createBuffer({ size: 16 * MAX_FRAME_JOBS, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
     }
     const S = GPUShaderStage.COMPUTE;
     this.bindLayout = this.device.createBindGroupLayout({
@@ -201,16 +203,39 @@ export class GpuEngine {
     return ms;
   }
 
+  /** Collect the batches dispatched until endFrame() into one command buffer. */
+  beginFrame() { this.frame = { enc: this.device.createCommandEncoder(), jobs: [] }; }
+  /** Submit the frame's batches together, then read each back. */
+  endFrame() {
+    const f = this.frame; this.frame = null;
+    if (!f?.jobs.length) return;
+    const timed = f.jobs.filter((j) => j.q != null);
+    if (timed.length) {
+      f.enc.resolveQuerySet(this.querySet, 0, 2 * timed.length, this.queryBuf, 0);
+      for (const j of timed) f.enc.copyBufferToBuffer(this.queryBuf, 16 * j.q, j.rb.time, 0, 16);
+    }
+    for (const j of f.jobs) {
+      f.enc.copyBufferToBuffer(j.K.tape, 0, j.rb.tape, 0, j.k * 4);
+      f.enc.copyBufferToBuffer(j.K.state, 0, j.rb.state, 0, j.K.NN * 12);
+    }
+    this.device.queue.submit([f.enc.finish()]);
+    const t0 = performance.now();
+    for (const j of f.jobs) this.readBack(j, t0);
+  }
+
   /**
    * Simulate k audio samples on kernel K (run: ex, P, K, fs). Results arrive in submission order through
-   * on.samples(Float32Array), on.vis({u, e}) and on.timing(wallMs, gpuMs|null).
-   * Returns false (and does nothing) when too many batches are already in flight.
+   * on.samples(Float32Array), on.vis({u, e}) and on.timing(wallMs, gpuMs|null): wallMs is the whole frame's
+   * time on the GPU (every voice's), gpuMs this batch's own. Returns false (and does nothing) when too many
+   * batches are already in flight. Outside beginFrame()/endFrame() it is a frame of its own.
    */
   dispatch(K, k, run, on) {
     if (!K || K.dropped || K.inFlight >= MAX_IN_FLIGHT) return false;
-    const dev = this.device, NN = K.NN;
+    const own = !this.frame;
+    if (own) this.beginFrame();
+    const dev = this.device, NN = K.NN, f = this.frame;
     packParams(K.spec, K.lay, run.ex, run.P, run.K, k, run.fs, new Float32Array(K.block), new Uint32Array(K.block));
-    dev.queue.writeBuffer(K.params, 0, K.block);
+    dev.queue.writeBuffer(K.params, 0, K.block);   // lands before the submit: queue writes go first
 
     let rb = K.pool.find((b) => !b.busy);
     if (!rb) {
@@ -219,33 +244,33 @@ export class GpuEngine {
         time: this.timestamps ? dev.createBuffer({ size: 16, usage: R }) : null };
       K.pool.push(rb);
     }
-    const enc = dev.createCommandEncoder();
-    this.encodeRun(enc, K, this.timestamps ? { timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : undefined);
-    if (rb.time) { enc.resolveQuerySet(this.querySet, 0, 2, this.queryBuf, 0); enc.copyBufferToBuffer(this.queryBuf, 0, rb.time, 0, 16); }
-    enc.copyBufferToBuffer(K.tape, 0, rb.tape, 0, k * 4);
-    enc.copyBufferToBuffer(K.state, 0, rb.state, 0, NN * 12);
-    dev.queue.submit([enc.finish()]);
-
+    const q = rb.time && f.jobs.filter((j) => j.q != null).length < MAX_FRAME_JOBS ? f.jobs.filter((j) => j.q != null).length : null;
+    this.encodeRun(f.enc, K, q != null ? { timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 2 * q, endOfPassWriteIndex: 2 * q + 1 } } : undefined);
     K.inFlight++; rb.busy = true;
-    const seq = K.seq++, t0 = performance.now();
+    f.jobs.push({ K, k, rb, q, on, fs: run.fs, seq: K.seq++ });
+    if (own) this.endFrame();
+    return true;
+  }
+
+  readBack({ K, k, rb, q, on, fs, seq }, t0) {
     const maps = [rb.tape.mapAsync(GPUMapMode.READ, 0, k * 4), rb.state.mapAsync(GPUMapMode.READ)];
-    if (rb.time) maps.push(rb.time.mapAsync(GPUMapMode.READ));
+    if (q != null) maps.push(rb.time.mapAsync(GPUMapMode.READ));
+    const NN = K.NN;
     Promise.all(maps).then(() => {
       const samples = new Float32Array(rb.tape.getMappedRange(0, k * 4)).slice();
       const sv = new Float32Array(rb.state.getMappedRange());
       const vis = { u: sv.slice(0, NN), prev: sv.slice(NN, 2 * NN), e: sv.slice(2 * NN, 3 * NN) };
       let gpuMs = null;
-      if (rb.time) { const t = new BigUint64Array(rb.time.getMappedRange()); gpuMs = Number(t[1] - t[0]) / 1e6; rb.time.unmap(); }
+      if (q != null) { const t = new BigUint64Array(rb.time.getMappedRange()); gpuMs = Number(t[1] - t[0]) / 1e6; rb.time.unmap(); }
       rb.tape.unmap(); rb.state.unmap(); rb.busy = false; K.inFlight--;
       const now = performance.now(), wall = now - Math.max(t0, K.lastDone); K.lastDone = now;
       if (K.dropped) return;                             // its voice was rebuilt or removed meanwhile
-      on.timing?.(wall, gpuMs, (k / run.fs) * 1000);
+      on.timing?.(wall, gpuMs, (k / fs) * 1000);
       K.pending.set(seq, { samples, vis });
       while (K.pending.has(K.next)) {                      // deliver in submission order
         const it = K.pending.get(K.next); K.pending.delete(K.next); K.next++;
         on.samples?.(it.samples); on.vis?.(it.vis);
       }
     }).catch((e) => { K.inFlight--; rb.busy = false; console.warn('GPU readback failed', e); });
-    return true;
   }
 }

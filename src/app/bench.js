@@ -65,6 +65,43 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
       log(`${spec.name} CPU at ${fs / 1000} kHz, ${K} steps/sample: ${((100 * 128 * 1000) / fs / (performance.now() - t0)).toFixed(2)}× real time (${G}×${G}, max ${wasmMeta[spec.id].GMAX})`);
     }
   }
+  // the kit on the GPU: drum, cymbal and hi-hat each frame, as separate submits, as passes in one submit (what
+  // the page does), and as dispatches in one pass
+  if (gpu && !gpu.software) {
+    const fs = 48000, kit = [];
+    for (const spec of Object.values(INSTRUMENTS)) {
+      const u = { ...ui, shape: 'round', wash: 0.6 }, { G, R } = spec.grid.gpu, grid = buildGrid(spec, G, R, u);
+      const K = spec.steps(u, fs, R), P = spec.setParams(u, fs, K, R), k = await gpu.build(spec, grid);
+      gpu.setAiry(airyFor(spec, grid), k);
+      const lay = layout(spec), block = new ArrayBuffer(lay.size), ex = makeExcitation();
+      ex.mk = grid.ix[grid.ix.length >> 1]; ex.hits = [{ x: G * 0.3, y: G / 2, w: 1.5, amp: 0.5, durS: 8, startS: 0 }];
+      if (spec.rodTarget) { const z = spec.rodTarget(0); Object.assign(ex.act, { z, v: 0, T: z, w: 70 }); }
+      packParams(spec, lay, ex, P, K, batch, fs, new Float32Array(block), new Uint32Array(block));
+      gpu.device.queue.writeBuffer(k.params, 0, block);
+      kit.push(k);
+    }
+    const dev = gpu.device;
+    const ways = {
+      'separate submits': () => { for (const k of kit) { const e = dev.createCommandEncoder(); gpu.encodeRun(e, k); dev.queue.submit([e.finish()]); } },
+      'one submit, a pass each': () => { const e = dev.createCommandEncoder(); for (const k of kit) gpu.encodeRun(e, k); dev.queue.submit([e.finish()]); },
+      'one pass': () => {
+        const e = dev.createCommandEncoder();
+        for (const k of kit) if (k.split) e.clearBuffer(k.xb, 0, 16);
+        const p = e.beginComputePass();
+        for (const k of kit) { p.setPipeline(k.pipeline); p.setBindGroup(0, k.bind); p.dispatchWorkgroups(k.groups); }
+        p.end(); dev.queue.submit([e.finish()]);
+      },
+    };
+    for (const [name, go] of Object.entries(ways)) {
+      for (let i = 0; i < 3; i++) go();
+      await dev.queue.onSubmittedWorkDone();
+      const t0 = performance.now(), n = 15;
+      for (let i = 0; i < n; i++) go();
+      await dev.queue.onSubmittedWorkDone();
+      const ms = (performance.now() - t0) / n;
+      log(`Kit GPU (${kit.map((k) => k.spec.name).join(', ')}), ${name}: ${(((batch / fs) * 1000) / ms).toFixed(2)}× real time`);
+    }
+  }
   // the kick: modal, CPU only; the slackest batter has the most modes
   for (const fs of [48000, 40000]) {
     const e = new KickEngine(instance), u = { ...ui, tension: 0, reso: 0.2, port: 0 };

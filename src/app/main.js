@@ -208,7 +208,8 @@ function tick(now) {
     if (now - lastUnder > LATENCY.calm && gpuLatency > LATENCY.min) { gpuLatency = Math.max(LATENCY.min, gpuLatency - LATENCY.down); lastUnder = now; }
     // page-side engines keep gpuLatency ahead of the audio clock
     const clock = { running: audio.ready, now: audio.ready ? audio.now : 0, rate: audio.sampleRate, ahead: gpuLatency, maxBatch: TAPE_CAPACITY };
-    for (const v of voices.values()) v.tick(clock);
+    gpu?.beginFrame();   // every GPU voice's batch in one submit
+    try { for (const v of voices.values()) v.tick(clock); } finally { gpu?.endFrame(); }
   }
   if (!voice?.grid) return;
   if (voice.surface) { renderer.setSurface(voice.surface); voice.surface = null; }
