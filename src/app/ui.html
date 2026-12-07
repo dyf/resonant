@@ -46,6 +46,7 @@ h1,h2{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:800;line
 .read{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
 .read b{font-family:"Big Shoulders Display",Impact,sans-serif;font-size:44px;line-height:1;white-space:nowrap}
 .read span{color:var(--mute);font-size:14px}
+#instControls{display:contents}
 .grp{display:grid;gap:6px}.grp>span{font-size:14px;font-weight:600}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .seg button{min-height:44px;border:0;background:transparent;color:var(--ink);font:600 14px "Instrument Sans",sans-serif;cursor:pointer;padding:0 4px}
@@ -92,27 +93,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--brass);outline-
     <label class="sl"><span>Grid size <span id="gridLab" class="gl"></span></span><input id="gridsz" type="range" min="16" max="64" step="4" value="64"><small><span>fast, fewer tones</span><span>more tones, slower</span></small></label>
     <div class="grp"><span>Instrument</span><div class="seg" id="inst">
       <button data-v="drum" aria-pressed="true">Drum</button><button data-v="cymbal" aria-pressed="false">Cymbal</button><button data-v="kick" aria-pressed="false">Kick</button><button data-v="hihat" aria-pressed="false">Hi-hat</button></div></div>
-    <div class="grp" id="shapeGrp"><span>Shape</span><div class="seg" id="shape">
-      <button data-v="round" aria-pressed="true">Round</button><button data-v="square" aria-pressed="false">Square</button><button data-v="star" aria-pressed="false">Star</button><button data-v="heart" aria-pressed="false">Heart</button></div></div>
     <div class="grp"><span>Your hand</span><div class="seg" id="tool">
       <button data-v="stick" aria-pressed="true">Stick</button><button data-v="finger" aria-pressed="false">Finger</button><button data-v="mic" aria-pressed="false">Move mic</button></div></div>
     <div class="grp"><span>Show</span><div class="seg" id="view">
       <button data-v="0" aria-pressed="true">Vibration</button><button data-v="1" aria-pressed="false">Snapshot</button></div></div>
-    <label class="sl"><span id="tLab">Tension</span><input id="tension" type="range" min="0" max="1" step="0.01" value="0.4"><small><span id="tLo">slack, low</span><span id="tHi">tight, high</span></small></label>
-    <label class="sl" id="washGrp" hidden>Wash<input id="wash" type="range" min="0" max="1" step="0.01" value="0.6"><small><span>clean ride ping</span><span>crashy shimmer</span></small></label>
-    <div id="hhGrp" hidden>
-      <label class="sl">Pedal<input id="pedal" type="range" min="0" max="1" step="0.01" value="0.15"><small><span>open</span><span>closed, pressed</span></small></label>
-      <div class="grp"><span>Foot (or hold F)</span><div class="seg"><button id="foot" aria-pressed="false">Chick: hold to close</button></div></div>
-    </div>
-    <div id="kickGrp" hidden>
-      <label class="sl">Front head<input id="reso" type="range" min="-1" max="1" step="0.01" value="0.2"><small><span>lower than the batter</span><span>higher</span></small></label>
-      <div class="grp"><span>Port in the front head</span><div class="seg" id="port">
-        <button data-v="0" aria-pressed="true">None</button><button data-v="4" aria-pressed="false">4″</button><button data-v="6" aria-pressed="false">6″</button></div></div>
-      <div class="grp"><span>Microphone</span><div class="seg" id="kmic">
-        <button data-v="inside" aria-pressed="true">Inside</button><button data-v="front" aria-pressed="false">1 m in front</button></div></div>
-    </div>
-    <label class="sl"><span id="dLab">Damping</span><input id="damp" type="range" min="0" max="1" step="0.01" value="0.3"><small><span>ringing</span><span>muffled</span></small></label>
-    <label class="sl"><span id="hLab">Mallet</span><input id="hard" type="range" min="0" max="1" step="0.01" value="0.55"><small><span id="hLo">felt</span><span id="hHi">wood stick</span></small></label>
+    <div id="instControls"></div>   <!-- the instrument on show's own controls (spec.controls) -->
     <label class="sl">Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.6"><small><span>quiet</span><span>loud</span></small></label>
     <label class="sl">Room<input id="room" type="range" min="0" max="1" step="0.01" value="0.15"><small><span>dry</span><span>live room</span></small></label>
     <div class="grp"><span>MIDI kit</span><div class="midi"><button id="midi" type="button">Connect</button><small id="midiStat">Play the kit from an electronic drum kit.</small></div></div>

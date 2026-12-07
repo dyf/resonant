@@ -13,7 +13,7 @@ def test_kick_plays(page, server):
     page.mouse.click(cx + 60, cy - 30)                         # first hit starts audio
     page.click('#inst button[data-v=kick]')
     wait_status(page, 'Kick on the CPU')
-    assert page.is_visible('#kickGrp') and page.is_hidden('#shapeGrp')
+    assert page.is_visible('#resoGrp') and page.is_visible('#kmicGrp') and page.is_hidden('#shapeGrp')
     assert page.inner_text('#hz').endswith('Hz')
     page.mouse.click(cx, cy)
     page.wait_for_function('document.getElementById("gpuPct").textContent.includes("%")', timeout=20000)

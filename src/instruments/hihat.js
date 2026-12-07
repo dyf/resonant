@@ -1,3 +1,4 @@
+import { THICKNESS, WASH, DAMPING, MALLET, slider, hold } from './controls.js';
 /**
  * Hi-hat: two cymbals facing each other, drawn side by side (top cymbal left,
  * bottom right). Each is the cymbal's stiff plate with its stretching crash
@@ -34,6 +35,8 @@ function disc(x, y) {
 export const hihat = {
   id: 'hihat',
   name: 'Hi-hat',
+  controls: [THICKNESS, WASH, slider('pedal', 'Pedal', ['open', 'closed, pressed'], 0.15, { on: 'rod' }),
+    hold('foot', 'Foot (or hold F)', 'Chick: hold to close', 'foot'), DAMPING, MALLET],
   look: 2,
   output: { pickup: 'acceleration', gain: 40 },
   // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution

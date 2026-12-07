@@ -1,0 +1,35 @@
+/**
+ * Declarative controls: each instrument lists the controls it has (spec.controls), and the page draws them,
+ * keeps each instrument's values, and applies a change as the control says. An instrument's settings start
+ * from its controls' defaults (defaultsFor). Adding an instrument adds its controls with no page code.
+ *
+ *   slider(id, label, [lo, hi], def, opts)   a range (min 0, max 1, step 0.01 unless opts say otherwise);
+ *                                            lo and hi: what the two ends sound like
+ *   choice(id, label, options, def, opts)    buttons: options [[value, label], ...]
+ *   hold(id, label, text, action)            a button held down (the hi-hat's foot): the page's action named
+ *
+ * on: what a change does —
+ *   'params'   new parameters for the running simulation (the default)
+ *   'rebuild'  rebuild the instrument (shape, size)
+ *   'next'     nothing now: read at the next hit (the mallet)
+ *   'rod'      move the hi-hat's rod (the pedal)
+ *   any other  the voice's method of that name, called with the settings (e.g. the kick's setBeater)
+ * Values are numbers unless a choice's are words. id is the settings key the instrument's physics reads.
+ */
+export const slider = (id, label, [lo, hi], def, opts = {}) => ({ kind: 'slider', id, label, lo, hi, def, min: 0, max: 1, step: 0.01, on: 'params', ...opts });
+export const choice = (id, label, options, def, opts = {}) => ({ kind: 'choice', id, label, options, def, on: 'params', ...opts });
+export const hold = (id, label, text, action) => ({ kind: 'hold', id, label, text, action });
+
+/** An instrument's settings before anyone touches its controls. */
+export function defaultsFor(spec) {
+  const d = { shape: 'round' };
+  for (const c of spec.controls ?? []) if ('def' in c) d[c.id] = c.def;
+  return d;
+}
+
+// shared by several instruments
+export const SHAPE = choice('shape', 'Shape', [['round', 'Round'], ['square', 'Square'], ['star', 'Star'], ['heart', 'Heart']], 'round', { on: 'rebuild' });
+export const THICKNESS = slider('tension', 'Thickness', ['thin, dark', 'thick, bright'], 0.4);
+export const WASH = slider('wash', 'Wash', ['clean ride ping', 'crashy shimmer'], 0.6);
+export const DAMPING = slider('damp', 'Damping', ['ringing', 'muffled'], 0.3);
+export const MALLET = slider('hard', 'Mallet', ['felt', 'wood stick'], 0.55, { on: 'next' });

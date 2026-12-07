@@ -12,7 +12,7 @@ def test_hihat_plays(page, server):
     wait_status(page, 'Drum on the CPU')
     page.click('#inst button[data-v=hihat]')
     wait_status(page, 'Hi-hat on the CPU')
-    assert page.is_visible('#hhGrp') and page.is_visible('#washGrp') and page.is_hidden('#kickGrp')
+    assert page.is_visible('#pedalGrp') and page.is_visible('#footGrp') and page.is_visible('#washGrp') and page.is_hidden('#portGrp')
     box = page.locator('#fig').bounding_box()
     left = (box['x'] + box['width'] * 0.3, cy)                       # the top cymbal is drawn on the left
     page.mouse.click(*left)

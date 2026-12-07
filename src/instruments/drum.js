@@ -1,4 +1,5 @@
 import { SHAPES } from './shapes.js';
+import { SHAPE, DAMPING, MALLET, slider } from './controls.js';
 
 /**
  * Drum: an ideal membrane (2-D wave equation) with frequency-dependent loss,
@@ -7,6 +8,7 @@ import { SHAPES } from './shapes.js';
 export const drum = {
   id: 'drum',
   name: 'Drum',
+  controls: [SHAPE, slider('tension', 'Tension', ['slack, low', 'tight, high'], 0.4), DAMPING, MALLET],
   look: 0,                         // drawing style: 0 = drum skin, 1 = cymbal
   output: { pickup: 'displacement', gain: 1 },
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },

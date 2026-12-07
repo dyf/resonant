@@ -38,7 +38,7 @@ benchmark every instrument on both engines.
 ```
 src/
   lang/lang.js          the instrument language: tokenizer, parser + checker, WGSL/C emitters
-  instruments/          one file per instrument, plus shapes.js and index.js
+  instruments/          one file per instrument, plus shapes.js, controls.js and index.js
   engine/
     grid.js             masks, per-cell fields, inside-cell lists, draw mask
     params.js           the parameter block shared by both backends; hits, finger, output stage
@@ -97,8 +97,13 @@ Numbers must be floats (`2.0`, not `2`). Helpers are small pure functions
 
 Create `src/instruments/<name>.js` exporting a spec like `drum.js` or
 `cymbal.js` — grid sizes per backend, steps per sample, parameters, fields,
-carries, mask, `setParams`, hit and finger settings, and the `update` — and add
-it to `src/instruments/index.js`. The build generates both backends; the unit
+carries, mask, `setParams`, hit and finger settings, the `update`, and its
+`controls` — and add it to `src/instruments/index.js`. The controls
+(`instruments/controls.js`) are a list of sliders, choices and held buttons,
+each naming the setting it sets (what `setParams` reads), its default, its
+labels, and what a change does (new parameters, a rebuild, the next hit, or a
+method of the voice); the page draws them for the instrument on show and keeps
+each instrument's values, with no page code of its own. The build generates both backends; the unit
 tests check that it parses, generates and compiles; add a scenario to
 `test/reference/make_golden.py` (and the matching equations to `reference.py`)
 for a reference check, and to `test/browser/test_gpu_matches_cpu.py` for GPU/CPU

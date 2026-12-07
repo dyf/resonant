@@ -1,6 +1,7 @@
 import { INSTRUMENTS } from '../instruments/index.js';
 import { kick } from '../instruments/kick.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
+import { defaultsFor } from '../instruments/controls.js';
 import { addHit } from '../engine/params.js';
 import { ModeSolver } from '../modal/solver.js';
 import { GpuEngine, TAPE_CAPACITY } from './gpu.js';
@@ -34,9 +35,8 @@ const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 
 // settings for the whole page; each instrument's own (below) fall back to these
 const shared = { inst: 'drum', backend: 'gpu', tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, room: 0.15, gridSize: {}, foot: false };
-const KNOBS = { shape: 'round', tension: 0.4, damp: 0.3, hard: 0.55, wash: 0.6, reso: 0.2, port: 0, kmic: 'inside', pedal: 0.15 };
-const settings = {};   // per instrument: its knobs and mic, over the shared settings
-const settingsFor = (inst) => (settings[inst] ??= Object.assign(Object.create(shared), KNOBS, { mic: MIC_DEFAULT[inst] }));
+const settings = {};   // per instrument: its controls' values (spec.controls) and mic, over the shared settings
+const settingsFor = (inst) => (settings[inst] ??= Object.assign(Object.create(shared), defaultsFor(ALL[inst]), { mic: MIC_DEFAULT[inst] }));
 let ui = settingsFor('drum');   // the instrument on show: the controls read and write its settings
 // the voices playing, one per instrument once it has been played, and the one on show
 const voices = new Map();
@@ -125,7 +125,7 @@ function movePedal(rate) {
 function setFoot(down) {
   if (shared.foot === down) return;
   shared.foot = down; ensureAudio(); movePedal(down ? FOOT_RATE : RELEASE_RATE);
-  $('foot').setAttribute('aria-pressed', String(down));
+  $('foot')?.setAttribute('aria-pressed', String(down));
 }
 
 function updateParams() { if (!voice || voice.busy) return; voice.update(ui); showPitch(); describe(); }
@@ -194,7 +194,7 @@ const midi = new MidiIn({
   },
   pedal: (p, fast) => {
     settingsFor('hihat').pedal = p;
-    if (shared.inst === 'hihat') $('pedal').value = p;
+    if (shared.inst === 'hihat' && $('pedal')) $('pedal').value = p;
     movePedal(fast ? FOOT_RATE : 2 * Math.PI * 40);   // follow the foot closely: the kit sends its position often
   },
   chick: () => { setFoot(true); setTimeout(() => setFoot(false), 90); },
@@ -279,44 +279,65 @@ function segmented(id, onPick) {
 }
 const pressSegment = (id, v) => { for (const b of $(id).children) b.setAttribute('aria-pressed', String(b.dataset.v === v)); };
 
-/** Show the instrument on show's settings in the controls, and only the controls it has. */
+/**
+ * The instrument on show's own controls, drawn from its declaration (spec.controls, src/instruments/controls.js)
+ * with its current values. A change goes into its settings and is applied as the control says (on).
+ */
 function syncControls() {
-  const v = shared.inst, cym = v === 'cymbal', kk = v === 'kick', hh = v === 'hihat', plate = cym || hh;
-  pressSegment('inst', v);
-  $('shapeGrp').hidden = plate || kk; $('washGrp').hidden = !plate; $('kickGrp').hidden = !kk; $('hhGrp').hidden = !hh;
-  $('tLab').textContent = plate ? 'Thickness' : kk ? 'Batter tuning' : 'Tension';
-  $('tLo').textContent = plate ? 'thin, dark' : 'slack, low';
-  $('tHi').textContent = plate ? 'thick, bright' : 'tight, high';
-  $('dLab').textContent = kk ? 'Muffling' : 'Damping';
-  $('hLab').textContent = kk ? 'Beater' : 'Mallet';
-  $('hHi').textContent = kk ? 'plastic' : 'wood stick';
-  if (kk || plate) ui.shape = 'round';
-  for (const id of ['tension', 'damp', 'hard', 'wash', 'reso', 'pedal']) $(id).value = ui[id];
-  pressSegment('shape', ui.shape); pressSegment('port', String(ui.port)); pressSegment('kmic', ui.kmic);
+  pressSegment('inst', shared.inst);
+  const box = $('instControls'), spec = ALL[shared.inst];
+  box.replaceChildren(...(spec.controls ?? []).map((c) => control(c)));
+}
+const HOLDS = { foot: setFoot };   // the page actions a held button can drive
+function control(c) {
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  if (c.kind === 'slider') {
+    const input = el('input', { id: c.id, type: 'range', min: c.min, max: c.max, step: c.step, value: ui[c.id] });
+    input.addEventListener('input', () => { ui[c.id] = +input.value; apply(c); });
+    return el('label', { className: 'sl', id: `${c.id}Grp` }, el('span', { textContent: c.label }), input,
+      el('small', {}, el('span', { textContent: c.lo }), el('span', { textContent: c.hi })));
+  }
+  if (c.kind === 'choice') {
+    const seg = el('div', { className: 'seg', id: c.id }, ...c.options.map(([v, label]) => {
+      const b = el('button', { type: 'button', textContent: label });
+      b.dataset.v = String(v); b.setAttribute('aria-pressed', String(v === ui[c.id]));
+      return b;
+    }));
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const v = c.options.find(([x]) => String(x) === b.dataset.v)[0];
+      for (const x of seg.children) x.setAttribute('aria-pressed', String(x === b));
+      ui[c.id] = v; apply(c);
+    });
+    return el('div', { className: 'grp', id: `${c.id}Grp` }, el('span', { textContent: c.label }), seg);
+  }
+  if (c.kind === 'hold') {
+    const b = el('button', { type: 'button', id: c.id, textContent: c.text });
+    b.setAttribute('aria-pressed', 'false');
+    const act = HOLDS[c.action];
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); act(true); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => act(false));
+    return el('div', { className: 'grp', id: `${c.id}Grp` }, el('span', { textContent: c.label }), el('div', { className: 'seg' }, b));
+  }
+  throw new Error(`unknown control kind ${c.kind}`);
+}
+/** Apply a control's change to the instrument on show, as its declaration says. */
+function apply(c) {
+  if (c.on === 'params') updateParams();
+  else if (c.on === 'rebuild') configure();
+  else if (c.on === 'rod') movePedal(PEDAL_RATE);
+  else if (c.on !== 'next') voice?.[c.on]?.(ui);
 }
 
 segmented('engine', (v) => { shared.backend = v; configureAll(); });
 segmented('rate', (v) => { shared.simRate = +v; configureAll(); });
-segmented('shape', (v) => { ui.shape = v; configure(); });
 segmented('tool', (v) => { shared.tool = v; });
 segmented('view', (v) => { shared.snapshot = v === '1'; });
 segmented('inst', (v) => { show(v); });
-for (const id of ['tension', 'damp', 'hard', 'wash', 'reso']) {
-  $(id).addEventListener('input', (e) => {
-    ui[id] = +e.target.value;
-    if (id === 'hard') voice?.setBeater?.(ui);   // the mallet changes with the next hit; the kick's beater now
-    else updateParams();
-  });
-}
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; audio.post({ t: 'gain', g: volumeGain() }); });
 $('room').addEventListener('input', (e) => { shared.room = +e.target.value; audio.post({ t: 'room', v: shared.room }); });
-segmented('port', (v) => { ui.port = +v; updateParams(); });
-$('pedal').addEventListener('input', (e) => { settingsFor('hihat').pedal = +e.target.value; movePedal(PEDAL_RATE); });
-$('foot').addEventListener('pointerdown', (e) => { e.preventDefault(); setFoot(true); });
-for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('foot').addEventListener(ev, () => setFoot(false));
 document.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && e.target === document.body) setFoot(true); });
 document.addEventListener('keyup', (e) => { if (e.code === 'KeyF') setFoot(false); });
-segmented('kmic', (v) => { ui.kmic = v; voice?.setKickMic?.(ui); });
 const gridSlider = $('gridsz');
 gridSlider.addEventListener('input', () => { $('gridLab').textContent = `${gridSlider.value}×${gridSlider.value} · release to rebuild`; });
 gridSlider.addEventListener('change', () => { (shared.gridSize[shared.inst] ||= {})[voice.backend] = +gridSlider.value; configure(); });

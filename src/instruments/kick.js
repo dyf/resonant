@@ -1,6 +1,7 @@
 import { SHAPES } from './shapes.js';
 import { kickModel, kickDisplay, C_AIR } from '../kick/model.js';
 import { eigh } from '../modal/eigh.js';
+import { slider, choice } from './controls.js';
 
 /**
  * Kick drum: a modal instrument (src/kick), not a grid one, so it is not in
@@ -12,6 +13,14 @@ const PORTS = { 0: 0, 4: 0.0508, 6: 0.0762 };          // hole in the resonant h
 export const kick = {
   id: 'kick',
   name: 'Kick',
+  controls: [
+    slider('tension', 'Batter tuning', ['slack, low', 'tight, high'], 0.4),
+    slider('reso', 'Front head', ['lower than the batter', 'higher'], 0.2, { min: -1 }),
+    choice('port', 'Port in the front head', [[0, 'None'], [4, '4″'], [6, '6″']], 0),
+    choice('kmic', 'Microphone', [['inside', 'Inside'], ['front', '1 m in front']], 'inside', { on: 'setKickMic' }),
+    slider('damp', 'Muffling', ['ringing', 'muffled'], 0.3),
+    slider('hard', 'Beater', ['felt', 'plastic'], 0.55, { on: 'setBeater' }),
+  ],
   kind: 'kick',
   look: 0,
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },   // drawing only

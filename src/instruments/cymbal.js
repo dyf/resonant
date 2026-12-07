@@ -1,3 +1,4 @@
+import { THICKNESS, WASH, DAMPING, MALLET } from './controls.js';
 /**
  * Cymbal: a stiff plate (biharmonic operator) with a thicker bell and a
  * mounting hole. Its crash comes from the von Karman plate coupling: bending
@@ -9,6 +10,7 @@
 export const cymbal = {
   id: 'cymbal',
   name: 'Cymbal',
+  controls: [THICKNESS, WASH, DAMPING, MALLET],
   look: 1,
   output: { pickup: 'acceleration', gain: 40 },
   grid: { gpu: { G: 64, R: 25.6 }, cpu: { G: 28, R: 12 } },
