@@ -22,6 +22,10 @@ export const PIECES = {
       38: [null, 1], 40: [[0.6, 0.3], 1],                    // snare, rim shot
     },
   },
+  hihat: {
+    inst: 'hihat', name: 'Hi-hat', mic: [-0.86, -0.1], gain: 0.8, pan: -0.45, key: 'KeyL', at: [-0.72, 0.05],
+    gm: { 42: [null, 1], 46: [null, 1], 22: [null, 1], 26: [null, 1] },   // closed, open; Roland's edge notes
+  },
   tom1: {
     inst: 'tom', name: 'Tom 1', preset: { size: 10, tension: 0.5 }, gain: 0.85, pan: -0.2, key: 'KeyU',
     gm: { 50: [null, 1], 48: [null, 1] },                    // high tom, hi-mid tom
@@ -34,13 +38,6 @@ export const PIECES = {
     inst: 'tom', name: 'Floor', preset: { size: 16, tension: 0.4 }, gain: 0.9, pan: 0.35, key: 'KeyO',
     gm: { 43: [null, 1], 41: [null, 1] },                    // high floor tom, low floor tom
   },
-  drum: {   // the shaped drum: no key, no notes: for playing with on its own
-    inst: 'drum', name: 'Drum', mic: [0.3, -0.15], gain: 0.9, pan: 0,
-  },
-  hihat: {
-    inst: 'hihat', name: 'Hi-hat', mic: [-0.86, -0.1], gain: 0.8, pan: -0.45, key: 'KeyL', at: [-0.72, 0.05],
-    gm: { 42: [null, 1], 46: [null, 1], 22: [null, 1], 26: [null, 1] },   // closed, open; Roland's edge notes
-  },
   crash: {
     inst: 'cymbal', name: 'Crash', preset: { size: 17, tension: 0.3, wash: 0.75, damp: 0.3 },
     mic: [0.55, -0.3], gain: 0.8, pan: -0.25, key: 'Semicolon', at: [0.75, -0.1],
@@ -50,6 +47,9 @@ export const PIECES = {
     inst: 'cymbal', name: 'Ride', preset: { size: 21, tension: 0.7, wash: 0.25, damp: 0.25, hard: 0.8 },
     mic: [0.5, 0.35], gain: 0.75, pan: 0.5, key: 'Quote', at: [0.5, 0.1],
     gm: { 51: [[0.5, 0.1], 0.85], 59: [[0.5, 0.1], 0.85], 53: [[0.12, 0.05], 0.9] },   // ride, ride 2, bell
+  },
+  drum: {   // the shaped drum: no key, no notes: for playing with on its own
+    inst: 'drum', name: 'Drum', mic: [0.3, -0.15], gain: 0.9, pan: 0,
   },
 };
 /** The hi-hat pedal note: a chick, not a stroke. */
