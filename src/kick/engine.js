@@ -43,7 +43,7 @@ export class KickEngine {
     Hf[KK.h] = h; Hf[KK.betaB] = m.betaB * h * h; Hf[KK.betaR] = m.betaR * h * h; Hf[KK.eps] = 1e-12; Hf[KK.r] = Math.sqrt(2e-12);
     const R = m.room;
     Hf[KK.Mm] = R.Mm; Hf[KK.Rm] = R.Rm; Hf[KK.Mf] = R.Mf; Hf[KK.Rf] = R.Rf; Hf[KK.Cf] = R.Cf;
-    Hf[KK.gFront] = m.front.gain; Hf[KK.zb] = -0.02; Hf[KK.mb] = 0.06;
+    Hf[KK.gFront] = m.front.gain; Hf[KK.zb] = -0.02; Hf[KK.mb] = m.beaterMass ?? 0.06;   // the kick's beater, or a drumstick's effective mass
     this.setBeater(this.beater ?? { K: 3e8, p: 2.3, lam: 0.3 });
     if (old) {   // keep the motion: same modes by identity, the air, the beater, the room and r
       const at = new Map(old.ids.map((id, i) => [id, i])), u = this.arr('u', M), up = this.arr('up', M);

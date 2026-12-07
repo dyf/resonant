@@ -139,16 +139,17 @@ def kit_on_cpu(page, url):
     page.mouse.click(cx + 60, cy - 30)                     # first hit starts audio
     page.wait_for_timeout(1500)
     page.evaluate('kitPeaks()')
-    for key in ['j', 'k', 'l', 'Semicolon', 'Quote']:
+    for key in ['j', 'k', 'l', 'Semicolon', 'Quote', 'u', 'i', 'o']:
         page.keyboard.press(key)
     page.wait_for_timeout(600)
+    assert not page.inner_text('#err'), page.inner_text('#err')
     return page.evaluate('kitPeaks()')
 
 
 def test_cpu_voices_in_threads(page, server):
     """On the CPU engine each instrument simulates in a worker thread of its own, heard through the worklet."""
     peaks = kit_on_cpu(page, f'{server}/dist/drumkit.html')
-    assert set(peaks) == {'drum', 'kick', 'snare', 'hihat', 'crash', 'ride'}, peaks
+    assert set(peaks) == {'drum', 'kick', 'snare', 'tom1', 'tom2', 'floor', 'hihat', 'crash', 'ride'}, peaks
     for inst, p in peaks.items():
         assert p['where'] == 'WebAssembly in a thread of its own', (inst, p)
         assert inst == 'drum' or p['peak'] > 1e-4, (inst, p)   # the drum on show has no key

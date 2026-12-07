@@ -107,3 +107,18 @@ test('kick: runs faster than real time', () => {
   const t0 = performance.now(); e.run(48000); const ms = performance.now() - t0;
   assert.ok(ms < 1000, `1 s of sound took ${ms.toFixed(0)} ms`);
 });
+
+test('toms: the two-head model at tom sizes rings lower the bigger the drum, at a sensible level', async () => {
+  const { tom } = await import('../../src/instruments/tom.js');
+  const got = [10, 12, 16].map((size) => {
+    const ui = { size, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 }, m = tom.build(ui, 48000);
+    const e = new KickEngine(wasmInstance());
+    e.setModel(m); e.setBeater(tom.beater(ui.hard)); e.stroke(tom.speed(1), 0);
+    const x = e.run(24000).front, peak = x.reduce((a, v) => Math.max(a, Math.abs(v)), 0) * tom.outGain.front;
+    assert.ok(peak > 0.15 && peak < 1, `${size}": peak ${peak}`);
+    assert.ok(e.beaterState.Fc === 0, 'the stick has left the head');
+    return tom.tones(m).boom;
+  });
+  assert.ok(got[0] > got[1] && got[1] > got[2], `fundamentals ${got}`);
+  assert.ok(got[0] > 120 && got[0] < 220 && got[2] > 55 && got[2] < 100, `fundamentals ${got}`);
+});

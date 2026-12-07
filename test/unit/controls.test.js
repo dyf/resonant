@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { kick } from '../../src/instruments/kick.js';
+import { tom } from '../../src/instruments/tom.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
 
-const ALL = { ...INSTRUMENTS, kick };
+const ALL = { ...INSTRUMENTS, kick, tom };
 const ON = new Set(['params', 'rebuild', 'next', 'rod']);
 
 test('every instrument declares well-formed controls', () => {

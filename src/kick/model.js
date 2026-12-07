@@ -37,6 +37,7 @@ export const KICK_DEFAULTS = {
   cavQ: 30, portQ: 4,
   keep: 3e-3,                               // batter modes the beater excites less than this (relative) are left out
   maxModes: 1200,                           // and at most this many modes in all (the CPU budget)
+  beaterMass: 0.06,                         // kg: the beater (a drumstick's tip acts like ~0.025)
   mic: [0.05, 0, 0.12],                     // inside mic: x, y, distance from the batter
   frontDist: 1.0,                           // front mic: distance in front of the resonant head
 };
@@ -213,7 +214,7 @@ export function kickModel(p = {}, fs = 48000) {
   const Rf = (RHO * C_AIR) / area, Mf = Mm, Cf = a / C_AIR / Rf;
   return {
     P, fs, h, M, Mb, Mr, port, NC, A1, A2, UD, UDH, LAM, KIN, VOL, W, CW, B1, B2, CUDH, OUT, rowPtr, col, val,
-    betaB, betaR, room: { Mm, Rm, Mf, Rf, Cf },
+    betaB, betaR, room: { Mm, Rm, Mf, Rf, Cf }, beaterMass: P.beaterMass,
     front: { delay: Math.round((P.L / C_AIR) * fs), gain: RHO / (4 * Math.PI * P.frontDist) },
     ids: kept.map((md) => `${md.head}:${md.m}:${md.j.toFixed(6)}`).concat(port ? ['port'] : []),
     kept, cav,

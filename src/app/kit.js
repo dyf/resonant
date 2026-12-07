@@ -22,9 +22,20 @@ export const PIECES = {
       38: [null, 1], 40: [[0.6, 0.3], 1],                    // snare, rim shot
     },
   },
+  tom1: {
+    inst: 'tom', name: 'Tom 1', preset: { size: 10, tension: 0.5 }, gain: 0.85, pan: -0.2, key: 'KeyU',
+    gm: { 50: [null, 1], 48: [null, 1] },                    // high tom, hi-mid tom
+  },
+  tom2: {
+    inst: 'tom', name: 'Tom 2', preset: { size: 12, tension: 0.45 }, gain: 0.85, pan: 0.1, key: 'KeyI',
+    gm: { 47: [null, 1], 45: [null, 1] },                    // low-mid tom, low tom
+  },
+  floor: {
+    inst: 'tom', name: 'Floor', preset: { size: 16, tension: 0.4 }, gain: 0.9, pan: 0.35, key: 'KeyO',
+    gm: { 43: [null, 1], 41: [null, 1] },                    // high floor tom, low floor tom
+  },
   drum: {   // the shaped drum: no key, no notes: for playing with on its own
     inst: 'drum', name: 'Drum', mic: [0.3, -0.15], gain: 0.9, pan: 0,
-    gm: { 41: [null, 1], 43: [null, 1], 45: [null, 1], 47: [null, 1], 48: [null, 1], 50: [null, 1] },   // toms, until the kit has its own
   },
   hihat: {
     inst: 'hihat', name: 'Hi-hat', mic: [-0.86, -0.1], gain: 0.8, pan: -0.45, key: 'KeyL', at: [-0.72, 0.05],

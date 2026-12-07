@@ -1,5 +1,6 @@
 import { INSTRUMENTS } from '../instruments/index.js';
 import { kick } from '../instruments/kick.js';
+import { tom } from '../instruments/tom.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
 import { defaultsFor } from '../instruments/controls.js';
 import { addHit } from '../engine/params.js';
@@ -20,7 +21,7 @@ const $ = (id) => document.getElementById(id);
 // worklet runs dry it grows (up to the max), and it creeps back down after a while without dropouts.
 const LATENCY = { min: 0.04, max: 0.15, up: 0.02, down: 0.005, calm: 8000 };
 let gpuLatency = LATENCY.min, lastUnder = 0;
-const ALL = { ...INSTRUMENTS, kick };   // the kick is modal (src/kick), outside the grid instruments' code generators
+const ALL = { ...INSTRUMENTS, kick, tom };   // the kick and toms are modal (src/kick), outside the grid instruments' code generators
 const specOf = (piece) => ALL[PIECES[piece].inst];
 const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 
@@ -30,7 +31,7 @@ const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 const shared = { inst: 'drum', backend: 'gpu', tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, room: 0.15, foot: false };
 // per piece of the kit (kit.js): its controls' values (spec.controls, then the piece's preset) and mic, over the shared settings
 const settings = {};
-const settingsFor = (inst) => (settings[inst] ??= Object.assign(Object.create(shared), defaultsFor(specOf(inst)), PIECES[inst].preset, { mic: PIECES[inst].mic }));
+const settingsFor = (inst) => (settings[inst] ??= Object.assign(Object.create(shared), defaultsFor(specOf(inst)), PIECES[inst].preset, { mic: PIECES[inst].mic ?? [0.3, 0] }));
 let ui = settingsFor('drum');   // the instrument on show: the controls read and write its settings
 // the voices playing, one per instrument once it has been played, and the one on show
 const voices = new Map();

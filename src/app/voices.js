@@ -320,7 +320,10 @@ class CpuVoice extends GridVoice {
   }
 }
 
-/** The kick: its modal engine runs in the audio worklet whichever engine is chosen; the page draws the batter. */
+/**
+ * The two-head drums (the kick and the toms, src/kick): their modal engine runs on the CPU whichever engine is
+ * chosen; the page draws the batter.
+ */
 class KickVoice extends Voice {
   backend = 'cpu';
   async configure(ui, { mic }) {
@@ -339,11 +342,12 @@ class KickVoice extends Voice {
     this.model = model; this.tones = spec.tones(model);
     const { kept, cav, P, ...plain } = model;                 // what the engine needs
     const dmax = 2e-3;                                        // draw 2 mm of head motion as full scale
-    const setup = { model: plain, beater: spec.beater(ui.hard), gain: spec.outGain[ui.kmic],
+    const mic = this.micName();
+    const setup = { model: plain, beater: spec.beater(ui.hard), gain: spec.outGain[mic],
       display: { idx: display.idx, basis: display.basis, ix: this.grid.ix, scale: 1 / (30 * dmax) }, NN: this.grid.NN };
     if (first) {
       this.simulate('kick', setup); this.postMix();
-      this.send({ t: 'mic', mic: ui.kmic, gain: spec.outGain[ui.kmic] });
+      this.send({ t: 'mic', mic, gain: spec.outGain[mic] });
     } else this.send({ t: 'model', ...setup });
     this.modes = `${model.M.toLocaleString()} modes`;
   }
@@ -354,7 +358,9 @@ class KickVoice extends Voice {
   }
   /** Controls that need no new model. */
   setBeater(ui) { this.ui = ui; this.send({ t: 'beater', beater: this.spec.beater(ui.hard) }); }
-  setKickMic(ui) { this.ui = ui; this.send({ t: 'mic', mic: ui.kmic, gain: this.spec.outGain[ui.kmic] }); }
+  setKickMic(ui) { this.ui = ui; const mic = this.micName(); this.send({ t: 'mic', mic, gain: this.spec.outGain[mic] }); }
+  /** Which mic: the kick's choice, or the instrument's own. */
+  micName() { return this.ui.kmic ?? this.spec.mic ?? 'inside'; }
   strike(_u, vel, at) { this.send({ t: 'stroke', v: this.spec.speed(vel), hold: 0, at }); }
   /** A buried stroke: the foot keeps the beater on the head while the finger is down. */
   setFinger(on, u, rub = 0) {
@@ -371,11 +377,13 @@ class KickVoice extends Voice {
   }
   pitch() {
     const t = this.tones ?? {};
+    if (this.spec.verb === 'hit') return { hz: t.boom ? `${Math.round(t.boom)} Hz` : '—', text: 'fundamental, heads and air together' };
     return { hz: t.boom ? `${Math.round(t.boom)} Hz` : '—', text: t.punch ? `boom · punch near ${Math.round(t.punch)} Hz (air in the shell)` : 'boom' };
   }
   status() {
-    return `Kick on the CPU (${this.thread()}): both heads, the air in the shell and the room as ${this.modes}, ` +
-      `${this.fs.toLocaleString()} steps a second. Click or press space to kick; the finger buries the beater.`;
+    const tom = this.spec.verb === 'hit';
+    return `${this.name ?? this.spec.name} on the CPU (${this.thread()}): both heads, the air in the shell and the room as ${this.modes}, ` +
+      `${this.fs.toLocaleString()} steps a second. ${tom ? 'Click to hit; the finger presses the stick into the head.' : 'Click or press space to kick; the finger buries the beater.'}`;
   }
   gridLabel() { return 'drawing only'; }
 }
