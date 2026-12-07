@@ -1,7 +1,7 @@
 /**
  * MIDI input (Web MIDI): an electronic drum kit plays the simulated kit.
  *
- * Notes follow the General MIDI drum map, which e-kits send by default: kick, snare, toms (the drum for now),
+ * Notes follow the General MIDI drum map, which e-kits send by default: kick, snare, toms,
  * hi-hat (closed, pedal, open), crash and ride; the pieces' notes are in kit.js. Velocity is the stroke's strength. The hi-hat pedal's
  * position arrives as controller 4 (foot controller), 0 open to 127 closed; kits that send only the pedal note
  * (44) get a quick chick instead.
