@@ -167,7 +167,7 @@ function strike(u, vel, v = voice, at) {
 async function play(inst, vel, at, where) {
   let v = voices.get(inst);
   if (!v) { v = await build(inst); if (!v) return; }
-  const [x, y] = where ?? PIECES[inst].at, j = 0.04;   // a little scatter, as real sticks have
+  const [x, y] = where ?? PIECES[inst].at ?? [0.3, 0.1], j = 0.04;   // a little scatter, as real sticks have
   for (let n = 0; n < 20; n++) { const u = [x + j * (Math.random() * 2 - 1), y + j * (Math.random() * 2 - 1)]; if (v.insideAt(u)) return strike(u, vel, v, at); }
 }
 function setFinger(on, u, rub = 0) { if (voice?.grid) voice.setFinger(on, u, rub); }
@@ -331,7 +331,7 @@ segmented('view', (v) => { shared.snapshot = v === '1'; });
 $('inst').replaceChildren(...Object.entries(PIECES).map(([id, p]) => {
   const b = document.createElement('button'); b.dataset.v = id; b.textContent = p.name; b.setAttribute('aria-pressed', String(id === shared.inst)); return b;
 }));
-$('keys').innerHTML = `Keys: ${Object.values(PIECES).map((p) => `<kbd>${keyName(p.key)}</kbd> ${p.name.toLowerCase()}`).join(', ')}, <kbd>F</kbd> hi-hat foot; with shift, softer. They play an instrument even while another is on show.`;
+$('keys').innerHTML = `Keys: ${Object.values(PIECES).filter((p) => p.key).map((p) => `<kbd>${keyName(p.key)}</kbd> ${p.name.toLowerCase()}`).join(', ')}, <kbd>F</kbd> hi-hat foot; with shift, softer. They play an instrument even while another is on show.`;
 segmented('inst', (v) => { show(v); });
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; audio.post({ t: 'gain', g: volumeGain() }); });
 $('room').addEventListener('input', (e) => { shared.room = +e.target.value; audio.post({ t: 'room', v: shared.room }); });

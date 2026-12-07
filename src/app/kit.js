@@ -7,7 +7,7 @@
  *   preset   its settings over the instrument's control defaults
  *   mic      where its microphone starts (instrument units)
  *   gain, pan  its place in the mix (pan -1 left ... 1 right, as the drummer hears it)
- *   key      the computer key that plays it; at: where that stroke lands (instrument units)
+ *   key      the computer key that plays it, if any; at: where that stroke lands (instrument units)
  *   gm       General MIDI notes that play it: note -> [where (null: at), velocity scale]
  */
 export const PIECES = {
@@ -15,13 +15,16 @@ export const PIECES = {
     inst: 'kick', name: 'Kick', mic: [0.18, 0], gain: 1, pan: 0, key: 'KeyJ', at: [0, 0],
     gm: { 35: [null, 1], 36: [null, 1] },
   },
-  drum: {
-    inst: 'drum', name: 'Drum', mic: [0.3, -0.15], gain: 0.9, pan: -0.1, key: 'KeyK', at: [0.35, 0.1],
+  snare: {
+    inst: 'snare', name: 'Snare', mic: [0.35, 0.5], gain: 0.9, pan: -0.1, key: 'KeyK', at: [0.2, 0.15],
     gm: {
-      37: [[0.85, 0.2], 0.4],                                // side stick: a light hit near the rim
-      38: [null, 1], 40: [[0.5, 0.3], 1],                    // snare, rim shot (the drum, until the kit has a snare)
-      41: [null, 1], 43: [null, 1], 45: [null, 1], 47: [null, 1], 48: [null, 1], 50: [null, 1],   // toms, likewise
+      37: [[0.88, 0.2], 0.4],                                // side stick: a light hit near the rim
+      38: [null, 1], 40: [[0.6, 0.3], 1],                    // snare, rim shot
     },
+  },
+  drum: {   // the shaped drum: no key, no notes: for playing with on its own
+    inst: 'drum', name: 'Drum', mic: [0.3, -0.15], gain: 0.9, pan: 0,
+    gm: { 41: [null, 1], 43: [null, 1], 45: [null, 1], 47: [null, 1], 48: [null, 1], 50: [null, 1] },   // toms, until the kit has its own
   },
   hihat: {
     inst: 'hihat', name: 'Hi-hat', mic: [-0.86, -0.1], gain: 0.8, pan: -0.45, key: 'KeyL', at: [-0.72, 0.05],

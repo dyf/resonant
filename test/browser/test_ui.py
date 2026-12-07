@@ -148,10 +148,10 @@ def kit_on_cpu(page, url):
 def test_cpu_voices_in_threads(page, server):
     """On the CPU engine each instrument simulates in a worker thread of its own, heard through the worklet."""
     peaks = kit_on_cpu(page, f'{server}/dist/drumkit.html')
-    assert set(peaks) == {'drum', 'kick', 'hihat', 'crash', 'ride'}, peaks
+    assert set(peaks) == {'drum', 'kick', 'snare', 'hihat', 'crash', 'ride'}, peaks
     for inst, p in peaks.items():
         assert p['where'] == 'WebAssembly in a thread of its own', (inst, p)
-        assert p['peak'] > 1e-4, (inst, p)
+        assert inst == 'drum' or p['peak'] > 1e-4, (inst, p)   # the drum on show has no key
     assert 'thread of its own' in page.inner_text('#stat')
     assert not page.errors, page.errors
 
@@ -161,5 +161,24 @@ def test_cpu_voices_without_threads(page, server):
     peaks = kit_on_cpu(page, f'{server}/dist/drumkit.html#threads=0')
     for inst, p in peaks.items():
         assert p['where'] == 'WebAssembly in the audio thread', (inst, p)
-        assert p['peak'] > 1e-4, (inst, p)
+        assert inst == 'drum' or p['peak'] > 1e-4, (inst, p)
+    assert not page.errors, page.errors
+
+
+def test_snare_wires_throw_off(page, server):
+    """The snare shows its own controls; throwing the snares off and on rebuilds nothing and keeps it playing."""
+    page.goto(f'{server}/dist/drumkit.html')
+    wait_status(page, 'Drum on the GPU')
+    page.click('#inst button[data-v=snare]')
+    wait_status(page, 'Snare on the GPU', timeout=120000)
+    assert page.is_visible('#snaresGrp') and page.is_visible('#wiresGrp') and page.is_hidden('#shapeGrp')
+    cx, cy = centre(page)
+    page.mouse.click(cx + 30, cy - 10)
+    page.click('#snares button[data-v="0"]')
+    page.mouse.click(cx + 30, cy - 10)
+    page.click('#snares button[data-v="1"]')
+    page.evaluate('() => { const w = document.getElementById("wires"); w.value = 0.9; w.dispatchEvent(new Event("input")); }')
+    page.mouse.click(cx + 30, cy - 10)
+    page.wait_for_timeout(500)
+    assert 'Snare on the GPU' in page.inner_text('#stat')
     assert not page.errors, page.errors

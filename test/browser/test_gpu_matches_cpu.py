@@ -23,6 +23,10 @@ CASES = {
     # match tightly over the first 40 samples (catches real bugs) and loosely over the whole run.
     'cymbal-crash': scenario('cymbal', 64, 25.6, {**UI, 'wash': 1.0}, 1e-2, early=1e-3),
     'cymbal-crash-small': scenario('cymbal', 28, 12, {**UI, 'wash': 1.0}, 1e-2, early=1e-3),
+    # the snare's wires come off the head and slap back: contact, so a looser match over the whole run
+    'snare': scenario('snare', 64, 28, {**UI, 'snares': 1, 'wires': 0.5}, 1e-2, early=1e-4),
+    'snare-loose-small': scenario('snare', 32, 14, {**UI, 'snares': 1, 'wires': 0.0}, 1e-2, early=1e-4),
+    'snare-off': scenario('snare', 64, 28, {**UI, 'snares': 0}, 1e-4),
 }
 # the hi-hat: two plates, contact between facing cells, the rod (actuator) carrying the top one
 def hihat(G, R, ui, pedal_from, pedal_to, tol, hit=True):
@@ -75,6 +79,7 @@ def test_gpu_matches_cpu(page, server, name):
 # A voice joining mid-run rebuilds the kit and moves the others' state, which must carry on unbroken.
 KITS = {
     'drum-cymbal-hihat': [CASES['drum-round'], CASES['cymbal-clean'], CASES['hihat-chick']],
+    'snare-hihat-crash': [CASES['snare'], CASES['hihat-open-hit'], CASES['cymbal-crash-small']],
     'join-mid-run': [CASES['drum-star-small'], {**CASES['hihat-open-hit'], 'join': 1}, {**CASES['cymbal-retime'], 'join': 2}],
     'crash-and-chick': [CASES['cymbal-crash-small'], CASES['hihat-chick-crash']],
 }

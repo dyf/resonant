@@ -24,7 +24,7 @@ test('MIDI: General MIDI drum notes play the kit with their velocity and time', 
   send([0x99, 38, 0], 70);      // note on at velocity 0 is a note off
   send([0x99, 99, 127], 80);    // not a drum note
   assert.deepEqual(got.map((g) => g.slice(0, 4)), [
-    ['play', 'kick', 1, 10], ['play', 'drum', 0.504, 20], ['play', 'hihat', 0.787, 30],
+    ['play', 'kick', 1, 10], ['play', 'snare', 0.504, 20], ['play', 'hihat', 0.787, 30],
     ['play', 'crash', 1, 40], ['play', 'ride', 0.85, 50],
   ]);
   assert.deepEqual(got[4][4], [0.5, 0.1]);
