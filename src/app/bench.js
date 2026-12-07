@@ -176,4 +176,65 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output, threads }) {
       gpu.release(K);
     }
   }
+
+  // the whole kit placed as Auto places it, all of it ringing at once: the plates (crash, ride, hi-hat) in the GPU's
+  // kit kernel and the heads (snare, kick, three toms) in a CPU thread each, both running at the same time
+  if (gpu && !gpu.software && threads) {
+    const fs = 48000, rate = 48000, batch = 800, kitG = gpu.newKit(), dev = gpu.device;
+    const plates = [[INSTRUMENTS.cymbal, { size: 17, tension: 0.3, wash: 0.75, damp: 0.3 }], [INSTRUMENTS.cymbal, { size: 21, tension: 0.7, wash: 0.25, damp: 0.25 }], [INSTRUMENTS.hihat, { tension: 0.4, wash: 0.6, damp: 0.3 }]];
+    for (const [spec, u0] of plates) {
+      const u = { ...ui, shape: 'round', ...u0 }, { G, R } = spec.grid.gpu, grid = buildGrid(spec, G, R, u);
+      const K = spec.steps(u, fs, R), P = spec.setParams(u, fs, K, R), k = await gpu.addVoice(spec, grid, kitG);
+      gpu.setAiry(airyFor(spec, grid), k);
+      const lay = layout(spec), block = new ArrayBuffer(lay.size), ex = makeExcitation();
+      ex.mk = grid.ix[grid.ix.length >> 1]; ex.hits = [{ x: G * 0.3, y: G / 2, w: 1.5, amp: 0.5, durS: 8, startS: 0 }];
+      if (spec.rodTarget) { const z = spec.rodTarget(0); Object.assign(ex.act, { z, v: 0, T: z, w: 70 }); }
+      packParams(spec, lay, ex, P, K, batch, fs, new Float32Array(block), new Uint32Array(block));
+      dev.queue.writeBuffer(k.params, 0, block); k.block = block;
+    }
+    await kitG.building;
+    const heads = [['grid', INSTRUMENTS.snare, { tension: 0.55, damp: 0.3, hard: 0.6, snares: 1, wires: 0.5 }],
+      ['kick', kick, { tension: 0.4, damp: 0.3, hard: 0.55, reso: 0.2, port: 0 }],
+      ...[10, 12, 16].map((size) => ['kick', tom, { size, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 }])];
+    const ws = heads.map(() => threads());
+    if (ws.every(Boolean)) {
+      const ask = (w, m) => new Promise((res) => { w.onmessage = (e) => e.data.t === 'bench' && res(e.data.ms); w.postMessage(m); });
+      heads.forEach(([kind, spec, u], i) => {
+        const w = ws[i], port = new MessageChannel().port1;
+        w.postMessage({ t: 'init', bytes: wasm, rate, port }, [port]);
+        if (kind === 'grid') {
+          const { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, u), K = spec.steps(u, fs, R);
+          w.postMessage({ t: 'voice', kind: 'grid', inst: spec.id, G, R, ui: { shape: 'round' }, K, fs, frad: 0.05 * R, mk: grid.ix[grid.ix.length >> 1], cfg: 1, act: null });
+          w.postMessage({ t: 'params', P: spec.setParams(u, fs, K, R), K });
+          w.postMessage({ t: 'hit', h: { x: G / 2 + 0.3 * R, y: G / 2, w: 1.5, amp: 0.5, durS: 600 } });
+        } else {
+          const { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, { shape: 'round' }), model = spec.build(u, fs), d = spec.display(model, grid);
+          const { kept, cav, P, ...plain } = model;
+          w.postMessage({ t: 'voice', kind: 'kick', model: plain, beater: spec.beater(u.hard), gain: 1, NN: grid.NN, display: { idx: d.idx, basis: d.basis, ix: grid.ix, scale: 1 } });
+          w.postMessage({ t: 'stroke', v: spec.speed(1), hold: spec.hold });   // held on the head: it keeps simulating
+        }
+      });
+      await Promise.all(ws.map((w) => ask(w, { t: 'bench', n: 50 })));
+      const blocks = 750, audioMs = (blocks * 128 * 1000) / rate;
+      // the GPU kit for as long as the threads take, alongside them
+      let gpuRuns = 0, stop = false;
+      const gpuLoop = (async () => {
+        const t0 = performance.now();
+        while (!stop) {
+          for (let i = 0; i < 4; i++) { const e = dev.createCommandEncoder(); gpu.encodeKitRun(e, kitG); dev.queue.submit([e.finish()]); }
+          await dev.queue.onSubmittedWorkDone(); gpuRuns += 4;
+        }
+        return performance.now() - t0;
+      })();
+      const t0 = performance.now();
+      const cpuMs = await Promise.all(ws.map((w) => ask(w, { t: 'bench', n: blocks })));
+      const cpuWall = performance.now() - t0;
+      stop = true;
+      const gpuWall = await gpuLoop;
+      const gpuX = ((gpuRuns * batch) / fs) * 1000 / gpuWall;
+      log(`Whole kit, Auto (plates on the GPU, heads on CPU threads), all ringing: GPU ${gpuX.toFixed(2)}× real time; CPU threads ${(audioMs / cpuWall).toFixed(2)}× together (slowest ${(audioMs / Math.max(...cpuMs)).toFixed(2)}×: ${heads.map((h, i) => `${h[1] === tom ? `${h[2].size}" tom` : h[1].name} ${(audioMs / cpuMs[i]).toFixed(1)}×`).join(', ')})`);
+    }
+    for (const w of ws) w?.terminate();
+    for (const k of kitG.slots.slice()) gpu.release(k);
+  }
 }
