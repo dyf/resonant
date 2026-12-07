@@ -116,11 +116,11 @@ export class GpuEngine {
     return k;
   }
 
-  /** Switch to a new kernel. Results from the old one that are still in flight are dropped. */
-  async use(spec, grid) { this.kernel = await this.build(spec, grid); }
+  /** A kernel no longer wanted (its voice was rebuilt or removed): results still in flight are dropped. */
+  release(k) { if (k) k.dropped = true; }
 
   /** Stress modes for the plate coupling (airyModes() output, scaled); null turns it off. */
-  setAiry(airy, k = this.kernel) {
+  setAiry(airy, k) {
     if (!k?.spec.coupling) return;
     if (k.spec.coupling.kind === 'stretch') {        // no stress modes: the table holds the inside-cell mask
       const mask = new Float32Array(k.NN); for (const c of k.grid.ix) mask[c] = 1;
@@ -144,16 +144,16 @@ export class GpuEngine {
     pass.setPipeline(k.pipeline); pass.setBindGroup(0, k.bind); pass.dispatchWorkgroups(k.groups); pass.end();
   }
 
-  clear() {
-    const k = this.kernel; if (!k) return;
+  clear(k) {
+    if (!k) return;
     this.device.queue.writeBuffer(k.state, 0, new Float32Array(k.NN * 3));
     this.writeCoupling(k, Math.sqrt(2 * VK_EPS));
     this.device.queue.writeBuffer(k.carries, 0, new Float32Array(Math.max(4, k.spec.carries.length * k.grid.ix.length)));
   }
 
   /** Load a state (from the modal engine): displacement, previous step, carried values by name, glow. */
-  writeState({ cur, prev, carries = {}, e, r = Math.sqrt(2 * VK_EPS), vk = -1 }) {
-    const k = this.kernel; if (!k) return;
+  writeState({ cur, prev, carries = {}, e, r = Math.sqrt(2 * VK_EPS), vk = -1 }, k) {
+    if (!k) return;
     this.writeCoupling(k, r, vk);   // vk: the strength r was computed for (else the kernel recomputes r)
     const NN = k.NN, ix = k.order, NI = ix.length, st = new Float32Array(3 * NN);
     st.set(cur, 0); st.set(prev, NN); if (e) st.set(e, 2 * NN);
@@ -168,7 +168,7 @@ export class GpuEngine {
    * keep the grid's motion. Queued like a batch, so it lands exactly between the
    * batches submitted before and after it; nothing waits.
    */
-  retime(ratio, k = this.kernel) {
+  retime(ratio, k) {
     if (!k || ratio === 1) return;
     const dev = this.device;
     dev.queue.writeBuffer(k.rtParams, 0, new Float32Array([ratio, 0, 0, 0]));
@@ -176,9 +176,6 @@ export class GpuEngine {
     pass.setPipeline(k.rtPipeline); pass.setBindGroup(0, k.rtBind); pass.dispatchWorkgroups(Math.ceil(k.grid.ix.length / 64)); pass.end();
     dev.queue.submit([enc.finish()]);
   }
-
-  /** Batches submitted but not yet read back. */
-  get busy() { return this.kernel ? this.kernel.inFlight : 0; }
 
   /** Run one batch synchronously in submission order with the given block; used by the benchmark. */
   submit(k, block) {
@@ -205,13 +202,12 @@ export class GpuEngine {
   }
 
   /**
-   * Simulate k audio samples. Results arrive in submission order through
+   * Simulate k audio samples on kernel K (run: ex, P, K, fs). Results arrive in submission order through
    * on.samples(Float32Array), on.vis({u, e}) and on.timing(wallMs, gpuMs|null).
    * Returns false (and does nothing) when too many batches are already in flight.
    */
-  dispatch(k, run, on) {
-    const K = this.kernel;
-    if (!K || K.inFlight >= MAX_IN_FLIGHT) return false;
+  dispatch(K, k, run, on) {
+    if (!K || K.dropped || K.inFlight >= MAX_IN_FLIGHT) return false;
     const dev = this.device, NN = K.NN;
     packParams(K.spec, K.lay, run.ex, run.P, run.K, k, run.fs, new Float32Array(K.block), new Uint32Array(K.block));
     dev.queue.writeBuffer(K.params, 0, K.block);
@@ -242,7 +238,7 @@ export class GpuEngine {
       if (rb.time) { const t = new BigUint64Array(rb.time.getMappedRange()); gpuMs = Number(t[1] - t[0]) / 1e6; rb.time.unmap(); }
       rb.tape.unmap(); rb.state.unmap(); rb.busy = false; K.inFlight--;
       const now = performance.now(), wall = now - Math.max(t0, K.lastDone); K.lastDone = now;
-      if (K !== this.kernel) return;                     // switched instrument or grid meanwhile
+      if (K.dropped) return;                             // its voice was rebuilt or removed meanwhile
       on.timing?.(wall, gpuMs, (k / run.fs) * 1000);
       K.pending.set(seq, { samples, vis });
       while (K.pending.has(K.next)) {                      // deliver in submission order

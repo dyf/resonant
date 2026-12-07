@@ -51,13 +51,14 @@ src/
     c.js                C generator (compiled to WebAssembly by the build)
   cpu/
     core.js             drives one instrument's WebAssembly functions
-    worklet.js          AudioWorklet: plays GPU samples or runs the CPU engine
+    worklet.js          AudioWorklet: a mix of voices, each playing the page's samples or simulating here
   kick/                 the kick drum: bessel.js, model.js (physics → modes and couplings),
                         kernel.js (C), engine.js
   modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
                         symmetry-split eigen-solve), eigh.js, bank.js (per-mode tables), kernel.js
                         (C), engine.js, policy.js (when to use which), solver.js + worker.js
-  app/                  page: main.js (state and wiring), gpu.js, audio.js, draw.js, meter.js,
+  app/                  page: main.js (state and wiring), voices.js (one playing instrument each,
+                        whatever engine runs it), gpu.js, audio.js, draw.js, meter.js,
                         bench.js (dev build only), ui.html (markup and styles)
 build/build.js          generate C → clang → WebAssembly; esbuild bundles; inline into one HTML
 test/

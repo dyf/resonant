@@ -84,8 +84,8 @@ async function runHandover({ G, R, ui, pre, post }) {
   const ex = makeExcitation(); ex.mk = mk; addHit(ex, { x: G / 2 + 0.3 * R, y: G / 2 - 0.2 * R, w: 1.2, amp: 0.8, durS: 6 }, 0);
   m.run(pre, ex); ex.samp += pre; ex.hits = [];
   const st = m.toGrid();
-  await gpu.use(spec, grid); gpu.writeState(st);
-  const k = gpu.kernel, block = new ArrayBuffer(k.lay.size), exG = { ...ex, hits: [] };
+  const k = await gpu.build(spec, grid); gpu.writeState(st, k);
+  const block = new ArrayBuffer(k.lay.size), exG = { ...ex, hits: [] };
   packParams(spec, k.lay, exG, P, K, post, fs, new Float32Array(block), new Uint32Array(block));
   gpu.submit(k, block);
   const rb = gpu.device.createBuffer({ size: post * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });

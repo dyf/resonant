@@ -32,7 +32,8 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
         // two workgroups in contact: compare thread counts
         // two plates in contact: without the edge exchange (open), and without either
         ...(spec.contact ? [[48000, 'crash, no exchange', u.wash, WG], [48000, 'no wash, no exchange', 0, WG], [48000, 'pressed shut', u.wash, WG], [48000, 'pressed shut, no wash', 0, WG], [48000, 'pressed shut, no exchange', u.wash, WG], [48000, 'pressed shut @96', u.wash, WG], [48000, 'pressed shut @112', u.wash, WG]] : [])];
-      for (const [fs, label, wash, WG] of runs) {
+      // a software GPU (the tests) runs only the plain cases: the others take minutes there
+      for (const [fs, label, wash, WG] of gpu.software ? runs.filter(([, l]) => !/pressed|@/.test(l)) : runs) {
         // a label ending '@N' runs on an N-wide grid instead of the default
         const at = /@(\d+)$/.exec(label), Gr = at ? +at[1] : G, Rr = at ? (R * Gr) / G : R;
         const grid = at ? buildGrid(spec, Gr, Rr, u) : grid0, airy = at ? airyFor(spec, grid) : airy0;
