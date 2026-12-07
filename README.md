@@ -52,7 +52,9 @@ src/
     c.js                C generator (compiled to WebAssembly by the build)
   cpu/
     core.js             drives one instrument's WebAssembly functions
-    worklet.js          AudioWorklet: a mix of voices, each playing the page's samples or simulating here
+    worklet.js          AudioWorklet: a mix of voices, each playing samples from the page or a worker, or simulating here
+    sim.js              the CPU voices (grid with modes, kick): simulate, resample, sleep; in a worker or the worklet
+    voice-worker.js     a worker thread for one CPU voice, sending its samples straight to the worklet
   kick/                 the kick drum: bessel.js, model.js (physics → modes and couplings),
                         kernel.js (C), engine.js
   modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
@@ -216,8 +218,7 @@ its stretching crash; what is new is in the engine:
 ## Playing a kit
 
 Every instrument that has been played stays alive as a **voice** (`app/voices.js`), whichever engine runs it:
-the grid on the GPU with modes on the page, the grid and modes in the audio thread, or the kick's modal
-engine. The instrument buttons choose which one is on show (its picture, controls and readouts); the others
+the grid on the GPU with modes on the page, the grid and modes on the CPU, or the kick's modal engine. The instrument buttons choose which one is on show (its picture, controls and readouts); the others
 keep sounding and keep their own settings. The audio thread (`cpu/worklet.js`) mixes all voices: each has a
 level and a pan (kick centre, drum a little left, hi-hat left, cymbal right, as the drummer hears them), and
 the mix gets a small room (Freeverb's combs and allpasses; the Room control), a DC blocker and a soft limiter.
@@ -240,6 +241,13 @@ the mix gets a small room (Freeverb's combs and allpasses; the Room control), a 
   regions of four shared buffers; adding or removing a voice recompiles the kit and copies the others' state
   across, so they keep ringing. A voice with nothing to do runs 0 steps. Two-plate voices go first, since their
   workgroups wait for each other and must run at the same time. The meter shows the whole kit's GPU time.
+- **A thread per CPU voice** (`cpu/voice-worker.js`): each CPU voice simulates in a worker thread of its own,
+  so the kit's instruments use the CPU's cores side by side, and sends its samples over a MessagePort straight
+  to a player in the worklet, which says after every block how far playback has got. The worker stays about
+  10 ms ahead (more after a dropout, creeping back), and knows from that report which audio time each sample
+  is for, so timed hits land on time. On a 16-core machine drum, crash cymbal and hi-hat together went from
+  0.63× real time in one thread to 1.09× (the slowest, the hi-hat, alone is 1.24×). Where a frame refuses
+  workers (or with `#threads=0`) the voices simulate in the audio thread as before.
 - **One WebAssembly instance per voice:** the modal and kick engines keep their arrays in one heap per
   instance, so voices sharing an instance would overwrite each other.
 

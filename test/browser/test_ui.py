@@ -125,3 +125,38 @@ def test_midi_connect_reports(page, server):
     page.wait_for_function('document.getElementById("midiStat").textContent.includes("MIDI")', timeout=30000)
     page.keyboard.press('j'); page.keyboard.press('l'); page.wait_for_timeout(500)
     assert not page.errors, page.errors
+
+
+def kit_on_cpu(page, url):
+    page.goto(url)
+    wait_status(page, 'Drum on the GPU')
+    page.click('#engine button[data-v=cpu]')
+    wait_status(page, 'Drum on the CPU')
+    cx, cy = centre(page)
+    page.mouse.click(cx + 60, cy - 30)                     # first hit starts audio
+    page.wait_for_timeout(1500)
+    page.evaluate('kitPeaks()')
+    for key in ['j', 'k', 'l', 'Semicolon']:
+        page.keyboard.press(key)
+    page.wait_for_timeout(600)
+    return page.evaluate('kitPeaks()')
+
+
+def test_cpu_voices_in_threads(page, server):
+    """On the CPU engine each instrument simulates in a worker thread of its own, heard through the worklet."""
+    peaks = kit_on_cpu(page, f'{server}/dist/drumkit.html')
+    assert set(peaks) == {'drum', 'kick', 'hihat', 'cymbal'}, peaks
+    for inst, p in peaks.items():
+        assert p['where'] == 'WebAssembly in a thread of its own', (inst, p)
+        assert p['peak'] > 1e-4, (inst, p)
+    assert 'thread of its own' in page.inner_text('#stat')
+    assert not page.errors, page.errors
+
+
+def test_cpu_voices_without_threads(page, server):
+    """With worker threads off (as in frames that refuse them) the voices simulate in the audio thread instead."""
+    peaks = kit_on_cpu(page, f'{server}/dist/drumkit.html#threads=0')
+    for inst, p in peaks.items():
+        assert p['where'] == 'WebAssembly in the audio thread', (inst, p)
+        assert p['peak'] > 1e-4, (inst, p)
+    assert not page.errors, page.errors

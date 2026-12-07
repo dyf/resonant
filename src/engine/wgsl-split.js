@@ -101,7 +101,7 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
       var spin = 0u;
       loop {
         if (atomicLoad(&xb[0]) >= 2u * (s + 1u) || atomicLoad(&xb[1]) != 0u) { break; }
-        spin++; if (spin > 1000000u) { atomicStore(&xb[1], 1u); break; }
+        spin++; if (spin > 20000000u) { atomicStore(&xb[1], 1u); break; }
       }
     }
     workgroupBarrier(); storageBarrier();

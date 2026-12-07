@@ -30,5 +30,5 @@ export class AudioOut {
     })();
     return this.starting;
   }
-  post(msg) { if (this.node) this.node.port.postMessage(msg); }
+  post(msg, transfer) { if (this.node) this.node.port.postMessage(msg, transfer ?? []); }
 }

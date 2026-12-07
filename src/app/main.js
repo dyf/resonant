@@ -10,6 +10,7 @@ import { Meter } from './meter.js';
 import { runBench } from './bench.js';
 import { makeVoice } from './voices.js';
 import { MidiIn } from './midi.js';
+import { startThread, refuseThreads } from './thread.js';
 
 /* global __DEV__ */ // replaced at build time: true in the dev build, false in production
 const $ = (id) => document.getElementById(id);
@@ -54,7 +55,10 @@ let gpu = null, solver = null;
 const wasmModule = WebAssembly.compile(wasm), wasmReady = wasmModule.then((m) => WebAssembly.instantiate(m));
 // what voices share
 const env = {
-  get gpu() { return gpu; }, audio, wasmMeta,
+  get gpu() { return gpu; }, audio, wasmMeta, wasmBytes: wasm,
+  threads: () => startThread($('voice-worker').textContent),
+  // a voice's worker thread could not start after all: no more threads; rebuild it in the audio thread
+  threadFailed: (v) => { refuseThreads(); for (const [inst, x] of voices) if (x === v) build(inst); },
   instance: async () => WebAssembly.instantiate(await wasmModule),
   solver: async () => (solver ??= new ModeSolver({ wasmInstance: await wasmReady, workerSource: $('modes-worker').textContent })),
   load: (v, wall, gpuFrac) => { if (v === voice) meter.sample(wall, gpuFrac); },
@@ -146,7 +150,13 @@ function ensureAudio() {
 }
 const volumeGain = () => 0.4 + 4 * shared.vol ** 2;
 
+// for tests: each instrument's loudest output sample since the last call, as the worklet mixed it
+let peaksWanted = null;
+window.kitPeaks = () => new Promise((res) => { peaksWanted = res; audio.post({ t: 'peaks' }); })
+  .then((v) => Object.fromEntries([...voices].map(([inst, x]) => [inst, { peak: v[x.id] ?? 0, where: x.backend === 'gpu' ? 'gpu' : x.thread() }])));
+
 function onWorkletMessage(d) {
+  if (d.t === 'peaks') { peaksWanted?.(d.v); peaksWanted = null; return; }
   if (d.t === 'under') { gpuLatency = Math.min(LATENCY.max, gpuLatency + LATENCY.up); lastUnder = performance.now(); }
   else if (d.t === 'err') { console.warn('audio engine:', d.m); setStatus('Audio engine error: ' + d.m.split('\n')[0], true); }
   else if (d.id) { for (const v of voices.values()) if (v.id === d.id) v.onWorklet(d); }
@@ -331,11 +341,11 @@ $('clear').addEventListener('click', () => {
   // dev build: #bench, or the ` key (an artifact's address can't carry the #)
   if (__DEV__) document.addEventListener('keydown', async (e) => {
     if (e.code !== 'Backquote' || paused) return;
-    paused = true; await runBench({ gpu, wasm, wasmMeta, ui: { ...shared, ...ui }, output: status }); paused = false; configureAll();
+    paused = true; await runBench({ gpu, wasm, wasmMeta, ui: { ...shared, ...ui }, output: status, threads: env.threads }); paused = false; configureAll();
   });
   if (__DEV__ && location.hash === '#bench') {
     paused = true;
-    await runBench({ gpu, wasm, wasmMeta, ui: { ...shared, ...ui }, output: status });
+    await runBench({ gpu, wasm, wasmMeta, ui: { ...shared, ...ui }, output: status, threads: env.threads });
     paused = false;
     configureAll();
   }

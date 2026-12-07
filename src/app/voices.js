@@ -53,12 +53,41 @@ class Voice {
     return i >= 0 && j >= 0 && i < G && j < G && this.grid.inside[j * G + i] === 1;
   }
   micCell() { return nearestInside(this.grid, ...this.toGrid(this.mic)); }
-  /** To this voice's side in the worklet. */
-  send(m) { this.env.audio.post({ t: 'to', id: this.id, m }); }
+  /** To this voice's simulating side: its worker thread, or the worklet. */
+  send(m) { if (this.worker) this.worker.postMessage(m); else this.env.audio.post({ t: 'to', id: this.id, m }); }
+  /**
+   * Make (or remake) the simulating side of a CPU voice: in a worker thread of its own when the browser allows
+   * (src/cpu/voice-worker.js, playing through a 'port' voice in the worklet), else in the worklet itself.
+   */
+  simulate(kind, setup) {
+    const audio = this.env.audio;
+    if (!audio.ready) return;                  // made once audio starts (configureAll)
+    if (this.worker === undefined || this.workerFor !== audio.node) {
+      this.worker?.terminate();
+      this.worker = this.env.threads?.() ?? null;
+      this.workerFor = audio.node;
+      if (this.worker) {
+        const ch = new MessageChannel();
+        audio.post({ t: 'voice', id: this.id, kind: 'port', port: ch.port1 }, [ch.port1]);
+        this.worker.postMessage({ t: 'init', bytes: this.env.wasmBytes, rate: audio.sampleRate, port: ch.port2 }, [ch.port2]);
+        this.worker.onmessage = (e) => (e.data.t === 'err' ? console.warn('voice thread:', e.data.m) : this.onWorklet(e.data));
+        const w = this.worker;
+        w.onerror = (e) => {
+          console.warn('voice thread failed', e.message);
+          if (this.worker !== w) return;
+          w.terminate(); this.worker = null; this.env.threadFailed(this);
+        };
+      }
+    }
+    if (this.worker) this.worker.postMessage({ t: 'voice', kind, ...setup });
+    else audio.post({ t: 'voice', id: this.id, kind, ...setup });
+  }
+  /** Where the CPU engine runs, for the status line. */
+  thread() { return this.worker === null ? 'WebAssembly in the audio thread' : 'WebAssembly in a thread of its own'; }
   setMix(gain, pan) { this.mix = { gain, pan }; this.env.audio.post({ t: 'mix', id: this.id, gain, pan }); }
   /** After (re)creating the worklet side: its level and pan again. */
   postMix() { if (this.mix) this.env.audio.post({ t: 'mix', id: this.id, ...this.mix }); }
-  drop() { this.env.audio.post({ t: 'drop', id: this.id }); }
+  drop() { this.env.audio.post({ t: 'drop', id: this.id }); this.worker?.terminate(); this.worker = undefined; }
   setRod() {}
   tick() {}
   onWorklet() {}
@@ -258,7 +287,7 @@ class CpuVoice extends GridVoice {
     this.busy = true;
     this.setup(ui, mic, rod);
     const { G, R } = this.grid;
-    this.env.audio.post({ t: 'voice', id: this.id, kind: 'grid', inst: this.spec.id, G, R, ui: { shape: ui.shape }, K: this.K, fs: this.fs,
+    this.simulate('grid', { inst: this.spec.id, G, R, ui: { shape: ui.shape }, K: this.K, fs: this.fs,
       frad: this.ex.frad, mk: this.ex.mk, cfg, act: this.spec.rodTarget ? this.ex.act : null });
     this.postMix();
     this.send({ t: 'params', P: this.P, K: this.K });
@@ -267,7 +296,7 @@ class CpuVoice extends GridVoice {
     return true;
   }
   async useModes(modes, ops, airy, cfg) { this.send({ t: 'modes', cfg, modes, ops, airy }); }
-  where() { return 'CPU (WebAssembly in the audio thread)'; }
+  where() { return `CPU (${this.thread()})`; }
   update(ui) {
     this.ui = ui;
     this.K = this.spec.steps(ui, this.fs, this.grid.R);
@@ -313,7 +342,7 @@ class KickVoice extends Voice {
     const setup = { model: plain, beater: spec.beater(ui.hard), gain: spec.outGain[ui.kmic],
       display: { idx: display.idx, basis: display.basis, ix: this.grid.ix, scale: 1 / (30 * dmax) }, NN: this.grid.NN };
     if (first) {
-      this.env.audio.post({ t: 'voice', id: this.id, kind: 'kick', ...setup }); this.postMix();
+      this.simulate('kick', setup); this.postMix();
       this.send({ t: 'mic', mic: ui.kmic, gain: spec.outGain[ui.kmic] });
     } else this.send({ t: 'model', ...setup });
     this.modes = `${model.M.toLocaleString()} modes`;
@@ -345,7 +374,7 @@ class KickVoice extends Voice {
     return { hz: t.boom ? `${Math.round(t.boom)} Hz` : '—', text: t.punch ? `boom · punch near ${Math.round(t.punch)} Hz (air in the shell)` : 'boom' };
   }
   status() {
-    return `Kick on the CPU (WebAssembly in the audio thread): both heads, the air in the shell and the room as ${this.modes}, ` +
+    return `Kick on the CPU (${this.thread()}): both heads, the air in the shell and the room as ${this.modes}, ` +
       `${this.fs.toLocaleString()} steps a second. Click or press space to kick; the finger buries the beater.`;
   }
   gridLabel() { return 'drawing only'; }

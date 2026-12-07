@@ -11,7 +11,7 @@ import { KickEngine } from '../kick/engine.js';
  * Development benchmark (dev build, open with #bench): every instrument on
  * both engines, no audio. GPU variants separate the maths from the syncs.
  */
-export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
+export async function runBench({ gpu, wasm, wasmMeta, ui, output, threads }) {
   const box = document.createElement('pre');
   box.style.cssText = 'white-space:pre-wrap;font:13px/1.45 ui-monospace,monospace;margin:0;padding:10px;border:1px solid var(--line);border-radius:10px';
   output.after(box);
@@ -108,6 +108,30 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output }) {
     }
     for (const k of one.slots.slice()) gpu.release(k);
   }
+  // the kit on the CPU: drum, cymbal (crash) and hi-hat grids, each in a worker thread of its own (as the page
+  // runs them), one after another and all at once
+  const ws = threads ? Object.values(INSTRUMENTS).map(() => threads()) : [];
+  if (ws.length && ws.every(Boolean)) {
+    const rate = 48000, blocks = 750, ask = (w, m) => new Promise((res) => { w.onmessage = (e) => e.data.t === 'bench' && res(e.data.ms); w.postMessage(m); });
+    Object.values(INSTRUMENTS).forEach((spec, i) => {
+      const u = { ...ui, shape: 'round', wash: 0.6 }, { G, R } = spec.grid.cpu, fs = 48000, grid = buildGrid(spec, G, R, u), K = spec.steps(u, fs, R), w = ws[i];
+      const act = spec.rodTarget ? (() => { const z = spec.rodTarget(0); return { z, v: 0, T: z, w: 0 }; })() : null;
+      const port = new MessageChannel().port1; w.postMessage({ t: 'init', bytes: wasm, rate, port }, [port]);
+      w.postMessage({ t: 'voice', kind: 'grid', inst: spec.id, G, R, ui: { shape: 'round' }, K, fs, frad: 0.05 * R, mk: grid.ix[grid.ix.length >> 1], cfg: 1, act });
+      w.postMessage({ t: 'params', P: spec.setParams(u, fs, K, R), K });
+      w.postMessage({ t: 'hit', h: { x: G / 2 + 0.3 * R, y: G / 2, w: 1.5, amp: 0.5, durS: 600 } });   // a long press keeps it simulating
+    });
+    await Promise.all(ws.map((w) => ask(w, { t: 'bench', n: 50 })));   // warm up
+    const audioMs = (blocks * 128 * 1000) / rate;
+    let one = 0;
+    const each = [];
+    for (const w of ws) { const ms = await ask(w, { t: 'bench', n: blocks }); one += ms; each.push((audioMs / ms).toFixed(2) + '×'); }
+    const t0 = performance.now(); await Promise.all(ws.map((w) => ask(w, { t: 'bench', n: blocks }))); const all = performance.now() - t0;
+    const names = Object.values(INSTRUMENTS).map((s) => s.name).join(', ');
+    log(`Kit CPU (${names}), one after another (one thread's worth): ${(audioMs / one).toFixed(2)}× real time (each: ${each.join(', ')})`);
+    log(`Kit CPU (${names}), a thread each, together: ${(audioMs / all).toFixed(2)}× real time (${navigator.hardwareConcurrency ?? '?'} logical cores)`);
+  }
+  for (const w of ws) w?.terminate();
   // the kick: modal, CPU only; the slackest batter has the most modes
   for (const fs of [48000, 40000]) {
     const e = new KickEngine(instance), u = { ...ui, tension: 0, reso: 0.2, port: 0 };

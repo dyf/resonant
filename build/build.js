@@ -46,11 +46,13 @@ export async function build() {
   const template = readFileSync(join(root, 'src/app/ui.html'), 'utf8');
   const worklet = await bundle('src/cpu/worklet.js', false);
   const worker = await bundle('src/modal/worker.js', false);
+  const voiceWorker = await bundle('src/cpu/voice-worker.js', false);
   for (const dev of [false, true]) {
     const app = await bundle('src/app/main.js', dev);
     const page = template
       .replace('{{WORKLET}}', () => worklet)
       .replace('{{MODES_WORKER}}', () => worker)
+      .replace('{{VOICE_WORKER}}', () => voiceWorker)
       .replace('{{WASM}}', () => wasm.toString('base64'))
       .replace('{{WASM_META}}', () => JSON.stringify(meta))
       .replace('{{APP}}', () => app);
