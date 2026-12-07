@@ -16,10 +16,11 @@
  */
 import { genWGSL, genRetimeWGSL } from './wgsl.js';
 import { MATH_WGSL } from './wgsl-common.js';
+import { genKickWGSL } from '../kick/wgsl.js';
 
 /** Where an instrument's data sits in the shared buffers (in 4-byte words). */
 export const KIT_BUFFERS = ['rw', 'ro', 'rou', 'xba'];
-const STORAGE = { st: 'rw', tape: 'rw', cr: 'rw', cp: 'rw', fld: 'ro', psi: 'ro', ix: 'rou', xb: 'xba' };
+export const STORAGE = { st: 'rw', tape: 'rw', cr: 'rw', cp: 'rw', fld: 'ro', psi: 'ro', md: 'ro', ix: 'rou', xb: 'xba' };   // md, ix: a kick's model
 
 const words = (re, s) => [...s.matchAll(re)].map((m) => m[1]);
 const notMember = (name) => new RegExp(`(?<![.\\w])${name}(?!\\w)`, 'g');
@@ -83,11 +84,12 @@ function rewrite(code, i, bases) {
 }
 
 /**
- * The kit's kernel. voices: [{ spec, grid, bases, groups }] in workgroup order. Returns { code, groups } where
+ * The kit's kernel. voices: [{ spec, grid, bases, groups }] in workgroup order; a two-head drum (kick, tom) is
+ * { modal: true, name, bases, groups: 1 }: its modal kernel (src/kick/wgsl.js) in one workgroup. Returns { code, groups } where
  * groups is the total workgroup count to dispatch.
  */
 export function genWGSLKit(voices, WG, { subgroups = false } = {}) {
-  const parts = voices.map((v, i) => rewrite(genWGSL(v.spec, v.grid, WG, { subgroups }), i, v.bases));
+  const parts = voices.map((v, i) => rewrite(v.modal ? genKickWGSL({ subgroups, WG, kit: true }) : genWGSL(v.spec, v.grid, WG, { subgroups }), i, v.bases));
   const WF = Math.max(1, ...parts.map((p) => p.wf));
   let first = 0;
   const calls = parts.map((p, i) => {
@@ -96,7 +98,7 @@ export function genWGSLKit(voices, WG, { subgroups = false } = {}) {
     return `${i ? 'else ' : ''}if (w < ${first}u) { ${p.run}(${args.join(', ')}); }`;
   });
   const sg = subgroups ? ', @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32' : '';
-  const code = `${subgroups ? 'enable subgroups;\n' : ''}// the kit: ${voices.map((v) => `${v.spec.name} ${v.grid.G}x${v.grid.G}`).join(', ')}; ${WG} threads a workgroup
+  const code = `${subgroups ? 'enable subgroups;\n' : ''}// the kit: ${voices.map((v) => (v.modal ? `${v.name} (modes)` : `${v.spec.name} ${v.grid.G}x${v.grid.G}`)).join(', ')}; ${WG} threads a workgroup
 ${parts.map((p) => p.struct).join('\n')}
 ${parts.map((_p, i) => `@group(0) @binding(${i}) var<uniform> Q_${i}: Params_${i};`).join('\n')}
 @group(0) @binding(${parts.length}) var<storage, read_write> rw: array<f32>;

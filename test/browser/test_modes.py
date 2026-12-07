@@ -27,9 +27,9 @@ def play_cymbal(page, backend, crash):
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)                      # first hit starts audio
     page.click(f'#engine button[data-v={backend}]')
-    page.click('#inst button[data-v=cymbal]')
+    page.click('#inst button[data-v=crash]')
     set_wash(page, 0)                                      # (software WebGPU can't keep up with the crash kernel)
-    wait_status(page, f'Cymbal on the {backend.upper()}', timeout=120000)
+    wait_status(page, f'Crash on the {backend.upper()}', timeout=120000)
     set_grid(page, 28)
     wait_status(page, 'modes for clean ringing', timeout=60000)
     page.mouse.click(cx + 40, cy - 40)

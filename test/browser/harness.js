@@ -11,11 +11,16 @@ import { probeOperators, solveModes } from '../../src/modal/modes.js';
 import { lambdaBound } from '../../src/modal/bank.js';
 import { ModalEngine } from '../../src/modal/engine.js';
 import { airyModes } from '../../src/engine/coupling.js';
+import { kick as kickSpec } from '../../src/instruments/kick.js';
+import { tom as tomSpec } from '../../src/instruments/tom.js';
+import { KickEngine } from '../../src/kick/engine.js';
+import { kickLayout, kickRestState, kickMoveState } from '../../src/kick/wgsl.js';
 
-let gpu, wasm;
+let gpu, wasm, wasmModule;
 async function setup() {
   gpu ??= await GpuEngine.create();
-  wasm ??= new WebAssembly.Instance(new WebAssembly.Module(await (await fetch('/dist/kit.wasm')).arrayBuffer()));
+  wasmModule ??= new WebAssembly.Module(await (await fetch('/dist/kit.wasm')).arrayBuffer());
+  wasm ??= new WebAssembly.Instance(wasmModule);
 }
 
 /** scenario: {instrument, G, R, ui, batches: [{k, finger?: [x,y], rub?, K? (change the step count first)}], hits: [{x,y,w,amp,durS,startS}], mic (fraction into the cell list)} */
@@ -177,3 +182,81 @@ async function runStates(sc, k) {
   return diffs.slice(0, 12);
 }
 window.runStates = runStates;
+
+/**
+ * A kick or tom on the GPU's modal kernel (src/kick/wgsl.js) and on the CPU's (KickEngine), batch by batch:
+ * sc {inst: 'kick'|'tom', ui, batches: [{k, stroke?: {at, v, hold}, release?: at, retune?: ui}]}.
+ * Returns both mics' recordings from each.
+ */
+async function runModalBoth(sc) {
+  await setup();
+  const spec = { kick: kickSpec, tom: tomSpec }[sc.inst], fs = 48000;
+  let ui = sc.ui, model = spec.build(ui, fs);
+  const beater = spec.beater(ui.hard);
+  const cpu = new KickEngine(new WebAssembly.Instance(wasmModule));
+  cpu.setModel(model); cpu.setBeater(beater);
+  const K = await gpu.buildModal();
+  let lay = gpu.loadModal(K, model, kickRestState(kickLayout(model)));
+  const out = { gpu: { inside: [], front: [] }, cpu: { inside: [], front: [] }, M: model.M, NC: model.NC };
+  let last = null;
+  for (const b of sc.batches) {
+    if (b.retune) {   // a new model mid-run: both keep the motion of the modes they share
+      ui = { ...ui, ...b.retune };
+      const m2 = spec.build(ui, fs), lay2 = kickLayout(m2);
+      const st = kickMoveState(model, lay, last, m2, lay2);
+      model = m2; lay = gpu.loadModal(K, model, st); cpu.setModel(model);
+    }
+    // the CPU: up to the stroke, the stroke, the rest (as the voice does)
+    const ev = {};
+    let done = 0;
+    const runCpu = (n) => { if (n <= 0) return; const o = cpu.run(n); out.cpu.inside.push(...o.inside); out.cpu.front.push(...o.front); done += n; };
+    const marks = [];
+    if (b.stroke) { ev.sAt = b.stroke.at; ev.sV = b.stroke.v; ev.sHold = b.stroke.hold ?? 0; marks.push([b.stroke.at, () => cpu.stroke(b.stroke.v, b.stroke.hold ?? 0)]); }
+    if (b.release != null) { ev.rAt = b.release; marks.push([b.release, () => cpu.release()]); }
+    marks.sort((x, y) => x[0] - y[0]);
+    for (const [at, fn] of marks) { runCpu(at - done); fn(); }
+    runCpu(b.k - done);
+    await new Promise((res, rej) => {
+      const ok = gpu.dispatchModal(K, b.k, beater, ev, { samples: (s) => { out.gpu.inside.push(...s.subarray(0, b.k)); out.gpu.front.push(...s.subarray(b.k, 2 * b.k)); }, vis: (v) => { last = v; res(); } });
+      if (!ok) rej(new Error('modal dispatch refused'));
+    });
+  }
+  return out;
+}
+window.runModalBoth = runModalBoth;
+
+/**
+ * A kick or tom inside the kit's kernel (beside a grid voice, sc.with: a runKit scenario), against the CPU's
+ * KickEngine. sc as runModalBoth; returns the kit's recordings of the modal voice and the CPU's.
+ */
+async function runModalInKit(sc) {
+  await setup();
+  const spec = { kick: kickSpec, tom: tomSpec }[sc.inst], fs = 48000, model = spec.build(sc.ui, fs), beater = spec.beater(sc.ui.hard);
+  const kit = gpu.kit;
+  // a grid voice too, so the kick shares the kernel (and its workgroup memory) with one
+  const g = sc.with, gs = INSTRUMENTS[g.instrument], grid = buildGrid(gs, g.G, g.R, g.ui), ex = makeExcitation();
+  ex.mk = grid.ix[grid.ix.length >> 1]; for (const h of g.hits) addHit(ex, h, h.startS);
+  const gk = await gpu.addVoice(gs, grid);
+  const K = await gpu.addModalVoice(sc.inst);
+  await kit.building;
+  gpu.loadModal(K, model, kickRestState(kickLayout(model)));
+  const cpu = new KickEngine(new WebAssembly.Instance(wasmModule));
+  cpu.setModel(model); cpu.setBeater(beater);
+  const out = { gpu: [], cpu: [], grid: [] };
+  for (const b of sc.batches) {
+    const ev = b.stroke ? { sAt: b.stroke.at, sV: b.stroke.v, sHold: 0 } : {};
+    let done = 0;
+    if (b.stroke) { const o = cpu.run(b.stroke.at); out.cpu.push(...o.inside); done = b.stroke.at; cpu.stroke(b.stroke.v, 0); }
+    out.cpu.push(...cpu.run(b.k - done).inside);
+    const waits = [];
+    gpu.beginFrame();
+    waits.push(new Promise((res) => { if (!gpu.dispatchModal(K, b.k, beater, ev, { samples: (s) => { out.gpu.push(...s.subarray(0, b.k)); }, vis: res })) throw new Error('modal dispatch refused'); }));
+    const P = gs.setParams(g.ui, fs, gs.stepsPerSample.gpu, g.R);
+    waits.push(new Promise((res) => { if (!gpu.dispatch(gk, b.k, { ex, P, K: gs.stepsPerSample.gpu, fs }, { samples: (s) => { out.grid.push(...s); }, vis: res })) throw new Error('grid dispatch refused'); }));
+    gpu.endFrame();
+    await Promise.all(waits);
+  }
+  gpu.release(K); gpu.release(gk);
+  return out;
+}
+window.runModalInKit = runModalInKit;

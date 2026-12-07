@@ -13,8 +13,10 @@ small checked language, and compiled to two backends:
 The page lets you switch engine, instrument, drum shape and grid size while it
 plays, and shows a load meter for whichever engine is running.
 
-The kick drum is the exception to "one grid": two heads and the air between
-them don't fit the grid engines, so it is a modal model of its own (below).
+The kit: kick, snare, three toms, hi-hat, crash and ride (and a drum of any
+shape to play with on its own). The kick and toms are the exception to "one
+grid": two heads and the air between them don't fit the grid engines, so they
+are a modal model of their own (below), with its own GPU kernel and C engine.
 
 ## Build and test
 
@@ -55,13 +57,14 @@ src/
     worklet.js          AudioWorklet: a mix of voices, each playing samples from the page or a worker, or simulating here
     sim.js              the CPU voices (grid with modes, kick): simulate, resample, sleep; in a worker or the worklet
     voice-worker.js     a worker thread for one CPU voice, sending its samples straight to the worklet
-  kick/                 the kick drum: bessel.js, model.js (physics → modes and couplings),
-                        kernel.js (C), engine.js
+  kick/                 the two-head drums (kick, toms): bessel.js, model.js (physics → modes and
+                        couplings), kernel.js (C), engine.js, wgsl.js (the GPU kernel)
   modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
                         symmetry-split eigen-solve), eigh.js, bank.js (per-mode tables), kernel.js
                         (C), engine.js, policy.js (when to use which), solver.js + worker.js
   app/                  page: main.js (state and wiring), voices.js (one playing instrument each,
-                        whatever engine runs it), gpu.js, audio.js, draw.js, meter.js,
+                        whatever engine runs it), kit.js (the kit's pieces), midi.js, thread.js,
+                        gpu.js, audio.js, draw.js, meter.js,
                         bench.js (dev build only), ui.html (markup and styles)
 build/build.js          generate C → clang → WebAssembly; esbuild bundles; inline into one HTML
 test/
@@ -223,16 +226,19 @@ its stretching crash; what is new is in the engine:
 ## Playing a kit
 
 Every instrument that has been played stays alive as a **voice** (`app/voices.js`), whichever engine runs it:
-the grid on the GPU with modes on the page, the grid and modes on the CPU, or the kick's modal engine. The instrument buttons choose which one is on show (its picture, controls and readouts); the others
-keep sounding and keep their own settings. The audio thread (`cpu/worklet.js`) mixes all voices: each has a
-level and a pan (kick centre, drum a little left, hi-hat left, cymbal right, as the drummer hears them), and
-the mix gets a small room (Freeverb's combs and allpasses; the Room control), a DC blocker and a soft limiter.
+the grid on the GPU with modes on the page, the grid and modes on the CPU, or the two-head modal engine on either.
+The kit's pieces are listed in `app/kit.js`: each is an instrument with a preset (the crash and ride are both
+the cymbal, at 17" thin and washy and 21" thick and dry), a mic, a level and pan, a key and its General MIDI
+notes; the picker, the key hint and the MIDI map all come from it. The instrument buttons choose which piece is
+on show (its picture, controls and readouts); the others keep sounding and keep their own settings. The audio
+thread (`cpu/worklet.js`) mixes all voices, each at its level and pan as the drummer hears them, and the mix
+gets a small room (Freeverb's combs and allpasses; the Room control), a DC blocker and a soft limiter.
 
-- **Keys:** J kick, K drum, L hi-hat, ; cymbal, F the hi-hat foot; with shift, softer. They play their
-  instrument wherever it is (building it the first time).
+- **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
+  softer. They play their piece wherever it is (building it the first time), whatever control has focus.
 - **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
-  map (`app/midi.js`): kick, snare and side stick and rim shot, the toms (on the drum for now), hi-hat closed,
-  open and pedal, crash, ride and bell. Controller 4 moves the hi-hat pedal. Each stroke is placed on the audio
+  map: kick, snare and side stick and rim shot, the six tom notes (two to each tom), hi-hat closed, open and
+  pedal, crash, china and splash, ride and bell. Controller 4 moves the hi-hat pedal. Each stroke is placed on the audio
   clock at its own time stamp plus a fixed delay (the GPU's look-ahead, or 12 ms on the CPU), so a roll keeps
   its spacing. Inside an embedded page the browser may refuse MIDI; the downloaded page works.
 - **Sleeping voices:** a voice that has been silent (below -100 dB) for half a second with nothing driving it
@@ -253,8 +259,32 @@ the mix gets a small room (Freeverb's combs and allpasses; the Room control), a 
   is for, so timed hits land on time. On a 16-core machine drum, crash cymbal and hi-hat together went from
   0.63× real time in one thread to 1.09× (the slowest, the hi-hat, alone is 1.24×). Where a frame refuses
   workers (or with `#threads=0`) the voices simulate in the audio thread as before.
+- **Kick and toms in the kit's kernel:** the two-head modal kernel (`kick/wgsl.js`) is one of the kit's
+  workgroups too: on the RTX 2080 Ti the whole kit, eight instruments (drum, cymbal, hi-hat, snare, kick and
+  three toms), runs at about 1× real time with every one of them ringing at once, no slower than the four grid
+  instruments alone. Each modal workgroup keeps its modes' coefficients and previous step in registers and the
+  heads in workgroup memory; the air's coupling goes out in 32-entry chunks, a subgroup each. Alone, a kick
+  runs at 1.5× real time on that card (a CPU core: 3.8×), a floor tom 1.55×, a 10" tom 1.9×. Its time goes on
+  the seven workgroup barriers each sample needs, not on arithmetic.
 - **One WebAssembly instance per voice:** the modal and kick engines keep their arrays in one heap per
   instance, so voices sharing an instance would overwrite each other.
+
+## The snare
+
+A 14" head with snare wires lying against it (`instruments/snare.js`), on both engines from the one update.
+Each cell under the wires (the middle band of the head) carries a bit of wire: a light mass that the strainer
+holds up against the head (a spring towards a rest just past the head) and that can push the head but never pull
+it. A soft stroke moves the head less than that preload, and the wires ride along with it. A firm one throws the
+head away faster than the wires can follow, and they slap back, over and over and out of step from cell to cell:
+the buzz, louder and longer the harder the stroke, and longer with a loose strainer. Snares off removes them.
+The mic hears the head's velocity (a close mic), which carries the buzz. One head stands for both: on a real
+snare the wires touch the bottom head, which the air in the shell drives from the struck one.
+
+## The toms
+
+The kick's two-head model at tom sizes (`instruments/tom.js`): 10, 12, 14 and 16 inch shells, single-ply
+batters and thinner resonant heads, tuned by the size's range, and a drumstick for the beater (25 g, a stiff
+wooden tip or a soft felt mallet). The stick lands a third of the way out. Heard from a metre in front.
 
 ## The kick drum
 
@@ -288,8 +318,9 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   frequency and decay; the air modes take the plain central-difference stiffness,
   which keeps the coupled quadratic form non-negative (the exact-frequency
   version made a port or a slack head grow).
-- **Cost**: ~2–3× real time on one CPU core at the slackest tuning; it runs in
-  the audio worklet whichever engine is chosen.
+- **Cost**: ~4× real time on one CPU core at the slackest tuning (its own worker thread), 1.5× on the GPU
+  alone (part of the kit's kernel there, see above). On the GPU the inside mic matches the CPU to 0.2% of the
+  peak; the front mic, a second difference of sums over every mode, to a float32 noise floor about 30 dB down.
 - **Checked against** a NumPy prototype (same coupled frequencies to 0.15 Hz;
   the WebAssembly engine's output correlates 0.97 with the prototype's for the
   first 50 ms) and, qualitatively, published bass drum measurements (Fletcher &
@@ -363,4 +394,10 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   the head's high modes radiate poorly. The beater's own sound and the shell's
   vibration are not modelled. Exterior air loading is only the room networks,
   not a full radiation solution, and the heads are perfectly flexible.
+- The whole kit is about at real time on either engine when everything rings at once (crash, ride, hi-hat,
+  snare, toms and kick together): on the GPU the kit's kernel is as slow as its slowest instrument (the
+  cymbals and hi-hat); on the CPU a thread each still contends for memory. Sleeping voices make ordinary
+  playing much cheaper.
+- The snare has one head with the wires against it (no air-coupled bottom head); the wires are lumped per
+  cell, with no tension along them. The toms are hit at one fixed place (a third of the way out).
 - Tested in Chromium. Safari and Firefox are untested.

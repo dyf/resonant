@@ -27,6 +27,7 @@ import { Resampler } from '../engine/resample.js';
 import { ModalEngine } from '../modal/engine.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
 import { airyModes } from '../engine/coupling.js';
+import { kickLayout, kickRestState, kickMoveState, KS } from '../kick/wgsl.js';
 
 const SILENT = 1e-5, SLEEP_AFTER = 0.5;   // as in src/cpu/worklet.js
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
@@ -38,7 +39,7 @@ const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
  * readout or status changed).
  */
 export function makeVoice(id, spec, backend, env) {
-  if (spec.kind === 'kick') return new KickVoice(id, spec, env);
+  if (spec.kind === 'kick') return backend === 'gpu' ? new GpuKickVoice(id, spec, env) : new KickVoice(id, spec, env);
   return backend === 'gpu' && env.gpu ? new GpuVoice(id, spec, env) : new CpuVoice(id, spec, env);
 }
 
@@ -387,3 +388,139 @@ class KickVoice extends Voice {
   }
   gridLabel() { return 'drawing only'; }
 }
+
+/**
+ * The two-head drums on the GPU: the same model as KickVoice runs in a modal kernel (src/kick/wgsl.js), batch
+ * by batch like the grid's GPU voices, its samples posted to a ring voice in the worklet. Strokes land at their
+ * sample within a batch; a new tuning waits for the GPU to finish what it has, then carries the motion across.
+ */
+class GpuKickVoice extends KickVoice {
+  backend = 'gpu';
+  async configure(ui, { mic }) {
+    const cfg = ++this.cfg, spec = this.spec, gpu = this.env.gpu, { G, R } = spec.grid.cpu;
+    this.busy = true;
+    this.ui = ui; this.K = 1; this.fs = ui.simRate; this.maxG = G;
+    this.grid = buildGrid(spec, G, R, { shape: 'round' });
+    this.mic = mic; this.engine = 'modes';
+    Object.assign(this.ex, makeExcitation(), { mk: this.micCell() });
+    const kernel = await gpu.addModalVoice(this.name ?? spec.name);   // part of the kit: one dispatch for every GPU voice
+    if (cfg !== this.cfg) { gpu.release(kernel); return false; }
+    gpu.release(this.kernel); this.kernel = kernel;
+    this.setModel(spec.build(ui, this.fs), null);
+    this.beater = spec.beater(ui.hard); this.gain = spec.outGain[this.micName()];
+    Object.assign(this, { events: [], samp: 0, produced: null, asleep: false, quiet: 0, rs: null, lastState: null, pendingModel: null, frames: 0 });
+    this.glow = new Float32Array(this.grid.NN);
+    this.env.audio.post({ t: 'voice', id: this.id, kind: 'ring' }); this.postMix();
+    this.busy = false;
+    return cfg === this.cfg;
+  }
+  /** Load a model into the kernel: at rest, or keeping the motion from the last state read back. */
+  setModel(model, from) {
+    const lay = kickLayout(model);
+    const st = from ? kickMoveState(this.model, this.lay, from, model, lay) : kickRestState(lay);
+    this.env.gpu.loadModal(this.kernel, model, st);
+    this.model = model; this.lay = lay; this.tones = this.spec.tones(model);
+    this.display = this.spec.display(model, this.grid);
+    this.modes = `${model.M.toLocaleString()} modes`;
+    this.lastState = st;
+  }
+  where() { const g = this.env.gpu; return `GPU (${g.name}${g.software ? ', software mode, will be slow' : ''})`; }
+  thread() { return this.where(); }
+  update(ui) {
+    this.ui = ui;
+    clearTimeout(this.later);
+    this.later = setTimeout(() => { this.pendingModel = this.spec.build(this.ui, this.fs); this.wake(); this.env.changed(this); }, 60);
+  }
+  setBeater(ui) { this.ui = ui; this.beater = this.spec.beater(ui.hard); }
+  setKickMic(ui) { this.ui = ui; this.gain = this.spec.outGain[this.micName()]; }
+  /** Sim samples from now until audio time at (1: as soon as possible). */
+  delayFor(at) {
+    if (at == null || this.produced == null) return 1;
+    const rate = this.env.audio.sampleRate;
+    return Math.max(1, Math.round(((at * rate - this.produced) * this.fs) / rate));
+  }
+  wake() { if (this.asleep) { this.asleep = false; this.produced = null; } this.quiet = 0; }
+  strike(_u, vel, at) { this.wake(); this.events.push({ at: this.samp + this.delayFor(at), sV: this.spec.speed(vel), sHold: 0 }); }
+  setFinger(on, u, rub = 0) {
+    this.wake();
+    this.finger = on ? u : null;
+    if (on && !rub) this.events.push({ at: this.samp + 1, sV: this.spec.speed(0.8), sHold: this.spec.hold });
+    else if (!on) this.events.push({ at: this.samp + 1, release: true });
+  }
+  clear() { this.pendingClear = true; }
+  drop() { super.drop(); this.cfg++; this.env.gpu?.release(this.kernel); }
+  pushing() { return this.events.length > 0 || (this.lastState && (this.lastState[KS.Fc] > 0 || this.lastState[KS.hold] > 0)); }
+  listen(s) {
+    let peak = 0; for (let i = 0; i < s.length; i++) peak = Math.max(peak, Math.abs(s[i]));
+    this.quiet = peak < SILENT && !this.pushing() ? this.quiet + s.length / this.fs : 0;
+    if (this.quiet > SLEEP_AFTER && !this.asleep) { this.asleep = true; this.send({ t: 'idle' }); this.surface = { u: new Float32Array(this.grid.NN), e: new Float32Array(this.grid.NN) }; }
+  }
+  tick(clock) {
+    if (this.busy || !this.kernel?.st) return;
+    const gpu = this.env.gpu, K = this.kernel;
+    // between batches only: a new tuning (keeping the motion) or a cleared drum
+    if ((this.pendingModel || this.pendingClear) && K.inFlight === 0) {
+      if (this.pendingModel) { this.setModel(this.pendingModel, this.lastState); this.pendingModel = null; this.env.changed(this); }
+      if (this.pendingClear) { this.setModel(this.model, null); this.pendingClear = false; }
+    }
+    if (this.asleep || this.pendingModel || this.pendingClear) return;
+    const out = clock.rate, send = clock.running;
+    let k;
+    if (send) {
+      const t = clock.now * out;
+      if (this.produced == null || this.produced < t) this.produced = t;
+      k = Math.min(clock.maxBatch, Math.round(((t + clock.ahead * out - this.produced) * this.fs) / out));
+    } else k = Math.round(this.fs / 60);
+    if (k <= 0) return;
+    // events in this batch: the first stroke and the first release ride in it; a batch ends before a second of either
+    this.events.sort((a, b) => a.at - b.at);
+    const ev = {}, used = new Set();
+    for (const e of this.events) {
+      if (e.at >= this.samp + k) break;
+      const off = Math.max(0, e.at - this.samp);
+      if (e.release ? ev.rAt != null : ev.sAt != null) { k = Math.max(1, off); break; }
+      if (e.release) ev.rAt = off; else Object.assign(ev, { sAt: off, sV: e.sV, sHold: e.sHold });
+      used.add(e);
+    }
+    for (const e of used) if (Math.max(0, e.at - this.samp) >= k) used.delete(e);   // cut off by a shorter batch: next time
+    if (ev.sAt >= k) delete ev.sAt;
+    if (ev.rAt >= k) delete ev.rAt;
+    const n = k;
+    const sent = gpu.dispatchModal(K, n, this.beater, ev, {
+      samples: (s) => {
+        const x = (this.micName() === 'front' ? s.subarray(n, 2 * n) : s.subarray(0, n)).slice();
+        for (let i = 0; i < n; i++) x[i] *= this.gain;
+        if (send) this.sendSamples(x);
+        this.listen(x);
+      },
+      vis: (v) => { this.lastState = v; if (++this.frames % 2 === 0) this.surface = this.field(v); },
+      timing: (wallMs, gpuMs, audioMs) => this.env.load(this, wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
+    });
+    if (!sent) return;
+    this.events = this.events.filter((e) => !used.has(e));
+    this.samp += n;
+    if (send) this.produced += (n * clock.rate) / this.fs;
+  }
+  sendSamples(x) {
+    const a = this.env.audio;
+    if (!this.rs || this.rs.outRate !== a.sampleRate || this.rs.inRate !== this.fs) this.rs = new Resampler(this.fs, a.sampleRate);
+    this.send({ t: 'samples', s: this.rs.push(x).slice() });
+  }
+  /** The batter for drawing, from its low modes (as the CPU engine draws it). */
+  field(v) {
+    const D = this.display, u = v.subarray(this.lay.off.ou, this.lay.off.ou + this.model.M), NN = this.grid.NN, ix = this.grid.ix;
+    const disp = new Float32Array(NN), dec = Math.exp(-0.033 / ENGINE.glowTime), scale = 1 / (30 * 2e-3);
+    for (let q = 0; q < D.idx.length; q++) {
+      const a = u[D.idx[q]]; if (a === 0) continue;
+      for (let m = 0, o = q * ix.length; m < ix.length; m++) disp[ix[m]] += a * D.basis[o + m];
+    }
+    for (let m = 0; m < ix.length; m++) { const c = ix[m]; disp[c] *= scale; this.glow[c] = Math.max(Math.abs(disp[c]), this.glow[c] * dec); }
+    return { u: disp, e: this.glow.slice() };
+  }
+  status() {
+    const tom = this.spec.verb === 'hit';
+    return `${this.name ?? this.spec.name} on the ${this.where()}: both heads, the air in the shell and the room as ${this.modes}, ` +
+      `${this.fs.toLocaleString()} steps a second. ${tom ? 'Click to hit; the finger presses the stick into the head.' : 'Click or press space to kick; the finger buries the beater.'}`;
+  }
+}
+

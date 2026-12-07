@@ -6,6 +6,8 @@ import { probeOperators } from '../modal/modes.js';
 import { airyModes } from '../engine/coupling.js';
 import { kick } from '../instruments/kick.js';
 import { KickEngine } from '../kick/engine.js';
+import { tom } from '../instruments/tom.js';
+import { kickLayout, kickRestState, kickParams } from '../kick/wgsl.js';
 
 /**
  * Development benchmark (dev build, open with #bench): every instrument on
@@ -106,6 +108,25 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output, threads }) {
       const ms = (performance.now() - t0) / n;
       log(`Kit GPU (${kit.map((k) => k.spec.name).join(', ')}), ${name}: ${(((batch / fs) * 1000) / ms).toFixed(2)}× real time`);
     }
+    // the whole kit in one kernel: those, plus the kick and three toms on the modal kernel
+    const toms = [['Kick', kick, { ...ui, tension: 0, reso: 0.2, port: 0 }], ...[10, 12, 16].map((size) => [`${size}" tom`, tom, { size, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 }])];
+    for (const [name, spec, u] of toms) {
+      const m = spec.build(u, fs), kk = await gpu.addModalVoice(name, one);
+      gpu.loadModal(kk, m, kickRestState(kickLayout(m)));
+      kk.block = kickParams(m, kk.lay, spec.beater(0.6), batch, { sAt: 0, sV: spec.speed(1) });
+      dev.queue.writeBuffer(kk.params, 0, kk.block);
+    }
+    await one.building;
+    {
+      const go = ways['one kernel (the page)'];
+      for (let i = 0; i < 3; i++) go();
+      await dev.queue.onSubmittedWorkDone();
+      const t0 = performance.now(), n = 15;
+      for (let i = 0; i < n; i++) go();
+      await dev.queue.onSubmittedWorkDone();
+      const ms = (performance.now() - t0) / n;
+      log(`Whole kit GPU (${kit.map((k) => k.spec.name).concat(toms.map((t) => t[0])).join(', ')}), one kernel: ${(((batch / fs) * 1000) / ms).toFixed(2)}× real time`);
+    }
     for (const k of one.slots.slice()) gpu.release(k);
   }
   // the kit on the CPU: drum, cymbal (crash) and hi-hat grids, each in a worker thread of its own (as the page
@@ -139,5 +160,20 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output, threads }) {
     e.run(Math.round(fs * 0.05));
     const t0 = performance.now(), n = Math.round(fs * 0.5); e.run(n);
     log(`Kick CPU at ${fs / 1000} kHz: ${((n / fs) * 1000 / (performance.now() - t0)).toFixed(2)}× real time (${e.count} modes)`);
+  }
+  // the kick and toms on the GPU's modal kernel: batches one after another, as a voice runs them
+  if (gpu && !gpu.software) {
+    const fs = 48000, batch = 2048;
+    for (const [name, spec, u] of [['Kick', kick, { ...ui, tension: 0, reso: 0.2, port: 0 }], ['Floor tom', tom, { size: 16, tension: 0.4, damp: 0.25, hard: 0.8, reso: 0.1 }], ['10" tom', tom, { size: 10, tension: 0.5, damp: 0.25, hard: 0.8, reso: 0.1 }]]) {
+      const m = spec.build(u, fs), K = await gpu.buildModal();
+      gpu.loadModal(K, m, kickRestState(kickLayout(m)));
+      const run = (events) => new Promise((res) => { let ms = null; gpu.dispatchModal(K, batch, spec.beater(0.6), events, { timing: (w, g) => { ms = g; }, vis: () => res(ms) }); });
+      await run({ sAt: 0, sV: spec.speed(1) });
+      const t0 = performance.now(); let g = 0; const n = 10;
+      for (let i = 0; i < n; i++) g += (await run({})) ?? NaN;
+      const wall = (performance.now() - t0) / n, audio = (batch / fs) * 1000;
+      log(`${name} GPU at 48 kHz: wall ${(audio / wall).toFixed(2)}× real time; GPU alone ${(audio / (g / n)).toFixed(2)}× (${m.M} modes, ${m.NC} air modes)`);
+      gpu.release(K);
+    }
   }
 }

@@ -1,8 +1,9 @@
 import { genWGSL, genRetimeWGSL, WG_BINDINGS, reductionFloats } from '../engine/wgsl.js';
 import { splitCounts, splitFloats } from '../engine/wgsl-split.js';
-import { genWGSLKit, genRetimeWGSLKit } from '../engine/wgsl-kit.js';
+import { genWGSLKit, genRetimeWGSLKit, STORAGE } from '../engine/wgsl-kit.js';
 import { VK_EPS } from '../engine/coupling.js';
 import { layout, packParams } from '../engine/params.js';
+import { genKickWGSL, kickLayout, kickParams, KQ_WORDS, KICK_CAPACITY } from '../kick/wgsl.js';
 
 export const TAPE_CAPACITY = 4096; // most audio samples one dispatch can produce
 const MAX_IN_FLIGHT = 3;
@@ -262,10 +263,11 @@ export class GpuEngine {
     const dev = this.device, U = GPUBufferUsage, slots = kit.slots.slice().sort((a, b) => b.groups - a.groups);
     if (!slots.length) { kit.ready = true; return; }
     // lay the regions out in the four shared buffers
-    const ARENA = { st: 'rw', tape: 'rw', cr: 'rw', cp: 'rw', fld: 'ro', psi: 'ro', ix: 'rou', xb: 'xba' }, size = { rw: 0, ro: 0, rou: 0, xba: 0 };
-    const bases = slots.map((k) => { const b = {}; for (const n in ARENA) { b[n] = size[ARENA[n]]; size[ARENA[n]] += k.words[n]; } return b; });
+    const ARENA = STORAGE, size = { rw: 0, ro: 0, rou: 0, xba: 0 };
+    const bases = slots.map((k) => { const b = {}; for (const n in k.words) { b[n] = size[ARENA[n]]; size[ARENA[n]] += k.words[n]; } return b; });
     const WG = Math.min(512, this.WG);
-    const { code, groups } = genWGSLKit(slots.map((k, i) => ({ spec: k.spec, grid: k.grid, bases: bases[i], groups: k.groups })), WG, { subgroups: this.subgroups });
+    const { code, groups } = genWGSLKit(slots.map((k, i) => (k.modal ? { modal: true, name: k.name, bases: bases[i], groups: 1 }
+      : { spec: k.spec, grid: k.grid, bases: bases[i], groups: k.groups })), WG, { subgroups: this.subgroups });
     const module = dev.createShaderModule({ code });
     const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error');
     if (errors.length) {
@@ -284,13 +286,14 @@ export class GpuEngine {
     const enc = dev.createCommandEncoder();
     slots.forEach((k, i) => {
       if (!k.at) return;
-      for (const nm in ARENA) enc.copyBufferToBuffer(k.at[nm][0], k.at[nm][1], arena[ARENA[nm]], bases[i][nm] * 4, k.words[nm] * 4);
+      for (const nm in k.words) enc.copyBufferToBuffer(k.at[nm][0], k.at[nm][1], arena[ARENA[nm]], bases[i][nm] * 4, k.words[nm] * 4);
     });
     dev.queue.submit([enc.finish()]);
     const old = kit.arena;
     slots.forEach((k, i) => {
       k.bases = bases[i];
-      k.at = Object.fromEntries(Object.keys(ARENA).map((nm) => [nm, [arena[ARENA[nm]], bases[i][nm] * 4]]));
+      k.at = Object.fromEntries(Object.keys(k.words).map((nm) => [nm, [arena[ARENA[nm]], bases[i][nm] * 4]]));
+      if (k.modal) return;
       // the step-length change pass, on the shared buffers
       k.rtPipeline = dev.createComputePipeline({ layout: 'auto', compute: { module: dev.createShaderModule({ code: genRetimeWGSLKit(k.spec, k.grid, bases[i]) }), entryPoint: 'main' } });
       k.rtBind = dev.createBindGroup({ layout: k.rtPipeline.getBindGroupLayout(0), entries: [k.rtParams, arena.rw, arena.rou].map((buffer, binding) => ({ binding, resource: { buffer } })) });
@@ -310,7 +313,7 @@ export class GpuEngine {
     const busy = new Set(jobs.map((j) => j.K));
     for (const k of this.kit.order) {
       if (busy.has(k)) continue;
-      const u32 = new Uint32Array(k.block); u32[k.lay.off.steps] = 0;
+      const u32 = new Uint32Array(k.block); u32[k.modal ? 0 : k.lay.off.steps] = 0;   // no steps (a kick: n = 0)
       this.device.queue.writeBuffer(k.params, 0, k.block);
     }
     const q = jobs[0].q;
@@ -322,6 +325,82 @@ export class GpuEngine {
     for (const k of kit.order) if (k.split) enc.clearBuffer(kit.arena.xba, k.bases.xb * 4, 16);
     const pass = enc.beginComputePass(passDesc);
     pass.setPipeline(kit.pipeline); pass.setBindGroup(0, kit.bind); pass.dispatchWorkgroups(kit.groups); pass.end();
+  }
+
+  /* ------------------------ the two-head drums (kick, toms) ------------------------ */
+
+  /**
+   * A modal kernel for a kick or tom (src/kick/wgsl.js): one workgroup. Its own dispatch in the frame (beside
+   * the kit's). loadModal() gives it a model and a state; dispatchModal() runs a batch like dispatch() does.
+   */
+  async buildModal() {
+    const dev = this.device;
+    if (!this.modalPipe) {
+      const code = genKickWGSL({ subgroups: this.subgroups, WG: this.WG }), module = dev.createShaderModule({ code });
+      const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error');
+      if (errors.length) { const lines = code.split('\n'); throw new Error(`The kick's GPU kernel failed to compile: ${errors.map((m) => `line ${m.lineNum}: ${m.message} [${lines[m.lineNum - 1]?.trim()}]`).join('; ')}`); }
+      this.modalPipe = await dev.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } });
+    }
+    return { modal: true, NN: 0, inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0, groups: 1,
+      params: dev.createBuffer({ size: KQ_WORDS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }) };
+  }
+  /** A kick or tom as part of the kit: its modal kernel among the kit's workgroups, its data in the shared buffers. */
+  async addModalVoice(name, kit = this.kit) {
+    const dev = this.device;
+    const k = { kit, modal: true, name, groups: 1, words: { st: KICK_CAPACITY.st, tape: 2 * TAPE_CAPACITY, md: KICK_CAPACITY.md, ix: KICK_CAPACITY.ix },
+      NN: KICK_CAPACITY.st / 3, params: dev.createBuffer({ size: KQ_WORDS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+      block: new ArrayBuffer(KQ_WORDS * 4), inFlight: 0, pool: [], seq: 0, next: 0, pending: new Map(), lastDone: 0 };
+    kit.slots.push(k);
+    await this.rebuildKit(kit);
+    return k;
+  }
+  /** Give a modal kernel its model and state (Float32Array, kickLayout's stateWords long); replaces its buffers. */
+  loadModal(K, model, state) {
+    const lay = kickLayout(model);
+    if (K.kit) {   // a kit slot: write into its regions (sized for any kick or tom)
+      this.put(K, 'md', 0, lay.floats); this.put(K, 'ix', 0, lay.indices); this.put(K, 'st', 0, state);
+      K.model = model; K.lay = lay; K.st = true;
+      return lay;
+    }
+    const dev = this.device, U = GPUBufferUsage;
+    const old = [K.st, K.md, K.ix, K.tape, ...K.pool.flatMap((rb) => [rb.state, rb.tape, rb.time])].filter(Boolean);
+    if (old.length) dev.queue.onSubmittedWorkDone().then(() => { for (const b of old) b.destroy(); });
+    const mk = (data, usage) => { const b = dev.createBuffer({ size: data.byteLength, usage: usage | U.COPY_DST }); dev.queue.writeBuffer(b, 0, data); return b; };
+    K.md = mk(lay.floats, U.STORAGE); K.ix = mk(lay.indices, U.STORAGE);
+    K.st = mk(state, U.STORAGE | U.COPY_SRC);
+    K.tape = dev.createBuffer({ size: TAPE_CAPACITY * 8, usage: U.STORAGE | U.COPY_SRC });
+    K.bind = dev.createBindGroup({ layout: this.modalPipe.getBindGroupLayout(0), entries: [K.params, K.st, K.md, K.ix, K.tape].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+    K.pipeline = this.modalPipe; K.model = model; K.lay = lay;
+    K.NN = lay.stateWords / 3;     // the read-back copies 3 NN words: all of the state
+    K.at = { tape: [K.tape, 0], st: [K.st, 0] };
+    K.pool = [];                   // read-back buffers sized for this model
+    return lay;
+  }
+  /** One batch of a modal kernel: k samples (both mics), events at sample offsets (kickParams). */
+  dispatchModal(K, k, beater, events, on) {
+    if (!K?.st || K.dropped || K.inFlight >= MAX_IN_FLIGHT) return false;
+    const own = !this.frame;
+    if (own) this.beginFrame();
+    if (K.kit && (K.kit !== this.kit || !K.kit.ready || this.frame?.jobs.some((j) => j.K === K))) { if (own) this.endFrame(); return false; }
+    const dev = this.device, f = this.frame;
+    K.block = kickParams(K.model, K.lay, beater, k, events);
+    dev.queue.writeBuffer(K.params, 0, K.block);
+    let rb = K.pool.find((b) => !b.busy);
+    if (!rb) {
+      const R = GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST;
+      rb = { tape: dev.createBuffer({ size: TAPE_CAPACITY * 8, usage: R }), state: dev.createBuffer({ size: K.NN * 12, usage: R }),
+        time: this.timestamps ? dev.createBuffer({ size: 16, usage: R }) : null };
+      K.pool.push(rb);
+    }
+    const timedSoFar = new Set(f.jobs.filter((j) => j.q != null).map((j) => j.q)).size;
+    let q = null;
+    if (rb.time && K.kit) q = f.kitQ ??= timedSoFar < MAX_FRAME_JOBS ? timedSoFar : null;
+    else if (rb.time && timedSoFar < MAX_FRAME_JOBS) q = timedSoFar;
+    if (!K.kit) this.encodeRun(f.enc, K, q != null ? { timestampWrites: { querySet: this.querySet, beginningOfPassWriteIndex: 2 * q, endOfPassWriteIndex: 2 * q + 1 } } : undefined);
+    K.inFlight++; rb.busy = true;
+    f.jobs.push({ K, k, rb, q, on, fs: K.model.fs, seq: K.seq++, tapeWords: 2 * k });
+    if (own) this.endFrame();
+    return true;
   }
 
   /** Collect the batches dispatched until endFrame() into one command buffer. */
@@ -338,7 +417,7 @@ export class GpuEngine {
     }
     for (const j of f.jobs) {
       const [tb, to] = j.K.at.tape, [sb, so] = j.K.at.st;
-      f.enc.copyBufferToBuffer(tb, to, j.rb.tape, 0, j.k * 4);
+      f.enc.copyBufferToBuffer(tb, to, j.rb.tape, 0, (j.tapeWords ?? j.k) * 4);
       f.enc.copyBufferToBuffer(sb, so, j.rb.state, 0, j.K.NN * 12);
     }
     this.device.queue.submit([f.enc.finish()]);
@@ -380,14 +459,14 @@ export class GpuEngine {
     return true;
   }
 
-  readBack({ K, k, rb, q, on, fs, seq }, t0) {
-    const maps = [rb.tape.mapAsync(GPUMapMode.READ, 0, k * 4), rb.state.mapAsync(GPUMapMode.READ)];
+  readBack({ K, k, rb, q, on, fs, seq, tapeWords = k }, t0) {
+    const maps = [rb.tape.mapAsync(GPUMapMode.READ, 0, tapeWords * 4), rb.state.mapAsync(GPUMapMode.READ)];
     if (q != null) maps.push(rb.time.mapAsync(GPUMapMode.READ));
     const NN = K.NN;
     Promise.all(maps).then(() => {
-      const samples = new Float32Array(rb.tape.getMappedRange(0, k * 4)).slice();
+      const samples = new Float32Array(rb.tape.getMappedRange(0, tapeWords * 4)).slice();
       const sv = new Float32Array(rb.state.getMappedRange());
-      const vis = { u: sv.slice(0, NN), prev: sv.slice(NN, 2 * NN), e: sv.slice(2 * NN, 3 * NN) };
+      const vis = K.modal ? sv.slice() : { u: sv.slice(0, NN), prev: sv.slice(NN, 2 * NN), e: sv.slice(2 * NN, 3 * NN) };
       let gpuMs = null;
       if (q != null) { const t = new BigUint64Array(rb.time.getMappedRange()); gpuMs = Number(t[1] - t[0]) / 1e6; rb.time.unmap(); }
       rb.tape.unmap(); rb.state.unmap(); rb.busy = false; K.inFlight--;

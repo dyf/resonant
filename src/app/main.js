@@ -74,7 +74,7 @@ let vid = 0;
 async function build(inst) {
   const spec = specOf(inst), s = settingsFor(inst), backend = shared.backend === 'gpu' && gpu ? 'gpu' : 'cpu';
   let v = voices.get(inst);
-  if (!v || (spec.kind !== 'kick' && v.backend !== backend)) {
+  if (!v || v.backend !== backend) {
     if (v) v.drop();
     v = makeVoice(`v${++vid}`, spec, backend, env);
     voices.set(inst, v);
@@ -252,9 +252,12 @@ fig.addEventListener('pointermove', (e) => {
 const lift = () => { if (drag?.tool === 'finger') setFinger(false); drag = null; };
 fig.addEventListener('pointerup', lift);
 fig.addEventListener('pointercancel', lift);
+// the kit's keys work wherever the focus is (a control just clicked, say), except where typing goes
+const typing = (t) => t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'range');
 document.addEventListener('keydown', (e) => {
-  if (e.target !== document.body || e.repeat) return;
+  if (e.repeat || typing(e.target)) return;
   if (e.code === 'Space') {
+    if (e.target !== document.body) return;   // space presses a focused button
     e.preventDefault();
     for (let n = 0; n < 50; n++) { const u = [Math.random() * 2 - 1, Math.random() * 2 - 1]; if (voice?.grid && voice.insideAt(u)) { strike(u, 1); break; } }
     return;
@@ -336,7 +339,7 @@ $('keys').innerHTML = `Keys: ${Object.values(PIECES).filter((p) => p.key).map((p
 segmented('inst', (v) => { show(v); });
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; audio.post({ t: 'gain', g: volumeGain() }); });
 $('room').addEventListener('input', (e) => { shared.room = +e.target.value; audio.post({ t: 'room', v: shared.room }); });
-document.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && e.target === document.body) setFoot(true); });
+document.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !typing(e.target)) setFoot(true); });
 document.addEventListener('keyup', (e) => { if (e.code === 'KeyF') setFoot(false); });
 const gridSlider = $('gridsz');
 gridSlider.addEventListener('input', () => { $('gridLab').textContent = `${gridSlider.value}×${gridSlider.value} · release to rebuild`; });
