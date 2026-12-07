@@ -1,4 +1,4 @@
-"""The kick's and toms' modal engine on the GPU (src/kick/wgsl.js) against the CPU's (src/kick/kernel.js)."""
+"""The kick's and toms' modal engine on the GPU (src/kick/wgsl.js) against the CPU's (KickEngine): one assembly (src/parts/drum2.js) compiled twice."""
 import pytest
 
 KICK = {'tension': 0.4, 'damp': 0.3, 'hard': 0.55, 'reso': 0.2, 'port': 0}

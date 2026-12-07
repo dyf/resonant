@@ -110,7 +110,7 @@ function modeBody(a, phase, part, t) {
   if (phase === 'p1') return own('p1');
   if (phase === 'p2') {
     const f = cs.map((c) => partCode(c.p2?.force, part, t)).filter(Boolean), pre = cs.map((c) => partCode(c.p2?.pre, part, t)).filter(Boolean).join('\n');
-    return `${pre}\nvar f_ = ${f.length ? f.join(' + ') : '0.0'};\nlet ul_ = @A1*@u - @A2*@up + @UDH*f_;\n@ul = ul_;\n${own('p2')}`;
+    return `${pre}\nvar f_ = ${f.length ? f.join(' + ') : '0.0'};\nlet ul_ = @A1*@u - @A2*@up + @UDH*f_;\n@ul = ul_;\n${own('p2').replace(/@ul\b/g, 'ul_')}`;
   }
   if (phase === 'p3') {
     const f = cs.map((c) => partCode(c.p3?.force, part, t)).filter(Boolean);
@@ -144,8 +144,8 @@ export function emitC(a) {
     ...a.events.map((e) => `const unsigned at_${e.name} = H[${W[`at_${e.name}`]}];`),
     ...a.params.map((n) => `const float ${n} = Hf[${W[n]}];`),
     ...a.states.map((n) => `float ${n} = Hf[${W[n]}];`),
-    ...[...Object.keys(a.perMode), 'F_'].map((n) => `float *${n} = base + H[${W[`o_${n}`]}];`),
-    ...a.arrays.map((x) => (x.kind === 'index' ? `const unsigned *${x.name} = H + H[${W[`o_${x.name}`]}];` : `float *${x.name} = base + H[${W[`o_${x.name}`]}];`)),
+    ...[...Object.keys(a.perMode), 'F_'].map((n) => `float *__restrict ${n} = base + H[${W[`o_${n}`]}];`),
+    ...a.arrays.map((x) => (x.kind === 'index' ? `const unsigned *__restrict ${x.name} = H + H[${W[`o_${x.name}`]}];` : x.kind === 'coef' ? `const float *__restrict ${x.name} = base + H[${W[`o_${x.name}`]}];` : `float *__restrict ${x.name} = base + H[${W[`o_${x.name}`]}];`)),
     ...a.outputs.map((o) => `float *out_${o}_ = base + H[${W[`o_out_${o}`]}];`),
   ];
   const ref = (n) => (n === 'ul' ? 'F_[i]' : n === 'un' ? 'un_' : `${n}[i]`);

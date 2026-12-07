@@ -41,6 +41,20 @@ An instrument is parts joined by couplings, each written once and compiled to bo
 The kit kernel builds itself from the parts' own functions rather than by rewriting generated text. The kick and
 toms move onto the generic modal parts, which ends their hand-written second copy.
 
+**Where it stands.** Modal assemblies are done (src/parts): an assembly is named modal parts (ranges of one list
+of modes) plus components, each written once in a small neutral language for the phases of a step (sums over
+the modes, scalar solves, implicit forces), with per-target code only where the targets differ in shape (the
+shell air's sparse matrix, spread over a workgroup on the GPU). The kick and toms are the `drum2` assembly:
+volume velocity, room, shell air, beater contact (Newton), close and far mics, tension modulation (SAV). Its C
+replaced the hand-written `kk_run` (matching it to rounding: a 1e-7 nudge to the stroke moves the output as
+much); its WGSL replaced the hand-written kernel, in the kit kernel too. Events (a stroke, a release, a new
+landing) now happen at their sample on both engines. The generated C is about 6% slower than the hand-written
+one on the CPU; the GPU's is unchanged in shape.
+
+Still to do: point couplings between parts (a bridge), constraints (a fret), 1-D grid parts or modal strings,
+and the kit kernel built without text rewriting. The bass brings the first three; they get built as it needs
+them.
+
 ## Then: the bass
 
 Strings (1-D grids, stiff, with tension modulation), frets and fingers (contact), a bridge into a body (modal),
