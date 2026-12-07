@@ -44,6 +44,7 @@ src/
     params.js           the parameter block shared by both backends; hits, finger, output stage
     wgsl.js             GPU kernel generators: plain, and with a plate coupling (one workgroup)
     wgsl-split.js       GPU kernel for two plates in contact (the hi-hat: one workgroup per plate)
+    wgsl-kit.js         one GPU kernel for every GPU voice: the instruments' kernels side by side
     wgsl-common.js      WGSL pieces all three kernels share (parameters, hits, rod, sums, SAV step)
     coupling.js         the cymbal crash (stretching, or von Kármán stress modes): JS, C and WGSL
     contact.js          the contact force solve between facing cells, for C and WGSL
@@ -231,6 +232,14 @@ the mix gets a small room (Freeverb's combs and allpasses; the Room control), a 
 - **Sleeping voices:** a voice that has been silent (below -100 dB) for half a second with nothing driving it
   (no hit under way, no finger, the hi-hat rod at rest) stops simulating until the next hit, finger, pedal or
   control change. A kit of mostly quiet instruments then costs little on either engine.
+- **One GPU kernel for the kit** (`engine/wgsl-kit.js`): GPUs run separate dispatches one after another,
+  even inside one pass (an RTX 2080 Ti played drum, cymbal and hi-hat together at 0.67× real time however
+  they were submitted). So each instrument's kernel is rewritten into a function, `run_i`, and one entry point
+  sends each workgroup to its instrument: every GPU voice runs in a single dispatch, side by side (1.30× real
+  time on the same card), costing about its slowest instrument rather than the sum. The voices' arrays are
+  regions of four shared buffers; adding or removing a voice recompiles the kit and copies the others' state
+  across, so they keep ringing. A voice with nothing to do runs 0 steps. Two-plate voices go first, since their
+  workgroups wait for each other and must run at the same time. The meter shows the whole kit's GPU time.
 - **One WebAssembly instance per voice:** the modal and kick engines keep their arrays in one heap per
   instance, so voices sharing an instance would overwrite each other.
 
