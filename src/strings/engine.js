@@ -34,7 +34,7 @@ export function stringAsm(m, touch = 60) {
     init[`r_${p}`] = Math.sqrt(2e-12);
     params[`beta_${p}`] = m.betas[i];
     const c = fretCompliance(m, i);
-    Object.assign(init, { [`g1_${p}`]: m.gaps[i][0], [`g2_${p}`]: m.gaps[i][1], [`c11_${p}`]: c[0], [`c22_${p}`]: c[1], [`c12_${p}`]: c[2] });
+    Object.assign(init, { [`g1_${p}`]: m.gaps[i][0], [`g2_${p}`]: m.gaps[i][1], [`c11_${p}`]: c[0], [`c22_${p}`]: c[1], [`c12_${p}`]: c[2], [`b1_${p}`]: c[3], [`b2_${p}`]: c[4] });
   });
   return { counts, arrays, params, init };
 }
@@ -43,9 +43,12 @@ export function stringAsm(m, touch = 60) {
 export const bendParams = (fs) => ({ bendA: 1 - Math.exp(-1000 / (BEND_MS * fs)), vibC: Math.cos((2 * Math.PI * VIBRATO_HZ) / fs), vibS: Math.sin((2 * Math.PI * VIBRATO_HZ) / fs) });
 /** How string s gives at its two buzzing frets and between them (sums over its modes, as the kernel's tune event makes them). */
 function fretCompliance(m, s) {
-  let a = 0, b = 0, c = 0;
-  for (let i = m.starts[s]; i < m.starts[s] + 2 * m.Ns[s]; i++) { a += m.BZ1[i] * m.UDH[i] * m.BZ1[i]; b += m.BZ2[i] * m.UDH[i] * m.BZ2[i]; c += m.BZ1[i] * m.UDH[i] * m.BZ2[i]; }
-  return [a, b, c];
+  let a = 0, b = 0, c = 0, d = 0, e = 0;
+  for (let i = m.starts[s]; i < m.starts[s] + 2 * m.Ns[s]; i++) {
+    a += m.BZ1[i] * m.UDH[i] * m.BZ1[i]; b += m.BZ2[i] * m.UDH[i] * m.BZ2[i]; c += m.BZ1[i] * m.UDH[i] * m.BZ2[i];
+    if (m.LAM[i] > 0) { d += (m.BZ1[i] * m.BZ1[i]) / m.LAM[i]; e += (m.BZ2[i] * m.BZ2[i]) / m.LAM[i]; }
+  }
+  return [a, b, c, d, e];
 }
 /** The extra tension (N) that bends string s up by semitones (its fundamental's w^2 goes as the tension). */
 export const bendTension = (m, s, semis) => m.P.strings[s].T * (2 ** (semis / 6) - 1);

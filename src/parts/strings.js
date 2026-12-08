@@ -33,9 +33,10 @@ export const hands = (a) => {
     states: P.flatMap((p) => [`tp_${p}`, `fp_${p}`, `tr_${p}`, `dm_${p}`]),
     s1: P.map((p) => `var g_${p} = 0.0; var tc_${p} = 0.0;
 if (tp_${p} < tr_${p}) { let x = tp_${p} / tr_${p}; g_${p} = fp_${p}*x*x*(3.0 - 2.0*x); tc_${p} = touch; }
-tp_${p} += h;`).join('\n'),
+tp_${p} += h;
+let kd_${p} = (dm_${p} + tc_${p})*h; let ki_${p} = 1.0 / (1.0 + kd_${p});`).join('\n'),
     p2: { force: Object.fromEntries(P.map((p) => [p, `@PLK*g_${p}`])) },
-    p3: { post: Object.fromEntries(P.map((p) => [p, `let kd = (dm_${p} + tc_${p})*h; un_ = (un_ + kd*@up) / (1.0 + kd);`])) },
+    p3: { post: Object.fromEntries(P.map((p) => [p, `un_ = (un_ + kd_${p}*@up)*ki_${p};`])) },
     events: {
       pluck: {
         args: ['str', 'pF', 'pT'],
@@ -72,25 +73,31 @@ ${P.map((p) => `bt_${p} += (bT_${p} - bt_${p})*bendA; vd_${p} += (vdT_${p} - vd_
  * sided penalty Kf on the overlap, solved at the new step for both frets together (two Gauss-Seidel sweeps of the
  * linear solve; c: how the string gives at and between the frets, summed when it is tuned), so however stiff, it
  * cannot destabilise the step. A string that swings wide (a hard pluck, a slap, a low action) rattles on them.
+ *
+ * Most of the time no string is anywhere near a fret, and the sums are skipped: by Cauchy-Schwarz the swing at a
+ * fret is at most sqrt(sum BZ^2/LAM . G), G the tension measure tension modulation already sums (b1, b2: those
+ * first sums, made with the tables), and the frets are only looked at when that bound, with a margin, reaches them.
  */
 export const fretBuzz = (a) => {
   const P = a.parts;
   return {
     params: ['Kf'],
-    states: P.flatMap((p) => [`g1_${p}`, `g2_${p}`, `c11_${p}`, `c22_${p}`, `c12_${p}`]),
+    states: P.flatMap((p) => [`g1_${p}`, `g2_${p}`, `c11_${p}`, `c22_${p}`, `c12_${p}`, `b1_${p}`, `b2_${p}`]),
+    s1: P.map((p) => `var bz_${p} = 0.0; if (2.25*b1_${p}*G_${p} > g1_${p}*g1_${p} || 2.25*b2_${p}*G_${p} > g2_${p}*g2_${p}) { bz_${p} = 1.0; }`).join('\n'),
     p2: { acc: P.flatMap((p) => [`y1_${p}`, `y2_${p}`]), mode: Object.fromEntries(P.map((p) => [p, `y1_${p} += @BZ1*@ul; y2_${p} += @BZ2*@ul;`])) },
     s2: P.map((p) => `var Fz1_${p} = 0.0; var Fz2_${p} = 0.0;
 { let q1_ = -(y1_${p} + g1_${p}); let q2_ = -(y2_${p} + g2_${p});
-  if (q1_ > 0.0 || q2_ > 0.0) {
+  if (bz_${p} > 0.5 && (q1_ > 0.0 || q2_ > 0.0)) {
     repeat (2) { Fz1_${p} = Kf*max(0.0, q1_ - c12_${p}*Fz2_${p}) / (1.0 + Kf*c11_${p}); Fz2_${p} = Kf*max(0.0, q2_ - c12_${p}*Fz1_${p}) / (1.0 + Kf*c22_${p}); }
   } }`).join('\n'),
     p3: { force: Object.fromEntries(P.map((p) => [p, `@UDH*(@BZ1*Fz1_${p} + @BZ2*Fz2_${p})`])) },
     events: {
       // with the string's new tables: its frets' gaps, and how it gives there (sums over its modes)
       tune: {
-        args: ['str', 'g1', 'g2'], acc: ['ca_', 'cb_', 'cc_'],
-        mode: Object.fromEntries(P.map((p, i) => [p, `if (${sel(i)}) { ca_ += @BZ1*@UDH*@BZ1; cb_ += @BZ2*@UDH*@BZ2; cc_ += @BZ1*@UDH*@BZ2; }`])),
-        s2: P.map((p, i) => `if (${sel(i)}) { g1_${p} = g1; g2_${p} = g2; c11_${p} = ca_; c22_${p} = cb_; c12_${p} = cc_; }`).join('\n'),
+        args: ['str', 'g1', 'g2'], acc: ['ca_', 'cb_', 'cc_', 'ba_', 'bb_'],
+        mode: Object.fromEntries(P.map((p, i) => [p, `if (${sel(i)}) { ca_ += @BZ1*@UDH*@BZ1; cb_ += @BZ2*@UDH*@BZ2; cc_ += @BZ1*@UDH*@BZ2;
+if (@LAM > 0.0) { ba_ += @BZ1*@BZ1/@LAM; bb_ += @BZ2*@BZ2/@LAM; } }`])),
+        s2: P.map((p, i) => `if (${sel(i)}) { g1_${p} = g1; g2_${p} = g2; c11_${p} = ca_; c22_${p} = cb_; c12_${p} = cc_; b1_${p} = ba_; b2_${p} = bb_; }`).join('\n'),
       },
     },
   };
