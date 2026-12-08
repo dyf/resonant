@@ -29,6 +29,7 @@ npm install
 npm run build        # dist/drumkit.html (production), dist/drumkit-dev.html (+ benchmark)
 npm test             # build, unit tests (node), browser tests (pytest + headless Chromium)
 npm run golden       # regenerate test/golden/ from the NumPy reference
+npm run golden:spectra  # regenerate test/spectra/golden.json (the modal instruments' fingerprints)
 ```
 
 `dist/drumkit.html` is a single self-contained file. WebGPU only works on secure
@@ -86,6 +87,9 @@ test/
   reference/            independent NumPy implementation of the physics; golden generator;
                         kick/ the kick's NumPy prototype (kick.py, sim.py, validate.py)
   golden/               recorded reference outputs
+  spectra/              golden spectra: a scene per modal instrument (drums, strings with their amps)
+                        rendered on the CPU, reduced to band levels over time and the strongest pitches;
+                        a refactor must leave them where they are (unit/spectra.test.js)
 ```
 
 ## The instrument language

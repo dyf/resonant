@@ -9,7 +9,8 @@
     "test": "npm run build && npm run test:unit && npm run test:browser",
     "test:unit": "node --test \"test/unit/*.test.js\"",
     "test:browser": "python3 -m pytest -q test/browser",
-    "golden": "python3 test/reference/make_golden.py"
+    "golden": "python3 test/reference/make_golden.py",
+    "golden:spectra": "node test/spectra/make.js"
   },
   "devDependencies": {
     "esbuild": "0.24.0"
