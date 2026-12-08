@@ -17,6 +17,8 @@ import { cCoupling } from './coupling.js';
  * p_reset, p_run. addr slots: 0 params, 1 state, 2 energy, 4 tape, 5 mask,
  * 6 row starts, 7 row ends, 10+ fields, 20+ carries.
  */
+const GLOW = 8;   // steps between updates of the glow
+
 export const ADDR = { params: 0, state: 1, energy: 2, tape: 4, mask: 5, rowLo: 6, rowHi: 7, field: 10, carry: 20 };
 
 export const C_PRELUDE = `
@@ -71,7 +73,6 @@ ${update}
           un *= ${p}M[k];
           ${cc ? cc.sweep : ''}
           A[V + k] = un;
-          ${p}E[k] = fmaxf(fabsf(un), ${p}E[k]*Q.edec);
         }
       }`;
 
@@ -125,6 +126,7 @@ EXPORT void ${p}reset(void) {
 EXPORT unsigned ${p}run(void) {
   unsigned oi = 0; float acc = 0;
   const int fingerOn = Q.fdamp > 0 || Q.pl0 != 0 || Q.pl1 != 0 || Q.rb0 != 0 || Q.rb1 != 0;
+  float edecG = 1; for (int g = 0; g < ${GLOW}; g++) edecG *= Q.edec;   /* the glow's decay over GLOW steps */
   for (unsigned s = 0; s < Q.steps; s++) {
     const float fs = (float)s; int hitOn = 0; float hf[4];
     for (int h = 0; h < 4; h++) {
@@ -168,6 +170,11 @@ EXPORT unsigned ${p}run(void) {
         }
       }
     }` : ''}${cc ? cc.post : ''}
+    /* the glow (each cell's recent peak, only for the picture): every GLOW steps, in a pass of its own; in the
+       sweep it was a store per cell per step, a third of a drum's time */
+    if ((s % ${GLOW}u) == ${GLOW - 1}u)
+      for (unsigned j = 2; j < G - 2; j++) for (unsigned i = ${p}LO[j], k = j*G + i; i < ${p}HI[j]; i++, k++)
+        ${p}E[k] = fmaxf(fabsf(A[V + k]), ${p}E[k]*edecG);
     if (last) oi++;
     ${p}cu = 1u - ${p}cu;
   }
