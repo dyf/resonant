@@ -16,7 +16,7 @@ export const cymbal = {
   name: 'Cymbal',
   controls: [slider('size', 'Size', ['14″', '22″'], 18, { min: 14, max: 22, step: 1 }), THICKNESS, WASH, DAMPING, MALLET],
   look: 1,
-  prefer: 'gpu',                  // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
+  prefer: 'gpu', cpuCost: 0.8,   // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
   output: { pickup: 'acceleration', gain: 40 },
   grid: { gpu: { G: 64, R: 25.6 }, cpu: { G: 28, R: 12 } },
   stepsPerSample: { gpu: 4, cpu: 4 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()

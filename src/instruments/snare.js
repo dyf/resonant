@@ -27,7 +27,7 @@ export const snare = {
     DAMPING, MALLET,
   ],
   look: 0,
-  prefer: 'cpu',                  // where Auto runs it: CPU threads play it at ~3× real time
+  prefer: 'cpu', cpuCost: 0.33,   // where Auto runs it: CPU threads play it at ~3× real time
   output: { pickup: 'velocity', gain: 8 },   // a close mic: the head's velocity carries the wires' buzz
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },
   stepsPerSample: { gpu: 2, cpu: 2 },   // the tests' fixed step count (the page uses steps())

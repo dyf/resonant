@@ -8,5 +8,7 @@ export function startThread(src) {
   try { return new Worker(URL.createObjectURL(new Blob([src], { type: 'application/javascript' }))); } catch { /* try data: */ }
   try { return new Worker('data:application/javascript;charset=utf-8,' + encodeURIComponent(src)); } catch { refused = true; return null; }
 }
+/** Whether worker threads may still be started. */
+export const threadsAllowed = () => !refused && typeof Worker !== 'undefined';
 /** A worker failed to start after all (its script was refused): no more of them. */
 export function refuseThreads() { refused = true; }

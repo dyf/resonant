@@ -11,11 +11,12 @@ import { AudioOut } from './audio.js';
 import { Renderer } from './draw.js';
 import { Meter } from './meter.js';
 import { runBench } from './bench.js';
-import { makeVoice } from './voices.js';
+import { makeVoice, cpuCost } from './voices.js';
+import { ThreadPool } from './pool.js';
 import { MidiIn } from './midi.js';
 import { PIECES, keyName, BASS_KEYS, GUITAR_KEYS } from './kit.js';
 import { Clock, placeVoice } from './clock.js';
-import { startThread, refuseThreads } from './thread.js';
+import { startThread, refuseThreads, threadsAllowed } from './thread.js';
 
 /* global __DEV__ */ // replaced at build time: true in the dev build, false in production
 const $ = (id) => document.getElementById(id);
@@ -59,17 +60,25 @@ const renderer = new Renderer($('gl'), $('ov'), fail);
 const meter = new Meter({ pct: $('gpuPct'), bar: $('gpuBar'), note: $('gpuNote'), hist: $('gpuHist'), title: $('mTitle') });
 const audio = new AudioOut({ workletSource: $('worklet-src').textContent, wasm, onMessage: onWorkletMessage });
 const clock = new Clock(audio);   // one output delay for every voice
-let gpu = null, solver = null;
+let gpu = null, solver = null, pool = null, poolFor = null;
 const wasmModule = WebAssembly.compile(wasm), wasmReady = wasmModule.then((m) => WebAssembly.instantiate(m));
 // what voices share
 const env = {
   get gpu() { return gpu; }, audio, wasmMeta, wasmBytes: wasm,
   threads: () => startThread($('voice-worker').textContent),
+  pool: () => {   // the CPU voices' threads, for the audio output there is now
+    if (!audio.ready) return null;
+    if (poolFor !== audio.node) { pool?.close(); pool = new ThreadPool({ start: env.threads, bytes: wasm, rate: audio.sampleRate }); poolFor = audio.node; }
+    return pool;
+  },
   // a voice's worker thread could not start after all: no more threads; rebuild it in the audio thread
   threadFailed: (v) => { refuseThreads(); for (const [inst, x] of voices) if (x === v) build(inst); },
   instance: async () => WebAssembly.instantiate(await wasmModule),
   solver: async () => (solver ??= new ModeSolver({ wasmInstance: await wasmReady, workerSource: $('modes-worker').textContent })),
-  load: (v, wall, gpuFrac) => { if (v === voice) meter.sample(wall, gpuFrac); },
+  load: (v, wall, gpuFrac) => {
+    if (v.backend === 'cpu' && Number.isFinite(wall)) v.cpuLoad = v.cpuLoad == null ? wall : 0.8 * v.cpuLoad + 0.2 * wall;
+    if (v === voice) meter.sample(wall, gpuFrac);
+  },
   changed: (v) => { if (v === voice) { showPitch(); describe(); } },
 };
 
@@ -82,7 +91,7 @@ let vid = 0;
  * voice rebuilds in place (keeping its id, level and pan); another replaces it.
  */
 async function build(inst) {
-  const spec = specOf(inst), s = settingsFor(inst), backend = placeVoice(spec, shared.backend, !!gpu);
+  const spec = specOf(inst), s = settingsFor(inst), backend = moved.has(inst) && shared.backend === 'auto' && gpu ? 'gpu' : placeVoice(spec, shared.backend, !!gpu, (sp) => cpuRoom(inst, sp));
   let v = voices.get(inst);
   if (!v || v.backend !== backend) {
     if (v) v.drop();
@@ -92,6 +101,37 @@ async function build(inst) {
   }
   try { return (await v.configure(s, { mic: s.mic })) ? v : null; } catch (e) { fail(e.message); return null; }
 }
+/**
+ * Budget-aware Auto. An instrument that prefers the CPU goes there if the CPU voices (what they use, measured, or
+ * their estimates) leave room for it: a share of the pool's threads, or of the audio thread without them; else
+ * the GPU. And when the CPU is overloaded all the same (measured: the busiest thread, or all of them together, for
+ * a few seconds), the busiest CPU voice moves to the GPU and stays there until the engine choice changes.
+ */
+const CPU_SHARE = 0.7;
+const moved = new Set();
+function cpuRoom(inst, spec) {
+  // before the sound starts there is no pool yet: the one it will be
+  const threads = threadsAllowed() ? (env.pool()?.size ?? ThreadPool.cores()) : 0, cap = threads ? CPU_SHARE * threads : 0.5;
+  let used = 0;
+  for (const [i, v] of voices) if (i !== inst && v.backend === 'cpu') used += v.cpuLoad ?? cpuCost(v.spec);
+  return used + cpuCost(spec) <= cap;
+}
+let strikes = 0;
+setInterval(() => {
+  if (shared.backend !== 'auto' || !gpu || !pool?.threads.length) { strikes = 0; return; }
+  const u = pool.usage(), over = u.busiest > 0.9 || u.total > 0.85 * u.size;
+  strikes = over ? strikes + 1 : 0;
+  if (strikes < 3) return;
+  strikes = 0;
+  let worst = null;
+  for (const [i, v] of voices) if (v.backend === 'cpu' && !v.busy && (!worst || (v.cpuLoad ?? 0) > (worst[1].cpuLoad ?? 0))) worst = [i, v];
+  if (!worst) return;
+  moved.add(worst[0]);
+  console.info(`Auto: the CPU is overloaded (busiest thread ${(100 * u.busiest).toFixed(0)}%); ${worst[1].name ?? worst[0]} moves to the GPU`);
+  build(worst[0]).then((v) => { if (v && worst[0] === shared.inst) { voice = v; showVoice(v); describe(); } });
+}, 1000);
+window.cpuUsage = () => ({ ...(pool?.usage() ?? {}), moved: [...moved] });   // for tests
+
 /** Show an instrument: its picture, controls and readouts (building its voice the first time). */
 let showToken = 0;
 async function show(inst) {
@@ -392,7 +432,7 @@ function apply(c) {
   else if (c.on !== 'next') voice?.[c.on]?.(ui);
 }
 
-segmented('engine', (v) => { shared.backend = v; configureAll(); });
+segmented('engine', (v) => { shared.backend = v; moved.clear(); configureAll(); });
 segmented('rate', (v) => { shared.simRate = +v; configureAll(); });
 segmented('tool', (v) => { shared.tool = v; });
 segmented('view', (v) => { shared.snapshot = v === '1'; });

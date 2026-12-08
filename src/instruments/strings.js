@@ -25,9 +25,9 @@ const HANDS = {
 };
 const ACTION = (a) => (0.5 + 2.2 * a) * 1e-3;     // the action control: 0.5 mm (rattles) .. 2.7 mm (clean) at the 12th fret
 
-function stringSpec({ id, name, def, open, prefer, controls, outGain, inGain, ampKind, hand, spot, disp, where }) {
+function stringSpec({ id, name, def, open, prefer, cpuCost, controls, outGain, inGain, ampKind, hand, spot, disp, where }) {
   return {
-    id, name, kind: 'strings', prefer, def, open, ampKind, outGain,
+    id, name, kind: 'strings', prefer, cpuCost, def, open, ampKind, outGain,
     maxFret: def.frets, scale: def.scale, stringNames: def.strings.map((s) => s.name),
     gestures: ['note', 'chord'],
     controls,
@@ -72,7 +72,7 @@ function stringSpec({ id, name, def, open, prefer, controls, outGain, inGain, am
 }
 
 export const bass = stringSpec({
-  id: 'bass', name: 'Bass', def: BASS_DEFAULTS, open: [28, 33, 38, 43], prefer: 'cpu', ampKind: 'bass',
+  id: 'bass', name: 'Bass', def: BASS_DEFAULTS, open: [28, 33, 38, 43], prefer: 'cpu', cpuCost: 0.1, ampKind: 'bass',
   outGain: 0.5, inGain: 1, hand: 'finger', spot: 0.45,
   where: (w) => 0.2 - 0.16 * w,                    // 20 cm (over the neck pickup) .. 4 cm from the bridge
   disp: [3e-4, 3e-3],                              // ~0.3 mm (ghost) .. 3 mm (dug in)
@@ -89,7 +89,7 @@ export const bass = stringSpec({
 });
 
 export const guitar = stringSpec({
-  id: 'guitar', name: 'Guitar', def: GUITAR_DEFAULTS, open: [40, 45, 50, 55, 59, 64], prefer: 'cpu', ampKind: 'guitar',
+  id: 'guitar', name: 'Guitar', def: GUITAR_DEFAULTS, open: [40, 45, 50, 55, 59, 64], prefer: 'cpu', cpuCost: 0.1, ampKind: 'guitar',
   outGain: 0.35, inGain: 0.06, hand: 'pick', spot: 0.5,
   where: (w) => 0.16 - 0.13 * w,                   // 16 cm (over the neck pickup) .. 3 cm from the bridge
   disp: [2e-4, 2e-3],

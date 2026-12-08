@@ -39,7 +39,7 @@ export const hihat = {
   controls: [THICKNESS, WASH, slider('pedal', 'Pedal', ['open', 'closed, pressed'], 0.15, { on: 'rod' }),
     hold('foot', 'Foot (or hold F)', 'Chick: hold to close', 'foot'), DAMPING, MALLET],
   look: 2,
-  prefer: 'gpu',                  // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
+  prefer: 'gpu', cpuCost: 0.8,   // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
   output: { pickup: 'acceleration', gain: 40 },
   // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution

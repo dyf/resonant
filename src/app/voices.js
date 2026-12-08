@@ -73,6 +73,9 @@ const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
  * wasmMeta, solver() (the shared ModeSolver), load(voice, wall, gpu) (meter samples), changed(voice) (the
  * readout or status changed).
  */
+/** About how much of a CPU thread an instrument's voice uses (spec.cpuCost; measured ones replace it once running). */
+export const cpuCost = (spec) => spec.cpuCost ?? 0.3;
+
 export function makeVoice(id, spec, backend, env) {
   const v = VOICES[spec.kind ?? 'grid'];
   if (!v) throw new Error(`no voice for ${spec.kind}`);
@@ -93,26 +96,26 @@ class Voice {
   /** To this voice's simulating side: its worker thread, or the worklet. */
   send(m) { if (this.worker) this.worker.postMessage(m); else this.env.audio.post({ t: 'to', id: this.id, m }); }
   /**
-   * Make (or remake) the simulating side of a CPU voice: in a worker thread of its own when the browser allows
-   * (src/cpu/voice-worker.js, playing through a 'port' voice in the worklet), else in the worklet itself.
+   * Make (or remake) the simulating side of a CPU voice: in a thread of the pool when the browser allows
+   * (src/app/pool.js, src/cpu/voice-worker.js; playing through a 'port' voice in the worklet), else in the
+   * worklet itself.
    */
   simulate(kind, setup) {
     const audio = this.env.audio;
     if (!audio.ready) return;                  // made once audio starts (configureAll)
     if (this.worker === undefined || this.workerFor !== audio.node) {
       this.worker?.terminate();
-      this.worker = this.env.threads?.() ?? null;
+      const ch = new MessageChannel();
+      this.worker = this.env.pool?.()?.open(ch.port2, cpuCost(this.spec)) ?? null;
       this.workerFor = audio.node;
       if (this.worker) {
-        const ch = new MessageChannel();
         audio.post({ t: 'voice', id: this.id, kind: 'port', port: ch.port1 }, [ch.port1]);
-        this.worker.postMessage({ t: 'init', bytes: this.env.wasmBytes, rate: audio.sampleRate, port: ch.port2 }, [ch.port2]);
         this.worker.onmessage = (e) => (e.data.t === 'err' ? console.warn('voice thread:', e.data.m) : this.onWorklet(e.data));
         const w = this.worker;
         w.onerror = (e) => {
           console.warn('voice thread failed', e.message);
           if (this.worker !== w) return;
-          w.terminate(); this.worker = null; this.env.threadFailed(this);
+          this.worker = null; this.env.threadFailed(this);
         };
       }
     }
@@ -120,7 +123,11 @@ class Voice {
     else audio.post({ t: 'voice', id: this.id, kind, ...setup });
   }
   /** Where the CPU engine runs, for the status line. */
-  thread() { return this.worker === null ? 'WebAssembly in the audio thread' : 'WebAssembly in a thread of its own'; }
+  thread() {
+    if (!this.worker) return 'WebAssembly in the audio thread';
+    const n = this.worker.thread?.slots.size ?? 1;
+    return n > 1 ? `WebAssembly in a thread shared with ${n - 1} other voice${n > 2 ? 's' : ''}` : 'WebAssembly in a thread of its own';
+  }
   setMix(gain, pan) { this.mix = { gain, pan }; this.env.audio.post({ t: 'mix', id: this.id, gain, pan }); }
   /** After (re)creating the worklet side: its level and pan again. */
   postMix() { if (this.mix) this.env.audio.post({ t: 'mix', id: this.id, ...this.mix }); }

@@ -58,7 +58,7 @@ src/
     worklet.js          AudioWorklet: a mix of voices, each playing samples from the page (put through their pickup or
                         amp and the converter here) or a worker, or simulating here; the master bus
     sim.js              the CPU voices (grid with modes, kick, bass): simulate, resample, sleep; in a worker or the worklet
-    voice-worker.js     a worker thread for one CPU voice, sending its samples straight to the worklet
+    voice-worker.js     a worker thread for CPU voices (a slot each), sending their samples straight to the worklet
   dsp/                  the signal processing after the simulation, in WebAssembly: dsp.c (pickups, the
                         string amps, the sample-rate converter, the limiter, the master bus: room, DC
                         blocker, gain) built into the engine's module; dsp.js (filter designs and the
@@ -278,7 +278,11 @@ does it for them, so the page does no per-sample work.
 - **Placement:** the engine switch is Auto, GPU or CPU. Auto (the default; `#engine=gpu` or `cpu` in the
   address picks another) puts each instrument where it runs best (`prefer` in its spec): the cymbals and hi-hat
   on the GPU, where they get big grids, the drums (snare, kick, toms, the shaped drum) on CPU threads, which play
-  them at several times real time. With the whole kit ringing the two engines share the work.
+  them at several times real time. With the whole kit ringing the two engines share the work. Auto keeps to the
+  CPU's budget: a CPU-preferring instrument goes there only if the CPU voices (what they use, measured, or
+  `cpuCost` in their specs until they have run) leave room for it within 70% of the threads the pool has, else to
+  the GPU; and if the CPU is overloaded all the same for three seconds (the busiest thread above 90%, or all of
+  them above 85%), the busiest CPU voice moves to the GPU until the engine choice changes (`app/main.js`).
 - **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
   map: kick, snare and side stick and rim shot, the six tom notes (two to each tom), hi-hat closed, open and
   pedal, crash, china and splash, ride and bell. Controller 4 moves the hi-hat pedal. Each stroke is placed on the audio
@@ -294,9 +298,11 @@ does it for them, so the page does no per-sample work.
   regions of four shared buffers; adding or removing a voice recompiles the kit and copies the others' state
   across, so they keep ringing. A voice with nothing to do runs 0 steps. Two-plate voices go first, since their
   workgroups wait for each other and must run at the same time. The meter shows the whole kit's GPU time.
-- **A thread per CPU voice** (`cpu/voice-worker.js`): each CPU voice simulates in a worker thread of its own,
-  so the kit's instruments use the CPU's cores side by side, and sends its samples over a MessagePort straight
-  to a player in the worklet, which says after every block how far playback has got. The worker stays about
+- **A pool of threads for the CPU voices** (`app/pool.js`, `cpu/voice-worker.js`): as many threads as the
+  machine has cores to spare (less the page's and the audio thread's; at most twelve). Each CPU voice opens a slot
+  in one: a thread of its own while there are threads to spare, then the one with the most room, so the kit's
+  instruments use the CPU's cores side by side without more threads than cores. Each voice sends its samples
+  over a MessagePort straight to a player in the worklet, which says after every block how far playback has got. The worker stays about
   10 ms ahead (more after a dropout, creeping back), and knows from that report which audio time each sample
   is for, so timed hits land on time. On a 16-core machine drum, crash cymbal and hi-hat together went from
   0.63× real time in one thread to 1.09× (the slowest, the hi-hat, alone is 1.24×). Where a frame refuses
