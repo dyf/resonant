@@ -7,7 +7,7 @@
  * From the page: init {bytes (the WebAssembly module), rate (the sound card's), port}; voice {kind, ...setup}
  * (adds or replaces the voice); and the voice's own messages (see sim.js). To the page: the voice's reports (vis).
  */
-import { GridVoice, KickVoice, StringVoice } from './sim.js';
+import { SIM_VOICES } from './sim.js';
 
 const BLOCK = 128;
 const AHEAD = { start: 512, max: 4096, up: 256, down: 64, calm: 3000 };   // samples kept ahead of playback
@@ -29,7 +29,9 @@ self.onmessage = (e) => {
       port = d.port; port.onmessage = (m) => fromPlayer(m.data);
     } else if (d.t === 'voice') {
       const inst = new WebAssembly.Instance(module);
-      voice = d.kind === 'kick' ? new KickVoice('w', post, inst, d, host) : d.kind === 'strings' ? new StringVoice('w', post, inst, d, host) : new GridVoice('w', post, inst, d, host);
+      const Sim = SIM_VOICES[d.kind];
+      if (!Sim) throw new Error(`unknown voice kind ${d.kind}`);
+      voice = new Sim('w', post, inst, d, host);
     } else if (d.t === 'bench') {   // the benchmark: n blocks as fast as they come, nothing sent
       const t0 = performance.now();
       for (let i = 0; i < d.n; i++) { block.fill(0); voice.mixInto(block, BLOCK); }

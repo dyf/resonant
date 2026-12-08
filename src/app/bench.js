@@ -10,7 +10,7 @@ import { StringEngine, stringPluck } from '../strings/engine.js';
 import { bassModel, guitarModel } from '../strings/model.js';
 import { kindFor, stringLayout, stringRestState } from '../strings/wgsl.js';
 import { tom } from '../instruments/tom.js';
-import { kickLayout, kickRestState, kickParams } from '../kick/wgsl.js';
+import { kickLayout, kickRestState, kickParams, kickEvents } from '../kick/wgsl.js';
 
 /**
  * Development benchmark (dev build, open with #bench): every instrument on
@@ -116,7 +116,7 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output, threads }) {
     for (const [name, spec, u] of toms) {
       const m = spec.build(u, fs), kk = await gpu.addModalVoice(name, one);
       gpu.loadModal(kk, m, kickRestState(kickLayout(m)));
-      kk.block = kickParams(m, kk.lay, spec.beater(0.6), batch, { sAt: 0, sV: spec.speed(1) });
+      kk.block = kickParams(m, kk.lay, batch, kickEvents({ sAt: 0, sV: spec.speed(1) }), { beater: spec.beater(0.6) });
       dev.queue.writeBuffer(kk.params, 0, kk.block);
     }
     await one.building;
@@ -190,7 +190,7 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output, threads }) {
     for (const [name, spec, u] of [['Kick', kick, { ...ui, tension: 0, reso: 0.2, port: 0 }], ['Floor tom', tom, { size: 16, tension: 0.4, damp: 0.25, hard: 0.8, reso: 0.1 }], ['10" tom', tom, { size: 10, tension: 0.5, damp: 0.25, hard: 0.8, reso: 0.1 }]]) {
       const m = spec.build(u, fs), K = await gpu.buildModal();
       gpu.loadModal(K, m, kickRestState(kickLayout(m)));
-      const run = (events) => new Promise((res) => { let ms = null; gpu.dispatchModal(K, batch, spec.beater(0.6), events, { timing: (w, g) => { ms = g; }, vis: () => res(ms) }); });
+      const run = (events) => new Promise((res) => { let ms = null; gpu.dispatchModal(K, batch, kickEvents(events), { beater: spec.beater(0.6) }, { timing: (w, g) => { ms = g; }, vis: () => res(ms) }); });
       await run({ sAt: 0, sV: spec.speed(1) });
       const t0 = performance.now(); let g = 0; const n = 10;
       for (let i = 0; i < n; i++) g += (await run({})) ?? NaN;

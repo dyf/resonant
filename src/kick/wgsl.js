@@ -40,11 +40,15 @@ export const KICK_CAPACITY = (() => {
 })();
 
 /** The parameter block for one batch of n samples (stroke at sample sAt, release at rAt: -1 for none). */
-export function kickParams(m, lay, beater, n, { sAt = -1, sV = 0, sHold = 0, rAt = -1, outside = { front: 1, top: 0 }, land = false } = {}) {
+export function kickParams(m, lay, n, events = [], { beater, outside = { front: 1, top: 0 } } = {}) {
+  return gpuParams(lay, n, drum2Params(m, beater, outside), events);
+}
+/** A batch's stroke and release, given as sample offsets (sAt, rAt), as the kernel's events. */
+export function kickEvents({ sAt = -1, sV = 0, sHold = 0, rAt = -1, land = false } = {}) {
   const ev = [];
   if (sAt >= 0) ev.push({ name: 'stroke', at: sAt, args: { sV, sHold, land: land ? 1 : 0 } });
   if (rAt >= 0) ev.push({ name: 'release', at: rAt });
-  return gpuParams(lay, n, drum2Params(m, beater, outside), ev);
+  return ev.sort((a, b) => a.at - b.at);
 }
 
 /** A fresh state: everything at rest, the beater on the pedal, r at its floor. */
@@ -74,5 +78,5 @@ export function kickMoveState(oldM, oldLay, old, m, lay) {
 export const DRUM2_KIND = {
   name: 'drum2', tapes: 2, words: KQ_WORDS, nWord: KQ_N, capacity: KICK_CAPACITY,
   wgsl: (o) => genKickWGSL(o), layout: kickLayout,
-  params: (K, n, beater, events) => kickParams(K.model, K.lay, beater, n, events),
+  params: (K, n, events, how) => kickParams(K.model, K.lay, n, events, how),   // how: { beater, outside }
 };

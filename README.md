@@ -238,7 +238,11 @@ its stretching crash; what is new is in the engine:
 ## Playing a kit
 
 Every instrument that has been played stays alive as a **voice** (`app/voices.js`), whichever engine runs it:
-the grid on the GPU with modes on the page, the grid and modes on the CPU, or the two-head modal engine on either.
+the grid on the GPU with modes on the page, the grid and modes on the CPU, or a modal assembly (the two-head
+drums, the strings) on either. `VOICES` there names each kind's CPU and GPU voice (every instrument has both), and
+`SIM_VOICES` (`cpu/sim.js`) the CPU side that runs in a worker or the worklet. The modal GPU voices share one
+batching core (`GpuModal`): events at their samples, lowered into table writes and kernel events, a batch cut
+short where two events would write the same tables.
 The kit's pieces are listed in `app/kit.js`: each is an instrument with a preset (the crash and ride are both
 the cymbal, at 17" thin and washy and 21" thick and dry), a mic, a level and pan, a key and its General MIDI
 notes; the picker, the key hint and the MIDI map all come from it. The instrument buttons choose which piece is

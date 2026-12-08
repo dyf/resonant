@@ -17,7 +17,7 @@
  * Messages out: vis {id, ...} (displacement, energy, load, engine) about 30 times a second per simulating voice;
  *               under {id} (a ring voice's samples ran out); err.
  */
-import { GridVoice, KickVoice, StringVoice } from './sim.js';
+import { SIM_VOICES } from './sim.js';
 import { Bus, Pickup, Resampler, StringAmp, pickupGain } from '../dsp/dsp.js';
 
 const RING = 32768;          // a ring voice's samples posted by the page
@@ -31,6 +31,12 @@ class RingVoice {
   onMessage(d) {
     if (d.t === 'idle') { this.fed = false; return; }   // the page's engine is asleep: no samples is no dropout
     if (d.t === 'amp') { this.d.amp = { ...this.d.amp, ...d.amp }; this.amp?.set(d.amp); return; }
+    if (d.t === 'gain') {
+      this.gain = d.g;
+      if (this.pick) this.pick.set(this.d.pickup.kind, pickupGain(this.d.pickup, this.fs) * this.gain);
+      this.amp?.set({}, this.gain);
+      return;
+    }
     if (d.t === 'clear') { this.amp?.reset(); return; }
     if (d.t !== 'samples') return;
     this.fed = true;
@@ -44,7 +50,7 @@ class RingVoice {
       this.fs = fs;
       if (this.rs) this.rs.setRates(fs, sampleRate); else this.rs = new Resampler(this.inst, fs, sampleRate);
       if (pickup) { const g = pickupGain(pickup, fs) * this.gain; if (this.pick) this.pick.set(pickup.kind, g); else this.pick = new Pickup(this.inst, pickup.kind, g); }
-      if (amp && (!this.amp || this.amp.fs !== fs)) { this.amp = new StringAmp(this.inst, fs, amp.kind); this.amp.set(amp, this.gain); }
+      if (amp) { if (!this.amp || this.amp.fs !== fs) this.amp = new StringAmp(this.inst, fs, amp.kind); this.amp.set(amp, this.gain); }
     }
     if (this.pick) this.pick.run(s);
     else if (this.amp) this.amp.run(s);
@@ -111,12 +117,11 @@ class KitProcessor extends AudioWorkletProcessor {
       case 'voice': {
         // each simulating voice gets its own WebAssembly instance: the modal and kick engines share one heap per instance
         const inst = () => new WebAssembly.Instance(this.module);
+        const Sim = SIM_VOICES[d.kind];
+        if (d.kind !== 'ring' && d.kind !== 'port' && !Sim) throw new Error(`unknown voice kind ${d.kind}`);
         const v = d.kind === 'ring' ? new RingVoice(d.id, this.post, d, this.inst)
           : d.kind === 'port' ? new PortVoice(d.id, this.post, d.port)
-          : d.kind === 'grid' ? new GridVoice(d.id, this.post, inst(), d, this.host)
-          : d.kind === 'kick' ? new KickVoice(d.id, this.post, inst(), d, this.host)
-          : d.kind === 'strings' ? new StringVoice(d.id, this.post, inst(), d, this.host) : null;
-        if (!v) throw new Error(`unknown voice kind ${d.kind}`);
+          : new Sim(d.id, this.post, inst(), d, this.host);
         this.voices.set(d.id, v);
         break;
       }

@@ -249,3 +249,6 @@ export class StringVoice extends SimVoice {
     this.post({ t: 'vis', id: this.id, strings, load: this.busyMs / this.audioMs, engine: 'modes', modes: this.e.model.M });
   }
 }
+
+/** The CPU voices by the kind the page asks for (src/app/voices.js simulate()): in the worklet or a worker. */
+export const SIM_VOICES = { grid: GridVoice, kick: KickVoice, strings: StringVoice };

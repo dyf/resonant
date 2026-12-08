@@ -74,9 +74,9 @@ const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
  * readout or status changed).
  */
 export function makeVoice(id, spec, backend, env) {
-  if (spec.kind === 'kick') return backend === 'gpu' ? new GpuKickVoice(id, spec, env) : new KickVoice(id, spec, env);
-  if (spec.kind === 'strings') return backend === 'gpu' && env.gpu ? new GpuStringVoice(id, spec, env) : new StringVoice(id, spec, env);
-  return backend === 'gpu' && env.gpu ? new GpuVoice(id, spec, env) : new CpuVoice(id, spec, env);
+  const v = VOICES[spec.kind ?? 'grid'];
+  if (!v) throw new Error(`no voice for ${spec.kind}`);
+  return new (backend === 'gpu' && env.gpu ? v.gpu : v.cpu)(id, spec, env);
 }
 
 class Voice {
@@ -454,12 +454,98 @@ class KickVoice extends Voice {
 }
 
 /**
- * The two-head drums on the GPU: the same model as KickVoice runs in a modal kernel (src/kick/wgsl.js), batch
- * by batch like the grid's GPU voices, its samples posted to a ring voice in the worklet. Strokes land at their
- * sample within a batch; a new tuning waits for the GPU to finish what it has, then carries the motion across.
+ * What the modal voices on the GPU share (the two-head drums, the strings): a kernel in the kit's one dispatch,
+ * run batch by batch ahead of the audio clock; the voice's events (each at its simulation sample) lowered into
+ * table writes and kernel events within a batch; the raw samples posted to a ring voice in the worklet (which
+ * runs the gain, amp and rate conversion); sleep when silent. A voice gives:
+ *
+ *   lower(e, off)    an event at offset off in the batch: { writes: [{ name, data, at }], events: [{ name, at, args }] }
+ *   touches(e)       the next tables it writes (a second event writing one of them waits for the next batch)
+ *   cost(e)          how many kernel events it takes (a batch has EV_MAX)
+ *   between()        with nothing in flight: anything that must wait for that (a new model, a clear)
+ *   holding()        don't run now (something is waiting for between())
+ *   how()            the batch's other parameters, for its kind's params()
+ *   output(s, n)     the samples to post, from the kernel's tapes
+ *   loudness()       about the most the worklet turns those up (for telling silence)
+ *   onVis(v), slept(), snapshot() / restore(x) (state lower() moves on, put back if the batch is refused)
  */
-class GpuKickVoice extends KickVoice {
+const GpuModal = (Base) => class extends Base {
   backend = 'gpu';
+  /** After the kernel is loaded: start counting. */
+  begin() { Object.assign(this, { events: [], samp: 0, produced: null, asleep: false, quiet: 0, frames: 0 }); }
+  where() { const g = this.env.gpu; return `GPU (${g.name}${g.software ? ', software mode, will be slow' : ''})`; }
+  thread() { return this.where(); }
+  /** Sim samples from now until audio time at (1: as soon as possible). */
+  delayFor(at) {
+    if (at == null || this.produced == null) return 1;
+    const rate = this.env.audio.sampleRate;
+    return Math.max(1, Math.round(((at * rate - this.produced) * this.fs) / rate));
+  }
+  wake() { if (this.asleep) { this.asleep = false; this.produced = null; } this.quiet = 0; }
+  queue(e) { this.wake(); this.events.push({ ...e, seq: (this.seqN = (this.seqN ?? 0) + 1) }); }
+  drop() { super.drop(); this.cfg++; this.env.gpu?.release(this.kernel); }
+  pushing() { return this.events.length > 0; }
+  touches() { return []; }
+  cost() { return 1; }
+  between() {}
+  holding() { return false; }
+  how() { return null; }
+  loudness() { return 1; }
+  snapshot() { return null; }
+  restore() {}
+  slept() {}
+  listen(s) {
+    let peak = 0; for (let i = 0; i < s.length; i++) peak = Math.max(peak, Math.abs(s[i]));
+    this.quiet = peak * this.loudness() < SILENT && !this.pushing() ? this.quiet + s.length / this.fs : 0;
+    if (this.quiet > SLEEP_AFTER && !this.asleep) { this.asleep = true; this.send({ t: 'idle' }); this.slept(); }
+  }
+  sendSamples(x) { this.send({ t: 'samples', s: x.slice(), fs: this.fs }); }   // a copy: a view of the read-back
+  tick(clock) {
+    if (this.busy || !this.kernel?.st) return;
+    const gpu = this.env.gpu, K = this.kernel;
+    if (K.inFlight === 0) this.between();
+    if (this.asleep || this.holding()) return;
+    const out = clock.rate, send = clock.running;
+    let k;
+    if (send) {
+      const t = clock.now * out;
+      if (this.produced == null || this.produced < t) this.produced = t;
+      k = Math.min(clock.maxBatch, Math.round(((t + clock.ahead * out - this.produced) * this.fs) / out));
+    } else k = Math.round(this.fs / 60);
+    if (k <= 0) return;
+    // the events in this batch, in order; it ends before one that would write tables another has, or overflow
+    this.events.sort((a, b) => a.at - b.at || a.seq - b.seq);
+    const used = [], touched = new Set();
+    let count = 0;
+    for (const e of this.events) {
+      const off = Math.max(0, e.at - this.samp);
+      if (off >= k) break;
+      const t = this.touches(e), n = this.cost(e);
+      if (t.some((x) => touched.has(x)) || count + n > EV_MAX) { k = Math.max(1, off); break; }
+      t.forEach((x) => touched.add(x)); count += n; used.push(e);
+    }
+    const keep = this.snapshot(), n = k;
+    const lowered = used.filter((e) => Math.max(0, e.at - this.samp) < k).map((e) => this.lower(e, Math.max(0, e.at - this.samp)));
+    for (const l of lowered) for (const w of l.writes) gpu.writeModal(K, w.name, w.data, w.at ?? 0);
+    const sent = gpu.dispatchModal(K, n, lowered.flatMap((l) => l.events), this.how(), {
+      samples: (s) => { const x = this.output(s, n); if (send) this.sendSamples(x); this.listen(x); },
+      vis: (v) => this.onVis(v),
+      timing: (wallMs, gpuMs, audioMs) => this.env.load(this, wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
+    });
+    if (!sent) { this.restore(keep); return; }   // as it was: the events go out again next time
+    const gone = new Set(used.filter((e) => Math.max(0, e.at - this.samp) < k));
+    this.events = this.events.filter((e) => !gone.has(e));
+    this.samp += n;
+    if (send) this.produced += (n * clock.rate) / this.fs;
+  }
+};
+
+/**
+ * The two-head drums on the GPU: the same model as KickVoice runs in a modal kernel (src/kick/wgsl.js). Strokes
+ * land at their sample (their landing written into the next tables first); a new tuning waits for the GPU to
+ * finish what it has, then carries the motion across.
+ */
+class GpuKickVoice extends GpuModal(KickVoice) {
   async configure(ui, { mic }) {
     const cfg = ++this.cfg, spec = this.spec, gpu = this.env.gpu, { G, R } = spec.grid.cpu;
     this.busy = true;
@@ -472,9 +558,10 @@ class GpuKickVoice extends KickVoice {
     gpu.release(this.kernel); this.kernel = kernel;
     this.setModel(spec.build(ui, this.fs), null);
     this.beater = spec.beater(ui.hard); this.gain = spec.outGain[this.micName()];
-    Object.assign(this, { events: [], samp: 0, produced: null, asleep: false, quiet: 0, rs: null, lastState: null, pendingModel: null, frames: 0 });
+    this.begin();
+    Object.assign(this, { lastState: null, pendingModel: null });
     this.glow = new Float32Array(this.grid.NN);
-    this.env.audio.post({ t: 'voice', id: this.id, kind: 'ring' }); this.postMix();
+    this.env.audio.post({ t: 'voice', id: this.id, kind: 'ring', gain: this.gain }); this.postMix();
     this.busy = false;
     return cfg === this.cfg;
   }
@@ -488,85 +575,42 @@ class GpuKickVoice extends KickVoice {
     this.modes = `${model.M.toLocaleString()} modes`;
     this.lastState = st;
   }
-  where() { const g = this.env.gpu; return `GPU (${g.name}${g.software ? ', software mode, will be slow' : ''})`; }
-  thread() { return this.where(); }
   update(ui) {
     this.ui = ui;
     clearTimeout(this.later);
     this.later = setTimeout(() => { this.pendingModel = this.spec.build(this.ui, this.fs); this.wake(); this.env.changed(this); }, 60);
   }
   setBeater(ui) { this.ui = ui; this.beater = this.spec.beater(ui.hard); }
-  setKickMic(ui) { this.ui = ui; this.gain = this.spec.outGain[this.micName()]; }
-  /** Sim samples from now until audio time at (1: as soon as possible). */
-  delayFor(at) {
-    if (at == null || this.produced == null) return 1;
-    const rate = this.env.audio.sampleRate;
-    return Math.max(1, Math.round(((at * rate - this.produced) * this.fs) / rate));
-  }
-  wake() { if (this.asleep) { this.asleep = false; this.produced = null; } this.quiet = 0; }
-  strike(u, vel, at) { this.wake(); this.events.push({ at: this.samp + this.delayFor(at), sV: this.spec.speed(vel), sHold: 0, ...this.landing(u) }); }
+  setKickMic(ui) { this.ui = ui; this.gain = this.spec.outGain[this.micName()]; this.send({ t: 'gain', g: this.gain }); }
+  strike(u, vel, at) { this.queue({ at: this.samp + this.delayFor(at), kind: 'stroke', sV: this.spec.speed(vel), sHold: 0, ...this.landing(u) }); }
   setFinger(on, u, rub = 0) {
-    this.wake();
     this.finger = on ? u : null;
-    if (on && !rub) this.events.push({ at: this.samp + 1, sV: this.spec.speed(0.8), sHold: this.spec.hold, ...this.landing(u) });
-    else if (!on) this.events.push({ at: this.samp + 1, release: true });
+    if (on && !rub) this.queue({ at: this.samp + 1, kind: 'stroke', sV: this.spec.speed(0.8), sHold: this.spec.hold, ...this.landing(u) });
+    else if (!on) this.queue({ at: this.samp + 1, kind: 'release' });
   }
   clear() { this.pendingClear = true; }
-  drop() { super.drop(); this.cfg++; this.env.gpu?.release(this.kernel); }
   pushing() { return this.events.length > 0 || (this.lastState && (this.lastState[KS.Fc] > 0 || this.lastState[KS.hold] > 0)); }
-  listen(s) {
-    let peak = 0; for (let i = 0; i < s.length; i++) peak = Math.max(peak, Math.abs(s[i]));
-    this.quiet = peak < SILENT && !this.pushing() ? this.quiet + s.length / this.fs : 0;
-    if (this.quiet > SLEEP_AFTER && !this.asleep) { this.asleep = true; this.send({ t: 'idle' }); this.surface = { u: new Float32Array(this.grid.NN), e: new Float32Array(this.grid.NN) }; }
+  /** A stroke: where it lands (into the next tables, which the stroke switches to), then the stroke. */
+  lower(e, off) {
+    if (e.kind === 'release') return { writes: [], events: [{ name: 'release', at: off }] };
+    const M = this.model.M, writes = [];
+    const land = e.kin?.length === M;
+    if (land) writes.push({ name: 'okinN', data: e.kin });
+    if (land && e.top?.length === M) writes.push({ name: 'otopN', data: e.top });   // the close mic, turned with the stroke
+    return { writes, events: [{ name: 'stroke', at: off, args: { sV: e.sV, sHold: e.sHold, land: land ? 1 : 0 } }] };
   }
-  tick(clock) {
-    if (this.busy || !this.kernel?.st) return;
-    const gpu = this.env.gpu, K = this.kernel;
-    // between batches only: a new tuning (keeping the motion) or a cleared drum
-    if ((this.pendingModel || this.pendingClear) && K.inFlight === 0) {
-      if (this.pendingModel) { this.setModel(this.pendingModel, this.lastState); this.pendingModel = null; this.env.changed(this); }
-      if (this.pendingClear) { this.setModel(this.model, null); this.pendingClear = false; }
-    }
-    if (this.asleep || this.pendingModel || this.pendingClear) return;
-    const out = clock.rate, send = clock.running;
-    let k;
-    if (send) {
-      const t = clock.now * out;
-      if (this.produced == null || this.produced < t) this.produced = t;
-      k = Math.min(clock.maxBatch, Math.round(((t + clock.ahead * out - this.produced) * this.fs) / out));
-    } else k = Math.round(this.fs / 60);
-    if (k <= 0) return;
-    // events in this batch: the first stroke and the first release ride in it; a batch ends before a second of either
-    this.events.sort((a, b) => a.at - b.at);
-    const ev = {}, used = new Set();
-    for (const e of this.events) {
-      if (e.at >= this.samp + k) break;
-      const off = Math.max(0, e.at - this.samp);
-      if (e.release ? ev.rAt != null : ev.sAt != null) { k = Math.max(1, off); break; }
-      if (e.release) ev.rAt = off; else Object.assign(ev, { sAt: off, sV: e.sV, sHold: e.sHold, kin: e.kin, top: e.top });
-      used.add(e);
-    }
-    for (const e of used) if (Math.max(0, e.at - this.samp) >= k) used.delete(e);   // cut off by a shorter batch: next time
-    if (ev.sAt >= k) { delete ev.sAt; delete ev.kin; delete ev.top; }
-    if (ev.rAt >= k) delete ev.rAt;
-    const n = k;
-    if (ev.kin && K.inFlight < 3) gpu.setModalKin(K, ev.kin, ev.top);   // where this batch's stroke lands (before it, in the queue)
-    const sent = gpu.dispatchModal(K, n, this.beater, { ...ev, land: !!ev.kin, outside: this.outside() }, {
-      samples: (s) => {
-        const x = (this.micName() === 'inside' ? s.subarray(0, n) : s.subarray(n, 2 * n)).slice();
-        for (let i = 0; i < n; i++) x[i] *= this.gain;
-        if (send) this.sendSamples(x);
-        this.listen(x);
-      },
-      vis: (v) => { this.lastState = v; if (++this.frames % 2 === 0) this.surface = this.field(v); },
-      timing: (wallMs, gpuMs, audioMs) => this.env.load(this, wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
-    });
-    if (!sent) return;
-    this.events = this.events.filter((e) => !used.has(e));
-    this.samp += n;
-    if (send) this.produced += (n * clock.rate) / this.fs;
+  touches(e) { return e.kind === 'stroke' ? ['landing'] : []; }
+  // between batches only: a new tuning (keeping the motion) or a cleared drum
+  between() {
+    if (this.pendingModel) { this.setModel(this.pendingModel, this.lastState); this.pendingModel = null; this.env.changed(this); }
+    if (this.pendingClear) { this.setModel(this.model, null); this.pendingClear = false; }
   }
-  sendSamples(x) { this.send({ t: 'samples', s: x.slice(), fs: this.fs }); }
+  holding() { return !!(this.pendingModel || this.pendingClear); }
+  how() { return { beater: this.beater, outside: this.outside() }; }
+  output(s, n) { return this.micName() === 'inside' ? s.subarray(0, n) : s.subarray(n, 2 * n); }
+  loudness() { return this.gain; }
+  onVis(v) { this.lastState = v; if (++this.frames % 2 === 0) this.surface = this.field(v); }
+  slept() { this.surface = { u: new Float32Array(this.grid.NN), e: new Float32Array(this.grid.NN) }; }
   /** The batter for drawing, from its low modes (as the CPU engine draws it). */
   field(v) {
     const D = this.display, u = v.subarray(this.lay.off.ou, this.lay.off.ou + this.model.M), NN = this.grid.NN, ix = this.grid.ix;
@@ -742,8 +786,7 @@ class StringVoice extends StringBase {
  * kick's. Each batch carries its events; their tables go into the kernel's next arrays just before it (in queue
  * order), so a batch ends before a second change to the same string's tables, or past EV_MAX events.
  */
-class GpuStringVoice extends StringBase {
-  backend = 'gpu';
+class GpuStringVoice extends GpuModal(StringBase) {
   async configure(ui) {
     const cfg = ++this.cfg, spec = this.spec, gpu = this.env.gpu;
     this.busy = true;
@@ -757,20 +800,11 @@ class GpuStringVoice extends StringBase {
     this.modes = `${model.M.toLocaleString()} modes`;
     const amp = { kind: spec.ampKind, ...spec.amp(ui) };
     this.loud = ampGain(spec.ampKind, amp) * spec.outGain;   // for telling silence before the amp
-    Object.assign(this, { events: [], samp: 0, produced: null, asleep: false, quiet: 0, frames: 0 });
+    this.begin();
     this.env.audio.post({ t: 'voice', id: this.id, kind: 'ring', amp, gain: spec.outGain }); this.postMix();   // the worklet runs the amp
     this.busy = false;
     return cfg === this.cfg;
   }
-  where() { const g = this.env.gpu; return `GPU (${g.name}${g.software ? ', software mode, will be slow' : ''})`; }
-  thread() { return this.where(); }
-  delayFor(at) {
-    if (at == null || this.produced == null) return 1;
-    const rate = this.env.audio.sampleRate;
-    return Math.max(1, Math.round(((at * rate - this.produced) * this.fs) / rate));
-  }
-  wake() { if (this.asleep) { this.asleep = false; this.produced = null; } this.quiet = 0; }
-  queue(e) { this.wake(); this.events.push({ ...e, seq: (this.seqN = (this.seqN ?? 0) + 1) }); }
   sendNote(at, s, fret, how, hold, later = 0) { this.queue({ at: this.samp + this.delayFor(at) + Math.round(later * this.fs), kind: 'note', s, fret, how, hold }); }
   sendOff(at, s, damp) { this.queue({ at: this.samp + this.delayFor(at), kind: 'off', s, damp }); }
   sendBend(at, s, semis, vib) { this.queue({ at: this.samp + this.delayFor(at), kind: 'bend', s, semis, vib }); }
@@ -781,14 +815,6 @@ class GpuStringVoice extends StringBase {
   }
   update(ui) { this.ui = ui; }
   clear() { this.pendingClear = true; }
-  drop() { super.drop(); this.cfg++; this.env.gpu?.release(this.kernel); }
-  pushing() { return this.events.length > 0; }
-  /** s: the pickups' samples; g: about the most the amp after them turns them up. */
-  listen(s, g = 1) {
-    let peak = 0; for (let i = 0; i < s.length; i++) peak = Math.max(peak, Math.abs(s[i]));
-    this.quiet = peak * g < SILENT && !this.pushing() ? this.quiet + s.length / this.fs : 0;
-    if (this.quiet > SLEEP_AFTER && !this.asleep) { this.asleep = true; this.send({ t: 'idle' }); this.strings = null; }
-  }
   /** One of the voice's events as the kernel's: its table writes and events, at offset off in the batch. */
   lower(e, off) {
     const m = this.model, out = { writes: [], events: [] }, add = (x) => { out.writes.push(...x.writes); out.events.push({ ...x.event, at: off }); };
@@ -801,54 +827,22 @@ class GpuStringVoice extends StringBase {
     else if (e.kind === 'strings') { m.opts = e.tables; for (let s = 0; s < m.Ns.length; s++) add(stringFret(m, s, m.frets[s], off)); }
     return out;
   }
-  /** The strings whose next tables an event writes (a second write to one waits for the next batch). */
+  /** The strings whose next tables an event writes. */
   touches(e) { return e.kind === 'strings' ? this.model.Ns.map((_, s) => s) : e.kind === 'note' ? [e.s] : []; }
-  tick(clock) {
-    if (this.busy || !this.kernel?.st) return;
-    const gpu = this.env.gpu, K = this.kernel;
-    if (this.pendingClear && K.inFlight === 0) {
-      this.model = stringModel(this.spec.def, this.fs, this.model.frets, this.model.opts);
-      this.lay = gpu.loadModal(K, this.model, stringRestState(stringLayout(this.model))); this.send({ t: 'clear' }); this.pendingClear = false;
-    }
-    if (this.asleep || this.pendingClear) return;
-    const out = clock.rate, send = clock.running;
-    let k;
-    if (send) {
-      const t = clock.now * out;
-      if (this.produced == null || this.produced < t) this.produced = t;
-      k = Math.min(clock.maxBatch, Math.round(((t + clock.ahead * out - this.produced) * this.fs) / out));
-    } else k = Math.round(this.fs / 60);
-    if (k <= 0) return;
-    this.events.sort((a, b) => a.at - b.at || a.seq - b.seq);
-    const used = [], touched = new Set();
-    let count = 0;
-    for (const e of this.events) {
-      const off = Math.max(0, e.at - this.samp);
-      if (off >= k) break;
-      const t = this.touches(e), n = e.kind === 'note' ? 3 : e.kind === 'strings' ? this.model.Ns.length : 1;
-      if (t.some((s) => touched.has(s)) || count + n > EV_MAX) { k = Math.max(1, off); break; }
-      t.forEach((s) => touched.add(s)); count += n; used.push(e);
-    }
-    const keep = { frets: [...this.model.frets], betas: [...this.model.betas], opts: this.model.opts };   // lower() moves them on
-    const lowered = used.filter((e) => Math.max(0, e.at - this.samp) < k).map((e) => this.lower(e, Math.max(0, e.at - this.samp)));
-    for (const l of lowered) for (const w of l.writes) gpu.writeModal(K, w.name, w.data, w.at);
-    const n = k;
-    const sent = gpu.dispatchModal(K, n, lowered.flatMap((l) => l.events), null, {
-      samples: (s) => {
-        const x = s.subarray(0, n);
-        if (send) this.sendSamples(x);
-        this.listen(x, this.loud);
-      },
-      vis: (v) => { if (++this.frames % 2 === 0) this.strings = this.shapes(v); },
-      timing: (wallMs, gpuMs, audioMs) => this.env.load(this, wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
-    });
-    if (!sent) { Object.assign(this.model, keep); return; }   // as it was: the events go out again next time
-    const gone = new Set(used.filter((e) => Math.max(0, e.at - this.samp) < k));
-    this.events = this.events.filter((e) => !gone.has(e));
-    this.samp += n;
-    if (send) this.produced += (n * clock.rate) / this.fs;
+  cost(e) { return e.kind === 'note' ? 3 : e.kind === 'strings' ? this.model.Ns.length : 1; }
+  snapshot() { return { frets: [...this.model.frets], betas: [...this.model.betas], opts: this.model.opts }; }   // lower() moves them on
+  restore(keep) { Object.assign(this.model, keep); }
+  between() {
+    if (!this.pendingClear) return;
+    this.model = stringModel(this.spec.def, this.fs, this.model.frets, this.model.opts);
+    this.lay = this.env.gpu.loadModal(this.kernel, this.model, stringRestState(stringLayout(this.model)));
+    this.send({ t: 'clear' }); this.pendingClear = false;
   }
-  sendSamples(x) { this.send({ t: 'samples', s: x.slice(), fs: this.fs }); }
+  holding() { return !!this.pendingClear; }
+  output(s, n) { return s.subarray(0, n); }
+  loudness() { return this.loud; }
+  onVis(v) { if (++this.frames % 2 === 0) this.strings = this.shapes(v); }
+  slept() { this.strings = null; }
   /** Each string's shape from the state read back. */
   shapes(v) {
     const m = this.model, u = v.subarray(this.lay.off.u, this.lay.off.u + m.M);
@@ -856,3 +850,14 @@ class GpuStringVoice extends StringBase {
   }
   status() { return this.describe(this.where()); }
 }
+
+/**
+ * The voices for each kind of instrument (spec.kind; the grid instruments have none), on each engine. Every
+ * instrument has both: a new kind adds its pair here, its CPU voice to src/cpu/sim.js SIM_VOICES, and (for a modal
+ * one) a kind of kernel for src/app/gpu.js.
+ */
+export const VOICES = {
+  grid: { cpu: CpuVoice, gpu: GpuVoice },
+  kick: { cpu: KickVoice, gpu: GpuKickVoice },
+  strings: { cpu: StringVoice, gpu: GpuStringVoice },
+};

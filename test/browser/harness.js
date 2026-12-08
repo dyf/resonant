@@ -14,7 +14,7 @@ import { airyModes } from '../../src/engine/coupling.js';
 import { kick as kickSpec } from '../../src/instruments/kick.js';
 import { tom as tomSpec } from '../../src/instruments/tom.js';
 import { KickEngine } from '../../src/kick/engine.js';
-import { kickLayout, kickRestState, kickMoveState } from '../../src/kick/wgsl.js';
+import { kickLayout, kickRestState, kickMoveState, kickEvents } from '../../src/kick/wgsl.js';
 import { strikeWeights, micWeights } from '../../src/kick/model.js';
 import { bassModel, guitarModel } from '../../src/strings/model.js';
 import { StringEngine, stringFret, stringPluck, stringDamp, stringBend } from '../../src/strings/engine.js';
@@ -237,7 +237,7 @@ async function runModalBoth(sc) {
     for (const [at, fn] of marks) { runCpu(at - done); fn(); }
     runCpu(b.k - done);
     await new Promise((res, rej) => {
-      const ok = gpu.dispatchModal(K, b.k, beater, { ...ev, outside }, { samples: (s) => { out.gpu.inside.push(...s.subarray(0, b.k)); out.gpu.front.push(...s.subarray(b.k, 2 * b.k)); }, vis: (v) => { last = v; res(); } });
+      const ok = gpu.dispatchModal(K, b.k, kickEvents(ev), { beater, outside }, { samples: (s) => { out.gpu.inside.push(...s.subarray(0, b.k)); out.gpu.front.push(...s.subarray(b.k, 2 * b.k)); }, vis: (v) => { last = v; res(); } });
       if (!ok) rej(new Error('modal dispatch refused'));
     });
   }
@@ -270,7 +270,7 @@ async function runModalInKit(sc) {
     out.cpu.push(...cpu.run(b.k - done).inside);
     const waits = [];
     gpu.beginFrame();
-    waits.push(new Promise((res) => { if (!gpu.dispatchModal(K, b.k, beater, ev, { samples: (s) => { out.gpu.push(...s.subarray(0, b.k)); }, vis: res })) throw new Error('modal dispatch refused'); }));
+    waits.push(new Promise((res) => { if (!gpu.dispatchModal(K, b.k, kickEvents(ev), { beater }, { samples: (s) => { out.gpu.push(...s.subarray(0, b.k)); }, vis: res })) throw new Error('modal dispatch refused'); }));
     const P = gs.setParams(g.ui, fs, gs.stepsPerSample.gpu, g.R);
     waits.push(new Promise((res) => { if (!gpu.dispatch(gk, b.k, { ex, P, K: gs.stepsPerSample.gpu, fs }, { samples: (s) => { out.grid.push(...s); }, vis: res })) throw new Error('grid dispatch refused'); }));
     gpu.endFrame();
