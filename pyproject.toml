@@ -1,0 +1,10 @@
+# Python is only for the tests: the browser tests (pytest + Playwright) and the NumPy reference (npm run golden).
+# `uv run` makes the environment from this; `uv run playwright install chromium` fetches the browser once.
+[project]
+name = "resonant-tests"
+version = "0"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pytest", "playwright"]
+
+[tool.uv]
+package = false

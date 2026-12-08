@@ -1,6 +1,7 @@
 """Shared fixtures: a static server for the repo, a bundled test harness, and headless Chromium with software WebGPU."""
 import functools
 import http.server
+import os
 import pathlib
 import subprocess
 import threading
@@ -9,6 +10,8 @@ import pytest
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+# npm's launcher for esbuild: a shell script, with a .cmd beside it on Windows
+ESBUILD = ROOT / 'node_modules' / '.bin' / ('esbuild.cmd' if os.name == 'nt' else 'esbuild')
 CHROMIUM_ARGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-angle=swiftshader',
                  '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required']
 
@@ -18,7 +21,7 @@ def server():
     assert (ROOT / 'dist' / 'resonant.html').exists(), 'run `npm run build` first'
     out = ROOT / 'dist' / 'test'
     out.mkdir(parents=True, exist_ok=True)
-    subprocess.run([str(ROOT / 'node_modules' / '.bin' / 'esbuild'), str(ROOT / 'test' / 'browser' / 'harness.js'),
+    subprocess.run([str(ESBUILD), str(ROOT / 'test' / 'browser' / 'harness.js'),
                     '--bundle', '--format=iife', f'--outfile={out / "harness.js"}', '--log-level=warning'], check=True)
     (out / 'harness.html').write_text('<!DOCTYPE html><html><body><script src="harness.js"></script></body></html>')
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))

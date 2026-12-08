@@ -8,8 +8,8 @@
     "build": "node build/build.js",
     "test": "npm run build && npm run test:unit && npm run test:browser",
     "test:unit": "node --test \"test/unit/*.test.js\"",
-    "test:browser": "python3 -m pytest -q test/browser",
-    "golden": "python3 test/reference/make_golden.py",
+    "test:browser": "uv run pytest -q test/browser",
+    "golden": "uv run python test/reference/make_golden.py",
     "golden:spectra": "node test/spectra/make.js"
   },
   "devDependencies": {

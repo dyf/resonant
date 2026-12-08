@@ -21,11 +21,14 @@ compiled to a GPU kernel and to C, like the grid instruments.
 
 ## Build and test
 
-Requirements: Node 20+, clang 18+ with the `wasm32` target and `wasm-ld`,
-Python 3 with NumPy, pytest and Playwright (Chromium).
+Requirements: Node 20+, clang 18+ with the `wasm32` target and `wasm-ld`, and
+[uv](https://docs.astral.sh/uv/) for the Python tests (it installs NumPy, pytest and Playwright from
+`pyproject.toml`). On Windows without admin rights: Node through fnm, and clang from
+[wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) (unpack it and put its `bin` on PATH).
 
 ```sh
 npm install
+uv run playwright install chromium   # once
 npm run build        # dist/resonant.html (production), dist/resonant-dev.html (+ benchmark)
 npm test             # build, unit tests (node), browser tests (pytest + headless Chromium)
 npm run golden       # regenerate test/golden/ from the NumPy reference

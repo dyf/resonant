@@ -140,7 +140,8 @@ EXPORT unsigned ${p}run(void) {
     const unsigned U = ${p}cu*NN, V = (1u - ${p}cu)*NN;
     const int last = (s % Q.K) == Q.K - 1u;${cc ? cc.pre : ''}
     { /* mic: 5-point average of the current displacement, averaged over the K steps of one sample */
-      const unsigned k = Q.mk;
+      /* kept off the grid's edge rows: its neighbours must be in the grid (a fresh excitation puts the mic at 0) */
+      const unsigned k = Q.mk < G + 1u ? G + 1u : Q.mk > NN - G - 2u ? NN - G - 2u : Q.mk;
       acc += A[U + k] + .5f*(A[U + k - 1u] + A[U + k + 1u] + A[U + k - G] + A[U + k + G]);
       if (last) { ${p}TAPE[oi] = acc / (3.0f*(float)Q.K); acc = 0; }
     }
