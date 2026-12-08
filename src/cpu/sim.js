@@ -5,7 +5,7 @@
  *   grid  an instrument with the WebAssembly engines: the explicit grid, and (once the page sends mode shapes)
  *         the modal engine, switching between them as src/modal/policy.js says;
  *   kick  the kick drum's modal engine (src/kick);
- *   bass  the bass's strings (src/bass), its hands and its amp.
+ *   strings  a bass's or guitar's strings (src/strings), its hands and its amp.
  * They simulate at their own rate (fs), resample to the sound card's, and go to sleep (stop simulating) once
  * they have been silent for a while, waking at the next message that could make sound.
  */
@@ -16,9 +16,11 @@ import { Resampler } from '../engine/resample.js';
 import { CpuCore } from './core.js';
 import { ModalEngine } from '../modal/engine.js';
 import { KickEngine } from '../kick/engine.js';
-import { BassEngine } from '../bass/engine.js';
-import { bassModel } from '../bass/model.js';
-import { BassAmp } from '../bass/amp.js';
+import { StringEngine } from '../strings/engine.js';
+import { stringModel, BASS_DEFAULTS, GUITAR_DEFAULTS } from '../strings/model.js';
+import { StringAmp } from '../strings/amp.js';
+
+const STRING_DEFS = { bass: BASS_DEFAULTS, guitar: GUITAR_DEFAULTS };
 import { airyModes } from '../engine/coupling.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
 
@@ -197,25 +199,26 @@ export class KickVoice extends SimVoice {
 }
 
 /**
- * The bass: its strings' modes, the hands' events at their samples (from the page: note { s, fret, how, hold },
- * off { s, damp }, strings { tables }), the amp after the pickups. Reports each string's shape for drawing.
+ * A string instrument (d.inst: bass, guitar): its strings' modes, the hands' events at their samples (from the
+ * page: note { s, fret, how, hold }, off { s, damp }, strings { tables }), the amp after the pickups. Reports each
+ * string's shape for drawing.
  */
-export class BassVoice extends SimVoice {
+export class StringVoice extends SimVoice {
   constructor(id, post, instance, d, host) {
     super(id, post, d.fs, host);
-    this.e = new BassEngine(instance);
-    this.e.setModel(bassModel({}, d.fs, [0, 0, 0, 0], d.tables));
-    this.amp = new BassAmp(d.fs); this.amp.set(d.amp); this.gain = d.gain; this.due = [];
-    this.peak = new Float32Array(4);
+    this.P = STRING_DEFS[d.inst];
+    this.e = new StringEngine(instance);
+    this.e.setModel(stringModel(this.P, d.fs, undefined, d.tables));
+    this.amp = new StringAmp(d.fs, d.amp.kind); this.amp.set(d.amp); this.gain = d.gain; this.due = [];
   }
   ready() { return this.e.ready; }
   pushing() { return this.due.length > 0; }
   onMessage(d) {
     this.wake();
     switch (d.t) {
-      case 'note': case 'off': case 'strings': this.due.push({ n: this.delayFor(d.at), d }); break;
+      case 'note': case 'off': case 'strings': this.due.push({ n: this.delayFor(d.at) + Math.round((d.later ?? 0) * this.fs), d }); break;
       case 'amp': this.amp.set(d.amp); break;
-      case 'clear': { const m = this.e.model; this.e.setModel(bassModel({}, this.fs, m.frets, m.opts)); this.amp.reset(); break; }
+      case 'clear': { const m = this.e.model; this.e.setModel(stringModel(this.P, this.fs, m.frets, m.opts)); this.amp.reset(); break; }
     }
   }
   apply(d, at) {
@@ -225,7 +228,7 @@ export class BassVoice extends SimVoice {
       if (d.fret !== m.frets[d.s]) e.fret(d.s, d.fret, at);
       e.pluck(d.s, d.how, at);
     } else if (d.t === 'off') e.damp(d.s, d.damp, at);
-    else if (d.t === 'strings') { m.opts = d.tables; for (let s = 0; s < 4; s++) e.fret(s, m.frets[s], at); }
+    else if (d.t === 'strings') { m.opts = d.tables; for (let s = 0; s < m.Ns.length; s++) e.fret(s, m.frets[s], at); }
   }
   produce(n) {
     if (this.due.length) {
@@ -240,7 +243,7 @@ export class BassVoice extends SimVoice {
   }
   report() {
     if (this.asleep) { this.post({ t: 'vis', id: this.id, asleep: true, load: this.busyMs / this.audioMs, engine: 'asleep' }); return; }
-    const strings = [0, 1, 2, 3].map((s) => ({ fret: this.e.model.frets[s], y: this.e.shape(s, 48).slice() }));
+    const strings = this.e.model.Ns.map((_, s) => ({ fret: this.e.model.frets[s], y: this.e.shape(s, 48).slice() }));
     this.post({ t: 'vis', id: this.id, strings, load: this.busyMs / this.audioMs, engine: 'modes', modes: this.e.model.M });
   }
 }

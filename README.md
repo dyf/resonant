@@ -14,8 +14,8 @@ The page lets you switch engine, instrument, drum shape and grid size while it
 plays, and shows a load meter for whichever engine is running.
 
 The kit: kick, snare, three toms, hi-hat, crash and ride (and a drum of any
-shape to play with on its own), and an electric bass. The kick, toms and bass
-are the exception to "one grid": they are assemblies of modal parts (two heads
+shape to play with on its own), an electric bass and an electric guitar. The kick,
+toms, bass and guitar are the exception to "one grid": they are assemblies of modal parts (two heads
 and the air between them; four strings), written once in `src/parts` and
 compiled to a GPU kernel and to C, like the grid instruments.
 
@@ -60,12 +60,13 @@ src/
     voice-worker.js     a worker thread for one CPU voice, sending its samples straight to the worklet
   parts/                modal assemblies: assembly.js (parts, components, phases, events; emits C and
                         WGSL; lays models out), components.js (tension modulation, shell air, room,
-                        contact, mics), strings.js (string components; the bass), drum2.js (kick, toms),
+                        contact, mics), strings.js (string components; bass, guitar), drum2.js (kick, toms),
                         cpu.js (an assembly on the CPU)
   kick/                 the two-head drums (kick, toms): bessel.js, model.js (physics → modes and
                         couplings), engine.js (CPU), wgsl.js (GPU): the drum2 assembly
-  bass/                 the electric bass: model.js (strings → modes, frets, plucks, pickups),
-                        engine.js (CPU, and the host's steps both engines share), wgsl.js (GPU), amp.js
+  strings/              the bass and the guitar: model.js (strings → modes, frets, plucks, pickups; each
+                        instrument's strings), engine.js (CPU, and the host's steps both engines share),
+                        wgsl.js (GPU kinds), amp.js (a bass amp; a guitar amp with two gain stages)
   modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
                         symmetry-split eigen-solve), eigh.js, bank.js (per-mode tables), kernel.js
                         (C), engine.js, policy.js (when to use which), solver.js + worker.js
@@ -351,6 +352,25 @@ About 540 modes in all, up to 5 kHz.
 - **Pitch in float32:** every mode advances as u' = 2u − u_prev − K1 u + K2 u_prev, K1 = 2 − 2R cos ωh and
   K2 = 1 − R² kept apart from the 2 and the 1: stored as A1 = 2 − K1 they lose the low modes' pitch to
   rounding (cents at 40 Hz). The C compiler is kept from folding it back (`pa_step`).
+
+## The guitar
+
+A 25.5-inch-scale electric guitar with two humbuckers (`instruments/strings.js`, the same `src/strings` as the
+bass): six strings of a light set, three wound and three plain (the plain G is the stiffest), about 500 modes up
+to 7 kHz. Each string's pickup signal is weighted by its steel (about its mass per length), so the thin plain
+strings, which move fastest, don't drown the wound ones, as staggered poles balance a real guitar.
+
+- **Chords:** the number row strums chords (1–5 power chords E5 G5 A5 C5 D5, 6–0 open chords Em G C D Am), down
+  from the low strings, or up with shift; the strings a few milliseconds apart (closer the harder the strum);
+  strings outside the shape are damped by the fretting hand. A click plays one string at a fret; MIDI notes on
+  channel 2 (several at once land on different strings).
+- **Palm mute:** a damping on every played string while it rings, from open to chugging.
+- **Amp:** the pickups' resonance; a high-passed, mid-pushed input (as a drive pedal tightens one); two gain
+  stages, soft then harder and a little lopsided, at twice the sample rate so their harmonics don't fold back;
+  bass, mid and treble; a 4×12 cabinet (the speakers' low resonance, their presence peak, a steep roll-off).
+  Gain goes from clean to high gain, the level roughly even.
+- A strum is up to eighteen events (a damp, a fret and a pluck per string): a batch takes up to 16, and the
+  engines split the rest at the sample they fall on.
 
 ## The kick drum
 

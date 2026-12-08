@@ -6,9 +6,9 @@ import { probeOperators } from '../modal/modes.js';
 import { airyModes } from '../engine/coupling.js';
 import { kick } from '../instruments/kick.js';
 import { KickEngine } from '../kick/engine.js';
-import { BassEngine, bassPluck } from '../bass/engine.js';
-import { bassModel } from '../bass/model.js';
-import { BASS_KIND, bassLayout, bassRestState } from '../bass/wgsl.js';
+import { StringEngine, stringPluck } from '../strings/engine.js';
+import { bassModel, guitarModel } from '../strings/model.js';
+import { kindFor, stringLayout, stringRestState } from '../strings/wgsl.js';
 import { tom } from '../instruments/tom.js';
 import { kickLayout, kickRestState, kickParams } from '../kick/wgsl.js';
 
@@ -164,23 +164,23 @@ export async function runBench({ gpu, wasm, wasmMeta, ui, output, threads }) {
     const t0 = performance.now(), n = Math.round(fs * 0.5); e.run(n);
     log(`Kick CPU at ${fs / 1000} kHz: ${((n / fs) * 1000 / (performance.now() - t0)).toFixed(2)}× real time (${e.count} modes)`);
   }
-  // the bass: four strings, one plucked after another (each still ringing), on the CPU and on the GPU
-  {
-    const fs = 48000, e = new BassEngine(instance), m = bassModel({}, fs);
-    e.setModel(m); for (let s = 0; s < 4; s++) e.pluck(s, { force: 3 });
+  // the bass and the guitar: every string plucked (each still ringing), on the CPU and on the GPU
+  for (const [name, make] of [['Bass', bassModel], ['Guitar', guitarModel]]) {
+    const fs = 48000, e = new StringEngine(instance), m = make({}, fs), S = m.Ns.length;
+    e.setModel(m); for (let s = 0; s < S; s++) e.pluck(s, { force: 3 });
     e.run(Math.round(fs * 0.05));
     const t0 = performance.now(), n = Math.round(fs * 0.5); e.run(n);
-    log(`Bass CPU at 48 kHz: ${((n / fs) * 1000 / (performance.now() - t0)).toFixed(2)}× real time (${m.M} modes)`);
+    log(`${name} CPU at 48 kHz: ${((n / fs) * 1000 / (performance.now() - t0)).toFixed(2)}× real time (${m.M} modes)`);
     if (gpu && !gpu.software) {
-      const batch = 2048, gm = bassModel({}, fs), K = await gpu.buildModal(BASS_KIND);
-      gpu.loadModal(K, gm, bassRestState(bassLayout(gm)));
+      const batch = 2048, gm = make({}, fs), K = await gpu.buildModal(kindFor(gm));
+      gpu.loadModal(K, gm, stringRestState(stringLayout(gm)));
       const run = (events) => new Promise((res) => { let ms = null; gpu.dispatchModal(K, batch, events, null, { timing: (w, g) => { ms = g; }, vis: () => res(ms) }); });
-      const plucks = [0, 1, 2, 3].map((s) => { const p = bassPluck(gm, s, { force: 3 }); for (const w of p.writes) gpu.writeModal(K, w.name, w.data, w.at); return p.event; });
+      const plucks = gm.Ns.map((_, s) => { const p = stringPluck(gm, s, { force: 3 }); for (const w of p.writes) gpu.writeModal(K, w.name, w.data, w.at); return p.event; });
       await run(plucks);
       const t1 = performance.now(); let g = 0; const k = 10;
       for (let i = 0; i < k; i++) g += (await run([])) ?? NaN;
       const wall = (performance.now() - t1) / k, audio = (batch / fs) * 1000;
-      log(`Bass GPU at 48 kHz: wall ${(audio / wall).toFixed(2)}× real time; GPU alone ${(audio / (g / k)).toFixed(2)}× (${gm.M} modes)`);
+      log(`${name} GPU at 48 kHz: wall ${(audio / wall).toFixed(2)}× real time; GPU alone ${(audio / (g / k)).toFixed(2)}× (${gm.M} modes)`);
       gpu.release(K);
     }
   }

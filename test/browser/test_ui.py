@@ -210,29 +210,37 @@ def test_auto_places_each_instrument(page, server):
 
 
 @pytest.mark.parametrize('engine', ['cpu', 'gpu'])
-def test_bass_plays(page, server, engine):
-    """The bass on show: a click on a string at a fret plays it, keys play notes; its strings are drawn moving."""
+@pytest.mark.parametrize('inst', ['bass', 'guitar'])
+def test_strings_play(page, server, engine, inst):
+    """A string instrument on show: a click on a string at a fret plays it; keys play notes (the bass) or strum
+    chords (the guitar); its strings are drawn moving."""
     page.goto(f'{server}/dist/drumkit.html#engine={engine}')
     wait_status(page, 'Drum on the')
-    page.click('#inst button[data-v=bass]')
-    wait_status(page, 'Bass on the ' + ('CPU' if engine == 'cpu' else 'GPU'), timeout=120000)
+    page.click(f'#inst button[data-v={inst}]')
+    name = inst.capitalize()
+    wait_status(page, f'{name} on the ' + ('CPU' if engine == 'cpu' else 'GPU'), timeout=120000)
     page.evaluate('scrollTo(0, 0)')                      # the picker's click scrolled the page
     box = page.locator('#fig').bounding_box()
-    # the A string (second from the bottom) at about the fifth fret: the strings' rows sit around 36% of the height
-    page.mouse.move(box['x'] + box['width'] * 0.3, box['y'] + box['height'] * 0.36 + 2 * min(box['height'] * 0.09, 34))
+    # the second string from the bottom at about the fifth fret (draw.js stringGeometry)
+    n = 4 if inst == 'bass' else 6
+    gap = min(box['height'] * 0.36 / n, 34)
+    top = box['height'] * 0.5 - gap * (n - 1) / 2
+    page.mouse.move(box['x'] + box['width'] * 0.3, box['y'] + top + (n - 2) * gap)
     page.mouse.down(); page.wait_for_timeout(300); page.mouse.up()
     # the first click starts the sound, and every voice is made again for it (software WebGPU recompiles the kit)
-    page.wait_for_function('() => { const v = kitVoices.get("bass"); return v && !v.busy; }', timeout=120000)
+    page.wait_for_function(f'() => {{ const v = kitVoices.get("{inst}"); return v && !v.busy; }}', timeout=120000)
     page.wait_for_timeout(1000)
     page.evaluate('kitPeaks()')
-    page.keyboard.down('z'); page.wait_for_timeout(400); page.keyboard.up('z')
+    key = 'z' if inst == 'bass' else '1'
+    page.keyboard.down(key); page.wait_for_timeout(400); page.keyboard.up(key)
     # software WebGPU runs the kit's kernel far slower than real time: the note arrives late there
     for _ in range(40):
         page.wait_for_timeout(800)
         peaks = page.evaluate('kitPeaks()')
-        if peaks['bass']['peak'] > 1e-3:
+        if peaks[inst]['peak'] > 1e-3:
             break
-    assert peaks['bass']['peak'] > 1e-3, peaks['bass']
-    assert peaks['bass']['where'] == ('gpu' if engine == 'gpu' else 'WebAssembly in a thread of its own'), peaks['bass']
-    assert 'E1' in page.inner_text('#note') or 'string' in page.inner_text('#note')
+    assert peaks[inst]['peak'] > 1e-3, peaks[inst]
+    assert peaks[inst]['where'] == ('gpu' if engine == 'gpu' else 'WebAssembly in a thread of its own'), peaks[inst]
+    note = page.inner_text('#note') + page.inner_text('#hz')
+    assert ('E1' in note or 'string' in note) if inst == 'bass' else 'E5' in note, note
     assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)

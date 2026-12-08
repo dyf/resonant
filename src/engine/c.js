@@ -4,7 +4,7 @@ import { MODAL_C } from '../modal/kernel.js';
 import { contactSolve } from './contact.js';
 import { ASSEMBLY_C, emitC } from '../parts/assembly.js';
 import { DRUM2 } from '../parts/drum2.js';
-import { BASS } from '../parts/strings.js';
+import { BASS, GUITAR } from '../parts/strings.js';
 import { cCoupling } from './coupling.js';
 
 /**
@@ -187,5 +187,5 @@ ${spec.carries.map((c) => `#undef C_${c}`).join('\n')}
 
 /** Full C translation unit for all instruments. cfgs: {id: {G, GMAX}} */
 export function genCProgram(instruments, cfgs) {
-  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n') + MODAL_C + ASSEMBLY_C + emitC(DRUM2) + emitC(BASS);
+  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n') + MODAL_C + ASSEMBLY_C + emitC(DRUM2) + emitC(BASS) + emitC(GUITAR);
 }

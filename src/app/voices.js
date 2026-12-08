@@ -28,12 +28,11 @@ import { airyModes } from '../engine/coupling.js';
 import { kickLayout, kickRestState, kickMoveState, KS } from '../kick/wgsl.js';
 import { strikeWeights, micWeights } from '../kick/model.js';
 import { DRUM_GESTURES, PEDAL_RATES } from '../instruments/gestures.js';
-import { bassModel, fretLength } from '../bass/model.js';
-import { bassFret, bassPluck, bassDamp, stringShape } from '../bass/engine.js';
-import { BASS_KIND, bassLayout, bassRestState } from '../bass/wgsl.js';
-import { BassAmp } from '../bass/amp.js';
+import { stringModel, fretLength } from '../strings/model.js';
+import { stringFret, stringPluck, stringDamp, stringShape } from '../strings/engine.js';
+import { kindFor, stringLayout, stringRestState } from '../strings/wgsl.js';
+import { StringAmp } from '../strings/amp.js';
 import { EV_MAX } from '../parts/assembly.js';
-import { OPEN } from '../instruments/bass.js';
 
 const SILENT = 1e-5, SLEEP_AFTER = 0.5;   // as in src/cpu/worklet.js
 
@@ -77,7 +76,7 @@ const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
  */
 export function makeVoice(id, spec, backend, env) {
   if (spec.kind === 'kick') return backend === 'gpu' ? new GpuKickVoice(id, spec, env) : new KickVoice(id, spec, env);
-  if (spec.kind === 'bass') return backend === 'gpu' && env.gpu ? new GpuBassVoice(id, spec, env) : new BassVoice(id, spec, env);
+  if (spec.kind === 'strings') return backend === 'gpu' && env.gpu ? new GpuStringVoice(id, spec, env) : new StringVoice(id, spec, env);
   return backend === 'gpu' && env.gpu ? new GpuVoice(id, spec, env) : new CpuVoice(id, spec, env);
 }
 
@@ -597,27 +596,31 @@ class GpuKickVoice extends KickVoice {
 
 
 /**
- * The bass, on either engine: notes become what a bassist's hands do. A note picks a string and fret near where
- * the fretting hand is (spec.place), frees the string (its damping to what the plucking style holds), stops it
- * at the fret and plucks it; letting the note go damps it (the finger lifts). Drawn as its four strings.
+ * A string instrument (bass, guitar), on either engine: notes become what a player's hands do. A note picks a
+ * string and fret near where the fretting hand is (spec.place), frees the string (its damping to what the plucking
+ * style holds), stops it at the fret and plucks it; letting the note go damps it (the finger lifts). A chord: a
+ * shape (a fret per string, or none), strummed down (low to high) or up, the strings a few milliseconds apart.
+ * Drawn as its strings.
  */
-class BassBase extends Voice {
+class StringBase extends Voice {
   engine = 'modes';
   strings = null;
   start(ui) {
-    this.ui = ui; this.fs = ui.simRate; this.held = new Map(); this.playing = [null, null, null, null];
-    this.hand ??= 3; this.lastS ??= -1; this.notePlayed ??= null;
+    const n = this.spec.open.length;
+    this.ui = ui; this.fs = ui.simRate; this.held = new Map(); this.playing = new Array(n).fill(null);
+    this.hand ??= 3; this.lastS ??= -1; this.notePlayed ??= null; this.chordOn = null;
   }
   gesture(e) {
-    if (e.gesture !== 'note') return;
-    if (e.on) this.noteOn(e); else this.noteOff(e);
+    if (e.gesture === 'note') return e.on ? this.noteOn(e) : this.noteOff(e);
+    if (e.gesture === 'chord') return e.on ? this.chordStrum(e) : this.chordOff(e);
   }
   noteOn({ pitch, vel = 0.8, at, s, fret }) {
-    const spec = this.spec, p = s != null ? { s, fret } : spec.place(pitch, this.hand, this.lastS);
+    const spec = this.spec, p = s != null ? { s, fret } : spec.place(pitch, this.hand, this.lastS, this.playing);
     if (!p) return;
     if (p.fret > 0) this.hand = p.fret;
-    this.lastS = p.s; this.notePlayed = OPEN[p.s] + p.fret;
-    this.held.set(pitch ?? this.notePlayed, p); this.playing[p.s] = pitch ?? this.notePlayed;
+    const key = pitch ?? spec.open[p.s] + p.fret;
+    this.lastS = p.s; this.notePlayed = spec.open[p.s] + p.fret;
+    this.held.set(key, p); this.playing[p.s] = key;
     this.sendNote(at, p.s, p.fret, spec.pluckHow(this.ui, p.s, p.fret, vel), spec.holdDamp(this.ui));
     this.env.changed(this);
   }
@@ -628,32 +631,64 @@ class BassBase extends Voice {
     this.playing[p.s] = null;
     this.sendOff(at, p.s, this.spec.releaseDamp(p.fret));
   }
+  /** A chord: frets per string (null: not played, damped), strummed over `spread` seconds, down or up. */
+  chordStrum({ frets, vel = 0.85, at, up = false, name }) {
+    const spec = this.spec, n = frets.length, order = [...Array(n).keys()];
+    if (up) order.reverse();
+    const played = order.filter((s) => frets[s] != null), spread = 0.004 + 0.012 * (1 - vel);   // seconds between strings
+    const t0 = at ?? null;
+    // strings not in the chord are damped by the fretting hand (as a player mutes them)
+    for (let s = 0; s < n; s++) if (frets[s] == null && this.playing[s] != null) { this.sendOff(t0, s, 40); this.playing[s] = null; }
+    played.forEach((s, k) => {
+      const when = t0 == null ? null : t0 + k * spread, key = `chord:${s}`;
+      this.held.set(key, { s, fret: frets[s] }); this.playing[s] = key;
+      this.sendNote(when, s, frets[s], spec.pluckHow(this.ui, s, frets[s], vel * (0.92 + 0.08 * Math.random())), spec.holdDamp(this.ui), t0 == null ? k * spread : 0);
+    });
+    this.chordOn = { frets, name }; this.notePlayed = spec.open[played[0]] + frets[played[0]];
+    this.hand = Math.max(...played.map((s) => frets[s])) || this.hand;
+    this.env.changed(this);
+  }
+  chordOff({ at }) {
+    if (!this.chordOn) return;
+    this.chordOn.frets.forEach((f, s) => {
+      const key = `chord:${s}`;
+      if (f == null || this.playing[s] !== key) return;
+      this.held.delete(key); this.playing[s] = null;
+      this.sendOff(at, s, this.spec.releaseDamp(f));
+    });
+    this.chordOn = null;
+  }
   setMic() {}
   setFinger() {}
   strike() {}
   pitch() {
-    const n = this.notePlayed;
-    return n == null ? { hz: '—', text: 'play a note' } : { hz: `${this.spec.hz(n).toFixed(1)} Hz`, text: `${this.spec.noteName(n)}, ${['E', 'A', 'D', 'G'][this.lastS]} string` };
+    const n = this.notePlayed, names = this.spec.stringNames;
+    if (n == null) return { hz: '—', text: 'play a note' };
+    if (this.chordOn?.name) return { hz: this.chordOn.name, text: `chord, ${this.chordOn.frets.map((f) => f ?? 'x').join(' ')}` };
+    return { hz: `${this.spec.hz(n).toFixed(1)} Hz`, text: `${this.spec.noteName(n)}, ${names[this.lastS]} string` };
   }
-  gridLabel() { return 'four strings'; }
+  gridLabel() { return `${this.spec.open.length} strings`; }
   describe(where) {
-    return `${this.name ?? this.spec.name} on the ${where}: four strings, both ways they swing, as ${this.modes}, ${this.fs.toLocaleString()} steps a second, ` +
-      'through two pickups and an amp. Click a string at a fret to play it; keys Z to / play a riff; MIDI notes on any channel but 10.';
+    const n = this.spec.open.length, guitar = this.spec.id === 'guitar';
+    return `${this.name ?? this.spec.name} on the ${where}: ${n} strings, both ways they swing, as ${this.modes}, ${this.fs.toLocaleString()} steps a second, ` +
+      `through two pickups and an amp. Click a string at a fret to play it; ${guitar ? 'keys 1 to 0 strum chords (shift: an upstroke)' : 'keys Z to / play a riff'}; ` +
+      `MIDI notes on ${guitar ? 'channel 2' : 'any channel but 2 and 10'}.`;
   }
 }
 
-class BassVoice extends BassBase {
+class StringVoice extends StringBase {
   backend = 'cpu';
   async configure(ui) {
     const cfg = ++this.cfg, spec = this.spec;
     this.start(ui);
-    this.modes = `${bassModel({}, this.fs).M.toLocaleString()} modes`;
-    this.simulate('bass', { fs: this.fs, tables: spec.tables(ui), amp: spec.amp(ui), gain: spec.outGain });
+    this.modes = `${stringModel(spec.def, this.fs).M.toLocaleString()} modes`;
+    this.simulate('strings', { inst: spec.id, fs: this.fs, tables: spec.tables(ui), amp: spec.amp(ui), gain: spec.outGain });
     this.postMix();
     this.busy = false;
     return cfg === this.cfg;
   }
-  sendNote(at, s, fret, how, hold) { this.send({ t: 'note', at, s, fret, how, hold }); }
+  /** (later: a delay in seconds past `at`, for a strum played now) */
+  sendNote(at, s, fret, how, hold, later = 0) { this.send({ t: 'note', at, later, s, fret, how, hold }); }
   sendOff(at, s, damp) { this.send({ t: 'off', at, s, damp }); }
   setStrings(ui) { this.ui = ui; this.send({ t: 'strings', tables: this.spec.tables(ui) }); }
   setAmp(ui) { this.ui = ui; this.send({ t: 'amp', amp: this.spec.amp(ui) }); }
@@ -668,23 +703,24 @@ class BassVoice extends BassBase {
 }
 
 /**
- * The bass on the GPU: its kernel (src/bass/wgsl.js) in the kit's dispatch, batch by batch like the kick's. Each
- * batch carries its events; their tables go into the kernel's next arrays just before it (in queue order), so a
- * batch ends before a second change to the same string's tables, or past EV_MAX events.
+ * A string instrument on the GPU: its kernel (src/strings/wgsl.js) in the kit's dispatch, batch by batch like the
+ * kick's. Each batch carries its events; their tables go into the kernel's next arrays just before it (in queue
+ * order), so a batch ends before a second change to the same string's tables, or past EV_MAX events.
  */
-class GpuBassVoice extends BassBase {
+class GpuStringVoice extends StringBase {
   backend = 'gpu';
   async configure(ui) {
     const cfg = ++this.cfg, spec = this.spec, gpu = this.env.gpu;
     this.busy = true;
     this.start(ui);
-    const kernel = await gpu.addModalVoice(this.name ?? spec.name, gpu.kit, BASS_KIND);
+    const model = stringModel(spec.def, this.fs, undefined, spec.tables(ui));
+    const kernel = await gpu.addModalVoice(this.name ?? spec.name, gpu.kit, kindFor(model));
     if (cfg !== this.cfg) { gpu.release(kernel); return false; }
     gpu.release(this.kernel); this.kernel = kernel;
-    this.model = bassModel({}, this.fs, [0, 0, 0, 0], spec.tables(ui));
-    this.lay = gpu.loadModal(kernel, this.model, bassRestState(bassLayout(this.model)));
-    this.modes = `${this.model.M.toLocaleString()} modes`;
-    this.amp = new BassAmp(this.fs); this.amp.set(spec.amp(ui));
+    this.model = model;
+    this.lay = gpu.loadModal(kernel, model, stringRestState(stringLayout(model)));
+    this.modes = `${model.M.toLocaleString()} modes`;
+    this.amp = new StringAmp(this.fs, spec.ampKind); this.amp.set(spec.amp(ui));
     Object.assign(this, { events: [], samp: 0, produced: null, asleep: false, quiet: 0, rs: null, frames: 0 });
     this.env.audio.post({ t: 'voice', id: this.id, kind: 'ring' }); this.postMix();
     this.busy = false;
@@ -699,7 +735,7 @@ class GpuBassVoice extends BassBase {
   }
   wake() { if (this.asleep) { this.asleep = false; this.produced = null; } this.quiet = 0; }
   queue(e) { this.wake(); this.events.push({ ...e, seq: (this.seqN = (this.seqN ?? 0) + 1) }); }
-  sendNote(at, s, fret, how, hold) { this.queue({ at: this.samp + this.delayFor(at), kind: 'note', s, fret, how, hold }); }
+  sendNote(at, s, fret, how, hold, later = 0) { this.queue({ at: this.samp + this.delayFor(at) + Math.round(later * this.fs), kind: 'note', s, fret, how, hold }); }
   sendOff(at, s, damp) { this.queue({ at: this.samp + this.delayFor(at), kind: 'off', s, damp }); }
   setStrings(ui) { this.ui = ui; this.queue({ at: this.samp + 1, kind: 'strings', tables: this.spec.tables(ui) }); }
   setAmp(ui) { this.ui = ui; this.amp.set(this.spec.amp(ui)); }
@@ -716,21 +752,21 @@ class GpuBassVoice extends BassBase {
   lower(e, off) {
     const m = this.model, out = { writes: [], events: [] }, add = (x) => { out.writes.push(...x.writes); out.events.push({ ...x.event, at: off }); };
     if (e.kind === 'note') {
-      out.events.push(bassDamp(e.s, e.hold ?? 0, off));
-      if (e.fret !== m.frets[e.s]) add(bassFret(m, e.s, e.fret, off));
-      add(bassPluck(m, e.s, e.how, off));
-    } else if (e.kind === 'off') out.events.push(bassDamp(e.s, e.damp, off));
-    else if (e.kind === 'strings') { m.opts = e.tables; for (let s = 0; s < 4; s++) add(bassFret(m, s, m.frets[s], off)); }
+      out.events.push(stringDamp(e.s, e.hold ?? 0, off));
+      if (e.fret !== m.frets[e.s]) add(stringFret(m, e.s, e.fret, off));
+      add(stringPluck(m, e.s, e.how, off));
+    } else if (e.kind === 'off') out.events.push(stringDamp(e.s, e.damp, off));
+    else if (e.kind === 'strings') { m.opts = e.tables; for (let s = 0; s < m.Ns.length; s++) add(stringFret(m, s, m.frets[s], off)); }
     return out;
   }
   /** The strings whose next tables an event writes (a second write to one waits for the next batch). */
-  touches(e) { return e.kind === 'strings' ? [0, 1, 2, 3] : e.kind === 'note' ? [e.s] : []; }
+  touches(e) { return e.kind === 'strings' ? this.model.Ns.map((_, s) => s) : e.kind === 'note' ? [e.s] : []; }
   tick(clock) {
     if (this.busy || !this.kernel?.st) return;
     const gpu = this.env.gpu, K = this.kernel;
     if (this.pendingClear && K.inFlight === 0) {
-      this.model = bassModel({}, this.fs, this.model.frets, this.model.opts);
-      this.lay = gpu.loadModal(K, this.model, bassRestState(bassLayout(this.model))); this.amp.reset(); this.pendingClear = false;
+      this.model = stringModel(this.spec.def, this.fs, this.model.frets, this.model.opts);
+      this.lay = gpu.loadModal(K, this.model, stringRestState(stringLayout(this.model))); this.amp.reset(); this.pendingClear = false;
     }
     if (this.asleep || this.pendingClear) return;
     const out = clock.rate, send = clock.running;
@@ -747,7 +783,7 @@ class GpuBassVoice extends BassBase {
     for (const e of this.events) {
       const off = Math.max(0, e.at - this.samp);
       if (off >= k) break;
-      const t = this.touches(e), n = e.kind === 'note' ? 3 : e.kind === 'strings' ? 4 : 1;
+      const t = this.touches(e), n = e.kind === 'note' ? 3 : e.kind === 'strings' ? this.model.Ns.length : 1;
       if (t.some((s) => touched.has(s)) || count + n > EV_MAX) { k = Math.max(1, off); break; }
       t.forEach((s) => touched.add(s)); count += n; used.push(e);
     }
@@ -779,7 +815,7 @@ class GpuBassVoice extends BassBase {
   /** Each string's shape from the state read back. */
   shapes(v) {
     const m = this.model, u = v.subarray(this.lay.off.u, this.lay.off.u + m.M);
-    return [0, 1, 2, 3].map((s) => ({ fret: m.frets[s], y: stringShape(m, s, u.subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]), m.Ns[s], fretLength(m.frets[s]), 48, new Float32Array(48)) }));
+    return m.Ns.map((N, s) => ({ fret: m.frets[s], y: stringShape(m, s, u.subarray(m.starts[s], m.starts[s] + 2 * N), N, fretLength(m.frets[s], m.P.scale), 48, new Float32Array(48)) }));
   }
   status() { return this.describe(this.where()); }
 }

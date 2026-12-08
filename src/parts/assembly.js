@@ -63,7 +63,7 @@ const modeRefs = (code, ref) => code.replace(/@(\w+)/g, (_m, n) => ref(n));
 /* --------------------------- assembling --------------------------- */
 
 export const MMAX = 2048;       // modes a GPU kernel holds by default (registers and workgroup memory)
-export const EV_MAX = 8;        // events a batch, sorted by sample (same sample: in order)
+export const EV_MAX = 16;       // events a batch, sorted by sample (same sample: in order)
 
 /**
  * An assembly: def = { id, parts: [names], components: [component or (assembly) => component], outputs: [names],

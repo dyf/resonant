@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { kick } from '../../src/instruments/kick.js';
 import { tom } from '../../src/instruments/tom.js';
-import { bass } from '../../src/instruments/bass.js';
+import { bass, guitar } from '../../src/instruments/strings.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
 
-const ALL = { ...INSTRUMENTS, kick, tom, bass };
+const ALL = { ...INSTRUMENTS, kick, tom, bass, guitar };
 const ON = new Set(['params', 'rebuild', 'next', 'rod']);
 
 test('every instrument declares well-formed controls', () => {
@@ -51,8 +51,8 @@ test("the kit's pieces: each is an instrument with settings its controls have", 
     for (const k of Object.keys(p.preset ?? {})) assert.ok(ids.has(k), `${id}: preset ${k} is one of its controls`);
     if (p.key) { assert.ok(!keys.has(p.key), `${id}: key ${p.key} is its own`); keys.add(p.key); }
   }
-  const { BASS_KEYS } = await import('../../src/app/kit.js');
-  for (const k of Object.keys(BASS_KEYS)) assert.ok(!keys.has(k), `the bass's key ${k} plays nothing else`);
+  const { BASS_KEYS, GUITAR_KEYS } = await import('../../src/app/kit.js');
+  for (const k of [...Object.keys(BASS_KEYS), ...Object.keys(GUITAR_KEYS)]) assert.ok(!keys.has(k), `the bass's key ${k} plays nothing else`);
   const notes = Object.values(PIECES).flatMap((p) => Object.keys(p.gm ?? {}));
   assert.equal(new Set(notes).size, notes.length, 'a note plays one piece');
   const map = midiMap();

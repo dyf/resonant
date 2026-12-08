@@ -67,6 +67,12 @@ Not yet: bends and vibrato (the tables would need to ramp through a batch), slid
 string meeting the frets: a contact on many points), the neck's and body's own modes at the bridge (dead
 spots), and choosing between the two pickups' tones by hand.
 
-## Then: guitar
+## Step 8: the guitar
 
-Six strings, the same parts; a body that matters more (acoustic), or the amp that matters most (electric).
+Done: the bass's code became a family (`src/strings`): an instrument is its strings' list, scale, losses and
+pickups; one assembly factory builds its kernel and C. The guitar adds chords and strums, palm muting, MIDI on
+its own channel, a pickup weighting by string mass, and a two-stage, oversampled amp with a cabinet.
+
+Not yet, for either: bends and vibrato, slides, fret buzz and slap, feedback (the amp's sound driving the
+strings back), the body's and neck's own modes. An acoustic guitar would be the body's turn: a plate and the
+air in it, coupled to the strings at the bridge (a point coupling between parts, the first the assemblies need).

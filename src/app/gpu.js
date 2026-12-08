@@ -330,7 +330,7 @@ export class GpuEngine {
   /* ------------------------ modal assemblies (kick, toms, bass) ------------------------ */
 
   /**
-   * A modal kernel: an assembly (src/parts) of some kind (DRUM2_KIND, BASS_KIND: its kernel, its layout, its
+   * A modal kernel: an assembly (src/parts) of some kind (DRUM2_KIND, BASS_KIND, GUITAR_KIND: its kernel, its layout, its
    * batches' parameters), in one workgroup. Its own dispatch in the frame (beside the kit's). loadModal() gives
    * it a model and a state; dispatchModal() runs a batch like dispatch() does.
    */

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BassEngine } from '../../src/bass/engine.js';
-import { bassModel, BASS_DEFAULTS, fretLength } from '../../src/bass/model.js';
+import { BassEngine } from '../../src/strings/engine.js';
+import { bassModel, BASS_DEFAULTS, fretLength } from '../../src/strings/model.js';
 import { wasmInstance, rms } from './helpers.js';
 
 const fs = 48000;
@@ -63,5 +63,5 @@ test('bass: a hammer-on keeps the string ringing at the new note; stable at any 
     const y = h.run(fs).pickup;
     assert.ok(y.every(Number.isFinite) && rms(y, fs - 4800, 4800) < rms(y, 0, 4800), `force ${force}`);
   }
-  assert.ok(fretLength(12) - 0.432 < 1e-3);
+  assert.ok(Math.abs(fretLength(12, 0.864) - 0.432) < 1e-3);
 });

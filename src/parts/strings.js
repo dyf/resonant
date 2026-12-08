@@ -1,9 +1,9 @@
 /**
- * Components for strings (src/parts/assembly.js), and the electric bass as an assembly: four strings (one part
- * each, both polarizations in it), their tension modulation, the hands (plucks; damping by the fretting hand,
+ * Components for strings (src/parts/assembly.js), and the string instruments as assemblies (the bass, the
+ * guitar): a part per string (both polarizations in it), their tension modulation, the hands (plucks; damping by the fretting hand,
  * the palm, a finger on the string), retuning at the frets, and the pickups.
  *
- * The host computes each string's tables (src/bass/model.js) and writes them into the next arrays; a `tune`
+ * The host computes each string's tables (src/strings/model.js) and writes them into the next arrays; a `tune`
  * event switches one string to them at its sample, keeping the modes' motion (a hammer-on, a slide's step, a new
  * note on a ringing string). A `pluck` switches the string's plucking weights the same way.
  */
@@ -53,17 +53,21 @@ export const magneticPickup = () => ({
   s3: 'let pickup = pk / h;',
 });
 
+/** A string instrument: one part per string (named by its string), its hands, tension modulation, its pickups. */
+export function stringAssembly(id, parts, maxModes = 1024) {
+  return assemble({
+    id, parts, maxModes,
+    components: [
+      tunable(['K1', 'K2', 'UD', 'UDH', 'LAM', 'PU']),
+      hands,
+      tensionModulation(Object.fromEntries(parts.map((p) => [p, `beta_${p}`]))),
+      magneticPickup(),
+    ],
+    outputs: ['pickup'],
+    out: 'let out_pickup = pickup;',
+  });
+}
 export const BASS_PARTS = ['E', 'A', 'D', 'G'];
-export const BASS = assemble({
-  id: 'bass',
-  parts: BASS_PARTS,
-  maxModes: 1024,
-  components: [
-    tunable(['K1', 'K2', 'UD', 'UDH', 'LAM', 'PU']),
-    hands,
-    tensionModulation(Object.fromEntries(BASS_PARTS.map((p) => [p, `beta_${p}`]))),
-    magneticPickup(),
-  ],
-  outputs: ['pickup'],
-  out: 'let out_pickup = pickup;',
-});
+export const BASS = stringAssembly('bass', BASS_PARTS);
+export const GUITAR_PARTS = ['E', 'A', 'D', 'G', 'B', 'e'];
+export const GUITAR = stringAssembly('guitar', GUITAR_PARTS);

@@ -53,15 +53,25 @@ export const PIECES = {
   drum: {   // the shaped drum: no key, no notes: for playing with on its own
     inst: 'drum', name: 'Drum', mic: [0.3, -0.15], gain: 0.9, pan: 0,
   },
-  bass: {   // notes, not strokes: MIDI notes on any channel but the drums' (10), and BASS_KEYS
-    inst: 'bass', name: 'Bass', gain: 0.9, pan: 0, melodic: true,
+  bass: {   // notes, not strokes: MIDI notes on any channel but the drums' (10) and the guitar's (2), and BASS_KEYS
+    inst: 'bass', name: 'Bass', gain: 0.9, pan: 0, melodic: 'rest',
+  },
+  guitar: {   // notes on MIDI channel 2, and chords from GUITAR_KEYS
+    inst: 'guitar', name: 'Guitar', gain: 0.75, pan: 0.3, melodic: 1,
   },
 };
+/** The number row strums the guitar: power chords, then open chords. */
+export const GUITAR_KEYS = { Digit1: 'E5', Digit2: 'G5', Digit3: 'A5', Digit4: 'C5', Digit5: 'D5', Digit6: 'Em', Digit7: 'G', Digit8: 'C', Digit9: 'D', Digit0: 'Am' };
 /** The bottom row of keys plays the bass: E minor pentatonic from low E, two octaves. */
 export const BASS_KEYS = { KeyZ: 28, KeyX: 31, KeyC: 33, KeyV: 35, KeyB: 38, KeyN: 40, KeyM: 43, Comma: 45, Period: 47, Slash: 50 };
-/** MIDI to gestures: notes -> {piece, where, scale, gesture}; controllers -> {piece, gesture}; melodic: the piece that plays notes off channel 10. */
+/**
+ * MIDI to gestures: notes -> {piece, where, scale, gesture}; controllers -> {piece, gesture}; melodic: which piece
+ * plays the notes on a channel other than the drums' (10): melodic(channel 0..15) -> piece or null.
+ */
 export function midiMap(pieces = PIECES) {
-  const notes = new Map(), cc = new Map(), melodic = Object.keys(pieces).find((id) => pieces[id].melodic) ?? null;
+  const notes = new Map(), cc = new Map(), mel = Object.entries(pieces).filter(([, p]) => p.melodic != null);
+  const byCh = new Map(mel.filter(([, p]) => typeof p.melodic === 'number').map(([id, p]) => [p.melodic, id])), rest = mel.find(([, p]) => p.melodic === 'rest')?.[0] ?? null;
+  const melodic = (ch) => (ch === 9 ? null : byCh.get(ch) ?? rest);
   for (const [id, p] of Object.entries(pieces)) {
     for (const [n, [where, scale, gesture = 'strike']] of Object.entries(p.gm ?? {})) notes.set(+n, { piece: id, where, scale, gesture });
     for (const [c, gesture] of Object.entries(p.cc ?? {})) cc.set(+c, { piece: id, gesture });

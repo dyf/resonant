@@ -38,9 +38,10 @@ export class MidiIn {
   }
   message(e) {
     const [st, a, b] = e.data, kind = st & 0xf0, ms = e.timeStamp, ch = st & 0x0f;
-    // a melodic instrument (the bass) takes notes on every channel but the drums' (10)
-    if (ch !== 9 && this.map.melodic && (kind === 0x90 || kind === 0x80)) {
-      this.on.gesture(this.map.melodic, { gesture: 'note', on: kind === 0x90 && b > 0, pitch: a, vel: b / 127 }, ms);
+    // the melodic instruments take notes on their channels (the guitar 2, the bass the rest but the drums' 10)
+    const mel = this.map.melodic?.(ch);
+    if (mel && (kind === 0x90 || kind === 0x80)) {
+      this.on.gesture(mel, { gesture: 'note', on: kind === 0x90 && b > 0, pitch: a, vel: b / 127 }, ms);
       return;
     }
     if (kind === 0x90 && b > 0) {

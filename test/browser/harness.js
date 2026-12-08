@@ -16,9 +16,9 @@ import { tom as tomSpec } from '../../src/instruments/tom.js';
 import { KickEngine } from '../../src/kick/engine.js';
 import { kickLayout, kickRestState, kickMoveState } from '../../src/kick/wgsl.js';
 import { strikeWeights, micWeights } from '../../src/kick/model.js';
-import { bassModel } from '../../src/bass/model.js';
-import { BassEngine, bassFret, bassPluck, bassDamp } from '../../src/bass/engine.js';
-import { BASS_KIND, bassLayout, bassRestState } from '../../src/bass/wgsl.js';
+import { bassModel, guitarModel } from '../../src/strings/model.js';
+import { StringEngine, stringFret, stringPluck, stringDamp } from '../../src/strings/engine.js';
+import { kindFor, stringLayout, stringRestState } from '../../src/strings/wgsl.js';
 
 let gpu, wasm, wasmModule;
 async function setup() {
@@ -282,24 +282,25 @@ async function runModalInKit(sc) {
 window.runModalInKit = runModalInKit;
 
 /**
- * The bass on the GPU (its own kernel, or in the kit's beside sc.with) and on the CPU (BassEngine), batch by batch:
- * sc { batches: [{ k, ev: [{ kind: 'pluck'|'fret'|'damp', s, at, ...how }] }] }. Returns both pickups' signals.
+ * A string instrument (sc.inst: bass, guitar) on the GPU (its own kernel, or in the kit's) and on the CPU
+ * (StringEngine), batch by batch: sc { batches: [{ k, ev: [{ kind: 'pluck'|'fret'|'damp', s, at, ...how }] }] }.
+ * Returns both pickups' signals.
  */
-async function runBassBoth(sc) {
+async function runStringsBoth(sc) {
   await setup();
-  const fs = 48000, gm = bassModel({}, fs), cm = bassModel({}, fs);
-  const cpu = new BassEngine(new WebAssembly.Instance(wasmModule)); cpu.setModel(cm);
+  const fs = 48000, make = sc.inst === 'guitar' ? guitarModel : bassModel, gm = make({}, fs), cm = make({}, fs);
+  const cpu = new StringEngine(new WebAssembly.Instance(wasmModule)); cpu.setModel(cm);
   let K;
   if (sc.inKit) {
-    K = await gpu.addModalVoice('bass', gpu.kit, BASS_KIND);
-  } else K = await gpu.buildModal(BASS_KIND);
-  gpu.loadModal(K, gm, bassRestState(bassLayout(gm)));
+    K = await gpu.addModalVoice(sc.inst ?? 'bass', gpu.kit, kindFor(gm));
+  } else K = await gpu.buildModal(kindFor(gm));
+  gpu.loadModal(K, gm, stringRestState(stringLayout(gm)));
   const out = { gpu: [], cpu: [], M: gm.M };
   for (const b of sc.batches) {
     const events = [];
     for (const e of b.ev ?? []) {
-      if (e.kind === 'damp') { cpu.damp(e.s, e.rate, e.at); events.push(bassDamp(e.s, e.rate, e.at)); continue; }
-      const step = e.kind === 'fret' ? bassFret(gm, e.s, e.fret, e.at) : bassPluck(gm, e.s, e, e.at);
+      if (e.kind === 'damp') { cpu.damp(e.s, e.rate, e.at); events.push(stringDamp(e.s, e.rate, e.at)); continue; }
+      const step = e.kind === 'fret' ? stringFret(gm, e.s, e.fret, e.at) : stringPluck(gm, e.s, e, e.at);
       for (const w of step.writes) gpu.writeModal(K, w.name, w.data, w.at);
       events.push(step.event);
       if (e.kind === 'fret') cpu.fret(e.s, e.fret, e.at); else cpu.pluck(e.s, e, e.at);
@@ -312,4 +313,4 @@ async function runBassBoth(sc) {
   }
   return out;
 }
-window.runBassBoth = runBassBoth;
+window.runStringsBoth = runStringsBoth;
