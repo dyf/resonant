@@ -29,8 +29,9 @@ export function stringAsm(m, touch = 60) {
   const counts = { M: m.M };
   m.Ns.forEach((N, i) => { counts[`e${i}`] = m.starts[i] + 2 * N; });
   const params = { h: m.h, eps: 1e-12, touch, ...bendParams(m.fs), Kf: FRET_K };
-  const init = { r: Math.sqrt(2e-12), vc: 1 };
+  const init = { vc: 1 };
   a.parts.forEach((p, i) => {
+    init[`r_${p}`] = Math.sqrt(2e-12);
     params[`beta_${p}`] = m.betas[i];
     const c = fretCompliance(m, i);
     Object.assign(init, { [`g1_${p}`]: m.gaps[i][0], [`g2_${p}`]: m.gaps[i][1], [`c11_${p}`]: c[0], [`c22_${p}`]: c[1], [`c12_${p}`]: c[2] });
@@ -68,7 +69,10 @@ export function stringPluck(m, s, { x = 0.12, width = 0.012, angle = 1.2, force 
 }
 export const stringDamp = (s, rate, at = 0) => ({ name: 'damp', at, args: { str: s, dv: rate } });
 /** A bend of string s to semis semitones (0: back), with vibrato vib semitones deep. */
-export const stringBend = (m, s, semis, vib = 0, at = 0) => ({ name: 'bend', at, args: { str: s, bT: bendTension(m, s, semis), vT: bendTension(m, s, vib) } });
+export const stringBend = (m, s, semis, vib = 0, at = 0) => ({ name: 'bend', at, args: { str: s, bT: bendTension(m, s, clampBend(semis)), vT: bendTension(m, s, Math.min(1, Math.max(0, vib))) } });
+/** Bends stay within 4 semitones either way: the explicit tension term is stable to about 6 (measured), not 12. */
+export const MAX_BEND = 4;
+const clampBend = (semis) => Math.max(-MAX_BEND, Math.min(MAX_BEND, semis));
 /** A slide's steps: the frets it passes, each with its time (s) from its start. */
 export function slideSteps(from, to, dur) {
   const n = Math.abs(to - from), dir = Math.sign(to - from);
@@ -83,7 +87,7 @@ export class StringEngine {
 
   setModel(m) {
     this.model = m; this.a = assemblyFor(m);
-    this.c = new AssemblyCpu(this.instance, this.a).load(stringAsm(m));
+    this.c = new AssemblyCpu(this.instance, this.a, this).load(stringAsm(m));
     this.events = [];
   }
 

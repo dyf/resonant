@@ -60,7 +60,7 @@ export function drum2Model(m) {
     },
     params: { h, betaB: m.betaB * h * h, betaR: m.betaR * h * h, eps: 1e-12, Mm: R.Mm, Rm: R.Rm, Mf: R.Mf, Rf: R.Rf, Cf: R.Cf,
       mb: m.beaterMass ?? 0.06, gFront: m.front.gain, gTop: 0 },
-    init: { r: Math.sqrt(2e-12), zb: -0.02 },
+    init: { r_batter: Math.sqrt(2e-12), r_reso: Math.sqrt(2e-12), zb: -0.02 },
     limits: { M: M <= MMAX, NC: NC <= NC_MAX, NCH: chStart.length <= NCH_MAX, nnz: nnz <= NNZ_MAX, DLEN: DLEN <= DLEN_MAX },
   };
 }
@@ -70,4 +70,4 @@ export const drum2Params = (m, beater, outside = { front: 1, top: 0 }) =>
   ({ Kb: beater.K, pb: beater.p, lb: beater.lam, gFront: m.front.gain * outside.front, gTop: outside.top });
 
 /** The states that carry over when a drum is retuned (the rest restart): all of them. */
-export const DRUM2_CARRY = ['r', 'UMm', 'UMf0', 'UMf1', 'Qf0', 'Qf1', 'zb', 'vb', 'hold', 'dprev', 'UnPrev', 'UfPrev', 'wm1', 'wm2', 'Fc'];
+export const DRUM2_CARRY = ['r_batter', 'r_reso', 'UMm', 'UMf0', 'UMf1', 'Qf0', 'Qf1', 'zb', 'vb', 'hold', 'dprev', 'UnPrev', 'UfPrev', 'wm1', 'wm2', 'Fc'];

@@ -14,13 +14,14 @@ import { makeBank } from './bank.js';
 import { stepScale } from '../engine/params.js';
 import { spmv } from './modes.js';
 import { couplingEnergy, VK_EPS } from '../engine/coupling.js';
+import { heapAlloc } from '../engine/heap.js';
 
 const MAX_BATCH = 4096;       // samples per run() call
 const HITS = 4;
 
 export class ModalEngine {
   constructor(instance, spec) {
-    this.x = instance.exports; this.spec = spec;
+    this.instance = instance; this.x = instance.exports; this.spec = spec;
     this.modes = null; this.bank = null; this.mk = -1; this.ver = 0;
   }
   get ready() { return !!(this.modes && this.bank); }
@@ -37,7 +38,7 @@ export class ModalEngine {
     put('phi', count * NI); put('x', count); put('y', count); put('C', 6 * count); put('proj', HITS * count);
     put('kin', 2 * 8 * count); put('kout', 8 * count); put('F', HITS * MAX_BATCH * 8); put('tape', MAX_BATCH);
     put('u', NI); put('w', Math.max(NI, count));
-    const base = this.x.md_heap(off * 4);
+    const base = heapAlloc(this.instance, this, off * 4);
     if (!base) throw new Error('not enough memory for the modes');
     this.base = base; this.lay = lay;
     this.f32('phi', count * NI).set(modes.phi);

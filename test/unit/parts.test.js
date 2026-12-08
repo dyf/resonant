@@ -29,7 +29,7 @@ test('the drum assembly lays out its parameter block and state for the GPU', () 
   for (const k of ['M', 'e0', 'e1', 'NC', 'DLEN']) assert.ok(L.u32.includes(k), k);
   for (const k of ['h', 'Kb', 'betaB']) assert.ok(L.f32.includes(k), k);
   assert.deepEqual(DRUM2.events.map((e) => [e.name, e.args]), [['stroke', ['sV', 'sHold', 'land']], ['release', []]]);
-  for (const k of ['r', 'zb', 'Fc', 'hold', 'wm1']) assert.ok(k in L.states, k);
+  for (const k of ['r_batter', 'r_reso', 'zb', 'Fc', 'hold', 'wm1']) assert.ok(k in L.states, k);
   const w = emitWGSL(DRUM2, { WG: 256 });
   assert.match(w, /@compute @workgroup_size\(256\)\nfn main\(/);
   assert.deepEqual(w.match(/@\w+/g).filter((x) => !['@compute', '@group', '@binding', '@builtin', '@workgroup_size'].includes(x)), []);   // every per-mode reference resolved
@@ -46,7 +46,7 @@ test('a stroke landing somewhere new mid-batch is the same as moving there befor
   const a = drum(), w = strikeWeights(a.m, 0.6);
   a.c.run(at);
   a.c.array('KINn').set(w);
-  const A = a.c.run(n, [{ name: 'stroke', at: 0, args: { sV: 1.2, land: 1 } }]);
+  const A = { inside: Float32Array.from(a.c.run(n, [{ name: 'stroke', at: 0, args: { sV: 1.2, land: 1 } }]).inside) };
   const b = drum();
   b.c.run(at);
   b.c.array('KIN').set(w);
@@ -80,4 +80,25 @@ test('events in one batch run in sample order, several of a kind', () => {
   parts.push(Float32Array.from(b.c.run(1100, [{ name: 'release', at: 0 }]).inside));
   parts.push(Float32Array.from(b.c.run(2000, [{ name: 'stroke', at: 0, args: { sV: 1 } }]).inside));
   assert.deepEqual(Array.from(A.subarray(100)), parts.flatMap((x) => Array.from(x)));
+});
+
+test('engines sharing one WebAssembly instance keep apart (the heap arena); a reload reuses its region', async () => {
+  const { KickEngine } = await import('../../src/kick/engine.js');
+  const { StringEngine } = await import('../../src/strings/engine.js');
+  const { guitarModel } = await import('../../src/strings/model.js');
+  const ui = { tension: 0.4, damp: 0.3, hard: 0.55, reso: 0.2, port: 0 }, m = kick.build(ui, 48000);
+  const play = (inst) => {
+    const k = new KickEngine(inst), g = new StringEngine(inst);
+    k.setModel(m); k.setBeater(kick.beater(0.55)); g.setModel(guitarModel({}, 48000));
+    k.stroke(2); g.pluck(0, { force: 1 });
+    return [Float32Array.from(k.run(4800).inside), Float32Array.from(g.run(4800).pickup), k];
+  };
+  const [a1, b1, k] = play(wasmInstance());
+  const ka = new KickEngine(wasmInstance()); ka.setModel(m); ka.setBeater(kick.beater(0.55)); ka.stroke(2);
+  const gb = new (await import('../../src/strings/engine.js')).StringEngine(wasmInstance()); gb.setModel(guitarModel({}, 48000)); gb.pluck(0, { force: 1 });
+  assert.deepEqual(Array.from(a1), Array.from(ka.run(4800).inside));
+  assert.deepEqual(Array.from(b1), Array.from(gb.run(4800).pickup));
+  const before = k.c.base;
+  k.setModel(m);
+  assert.equal(k.c.base, before, 'a reload keeps its region');
 });

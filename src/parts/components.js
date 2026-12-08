@@ -187,24 +187,25 @@ let front = gFront*(aF_ + aNd_);`,
 });
 
 /**
- * Tension modulation through a scalar auxiliary variable: V = sum over parts beta_p G_p^2 (G_p = sum LAM_i u_i^2,
- * beta scaled by h^2), r ~ sqrt(2 V) carried as its own state, so the modified energy can only fall however hard
- * the part is hit. The implicit forces (contacts) enter its update: their weights are seen here.
+ * Tension modulation through scalar auxiliary variables: per part, V_p = beta_p G_p^2 (G_p = sum LAM_i u_i^2, beta
+ * scaled by h^2), r_p ~ sqrt(2 V_p) carried as its own state, so each part's modified energy can only fall however
+ * hard it is hit, and no part's pitch glide leaks into another's (one variable for all of them did, a little). The
+ * implicit forces (contacts) on a part enter its update: their weights are seen here.
  */
 export const tensionModulation = (betas) => (a) => {
   const parts = Object.keys(betas), fs = a.forces;
+  const on = (p) => fs.filter((f) => f.part === p);
   return {
-    perMode: { LAM: 'coef' }, params: ['eps', ...Object.values(betas)], states: ['r'],
+    perMode: { LAM: 'coef' }, params: ['eps', ...Object.values(betas)], states: parts.map((p) => `r_${p}`),
     p1: { acc: parts.map((p) => `G_${p}`), mode: Object.fromEntries(parts.map((p) => [p, `G_${p} += @LAM*@u*@u;`])) },
-    s1: `let V_ = ${parts.map((p) => `${betas[p]}*G_${p}*G_${p}`).join(' + ')}; let rinv_ = 1.0 / sqrt(2.0*(V_ + eps));
-${parts.map((p) => `let c_${p} = 4.0*${betas[p]}*G_${p}*rinv_;`).join(' ')}`,
+    s1: parts.map((p) => `let c_${p} = 4.0*${betas[p]}*G_${p} / sqrt(2.0*(${betas[p]}*G_${p}*G_${p} + eps));`).join('\n'),
     p2: {
-      acc: ['sav1', 'sav2', ...fs.map((f) => `savs_${f.name}`)],
-      mode: Object.fromEntries(parts.map((p) => [p, `let g = c_${p}*@LAM*@u; sav1 += g*(@ul - @up); sav2 += @UD*g*g;
-${fs.filter((f) => f.part === p).map((f) => `savs_${f.name} += g*@UDH*@${f.weight};`).join(' ')}`])),
+      acc: parts.flatMap((p) => [`sav1_${p}`, `sav2_${p}`, ...on(p).map((f) => `savs_${f.name}`)]),
+      mode: Object.fromEntries(parts.map((p) => [p, `let g = c_${p}*@LAM*@u; sav1_${p} += g*(@ul - @up); sav2_${p} += @UD*g*g;
+${on(p).map((f) => `savs_${f.name} += g*@UDH*@${f.weight};`).join(' ')}`])),
     },
-    s2: `let gy_ = sav1${fs.map((f) => ` + savs_${f.name}*${f.name}`).join('')} - r*sav2; let bt_ = gy_ / (4.0 + sav2); let corr_ = r + bt_;
-r = max(0.0, r + 0.5*(gy_ - bt_*sav2));`,
-    p3: { force: Object.fromEntries(parts.map((p) => [p, `-(@UD*c_${p}*@LAM*@u*corr_)`])) },
+    s2: parts.map((p) => `let gy_${p} = sav1_${p}${on(p).map((f) => ` + savs_${f.name}*${f.name}`).join('')} - r_${p}*sav2_${p}; let bt_${p} = gy_${p} / (4.0 + sav2_${p}); let corr_${p} = r_${p} + bt_${p};
+r_${p} = max(0.0, r_${p} + 0.5*(gy_${p} - bt_${p}*sav2_${p}));`).join('\n'),
+    p3: { force: Object.fromEntries(parts.map((p) => [p, `-(@UD*c_${p}*@LAM*@u*corr_${p})`])) },
   };
 };

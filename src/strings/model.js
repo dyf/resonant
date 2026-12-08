@@ -100,7 +100,7 @@ export function fretGaps(P, fret, action = 1.6e-3, relief = 1.5e-4) {
 
 /**
  * One string's tables stopped at a fret (fs: the simulation rate; age scales s2; action, relief: m), written into
- * the arrays at offset o (2N modes: N vertical, then N horizontal). Modes above 0.45 fs or fmax x 2 are made inert
+ * the arrays at offset o (2N modes: N vertical, then N horizontal). Modes above fs/4 or fmax x 2 are made inert
  * (K1 = 2, K2 = 1, UDH = 0: they hold zero). Returns beta (scaled by h^2) for the tension modulation and the two
  * frets' gaps.
  */
@@ -117,7 +117,9 @@ export function stringTables(P, si, N, fret, fs, out, o, { age = 1, pickup = 0.5
       let w = s.c * k * Math.sqrt(1 + (s.EI / s.T) * k * k);
       if (pol === 1) w *= 1 + P.split;
       const f = w / (2 * Math.PI);
-      if (f > 0.45 * fs || f > 2 * P.fmax) {
+      // modes above a quarter of the rate are inert: there the explicit bend term (a rise in w^2) could tip the
+      // step past its limit; below it, bends to 6 semitones stay stable
+      if (f > 0.25 * fs || f > 2 * P.fmax) {
         out.K1[i] = 2; out.K2[i] = 1; out.UD[i] = 0; out.UDH[i] = 0; out.LAM[i] = 0; out.PU[i] = 0; out.BZ1[i] = 0; out.BZ2[i] = 0;
         continue;
       }

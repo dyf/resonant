@@ -7,9 +7,11 @@
  *   run(n, events)     n samples; events this batch: [{ name, at, args }] -> { output: Float32Array view }
  */
 import { cLayout, eventSlots, EV_MAX, OUT_MAX } from './assembly.js';
+import { heapAlloc } from '../engine/heap.js';
 
 export class AssemblyCpu {
-  constructor(instance, a) { this.x = instance.exports; this.a = a; this.L = cLayout(a); this.fn = this.x[`${a.id}_run`]; }
+  /** owner: whose heap region this is (an engine that reloads keeps one region; default: this runner) */
+  constructor(instance, a, owner = null) { this.owner = owner ?? this; this.instance = instance; this.x = instance.exports; this.a = a; this.L = cLayout(a); this.fn = this.x[`${a.id}_run`]; }
 
   sizes(c) {
     const s = {};
@@ -24,7 +26,7 @@ export class AssemblyCpu {
     let off = L.header;
     const at = {};
     for (const n of L.arrays) { at[n] = off; off += (sz[n] + 3) & ~3; }
-    const base = this.x.md_heap(off * 4);
+    const base = heapAlloc(this.instance, this.owner, off * 4);
     if (!base) throw new Error(`not enough memory for ${a.id}`);
     this.base = base; this.at = at; this.sz = sz; this.model = model;
     new Uint32Array(this.x.memory.buffer, base, off).fill(0);   // the heap may hold anything

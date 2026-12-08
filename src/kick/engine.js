@@ -19,7 +19,7 @@ export class KickEngine {
   setModel(m) {
     const old = this.model ? { ids: this.model.ids, NC: this.model.NC, u: this.c.array('u').slice(), up: this.c.array('up').slice(),
       q: this.c.array('q').slice(), qp: this.c.array('qp').slice(), s: Object.fromEntries(DRUM2_CARRY.map((k) => [k, this.c.get(k)])) } : null;
-    this.c = new AssemblyCpu(this.instance, DRUM2).load(drum2Model(m));
+    this.c = new AssemblyCpu(this.instance, DRUM2, this).load(drum2Model(m));
     this.model = m;
     this.setBeater(this.beater ?? { K: 3e8, p: 2.3, lam: 0.3 });
     if (old) {   // keep the motion: same modes by identity, the air, the beater, the room and r
@@ -62,7 +62,7 @@ export class KickEngine {
     if (!this.model) return;
     for (const k of ['u', 'up', 'F_', 'q', 'qp', 'z', 'dbuf']) this.c.array(k).fill(0);
     for (const k of DRUM2_CARRY) this.c.set(k, 0);
-    this.c.set('zb', -0.02); this.c.set('r', Math.sqrt(2e-12));
+    this.c.set('zb', -0.02); this.c.set('r_batter', Math.sqrt(2e-12)); this.c.set('r_reso', Math.sqrt(2e-12));
     this.events = [];
   }
 
