@@ -42,6 +42,8 @@ benchmark every instrument on both engines.
 ```
 src/
   lang/lang.js          the instrument language: tokenizer, parser + checker, WGSL/C emitters
+  lang/neutral.js       the assemblies' neutral language (src/parts): parsed, its names and types checked
+                        (an error says which assembly, phase and line), written as C or WGSL
   instruments/          one file per instrument, plus shapes.js, controls.js and index.js
   engine/
     grid.js             masks, per-cell fields, inside-cell lists, draw mask
@@ -49,6 +51,7 @@ src/
     wgsl.js             GPU kernel generators: plain, and with a plate coupling (one workgroup)
     wgsl-split.js       GPU kernel for two plates in contact (the hi-hat: one workgroup per plate)
     wgsl-kit.js         one GPU kernel for every GPU voice: the instruments' kernels side by side
+    wgsl-tokens.js      WGSL as tokens and top-level declarations, for that rewrite
     wgsl-common.js      WGSL pieces all three kernels share (parameters, hits, rod, sums, SAV step)
     coupling.js         the cymbal crash (stretching, or von Kármán stress modes): JS, C and WGSL
     contact.js          the contact force solve between facing cells, for C and WGSL

@@ -20,31 +20,18 @@
  *   P3      per mode: the final value ul + implicit forces; sums of the new state (mics); extras (x3)
  *   S3      outputs (out_<name> for each of the assembly's outputs)
  *
- * The neutral language: `let x = e;` `var x = e;` `x = e;` `x += e;` (-=, *=), `if (c) { } else { }`, `repeat (N) {
+ * The neutral language (parsed and checked by src/lang/neutral.js, which writes it as C or WGSL): `let x = e;` `var x = e;` `x = e;` `x += e;` (-=, *=), `if (c) { } else { }`, `repeat (N) {
  * ... break; }`, `once { }` (one thread on the GPU: writes to shared state); expressions with + - * / < > <= >=
  * == != && || ( ); floats written with a dot (1.0); sqrt abs max min pow floor, f(x) (to float), idx(x) (to an
  * index). Per-mode code reads and writes this mode's values as @NAME (u, up, K1, ...; @ul, @un: its explicit and
- * final new values) and any declared array as NAME[k].
+ * final new values) and any declared array as NAME[k]. Names must be declared: an assembly's counts, params,
+ * states, arrays, sums and outputs, an event's arguments, and what earlier phases of the step declared at their
+ * top level; whole numbers are indices, and mixing them with floats needs f(x) or idx(x).
  */
 
 /* --------------------------- the neutral language --------------------------- */
 
-const FN_C = { step2: 'pa_step', sqrt: '__builtin_sqrtf', abs: '__builtin_fabsf', max: 'pa_max', min: 'pa_min', pow: 'pa_powf', floor: '__builtin_floorf', f: '(float)', idx: '(unsigned)' };
-export function toC(code) {
-  return code
-    .replace(/(?<![\w.])(\d+\.\d*(?:e[+-]?\d+)?|\d+e[+-]?\d+)(?![\w.])/g, '$1f')
-    .replace(/\blet\s+(\w+)\s*=/g, 'const float $1 =')
-    .replace(/\bvar\s+(\w+)\s*=/g, 'float $1 =')
-    .replace(/\brepeat\s*\((\w+)\)/g, (_m, n) => `for (int it_ = 0; it_ < ${n}; it_++)`)
-    .replace(/\bonce\s*\{/g, '{')
-    .replace(/\b(step2|sqrt|abs|max|min|pow|floor|f|idx)\(/g, (_m, f) => `${FN_C[f]}(`);
-}
-export function toWGSL(code) {
-  return code
-    .replace(/\brepeat\s*\((\w+)\)/g, (_m, n) => `for (var it_ = 0; it_ < ${n}; it_++)`)
-    .replace(/\bonce\s*\{/g, 'if (li == 0u) {')
-    .replace(/\bf\(/g, 'f32(').replace(/\bidx\(/g, 'u32(');
-}
+import { compile } from '../lang/neutral.js';
 
 /** Rewrite every name[idx] (brackets matched): f(idx) gives the replacement. */
 export function reindex(s, name, f) {
@@ -105,19 +92,27 @@ export function assemble(def) {
   return a;
 }
 
-/** A component's entry for a part ('*': every part); an entry may be { c, wgsl } when the targets differ. */
-const partCode = (entry, part, t) => (entry ? [entry['*'], entry[part]].filter(Boolean).map((x) => (typeof x === 'string' ? x : x[t] ?? '')).filter(Boolean).join('\n') : '');
+/**
+ * A component's entry for a part ('*': every part), as neutral code; an entry may be { c, wgsl } when the targets
+ * differ: that target's code is kept aside (X.raws) and stands in the neutral code as __raw(n).
+ */
+const partCode = (entry, part, X) => (entry ? [entry['*'], entry[part]].filter(Boolean).map((x) => {
+  if (typeof x === 'string') return x;
+  const code = x[X.t];
+  return code ? `__raw(${X.raws.push(code) - 1})` : '';
+}).filter(Boolean).join('\n') : '');
 const accOf = (comps, ph) => [...new Set(comps.flatMap((c) => c[ph]?.acc ?? []))];
 const scalars = (comps, ph) => comps.map((c) => c[ph]).filter((x) => typeof x === 'string').join('\n');
 const target = (comps, ph, t, o) => comps.map((c) => c[ph]?.[t]).filter(Boolean).map((x) => (typeof x === 'function' ? x(o) : x)).join('\n');
 
 /** The per-mode body of a phase for one part, in neutral code with @refs (both targets build their loops on it). */
-function modeBody(a, phase, part, t) {
+function modeBody(a, phase, part, X) {
+  const t = X;
   const cs = a.components, own = (ph) => cs.map((c) => partCode(c[ph]?.mode, part, t)).filter(Boolean).map((x) => `{\n${x}\n}`).join('\n');
   if (phase === 'p1') return own('p1');
   if (phase === 'p2') {
     const f = cs.map((c) => partCode(c.p2?.force, part, t)).filter(Boolean), pre = cs.map((c) => partCode(c.p2?.pre, part, t)).filter(Boolean).join('\n');
-    return `${pre}\nvar f_ = ${f.length ? f.join(' + ') : '0.0'};\nlet ul_ = step2(@u, @up, @K1, @K2, @UDH*f_);\n@ul = ul_;\n${own('p2').replace(/@ul\b/g, 'ul_')}`;
+    return `${pre}\nvar f_ = ${f.length ? f.join(' + ') : '0.0'};\nlet ul_ = step2(@u, @up, @K1, @K2, @UDH*f_);\n@ul = ul_;\n${own('p2')}`;
   }
   if (phase === 'p3') {
     const f = cs.map((c) => partCode(c.p3?.force, part, t)).filter(Boolean);
@@ -126,6 +121,24 @@ function modeBody(a, phase, part, t) {
   }
   throw new Error(phase);
 }
+
+/**
+ * What an assembly's neutral code may name (src/lang/neutral.js): the counts and the sample t (indices), params
+ * (fixed), states and every phase's sums (floats), the arrays, the outputs; X.raws: target code kept aside.
+ */
+function context(a, t) {
+  const names = { t: { type: 'i', mut: false } };
+  for (const n of a.counts) names[n] = { type: 'i', mut: false };
+  for (const n of a.params) names[n] = { type: 'f', mut: false };
+  for (const n of a.states) names[n] = 'f';
+  for (const x of a.arrays) names[x.name] = x.kind === 'index' ? 'i[]' : 'f[]';
+  for (const o of a.outputs) names[`out_${o}`] = 'f';
+  for (const ph of ['p1', 'p2', 'p3']) for (const n of accOf(a.components, ph)) names[n] = 'f';
+  for (const e of a.events) for (const x of e.list) for (const n of x.acc ?? []) names[n] = 'f';
+  return { t, raws: [], names, refs: [...Object.keys(a.perMode), 'ul', 'un'] };
+}
+/** Neutral code at the step's top level (its declarations stay for what follows), or in a scope of its own. */
+const scalar = (X, code, where, extra = null) => compile(code, { target: X.t, names: extra ? { ...X.names, ...extra } : X.names, keep: !extra, raws: X.raws, where, index: X.index });
 
 /* --------------------------- C --------------------------- */
 
@@ -147,7 +160,7 @@ export function cLayout(a) {
 }
 
 export function emitC(a) {
-  const T = 'c', L = cLayout(a), W = L.words, cs = a.components;
+  const X = context(a, 'c'), L = cLayout(a), W = L.words, cs = a.components;
   const decl = [
     ...a.counts.map((n) => `const unsigned ${n} = H[${W[n]}];`),
     `const unsigned *ev_ = H + ${W.ev}; const float *eva_ = Hf + ${W.eva};`,
@@ -158,11 +171,21 @@ export function emitC(a) {
     ...a.outputs.map((o) => `float *out_${o}_ = base + H[${W[`o_out_${o}`]}];`),
   ];
   const ref = (n) => (n === 'ul' ? 'F_[i]' : n === 'un' ? 'un_' : `${n}[i]`);
-  const loops = (body) => a.parts.map((part, pi) => {
+  // per mode, a loop over each part's modes; names: what the code around it has declared
+  const loops = (body, where, names = X.names) => a.parts.map((part, pi) => {
     const code = body(part);
-    return code.trim() ? `for (unsigned i = ${pi ? `e${pi - 1}` : '0'}; i < e${pi}; i++) {\n${toC(modeRefs(code, ref))}\n}` : '';
+    if (!code.trim()) return '';
+    const c = compile(code, { target: 'c', names: { ...names, i: { type: 'i', mut: false } }, refs: X.refs, ref, raws: X.raws.map((r) => modeRefs(r, ref)), where: `${a.id} ${where} (${part})` });
+    return `for (unsigned i = ${pi ? `e${pi - 1}` : '0'}; i < e${pi}; i++) {\n${c}\n}`;
   }).join('\n');
   const accs = (names) => names.map((n) => `float ${n} = 0;`).join(' ');
+  // an event's code, in its own scope: its arguments, what its s declares (for its loop and s2)
+  const evCode = (e, acc) => {
+    const names = { ...X.names, ...Object.fromEntries(e.args.map((x) => [x, { type: 'f', mut: false }])) }, w = `${a.id} event ${e.name}`;
+    const one = (code, where) => compile(code, { target: 'c', names, keep: true, raws: X.raws, where });
+    return [one(e.list.map((x) => x.s ?? '').join('\n'), w), accs(acc), loops((part) => e.list.map((x) => partCode(x.mode, part, X)).filter(Boolean).join('\n'), `event ${e.name}`, names),
+      one(e.list.map((x) => x.s2 ?? '').join('\n'), w)].join('\n');
+  };
   const events = `for (unsigned k_ = 0; k_ < ${EV_MAX} && ev_[2*k_] <= t; k_++) {
   if (ev_[2*k_] != t) continue;
   const unsigned kind_ = ev_[2*k_ + 1]; const float *A_ = eva_ + 4*k_; (void)A_;
@@ -170,10 +193,7 @@ export function emitC(a) {
     const acc = [...new Set(e.list.flatMap((x) => x.acc ?? []))];
     return `${ki ? 'else ' : ''}if (kind_ == ${ki}) {
 ${e.args.map((x, j) => `const float ${x} = A_[${j}];`).join(' ')}
-${toC(e.list.map((x) => x.s ?? '').join('\n'))}
-${accs(acc)}
-${loops((part) => e.list.map((x) => partCode(x.mode, part, T)).filter(Boolean).join('\n'))}
-${toC(e.list.map((x) => x.s2 ?? '').join('\n'))}
+${evCode(e, acc)}
 }`;
   }).join('\n') + '\n}';
   return `
@@ -185,18 +205,18 @@ EXPORT void ${a.id}_run(unsigned *H, unsigned n) {
   for (unsigned t = 0; t < n; t++) {
 ${events}
 ${accs(accOf(cs, 'p1'))}
-${loops((p) => modeBody(a, 'p1', p, T))}
+${loops((p) => modeBody(a, 'p1', p, X), 'P1')}
 ${target(cs, 'x1', 'c')}
 ${target(cs, 'after1', 'c')}
-${toC(scalars(cs, 's1'))}
+${scalar(X, scalars(cs, 's1'), `${a.id} S1`)}
 ${accs(accOf(cs, 'p2'))}
-${loops((p) => modeBody(a, 'p2', p, T))}
-${toC(scalars(cs, 's2'))}
+${loops((p) => modeBody(a, 'p2', p, X), 'P2')}
+${scalar(X, scalars(cs, 's2'), `${a.id} S2`)}
 ${accs(accOf(cs, 'p3'))}
-${loops((p) => modeBody(a, 'p3', p, T) + '\n@ul = 0.0;')}
+${loops((p) => modeBody(a, 'p3', p, X) + '\n@ul = 0.0;', 'P3')}
 ${target(cs, 'x3', 'c')}
-${toC(scalars(cs, 's3'))}
-${toC(a.out)}
+${scalar(X, scalars(cs, 's3'), `${a.id} S3`)}
+${scalar(X, a.out, `${a.id} out`)}
 ${a.outputs.map((o) => `out_${o}_[t] = out_${o};`).join(' ')}
   }
   for (unsigned i = 0; i < M; i++) { if (__builtin_fabsf(u[i]) < 1e-20f && __builtin_fabsf(up[i]) < 1e-20f) { u[i] = 0; up[i] = 0; } }
@@ -249,16 +269,20 @@ export function wgslLayout(a) {
 }
 
 export function emitWGSL(a, { WG = 256, subgroups = false } = {}) {
-  const T = 'wgsl', O = { WG, subgroups }, L = wgslLayout(a), MX = a.maxModes, J = Math.ceil(MX / WG), RH = subgroups ? WG / 4 : WG, cs = a.components;
+  const X = context(a, 'wgsl'), O = { WG, subgroups }, L = wgslLayout(a), MX = a.maxModes, J = Math.ceil(MX / WG), RH = subgroups ? WG / 4 : WG, cs = a.components;
   const fields = [`ev: array<vec4<u32>, ${EV_MAX / 2}>`, `eva: array<vec4f, ${EV_MAX}>`, ...L.u32.map((n) => `${n}: u32`), ...L.f32.map((n) => `${n}: f32`), ...L.offs.map((n) => `${n}: u32`)];
   for (let i = fields.length - 2 + L.head; i < L.words; i++) fields.push(`pad${i}: u32`);
   const regs = [...Object.keys(a.perMode), 'F_'];
   const buf = { coef: 'md', state: 'st', index: 'ix' };
-  const arrays = (code) => a.arrays.reduce((s, x) => reindex(s, x.name, (k) => `${buf[x.kind]}[Q.o_${x.name} + (${k})]`), code);
+  const kind = Object.fromEntries(a.arrays.map((x) => [x.name, x.kind]));
+  X.index = (n, k) => `${buf[kind[n]]}[Q.o_${n} + (${k})]`;
+  const arrays = (code) => a.arrays.reduce((s, x) => reindex(s, x.name, (k) => X.index(x.name, k)), code);   // target code kept aside
   const ref = (n) => (n === 'ul' ? 'rg_F_[j]' : n === 'un' ? 'un_' : `rg_${n}[j]`);
-  const W = (code) => arrays(toWGSL(code));
-  const loops = (body) => {
-    const br = a.parts.map((part, pi) => `${pi ? 'else ' : ''}if (i < Q.e${pi}) {\n${W(modeRefs(body(part), ref))}\n}`).join(' ');
+  const loops = (body, where, names = X.names, tail = '') => {
+    const br = a.parts.map((part, pi) => {
+      const c = compile(body(part), { target: 'wgsl', names: { ...names, i: { type: 'i', mut: false } }, refs: X.refs, ref, index: X.index, raws: X.raws.map((r) => arrays(modeRefs(r, ref))), where: `${a.id} ${where} (${part})` });
+      return `${pi ? 'else ' : ''}if (i < Q.e${pi}) {\n${c}${tail}\n}`;
+    }).join(' ');
     return `for (var j = 0u; j < ${J}u; j++) {\n  let i = li + j*${WG}u;\n  if (i >= Q.M) { break; }\n  ${br}\n}`;
   };
   // sums: eight at a time through sum8 (a barrier even with none: it publishes workgroup writes)
@@ -272,6 +296,12 @@ export function emitWGSL(a, { WG = 256, subgroups = false } = {}) {
     return out.join('\n');
   };
   const accs = (names) => names.map((n) => `var ${n} = 0.0;`).join(' ');
+  const evCode = (e, acc) => {
+    const names = { ...X.names, ...Object.fromEntries(e.args.map((x) => [x, { type: 'f', mut: false }])) }, w = `${a.id} event ${e.name}`;
+    const one = (code) => compile(code, { target: 'wgsl', names, keep: true, raws: X.raws, index: X.index, where: w });
+    return [one(e.list.map((x) => x.s ?? '').join('\n')), accs(acc), loops((part) => e.list.map((x) => partCode(x.mode, part, X)).filter(Boolean).join('\n'), `event ${e.name}`, names),
+      acc.length ? reduce(acc) : '', one(e.list.map((x) => x.s2 ?? '').join('\n'))].join('\n');
+  };
   // events: two slots a vec4 (sample, kind, sample, kind); all uniform, so their sums may barrier
   const events = `for (var k_ = 0u; k_ < ${EV_MAX}u; k_++) {
   let ek_ = Q.ev[k_ / 2u]; let at_ = select(ek_.x, ek_.z, (k_ & 1u) == 1u); let kind_ = select(ek_.y, ek_.w, (k_ & 1u) == 1u);
@@ -282,11 +312,7 @@ export function emitWGSL(a, { WG = 256, subgroups = false } = {}) {
     const acc = [...new Set(e.list.flatMap((x) => x.acc ?? []))];
     return `${ki ? 'else ' : ''}if (kind_ == ${ki}u) {
 ${e.args.map((x, j) => `let ${x} = A_[${j}];`).join(' ')}
-${W(e.list.map((x) => x.s ?? '').join('\n'))}
-${accs(acc)}
-${loops((part) => e.list.map((x) => partCode(x.mode, part, T)).filter(Boolean).join('\n'))}
-${acc.length ? reduce(acc) : ''}
-${W(e.list.map((x) => x.s2 ?? '').join('\n'))}
+${evCode(e, acc)}
 }`;
   }).join('\n') + '\n}';
   const src = (n) => `${buf[a.perMode[n]]}[Q.o_${n} + i]`;
@@ -324,21 +350,21 @@ fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgro
   for (var t = 0u; t < Q.n; t++) {
 ${events}
 ${accs(a1)}
-${loops((p) => modeBody(a, 'p1', p, T))}
+${loops((p) => modeBody(a, 'p1', p, X), 'P1')}
 ${target(cs, 'x1', 'wgsl', O)}
 ${reduce(a1)}
 ${target(cs, 'after1', 'wgsl', O)}
-${W(scalars(cs, 's1'))}
+${scalar(X, scalars(cs, 's1'), `${a.id} S1`)}
 ${accs(a2)}
-${loops((p) => modeBody(a, 'p2', p, T))}
+${loops((p) => modeBody(a, 'p2', p, X), 'P2')}
 ${reduce(a2)}
-${W(scalars(cs, 's2'))}
+${scalar(X, scalars(cs, 's2'), `${a.id} S2`)}
 ${accs(a3)}
-${loops((p) => modeBody(a, 'p3', p, T) + '\nush[i] = un_;')}
+${loops((p) => modeBody(a, 'p3', p, X), 'P3', X.names, '\nush[i] = un_;')}
 ${target(cs, 'x3', 'wgsl', O)}
 ${reduce(a3)}
-${W(scalars(cs, 's3'))}
-${W(a.out)}
+${scalar(X, scalars(cs, 's3'), `${a.id} S3`)}
+${scalar(X, a.out, `${a.id} out`)}
     if (li == 0u) { ${a.outputs.map((o, k) => `tape[${k ? `${k}u*Q.n + ` : ''}t] = out_${o};`).join(' ')} }
   }
   for (var j = 0u; j < ${J}u; j++) {

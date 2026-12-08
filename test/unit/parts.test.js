@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toC, toWGSL, reindex, emitWGSL, wgslLayout } from '../../src/parts/assembly.js';
+import { reindex, emitWGSL, wgslLayout } from '../../src/parts/assembly.js';
+import { compile } from '../../src/lang/neutral.js';
 import { AssemblyCpu } from '../../src/parts/cpu.js';
 import { DRUM2, drum2Model, drum2Params } from '../../src/parts/drum2.js';
 import { kick } from '../../src/instruments/kick.js';
@@ -9,18 +10,33 @@ import { wasmInstance, maxAbs } from './helpers.js';
 
 test('the neutral language reads the same on both targets', () => {
   const code = 'let a = max(x, 1e-30); var b = 0.5*a; repeat (30) { b += 1.0; if (b > f(N)) { break; } } once { buf[idx(b)] = a; }';
-  const c = toC(code);
+  const names = { x: 'f', N: 'i', buf: 'f[]' };
+  const c = compile(code, { target: 'c', names });
   assert.match(c, /const float a = pa_max\(x, 1e-30f\);/);
-  assert.match(c, /float b = 0\.5f\*a;/);
-  assert.match(c, /for \(int it_ = 0; it_ < 30; it_\+\+\)/);
-  assert.match(c, /\(float\)\(N\)/);
-  assert.match(c, /\{ buf\[\(unsigned\)\(b\)\] = a; \}/);
-  const w = toWGSL(code);
-  assert.match(w, /let a = max\(x, 1e-30\);/);
-  assert.match(w, /for \(var it_ = 0; it_ < 30; it_\+\+\)/);
+  assert.match(c, /float b = 0\.5f \* a;/);
+  assert.match(c, /for \(unsigned it0_ = 0u; it0_ < 30u; it0_\+\+\)/);
+  assert.match(c, /\(\(float\)\(N\)\)/);
+  assert.match(c, /buf\[\(\(unsigned\)\(b\)\)\] = a;/);
+  const w = compile(code, { target: 'wgsl', names, index: (n, k) => `st[o + (${k})]` });
+  assert.match(w, /let a: f32 = max\(x, 1e-30\);/);
+  assert.match(w, /for \(var it0_ = 0u; it0_ < 30u; it0_\+\+\)/);
   assert.match(w, /f32\(N\)/);
-  assert.match(w, /if \(li == 0u\) \{ buf\[u32\(b\)\] = a; \}/);
+  assert.match(w, /if \(li == 0u\) \{\s*st\[o \+ \(u32\(b\)\)\] = a;\s*\}/);
   assert.equal(reindex('a[b[i] + 1] + a[2]', 'a', (k) => `st[o + (${k})]`), 'st[o + (b[i] + 1)] + st[o + (2)]');
+});
+
+test('the neutral language: mistakes are errors, with where they are', () => {
+  const bad = (code, re) => assert.throws(() => compile(code, { target: 'c', names: { x: 'f', N: 'i', buf: 'f[]' }, refs: ['u', 'up'], where: 'test' }), re);
+  bad('let a = y;', /unknown name 'y' \(line 1, column 9\)/);
+  bad('let a = x; a = 1.0;', /'a' is a let/);
+  bad('let a = max(x);', /max takes 2 arguments, not 1/);
+  bad('let a = x + N;', /mixes a float and an index/);
+  bad('buf[x] = 1.0;', /index of 'buf' must be a whole number/);
+  bad('if (x) { }', /condition of an if/);
+  bad('break;', /break outside a repeat/);
+  bad('let a = x * 2.0', /expected ';'/);
+  bad('let a = sin(x);', /unknown function 'sin'/);
+  bad('@q = 1.0;', /no per-mode value '@q'/);
 });
 
 test('the drum assembly lays out its parameter block and state for the GPU', () => {

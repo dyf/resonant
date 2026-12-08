@@ -81,3 +81,17 @@ assembly: components that join an event another component owns (the frets' gaps 
 Not yet: feedback (the amp's sound driving the strings back), the body's and neck's own modes, string-to-
 string sympathetic coupling through the bridge, squeaks from a sliding finger. An acoustic guitar would be the body's turn: a plate and the
 air in it, coupled to the strings at the bridge (a point coupling between parts, the first the assemblies need).
+
+## Engine work after the guitar (the audit's order)
+
+Done: a master limiter; guard rails (a heap arena per engine, per-part tension modulation, bends clamped, modes
+above fs/4 inert); the strings' hot path (the fret contact skipped when no string can reach a fret); everything
+per sample after the simulations in C (`src/dsp`: pickups, amps, rate conversion, the master bus), the GPU
+voices' share of it in the audio thread; one GPU voice core for the drums and strings with voice registries;
+golden spectra and voice logic tests; a thread pool and an Auto that keeps to the CPU's budget; and the code
+generation through a parser: the neutral language is parsed, checked (names, types, argument counts, with the
+assembly, phase and line of a mistake) and written as C or WGSL (`src/lang/neutral.js`), and the kit kernel is
+built by rewriting each instrument's kernel as tokens and declarations (`src/engine/wgsl-tokens.js`), not
+patterns in its text. Both reproduce what they replaced: the golden spectra to rounding, the kit kernel token
+for token. What is still text: target code an assembly brings for one target only (kept aside, its @references
+and arrays filled in by substitution).

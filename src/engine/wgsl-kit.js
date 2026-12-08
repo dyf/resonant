@@ -11,75 +11,109 @@
  *   - its workgroup memory becomes a region of one shared array W: only one instrument runs in a workgroup, so they
  *     overlap, and the kit needs only the largest instrument's (the drum's two grids fill all 32 KB). The u32
  *     ones (the inside-cell mask MB, the scalar wna) live there bit-cast
- *   - its module-scope names (constants, functions, structs) get a suffix; the shared maths stays once
- * All instruments use the same workgroup size.
+ *   - its module-scope names (constants, functions) get a suffix; the shared maths stays once
+ * All instruments use the same workgroup size. The rewrite reads the kernel as tokens and top-level declarations
+ * (src/engine/wgsl-tokens.js), so a name is only ever a name and brackets match.
  */
 import { genWGSL, genRetimeWGSL } from './wgsl.js';
 import { MATH_WGSL } from './wgsl-common.js';
+import { tokens, text, closing, declarations, isName } from './wgsl-tokens.js';
 
 /** Where an instrument's data sits in the shared buffers (in 4-byte words). */
 export const KIT_BUFFERS = ['rw', 'ro', 'rou', 'xba'];
 export const STORAGE = { st: 'rw', tape: 'rw', cr: 'rw', cp: 'rw', fld: 'ro', psi: 'ro', md: 'ro', ix: 'rou', xb: 'xba' };   // md, ix: a kick's model
 
-const words = (re, s) => [...s.matchAll(re)].map((m) => m[1]);
-const notMember = (name) => new RegExp(`(?<![.\\w])${name}(?!\\w)`, 'g');
+const MATH_NAMES = new Set(declarations(tokens(MATH_WGSL)).map((d) => d.name));
 
 /**
- * Rewrite one instrument's kernel text. bases: word offsets of its regions ({st, tape, cr, cp, fld, psi, ix, xb});
- * i: its index (names and binding). Returns { code, struct, run, params, wf, wu }: the rewritten code, its
- * parameter struct, its run function's name and parameter names, and the workgroup words it needs (wf).
+ * Rewrite one instrument's kernel. bases: word offsets of its regions ({st, tape, cr, cp, fld, psi, ix, xb});
+ * i: its index (names and binding). Returns { code, struct, run, params, wf }: the rewritten code, its parameter
+ * struct, its run function's name and parameter names, and the workgroup words it needs (wf). It works on the
+ * kernel's tokens and top-level declarations (src/engine/wgsl-tokens.js), not on patterns in its text.
  */
-/**
- * Rewrite every index expression name[idx] (brackets matched, so idx may hold its own): f(idx, value) gives the
- * replacement, value being the right-hand side when it is the target of a plain assignment `name[idx] = value;`.
- */
-function reindex(s, name, f) {
-  const re = new RegExp(`(?<![.\\w])${name}\\[`, 'g');
-  let out = '', last = 0, m;
-  while ((m = re.exec(s))) {
-    let d = 1, j = m.index + m[0].length;
-    for (; d && j < s.length; j++) d += s[j] === '[' ? 1 : s[j] === ']' ? -1 : 0;
-    const idx = s.slice(m.index + m[0].length, j - 1), as = /^\s*=(?!=)\s*([^;]+);/.exec(s.slice(j));
-    out += s.slice(last, m.index) + f(idx, as ? as[1] : null);
-    last = j + (as ? as[0].length : 0); re.lastIndex = last;
+function rewrite(code, i, bases) {
+  const decls = declarations(tokens(code));
+  let struct = '', wf = 0, run = null;
+  const wg = {}, wu = {}, suffixed = new Set(), keep = [];
+  for (const d of decls) {
+    if (d.kind === 'enable' || d.kind === 'override') continue;                       // the kit says what it enables
+    if (MATH_NAMES.has(d.name) && d.kind !== 'var') continue;                         // the shared maths: once, in the kit
+    if (d.kind === 'struct' && d.name === 'Params') {                                 // the parameter block: renamed
+      const t = d.toks.map((x) => ({ ...x })); t[t.findIndex((x) => x.v === 'Params')].v = `Params_${i}`;
+      struct = text(t).trim(); continue;
+    }
+    if (d.kind === 'var' && (d.space === 'uniform' || d.space === 'storage')) continue; // bindings: the kit's own
+    if (d.kind === 'var' && d.space === 'workgroup') {                                // workgroup memory: a region of W
+      const t = d.toks, c = t.findIndex((x) => x.v === ':'), ty = t[c + 1].v;
+      if (ty === 'array') { const el = t[c + 3].v, n = +t[c + 5].v; (el === 'f32' ? wg : wu)[d.name] = wf; wf += n; }
+      else { wu[d.name] = wf; wf += 1; }
+      continue;
+    }
+    if ((d.kind === 'const' || d.kind === 'fn') && !(d.kind === 'fn' && d.entry)) suffixed.add(d.name);
+    keep.push(d);
   }
-  return out + s.slice(last);
+  const storage = Object.fromEntries(Object.entries(STORAGE).map(([n, buf]) => [n, [buf, bases[n] ?? 0]]));
+  const arrays = { ...storage, ...Object.fromEntries(Object.entries(wg).map(([n, o]) => [n, ['W', o]])) };
+  // the body of every declaration kept, token by token
+  const R = renamer({ arrays, wu, suffixed, i });
+  const out = [];
+  for (const d of keep) {
+    const t = d.toks;
+    let k = 0;
+    if (d.kind === 'fn' && d.entry) {                                                 // the entry point: run_i(...)
+      const f = t.findIndex((x) => x.v === 'fn'), open = f + 2, close = closing(t, open), params = [];
+      for (let j = open + 1; j < close; j++) {
+        if (t[j].v === '@') { j++; if (t[j + 1]?.v === '(') j = closing(t, j + 1); continue; }   // builtins: plain parameters
+        if (t[j].t === 'id' && t[j + 1]?.v === ':') {
+          let e = j + 2, depth = 0;
+          for (; e < close; e++) { if (t[e].v === '<') depth++; else if (t[e].v === '>') depth--; else if (t[e].v === ',' && !depth) break; }
+          params.push({ name: t[j].v, type: text(t.slice(j + 2, e)).trim() }); j = e;
+        }
+      }
+      run = { name: `run_${i}`, params };
+      out.push(`\nfn run_${i}(${params.map((p) => `${p.name}: ${p.type}`).join(', ')})`);
+      k = close + 1;
+    }
+    out.push(R(t.slice(k)));
+  }
+  if (!run) throw new Error('kit: a kernel without an entry point');
+  return { code: out.join(''), struct, run: run.name, params: run.params.map((p) => p.name), wf };
 }
 
-function rewrite(code, i, bases) {
-  let s = code.replace('enable subgroups;\n', '').replace(MATH_WGSL, '');
-  // the parameter struct (renamed; fields left alone) and the bindings (gone: the kit declares its own)
-  let struct = '';
-  s = s.replace(/struct Params \{[^}]*\};/, (m) => { struct = m.replace('struct Params', `struct Params_${i}`); return ''; });
-  s = s.replace(/@group\(0\) @binding\(\d+\) var[^;]*;\n?/g, '').replace(/override VAR: u32 = 0u;\n?/, '').replace(notMember('VAR'), '0u');
-  // workgroup memory: lay out this instrument's arrays (and its u32 scalar) in W
-  let wf = 0;
-  const wg = {}, wu = {};
-  s = s.replace(/var<workgroup> (\w+): (?:array<(f32|u32), (\d+)>|u32);[^\n]*\n?/g, (_m, name, type, n) => {
-    (type === 'f32' ? wg : wu)[name] = wf; wf += type ? +n : 1;
-    return '';
-  });
-  // u32 workgroup values, bit-cast in and out of W: the scalar's writes and uniform loads, the arrays' writes and reads
-  for (const [name, o] of Object.entries(wu)) {
-    s = s.replace(new RegExp(`workgroupUniformLoad\\(&${name}\\)`, 'g'), `bitcast<u32>(workgroupUniformLoad(&W[${o}u]))`);
-    s = s.replace(new RegExp(`(?<![.\\w])${name} = ([^;]+);`, 'g'), `W[${o}u] = bitcast<f32>($1);`);
-    s = reindex(s, name, (idx, v) => (v != null ? `W[${o}u + (${idx})] = bitcast<f32>(${v});` : `bitcast<u32>(W[${o}u + (${idx})])`));
-  }
-  // module-scope names get the suffix
-  const names = [...words(/^const (\w+)/gm, s), ...words(/; const (\w+)/g, s), ...words(/^fn (\w+)\(/gm, s)].filter((n) => n !== 'main');
-  for (const n of new Set(names)) s = s.replace(notMember(n), `${n}_${i}`);
-  // storage and workgroup arrays through the shared ones
-  const at = (arr, o) => (idx, v) => `${arr}[${o}u + (${idx})]` + (v != null ? ` = ${v};` : '');
-  for (const [name, buf] of Object.entries(STORAGE)) s = reindex(s, name, at(buf, bases[name] ?? 0));
-  for (const [name, o] of Object.entries(wg)) s = reindex(s, name, at('W', o));
-  s = s.replace(/(?<![.\w])Q\./g, `Q_${i}.`);
-  // the entry point becomes run_i, its builtins plain parameters
-  let params = [];
-  s = s.replace(/@compute @workgroup_size\(\d+\)\s*\nfn main\((.*)\) \{/, (_m, args) => {
-    params = args.split(',').map((a) => a.replace(/@builtin\([^)]*\)\s*/, '').trim()).filter(Boolean);
-    return `fn run_${i}(${params.join(', ')}) {`;
-  });
-  return { code: s, struct, run: `run_${i}`, params: params.map((p) => p.split(':')[0].trim()), wf };
+/**
+ * Tokens written back with the kit's renames: an array of a shared buffer or of W at its region (buf[o + (k)]),
+ * a u32 in W bit-cast in and out (W[o] = bitcast<f32>(v); bitcast<u32>(W[o])), VAR as 0u, Q as Q_i, the
+ * module's own names with their suffix. Indices and right-hand sides are renamed the same way.
+ */
+function renamer({ arrays, wu, suffixed, i }) {
+  const R = (t) => {
+    const out = [];
+    for (let k = 0; k < t.length; k++) {
+      const x = t[k], name = isName(t, k) ? x.v : null;
+      if (name === 'workgroupUniformLoad' && t[k + 2]?.v === '&' && wu[t[k + 3]?.v] != null && t[k + 4]?.v === ')') {
+        out.push(`${x.pre}bitcast<u32>(workgroupUniformLoad(&W[${wu[t[k + 3].v]}u]))`); k += 4; continue;
+      }
+      if (name != null && wu[name] != null) {
+        let at = `${wu[name]}u`, end = k;
+        if (t[k + 1]?.v === '[') { end = closing(t, k + 1); at = `${wu[name]}u + (${R(t.slice(k + 2, end)).trim()})`; }
+        if (t[end + 1]?.v === '=') {                                                   // a write: to the end of the statement
+          let e = end + 2; while (t[e].v !== ';') { if ('([{'.includes(t[e].v)) e = closing(t, e); e++; }
+          out.push(`${x.pre}W[${at}] = bitcast<f32>(${R(t.slice(end + 2, e)).trim()});`); k = e; continue;
+        }
+        out.push(`${x.pre}bitcast<u32>(W[${at}])`); k = end; continue;
+      }
+      if (name != null && arrays[name] && t[k + 1]?.v === '[') {
+        const [buf, o] = arrays[name], end = closing(t, k + 1);
+        out.push(`${x.pre}${buf}[${o}u + (${R(t.slice(k + 2, end)).trim()})]`); k = end; continue;
+      }
+      if (name === 'VAR') { out.push(`${x.pre}0u`); continue; }
+      if (name === 'Q' && i != null) { out.push(`${x.pre}Q_${i}`); continue; }
+      if (name != null && suffixed.has(name)) { out.push(`${x.pre}${name}_${i}`); continue; }
+      out.push(x.pre + x.v);
+    }
+    return out.join('');
+  };
+  return R;
 }
 
 /**
@@ -119,11 +153,18 @@ fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: ve
 
 /** The step-length change pass for one instrument of the kit (its own small pipeline, on the shared buffers). */
 export function genRetimeWGSLKit(spec, grid, bases) {
-  let s = genRetimeWGSL(spec, grid);
-  s = s.replace(/@group\(0\) @binding\([123]\) var[^;]*;\n/g, '');
-  s = s.replace('@group(0) @binding(0) var<uniform> R: RT;', `@group(0) @binding(0) var<uniform> R: RT;
+  const decls = declarations(tokens(genRetimeWGSL(spec, grid)));
+  const arrays = Object.fromEntries(Object.entries({ st: 'rw', cr: 'rw', ix: 'rou' }).map(([n, buf]) => [n, [buf, bases[n]]]));
+  const R = renamer({ arrays, wu: {}, suffixed: new Set(), i: null });
+  const out = [];
+  for (const d of decls) {
+    if (d.kind === 'var' && (d.space === 'uniform' || d.space === 'storage')) {
+      if (d.space === 'uniform') out.push(`${text(d.toks)}
 @group(0) @binding(1) var<storage, read_write> rw: array<f32>;
 @group(0) @binding(2) var<storage, read> rou: array<u32>;`);
-  for (const [name, buf] of Object.entries({ st: 'rw', cr: 'rw', ix: 'rou' })) s = s.replace(new RegExp(`(?<![.\\w])${name}\\[`, 'g'), `${buf}[${bases[name]}u + `);
-  return s;
+      continue;   // its own storage bindings: the kit's shared ones (above)
+    }
+    out.push(d.kind === 'fn' ? R(d.toks) : text(d.toks));
+  }
+  return out.join('');
 }
