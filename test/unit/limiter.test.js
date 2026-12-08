@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Limiter } from '../../src/cpu/limiter.js';
+import { Limiter as CLimiter } from '../../src/dsp/dsp.js';
+import { wasmInstance } from './helpers.js';
+
+class Limiter extends CLimiter { constructor(sr, o) { super(wasmInstance(), sr, o); } }
 
 const sr = 48000;
 const tone = (amp, n = sr / 2, f = 110) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * f * i) / sr));

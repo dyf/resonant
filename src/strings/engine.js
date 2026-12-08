@@ -122,10 +122,10 @@ export class StringEngine {
     this.made = concat(this.made, x);
     this.events = this.events.filter((e) => e.at >= at);
   }
-  runRaw(n, events) {
-    const out = new Float32Array(n);
+  /** n samples into out (a new array if none is given). */
+  runRaw(n, events, out = new Float32Array(n)) {
     for (let t0 = 0; t0 < n; t0 += OUT_MAX) {
-      const k = Math.min(OUT_MAX, n - t0), ev = events.filter((e) => e.at >= t0 && e.at < t0 + k).map((e) => ({ ...e, at: e.at - t0 }));
+      const k = Math.min(OUT_MAX, n - t0), ev = !events.length ? events : events.filter((e) => e.at >= t0 && e.at < t0 + k).map((e) => ({ ...e, at: e.at - t0 }));
       out.set(this.c.run(k, ev).pickup, t0);
     }
     return out;
@@ -135,7 +135,7 @@ export class StringEngine {
     if (!this.tape || this.tape.length < n) this.tape = new Float32Array(Math.max(n, 1024));
     const out = this.tape.subarray(0, n), made = this.made ?? new Float32Array(0), from = Math.min(made.length, n);
     out.set(made.subarray(0, from));
-    if (n > from) out.set(this.runRaw(n - from, this.events.map((e) => ({ ...e, at: Math.max(0, e.at - from) }))), from);
+    if (n > from) this.runRaw(n - from, this.events.length ? this.events.map((e) => ({ ...e, at: Math.max(0, e.at - from) })) : this.events, out.subarray(from));
     this.made = made.length > n ? made.slice(n) : null;   // (a flush past this run: the next starts with it)
     this.events = [];
     return { pickup: out };

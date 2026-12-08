@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { StringEngine } from '../../src/strings/engine.js';
 import { guitarModel, GUITAR_DEFAULTS } from '../../src/strings/model.js';
 import { guitar, CHORDS } from '../../src/instruments/strings.js';
-import { StringAmp } from '../../src/strings/amp.js';
+import { StringAmp as CAmp } from '../../src/dsp/dsp.js';
+class StringAmp extends CAmp { constructor(fs, k) { super(wasmInstance(), fs, k); } }
 import { wasmInstance, rms } from './helpers.js';
 
 const fs = 48000;

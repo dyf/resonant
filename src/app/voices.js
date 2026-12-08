@@ -20,8 +20,8 @@
  * (the kick's modal engine in the worklet). makeVoice picks one.
  */
 import { buildGrid, nearestInside } from '../engine/grid.js';
-import { makeExcitation, makeOutput, addHit, advance, retime, rampTo, ENGINE } from '../engine/params.js';
-import { Resampler } from '../engine/resample.js';
+import { makeExcitation, pickupOf, addHit, advance, retime, rampTo, ENGINE } from '../engine/params.js';
+import { ampGain } from '../dsp/dsp.js';
 import { ModalEngine } from '../modal/engine.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
 import { airyModes } from '../engine/coupling.js';
@@ -31,7 +31,6 @@ import { DRUM_GESTURES, PEDAL_RATES } from '../instruments/gestures.js';
 import { stringModel, fretLength } from '../strings/model.js';
 import { stringFret, stringPluck, stringDamp, stringBend, stringShape, slideSteps } from '../strings/engine.js';
 import { kindFor, stringLayout, stringRestState } from '../strings/wgsl.js';
-import { StringAmp } from '../strings/amp.js';
 import { EV_MAX } from '../parts/assembly.js';
 
 const SILENT = 1e-5, SLEEP_AFTER = 0.5;   // as in src/cpu/worklet.js
@@ -213,12 +212,11 @@ class GpuVoice extends GridVoice {
     this.busy = true;
     this.setup(ui, mic);
     Object.assign(this, { draining: false, lastVis: null, schedMem: {}, rs: null, produced: null, frames: 0 });
-    this.out = makeOutput(this.spec, this.fs);
     const kernel = await gpu.addVoice(this.spec, this.grid);   // part of the kit: one dispatch for every GPU voice
     if (cfg !== this.cfg) { gpu.release(kernel); return false; }
     gpu.release(this.kernel); this.kernel = kernel;
     if (this.spec.coupling?.kind === 'stretch' && !this.spec.modal) gpu.setAiry(airyModes(null, this.grid, 0, 'stretch'), this.kernel);
-    this.env.audio.post({ t: 'voice', id: this.id, kind: 'ring' }); this.postMix();
+    this.env.audio.post({ t: 'voice', id: this.id, kind: 'ring', pickup: pickupOf(this.spec) }); this.postMix();   // the worklet applies it
     this.wake();
     if (cfg !== this.cfg) return false;
     this.busy = false;
@@ -289,11 +287,8 @@ class GpuVoice extends GridVoice {
     } else k = Math.round(this.fs / 60);
     if (k > 0) (this.engine === 'modal' ? this.playModes : this.playGrid).call(this, k, send, clock);
   }
-  sendSamples(s) {
-    const a = this.env.audio;
-    if (!this.rs || this.rs.outRate !== a.sampleRate || this.rs.inRate !== this.fs) this.rs = new Resampler(this.fs, a.sampleRate);
-    this.send({ t: 'samples', s: this.rs.push(this.out(s)).slice() });   // a compact copy: those are views of reused buffers
-  }
+  /** The simulation's samples, as they are, to the worklet (which does the rest: src/cpu/worklet.js RingVoice). */
+  sendSamples(s) { this.send({ t: 'samples', s: s.slice(), fs: this.fs }); }   // a copy: those are views of reused buffers
   /** Modes sounding: run them here; hand over to the GPU grid when needed. */
   playModes(k, send, clock) {
     const m = this.modal;
@@ -571,11 +566,7 @@ class GpuKickVoice extends KickVoice {
     this.samp += n;
     if (send) this.produced += (n * clock.rate) / this.fs;
   }
-  sendSamples(x) {
-    const a = this.env.audio;
-    if (!this.rs || this.rs.outRate !== a.sampleRate || this.rs.inRate !== this.fs) this.rs = new Resampler(this.fs, a.sampleRate);
-    this.send({ t: 'samples', s: this.rs.push(x).slice() });
-  }
+  sendSamples(x) { this.send({ t: 'samples', s: x.slice(), fs: this.fs }); }
   /** The batter for drawing, from its low modes (as the CPU engine draws it). */
   field(v) {
     const D = this.display, u = v.subarray(this.lay.off.ou, this.lay.off.ou + this.model.M), NN = this.grid.NN, ix = this.grid.ix;
@@ -764,9 +755,10 @@ class GpuStringVoice extends StringBase {
     this.model = model;
     this.lay = gpu.loadModal(kernel, model, stringRestState(stringLayout(model)));
     this.modes = `${model.M.toLocaleString()} modes`;
-    this.amp = new StringAmp(this.fs, spec.ampKind); this.amp.set(spec.amp(ui));
-    Object.assign(this, { events: [], samp: 0, produced: null, asleep: false, quiet: 0, rs: null, frames: 0 });
-    this.env.audio.post({ t: 'voice', id: this.id, kind: 'ring' }); this.postMix();
+    const amp = { kind: spec.ampKind, ...spec.amp(ui) };
+    this.loud = ampGain(spec.ampKind, amp) * spec.outGain;   // for telling silence before the amp
+    Object.assign(this, { events: [], samp: 0, produced: null, asleep: false, quiet: 0, frames: 0 });
+    this.env.audio.post({ t: 'voice', id: this.id, kind: 'ring', amp, gain: spec.outGain }); this.postMix();   // the worklet runs the amp
     this.busy = false;
     return cfg === this.cfg;
   }
@@ -783,14 +775,18 @@ class GpuStringVoice extends StringBase {
   sendOff(at, s, damp) { this.queue({ at: this.samp + this.delayFor(at), kind: 'off', s, damp }); }
   sendBend(at, s, semis, vib) { this.queue({ at: this.samp + this.delayFor(at), kind: 'bend', s, semis, vib }); }
   setStrings(ui) { this.ui = ui; this.queue({ at: this.samp + 1, kind: 'strings', tables: this.spec.tables(ui) }); }
-  setAmp(ui) { this.ui = ui; this.amp.set(this.spec.amp(ui)); }
+  setAmp(ui) {
+    this.ui = ui; const amp = this.spec.amp(ui);
+    this.loud = ampGain(this.spec.ampKind, amp) * this.spec.outGain; this.send({ t: 'amp', amp });
+  }
   update(ui) { this.ui = ui; }
   clear() { this.pendingClear = true; }
   drop() { super.drop(); this.cfg++; this.env.gpu?.release(this.kernel); }
   pushing() { return this.events.length > 0; }
-  listen(s) {
+  /** s: the pickups' samples; g: about the most the amp after them turns them up. */
+  listen(s, g = 1) {
     let peak = 0; for (let i = 0; i < s.length; i++) peak = Math.max(peak, Math.abs(s[i]));
-    this.quiet = peak < SILENT && !this.pushing() ? this.quiet + s.length / this.fs : 0;
+    this.quiet = peak * g < SILENT && !this.pushing() ? this.quiet + s.length / this.fs : 0;
     if (this.quiet > SLEEP_AFTER && !this.asleep) { this.asleep = true; this.send({ t: 'idle' }); this.strings = null; }
   }
   /** One of the voice's events as the kernel's: its table writes and events, at offset off in the batch. */
@@ -812,7 +808,7 @@ class GpuStringVoice extends StringBase {
     const gpu = this.env.gpu, K = this.kernel;
     if (this.pendingClear && K.inFlight === 0) {
       this.model = stringModel(this.spec.def, this.fs, this.model.frets, this.model.opts);
-      this.lay = gpu.loadModal(K, this.model, stringRestState(stringLayout(this.model))); this.amp.reset(); this.pendingClear = false;
+      this.lay = gpu.loadModal(K, this.model, stringRestState(stringLayout(this.model))); this.send({ t: 'clear' }); this.pendingClear = false;
     }
     if (this.asleep || this.pendingClear) return;
     const out = clock.rate, send = clock.running;
@@ -839,10 +835,9 @@ class GpuStringVoice extends StringBase {
     const n = k;
     const sent = gpu.dispatchModal(K, n, lowered.flatMap((l) => l.events), null, {
       samples: (s) => {
-        const x = this.amp.run(s.subarray(0, n).slice()), g = this.spec.outGain;
-        for (let i = 0; i < n; i++) x[i] *= g;
+        const x = s.subarray(0, n);
         if (send) this.sendSamples(x);
-        this.listen(x);
+        this.listen(x, this.loud);
       },
       vis: (v) => { if (++this.frames % 2 === 0) this.strings = this.shapes(v); },
       timing: (wallMs, gpuMs, audioMs) => this.env.load(this, wallMs / audioMs, gpuMs != null ? gpuMs / audioMs : null),
@@ -853,11 +848,7 @@ class GpuStringVoice extends StringBase {
     this.samp += n;
     if (send) this.produced += (n * clock.rate) / this.fs;
   }
-  sendSamples(x) {
-    const a = this.env.audio;
-    if (!this.rs || this.rs.outRate !== a.sampleRate || this.rs.inRate !== this.fs) this.rs = new Resampler(this.fs, a.sampleRate);
-    this.send({ t: 'samples', s: this.rs.push(x).slice() });
-  }
+  sendSamples(x) { this.send({ t: 'samples', s: x.slice(), fs: this.fs }); }
   /** Each string's shape from the state read back. */
   shapes(v) {
     const m = this.model, u = v.subarray(this.lay.off.u, this.lay.off.u + m.M);

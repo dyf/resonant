@@ -128,12 +128,15 @@ export function addHit(ex, h, startS) {
   if (ex.hits.length > 4) ex.hits.shift();
 }
 
+/** The output stage as numbers (for src/dsp/dsp.js Pickup): kind 0..2, the gain, at the reference rate. */
+export function pickupOf(spec) { return { kind: { displacement: 0, velocity: 1, acceleration: 2 }[spec.output.pickup], gain: spec.output.gain, ref: REF_RATE }; }
+
 /**
  * Output stage: displacement, velocity or acceleration at the mic, times the instrument's gain. Velocity and
  * acceleration are differences per 48 kHz sample, so the level doesn't change with the simulation rate.
  * Returns a view of its own buffer, valid until the next call.
  */
-export function makeOutput(spec, fs = REF_RATE) {
+export function makeOutput(spec, fs = REF_RATE) {   // (src/dsp/dsp.js Pickup does this in WebAssembly)
   let a1 = 0, a2 = 0, buf = new Float32Array(1024);
   const kind = { displacement: 0, velocity: 1, acceleration: 2 }[spec.output.pickup];
   const g = spec.output.gain * (fs / REF_RATE) ** kind;

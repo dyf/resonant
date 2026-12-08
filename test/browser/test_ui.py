@@ -233,8 +233,9 @@ def test_strings_play(page, server, engine, inst):
     page.evaluate('kitPeaks()')
     key = 'z' if inst == 'bass' else '1'
     page.keyboard.down(key); page.wait_for_timeout(400); page.keyboard.up(key)
-    # software WebGPU runs the kit's kernel far slower than real time: the note arrives late there
-    for _ in range(40):
+    # software WebGPU runs the kit's kernel far slower than real time (a guitar's chord about 1% of it): the note
+    # arrives late there
+    for _ in range(100):
         page.wait_for_timeout(800)
         peaks = page.evaluate('kitPeaks()')
         if peaks[inst]['peak'] > 1e-3:

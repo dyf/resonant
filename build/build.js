@@ -26,7 +26,7 @@ export function buildWasm(outDir = dist) {
     meta[s.id] = { ...s.grid.cpu, GMAX: CPU_GRID_MAX };
   }
   const c = join(outDir, 'kit.c'), wasm = join(outDir, 'kit.wasm');
-  writeFileSync(c, genCProgram(INSTRUMENTS, cfgs));
+  writeFileSync(c, genCProgram(INSTRUMENTS, cfgs) + '\n' + readFileSync(join(root, 'src', 'dsp', 'dsp.c'), 'utf8'));
   execFileSync('clang', ['--target=wasm32', '-O3', '-msimd128', '-mbulk-memory', '-ffast-math', '-nostdlib',
     '-Wall', '-Werror', '-Wl,--no-entry', '-Wl,--export-dynamic', '-o', wasm, c], { stdio: 'inherit' });
   writeFileSync(join(outDir, 'wasm-meta.json'), JSON.stringify(meta));

@@ -51,13 +51,17 @@ src/
     wgsl-common.js      WGSL pieces all three kernels share (parameters, hits, rod, sums, SAV step)
     coupling.js         the cymbal crash (stretching, or von Kármán stress modes): JS, C and WGSL
     contact.js          the contact force solve between facing cells, for C and WGSL
-    resample.js         simulation rate → sound card rate
     c.js                C generator (compiled to WebAssembly by the build)
   cpu/
     core.js             drives one instrument's WebAssembly functions
-    worklet.js          AudioWorklet: a mix of voices, each playing samples from the page or a worker, or simulating here
+    worklet.js          AudioWorklet: a mix of voices, each playing samples from the page (put through their pickup or
+                        amp and the converter here) or a worker, or simulating here; the master bus
     sim.js              the CPU voices (grid with modes, kick, bass): simulate, resample, sleep; in a worker or the worklet
     voice-worker.js     a worker thread for one CPU voice, sending its samples straight to the worklet
+  dsp/                  the signal processing after the simulation, in WebAssembly: dsp.c (pickups, the
+                        string amps, the sample-rate converter, the limiter, the master bus: room, DC
+                        blocker, gain) built into the engine's module; dsp.js (filter designs and the
+                        converter's table, made at control rate; the objects on the heap)
   parts/                modal assemblies: assembly.js (parts, components, phases, events; emits C and
                         WGSL; lays models out), components.js (tension modulation, shell air, room,
                         contact, mics), strings.js (string components; bass, guitar), drum2.js (kick, toms),
@@ -66,7 +70,7 @@ src/
                         couplings), engine.js (CPU), wgsl.js (GPU): the drum2 assembly
   strings/              the bass and the guitar: model.js (strings → modes, frets, plucks, pickups; each
                         instrument's strings), engine.js (CPU, and the host's steps both engines share),
-                        wgsl.js (GPU kinds), amp.js (a bass amp; a guitar amp with two gain stages)
+                        wgsl.js (GPU kinds); their amps are in dsp/
   modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
                         symmetry-split eigen-solve), eigh.js, bank.js (per-mode tables), kernel.js
                         (C), engine.js, policy.js (when to use which), solver.js + worker.js
@@ -144,7 +148,7 @@ time-stepped so that it can never make the plate unstable
 ## Simulation rate and steps per sample
 
 The page simulates at a chosen rate (32, 40, 44.1 or 48 kHz) and resamples to
-the sound card's rate (`engine/resample.js`: 32-tap Kaiser polyphase, better
+the sound card's rate (`dsp/`: 32-tap Kaiser polyphase, in WebAssembly, better
 than −78 dB in band). Every instrument parameter is defined per 48 kHz sample
 and scaled by the steps per 48 kHz sample (`engine/params.js: stepScale`), so
 pitch, decay, hit strength, the finger and the crash do not depend on the rate
@@ -240,7 +244,10 @@ the cymbal, at 17" thin and washy and 21" thick and dry), a mic, a level and pan
 notes; the picker, the key hint and the MIDI map all come from it. The instrument buttons choose which piece is
 on show (its picture, controls and readouts); the others keep sounding and keep their own settings. The audio
 thread (`cpu/worklet.js`) mixes all voices, each at its level and pan as the drummer hears them, and the mix
-gets a small room (Freeverb's combs and allpasses; the Room control), a DC blocker and a soft limiter.
+gets a small room (Freeverb's combs and allpasses; the Room control), a DC blocker and a look-ahead limiter
+(`dsp/`). Everything per sample after the simulations runs in WebAssembly: the CPU voices do their own pickup,
+amp and rate conversion in their thread; the GPU voices send the page their raw samples and the audio thread
+does it for them, so the page does no per-sample work.
 
 - **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
   softer. They play their piece wherever it is (building it the first time), whatever control has focus.
@@ -345,7 +352,7 @@ About 540 modes in all, up to 5 kHz.
   two octaves; MIDI notes on any channel but 10 (the drums').
 - **Pickups and amp:** two magnetic pickups (neck at 20 cm, bridge at 9 cm from the bridge) read the strings'
   velocity over their poles, blended; then the pickups' resonance with the cable (the tone knob), a preamp
-  that saturates smoothly, and a cabinet. The amp runs wherever the samples are made (`bass/amp.js`).
+  that saturates smoothly, and a cabinet. The amp is C (`dsp/dsp.c`): in a CPU voice's thread, or the audio thread for the GPU.
 - **Engines:** the `bass` assembly (`parts/strings.js`) on the CPU (about 20× real time in a thread) and on
   the GPU (in the kit's kernel). The host computes a string's tables for each fret in double precision and
   writes them to the engine's next arrays before the batch whose event switches to them.

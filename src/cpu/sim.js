@@ -11,14 +11,13 @@
  */
 import { INSTRUMENTS } from '../instruments/index.js';
 import { buildGrid } from '../engine/grid.js';
-import { makeExcitation, makeOutput, addHit, advance, retime, carriesFor, rampTo, ENGINE } from '../engine/params.js';
-import { Resampler } from '../engine/resample.js';
+import { makeExcitation, pickupOf, addHit, advance, retime, carriesFor, rampTo, ENGINE } from '../engine/params.js';
+import { Resampler, StringAmp, Pickup, pickupGain } from '../dsp/dsp.js';
 import { CpuCore } from './core.js';
 import { ModalEngine } from '../modal/engine.js';
 import { KickEngine } from '../kick/engine.js';
 import { StringEngine } from '../strings/engine.js';
 import { stringModel, BASS_DEFAULTS, GUITAR_DEFAULTS } from '../strings/model.js';
-import { StringAmp } from '../strings/amp.js';
 
 const STRING_DEFS = { bass: BASS_DEFAULTS, guitar: GUITAR_DEFAULTS };
 import { airyModes } from '../engine/coupling.js';
@@ -32,12 +31,12 @@ const nowMs = () => (globalThis.performance?.now ? performance.now() : Date.now(
 
 /** A voice that simulates here: produce(n) gives n samples at its rate fs; they are resampled and queued. */
 export class SimVoice {
-  constructor(id, post, fs, host) {
-    this.id = id; this.post = post; this.fs = fs; this.host = host; this.rs = new Resampler(fs, host.rate);
+  constructor(id, post, fs, host, instance) {
+    this.id = id; this.post = post; this.fs = fs; this.host = host; this.instance = instance; this.rs = new Resampler(instance, fs, host.rate);
     this.fifo = new Float32Array(FIFO); this.fr = 0; this.fn = 0;
     this.blocks = 0; this.busyMs = 0; this.audioMs = 0;
   }
-  setRate(fs) { if (fs !== this.fs) { this.fs = fs; this.rs = new Resampler(fs, this.host.rate); this.fn = 0; } }
+  setRate(fs) { if (fs !== this.fs) { this.fs = fs; this.rs.setRates(fs, this.host.rate); this.fn = 0; this.rated?.(fs); } }
   wake() { this.asleep = false; this.quiet = 0; }
   /** Audio time (s) -> samples from now at the simulation rate, for an event due then (0: as soon as possible). */
   delayFor(at) { return at == null ? 0 : Math.max(0, Math.round((at - this.host.now() - this.fn / this.host.rate) * this.fs)); }
@@ -70,8 +69,7 @@ export class SimVoice {
 /** A grid instrument (and its modes) on the CPU. */
 export class GridVoice extends SimVoice {
   constructor(id, post, instance, d, host) {
-    super(id, post, d.fs, host);
-    this.instance = instance;
+    super(id, post, d.fs, host, instance);
     const spec = INSTRUMENTS[d.inst];
     this.core = new CpuCore(instance, spec);
     this.core.setup(buildGrid(spec, d.G, d.R, d.ui));
@@ -79,7 +77,7 @@ export class GridVoice extends SimVoice {
     if (spec.coupling?.kind === 'stretch' && !spec.modal) this.core.setAiry(airyModes(null, this.core.grid, 0, 'stretch'));
     this.K = d.K; this.ex = makeExcitation(); this.ex.frad = d.frad; this.ex.mk = d.mk;
     if (d.act) Object.assign(this.ex.act, d.act);
-    this.out = makeOutput(spec, d.fs);
+    const pk = pickupOf(spec); this.pickup = new Pickup(instance, pk.kind, pickupGain(pk, d.fs)); this.rated = (fs) => this.pickup.set(pk.kind, pickupGain(pk, fs)); this.obuf = new Float32Array(1024);
     this.P = null; this.cfg = d.cfg; this.modal = null; this.engine = 'grid'; this.since = 0;
   }
   ready() { return !!this.P; }
@@ -120,7 +118,12 @@ export class GridVoice extends SimVoice {
     }
   }
   /** n samples from whichever engine fits, handing state over when that changes. */
-  produce(n) { return this.out(this.step(n)); }
+  produce(n) {
+    const x = this.step(n);
+    if (x.length > this.obuf.length) this.obuf = new Float32Array(2 * x.length);
+    const o = this.obuf.subarray(0, x.length); o.set(x);
+    return this.pickup.run(o);
+  }
   step(L) {
     const spec = this.core.spec, m = this.modal?.ready ? this.modal : null;
     if (this.engine === 'modal' && (!m || needsGrid(spec, this.P, this.ex, L))) {
@@ -154,7 +157,7 @@ export class GridVoice extends SimVoice {
 /** The kick drum's modal engine. */
 export class KickVoice extends SimVoice {
   constructor(id, post, instance, d, host) {
-    super(id, post, d.model.fs, host);
+    super(id, post, d.model.fs, host, instance);
     this.kick = new KickEngine(instance); this.mic = 'inside'; this.gain = 1;
     this.onMessage({ ...d, t: 'model' });
   }
@@ -205,11 +208,11 @@ export class KickVoice extends SimVoice {
  */
 export class StringVoice extends SimVoice {
   constructor(id, post, instance, d, host) {
-    super(id, post, d.fs, host);
+    super(id, post, d.fs, host, instance);
     this.P = STRING_DEFS[d.inst];
     this.e = new StringEngine(instance);
     this.e.setModel(stringModel(this.P, d.fs, undefined, d.tables));
-    this.amp = new StringAmp(d.fs, d.amp.kind); this.amp.set(d.amp); this.gain = d.gain; this.due = [];
+    this.gain = d.gain; this.amp = new StringAmp(instance, d.fs, d.amp.kind); this.amp.set(d.amp, this.gain); this.due = [];
   }
   ready() { return this.e.ready; }
   pushing() { return this.due.length > 0; }
@@ -238,9 +241,7 @@ export class StringVoice extends SimVoice {
       for (const x of this.due) x.n -= n;
       for (const x of now) this.apply(x.d, x.n);
     }
-    const x = this.amp.run(this.e.run(n).pickup), g = this.gain;
-    for (let i = 0; i < n; i++) x[i] *= g;
-    return x;
+    return this.amp.run(this.e.run(n).pickup);   // the amp's out gain is the voice's
   }
   report() {
     if (this.asleep) { this.post({ t: 'vis', id: this.id, asleep: true, load: this.busyMs / this.audioMs, engine: 'asleep' }); return; }
