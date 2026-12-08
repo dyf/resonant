@@ -330,7 +330,10 @@ Each cell under the wires (the middle band of the head) carries a bit of wire: a
 holds up against the head (a spring towards a rest just past the head) and that can push the head but never pull
 it. A soft stroke moves the head less than that preload, and the wires ride along with it. A firm one throws the
 head away faster than the wires can follow, and they slap back, over and over and out of step from cell to cell:
-the buzz, louder and longer the harder the stroke, and longer with a loose strainer. Snares off removes them.
+the buzz, louder and longer the harder the stroke, and longer with a loose strainer. Each cell's bit of wire
+rings at its own frequency (spread over a factor of six), so the slaps land out of step and make a noise above
+2 kHz rather than a thud on the head's tone; the head keeps its high partials longer than a tom's for them.
+Snares off removes them.
 The mic hears the head's velocity (a close mic), which carries the buzz. One head stands for both: on a real
 snare the wires touch the bottom head, which the air in the shell drives from the struck one.
 
