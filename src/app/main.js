@@ -440,7 +440,18 @@ segmented('view', (v) => { shared.snapshot = v === '1'; });
 $('inst').replaceChildren(...Object.entries(PIECES).map(([id, p]) => {
   const b = document.createElement('button'); b.dataset.v = id; b.textContent = p.name; b.setAttribute('aria-pressed', String(id === shared.inst)); return b;
 }));
-$('keys').innerHTML = `Keys: ${Object.values(PIECES).filter((p) => p.key).map((p) => `<kbd>${keyName(p.key)}</kbd> ${p.name.toLowerCase()}`).join(', ')}, <kbd>F</kbd> hi-hat foot; <kbd>Z</kbd>…<kbd>/</kbd> bass notes (E minor pentatonic); <kbd>1</kbd>…<kbd>0</kbd> guitar chords (${Object.values(GUITAR_KEYS).join(' ')}; shift: an upstroke); <kbd>↑</kbd> bends, <kbd>↓</kbd> vibrato; hold a bass key and press another: legato; with shift, softer. They play an instrument even while another is on show.`;
+{  // the keyboard's help: each piece's key, then the foot, the bass and the guitar
+  const kbd = (k) => `<kbd>${k}</kbd>`;
+  const drums = Object.values(PIECES).filter((p) => p.key).map((p) => `${kbd(keyName(p.key))} ${p.name.toLowerCase()}`);
+  $('keys').innerHTML = [
+    `Keys: ${[...drums, `${kbd('F')} hi-hat foot`].join(', ')}`,
+    `${kbd('Z')}…${kbd('/')} bass notes (E minor pentatonic)`,
+    `${kbd('1')}…${kbd('0')} guitar chords (${Object.values(GUITAR_KEYS).join(' ')}; shift: an upstroke)`,
+    `${kbd('↑')} bends, ${kbd('↓')} vibrato`,
+    'hold a bass key and press another: legato',
+    'with shift, softer. They play an instrument even while another is on show.',
+  ].join('; ');
+}
 segmented('inst', (v) => { show(v); });
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; audio.post({ t: 'gain', g: volumeGain() }); });
 $('room').addEventListener('input', (e) => { shared.room = +e.target.value; audio.post({ t: 'room', v: shared.room }); });

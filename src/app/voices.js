@@ -32,8 +32,7 @@ import { stringModel, fretLength } from '../strings/model.js';
 import { stringFret, stringPluck, stringDamp, stringBend, stringShape, slideSteps } from '../strings/engine.js';
 import { kindFor, stringLayout, stringRestState } from '../strings/wgsl.js';
 import { EV_MAX } from '../parts/assembly.js';
-
-const SILENT = 1e-5, SLEEP_AFTER = 0.5;   // as in src/cpu/worklet.js
+import { SLEEP_AFTER, peakOf, quietAfter } from '../engine/sleep.js';
 
 /**
  * A round drum's picture turned by angle a (its modes are drawn with the stroke on the +x axis): each cell takes
@@ -87,12 +86,12 @@ class Voice {
     Object.assign(this, { id, spec, env, grid: null, mic: null, finger: null, surface: null, engine: 'grid', busy: true, modes: '', ex: makeExcitation() });
     this.cfg = 0;
   }
-  toGrid([ux, uy]) { return [ux * this.grid.R + this.grid.G / 2, uy * this.grid.R + this.grid.G / 2]; }
+  gridPos([ux, uy]) { return [ux * this.grid.R + this.grid.G / 2, uy * this.grid.R + this.grid.G / 2]; }
   insideAt(u) {
-    const [x, y] = this.toGrid(u), i = Math.floor(x), j = Math.floor(y), G = this.grid.G;
+    const [x, y] = this.gridPos(u), i = Math.floor(x), j = Math.floor(y), G = this.grid.G;
     return i >= 0 && j >= 0 && i < G && j < G && this.grid.inside[j * G + i] === 1;
   }
-  micCell() { return nearestInside(this.grid, ...this.toGrid(this.mic)); }
+  micCell() { return nearestInside(this.grid, ...this.gridPos(this.mic)); }
   /** To this voice's simulating side: its worker thread, or the worklet. */
   send(m) { if (this.worker) this.worker.postMessage(m); else this.env.audio.post({ t: 'to', id: this.id, m }); }
   /**
@@ -186,7 +185,7 @@ class GridVoice extends Voice {
     Object.assign(this, { engine: 'grid', modal: null, modes: spec.modal ? 'computing modes…' : '' });
   }
   hitFor(u, vel) {
-    const s = this.spec, ui = this.ui, [x, y] = this.toGrid(u), R = this.grid.R;
+    const s = this.spec, ui = this.ui, [x, y] = this.gridPos(u), R = this.grid.R;
     return { x, y, w: s.hit.width(ui.hard) * R, amp: s.hit.amp * vel, durS: Math.max(3, Math.round(this.fs * s.hit.seconds(ui.hard))) };
   }
   /** Solve for the instrument's modes (cached), then hand them to whichever engine plays. */
@@ -211,9 +210,24 @@ class GridVoice extends Voice {
   gridLabel() { return `${this.grid.G}×${this.grid.G} · ${this.grid.ix.length.toLocaleString()} cells`; }
 }
 
-/** Grid on the GPU, modes on the page; both post their samples to a ring voice in the worklet. */
-class GpuVoice extends GridVoice {
+/**
+ * What every GPU voice shares: where it runs, and the clock of what it has produced (produced: sound-card
+ * samples sent so far, null until the first batch or after sleeping).
+ */
+const GpuTimed = (Base) => class extends Base {
   backend = 'gpu';
+  where() { const g = this.env.gpu; return `GPU (${g.name}${g.software ? ', software mode, will be slow' : ''})`; }
+  /** Sim samples from now until audio time at (1: as soon as possible). */
+  delayFor(at) {
+    if (at == null || this.produced == null) return 1;
+    const rate = this.env.audio.sampleRate;
+    return Math.max(1, Math.round(((at * rate - this.produced) * this.fs) / rate));
+  }
+  wake() { if (this.asleep) { this.asleep = false; this.produced = null; } this.quiet = 0; }
+};
+
+/** Grid on the GPU, modes on the page; both post their samples to a ring voice in the worklet. */
+class GpuVoice extends GpuTimed(GridVoice) {
   async configure(ui, { mic }) {
     const cfg = ++this.cfg, gpu = this.env.gpu;
     this.busy = true;
@@ -236,7 +250,6 @@ class GpuVoice extends GridVoice {
     this.env.gpu.setAiry(airy, this.kernel);
     this.modal = m;
   }
-  where() { const g = this.env.gpu; return `GPU (${g.name}${g.software ? ', software mode, will be slow' : ''})`; }
   update(ui) {
     const K = this.spec.steps(ui, this.fs, this.grid.R);
     if (K !== this.K && !this.busy) {
@@ -250,14 +263,7 @@ class GpuVoice extends GridVoice {
     this.modal?.setParams(this.P, this.K, this.fs);
     this.wake();
   }
-  /** Sim samples from now until audio time at (1: as soon as possible). */
-  delayFor(at) {
-    if (at == null || this.produced == null) return 1;
-    const rate = this.env.audio.sampleRate;
-    return Math.max(1, Math.round(((at * rate - this.produced) * this.fs) / rate));
-  }
   strike(u, vel, at) { this.wake(); addHit(this.ex, this.hitFor(u, vel), this.ex.samp + this.delayFor(at)); }
-  wake() { if (this.asleep) { this.asleep = false; this.produced = null; } this.quiet = 0; }
   /** Something is still driving the plate: a hit, the finger, the rod on its way. */
   pushing() {
     const a = this.ex.act;
@@ -265,14 +271,13 @@ class GpuVoice extends GridVoice {
   }
   /** After a batch's samples: count silence, and sleep once there has been enough. */
   listen(s) {
-    let peak = 0; for (let i = 0; i < s.length; i++) peak = Math.max(peak, Math.abs(s[i]));
-    this.quiet = peak < SILENT && !this.pushing() ? this.quiet + s.length / this.fs : 0;
+    this.quiet = quietAfter(this.quiet, peakOf(s), s.length / this.fs, this.pushing());
     if (this.quiet > SLEEP_AFTER && !this.asleep) { this.asleep = true; this.send({ t: 'idle' }); this.surface = { u: new Float32Array(this.grid.NN), e: new Float32Array(this.grid.NN) }; }
   }
   setFinger(on, u, rub = 0) {
     this.wake();
     this.finger = on ? u : null;
-    this.ex.finger = on; this.ex.fpos = on ? this.toGrid(u) : this.ex.fpos; if (rub) this.ex.rub = Math.max(this.ex.rub, rub);
+    this.ex.finger = on; this.ex.fpos = on ? this.gridPos(u) : this.ex.fpos; if (rub) this.ex.rub = Math.max(this.ex.rub, rub);
   }
   setMic(u) { this.mic = u; this.ex.mk = this.micCell(); this.modal?.setMic(this.ex.mk); }
   setRod(T, w) { this.wake(); Object.assign(this.ex.act, { T, w }); }
@@ -368,7 +373,7 @@ class CpuVoice extends GridVoice {
   strike(u, vel, at) { this.send({ t: 'hit', h: this.hitFor(u, vel), at }); }
   setFinger(on, u, rub = 0) {
     this.finger = on ? u : null;
-    if (on) this.fpos = this.toGrid(u);
+    if (on) this.fpos = this.gridPos(u);
     this.send({ t: 'finger', on, pos: this.fpos ?? [0, 0], rub });
   }
   setMic(u) { this.mic = u; this.ex.mk = this.micCell(); this.send({ t: 'mic', mk: this.ex.mk }); }
@@ -476,19 +481,10 @@ class KickVoice extends Voice {
  *   loudness()       about the most the worklet turns those up (for telling silence)
  *   onVis(v), slept(), snapshot() / restore(x) (state lower() moves on, put back if the batch is refused)
  */
-const GpuModal = (Base) => class extends Base {
-  backend = 'gpu';
+const GpuModal = (Base) => class extends GpuTimed(Base) {
   /** After the kernel is loaded: start counting. */
   begin() { Object.assign(this, { events: [], samp: 0, produced: null, asleep: false, quiet: 0, frames: 0 }); }
-  where() { const g = this.env.gpu; return `GPU (${g.name}${g.software ? ', software mode, will be slow' : ''})`; }
   thread() { return this.where(); }
-  /** Sim samples from now until audio time at (1: as soon as possible). */
-  delayFor(at) {
-    if (at == null || this.produced == null) return 1;
-    const rate = this.env.audio.sampleRate;
-    return Math.max(1, Math.round(((at * rate - this.produced) * this.fs) / rate));
-  }
-  wake() { if (this.asleep) { this.asleep = false; this.produced = null; } this.quiet = 0; }
   queue(e) { this.wake(); this.events.push({ ...e, seq: (this.seqN = (this.seqN ?? 0) + 1) }); }
   drop() { super.drop(); this.cfg++; this.env.gpu?.release(this.kernel); }
   pushing() { return this.events.length > 0; }
@@ -502,8 +498,7 @@ const GpuModal = (Base) => class extends Base {
   restore() {}
   slept() {}
   listen(s) {
-    let peak = 0; for (let i = 0; i < s.length; i++) peak = Math.max(peak, Math.abs(s[i]));
-    this.quiet = peak * this.loudness() < SILENT && !this.pushing() ? this.quiet + s.length / this.fs : 0;
+    this.quiet = quietAfter(this.quiet, peakOf(s) * this.loudness(), s.length / this.fs, this.pushing());
     if (this.quiet > SLEEP_AFTER && !this.asleep) { this.asleep = true; this.send({ t: 'idle' }); this.slept(); }
   }
   sendSamples(x) { this.send({ t: 'samples', s: x.slice(), fs: this.fs }); }   // a copy: a view of the read-back

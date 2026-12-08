@@ -18,19 +18,17 @@ import { ModalEngine } from '../modal/engine.js';
 import { KickEngine } from '../kick/engine.js';
 import { StringEngine } from '../strings/engine.js';
 import { stringModel, BASS_DEFAULTS, GUITAR_DEFAULTS } from '../strings/model.js';
-
-const STRING_DEFS = { bass: BASS_DEFAULTS, guitar: GUITAR_DEFAULTS };
 import { airyModes } from '../engine/coupling.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
+import { SLEEP_AFTER, peakOf, quietAfter } from '../engine/sleep.js';
 
+const STRING_DEFS = { bass: BASS_DEFAULTS, guitar: GUITAR_DEFAULTS };
 const FIFO = 16384;          // a voice's resampled output waiting for the next blocks
 export const VIS_BLOCKS = 12;  // 128-sample blocks between visual reports
-const SILENT = 1e-5;         // output below this (about -100 dB of a full hit) counts as silence
-const SLEEP_AFTER = 0.5;     // seconds of silence, with nothing pushing, before a voice sleeps
 const nowMs = () => (globalThis.performance?.now ? performance.now() : Date.now());
 
 /** A voice that simulates here: produce(n) gives n samples at its rate fs; they are resampled and queued. */
-export class SimVoice {
+export class Sim {
   constructor(id, post, fs, host, instance) {
     this.id = id; this.post = post; this.fs = fs; this.host = host; this.instance = instance; this.rs = new Resampler(instance, fs, host.rate);
     this.fifo = new Float32Array(FIFO); this.fr = 0; this.fn = 0;
@@ -51,9 +49,8 @@ export class SimVoice {
     while (this.fn < L) {
       const n = Math.max(16, Math.ceil(((L - this.fn) * this.fs) / this.host.rate) + 4);
       const x = this.produce(n);
-      let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(x[i]));
       // silent for a while and nothing pushing it: stop simulating until a message wakes it
-      this.quiet = peak < SILENT && !this.pushing() ? (this.quiet ?? 0) + n / this.fs : 0;
+      this.quiet = quietAfter(this.quiet ?? 0, peakOf(x, n), n / this.fs, this.pushing());
       if (this.quiet > SLEEP_AFTER) this.asleep = true;
       const y = this.rs.push(x);
       for (let i = 0; i < y.length; i++) this.fifo[(this.fr + this.fn + i) & (FIFO - 1)] = y[i];
@@ -67,7 +64,7 @@ export class SimVoice {
 }
 
 /** A grid instrument (and its modes) on the CPU. */
-export class GridVoice extends SimVoice {
+export class GridSim extends Sim {
   constructor(id, post, instance, d, host) {
     super(id, post, d.fs, host, instance);
     const spec = INSTRUMENTS[d.inst];
@@ -155,7 +152,7 @@ export class GridVoice extends SimVoice {
 }
 
 /** The kick drum's modal engine. */
-export class KickVoice extends SimVoice {
+export class KickSim extends Sim {
   constructor(id, post, instance, d, host) {
     super(id, post, d.model.fs, host, instance);
     this.kick = new KickEngine(instance); this.mic = 'inside'; this.gain = 1;
@@ -186,7 +183,16 @@ export class KickVoice extends SimVoice {
   }
   produce(n) {
     // strokes due later: start them at the chunk they fall in (a chunk is a fraction of a millisecond)
-    if (this.due?.length) { for (const s of this.due) s.n -= n; const now = this.due.filter((s) => s.n <= 0); this.due = this.due.filter((s) => s.n > 0); for (const s of now) { if (s.kin) this.kick.setKin(s.kin); if (s.top) this.kick.setTop(s.top); this.kick.stroke(s.v, s.hold); } }
+    if (this.due?.length) {
+      for (const s of this.due) s.n -= n;
+      const now = this.due.filter((s) => s.n <= 0);
+      this.due = this.due.filter((s) => s.n > 0);
+      for (const s of now) {
+        if (s.kin) this.kick.setKin(s.kin);
+        if (s.top) this.kick.setTop(s.top);
+        this.kick.stroke(s.v, s.hold);
+      }
+    }
     const o = this.kick.run(n), x = this.mic === 'inside' ? o.inside : o.front, g = this.gain;   // front and close mics share the outside channel
     for (let i = 0; i < n; i++) x[i] *= g;
     return x;
@@ -206,7 +212,7 @@ export class KickVoice extends SimVoice {
  * page: note { s, fret, how, hold }, off { s, damp }, strings { tables }), the amp after the pickups. Reports each
  * string's shape for drawing.
  */
-export class StringVoice extends SimVoice {
+export class StringSim extends Sim {
   constructor(id, post, instance, d, host) {
     super(id, post, d.fs, host, instance);
     this.P = STRING_DEFS[d.inst];
@@ -251,4 +257,4 @@ export class StringVoice extends SimVoice {
 }
 
 /** The CPU voices by the kind the page asks for (src/app/voices.js simulate()): in the worklet or a worker. */
-export const SIM_VOICES = { grid: GridVoice, kick: KickVoice, strings: StringVoice };
+export const SIM_VOICES = { grid: GridSim, kick: KickSim, strings: StringSim };
