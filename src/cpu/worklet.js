@@ -6,7 +6,7 @@
  *   port  plays samples a voice in a worker thread of its own sends (src/cpu/voice-worker.js);
  *   grid, kick  simulate here, in the audio thread (src/cpu/sim.js): when worker threads are not available.
  * Each voice has a level and a pan; the mix gets a little room (a small Freeverb-style reverb), a DC blocker and
- * a soft limiter, in stereo.
+ * a look-ahead peak limiter (the band together turns down, not up into distortion), in stereo.
  *
  * Messages in:  wasm, gain (master), room (reverb send 0..1), voice {id, kind, ...setup} (adds or replaces),
  *               drop {id}, mix {id, gain, pan}, to {id, m} (a message for one voice: see each class's onMessage).
@@ -15,6 +15,7 @@
  *               under {id} (a ring voice's samples ran out); err.
  */
 import { GridVoice, KickVoice, StringVoice } from './sim.js';
+import { Limiter } from './limiter.js';
 
 const RING = 32768;          // a ring voice's samples posted by the page
 
@@ -115,7 +116,7 @@ class KitProcessor extends AudioWorkletProcessor {
       }
       case 'drop': this.voices.get(d.id)?.close?.(); this.voices.delete(d.id); this.levels.delete(d.id); break;
       case 'to': this.voices.get(d.id)?.onMessage(d.m); break;
-      case 'peaks': this.post({ t: 'peaks', v: Object.fromEntries(this.peaks) }); this.peaks.clear(); break;   // for tests
+      case 'peaks': this.post({ t: 'peaks', v: Object.fromEntries(this.peaks), limit: this.limiter?.minGain ?? 1 }); this.peaks.clear(); if (this.limiter) this.limiter.minGain = 1; break;   // for tests
     }
   }
 
@@ -140,12 +141,15 @@ class KitProcessor extends AudioWorkletProcessor {
     const ro = this.ro, chans = Math.min(2, out.length);   // the node is made with two output channels
     for (let i = 0; i < L; i++) {
       this.room.tick(wet[i] * this.send, ro);
-      for (let ch = 0; ch < chans; ch++) {
+      for (let ch = 0; ch < 2; ch++) {
         const x = (ch ? r[i] : l[i]) + ro[ch];
         const y = x - this.x1[ch] + 0.996 * this.y1[ch]; this.x1[ch] = x; this.y1[ch] = y;   // DC blocker
-        out[ch][i] = Math.tanh(y * this.gain);                                                  // soft limiter
+        (ch ? r : l)[i] = y * this.gain;
       }
     }
+    this.limiter ??= new Limiter(sampleRate);
+    this.limiter.run(l, r);
+    for (let ch = 0; ch < chans; ch++) out[ch].set(ch ? r : l);
   }
 }
 registerProcessor('kit', KitProcessor);
