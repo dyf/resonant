@@ -2,8 +2,8 @@
  * Build: generate C for every instrument, compile it to WebAssembly with clang,
  * bundle the app and the audio worklet with esbuild, and inline everything
  * into single-file pages:
- *   dist/drumkit.html      production
- *   dist/drumkit-dev.html  with the benchmark (open with #bench)
+ *   dist/resonant.html      production
+ *   dist/resonant-dev.html  with the benchmark (open with #bench)
  * Also writes dist/kit.wasm, dist/kit.c and dist/wasm-meta.json for tests.
  */
 import { execFileSync } from 'node:child_process';
@@ -56,7 +56,7 @@ export async function build() {
       .replace('{{WASM}}', () => wasm.toString('base64'))
       .replace('{{WASM_META}}', () => JSON.stringify(meta))
       .replace('{{APP}}', () => app);
-    const out = join(dist, dev ? 'drumkit-dev.html' : 'drumkit.html');
+    const out = join(dist, dev ? 'resonant-dev.html' : 'resonant.html');
     writeFileSync(out, page);
     console.log(`built ${out} (${(page.length / 1024).toFixed(0)} KB)`);
   }

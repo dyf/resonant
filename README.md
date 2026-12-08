@@ -1,8 +1,8 @@
-# Drumkit
+# Resonant
 
-A real-time physical drum and cymbal simulator that runs in the browser. Every
-sound is the instrument's surface itself, simulated at audio rate and picked up
-by a virtual microphone. Each instrument's physics is written **once**, in a
+A physically modelled band that plays in the browser, in real time: drums, cymbals and hi-hat, kick and toms,
+bass and guitar. Every sound is the instrument itself (a head, a plate, a string) simulated at audio rate and
+picked up by a virtual microphone or pickup; nothing is a recording. Each instrument's physics is written **once**, in a
 small checked language, and compiled to two backends:
 
 - **GPU** — WebGPU compute. The whole grid lives in one workgroup's memory; one
@@ -26,15 +26,15 @@ Python 3 with NumPy, pytest and Playwright (Chromium).
 
 ```sh
 npm install
-npm run build        # dist/drumkit.html (production), dist/drumkit-dev.html (+ benchmark)
+npm run build        # dist/resonant.html (production), dist/resonant-dev.html (+ benchmark)
 npm test             # build, unit tests (node), browser tests (pytest + headless Chromium)
 npm run golden       # regenerate test/golden/ from the NumPy reference
 npm run golden:spectra  # regenerate test/spectra/golden.json (the modal instruments' fingerprints)
 ```
 
-`dist/drumkit.html` is a single self-contained file. WebGPU only works on secure
+`dist/resonant.html` is a single self-contained file. WebGPU only works on secure
 pages, so serve it (for example `python3 -m http.server`) and open it from
-`localhost` rather than as a file. Open `dist/drumkit-dev.html#bench` to
+`localhost` rather than as a file. Open `dist/resonant-dev.html#bench` to
 benchmark every instrument on both engines.
 
 ## Layout

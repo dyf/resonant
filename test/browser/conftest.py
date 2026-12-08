@@ -15,7 +15,7 @@ CHROMIUM_ARGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '
 
 @pytest.fixture(scope='session')
 def server():
-    assert (ROOT / 'dist' / 'drumkit.html').exists(), 'run `npm run build` first'
+    assert (ROOT / 'dist' / 'resonant.html').exists(), 'run `npm run build` first'
     out = ROOT / 'dist' / 'test'
     out.mkdir(parents=True, exist_ok=True)
     subprocess.run([str(ROOT / 'node_modules' / '.bin' / 'esbuild'), str(ROOT / 'test' / 'browser' / 'harness.js'),
