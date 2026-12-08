@@ -18,7 +18,12 @@ const HANDS = {
   finger: { width: 0.012, angle: 1.25, time: 0.012, cap: 12 },
   pick: { width: 0.002, angle: 0.8, time: 0.003, cap: 14 },
   thumb: { width: 0.02, angle: 0.45, time: 0.02, cap: 12, palm: 7 },   // the palm resting on the strings at the bridge
+  // slap: the thumb strikes the low strings down onto the frets over the end of the neck; pop: a finger hooks a
+  // high string up and lets it snap back onto them. Both hard and short, so the string rattles on the frets.
+  slap: { width: 0.018, angle: Math.PI, time: 0.0012, cap: 40, at: 0.27, disp: 6e-3 },
+  pop: { width: 0.01, angle: 0, time: 0.004, cap: 30, at: 0.22, disp: 5e-3 },
 };
+const ACTION = (a) => (0.5 + 2.2 * a) * 1e-3;     // the action control: 0.5 mm (rattles) .. 2.7 mm (clean) at the 12th fret
 
 function stringSpec({ id, name, def, open, prefer, controls, outGain, inGain, ampKind, hand, spot, disp, where }) {
   return {
@@ -27,33 +32,40 @@ function stringSpec({ id, name, def, open, prefer, controls, outGain, inGain, am
     gestures: ['note', 'chord'],
     controls,
     /** The string tables' options from the controls: the pickup blend, the strings' age (more high loss). */
-    tables: (ui) => ({ pickup: ui.pickup ?? 0.4, age: 1 + 7 * (ui.age ?? 0.25) ** 1.5 }),
+    tables: (ui) => ({ pickup: ui.pickup ?? 0.4, age: 1 + 7 * (ui.age ?? 0.25) ** 1.5, action: ACTION(ui.action ?? 0.45) }),
     amp: (ui) => ({ kind: ampKind, tone: ui.tone ?? 0.6, drive: ui.drive ?? 0.15, mid: ui.mid ?? 0.5, inGain }),
     /**
      * A note's string and fret: the strings that can play it (fret 0..maxFret), not one holding another note, the
      * one nearest the hand's position (the last fret played), preferring open strings a little and the string just
      * played less.
      */
-    place(pitch, hand = 3, last = -1, busy = []) {
+    place(pitch, hand = 3, last = -1, busy = [], legato = -1) {
       let best = null;
       open.forEach((o, s) => {
         const fret = pitch - o;
-        if (fret < 0 || fret > def.frets || busy[s]) return;
-        const cost = Math.abs(fret - hand) - (fret === 0 ? 1.5 : 0) + (s === last ? 0.3 : 0);
+        if (fret < 0 || fret > def.frets || (busy[s] && s !== legato)) return;
+        // legato: the string already ringing, if the note is within reach on it
+        const cost = Math.abs(fret - hand) - (fret === 0 ? 1.5 : 0) + (s === last ? 0.3 : 0) - (s === legato && Math.abs(fret - hand) <= 7 ? 20 : 0);
         if (!best || cost < best.cost) best = { s, fret, cost };
       });
       return best;
     },
     /** How the hand plucks string s at its fret, at velocity vel (0..1): the engine's pluck. */
     pluckHow(ui, s, fret, vel) {
-      const H = HANDS[ui.hand ?? hand] ?? HANDS.finger, L = fretLength(fret, def.scale);
-      const x = where(ui.where ?? spot);
+      let style = ui.hand ?? hand;
+      if (style === 'slap') style = s < def.strings.length / 2 ? 'slap' : 'pop';   // thumb on the low strings, pop the high
+      const H = HANDS[style] ?? HANDS.finger, L = fretLength(fret, def.scale);
+      const x = Math.min(H.at ?? where(ui.where ?? spot), 0.8 * L);
       // the force for a displacement that grows with velocity (a ghost note .. dug in), whatever the string
-      const d = disp[0] + (disp[1] - disp[0]) * vel * vel, k = pointStiffness(def, s, L, x);
+      const d = H.disp ? H.disp * (0.3 + 0.7 * vel) : disp[0] + (disp[1] - disp[0]) * vel * vel, k = pointStiffness(def, s, L, x);
       return { x, width: H.width, angle: H.angle, time: H.time * (1.3 - 0.5 * vel), force: Math.min(H.cap, k * d) };
     },
     /** Damping (1/s) on a string while a note rings (the palm, if muting), and once it is let go. */
     holdDamp: (ui) => (HANDS[ui.hand ?? hand]?.palm ?? 0) + 30 * (ui.palm ?? 0) ** 1.5,
+    /** Legato (a note while another rings on the string): 'hammer' (hammer-on, pull-off) or 'slide'. */
+    legato: (ui) => ui.legato ?? 'hammer',
+    /** A pull-off plucks a little as the finger leaves the string. */
+    pullHow(ui, s, fret) { return { ...this.pluckHow(ui, s, fret, 0.35), angle: 0.3 }; },
     releaseDamp: (fret) => (fret > 0 ? 35 : 18),               // a lifted finger damps hard; an open string is muted by another
     noteName, hz,
   };
@@ -65,8 +77,10 @@ export const bass = stringSpec({
   where: (w) => 0.2 - 0.16 * w,                    // 20 cm (over the neck pickup) .. 4 cm from the bridge
   disp: [3e-4, 3e-3],                              // ~0.3 mm (ghost) .. 3 mm (dug in)
   controls: [
-    choice('hand', 'Plucking', [['finger', 'Fingers'], ['pick', 'Pick'], ['thumb', 'Thumb, palm muted']], 'finger', { on: 'next' }),
+    choice('hand', 'Plucking', [['finger', 'Fingers'], ['pick', 'Pick'], ['thumb', 'Thumb, muted'], ['slap', 'Slap and pop']], 'finger', { on: 'next' }),
+    choice('legato', 'Legato', [['hammer', 'Hammer-on'], ['slide', 'Slide']], 'hammer', { on: 'next' }),
     slider('where', 'Plucking spot', ['over the neck', 'by the bridge'], 0.45, { on: 'next' }),
+    slider('action', 'Action', ['low, buzzy', 'high, clean'], 0.45, { on: 'setStrings' }),
     slider('pickup', 'Pickups', ['neck', 'bridge'], 0.4, { on: 'setStrings' }),
     slider('age', 'Strings', ['new, bright', 'old, dull'], 0.25, { on: 'setStrings' }),
     slider('tone', 'Tone', ['dark', 'bright'], 0.6, { on: 'setAmp' }),
@@ -81,7 +95,9 @@ export const guitar = stringSpec({
   disp: [2e-4, 2e-3],
   controls: [
     choice('hand', 'Plucking', [['pick', 'Pick'], ['finger', 'Fingers']], 'pick', { on: 'next' }),
+    choice('legato', 'Legato', [['hammer', 'Hammer-on'], ['slide', 'Slide']], 'hammer', { on: 'next' }),
     slider('palm', 'Palm mute', ['open', 'chugging'], 0, { on: 'next' }),
+    slider('action', 'Action', ['low, buzzy', 'high, clean'], 0.45, { on: 'setStrings' }),
     slider('where', 'Picking spot', ['over the neck', 'by the bridge'], 0.5, { on: 'next' }),
     slider('pickup', 'Pickups', ['neck', 'bridge'], 0.75, { on: 'setStrings' }),
     slider('drive', 'Gain', ['clean', 'high gain'], 0.55, { on: 'setAmp' }),

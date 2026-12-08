@@ -18,6 +18,15 @@ CASES = {
         {'k': 1200},
         {'k': 1200, 'ev': [{'kind': 'damp', 's': s, 'rate': 35, 'at': 600} for s in range(6)]},
         {'k': 600}]),
+    # a hard vertical pluck that rattles on the frets, a bend with vibrato, a slide a fret per batch, a hammer-on
+    'techniques': dict(inst='guitar', batches=[
+        {'k': 1000, 'ev': [{'kind': 'fret', 's': 0, 'fret': 3, 'at': 0}, {'kind': 'pluck', 's': 0, 'at': 0, 'force': 5, 'x': 0.09, 'width': 0.002, 'time': 0.003, 'angle': 0.1},
+                           {'kind': 'pluck', 's': 3, 'at': 200, 'force': 1, 'x': 0.09, 'width': 0.002, 'time': 0.003, 'angle': 0.8}]},
+        {'k': 1000, 'ev': [{'kind': 'bend', 's': 3, 'semis': 2, 'vib': 0.4, 'at': 100}]},
+        {'k': 400, 'ev': [{'kind': 'fret', 's': 0, 'fret': 4, 'at': 0}]},
+        {'k': 400, 'ev': [{'kind': 'fret', 's': 0, 'fret': 5, 'at': 0}]},
+        {'k': 1000, 'ev': [{'kind': 'fret', 's': 3, 'fret': 9, 'at': 300}, {'kind': 'bend', 's': 3, 'semis': 0, 'at': 500}]},
+        {'k': 1000}]),
 }
 
 

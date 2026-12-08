@@ -6,6 +6,8 @@
  *   fret(s, fret, at)            string s stopped at a fret from sample `at` of the next run (0: open)
  *   pluck(s, how, at)            pluck string s: { x (m from the bridge), width, angle, force (N), time (s) }
  *   damp(s, rate, at)            damping on string s from then on (1/s): 0 free, ~40 a muting hand
+ *   bend(s, semis, vib, at)      bend string s up by semitones (gliding there), with vibrato of vib semitones
+ *   slide(s, to, dur, at)        slide string s's fretting finger to fret `to`, a fret at a time over dur seconds
  *   run(n)                       -> { pickup } the pickups' signal
  * Events are queued until the next run.
  */
@@ -14,7 +16,8 @@ import { OUT_MAX, EV_MAX } from '../parts/assembly.js';
 import { BASS, GUITAR } from '../parts/strings.js';
 import { stringTables, pluckWeights, fretLength } from './model.js';
 
-export const TABLES = ['K1', 'K2', 'UD', 'UDH', 'LAM', 'PU'];
+export const TABLES = ['K1', 'K2', 'UD', 'UDH', 'LAM', 'PU', 'BZ1', 'BZ2'];
+export const VIBRATO_HZ = 5.5, BEND_MS = 40, FRET_K = 3e6;
 /** The assembly for a model's instrument. */
 export const assemblyFor = (m) => ({ bass: BASS, guitar: GUITAR })[m.P.name];
 
@@ -25,10 +28,26 @@ export function stringAsm(m, touch = 60) {
   for (const k of TABLES) { arrays[k] = m[k]; arrays[`${k}n`] = m[k].slice(); }
   const counts = { M: m.M };
   m.Ns.forEach((N, i) => { counts[`e${i}`] = m.starts[i] + 2 * N; });
-  const params = { h: m.h, eps: 1e-12, touch };
-  a.parts.forEach((p, i) => { params[`beta_${p}`] = m.betas[i]; });
-  return { counts, arrays, params, init: { r: Math.sqrt(2e-12) } };
+  const params = { h: m.h, eps: 1e-12, touch, ...bendParams(m.fs), Kf: FRET_K };
+  const init = { r: Math.sqrt(2e-12), vc: 1 };
+  a.parts.forEach((p, i) => {
+    params[`beta_${p}`] = m.betas[i];
+    const c = fretCompliance(m, i);
+    Object.assign(init, { [`g1_${p}`]: m.gaps[i][0], [`g2_${p}`]: m.gaps[i][1], [`c11_${p}`]: c[0], [`c22_${p}`]: c[1], [`c12_${p}`]: c[2] });
+  });
+  return { counts, arrays, params, init };
 }
+
+/** The bends' glide (a sample's share) and the vibrato oscillator's step. */
+export const bendParams = (fs) => ({ bendA: 1 - Math.exp(-1000 / (BEND_MS * fs)), vibC: Math.cos((2 * Math.PI * VIBRATO_HZ) / fs), vibS: Math.sin((2 * Math.PI * VIBRATO_HZ) / fs) });
+/** How string s gives at its two buzzing frets and between them (sums over its modes, as the kernel's tune event makes them). */
+function fretCompliance(m, s) {
+  let a = 0, b = 0, c = 0;
+  for (let i = m.starts[s]; i < m.starts[s] + 2 * m.Ns[s]; i++) { a += m.BZ1[i] * m.UDH[i] * m.BZ1[i]; b += m.BZ2[i] * m.UDH[i] * m.BZ2[i]; c += m.BZ1[i] * m.UDH[i] * m.BZ2[i]; }
+  return [a, b, c];
+}
+/** The extra tension (N) that bends string s up by semitones (its fundamental's w^2 goes as the tension). */
+export const bendTension = (m, s, semis) => m.P.strings[s].T * (2 ** (semis / 6) - 1);
 
 /**
  * What stopping string s at a fret takes: its next tables (writes into the next arrays, by name, from mode `at`)
@@ -36,9 +55,10 @@ export function stringAsm(m, touch = 60) {
  */
 export function stringFret(m, s, fret, at = 0) {
   const N = m.Ns[s], o = m.starts[s], t = Object.fromEntries(TABLES.map((k) => [k, new Float32Array(2 * N)]));
-  m.betas[s] = stringTables(m.P, s, N, fretLength(fret, m.P.scale), m.fs, t, 0, m.opts);
+  const g = stringTables(m.P, s, N, fret, m.fs, t, 0, m.opts);
+  m.betas[s] = g.beta; m.gaps[s] = [g.g1, g.g2];
   m.frets[s] = fret;
-  return { writes: TABLES.map((k) => ({ name: `${k}n`, at: o, data: t[k] })), event: { name: 'tune', at, args: { str: s } } };
+  return { writes: TABLES.map((k) => ({ name: `${k}n`, at: o, data: t[k] })), event: { name: 'tune', at, args: { str: s, g1: g.g1, g2: g.g2 } } };
 }
 /** A pluck of string s: { x (m from the bridge), width (m), angle (from the vertical), force (N), time (s) }. */
 export function stringPluck(m, s, { x = 0.12, width = 0.012, angle = 1.2, force = 5, time = 0.012 } = {}, at = 0) {
@@ -47,6 +67,13 @@ export function stringPluck(m, s, { x = 0.12, width = 0.012, angle = 1.2, force 
   return { writes: [{ name: 'PLKn', at: m.starts[s], data: w }], event: { name: 'pluck', at, args: { str: s, pF: force, pT: time } } };
 }
 export const stringDamp = (s, rate, at = 0) => ({ name: 'damp', at, args: { str: s, dv: rate } });
+/** A bend of string s to semis semitones (0: back), with vibrato vib semitones deep. */
+export const stringBend = (m, s, semis, vib = 0, at = 0) => ({ name: 'bend', at, args: { str: s, bT: bendTension(m, s, semis), vT: bendTension(m, s, vib) } });
+/** A slide's steps: the frets it passes, each with its time (s) from its start. */
+export function slideSteps(from, to, dur) {
+  const n = Math.abs(to - from), dir = Math.sign(to - from);
+  return Array.from({ length: n }, (_, k) => ({ fret: from + dir * (k + 1), t: (dur * (k + 1)) / (n + 1) }));
+}
 // the bass's names for them (older code and tests)
 export const bassFret = stringFret, bassPluck = stringPluck, bassDamp = stringDamp, bassAsm = stringAsm;
 
@@ -63,6 +90,10 @@ export class StringEngine {
   fret(s, fret, at = 0) { this.apply(stringFret(this.model, s, fret, at)); this.c.set(`beta_${this.a.parts[s]}`, this.model.betas[s]); }
   pluck(s, how = {}, at = 0) { this.apply(stringPluck(this.model, s, how, at)); }
   damp(s, rate, at = 0) { this.push(stringDamp(s, rate, at)); }
+  bend(s, semis, vib = 0, at = 0) { this.push(stringBend(this.model, s, semis, vib, at)); }
+  slide(s, to, dur = 0.12, at = 0) {
+    for (const st of slideSteps(this.model.frets[s], to, dur)) this.fret(s, st.fret, at + Math.round(st.t * this.model.fs));
+  }
   apply({ writes, event }) {
     // a second change to one string's next tables in a run: run up to it first, so the first takes the old ones
     if ((event.name === 'tune' || event.name === 'pluck') && this.events.some((e) => e.args?.str === event.args.str && e.name === event.name)) this.flush(event.at);

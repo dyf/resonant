@@ -44,6 +44,14 @@ export class MidiIn {
       this.on.gesture(mel, { gesture: 'note', on: kind === 0x90 && b > 0, pitch: a, vel: b / 127 }, ms);
       return;
     }
+    // the pitch wheel bends (two semitones either way), the mod wheel (CC 1) adds vibrato, on that channel's strings
+    if (mel && (kind === 0xe0 || (kind === 0xb0 && a === 1))) {
+      const k = (this.wheels ??= new Map()).get(ch) ?? { semis: 0, vib: 0 };
+      if (kind === 0xe0) k.semis = ((((b << 7) | a) - 8192) / 8192) * 2; else k.vib = (b / 127) * 0.6;
+      this.wheels.set(ch, k);
+      this.on.gesture(mel, { gesture: 'bend', semis: k.semis, vib: k.vib }, ms);
+      return;
+    }
     if (kind === 0x90 && b > 0) {
       const m = this.map.notes.get(a); if (!m) return;
       if (m.gesture === 'foot') {   // a pedal note: a quick chick

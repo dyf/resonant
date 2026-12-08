@@ -216,7 +216,7 @@ export class StringVoice extends SimVoice {
   onMessage(d) {
     this.wake();
     switch (d.t) {
-      case 'note': case 'off': case 'strings': this.due.push({ n: this.delayFor(d.at) + Math.round((d.later ?? 0) * this.fs), d }); break;
+      case 'note': case 'off': case 'strings': case 'bend': this.due.push({ n: this.delayFor(d.at) + Math.round((d.later ?? 0) * this.fs), d }); break;
       case 'amp': this.amp.set(d.amp); break;
       case 'clear': { const m = this.e.model; this.e.setModel(stringModel(this.P, this.fs, m.frets, m.opts)); this.amp.reset(); break; }
     }
@@ -224,15 +224,16 @@ export class StringVoice extends SimVoice {
   apply(d, at) {
     const e = this.e, m = e.model;
     if (d.t === 'note') {
-      e.damp(d.s, d.hold ?? 0, at);
+      if (d.hold != null) e.damp(d.s, d.hold, at);
       if (d.fret !== m.frets[d.s]) e.fret(d.s, d.fret, at);
-      e.pluck(d.s, d.how, at);
+      if (d.how) e.pluck(d.s, d.how, at);
     } else if (d.t === 'off') e.damp(d.s, d.damp, at);
+    else if (d.t === 'bend') e.bend(d.s, d.semis, d.vib, at);
     else if (d.t === 'strings') { m.opts = d.tables; for (let s = 0; s < m.Ns.length; s++) e.fret(s, m.frets[s], at); }
   }
   produce(n) {
     if (this.due.length) {
-      const now = this.due.filter((x) => x.n < n);
+      const now = this.due.filter((x) => x.n < n).sort((a, b) => a.n - b.n);
       this.due = this.due.filter((x) => x.n >= n);
       for (const x of this.due) x.n -= n;
       for (const x of now) this.apply(x.d, x.n);

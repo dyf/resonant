@@ -47,6 +47,55 @@ tp_${p} += h;`).join('\n'),
   };
 };
 
+/**
+ * Bends and vibrato: extra tension dT (N) on a string, pulling every mode up through the same term tension
+ * modulation uses (a force -dT LAM_i a_i: the fundamental's w^2 rises by dT k^2/mu, exactly as more tension
+ * raises it). A `bend` event sets a string's target tension (bT) and vibrato depth (vT, N); both glide there
+ * (bendA a sample: a finger takes tens of milliseconds); the vibrato is one oscillator for all strings (vibC,
+ * vibS: its step), kept on the unit circle.
+ */
+export const bends = (a) => {
+  const P = a.parts;
+  return {
+    params: ['bendA', 'vibC', 'vibS'],
+    states: ['vc', 'vs', ...P.flatMap((p) => [`bt_${p}`, `bT_${p}`, `vd_${p}`, `vdT_${p}`])],
+    s1: `{ let c_ = vc*vibC - vs*vibS; let s_ = vc*vibS + vs*vibC; let r_ = 1.5 - 0.5*(c_*c_ + s_*s_); vc = c_*r_; vs = s_*r_; }
+${P.map((p) => `bt_${p} += (bT_${p} - bt_${p})*bendA; vd_${p} += (vdT_${p} - vd_${p})*bendA; let dT_${p} = bt_${p} + vd_${p}*vs;`).join('\n')}`,
+    p2: { force: Object.fromEntries(P.map((p) => [p, `-(dT_${p}*@LAM*@u)`])) },
+    events: { bend: { args: ['str', 'bT', 'vT'], s: P.map((p, i) => `if (${sel(i)}) { bT_${p} = bT; vdT_${p} = vT; }`).join('\n') } },
+  };
+};
+
+/**
+ * Fret buzz: the next two frets towards the bridge, under the string (gaps g1, g2: m below it at rest, set with
+ * the fret by a `tune` event), meet its vertical swing there (BZ1, BZ2: the modes' shapes at the frets). A one-
+ * sided penalty Kf on the overlap, solved at the new step for both frets together (two Gauss-Seidel sweeps of the
+ * linear solve; c: how the string gives at and between the frets, summed when it is tuned), so however stiff, it
+ * cannot destabilise the step. A string that swings wide (a hard pluck, a slap, a low action) rattles on them.
+ */
+export const fretBuzz = (a) => {
+  const P = a.parts;
+  return {
+    params: ['Kf'],
+    states: P.flatMap((p) => [`g1_${p}`, `g2_${p}`, `c11_${p}`, `c22_${p}`, `c12_${p}`]),
+    p2: { acc: P.flatMap((p) => [`y1_${p}`, `y2_${p}`]), mode: Object.fromEntries(P.map((p) => [p, `y1_${p} += @BZ1*@ul; y2_${p} += @BZ2*@ul;`])) },
+    s2: P.map((p) => `var Fz1_${p} = 0.0; var Fz2_${p} = 0.0;
+{ let q1_ = -(y1_${p} + g1_${p}); let q2_ = -(y2_${p} + g2_${p});
+  if (q1_ > 0.0 || q2_ > 0.0) {
+    repeat (2) { Fz1_${p} = Kf*max(0.0, q1_ - c12_${p}*Fz2_${p}) / (1.0 + Kf*c11_${p}); Fz2_${p} = Kf*max(0.0, q2_ - c12_${p}*Fz1_${p}) / (1.0 + Kf*c22_${p}); }
+  } }`).join('\n'),
+    p3: { force: Object.fromEntries(P.map((p) => [p, `@UDH*(@BZ1*Fz1_${p} + @BZ2*Fz2_${p})`])) },
+    events: {
+      // with the string's new tables: its frets' gaps, and how it gives there (sums over its modes)
+      tune: {
+        args: ['str', 'g1', 'g2'], acc: ['ca_', 'cb_', 'cc_'],
+        mode: Object.fromEntries(P.map((p, i) => [p, `if (${sel(i)}) { ca_ += @BZ1*@UDH*@BZ1; cb_ += @BZ2*@UDH*@BZ2; cc_ += @BZ1*@UDH*@BZ2; }`])),
+        s2: P.map((p, i) => `if (${sel(i)}) { g1_${p} = g1; g2_${p} = g2; c11_${p} = ca_; c22_${p} = cb_; c12_${p} = cc_; }`).join('\n'),
+      },
+    },
+  };
+};
+
 /** A magnetic pickup: the strings' velocity over its poles, sum PU_i a_i'. */
 export const magneticPickup = () => ({
   p3: { acc: ['pk'], mode: { '*': 'pk += @PU*(@un - @u);' } },
@@ -58,8 +107,10 @@ export function stringAssembly(id, parts, maxModes = 1024) {
   return assemble({
     id, parts, maxModes,
     components: [
-      tunable(['K1', 'K2', 'UD', 'UDH', 'LAM', 'PU']),
+      tunable(['K1', 'K2', 'UD', 'UDH', 'LAM', 'PU', 'BZ1', 'BZ2']),
       hands,
+      bends,
+      fretBuzz,
       tensionModulation(Object.fromEntries(parts.map((p) => [p, `beta_${p}`]))),
       magneticPickup(),
     ],

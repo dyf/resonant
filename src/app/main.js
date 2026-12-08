@@ -131,6 +131,7 @@ async function perform(piece, e, ms) {
   if (!v) { v = await build(piece); if (!v) return; }
   if (v.busy) return;
   ensureAudio();
+  if (v.spec.kind === 'strings' && (e.gesture === 'note' || e.gesture === 'chord')) lastStrings = piece;
   v.gesture({ ...e, at: e.at ?? clock.at(ms) });
 }
 /** The piece with a pedal the foot works (the hi-hat): the F key and the foot button play it. */
@@ -245,7 +246,8 @@ let drag = null;
 
 fig.addEventListener('contextmenu', (e) => e.preventDefault());
 // a string instrument on show: a string at a fret (past the frets: open), held while the pointer is down
-let stringPointer = null;
+let stringPointer = null, lastStrings = null;
+const arrows = { ArrowUp: false, ArrowDown: false };
 function stringNote(on, at) {
   if (on) {
     const spec = voice.spec, v = 0.65 + 0.2 * Math.random();
@@ -256,7 +258,7 @@ function stringNote(on, at) {
 const stringPoint = (e) => { const r = fig.getBoundingClientRect(); return renderer.stringAt(e.clientX - r.left, e.clientY - r.top, stringLook(voice.spec)); };
 fig.addEventListener('pointerdown', (e) => {
   fig.setPointerCapture(e.pointerId);
-  if (isStrings(voice)) { const at = stringPoint(e); if (at) { ensureAudio(); stringNote(true, at); drag = { tool: 'strings', at }; } return; }
+  if (isStrings(voice)) { const at = stringPoint(e); if (at) { ensureAudio(); stringNote(true, at); drag = { tool: 'strings', at, y0: e.clientY }; } return; }
   const u = pointer(e), tool = e.button === 2 || e.shiftKey ? 'finger' : ui.tool, t = performance.now();
   drag = { tool, u, t };
   if (tool === 'stick') strike(u, 1);
@@ -265,9 +267,21 @@ fig.addEventListener('pointerdown', (e) => {
 });
 fig.addEventListener('pointermove', (e) => {
   if (!drag) return;
-  if (drag.tool === 'strings') {   // sliding along the neck or across the strings: the next note
+  if (drag.tool === 'strings') {
+    // along the string: a slide to the fret under the pointer; across it, within its row: a bend (half a row up
+    // or down: two semitones); onto another string: a new note there
     const at = stringPoint(e);
-    if (at && (at.s !== drag.at.s || at.fret !== drag.at.fret)) { stringNote(false); stringNote(true, at); drag.at = at; }
+    if (at && at.s === drag.at.s && at.fret !== drag.at.fret && at.fret > 0) {
+      const old = stringPointer;
+      stringPointer = { ...old, pitch: voice.spec.open[at.s] + at.fret, ...at };
+      perform(old.piece, { gesture: 'note', on: true, pitch: stringPointer.pitch, s: at.s, fret: at.fret, slide: true });
+      perform(old.piece, { gesture: 'note', on: false, pitch: old.pitch });
+      drag.at = at;
+    } else if (at && at.s !== drag.at.s) { stringNote(false); stringNote(true, at); drag.at = at; drag.y0 = e.clientY; }
+    if (at && at.s === drag.at.s && stringPointer) {
+      const gap = renderer.stringGeometry(voice.spec.open.length).gap, semis = Math.min(1, Math.abs(e.clientY - drag.y0) / (0.5 * gap)) * 2;
+      if (Math.abs(semis - (drag.bend ?? 0)) > 0.05) { drag.bend = semis; perform(stringPointer.piece, { gesture: 'bend', semis, vib: 0 }); }
+    }
     return;
   }
   const u = pointer(e), t = performance.now();
@@ -278,7 +292,11 @@ fig.addEventListener('pointermove', (e) => {
   } else if (drag.tool === 'mic') setMic(u);
   else if (t - drag.t > 90 && Math.hypot(u[0] - drag.u[0], u[1] - drag.u[1]) > 0.045) { strike(u, 0.75); drag.u = u; drag.t = t; } // drum roll
 });
-const lift = () => { if (drag?.tool === 'finger') setFinger(false); if (drag?.tool === 'strings') stringNote(false); drag = null; };
+const lift = () => {
+  if (drag?.tool === 'finger') setFinger(false);
+  if (drag?.tool === 'strings') { if (drag.bend) perform(stringPointer.piece, { gesture: 'bend', semis: 0, vib: 0 }); stringNote(false); }
+  drag = null;
+};
 fig.addEventListener('pointerup', lift);
 fig.addEventListener('pointercancel', lift);
 // the kit's keys work wherever the focus is (a control just clicked, say), except where typing goes
@@ -295,12 +313,22 @@ document.addEventListener('keydown', (e) => {
   for (const [inst, k] of Object.entries(PIECES)) if (e.code === k.key) { e.preventDefault(); play(inst, e.shiftKey ? 0.5 : 1); }
   if (BASS_KEYS[e.code] != null) { e.preventDefault(); perform('bass', { gesture: 'note', on: true, pitch: BASS_KEYS[e.code], vel: e.shiftKey ? 0.45 : 0.85 }); }
   // the number row strums the guitar's chords: down, or up with shift
+  // the arrows bend (up: a whole step) and shake (down: vibrato) whichever strings were played last
+  if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && !e.repeat && lastStrings) {
+    e.preventDefault();
+    arrows[e.code] = true;
+    perform(lastStrings, { gesture: 'bend', semis: arrows.ArrowUp ? 2 : 0, vib: arrows.ArrowDown ? 0.35 : 0 });
+  }
   const ch = GUITAR_KEYS[e.code];
   if (ch) { e.preventDefault(); perform('guitar', { gesture: 'chord', on: true, frets: CHORDS[ch], name: ch, up: e.shiftKey, vel: e.shiftKey ? 0.7 : 0.9 }); }
 });
 document.addEventListener('keyup', (e) => {
   if (BASS_KEYS[e.code] != null) perform('bass', { gesture: 'note', on: false, pitch: BASS_KEYS[e.code] });
   if (GUITAR_KEYS[e.code]) perform('guitar', { gesture: 'chord', on: false });
+  if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && lastStrings && arrows[e.code]) {
+    arrows[e.code] = false;
+    perform(lastStrings, { gesture: 'bend', semis: arrows.ArrowUp ? 2 : 0, vib: arrows.ArrowDown ? 0.35 : 0 });
+  }
 });
 
 function segmented(id, onPick) {
@@ -372,7 +400,7 @@ segmented('view', (v) => { shared.snapshot = v === '1'; });
 $('inst').replaceChildren(...Object.entries(PIECES).map(([id, p]) => {
   const b = document.createElement('button'); b.dataset.v = id; b.textContent = p.name; b.setAttribute('aria-pressed', String(id === shared.inst)); return b;
 }));
-$('keys').innerHTML = `Keys: ${Object.values(PIECES).filter((p) => p.key).map((p) => `<kbd>${keyName(p.key)}</kbd> ${p.name.toLowerCase()}`).join(', ')}, <kbd>F</kbd> hi-hat foot; <kbd>Z</kbd>…<kbd>/</kbd> bass notes (E minor pentatonic); <kbd>1</kbd>…<kbd>0</kbd> guitar chords (${Object.values(GUITAR_KEYS).join(' ')}; shift: an upstroke); with shift, softer. They play an instrument even while another is on show.`;
+$('keys').innerHTML = `Keys: ${Object.values(PIECES).filter((p) => p.key).map((p) => `<kbd>${keyName(p.key)}</kbd> ${p.name.toLowerCase()}`).join(', ')}, <kbd>F</kbd> hi-hat foot; <kbd>Z</kbd>…<kbd>/</kbd> bass notes (E minor pentatonic); <kbd>1</kbd>…<kbd>0</kbd> guitar chords (${Object.values(GUITAR_KEYS).join(' ')}; shift: an upstroke); <kbd>↑</kbd> bends, <kbd>↓</kbd> vibrato; hold a bass key and press another: legato; with shift, softer. They play an instrument even while another is on show.`;
 segmented('inst', (v) => { show(v); });
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; audio.post({ t: 'gain', g: volumeGain() }); });
 $('room').addEventListener('input', (e) => { shared.room = +e.target.value; audio.post({ t: 'room', v: shared.room }); });

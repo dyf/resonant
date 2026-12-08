@@ -17,7 +17,7 @@ import { KickEngine } from '../../src/kick/engine.js';
 import { kickLayout, kickRestState, kickMoveState } from '../../src/kick/wgsl.js';
 import { strikeWeights, micWeights } from '../../src/kick/model.js';
 import { bassModel, guitarModel } from '../../src/strings/model.js';
-import { StringEngine, stringFret, stringPluck, stringDamp } from '../../src/strings/engine.js';
+import { StringEngine, stringFret, stringPluck, stringDamp, stringBend } from '../../src/strings/engine.js';
 import { kindFor, stringLayout, stringRestState } from '../../src/strings/wgsl.js';
 
 let gpu, wasm, wasmModule;
@@ -300,6 +300,7 @@ async function runStringsBoth(sc) {
     const events = [];
     for (const e of b.ev ?? []) {
       if (e.kind === 'damp') { cpu.damp(e.s, e.rate, e.at); events.push(stringDamp(e.s, e.rate, e.at)); continue; }
+      if (e.kind === 'bend') { cpu.bend(e.s, e.semis, e.vib ?? 0, e.at); events.push(stringBend(gm, e.s, e.semis, e.vib ?? 0, e.at)); continue; }
       const step = e.kind === 'fret' ? stringFret(gm, e.s, e.fret, e.at) : stringPluck(gm, e.s, e, e.at);
       for (const w of step.writes) gpu.writeModal(K, w.name, w.data, w.at);
       events.push(step.event);

@@ -29,7 +29,7 @@ import { kickLayout, kickRestState, kickMoveState, KS } from '../kick/wgsl.js';
 import { strikeWeights, micWeights } from '../kick/model.js';
 import { DRUM_GESTURES, PEDAL_RATES } from '../instruments/gestures.js';
 import { stringModel, fretLength } from '../strings/model.js';
-import { stringFret, stringPluck, stringDamp, stringShape } from '../strings/engine.js';
+import { stringFret, stringPluck, stringDamp, stringBend, stringShape, slideSteps } from '../strings/engine.js';
 import { kindFor, stringLayout, stringRestState } from '../strings/wgsl.js';
 import { StringAmp } from '../strings/amp.js';
 import { EV_MAX } from '../parts/assembly.js';
@@ -608,29 +608,72 @@ class StringBase extends Voice {
   start(ui) {
     const n = this.spec.open.length;
     this.ui = ui; this.fs = ui.simRate; this.held = new Map(); this.playing = new Array(n).fill(null);
-    this.hand ??= 3; this.lastS ??= -1; this.notePlayed ??= null; this.chordOn = null;
+    this.fretNow = new Array(n).fill(0); this.stack = Array.from({ length: n }, () => []); this.bent = new Array(n).fill(0);
+    this.hand ??= 3; this.lastS ??= -1; this.notePlayed ??= null; this.chordOn = null; this.bendNow = { semis: 0, vib: 0 };
   }
   gesture(e) {
     if (e.gesture === 'note') return e.on ? this.noteOn(e) : this.noteOff(e);
     if (e.gesture === 'chord') return e.on ? this.chordStrum(e) : this.chordOff(e);
+    if (e.gesture === 'bend') return this.bendTo(e);
   }
-  noteOn({ pitch, vel = 0.8, at, s, fret }) {
-    const spec = this.spec, p = s != null ? { s, fret } : spec.place(pitch, this.hand, this.lastS, this.playing);
+  /** Stop string s at a fret and pluck it (how), or (how null) just move the fretting finger there. */
+  play(at, s, fret, how, hold, later = 0) {
+    this.fretNow[s] = fret;
+    if (this.bent[s] !== this.bendNow.semis + 1e3 * this.bendNow.vib) this.bendString(at, s);
+    this.sendNote(at, s, fret, how, hold, later);
+  }
+  /** Legato on string s from its fret to another: a slide (a fret at a time) or a hammer-on / pull-off. */
+  legatoTo(at, s, fret, slide) {
+    const from = this.fretNow[s];
+    if (fret === from) return;
+    if (slide) {
+      const dur = 0.03 + 0.015 * Math.abs(fret - from);
+      for (const st of slideSteps(from, fret, dur)) this.play(at, s, st.fret, null, null, st.t);
+    } else this.play(at, s, fret, fret < from ? this.spec.pullHow(this.ui, s, fret) : null, null);
+  }
+  noteOn({ pitch, vel = 0.8, at, s, fret, slide = false }) {
+    const spec = this.spec;
+    // a note while another is held on the last string played: legato on it, if it is within reach there
+    const leg = this.lastS >= 0 && this.playing[this.lastS] != null ? this.lastS : -1;
+    const p = s != null ? { s, fret } : spec.place(pitch, this.hand, this.lastS, this.playing, leg);
     if (!p) return;
     if (p.fret > 0) this.hand = p.fret;
     const key = pitch ?? spec.open[p.s] + p.fret;
     this.lastS = p.s; this.notePlayed = spec.open[p.s] + p.fret;
-    this.held.set(key, p); this.playing[p.s] = key;
-    this.sendNote(at, p.s, p.fret, spec.pluckHow(this.ui, p.s, p.fret, vel), spec.holdDamp(this.ui));
+    this.held.set(key, p);
+    if (this.playing[p.s] != null && (p.s === leg || slide)) {
+      this.legatoTo(at, p.s, p.fret, slide || spec.legato(this.ui) === 'slide');
+    } else {
+      this.stack[p.s] = [];
+      this.play(at, p.s, p.fret, spec.pluckHow(this.ui, p.s, p.fret, vel), spec.holdDamp(this.ui));
+    }
+    this.stack[p.s].push(key); this.playing[p.s] = key;
     this.env.changed(this);
   }
   noteOff({ pitch, at }) {
     const p = this.held.get(pitch); if (!p) return;
     this.held.delete(pitch);
-    if (this.playing[p.s] !== pitch) return;   // the string has moved on to another note
+    const st = this.stack[p.s], top = st.at(-1) === pitch;
+    this.stack[p.s] = st.filter((k) => k !== pitch);
+    if (!top || this.playing[p.s] !== pitch) return;   // not the sounding note: nothing to do
+    const back = this.stack[p.s].at(-1);
+    if (back != null) {   // a note still held under it on the string: back to it (a pull-off, or a slide back)
+      const q = this.held.get(back);
+      this.legatoTo(at, p.s, q.fret, this.spec.legato(this.ui) === 'slide');
+      this.playing[p.s] = back; this.notePlayed = this.spec.open[p.s] + q.fret;
+      this.env.changed(this);
+      return;
+    }
     this.playing[p.s] = null;
     this.sendOff(at, p.s, this.spec.releaseDamp(p.fret));
   }
+  /** Bend the strings being played (or the last one) by semis semitones, with vibrato vib semitones deep. */
+  bendTo({ semis = 0, vib = 0, at }) {
+    this.bendNow = { semis, vib };
+    const strings = this.playing.map((k, s) => (k != null ? s : -1)).filter((s) => s >= 0);
+    for (const s of strings.length ? strings : this.lastS >= 0 ? [this.lastS] : []) this.bendString(at, s);
+  }
+  bendString(at, s) { this.bent[s] = this.bendNow.semis + 1e3 * this.bendNow.vib; this.sendBend(at, s, this.bendNow.semis, this.bendNow.vib); }
   /** A chord: frets per string (null: not played, damped), strummed over `spread` seconds, down or up. */
   chordStrum({ frets, vel = 0.85, at, up = false, name }) {
     const spec = this.spec, n = frets.length, order = [...Array(n).keys()];
@@ -640,9 +683,9 @@ class StringBase extends Voice {
     // strings not in the chord are damped by the fretting hand (as a player mutes them)
     for (let s = 0; s < n; s++) if (frets[s] == null && this.playing[s] != null) { this.sendOff(t0, s, 40); this.playing[s] = null; }
     played.forEach((s, k) => {
-      const when = t0 == null ? null : t0 + k * spread, key = `chord:${s}`;
-      this.held.set(key, { s, fret: frets[s] }); this.playing[s] = key;
-      this.sendNote(when, s, frets[s], spec.pluckHow(this.ui, s, frets[s], vel * (0.92 + 0.08 * Math.random())), spec.holdDamp(this.ui), t0 == null ? k * spread : 0);
+      const key = `chord:${s}`;
+      this.held.set(key, { s, fret: frets[s] }); this.playing[s] = key; this.stack[s] = [key];
+      this.play(t0, s, frets[s], spec.pluckHow(this.ui, s, frets[s], vel * (0.92 + 0.08 * Math.random())), spec.holdDamp(this.ui), k * spread);
     });
     this.chordOn = { frets, name }; this.notePlayed = spec.open[played[0]] + frets[played[0]];
     this.hand = Math.max(...played.map((s) => frets[s])) || this.hand;
@@ -653,7 +696,7 @@ class StringBase extends Voice {
     this.chordOn.frets.forEach((f, s) => {
       const key = `chord:${s}`;
       if (f == null || this.playing[s] !== key) return;
-      this.held.delete(key); this.playing[s] = null;
+      this.held.delete(key); this.playing[s] = null; this.stack[s] = [];
       this.sendOff(at, s, this.spec.releaseDamp(f));
     });
     this.chordOn = null;
@@ -687,8 +730,9 @@ class StringVoice extends StringBase {
     this.busy = false;
     return cfg === this.cfg;
   }
-  /** (later: a delay in seconds past `at`, for a strum played now) */
+  /** (later: a delay in seconds past `at`, for a strum played now; how null: no pluck; hold null: damping as it is) */
   sendNote(at, s, fret, how, hold, later = 0) { this.send({ t: 'note', at, later, s, fret, how, hold }); }
+  sendBend(at, s, semis, vib) { this.send({ t: 'bend', at, s, semis, vib }); }
   sendOff(at, s, damp) { this.send({ t: 'off', at, s, damp }); }
   setStrings(ui) { this.ui = ui; this.send({ t: 'strings', tables: this.spec.tables(ui) }); }
   setAmp(ui) { this.ui = ui; this.send({ t: 'amp', amp: this.spec.amp(ui) }); }
@@ -737,6 +781,7 @@ class GpuStringVoice extends StringBase {
   queue(e) { this.wake(); this.events.push({ ...e, seq: (this.seqN = (this.seqN ?? 0) + 1) }); }
   sendNote(at, s, fret, how, hold, later = 0) { this.queue({ at: this.samp + this.delayFor(at) + Math.round(later * this.fs), kind: 'note', s, fret, how, hold }); }
   sendOff(at, s, damp) { this.queue({ at: this.samp + this.delayFor(at), kind: 'off', s, damp }); }
+  sendBend(at, s, semis, vib) { this.queue({ at: this.samp + this.delayFor(at), kind: 'bend', s, semis, vib }); }
   setStrings(ui) { this.ui = ui; this.queue({ at: this.samp + 1, kind: 'strings', tables: this.spec.tables(ui) }); }
   setAmp(ui) { this.ui = ui; this.amp.set(this.spec.amp(ui)); }
   update(ui) { this.ui = ui; }
@@ -752,10 +797,11 @@ class GpuStringVoice extends StringBase {
   lower(e, off) {
     const m = this.model, out = { writes: [], events: [] }, add = (x) => { out.writes.push(...x.writes); out.events.push({ ...x.event, at: off }); };
     if (e.kind === 'note') {
-      out.events.push(stringDamp(e.s, e.hold ?? 0, off));
+      if (e.hold != null) out.events.push(stringDamp(e.s, e.hold, off));
       if (e.fret !== m.frets[e.s]) add(stringFret(m, e.s, e.fret, off));
-      add(stringPluck(m, e.s, e.how, off));
+      if (e.how) add(stringPluck(m, e.s, e.how, off));
     } else if (e.kind === 'off') out.events.push(stringDamp(e.s, e.damp, off));
+    else if (e.kind === 'bend') out.events.push(stringBend(m, e.s, e.semis, e.vib, off));
     else if (e.kind === 'strings') { m.opts = e.tables; for (let s = 0; s < m.Ns.length; s++) add(stringFret(m, s, m.frets[s], off)); }
     return out;
   }

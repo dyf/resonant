@@ -11,7 +11,13 @@
  * V = EA/(8 L) (int u_x^2)^2 = beta G^2, G = sum LAM_n a_n^2, LAM_n = k_n^2 / mu, beta = EA / (8 L).
  *
  * What the engine needs for each string at each fret (stringTables): the update coefficients K1, K2, UD, UDH
- * (as the drum's), LAM, the pickups' weights PU; for each pluck, the plucking hand's weights PLK.
+ * (as the drum's), LAM, the pickups' weights PU, and where the next two frets towards the bridge are (BZ1, BZ2:
+ * the vertical modes' shapes there) and how far below the string they sit (the gaps): a string swinging wide
+ * enough meets them and buzzs. For each pluck, the plucking hand's weights PLK.
+ *
+ * The action: how high the string sits above the frets, given at the 12th fret of the open string (a12); the
+ * saddle twice that above the fret plane, the string a straight line from the fret it is stopped at (or the nut)
+ * to the saddle, plus a little relief (the neck's bow, deepest midway).
  *
  * An instrument (BASS_DEFAULTS, GUITAR_DEFAULTS): its scale, strings (open pitch f, tension T (N), open-string
  * inharmonicity B, the steel core's diameter, which is what stretches), losses, pickups, how far up its modes go.
@@ -82,13 +88,25 @@ export function modeCounts(P) {
 
 const sinc = (x) => (Math.abs(x) < 1e-8 ? 1 : Math.sin(x) / x);
 
+/** How far below the string at rest each of the next two frets towards the bridge sits (m; far: none there). */
+export function fretGaps(P, fret, action = 1.6e-3, relief = 1.5e-4) {
+  const L = fretLength(fret, P.scale), hs = 2 * action, far = 1;
+  return [1, 2].map((j) => {
+    if (fret + j > P.frets) return { x: 0, gap: far };
+    const x = fretLength(fret + j, P.scale), bow = relief * Math.sin((Math.PI * x) / P.scale);
+    return { x, gap: hs * (1 - x / L) + bow };
+  });
+}
+
 /**
- * One string's tables at speaking length L (fs: the simulation rate; age scales s2), written into the arrays at
- * offset o (2N modes: N vertical, then N horizontal). Modes above 0.45 fs or fmax x 2 are made inert (K1 = 2,
- * K2 = 1, UDH = 0: they hold zero). Returns beta (scaled by h^2) for the tension modulation.
+ * One string's tables stopped at a fret (fs: the simulation rate; age scales s2; action, relief: m), written into
+ * the arrays at offset o (2N modes: N vertical, then N horizontal). Modes above 0.45 fs or fmax x 2 are made inert
+ * (K1 = 2, K2 = 1, UDH = 0: they hold zero). Returns beta (scaled by h^2) for the tension modulation and the two
+ * frets' gaps.
  */
-export function stringTables(P, si, N, L, fs, out, o, { age = 1, pickup = 0.5 } = {}) {
-  const s = stringConsts(P.strings[si], P.scale, P.E_steel), h = 1 / fs, norm = Math.sqrt(2 / (s.mu * L));
+export function stringTables(P, si, N, fret, fs, out, o, { age = 1, pickup = 0.5, action = 1.6e-3, relief = 1.5e-4 } = {}) {
+  const L = fretLength(fret, P.scale), s = stringConsts(P.strings[si], P.scale, P.E_steel), h = 1 / fs, norm = Math.sqrt(2 / (s.mu * L));
+  const frets = fretGaps(P, fret, action, relief);
   const { neck, bridge, aperture, horizontal } = P.pickups;
   // how much the string moves the pickup's field: its steel, about its mass (a heavy wound string far more than a
   // thin plain one, which is why the poles are staggered), relative to the set's middle
@@ -100,9 +118,12 @@ export function stringTables(P, si, N, L, fs, out, o, { age = 1, pickup = 0.5 } 
       if (pol === 1) w *= 1 + P.split;
       const f = w / (2 * Math.PI);
       if (f > 0.45 * fs || f > 2 * P.fmax) {
-        out.K1[i] = 2; out.K2[i] = 1; out.UD[i] = 0; out.UDH[i] = 0; out.LAM[i] = 0; out.PU[i] = 0;
+        out.K1[i] = 2; out.K2[i] = 1; out.UD[i] = 0; out.UDH[i] = 0; out.LAM[i] = 0; out.PU[i] = 0; out.BZ1[i] = 0; out.BZ2[i] = 0;
         continue;
       }
+      // the frets meet the vertical swing only
+      out.BZ1[i] = pol === 0 && frets[0].x ? norm * Math.sin(k * frets[0].x) : 0;
+      out.BZ2[i] = pol === 0 && frets[1].x ? norm * Math.sin(k * frets[1].x) : 0;
       const dec = (P.s0 + P.s2 * age * f * f) * (pol === 0 ? P.vertical : 1);
       // the exact frequency and decay (as the drum's modes), K1 = 2 - A1 and K2 = 1 - A2 from the doubles
       const R = Math.exp(-dec * h), wd = Math.sqrt(Math.max(w * w - dec * dec, 0));
@@ -114,7 +135,7 @@ export function stringTables(P, si, N, L, fs, out, o, { age = 1, pickup = 0.5 } 
       out.PU[i] = norm * win * mag * ((1 - pickup) * at(neck) + pickup * at(bridge)) * (pol === 0 ? 1 : horizontal);
     }
   }
-  return (s.EA / (8 * L)) * h * h;
+  return { beta: (s.EA / (8 * L)) * h * h, g1: frets[0].gap, g2: frets[1].gap };
 }
 
 /**
@@ -142,10 +163,10 @@ export function pointStiffness(P, si, L, x) {
 export function stringModel(P, fs = 48000, frets = P.strings.map(() => 0), opts = {}) {
   const Ns = modeCounts(P), M = 2 * Ns.reduce((a, b) => a + b, 0);
   const arr = () => new Float32Array(M);
-  const t = { K1: arr(), K2: arr(), UD: arr(), UDH: arr(), LAM: arr(), PU: arr() };
+  const t = { K1: arr(), K2: arr(), UD: arr(), UDH: arr(), LAM: arr(), PU: arr(), BZ1: arr(), BZ2: arr() };
   const starts = []; let o = 0;
-  const betas = Ns.map((N, si) => { starts.push(o); const b = stringTables(P, si, N, fretLength(frets[si], P.scale), fs, t, o, opts); o += 2 * N; return b; });
-  return { P, fs, h: 1 / fs, M, Ns, starts, frets: [...frets], betas, ...t, opts };
+  const got = Ns.map((N, si) => { starts.push(o); const b = stringTables(P, si, N, frets[si], fs, t, o, opts); o += 2 * N; return b; });
+  return { P, fs, h: 1 / fs, M, Ns, starts, frets: [...frets], betas: got.map((g) => g.beta), gaps: got.map((g) => [g.g1, g.g2]), ...t, opts };
 }
 export const bassModel = (p = {}, fs = 48000, frets, opts) => stringModel({ ...BASS_DEFAULTS, ...p }, fs, frets, opts);
 export const guitarModel = (p = {}, fs = 48000, frets, opts) => stringModel({ ...GUITAR_DEFAULTS, ...p }, fs, frets, opts);

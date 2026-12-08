@@ -73,6 +73,11 @@ Done: the bass's code became a family (`src/strings`): an instrument is its stri
 pickups; one assembly factory builds its kernel and C. The guitar adds chords and strums, palm muting, MIDI on
 its own channel, a pickup weighting by string mass, and a two-stage, oversampled amp with a cabinet.
 
-Not yet, for either: bends and vibrato, slides, fret buzz and slap, feedback (the amp's sound driving the
-strings back), the body's and neck's own modes. An acoustic guitar would be the body's turn: a plate and the
+Then the techniques, for both: bends and vibrato (extra tension through the tension-modulation term, gliding;
+an in-kernel oscillator), slides (a fret at a time), hammer-ons and pull-offs (legato), fret buzz (two frets
+under each string as an implicit one-sided contact; the action as a control) and slap and pop. New in the
+assembly: components that join an event another component owns (the frets' gaps and compliances with `tune`).
+
+Not yet: feedback (the amp's sound driving the strings back), the body's and neck's own modes, string-to-
+string sympathetic coupling through the bridge, squeaks from a sliding finger. An acoustic guitar would be the body's turn: a plate and the
 air in it, coupled to the strings at the bridge (a point coupling between parts, the first the assemblies need).

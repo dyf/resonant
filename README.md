@@ -369,6 +369,20 @@ strings, which move fastest, don't drown the wound ones, as staggered poles bala
   stages, soft then harder and a little lopsided, at twice the sample rate so their harmonics don't fold back;
   bass, mid and treble; a 4×12 cabinet (the speakers' low resonance, their presence peak, a steep roll-off).
   Gain goes from clean to high gain, the level roughly even.
+- **Techniques** (both instruments):
+  - *Bends and vibrato:* extra tension on a string, through the same term tension modulation uses (every
+    mode's ω² rises by ΔT k²/μ: a whole-step bend lands within a cent), gliding over ~40 ms; vibrato from one
+    oscillator in the kernel (5.5 Hz). Drag across a held string (half a row: two semitones), hold ↑ (a whole
+    step) or ↓ (vibrato), or the MIDI pitch and mod wheels.
+  - *Slides:* the fretting finger moves a fret at a time (the pitch steps, as on frets), the string's motion
+    kept. Drag along a held string, or play legato with Legato set to Slide.
+  - *Hammer-ons and pull-offs:* a note while another rings on its string moves the finger without a pluck (a
+    pull-off plucks a little as the finger leaves); letting the new note go goes back to the one still held.
+  - *Fret buzz:* the next two frets towards the bridge sit under the string by the action (set at the 12th
+    fret; the saddle twice that; a little neck relief). A one-sided penalty on the overlap, solved implicitly
+    for both frets together, so it is stable however stiff: a hard pluck, a low action or a slap rattles.
+  - *Slap and pop* (the bass's "Slap and pop" style): the thumb strikes the low strings down onto the frets
+    over the end of the neck; a finger snaps the high strings up and lets them hit the frets.
 - A strum is up to eighteen events (a damp, a fret and a pluck per string): a batch takes up to 16, and the
   engines split the rest at the sample they fall on.
 
