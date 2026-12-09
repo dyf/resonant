@@ -172,30 +172,35 @@ export class KickSim extends Sim {
         break;
       case 'stroke':
         if (d.at != null && this.delayFor(d.at) > 0) { (this.due ??= []).push({ n: this.delayFor(d.at), v: d.v, hold: d.hold, kin: d.kin, top: d.top }); break; }
-        if (d.kin) this.kick.setKin(d.kin);
-        if (d.top) this.kick.setTop(d.top);
-        this.kick.stroke(d.v, d.hold); break;
+        this.strike(d); break;
       case 'release': this.kick.release(); break;
       case 'beater': this.kick.setBeater(d.beater); break;
       case 'mic': this.mic = d.mic; this.gain = d.gain; if (d.outside) this.kick.setOutside(d.outside); break;
       case 'clear': this.kick.reset(); break;
     }
   }
+  /** n samples; a stroke due within them starts at its own sample (the run is split there). */
   produce(n) {
-    // strokes due later: start them at the chunk they fall in (a chunk is a fraction of a millisecond)
-    if (this.due?.length) {
-      for (const s of this.due) s.n -= n;
-      const now = this.due.filter((s) => s.n <= 0);
-      this.due = this.due.filter((s) => s.n > 0);
-      for (const s of now) {
-        if (s.kin) this.kick.setKin(s.kin);
-        if (s.top) this.kick.setTop(s.top);
-        this.kick.stroke(s.v, s.hold);
+    if (!this.buf || this.buf.length < n) this.buf = new Float32Array(Math.max(n, 1024));
+    const due = this.due ?? [], x = this.buf.subarray(0, n), g = this.gain;
+    due.sort((a, b) => a.n - b.n);
+    for (let done = 0; ;) {
+      if (due.length && due[0].n <= done) { this.strike(due.shift()); continue; }
+      const until = due.length ? Math.min(n, due[0].n) : n;
+      if (until > done) {
+        const o = this.kick.run(until - done), y = this.mic === 'inside' ? o.inside : o.front;   // front and close mics share the outside channel
+        for (let i = 0; i < until - done; i++) x[done + i] = y[i] * g;
+        done = until;
       }
+      if (done >= n) break;
     }
-    const o = this.kick.run(n), x = this.mic === 'inside' ? o.inside : o.front, g = this.gain;   // front and close mics share the outside channel
-    for (let i = 0; i < n; i++) x[i] *= g;
+    for (const s of due) s.n -= n;
     return x;
+  }
+  strike(s) {
+    if (s.kin) this.kick.setKin(s.kin);
+    if (s.top) this.kick.setTop(s.top);
+    this.kick.stroke(s.v, s.hold);
   }
   report(L) {
     if (this.asleep) { this.post({ t: 'vis', id: this.id, asleep: true, load: this.busyMs / this.audioMs, engine: 'asleep' }); return; }
@@ -256,5 +261,5 @@ export class StringSim extends Sim {
   }
 }
 
-/** The CPU voices by the kind the page asks for (src/app/voices.js simulate()): in the worklet or a worker. */
+/** The CPU voices by the kind the page asks for (src/core/voices.js simulate()): in the worklet or a worker. */
 export const SIM_VOICES = { grid: GridSim, kick: KickSim, strings: StringSim };

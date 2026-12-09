@@ -10,7 +10,7 @@
  * strokes keep their spacing exactly instead of moving with when the page happened to see them.
  */
 
-import { midiMap } from './kit.js';
+import { midiMap } from '../core/kit.js';
 
 const CHICK_MS = 90;   // a pedal note (no position controller): the foot down this long, then up
 

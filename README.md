@@ -11,7 +11,9 @@ small checked language, and compiled to two backends:
   land on the exact sample and other GPU work (a training job) can't cause dropouts.
 
 The page lets you switch engine, instrument, drum shape and grid size while it
-plays, and shows a load meter for whichever engine is running.
+plays, and shows a load meter for whichever engine is running. The same engine
+also runs without a browser: `bin/render.js` renders a score to a WAV file in
+Node, on the CPU or the GPU (see "Headless" below and `docs/headless.md`).
 
 The kit: kick, snare, three toms, hi-hat, crash and ride (and a drum of any
 shape to play with on its own), an electric bass and an electric guitar. The kick,
@@ -34,6 +36,20 @@ npm test             # build, unit tests (node), browser tests (pytest + headles
 npm run golden       # regenerate test/golden/ from the NumPy reference
 npm run golden:spectra  # regenerate test/spectra/golden.json (the modal instruments' fingerprints)
 ```
+
+## Headless
+
+```sh
+npm run build
+node bin/render.js examples/groove.json -o groove.wav            # on the CPU
+node bin/render.js examples/groove.json -o groove.wav --stems stems --backend gpu
+```
+
+A score is JSON: the pieces of the kit with their settings, then gestures (strokes, notes, chords, the
+pedal) and setting changes at times in seconds. It renders sample-timed and repeatable: the same score,
+backend and seed give the same samples. The output is a 32-bit float stereo WAV of the mix, and with
+`--stems` a mono WAV per piece. The GPU engine needs Dawn's WebGPU for Node: `npm install webgpu`. The
+design, and what is still to come, is in `docs/headless.md`.
 
 `dist/resonant.html` is a single self-contained file. WebGPU only works on secure
 pages, so serve it (for example `python3 -m http.server`) and open it from
@@ -59,10 +75,14 @@ src/
     coupling.js         the cymbal crash (stretching, or von Kármán stress modes): JS, C and WGSL
     contact.js          the contact force solve between facing cells, for C and WGSL
     c.js                C generator (compiled to WebAssembly by the build)
+  core/                 the band, with no page (docs/headless.md): session.js (the kit's pieces, settings,
+                        voices, gestures, control changes), voices.js (one playing instrument each, whatever
+                        engine runs it), mixer.js (the voices mixed: ring and port voices, levels, the master
+                        bus), gpu.js (the WebGPU host, given a device), kit.js (the kit's pieces),
+                        offline.js (render a score, sample-timed), node-gpu.js (Dawn for Node)
   cpu/
     core.js             drives one instrument's WebAssembly functions
-    worklet.js          AudioWorklet: a mix of voices, each playing samples from the page (put through their pickup or
-                        amp and the converter here) or a worker, or simulating here; the master bus
+    worklet.js          AudioWorklet: the mixer (core/mixer.js) as the page's sound
     sim.js              the CPU voices (grid with modes, kick, bass): simulate, resample, sleep; in a worker or the worklet
     voice-worker.js     a worker thread for CPU voices (a slot each), sending their samples straight to the worklet
   dsp/                  the signal processing after the simulation, in WebAssembly: dsp.c (pickups, the
@@ -81,10 +101,12 @@ src/
   modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
                         symmetry-split eigen-solve), eigh.js, bank.js (per-mode tables), kernel.js
                         (C), engine.js, policy.js (when to use which), solver.js + worker.js
-  app/                  page: main.js (state and wiring), voices.js (one playing instrument each,
-                        whatever engine runs it), kit.js (the kit's pieces), midi.js, thread.js,
-                        gpu.js, audio.js, draw.js, meter.js,
+  app/                  the page, the session's realtime driver: main.js (controls, input, the picture,
+                        Auto), clock.js (one output delay; where a voice runs), audio.js, pool.js and
+                        thread.js (worker threads), midi.js, draw.js, meter.js,
                         bench.js (dev build only), ui.html (markup and styles)
+bin/render.js           the headless renderer's command line: a score in, a WAV out
+examples/               scores for it
 build/build.js          generate C → clang → WebAssembly; esbuild bundles; inline into one HTML
 test/
   unit/                 node --test: language, grids and parameter layout, code generation,

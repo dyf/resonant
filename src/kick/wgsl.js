@@ -74,7 +74,7 @@ export function kickMoveState(oldM, oldLay, old, m, lay) {
   return s;
 }
 
-/** The two-head drum as a kind of modal kernel for the GPU host (src/app/gpu.js). */
+/** The two-head drum as a kind of modal kernel for the GPU host (src/core/gpu.js). */
 export const DRUM2_KIND = {
   name: 'drum2', tapes: 2, words: KQ_WORDS, nWord: KQ_N, capacity: KICK_CAPACITY,
   wgsl: (o) => genKickWGSL(o), layout: kickLayout,
