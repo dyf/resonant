@@ -25,8 +25,8 @@ export const kick = {
   prefer: 'cpu', cpuCost: 0.3,   // where Auto runs it: its modes run at ~4× real time on a CPU thread, 1.5× on the GPU
   look: 0,
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },   // drawing only
-  fields: [], fieldValue: {}, carries: [], params: [],
-  mask: (x, y) => SHAPES.round(x, y),
+  fields: [], carries: [], params: [],
+  geometry: { mask: SHAPES.round, fields: {} },
   steps: () => 1,
   noPitch: ['', ''],
   outGain: { inside: 1 / 800, front: 1 / 24 },          // Pa -> output units, about the drum's level for a full stroke

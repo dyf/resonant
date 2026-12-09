@@ -3,8 +3,8 @@
 #   natively (clang):   cmake -S runtime -B build-native -G Ninja && cmake --build build-native
 #   Emscripten:         emcmake cmake -S runtime -B build-wasm -G Ninja && cmake --build build-wasm
 #
-# (npm run runtime does both.) It needs the compiler's output in ../dist (npm run build): kit_specs.inc now, kit.c
-# when the grid core comes over (module 4).
+# (npm run runtime does both.) It needs the compiler's output in ../dist (npm run build): kit_specs.inc and
+# kit_geometry.inc now, kit.c when the grid core comes over (module 4).
 cmake_minimum_required(VERSION 3.24)
 project(resonant LANGUAGES C CXX)
 
@@ -19,9 +19,10 @@ if(NOT EXISTS "${KIT_DIR}/kit_specs.inc")
   message(FATAL_ERROR "${KIT_DIR}/kit_specs.inc is missing: run npm run build first")
 endif()
 
-add_library(resonant STATIC src/spec.cpp src/params.cpp)
+add_library(resonant STATIC src/spec.cpp src/params.cpp src/grid.cpp)
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
-target_compile_options(resonant PRIVATE -Wall -Wextra -Werror)
+# no fused multiply-adds: the runtime computes as JavaScript does, step by IEEE-rounded step (src/lang/geometry.js hypot)
+target_compile_options(resonant PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
 
 # the differential tests' entry points (test/runtime): an ES module for Node
 if(EMSCRIPTEN)

@@ -140,11 +140,17 @@ code generation, so mistakes are reported with the instrument name, line and col
 Numbers must be floats (`2.0`, not `2`). Helpers are small pure functions
 (`let … ; return …;`) that may use parameters but not the grid.
 
+The instrument's geometry is in the same language (`spec.geometry`,
+`src/lang/geometry.js`): its outline and per-cell fields as bodies of a cell's
+place `x, y` (in instrument radii) ending in a `return`, with `atan2`, `hypot`,
+`pow`, `floor` and `spot(x, y)` (a fixed pseudo-random number for a place) as
+well. They run when a grid is built, in JavaScript and in the C++ runtime.
+
 ### Adding an instrument
 
 Create `src/instruments/<name>.js` exporting a spec like `drum.js` or
 `cymbal.js` — grid sizes per backend, steps per sample, parameters, fields,
-carries, mask, `setParams`, hit and finger settings, the `update`, and its
+carries, geometry, `setParams`, hit and finger settings, the `update`, and its
 `controls` — and add it to `src/instruments/index.js`. The controls
 (`instruments/controls.js`) are a list of sliders, choices and held buttons,
 each naming the setting it sets (what `setParams` reads), its default, its

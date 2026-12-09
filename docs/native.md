@@ -113,7 +113,7 @@ because the old runtime is still there to compare with until the last step.
 | order | module | from |
 |---|---|---|
 | 1 | parameters: layout, packing, ramps, excitations, hits *(done)* | `src/engine/params.js` |
-| 2 | grids, shapes, masks, row spans | `src/engine/grid.js`, `src/instruments/shapes.js` |
+| 2 | grids, shapes, masks, row spans *(done)* | `src/engine/grid.js`, `src/instruments/shapes.js` |
 | 3 | signal-processing design: amp filters, resampler table, pickup gains | `src/dsp/dsp.js` |
 | 4 | the grid core and the plate coupling's stress modes | `src/cpu/core.js`, `src/engine/coupling.js` |
 | 5 | mode shapes: probing the operators, the symmetric split, `eigh`, the modal bank, the policy | `src/modal` |
@@ -193,10 +193,29 @@ between steps.
      actuator, ramps), retiming and the carried Laplacian. Its test runs every instrument at four rates and
      step counts through 300 random batches (hits, presses, rubs, actuator moves, parameter changes, odd
      batch sizes) and compares every block and the excitation after each.
+   - **Module 2, grids.** *(Done.)* An instrument's outline and fields were JavaScript closures, and a grid
+     can be any size the user picks (16 up to the backend's maximum), so they can't be baked at build time.
+     They are now written in the instrument language (`spec.geometry`, `src/lang/geometry.js`): bodies of a
+     cell's x, y with a few more built-ins (`atan2`, `hypot`, `pow`, `floor`, and `spot`, the snare's hash).
+     The compiler emits them as JavaScript, which `buildGrid` runs, and as C++ (`dist/kit_geometry.inc`),
+     which `runtime/src/grid.cpp` runs. The page's bundles get the JavaScript precompiled by the build, so
+     the workers don't carry the parser (+14 KB to the page). Every grid the old closures built (each
+     instrument and outline, sizes 16 to 128) comes out the same to the bit.
+
+     One change was needed to agree: the language's `hypot` is `sqrt(x*x + y*y)` in both, not `Math.hypot`
+     and `std::hypot`, which aren't correctly rounded and differ in the last bit: at G 119 the cymbal has
+     cells exactly on its rim (45² + 24² = 51²), and they fell inside in one and outside in the other. The
+     runtime is built with `-ffp-contract=off`, so no compiler fuses that into an FMA. `atan2`, `pow` and
+     `cos` still come from each platform's library. Over the ~1,700 grids tested no outline depends on their
+     last bit, but a new outline could, and the test would show it.
+
+     The test compares inside cells, the mask texture, row spans, the nearest inside cell exactly, and the
+     fields to an f32 ulp, for every instrument and outline at every size from 16 to 128 at three scales. A
+     shifted cell centre, a changed hash constant or a mis-scaled texture each fail it.
    - **`setParams`**, the controls-to-physics formulas each instrument writes in JavaScript, is needed by
      the session (module 9). Porting it by hand would write every instrument twice. The plan: write it in
      the instrument language, which the compiler already emits as C for the update rule, and emit it as C
-     and JavaScript both.
+     and JavaScript both, as module 2 does the geometry.
 4. **The browser on the engine.** The worklet and the voice workers host `resonant.wasm` (built by
    Emscripten) instead of the JavaScript sims and mixer, and the page drives the engine's session. The
    JavaScript runtime is deleted. The browser suite is the acceptance test. The page stays one file: the

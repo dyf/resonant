@@ -1,6 +1,13 @@
 #include "resonant/spec.hpp"
 
+#include <cmath>
+
+#include "resonant/geometry.hpp"
+
 namespace resonant {
+namespace {
+#include "kit_geometry.inc"
+}  // namespace
 
 const std::vector<Spec> &specs() {
   static const std::vector<Spec> all = {

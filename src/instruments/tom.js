@@ -33,7 +33,7 @@ export const tom = {
     choice('kmic', 'Microphone', [['top', 'Close, over the head'], ['front', '1 m in front']], 'top', { on: 'setKickMic' }),
   ],
   kind: 'kick',                 // the two-head modal engine, as the kick (src/kick)
-  mask: (x, y) => SHAPES.round(x, y),
+  geometry: { mask: SHAPES.round, fields: {} },
   outGain: { inside: 1 / 400, front: 1 / 14, top: 1 / 300 },   // about the kick's level for a full stroke
   verb: 'hit',
   mic: 'top',

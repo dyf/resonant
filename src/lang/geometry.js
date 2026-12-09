@@ -1,0 +1,101 @@
+/**
+ * An instrument's geometry, written once in the instrument language (src/lang/lang.js) and run by both runtimes:
+ * the outline (which cells are inside) and the per-cell fields, as functions of the cell's place x, y in
+ * instrument radii (y down). They run when a grid is built, in double precision: in JavaScript (geometryOf, for
+ * src/engine/grid.js) and in the C++ runtime (cppGeometry, compiled in through build/kit-data.js).
+ *
+ * spec.geometry = {
+ *   helpers: [{ name, args, body }],   functions of floats the bodies below may call (not each other)
+ *   mask: body | { variant: body },    ends in `return <inside?>;` (variants: by ui.shape, the first by default)
+ *   fields: { name: body },            one per spec.fields, each ending in `return <value>;`
+ * }
+ */
+import { parse, emit } from './lang.js';
+
+/** A number as a float literal of the language (2 -> '2.0'). */
+export const lit = (v) => { const s = String(v); return /[.eE]/.test(s) ? s : `${s}.0`; };
+
+/**
+ * A fixed pseudo-random number in [0, 1) for a place (in radii): the language's spot(x, y). The C++ runtime has
+ * the same (runtime/include/resonant/geometry.hpp).
+ */
+export function spot(x, y) {
+  let h = Math.imul(Math.round(x * 4096) | 0, 73856093) ^ Math.imul(Math.round(y * 4096) | 0, 19349663);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+/**
+ * The language's hypot(x, y): sqrt(x*x + y*y), whose every step IEEE rounds exactly, so it is the same to the bit
+ * in every JavaScript engine and C library (Math.hypot and std::hypot are not: they differ in the last bit, and a
+ * cell exactly on an outline, 45² + 24² = 51², fell inside in one and outside in the other).
+ */
+export const hypot = (x, y) => Math.sqrt(x * x + y * y);
+
+const variantsOf = (mask) => (typeof mask === 'string' ? { default: mask } : mask);
+
+/** Parse and check an instrument's geometry: { helpers, masks: {variant: ast}, fields: {name: ast} }. */
+export function compileGeometry(spec) {
+  const g = spec.geometry, where = (w) => `${spec.name} ${w}`;
+  if (!g) throw new Error(`${spec.name}: no geometry`);
+  const missing = spec.fields.filter((f) => !(f in (g.fields ?? {})));
+  if (missing.length) throw new Error(`${spec.name}: no geometry for field ${missing.join(', ')}`);
+  const base = { params: [], fields: [], carries: [], geometry: true, mode: 'helper' };
+  const helpers = (g.helpers ?? []).map((h) => ({ ...h, ast: parse(h.body, { ...base, helpers: {}, args: h.args, where: where(`geometry helper ${h.name}`) }) }));
+  const known = Object.fromEntries(helpers.map((h) => [h.name, h.args.length]));
+  const body = (src, w) => parse(src, { ...base, helpers: known, args: ['x', 'y'], where: where(w) });
+  return {
+    helpers,
+    masks: Object.fromEntries(Object.entries(variantsOf(g.mask)).map(([v, src]) => [v, body(src, `mask ${v}`)])),
+    fields: Object.fromEntries(spec.fields.map((f) => [f, body(g.fields[f], `field ${f}`)])),
+  };
+}
+
+/** The body of a JavaScript function (of spot, hypot) that returns { masks: {variant: fn}, fields: {name: fn} }. */
+export function jsSource(spec) {
+  const c = compileGeometry(spec);
+  const fn = (args, ast) => `function (${args.join(', ')}) {\n${emit(ast, 'js', { helperPrefix: 'h_', indent: '  ' })}\n}`;
+  return `${c.helpers.map((h) => `const h_${h.name} = ${fn(h.args, h.ast)};`).join('\n')}
+return {
+  masks: { ${Object.entries(c.masks).map(([v, a]) => `${JSON.stringify(v)}: ${fn(['x', 'y'], a)}`).join(',\n')} },
+  fields: { ${Object.entries(c.fields).map(([f, a]) => `${JSON.stringify(f)}: ${fn(['x', 'y'], a)}`).join(',\n')} },
+};`;
+}
+
+/**
+ * The page's bundles get every instrument's jsSource from the build (build/build.js defines
+ * globalThis.__RESONANT_GEOMETRY__ as { id: source }, and __RESONANT_GEOMETRY_BUILT__ as true, which esbuild folds),
+ * so they don't carry the language's compiler; elsewhere it compiles on first use.
+ */
+const sourceOf = (spec) => (globalThis.__RESONANT_GEOMETRY_BUILT__ ? globalThis.__RESONANT_GEOMETRY__[spec.id] : jsSource(spec));
+
+const cache = new WeakMap();
+/**
+ * The geometry as JavaScript functions: { mask(x, y, ui) -> inside?, fields: { name(x, y) -> value } }.
+ * Compiled once per spec.
+ */
+export function geometryOf(spec) {
+  if (cache.has(spec)) return cache.get(spec);
+  const made = new Function('spot', 'hypot', sourceOf(spec))(spot, hypot);
+  const first = Object.keys(made.masks)[0];
+  const out = { mask: (x, y, ui = {}) => (made.masks[ui.shape] ?? made.masks[first])(x, y), fields: made.fields, variants: Object.keys(made.masks) };
+  cache.set(spec, out);
+  return out;
+}
+
+/** C identifiers for an instrument's geometry functions. */
+export const cppName = (spec, kind, name) => `geo_${spec.id}_${kind}_${name}`;
+
+/** The geometry of every instrument as C++ functions (double (*)(double, double)), for the runtime. */
+export function cppGeometry(specs) {
+  return specs.map((spec) => {
+    const c = compileGeometry(spec), pre = `geo_${spec.id}_h_`;
+    const fn = (name, args, ast) => `static double ${name}(${args.map((a) => `[[maybe_unused]] double ${a}`).join(', ')}) {\n${emit(ast, 'cpp', { helperPrefix: pre, indent: '  ' })}\n}`;
+    return [
+      `/* ${spec.name} */`,
+      ...c.helpers.map((h) => fn(pre + h.name, h.args, h.ast)),
+      ...Object.entries(c.masks).map(([v, a]) => fn(cppName(spec, 'mask', v), ['x', 'y'], a)),
+      ...Object.entries(c.fields).map(([f, a]) => fn(cppName(spec, 'field', f), ['x', 'y'], a)),
+    ].join('\n');
+  }).join('\n\n');
+}

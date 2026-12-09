@@ -20,11 +20,17 @@
  * which the engine's plate coupling (src/engine/coupling.js) needs.
  * Built-in functions: exp sin cos sqrt abs max min.
  * Float literals must contain a dot or exponent (2.0, not 2).
+ *
+ * Geometry (src/lang/geometry.js): an instrument's outline and per-cell fields are helper-like bodies of the
+ * cell's x, y (in instrument radii) that end in a return, with more built-ins: atan2 hypot pow floor, and
+ * spot(x, y), a fixed pseudo-random number in [0, 1) for a place. They run once, when a grid is built, in double
+ * precision: emitted as JavaScript ('js') and C++ ('cpp').
  */
 
 export const STENCIL_RADIUS = 2;
 export const ENGINE_INPUTS = ['hitF', 'fingerDamp', 'fingerForce', 'actA'];
 const BUILTINS = { exp: 1, sin: 1, cos: 1, sqrt: 1, abs: 1, max: 2, min: 2 };
+const GEOMETRY_BUILTINS = { atan2: 2, hypot: 2, pow: 2, floor: 1, spot: 2 };
 const KEYWORDS = new Set(['let', 'var', 'if', 'else', 'return']);
 
 export class LangError extends Error {
@@ -119,13 +125,14 @@ export function parse(src, ctx) {
       return { t: 'C', name: c };
     }
     if (peek().v === '(') {
-      const arity = BUILTINS[n] ?? (ctx.helpers || {})[n];
+      const builtins = ctx.geometry ? { ...BUILTINS, ...GEOMETRY_BUILTINS } : BUILTINS;
+      const arity = builtins[n] ?? (ctx.helpers || {})[n];
       if (arity === undefined) err(`unknown function '${n}'`, t);
       next(); const args = [];
       if (peek().v !== ')') { args.push(expr()); while (peek().v === ',') { next(); args.push(expr()); } }
       expect(')');
       if (args.length !== arity) err(`'${n}' takes ${arity} argument${arity > 1 ? 's' : ''}, got ${args.length}`, t);
-      return { t: 'call', fn: n, helper: !(n in BUILTINS), args };
+      return { t: 'call', fn: n, helper: !(n in builtins), args };
     }
     if (ENGINE_INPUTS.includes(n)) { if (!inUpdate) err(`'${n}' is only available in the update`, t); return { t: 'ext', name: n }; }
     if (n === 'un' || n === 'ud') err(`'${n}' is an output; it can be assigned but not read`, t);
@@ -203,12 +210,18 @@ export function offsetExpr(dx, dy) {
 export const fieldId = (name, dx, dy) => `f_${name}_${dx < 0 ? 'm' + -dx : dx}_${dy < 0 ? 'm' + -dy : dy}`;
 
 const C_FN = { exp: 'expf', sin: 'sinf', cos: 'cosf', sqrt: 'sqrtf', abs: 'fabsf', max: 'fmaxf', min: 'fminf' };
+// geometry, in double precision (spot: the runtime's own, src/lang/geometry.js and runtime/include/resonant/geometry.hpp)
+const JS_FN = { exp: 'Math.exp', sin: 'Math.sin', cos: 'Math.cos', sqrt: 'Math.sqrt', abs: 'Math.abs', max: 'Math.max', min: 'Math.min',
+  atan2: 'Math.atan2', hypot: 'hypot', pow: 'Math.pow', floor: 'Math.floor', spot: 'spot' };
+const CPP_FN = { exp: 'std::exp', sin: 'std::sin', cos: 'std::cos', sqrt: 'std::sqrt', abs: 'std::fabs', max: 'std::fmax', min: 'std::fmin',
+  atan2: 'std::atan2', hypot: 'resonant::hypot', pow: 'std::pow', floor: 'std::floor', spot: 'resonant::spot' };
 
 /**
- * target: 'wgsl' | 'c'
+ * target: 'wgsl' | 'c' (the update and its helpers, in float); 'js' | 'cpp' (geometry, in double)
  * names: { helperPrefix, slot } — slot suffix for per-cell GPU registers
  */
 export function emit(ast, target, names = {}) {
+  if (target === 'js' || target === 'cpp') return emitGeometry(ast, target, names);
   const W = target === 'wgsl';
   const sfx = names.slot ?? '';
   const ex = (e) => {
@@ -240,6 +253,31 @@ export function emit(ast, target, names = {}) {
       case 'return': return `${ind}return ${ex(s.e)};`;
     }
     throw new Error('emit: unknown statement ' + s.t);
+  };
+  return ast.map((s) => st(s, names.indent || '')).join('\n');
+}
+
+function emitGeometry(ast, target, names) {
+  const J = target === 'js', FN = J ? JS_FN : CPP_FN;
+  const ex = (e) => {
+    switch (e.t) {
+      case 'num': return e.v;
+      case 'var': return e.name;
+      case 'call': return `${e.helper ? (names.helperPrefix || '') + e.fn : FN[e.fn]}(${e.args.map(ex).join(', ')})`;
+      case 'neg': return `${e.op}(${ex(e.a)})`;
+      case 'bin': return `(${ex(e.a)} ${e.op} ${ex(e.b)})`;
+    }
+    throw new Error('emit: geometry has no ' + e.t);
+  };
+  const st = (s, ind) => {
+    switch (s.t) {
+      case 'decl': return `${ind}${J ? (s.mutable ? 'let' : 'const') : s.mutable ? 'double' : 'const double'} ${s.name} = ${ex(s.e)};`;
+      case 'assign': return `${ind}${s.target.name} = ${ex(s.e)};`;
+      case 'if': return `${ind}if (${ex(s.cond)}) {\n${s.then.map((x) => st(x, ind + '  ')).join('\n')}\n${ind}}` +
+        (s.els ? ` else {\n${s.els.map((x) => st(x, ind + '  ')).join('\n')}\n${ind}}` : '');
+      case 'return': return `${ind}return ${ex(s.e)};`;
+    }
+    throw new Error('emit: geometry has no ' + s.t);
   };
   return ast.map((s) => st(s, names.indent || '')).join('\n');
 }

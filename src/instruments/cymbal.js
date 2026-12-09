@@ -1,3 +1,4 @@
+import { lit } from '../lang/geometry.js';
 import { THICKNESS, WASH, DAMPING, MALLET, slider } from './controls.js';
 
 // size: a plate's tones go as thickness / diameter^2; the grid stays the same, the stiffness per step scales
@@ -28,8 +29,10 @@ export const cymbal = {
   // von Karman coupling through the lowest in-plane stress modes, strength $vk (see src/engine/coupling.js)
   // the stretching crash; VK_KIND=vk at build time swaps in the von Karman stress modes (airyModes of them; README)
   coupling: { kind: globalThis.process?.env?.VK_KIND ?? 'stretch', airyModes: 8, strength: 'vk' },
-  mask: (x, y) => { const r = Math.hypot(x, y); return r < 1 && r > 0.1; },
-  fieldValue: { dk: (x, y) => { const r = Math.hypot(x, y); return r < 0.3 ? 1 : 0.42 - (0.15 * (r - 0.3)) / 0.7; } },
+  geometry: {   // in the instrument language (src/lang/geometry.js)
+    mask: 'let r = hypot(x, y); return r < 1.0 && r > 0.1;',
+    fields: { dk: 'let r = hypot(x, y); var v = 1.0; if (r >= 0.3) { v = 0.42 - (0.15*(r - 0.3))/0.7; } return v;' },
+  },
   hit: { width: (hard) => 0.018 + 0.036 * (1 - hard), seconds: (hard) => 0.00006 + 0.0009 * (1 - hard), amp: 0.5 },
   finger: { damp: 0.012 },
 

@@ -1,6 +1,7 @@
 import { ADDR } from '../engine/c.js';
 import { layout, packParams } from '../engine/params.js';
 import { heapAlloc, heapFree } from '../engine/heap.js';
+import { rowSpans } from '../engine/grid.js';
 
 /**
  * Drives one instrument's generated WebAssembly functions, on a state of its own (the instrument's struct, on the
@@ -31,12 +32,9 @@ export class CpuCore {
     this.fn.setG(grid.G);
     const b = this.mem.buffer, G = grid.G;
     const M = new Float32Array(b, this.at.mask, grid.NN), LO = new Uint32Array(b, this.at.rowLo, G), HI = new Uint32Array(b, this.at.rowHi, G);
-    M.fill(0); LO.fill(0); HI.fill(0);
-    for (let j = 0; j < G; j++) {
-      let lo = G, hi = 0;
-      for (let i = 0; i < G; i++) if (grid.inside[j * G + i]) { M[j * G + i] = 1; lo = Math.min(lo, i); hi = i + 1; }
-      if (hi > lo) { LO[j] = lo; HI[j] = hi; }
-    }
+    for (let k = 0; k < grid.NN; k++) M[k] = grid.inside[k];
+    const { lo, hi } = rowSpans(grid);
+    LO.set(lo); HI.set(hi);
     this.spec.fields.forEach((f, i) => new Float32Array(b, this.at.fields[i], grid.NN).set(grid.fields[f]));
     this.reset();
   }

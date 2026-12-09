@@ -1,3 +1,4 @@
+import { lit } from '../lang/geometry.js';
 import { DAMPING, MALLET, slider, choice } from './controls.js';
 
 /**
@@ -24,12 +25,6 @@ import { DAMPING, MALLET, slider, choice } from './controls.js';
  */
 const BAND = 0.36;   // the wires cover the middle of the head, |y| < BAND radii (a 14" head, ~5" of wires)
 const SPREAD = 6;    // each cell's bit of wire rings at 1..SPREAD times the strainer's base frequency
-// a fixed pseudo-random number in [0, 1) for a spot on the head (in radii), so a cell's wire is the same on both engines
-function spot(x, y) {
-  let h = Math.imul(Math.round(x * 4096) | 0, 73856093) ^ Math.imul(Math.round(y * 4096) | 0, 19349663);
-  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
 export const snare = {
   id: 'snare',
   name: 'Snare',
@@ -49,10 +44,12 @@ export const snare = {
   fields: ['sn', 'wk'],            // 1 under the wires; each cell's wire stiffness, times the base
   carries: ['lp', 'w', 'wo'],      // previous Laplacian (loss); the wire's displacement now and a step ago
   helpers: [],
-  mask: (x, y) => Math.hypot(x, y) < 1,
-  fieldValue: {
-    sn: (x, y) => (Math.abs(y) < BAND && Math.hypot(x, y) < 0.93 ? 1 : 0),
-    wk: (x, y) => SPREAD ** (2 * spot(x, y)),   // frequency 1..SPREAD × base, log-uniform: stiffness its square
+  geometry: {   // in the instrument language (src/lang/geometry.js); spot(x, y): a fixed pseudo-random number in [0, 1) for a place
+    mask: 'return hypot(x, y) < 1.0;',
+    fields: {
+      sn: `var v = 0.0; if (abs(y) < ${lit(BAND)} && hypot(x, y) < 0.93) { v = 1.0; } return v;`,
+      wk: `return pow(${lit(SPREAD)}, 2.0*spot(x, y));`,   // frequency 1..SPREAD × base, log-uniform: stiffness its square
+    },
   },
   hit: { width: (hard) => 0.025 + 0.05 * (1 - hard), seconds: (hard) => 0.0002 + 0.0025 * (1 - hard), amp: 0.5 },
   finger: { damp: 0.03 },

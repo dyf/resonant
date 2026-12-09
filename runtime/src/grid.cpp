@@ -1,0 +1,78 @@
+#include "resonant/grid.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace resonant {
+
+namespace {
+
+GeometryFn outlineOf(const Spec &spec, std::string_view shape) {
+  for (const Outline &o : spec.outlines)
+    if (o.name == shape) return o.inside;
+  return spec.outlines.front().inside;
+}
+
+void maskTexture(Grid &g) {
+  const unsigned G = g.G;
+  g.tex.assign(g.NN * 4, 0);
+  std::vector<int> edge;   // i, j of each inside cell with a neighbour outside
+  for (std::uint32_t k : g.ix)
+    if (!g.inside[k - 1] || !g.inside[k + 1] || !g.inside[k - G] || !g.inside[k + G]) {
+      edge.push_back(int(k % G));
+      edge.push_back(int(k / G));
+    }
+  for (std::uint32_t k : g.ix) {
+    const int i = int(k % G), j = int(k / G);
+    int m = 64;
+    for (std::size_t e = 0; e < edge.size(); e += 2) {
+      const int di = edge[e] - i, dj = edge[e + 1] - j;
+      m = std::min(m, di * di + dj * dj);
+    }
+    g.tex[k * 4] = 255;
+    g.tex[k * 4 + 2] = std::uint8_t(std::floor(std::min(8.0, std::sqrt(double(m))) / 8 * 255 + 0.5));   // Math.round
+  }
+}
+
+}  // namespace
+
+Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape) {
+  Grid g;
+  g.G = G; g.R = R; g.NN = std::size_t(G) * G;
+  g.inside.assign(g.NN, 0);
+  g.fields.assign(spec.fields.size(), std::vector<float>(g.NN, 0.0f));
+  const GeometryFn inside = outlineOf(spec, shape);
+  const unsigned M = STENCIL_RADIUS;
+  for (unsigned j = 0; j < G; j++)
+    for (unsigned i = 0; i < G; i++) {
+      const std::size_t k = std::size_t(j) * G + i;
+      const double x = (i + 0.5 - G / 2.0) / R, y = (j + 0.5 - G / 2.0) / R;
+      if (!(i >= M && j >= M && i < G - M && j < G - M && inside(x, y) != 0)) continue;
+      g.inside[k] = 1;
+      g.ix.push_back(std::uint32_t(k));
+      for (std::size_t f = 0; f < spec.fieldFns.size(); f++) g.fields[f][k] = float(spec.fieldFns[f](x, y));
+    }
+  maskTexture(g);
+  g.lo.assign(G, 0);
+  g.hi.assign(G, 0);
+  for (unsigned j = 0; j < G; j++) {
+    unsigned l = G, h = 0;
+    for (unsigned i = 0; i < G; i++)
+      if (g.inside[std::size_t(j) * G + i]) { l = std::min(l, i); h = i + 1; }
+    if (h > l) { g.lo[j] = l; g.hi[j] = h; }
+  }
+  return g;
+}
+
+std::uint32_t nearestInside(const Grid &grid, double x, double y) {
+  std::uint32_t best = grid.ix.empty() ? 0 : grid.ix[0];
+  double bd = std::numeric_limits<double>::infinity();
+  for (std::uint32_t k : grid.ix) {
+    const double dx = (k % grid.G) + 0.5 - x, dy = (k / grid.G) + 0.5 - y, d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}
+
+}  // namespace resonant

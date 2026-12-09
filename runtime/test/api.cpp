@@ -83,3 +83,22 @@ API void rs_retime(const float *cur, const float *prev, float *out, unsigned n, 
 API void rs_laplacian(unsigned G, const std::uint32_t *ix, unsigned nix, const float *v, float *out, unsigned n) {
   gridLaplacian(G, ix, nix, v, out, n);
 }
+
+// ---- module 2: grids
+#include "resonant/grid.hpp"
+
+API Grid *rs_grid_new(int s, unsigned G, double R, const char *shape) { return new Grid(buildGrid(specs()[std::size_t(s)], G, R, shape)); }
+API void rs_grid_free(Grid *g) { delete g; }
+API unsigned rs_grid_nix(const Grid *g) { return unsigned(g->ix.size()); }
+// what: 0 inside (u8), 1 ix (u32), 2 tex (u8), 3 lo (u32), 4 hi (u32), 10 + f field f (f32)
+API const void *rs_grid_data(const Grid *g, int what) {
+  switch (what) {
+    case 0: return g->inside.data();
+    case 1: return g->ix.data();
+    case 2: return g->tex.data();
+    case 3: return g->lo.data();
+    case 4: return g->hi.data();
+  }
+  return g->fields[std::size_t(what - 10)].data();
+}
+API unsigned rs_grid_nearest(const Grid *g, double x, double y) { return nearestInside(*g, x, y); }

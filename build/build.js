@@ -14,6 +14,12 @@ import * as esbuild from 'esbuild';
 import { INSTRUMENTS } from '../src/instruments/index.js';
 import { genCProgram } from '../src/engine/c.js';
 import { writeKitData } from './kit-data.js';
+import { jsSource } from '../src/lang/geometry.js';
+import { kick } from '../src/instruments/kick.js';
+import { tom } from '../src/instruments/tom.js';
+
+// every instrument's geometry as JavaScript, precompiled: the bundles then carry no language compiler (geometry.js)
+const GEOMETRY = JSON.stringify(Object.fromEntries([...Object.values(INSTRUMENTS), kick, tom].map((s) => [s.id, jsSource(s)])));
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -46,7 +52,7 @@ export function buildWasm(outDir = dist) {
 async function bundle(entry, dev) {
   const r = await esbuild.build({
     entryPoints: [join(root, entry)], bundle: true, format: 'iife', write: false, target: 'es2022',
-    define: { __DEV__: String(dev) }, minifySyntax: !dev, legalComments: 'none',
+    define: { __DEV__: String(dev), 'globalThis.__RESONANT_GEOMETRY__': GEOMETRY, 'globalThis.__RESONANT_GEOMETRY_BUILT__': 'true' }, minifySyntax: !dev, legalComments: 'none',
   });
   return r.outputFiles[0].text.replaceAll('</script', '<\\/script');
 }

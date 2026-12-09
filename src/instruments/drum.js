@@ -19,8 +19,7 @@ export const drum = {
   fields: [],
   carries: ['lp'],                 // previous step's Laplacian, for the frequency-dependent loss
   helpers: [],
-  mask: (x, y, ui) => SHAPES[ui.shape || 'round'](x, y),
-  fieldValue: {},
+  geometry: { mask: SHAPES, fields: {} },   // outline by ui.shape (src/lang/geometry.js)
   // hit: width in instrument radii, contact time in seconds, strength
   hit: { width: (hard) => 0.025 + 0.059 * (1 - hard), seconds: (hard) => 0.00025 + 0.0032 * (1 - hard), amp: 0.5 },
   finger: { damp: 0.03 },
