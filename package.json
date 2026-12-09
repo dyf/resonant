@@ -6,6 +6,8 @@
   "description": "Real-time physical drum and cymbal simulator: instrument physics written once, run on WebGPU or WebAssembly",
   "scripts": {
     "build": "node build/build.js",
+    "native": "node build/native.js && node test/native/trace.js",
+    "test:native": "uv run pytest -q test/native",
     "test": "npm run build && npm run test:unit && npm run test:browser",
     "test:unit": "node --test \"test/unit/*.test.js\"",
     "test:browser": "uv run pytest -q test/browser",

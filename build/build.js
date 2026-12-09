@@ -18,15 +18,21 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
 export const CPU_GRID_MAX = 128;
 
-export function buildWasm(outDir = dist) {
+/** Write the engine's C (every instrument's kernels, the modal and assembly engines, the DSP) to outDir/kit.c. */
+export function writeKitC(outDir = dist) {
   mkdirSync(outDir, { recursive: true });
   const cfgs = {}, meta = {};
   for (const s of Object.values(INSTRUMENTS)) {
     cfgs[s.id] = { G: s.grid.cpu.G, GMAX: CPU_GRID_MAX };
     meta[s.id] = { ...s.grid.cpu, GMAX: CPU_GRID_MAX };
   }
-  const c = join(outDir, 'kit.c'), wasm = join(outDir, 'kit.wasm');
+  const c = join(outDir, 'kit.c');
   writeFileSync(c, genCProgram(INSTRUMENTS, cfgs) + '\n' + readFileSync(join(root, 'src', 'dsp', 'dsp.c'), 'utf8'));
+  return { c, meta };
+}
+
+export function buildWasm(outDir = dist) {
+  const { c, meta } = writeKitC(outDir), wasm = join(outDir, 'kit.wasm');
   execFileSync('clang', ['--target=wasm32', '-O3', '-msimd128', '-mbulk-memory', '-ffast-math', '-nostdlib',
     '-Wall', '-Werror', '-Wl,--no-entry', '-Wl,--export-dynamic', '-o', wasm, c], { stdio: 'inherit' });
   writeFileSync(join(outDir, 'wasm-meta.json'), JSON.stringify(meta));

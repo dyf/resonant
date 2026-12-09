@@ -30,8 +30,25 @@ const GLOW = 8;   // steps between updates of the glow
 export const ADDR = { params: 0, state: 1, energy: 2, tape: 4, mask: 5, rowLo: 6, rowHi: 7, field: 10, carry: 20 };
 
 export const C_PRELUDE = `
+#if defined(_WIN32) && !defined(__wasm__)
+#define EXPORT __declspec(dllexport)   /* a Windows DLL exports only what it is told to */
+#else
 #define EXPORT __attribute__((visibility("default")))
+#endif
+#if !defined(__wasm__)
+/* Native only: flush subnormal floats to zero in the calling thread (WebAssembly can't, so the kernels also flush
+   by hand; on a CPU they are ~100x slower). Each thread that runs the kernels calls this once. */
+#if defined(__x86_64__) || defined(__i386__)
+#include <xmmintrin.h>
+EXPORT void kit_ftz(void) { _mm_setcsr(_mm_getcsr() | 0x8040); }   /* FTZ and DAZ */
+#elif defined(__aarch64__)
+EXPORT void kit_ftz(void) { unsigned long r; __asm__ volatile("mrs %0, fpcr" : "=r"(r)); r |= 1ul << 24; __asm__ volatile("msr fpcr, %0" : : "r"(r)); }
+#else
+EXPORT void kit_ftz(void) {}
+#endif
+#endif
 #define UNUSED __attribute__((unused))
+typedef __SIZE_TYPE__ ix;   /* a grid index: pointer-wide, so a 64-bit vectoriser need not prove 32-bit sums never wrap */
 #define KIT_ALIGN __attribute__((aligned(64)))   /* a state array starts on a cache line (and an AVX-512 vector) */
 static inline UNUSED float fabsf(float x) { return __builtin_fabsf(x); }
 static inline UNUSED float fmaxf(float a, float b) { return a > b ? a : b; }
@@ -77,17 +94,17 @@ export function genC(spec, cfg) {
   /* an exported function p_name(S) whose body runs in p_name_, with the struct's arrays as restrict parameters by
      their old names, and the parameters as a local copy Q */
   const kernel = (name, ret, body) => `
-static __attribute__((noinline)) ${ret} ${p}${name}_(${p}S *S_, const unsigned Gv_, ${arrays.map(([n, t]) => `${t} *restrict ${n}`).join(', ')}) {
+static __attribute__((noinline)) ${ret} ${p}${name}_(${p}S *S_, const ix Gv_, ${arrays.map(([n, t]) => `${t} *restrict ${n}`).join(', ')}) {
   const ${p}Params Q = S_->Q; (void)Q; ${arrays.map(([n]) => `(void)${n};`).join(' ')}
   ${body}
 }
 EXPORT ${ret} ${p}${name}(${p}S *S_) { ${ret === 'void' ? '' : 'return '}${p}${name}_(S_, S_->G_, ${arrays.map(([n]) => `S_->${n}`).join(', ')}); }`;
 
   const sweep = (touched) => `
-      for (unsigned j = 2; j < G - 2; j++) {
-        const unsigned lo = ${p}LO[j], hi = ${p}HI[j];
-        for (unsigned i = lo; i < hi; i++) {
-          const unsigned k = j*G + i;
+      for (ix j = 2; j < G - 2; j++) {
+        const ix lo = ${p}LO[j], hi = ${p}HI[j];
+        for (ix i = lo; i < hi; i++) {
+          const ix k = j*G + i;
           float hitF = 0, fingerDamp = 0, fingerForce = 0;
           ${touched ? `{
             const float qx = (float)i + .5f, qy = (float)j + .5f;
@@ -127,7 +144,7 @@ ${CT ? `${contactSolve('c', CT).replace('static float contactF(', `static float 
 
 EXPORT unsigned ${p}size(void) { return sizeof(${p}S); }
 EXPORT void ${p}init(${p}S *S_) {
-  for (unsigned i = 0; i < sizeof(${p}Params) / 4; i++) ((unsigned *)&${p}AT(Q))[i] = 0;
+  for (ix i = 0; i < sizeof(${p}Params) / 4; i++) ((unsigned *)&${p}AT(Q))[i] = 0;
   ${p}G = ${cfg.G}u; ${p}cu = 0; ${p}NPAIRS = 0;
   ${cc ? cc.init : ''}
 }
@@ -145,14 +162,14 @@ EXPORT void *${p}addr(${p}S *S_, int w) {
 }
 EXPORT unsigned ${p}cur(${p}S *S_) { return ${p}cu; }
 ${kernel('reset', 'void', `
-  for (unsigned i = 0; i < 2*NN; i++) A[i] = 0;
-  for (unsigned i = 0; i < NN; i++) ${p}E[i] = 0;
-  ${spec.carries.map((c) => `for (unsigned i = 0; i < NN; i++) C_${c}[i] = 0;`).join('\n  ')}
+  for (ix i = 0; i < 2*NN; i++) A[i] = 0;
+  for (ix i = 0; i < NN; i++) ${p}E[i] = 0;
+  ${spec.carries.map((c) => `for (ix i = 0; i < NN; i++) C_${c}[i] = 0;`).join('\n  ')}
   ${p}cu = 0;
   ${cc ? cc.reset : ''}${CT ? `
   ${p}NPAIRS = 0;   /* fields and mask are loaded before every reset (CpuCore.setup) */
-  for (unsigned j = 2; j < G - 2; j++) for (unsigned i = ${p}LO[j]; i < ${p}HI[j]; i++) {
-    const unsigned k = j*G + i;
+  for (ix j = 2; j < G - 2; j++) for (ix i = ${p}LO[j]; i < ${p}HI[j]; i++) {
+    const ix k = j*G + i;
     if (F_${CT.field}[k] < 1e8f && ${p}M[k] != 0 && ${p}M[k + G/2u] != 0) ${p}PAIRS[${p}NPAIRS++] = k;
   }` : ''}`)}
 ${kernel('run', 'unsigned', `
@@ -171,11 +188,11 @@ ${kernel('run', 'unsigned', `
     (void)actZ; (void)actA;
     float fF = 0;
     if (fingerOn) fF = Q.pl0 + (Q.pl1 - Q.pl0)*fr + (Q.rb0 + (Q.rb1 - Q.rb0)*fr)*hsh(Q.seed + s);
-    const unsigned U = ${p}cu*NN, V = (1u - ${p}cu)*NN;
+    const ix U = ${p}cu*NN, V = (1u - ${p}cu)*NN;
     const int last = (s % Q.K) == Q.K - 1u;${cc ? cc.pre : ''}
     { /* mic: 5-point average of the current displacement, averaged over the K steps of one sample */
       /* kept off the grid's edge rows: its neighbours must be in the grid (a fresh excitation puts the mic at 0) */
-      const unsigned k = Q.mk < G + 1u ? G + 1u : Q.mk > NN - G - 2u ? NN - G - 2u : Q.mk;
+      const ix k = Q.mk < G + 1u ? G + 1u : Q.mk > NN - G - 2u ? NN - G - 2u : Q.mk;
       acc += A[U + k] + .5f*(A[U + k - 1u] + A[U + k + 1u] + A[U + k - G] + A[U + k + G]);
       if (last) { ${p}TAPE[oi] = acc / (3.0f*(float)Q.K); acc = 0; }
     }
@@ -183,10 +200,10 @@ ${kernel('run', 'unsigned', `
     } else {${sweep(false)}
     }${CT ? `
     { /* contact: press the facing cells apart (see contactF) */
-      const unsigned OFF = G / 2u;
+      const ix OFF = G / 2u;
       const float u = 1.0f / (1.0f + Q.s0);   /* both cymbals' force factor, as the GPU's split kernel (the finger's damping left out) */
-      for (unsigned n = 0; n < ${p}NPAIRS; n++) {
-        const unsigned k = ${p}PAIRS[n], kb = k + OFF; const float gp = F_${CT.field}[k];
+      for (ix n = 0; n < ${p}NPAIRS; n++) {
+        const ix k = ${p}PAIRS[n], kb = k + OFF; const float gp = F_${CT.field}[k];
         { /* the air squeezed between them (see the WGSL) */
           const float hs = fmaxf(gp + actZ + A[V + k] - A[V + kb], Q.${CT.squeezeMin}), eta = fminf(0.5f, Q.${CT.squeeze} / (hs*hs*hs));
           const float sqd = 0.5f*eta*((A[V + k] - A[U + k]) - (A[V + kb] - A[U + kb]));
@@ -205,13 +222,13 @@ ${kernel('run', 'unsigned', `
     /* the glow (each cell's recent peak, only for the picture): every GLOW steps, in a pass of its own; in the
        sweep it was a store per cell per step, a third of a drum's time */
     if ((s % ${GLOW}u) == ${GLOW - 1}u)
-      for (unsigned j = 2; j < G - 2; j++) for (unsigned i = ${p}LO[j], k = j*G + i; i < ${p}HI[j]; i++, k++)
+      for (ix j = 2; j < G - 2; j++) for (ix i = ${p}LO[j], k = j*G + i; i < ${p}HI[j]; i++, k++)
         ${p}E[k] = fmaxf(fabsf(A[V + k]), ${p}E[k]*edecG);
     if (last) oi++;
     ${p}cu = 1u - ${p}cu;
   }
   /* flush values heading for subnormal floats (WebAssembly doesn't, and they are ~100x slower) */
-  for (unsigned i = 0; i < 2*NN; i++) if (fabsf(A[i]) < 1e-25f) A[i] = 0;
+  for (ix i = 0; i < 2*NN; i++) if (fabsf(A[i]) < 1e-25f) A[i] = 0;
   return oi;`)}
 ${CT ? '#undef contactF' : ''}
 #undef GM

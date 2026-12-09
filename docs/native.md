@@ -94,10 +94,13 @@ The generated C is nearly portable already. Four things tie it to WebAssembly:
    arrays are declared so, for AVX-512), and takes them back when their owner is garbage-collected or closed.
    Natively, the runtime will allocate with `aligned_alloc`.
 3. **Subnormals.** The kernels flush values near zero by hand, because WebAssembly can't flush them itself.
-   Natively, the driver also sets flush-to-zero and denormals-are-zero on every thread. The manual flush
-   stays, so both builds behave the same.
-4. **Vector width.** `-msimd128` becomes `-march=x86-64-v3` (AVX2 and FMA) natively. The loops were written
-   to vectorise (`src/engine/c.js`), so they gain without changes.
+   Natively, each thread that runs them also calls `kit_ftz()` (flush-to-zero and denormals-are-zero; native
+   builds only). The manual flush stays, so both builds behave the same.
+4. **Vector width.** *(Done, step 2.)* `-msimd128` becomes `-march=x86-64-v3` (AVX2 and FMA) natively. One
+   change was needed: grid indices were 32-bit `unsigned`, which is pointer-wide in wasm32 but not on x86-64,
+   where the vectoriser has to prove that sums like `k - 1u` never wrap, and for the cymbal's and hi-hat's
+   main loops gave up ("too many SCEV assumptions"). They are `ix` now, `size_t`: the same in wasm32, and
+   every loop vectorises natively.
 
 The hand-written `expf` and `sinf` stay in both builds. They make the two builds agree more closely than the
 platform's maths libraries would.
@@ -142,12 +145,36 @@ between steps.
 1. **Portable kernels.** *(Done.)* The emitters write state structs and take the memory from the host. They
    still build to WebAssembly, the JavaScript runtime uses them through the new pointers, and nothing a user
    sees changes: the drums, strings and ride render as before, the crash as rounding allows. The same C
-   compiles for 64-bit pointers (`--target=wasm64`, strict cast warnings). Compiling it for x86-64 and ARM
-   waits for a native compiler (step 2).
-2. **Native kernels.** CMake builds `kit.c` and `dsp.c` natively into a library with a header. A Python
-   smoke test drives one grid instrument through its C functions and matches the WebAssembly output within
-   the tolerance. The tolerance is settled here, with real native differences to measure (the band limits'
-   margin above is thin), and this is the first real measure of native speed.
+   compiles for 64-bit pointers (`--target=wasm64`, strict cast warnings).
+2. **Native kernels.** *(Done.)* `build/native.js` (`npm run native`) compiles the same `kit.c` (with the DSP)
+   into `dist/native/kit.dll` (`libkit.so`, `libkit.dylib`) and writes `kit.h`. CMake comes with the C++
+   runtime in step 3; one C file didn't need it. On Windows the compiler is llvm-mingw, clang with its own C
+   runtime, so no Visual Studio.
+
+   The check (`test/native`): `trace.js` runs the four grid instruments in WebAssembly for a second, two
+   strokes each, recording each call's parameter block and samples, and the voice's whole state every 25
+   calls. `test_kernels.py` replays them through the library with ctypes. The builds round differently
+   (FMA, 8-wide vectors), and turning FMA off doesn't bring them closer. Over the second, the snare and the
+   cymbal drift apart as chaos does, and the spectrum and envelope limits from step 0 can't tell that from a
+   bug in these traces (a 10^-7 nudge of native against itself moves the snare's envelope 1.9 dB). The snare's
+   wires are also a threshold: one cell flipping between touching and not jumps the sound ~20 dB in ~100
+   samples. So the tolerance is:
+   - from each checkpoint, one call (2.7 ms), within -60 dB of the voice's loudest: an error of 0.1% of a
+     stroke. Measured: -69 dB at worst (the cymbal), -81 to -91 for the rest;
+   - the drum, which isn't chaotic, over its whole second: within -70 dB (-77 measured).
+   A coefficient off by 10^-4 fails all of them by 25 dB or more.
+
+   Speed, one second of sound, best of five on this machine (x86-64-v3, one thread):
+
+   | | WebAssembly (Node) | native | |
+   |---|---|---|---|
+   | drum | 473 ms | 303 ms | 1.6× |
+   | snare | 1155 ms | 592 ms | 2.0× |
+   | cymbal | 618 ms | 498 ms | 1.2× |
+   | hi-hat | 661 ms | 454 ms | 1.5× |
+
+   Every loop vectorises 8 wide, so the cymbal's smaller gain is in memory or short rows: worth a profile
+   later, not now. Threads (step 6) are where the larger gain is.
 3. **The runtime port**, modules 1–9 above. Every module gets a differential test: Node runs the
    JavaScript and the Emscripten build of the C++ module on the same inputs. When module 9 is done, the C++
    offline renderer, built natively, renders the references within tolerance on the CPU.
@@ -178,7 +205,8 @@ between steps.
 
 ## Toolchain (Windows first, all per-user)
 
-- LLVM clang for the native build, CMake and Ninja.
+- LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
+  `%LOCALAPPDATA%\Programs`; no Visual Studio). CMake and Ninja from step 3.
 - emsdk (Emscripten). It replaces wasi-sdk for the engine's WebAssembly; wasi-sdk can go once step 4 lands.
 - Dawn. It has no official prebuilt binaries to rely on, so build it from source in CMake (slow the first
   time, then cached), or use a pinned prebuilt if one turns out to be trustworthy. Decide in step 5.
