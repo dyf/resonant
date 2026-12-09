@@ -10,6 +10,7 @@
 #include <stdexcept>
 
 #include "kit.h"
+#include "resonant/pmath.hpp"
 #include "resonant/coupling.hpp"
 
 namespace resonant {
@@ -212,7 +213,7 @@ const std::vector<float> &ModalEngine::hitWeights(const Hit &h) {
       const std::int32_t n = at_[std::size_t(j) * std::size_t(G) + std::size_t(i)];
       if (n < 0) continue;
       const double dx = i + 0.5 - h.x, dy = j + 0.5 - h.y;
-      cells.emplace_back(n, -std::exp(-(dx * dx + dy * dy) / (2 * w * w)));
+      cells.emplace_back(n, -pm::exp(-(dx * dx + dy * dy) / (2 * w * w)));
     }
   std::vector<float> p(count);
   for (unsigned i = 0; i < count; i++) {
@@ -245,7 +246,7 @@ std::span<const float> ModalEngine::run(unsigned n, const Excitation &ex) {
           const double ph = (g - start) / std::max(steps, 1.0);
           if (ph >= 1) break;
           if (ph >= 0) {
-            const double q = std::sin(std::numbers::pi * ph);
+            const double q = pm::sin(std::numbers::pi * ph);
             F_[hi * m * K + std::size_t(g)] = float(peak * q * q);
           }
         }

@@ -7,7 +7,7 @@
 //   kernels  the same blocks, written beforehand, and the kernels alone (Core::runBlock)
 //
 // Then the mode shapes (module 5): probing the cymbal's operators, solving for its modes and its von Karman stress
-// modes, on its CPU and GPU grids.
+// modes, on its CPU and GPU grids. And the kick (module 6): building its model, and playing a second of a stroke.
 //
 // Best of five, one thread. Needs dist/runtime/bench-params.txt (node runtime/bench/params.js).
 //
@@ -24,6 +24,7 @@
 #include "kit.h"
 #include "resonant/core.hpp"
 #include "resonant/coupling.hpp"
+#include "resonant/kick.hpp"
 #include "resonant/modes.hpp"
 
 using namespace resonant;
@@ -120,4 +121,27 @@ int main(int argc, char **argv) {
     }
     std::printf("G = %-10u %8.1f %8.1f %8.1f %8u\n", gs.G, best[0], best[1], best[2], count);
   }
+
+  // the kick (module 6): building its model, and a second of a stroke
+  std::printf("\n%-14s %8s %8s %8s   (ms, best of 5)\n", "kick", "model", "1 s", "modes");
+  KickParams kp;
+  kp.strikeAt = {0.05, 0.35, 0.65};
+  double bm = 1e9, br = 1e9;
+  unsigned modes = 0;
+  float sink = 0;
+  for (int rep = 0; rep < 5; rep++) {
+    kp.fB = 55 + rep * 1e-9;   // a new model each time (the Bessel zeros stay cached, as in the page)
+    const auto t0 = Clock::now();
+    const auto m = kickModel(kp, RATE);
+    const auto t1 = Clock::now();
+    KickEngine e;
+    e.setModel(m);
+    e.stroke(3.5);
+    const auto t2 = Clock::now();
+    for (unsigned c = 0; c < CALLS; c++) sink += e.run(CHUNK).first[0];
+    bm = std::min(bm, ms(t0, t1));
+    br = std::min(br, ms(t2, Clock::now()));
+    modes = m->M;
+  }
+  std::printf("%-14s %8.1f %8.1f %8u%s\n", "default", bm, br, modes, sink == 12345 ? "!" : "");
 }

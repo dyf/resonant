@@ -15,6 +15,7 @@ import { stepScale } from '../engine/params.js';
 import { spmv } from './modes.js';
 import { couplingEnergy, VK_EPS } from '../engine/coupling.js';
 import { heapAlloc } from '../engine/heap.js';
+import { sin, exp } from '../engine/math.js';
 
 const MAX_BATCH = 4096;       // samples per run() call
 const HITS = 4;
@@ -94,7 +95,7 @@ export class ModalEngine {
       if (i < 0 || j < 0 || i >= G || j >= G) continue;
       const n = this.at[j * G + i]; if (n < 0) continue;
       const dx = i + 0.5 - h.x, dy = j + 0.5 - h.y;
-      cells.push([n, -Math.exp(-(dx * dx + dy * dy) / (2 * w * w))]);
+      cells.push([n, -exp(-(dx * dx + dy * dy) / (2 * w * w))]);
     }
     const p = new Float32Array(count);
     for (let i = 0; i < count; i++) { let s = 0; for (const [n, g] of cells) s += g * phi[i * NI + n]; p[i] = s; }
@@ -121,7 +122,7 @@ export class ModalEngine {
           for (let g = Math.max(0, Math.ceil(start)); g < m * K; g++) {
             const ph = (g - start) / Math.max(steps, 1);
             if (ph >= 1) break;
-            if (ph >= 0) { const q = Math.sin(Math.PI * ph); F[hi * m * K + g] = peak * q * q; }
+            if (ph >= 0) { const q = sin(Math.PI * ph); F[hi * m * K + g] = peak * q * q; }
           }
           proj.set(this.hitWeights(h).subarray(0, M), hi * count);
         });

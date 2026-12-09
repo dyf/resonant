@@ -21,6 +21,7 @@
  * Parameter values for a 22 x 16 inch kick with Mylar heads.
  */
 import { besselJAll, besselTable, besselJ } from './bessel.js';
+import { sin, cos, exp } from '../engine/math.js';
 
 export const RHO = 1.21, C_AIR = 343;
 const MMAX = 40, XMAX = 520;
@@ -84,7 +85,7 @@ function beaterDisc(x0, rad) {
   const disc = [];
   for (let i = 0; i < 12; i++) for (let t = 0; t < 32; t++) {
     const r = rad * Math.sqrt((i + 0.5) / 12), th = (2 * Math.PI * (t + 0.5)) / 32;
-    const x = x0 + r * Math.cos(th), y = r * Math.sin(th);
+    const x = x0 + r * cos(th), y = r * sin(th);
     disc.push([Math.hypot(x, y), Math.atan2(y, x)]);
   }
   return disc;
@@ -92,7 +93,7 @@ function beaterDisc(x0, rad) {
 /** A head mode's mean displacement over the beater's face: how hard a stroke there pushes it. */
 function discWeight(T, m, j, a, norm, disc) {
   let s = 0;
-  for (const [r, th] of disc) s += T.at(m, (j * r) / a) * Math.cos(m * th);
+  for (const [r, th] of disc) s += T.at(m, (j * r) / a) * cos(m * th);
   return (s * norm) / disc.length;
 }
 
@@ -128,8 +129,8 @@ function closeMic(kept, a, [fm, hm], TOP0) {
   for (let ir = 0; ir < NR; ir++) {
     const r = ((ir + 0.5) / NR) * a;
     for (let it = 0; it < NT; it++) {
-      const t = ((it + 0.5) / NT) * 2 * Math.PI, R = Math.sqrt(r * r + rm * rm - 2 * r * rm * Math.cos(t) + hm * hm);
-      for (let m = 0; m <= mmax; m++) ang[m * NR + ir] += Math.cos(m * t) / R;
+      const t = ((it + 0.5) / NT) * 2 * Math.PI, R = Math.sqrt(r * r + rm * rm - 2 * r * rm * cos(t) + hm * hm);
+      for (let m = 0; m <= mmax; m++) ang[m * NR + ir] += cos(m * t) / R;
     }
   }
   const dA = (a / NR) * ((2 * Math.PI) / NT);
@@ -143,7 +144,7 @@ function closeMic(kept, a, [fm, hm], TOP0) {
 /** The close mic's weights when it sits at angle psi from the stroke's direction: the modes are cos(m theta). */
 function micTurn(kept, TOP0, psi) {
   const w = new Float32Array(TOP0.length);
-  kept.forEach((md, i) => { w[i] = TOP0[i] * Math.cos(md.m * psi); });
+  kept.forEach((md, i) => { w[i] = TOP0[i] * cos(md.m * psi); });
   return w;
 }
 /** The close mic's weights after a stroke at angle phi (the modes' frame turns with the stroke). Cached per 1/64 turn. */
@@ -253,9 +254,9 @@ export function kickModel(p = {}, fs = 48000) {
   // per-mode explicit scheme matched to the exact frequency and decay:
   //   (1 + s0) u' = (2 - Kt) u - (1 - s0) u_ + h^2 F
   const coefs = (w, dec) => {
-    const R = Math.exp(-dec * h), wd = Math.sqrt(Math.max(w * w - dec * dec, 0));
+    const R = exp(-dec * h), wd = Math.sqrt(Math.max(w * w - dec * dec, 0));
     const s0 = (1 - R * R) / (1 + R * R);
-    return { s0, Kt: 2 - 2 * R * Math.cos(wd * h) * (1 + s0) };
+    return { s0, Kt: 2 - 2 * R * cos(wd * h) * (1 + s0) };
   };
   const decay = (w) => { const f = w / (2 * Math.PI); return 6.9 / P.t60 + ((P.hfDb / 8.686) * (f / 1000) ** 2) / (1 + f / 4000); };
   const A1 = new Float32Array(M), A2 = new Float32Array(M), UD = new Float32Array(M), UDH = new Float32Array(M);
@@ -280,7 +281,7 @@ export function kickModel(p = {}, fs = 48000) {
     // (exact-frequency air modes made a zero-stiffness port or a slack head grow); the frequency error is < 0.2%
     const { s0 } = coefs(cm.w, cm.w / (2 * P.cavQ) + 3), Kt = h * h * cm.w * cm.w;
     CW[k] = cm.w; B1[k] = (2 - Kt) / (1 + s0); B2[k] = (1 - s0) / (1 + s0); CUDH[k] = (h * h) / (1 + s0);
-    const psi = (cm.s === 0 ? 1 : besselJAll((cm.s * mr) / a, cm.m + 1)[cm.m]) * Math.cos(cm.m * mth) * Math.cos((cm.p * Math.PI * mz) / P.L);
+    const psi = (cm.s === 0 ? 1 : besselJAll((cm.s * mr) / a, cm.m + 1)[cm.m]) * cos(cm.m * mth) * cos((cm.p * Math.PI * mz) / P.L);
     OUT[k] = psi * Math.sqrt(cm.sk);
   });
   // tension modulation: V = beta G^2 per head, G = sum lam u^2, beta = E H / (8 (1 - nu) area)
@@ -310,7 +311,7 @@ export function kickDisplay(model, grid, fmax = 500) {
   grid.ix.forEach((k, n) => {
     const x = (k % G) + 0.5 - G / 2, y = Math.floor(k / G) + 0.5 - G / 2;
     const r = Math.min(1, Math.hypot(x, y) / R), th = Math.atan2(y, x);
-    idx.forEach((i, q) => { const md = kept[i]; basis[q * NI + n] = md.norm * T.at(md.m, md.j * r) * Math.cos(md.m * th); });
+    idx.forEach((i, q) => { const md = kept[i]; basis[q * NI + n] = md.norm * T.at(md.m, md.j * r) * cos(md.m * th); });
   });
   return { idx: Int32Array.from(idx), basis };
 }

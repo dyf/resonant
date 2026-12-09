@@ -117,7 +117,7 @@ because the old runtime is still there to compare with until the last step.
 | 3 | signal-processing design: amp filters, resampler table, pickup gains *(done)* | `src/dsp/dsp.js` |
 | 4 | the grid core and the plate coupling's stress modes *(done; computing von Karman modes in 5)* | `src/cpu/core.js`, `src/engine/coupling.js` |
 | 5 | mode shapes: probing the operators, the symmetric split, `eigh`, the modal bank, the policy *(done; and the von Karman stress modes)* | `src/modal` |
-| 6 | the kick's model (Bessel roots, air, beater) and engine | `src/kick` |
+| 6 | the kick's model (Bessel roots, air, beater) and engine *(done; and the assemblies' host)* | `src/kick` |
 | 7 | the strings' model and engine | `src/strings`, `src/parts/cpu.js` |
 | 8 | the simulating voices, sleep, resampling to the output rate | `src/cpu/sim.js`, `src/engine/sleep.js` |
 | 9 | the playing voices, session, mixer and offline driver | `src/core` |
@@ -279,6 +279,33 @@ between steps.
      Natively, probing the cymbal's operators, solving for its modes and its stress modes take 1.5, 4.8
      and 6.1 ms on its CPU grid (28²), and 5.8, 288 and 290 ms on its GPU grid (64²): about 2.8× faster
      than the JavaScript (13.8, 822 and 751 ms in Node).
+   - **Module 6, the kick.** *(Done.)* `runtime/src/assembly.cpp`: the host for assemblies (`src/parts`: the
+     kick's and toms' drum2, the bass and guitar), which lays out an assembly's block, loads a model into it
+     and runs batches with their events, all by name, on the run functions in `dist/kit.c`. The compiler
+     writes each assembly as data (`dist/kit_assemblies.inc`: counts, parameters, states, arrays with their
+     sizes, events), checking each array's size is a count plus a constant. `runtime/src/kick.cpp`: the
+     Bessel functions, the model (head modes from Bessel zeros, the air in the shell, the port, the room,
+     the beater's reach, the close mic), where strokes land and the close mic's turns, the drawing's shapes,
+     and the engine, retunings that carry the motion over included. Each instrument's `modelParams` (its
+     controls to physics) stays in JavaScript with `setParams`.
+
+     The model design calls `sin`, `cos` and `exp` thousands of times, and those are not the same in V8 and
+     a C library (V8 against musl: `exp` differs in the last bit on 10% of arguments, `sin` and `cos` on 1%;
+     `atan2` and `acos` agree). As module 2 did for `hypot`, the kick's model now uses its own
+     (`src/engine/math.js`, `runtime/include/resonant/pmath.hpp`): fdlibm's algorithms in IEEE-rounded
+     arithmetic only, the same to the bit in any JavaScript engine and the C++, and checked to be fdlibm's
+     (`sin` and `cos` as musl's, `exp` as V8's). The modal engine's hit shapes and forces use them too.
+
+     Everything matches **to the bit**: every assembly's block layout, the Bessel functions, the kick's and
+     toms' models over their controls and two rates (modes, air modes, coupling, every coefficient, the
+     mics, the room), strokes landing anywhere, the close mic's turns, the drawing, and the engine's whole
+     block through strokes, a held stroke, a release, the outside mics' gains, a retuning while it rings,
+     and a reset. 25 deliberate errors each fail it, but three that cannot change a result (the kick's
+     events all land on a batch's first sample, so their order never matters; no two modes reach alike;
+     a rewritten turn of the close mic was the same).
+
+     Natively the kick's model builds in 62 ms (141 in Node), and a second of a stroke plays in 100 ms (233 on
+     the page's WebAssembly).
    - **`setParams`**, the controls-to-physics formulas each instrument writes in JavaScript, is needed by
      the session (module 9). Porting it by hand would write every instrument twice. The plan: write it in
      the instrument language, which the compiler already emits as C for the update rule, and emit it as C

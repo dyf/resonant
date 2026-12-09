@@ -1,0 +1,156 @@
+// The two-head drum, kick and toms (docs/native.md, step 3, module 6; src/kick, src/parts/drum2.js): the model
+// (head modes from Bessel zeros, the air in the shell, the port, the room, the beater, the mics) and the engine
+// that plays it on the drum2 assembly.
+//
+// Arithmetic is in double in the JavaScript's order (and its Math.hypot's and Math.round's), so the model comes
+// out the same (test/runtime/kick.test.js).
+#pragma once
+#include <array>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "resonant/assembly.hpp"
+#include "resonant/grid.hpp"
+
+namespace resonant {
+
+/* ------------------------------ Bessel ------------------------------ */
+
+/** J_0..J_M at x (Miller's backward recurrence; src/kick/bessel.js). */
+std::vector<double> besselJAll(double x, unsigned M);
+inline double besselJ(unsigned m, double x) { return besselJAll(x, m + 1)[m]; }
+
+/* ------------------------------ model ------------------------------ */
+
+inline constexpr double RHO = 1.21, C_AIR = 343;
+
+/** The drum's physical parameters, SI (src/kick/model.js KICK_DEFAULTS: a 22 x 16 inch kick with Mylar heads). */
+struct KickParams {
+  double a = 0.2794, L = 0.4064;
+  double sigB = 0.53, sigR = 0.35;
+  double HB = 0.38e-3, HR = 0.254e-3, E = 4.5e9, nu = 0.3;
+  double fB = 55, fR = 60;
+  double portR = 0, portX = 0.14;
+  double fmaxB = 5000, fmaxR = 1500, fmaxCav = 1200;
+  double beatX = 0.03, beatRad = 0.03;
+  double t60 = 0.8, hfDb = 120;
+  double cavQ = 30, portQ = 4;
+  std::vector<double> strikeAt;   // where strokes may land (fractions of the radius); empty: none
+  double keep = 3e-3;
+  double maxModes = 1200;
+  double beaterMass = 0.06;
+  std::array<double, 3> mic = {0.05, 0, 0.12};
+  std::optional<std::array<double, 3>> topMic;   // [distance from the axis / a, height, angle]
+  double frontDist = 1.0;
+};
+
+/** A head mode: J_m(j r/a) cos(m theta) on head 0 (batter) or 1 (resonant). */
+struct HeadMode {
+  int head;
+  unsigned m;
+  double j, w, norm, Jm1, kin, reach, lam, vol;
+};
+/** An air mode of the shell: J_m(s r/a) cos(m theta) cos(p pi z/L). */
+struct AirMode {
+  unsigned m;
+  double s;
+  unsigned p;
+  double w, Js, sk;
+};
+
+struct KickModel {
+  KickParams P;
+  double fs, h;
+  unsigned M, Mb, Mr;
+  bool port;
+  unsigned NC;
+  std::vector<float> A1, A2, K1, K2, UD, UDH, LAM, KIN, VOL, W, TOP0, TOP;   // M each
+  std::vector<float> CW, B1, B2, CUDH, OUT;                                  // NC each
+  std::vector<std::int32_t> rowPtr, col;                                     // the air coupling, by air mode
+  std::vector<float> val;
+  double betaB, betaR;
+  struct { double Mm, Rm, Mf, Rf, Cf; } room;
+  double beaterMass;
+  struct { double delay, gain; } front;
+  std::vector<std::string> ids;   // each mode's identity, to carry motion over a retuning
+  std::vector<HeadMode> kept;
+  std::vector<AirMode> cav;
+
+  // caches (strikeWeights, micWeights)
+  mutable std::mutex cacheLock;
+  mutable std::map<double, std::shared_ptr<const std::vector<float>>> strikeCache;
+  mutable std::map<int, std::shared_ptr<const std::vector<float>>> micCache;
+};
+
+/** The model the engine runs, at simulation rate fs. */
+std::shared_ptr<const KickModel> kickModel(const KickParams &p, double fs = 48000);
+
+/** The batter modes' weights for a stroke at fraction f of the radius (cached per 1/40). */
+std::shared_ptr<const std::vector<float>> strikeWeights(const KickModel &model, double f);
+/** The close mic's weights after a stroke at angle phi (nullptr without a close mic; cached per 1/64 turn). */
+std::shared_ptr<const std::vector<float>> micWeights(const KickModel &model, double phi);
+
+/** The batter's low modes on a display grid: model mode indices, and count x NI shapes. */
+struct KickDisplay {
+  std::vector<std::int32_t> idx;
+  std::vector<float> basis;
+};
+KickDisplay kickDisplay(const KickModel &model, const Grid &grid, double fmax = 500);
+
+/* ------------------------------ engine ------------------------------ */
+
+/** The model as the drum2 assembly's model (src/parts/drum2.js drum2Model). */
+AsmModel drum2Model(const KickModel &m);
+
+/** Contact law F = K delta^p (1 + lam delta'). */
+struct Beater {
+  double K, p, lam;
+};
+/** The outside channel: the front mic's gain (1: as the model says) and the close mic's. */
+struct Outside {
+  double front = 1, top = 0;
+};
+
+class KickEngine {
+ public:
+  bool ready() const { return bool(model_); }
+  unsigned count() const { return model_ ? model_->M : 0; }
+
+  /** Load (or replace, keeping the motion of the modes both share). */
+  void setModel(std::shared_ptr<const KickModel> m);
+  void setBeater(const Beater &b);
+  void setKin(std::span<const float> w);
+  void setTop(std::span<const float> w);
+  void setOutside(const Outside &o);
+
+  /** The beater leaves the pedal at v m/s; hold > 0 keeps pushing it (N). Takes effect at the next run. */
+  void stroke(double v, double hold = 0);
+  void release();
+  bool holding() const;
+  void reset();
+
+  /** n samples at the inside and front mics (Pa), valid until the next run. */
+  std::pair<std::span<const float>, std::span<const float>> run(unsigned n);
+  /** Batter displacement on the display grid's inside cells (out: NI). */
+  void field(const KickDisplay &display, std::span<float> out) const;
+  /** Contact force (N) and the beater's position (m, positive into the head). */
+  std::pair<double, double> beaterState() const;
+
+  Assembly &assembly() { return *c_; }
+
+ private:
+  std::shared_ptr<const KickModel> model_;
+  std::unique_ptr<Assembly> c_;
+  std::vector<AsmEventAt> events_;
+  Outside outside_;
+  std::optional<Beater> beater_;
+  std::vector<float> inside_, front_;
+};
+
+}  // namespace resonant

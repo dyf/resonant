@@ -309,3 +309,144 @@ API void rs_modal_field(ModalEngine *e, double decay, float *u, float *env) {
 }
 API void rs_modal_retime(ModalEngine *e, double ratio) { e->retime(ratio); }
 API void rs_modal_set_glow(ModalEngine *e, const float *g) { e->setGlow(g); }
+
+// ---- module 6: assemblies, the kick
+#include "resonant/assembly.hpp"
+#include "resonant/kick.hpp"
+
+API int rs_asm_word(const char *id, const char *name) {
+  const AssemblyDef *a = assembly(id);
+  if (!a) return -2;
+  const AsmLayout L = asmLayout(*a);
+  if (std::string(name) == "header") return int(L.header);
+  auto it = L.words.find(name);
+  return it == L.words.end() ? -1 : int(it->second);
+}
+
+API void rs_bessel_all(double x, unsigned M, double *out) {
+  const auto J = besselJAll(x, M);
+  std::copy(J.begin(), J.end(), out);
+}
+
+API KickParams *rs_kickp_new() { return new KickParams(); }
+API void rs_kickp_free(KickParams *p) { delete p; }
+API int rs_kickp_set(KickParams *p, const char *name, double v) {
+  const std::string n = name;
+  double *f = n == "a" ? &p->a : n == "L" ? &p->L : n == "sigB" ? &p->sigB : n == "sigR" ? &p->sigR : n == "HB" ? &p->HB
+    : n == "HR" ? &p->HR : n == "E" ? &p->E : n == "nu" ? &p->nu : n == "fB" ? &p->fB : n == "fR" ? &p->fR
+    : n == "portR" ? &p->portR : n == "portX" ? &p->portX : n == "fmaxB" ? &p->fmaxB : n == "fmaxR" ? &p->fmaxR
+    : n == "fmaxCav" ? &p->fmaxCav : n == "beatX" ? &p->beatX : n == "beatRad" ? &p->beatRad : n == "t60" ? &p->t60
+    : n == "hfDb" ? &p->hfDb : n == "cavQ" ? &p->cavQ : n == "portQ" ? &p->portQ : n == "keep" ? &p->keep
+    : n == "maxModes" ? &p->maxModes : n == "beaterMass" ? &p->beaterMass : n == "frontDist" ? &p->frontDist : nullptr;
+  if (!f) return 0;
+  *f = v;
+  return 1;
+}
+// strikeAt (n values), mic (3), topMic (3, or 0: none)
+API int rs_kickp_list(KickParams *p, const char *name, const double *v, unsigned n) {
+  const std::string s = name;
+  if (s == "strikeAt") p->strikeAt.assign(v, v + n);
+  else if (s == "mic") std::copy_n(v, 3, p->mic.begin());
+  else if (s == "topMic") { if (n) p->topMic = std::array<double, 3>{v[0], v[1], v[2]}; else p->topMic.reset(); }
+  else return 0;
+  return 1;
+}
+
+using KickPtr = std::shared_ptr<const KickModel>;
+API KickPtr *rs_kick_model(const KickParams *p, double fs) { return new KickPtr(kickModel(*p, fs)); }
+API void rs_kick_free(KickPtr *m) { delete m; }
+// what: 0 M, 1 Mb, 2 Mr, 3 NC, 4 nnz, 5 port, 6 kept, 7 ids
+API unsigned rs_kick_size(const KickPtr *m, int what) {
+  const KickModel &k = **m;
+  const unsigned v[] = {k.M, k.Mb, k.Mr, k.NC, unsigned(k.val.size()), k.port, unsigned(k.kept.size()), unsigned(k.ids.size())};
+  return v[what];
+}
+API const float *rs_kick_array(const KickPtr *m, const char *name) {
+  const KickModel &k = **m;
+  const std::map<std::string, const std::vector<float> *> a = {{"A1", &k.A1}, {"A2", &k.A2}, {"K1", &k.K1}, {"K2", &k.K2},
+    {"UD", &k.UD}, {"UDH", &k.UDH}, {"LAM", &k.LAM}, {"KIN", &k.KIN}, {"VOL", &k.VOL}, {"W", &k.W}, {"TOP0", &k.TOP0},
+    {"TOP", &k.TOP}, {"CW", &k.CW}, {"B1", &k.B1}, {"B2", &k.B2}, {"CUDH", &k.CUDH}, {"OUT", &k.OUT}, {"val", &k.val}};
+  auto it = a.find(name);
+  return it == a.end() ? nullptr : it->second->data();
+}
+API const std::int32_t *rs_kick_index(const KickPtr *m, int what) { return what == 0 ? (*m)->rowPtr.data() : (*m)->col.data(); }
+API double rs_kick_scalar(const KickPtr *m, const char *name) {
+  const KickModel &k = **m;
+  const std::string n = name;
+  return n == "h" ? k.h : n == "betaB" ? k.betaB : n == "betaR" ? k.betaR : n == "Mm" ? k.room.Mm : n == "Rm" ? k.room.Rm
+    : n == "Mf" ? k.room.Mf : n == "Rf" ? k.room.Rf : n == "Cf" ? k.room.Cf : n == "beaterMass" ? k.beaterMass
+    : n == "delay" ? k.front.delay : n == "gain" ? k.front.gain : -12345;
+}
+// a kept mode's field: 0 head, 1 m, 2 j, 3 w, 4 norm, 5 Jm1, 6 kin, 7 reach, 8 lam, 9 vol
+API double rs_kick_kept(const KickPtr *m, unsigned i, int f) {
+  const HeadMode &d = (*m)->kept[i];
+  const double v[] = {double(d.head), double(d.m), d.j, d.w, d.norm, d.Jm1, d.kin, d.reach, d.lam, d.vol};
+  return v[f];
+}
+// an air mode's field: 0 m, 1 s, 2 p, 3 w, 4 Js, 5 sk
+API double rs_kick_cav(const KickPtr *m, unsigned k, int f) {
+  const AirMode &c = (*m)->cav[k];
+  const double v[] = {double(c.m), c.s, double(c.p), c.w, c.Js, c.sk};
+  return v[f];
+}
+API const char *rs_kick_id(const KickPtr *m, unsigned i) { return (*m)->ids[i].c_str(); }
+// valid while the model lives (its cache keeps them)
+API const float *rs_strike_weights(const KickPtr *m, double f) { return strikeWeights(**m, f)->data(); }
+API const float *rs_mic_weights(const KickPtr *m, double phi) { auto w = micWeights(**m, phi); return w ? w->data() : nullptr; }
+
+API KickDisplay *rs_kick_display(const KickPtr *m, const Grid *g, double fmax) { return new KickDisplay(kickDisplay(**m, *g, fmax)); }
+API void rs_kick_display_free(KickDisplay *d) { delete d; }
+API unsigned rs_kick_display_count(const KickDisplay *d) { return unsigned(d->idx.size()); }
+API const void *rs_kick_display_data(const KickDisplay *d, int what) { return what == 0 ? static_cast<const void *>(d->idx.data()) : d->basis.data(); }
+
+API KickEngine *rs_kicke_new() { return new KickEngine(); }
+API void rs_kicke_free(KickEngine *e) { delete e; }
+API void rs_kicke_set_model(KickEngine *e, const KickPtr *m) { e->setModel(*m); }
+API void rs_kicke_set_beater(KickEngine *e, double K, double p, double lam) { e->setBeater({K, p, lam}); }
+API void rs_kicke_set_kin(KickEngine *e, const float *w, unsigned n) { e->setKin({w, n}); }
+API void rs_kicke_set_top(KickEngine *e, const float *w, unsigned n) { e->setTop({w, n}); }
+API void rs_kicke_set_outside(KickEngine *e, double front, double top) { e->setOutside({front, top}); }
+API void rs_kicke_stroke(KickEngine *e, double v, double hold) { e->stroke(v, hold); }
+API void rs_kicke_release(KickEngine *e) { e->release(); }
+API int rs_kicke_holding(const KickEngine *e) { return e->holding(); }
+API void rs_kicke_reset(KickEngine *e) { e->reset(); }
+API unsigned rs_kicke_count(const KickEngine *e) { return e->count(); }
+API void rs_kicke_run(KickEngine *e, unsigned n, float *inside, float *front) {
+  const auto [a, b] = e->run(n);
+  std::copy(a.begin(), a.end(), inside);
+  std::copy(b.begin(), b.end(), front);
+}
+API void rs_kicke_field(const KickEngine *e, const KickDisplay *d, float *out, unsigned NI) { e->field(*d, {out, NI}); }
+API double rs_kicke_beater(const KickEngine *e, int which) { const auto [Fc, zb] = e->beaterState(); return which == 0 ? Fc : zb; }
+// the assembly's whole block (words), to compare with the JavaScript's
+API const std::uint32_t *rs_kicke_block(KickEngine *e, unsigned *words) {
+  const auto b = e->assembly().block();
+  *words = unsigned(b.size());
+  return b.data();
+}
+// a grid from its inside cells (the kick's drawing grid: not one of the grid instruments')
+API Grid *rs_grid_from(unsigned G, double R, const std::uint32_t *ix, unsigned nix) {
+  Grid *g = new Grid();
+  g->G = G;
+  g->R = R;
+  g->NN = std::size_t(G) * G;
+  g->ix.assign(ix, ix + nix);
+  g->inside.assign(g->NN, 0);
+  for (unsigned k : g->ix) g->inside[k] = 1;
+  return g;
+}
+// the platform's maths library, to compare with JavaScript's: 0 sin, 1 cos, 2 atan2, 3 exp, 4 acos, 5 pow
+#include <cmath>
+API double rs_libm(int f, double x, double y) {
+  switch (f) {
+    case 0: return std::sin(x);
+    case 1: return std::cos(x);
+    case 2: return std::atan2(x, y);
+    case 3: return std::exp(x);
+    case 4: return std::acos(x);
+    default: return std::pow(x, y);
+  }
+}
+// the portable maths (resonant/pmath.hpp): 0 sin, 1 cos, 2 exp
+#include "resonant/pmath.hpp"
+API double rs_pmath(int f, double x) { return f == 0 ? pm::sin(x) : f == 1 ? pm::cos(x) : pm::exp(x); }
