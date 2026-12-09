@@ -1,0 +1,93 @@
+// What the C++ runtime costs on top of the kernels, natively (docs/native.md, step 3, module 4).
+//
+// Each grid instrument, set up as a voice is (default settings and grid), struck twice, plays a second at 48 kHz,
+// 4 steps a sample, in 128-sample calls, two ways:
+//
+//   core     Core::run: the runtime packs the parameter block (hits, ramps, finger) and runs the kernels
+//   kernels  the same blocks, written beforehand, and the kernels alone (Core::runBlock)
+//
+// Best of five, one thread. Needs dist/runtime/bench-params.txt (node runtime/bench/params.js).
+//
+//   build-native/runtime_bench [dist/runtime/bench-params.txt]
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "kit.h"
+#include "resonant/core.hpp"
+
+using namespace resonant;
+using Clock = std::chrono::steady_clock;
+
+namespace {
+
+constexpr double RATE = 48000;
+constexpr unsigned K = 4, CHUNK = 128, CALLS = 375;   // a second
+
+Excitation struck(const Grid &g) {
+  Excitation ex;
+  ex.mk = g.ix[g.ix.size() / 4];
+  const double G = g.G;
+  addHit(ex, {G / 2 + 2, G / 2, 1.5, 0.4, 20, 0});
+  addHit(ex, {G / 2 - 3, G / 2 + 2, 1.2, 0.3, 15, std::floor(0.4 * RATE)});
+  return ex;
+}
+
+double ms(Clock::time_point a, Clock::time_point b) { return std::chrono::duration<double, std::milli>(b - a).count(); }
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  kit_ftz();
+  std::ifstream in(argc > 1 ? argv[1] : "dist/runtime/bench-params.txt");
+  if (!in) { std::fprintf(stderr, "no bench-params.txt: node runtime/bench/params.js\n"); return 1; }
+  std::printf("%-8s %10s %10s %9s   (ms per second of sound, best of 5)\n", "", "core", "kernels", "overhead");
+  for (std::string line; std::getline(in, line);) {
+    std::istringstream ls(line);
+    std::string id;
+    unsigned G;
+    double R;
+    ls >> id >> G >> R;
+    const Spec *sp = spec(id);
+    if (!sp) continue;
+    std::vector<double> P;
+    for (double v; ls >> v;) P.push_back(v);
+
+    Core core(*sp);
+    const Layout lay = layout(*sp);
+    // the blocks the core will write, for the kernels-alone run
+    std::vector<std::vector<unsigned char>> blocks;
+    {
+      core.setup(buildGrid(*sp, G, R, "default"));
+      Excitation ex = struck(core.grid());
+      for (unsigned c = 0; c < CALLS; c++) {
+        core.run(CHUNK, P.data(), ex, K, RATE);
+        auto *b = static_cast<unsigned char *>(core.params());
+        blocks.emplace_back(b, b + lay.size);
+      }
+    }
+    double best[2] = {1e9, 1e9};
+    float sink = 0;
+    for (int rep = 0; rep < 5; rep++) {
+      for (int way = 0; way < 2; way++) {
+        core.reset();
+        core.setStress(nullptr);
+        Excitation ex = struck(core.grid());
+        const auto t0 = Clock::now();
+        for (unsigned c = 0; c < CALLS; c++) {
+          std::span<const float> out;
+          if (way == 0) out = core.run(CHUNK, P.data(), ex, K, RATE);
+          else { std::memcpy(core.params(), blocks[c].data(), lay.size); out = core.runBlock(); }
+          sink += out[0];
+        }
+        best[way] = std::min(best[way], ms(t0, Clock::now()));
+      }
+    }
+    std::printf("%-8s %10.1f %10.1f %8.1f%%%s\n", id.c_str(), best[0], best[1], 100 * (best[0] - best[1]) / best[1], sink == 12345 ? "!" : "");
+  }
+}

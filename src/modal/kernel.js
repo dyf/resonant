@@ -8,9 +8,9 @@
  */
 export const MODAL_C = `
 /* ===== modal engine (src/modal) ===== */
-#ifdef __wasm__
-/* WebAssembly only (a native host allocates as it likes): reserve 'bytes' at the start of the heap, growing memory
-   if needed; 0 on failure. src/engine/heap.js hands out regions of it. */
+#if defined(__wasm__) && !defined(__EMSCRIPTEN__)
+/* The page's WebAssembly only (a native host, or Emscripten's malloc, allocates as it likes): reserve 'bytes' at
+   the start of the heap, growing memory if needed; 0 on failure. src/engine/heap.js hands out regions of it. */
 extern unsigned char __heap_base;
 EXPORT float *md_heap(unsigned bytes) {
   const unsigned base = ((unsigned)(unsigned long)&__heap_base + 15u) & ~15u;

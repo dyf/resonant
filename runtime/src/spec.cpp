@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "kit.h"
 #include "resonant/geometry.hpp"
 
 namespace resonant {

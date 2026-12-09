@@ -14,6 +14,7 @@ import * as esbuild from 'esbuild';
 import { INSTRUMENTS } from '../src/instruments/index.js';
 import { genCProgram } from '../src/engine/c.js';
 import { writeKitData } from './kit-data.js';
+import { header } from './kit-header.js';
 import { jsSource } from '../src/lang/geometry.js';
 import { kick } from '../src/instruments/kick.js';
 import { tom } from '../src/instruments/tom.js';
@@ -35,16 +36,19 @@ export function writeKitC(outDir = dist) {
   }
   const c = join(outDir, 'kit.c');
   writeFileSync(c, genCProgram(INSTRUMENTS, cfgs) + '\n' + readFileSync(join(root, 'src', 'dsp', 'dsp.c'), 'utf8'));
+  writeFileSync(join(outDir, 'kit.h'), header(readFileSync(c, 'utf8')));   // its functions, for the C++ runtime
   return { c, meta };
 }
 
 /** wasi-sdk's clang: $WASI_SDK_PATH's, else the first on PATH (another clang, llvm-mingw's say, may lack the wasm target). */
 export const wasiClang = () => (process.env.WASI_SDK_PATH ? join(process.env.WASI_SDK_PATH, 'bin', 'clang') : 'clang');
 
+/** How the kernels are compiled to WebAssembly (the C++ runtime's WebAssembly build uses the same: build/runtime.js). */
+export const WASM_CFLAGS = ['--target=wasm32', '-O3', '-msimd128', '-mbulk-memory', '-ffast-math', '-nostdlib', '-Wall', '-Werror'];
+
 export function buildWasm(outDir = dist) {
   const { c, meta } = writeKitC(outDir), wasm = join(outDir, 'kit.wasm');
-  execFileSync(wasiClang(), ['--target=wasm32', '-O3', '-msimd128', '-mbulk-memory', '-ffast-math', '-nostdlib',
-    '-Wall', '-Werror', '-Wl,--no-entry', '-Wl,--export-dynamic', '-o', wasm, c], { stdio: 'inherit' });
+  execFileSync(wasiClang(), [...WASM_CFLAGS, '-Wl,--no-entry', '-Wl,--export-dynamic', '-o', wasm, c], { stdio: 'inherit' });
   writeFileSync(join(outDir, 'wasm-meta.json'), JSON.stringify(meta));
   return { wasm: readFileSync(wasm), meta };
 }

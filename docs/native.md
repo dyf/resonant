@@ -114,8 +114,8 @@ because the old runtime is still there to compare with until the last step.
 |---|---|---|
 | 1 | parameters: layout, packing, ramps, excitations, hits *(done)* | `src/engine/params.js` |
 | 2 | grids, shapes, masks, row spans *(done)* | `src/engine/grid.js`, `src/instruments/shapes.js` |
-| 3 | signal-processing design: amp filters, resampler table, pickup gains | `src/dsp/dsp.js` |
-| 4 | the grid core and the plate coupling's stress modes | `src/cpu/core.js`, `src/engine/coupling.js` |
+| 3 | signal-processing design: amp filters, resampler table, pickup gains *(done)* | `src/dsp/dsp.js` |
+| 4 | the grid core and the plate coupling's stress modes *(done; computing von Karman modes moves to 5)* | `src/cpu/core.js`, `src/engine/coupling.js` |
 | 5 | mode shapes: probing the operators, the symmetric split, `eigh`, the modal bank, the policy | `src/modal` |
 | 6 | the kick's model (Bessel roots, air, beater) and engine | `src/kick` |
 | 7 | the strings' model and engine | `src/strings`, `src/parts/cpu.js` |
@@ -180,7 +180,7 @@ between steps.
    offline renderer, built natively, renders the references within tolerance on the CPU.
 
    The runtime lives in `runtime/` (CMake), built by `npm run runtime` both ways: Emscripten for the tests,
-   natively as a compile check until the drivers come. The tests are `test/runtime` (`npm run
+   natively as a compile check (and `runtime_bench`) until the drivers come. The tests are `test/runtime` (`npm run
    test:runtime`), through `runtime/test/api.cpp`, a C interface for tests only. The arithmetic is double, in
    the JavaScript's order, so results match to the bit or, where `exp` and `pow` differ from V8's in a
    double's last bit, to an f32 ulp. Each test is shown to fail on a 0.1% change of a constant it covers.
@@ -212,6 +212,35 @@ between steps.
      The test compares inside cells, the mask texture, row spans, the nearest inside cell exactly, and the
      fields to an f32 ulp, for every instrument and outline at every size from 16 to 128 at three scales. A
      shifted cell centre, a changed hash constant or a mis-scaled texture each fail it.
+   - **Module 3, signal processing.** *(Done.)* `runtime/src/dsp.cpp`: the amps' filter design, the
+     resampler's table and the pickup gain, and owners for the per-sample blocks in `dsp.c` (pickup, amp,
+     resampler, limiter, bus), which the runtime now links: it builds `dist/kit.c` in, kernels and DSP both,
+     through `dist/kit.h`, which the main build now writes too. The design matches the JavaScript to 10
+     double ulps (`sin`, `cos`, `pow` and `tanh` come from each side's library), the table exactly; each block
+     run end to end, C++ against `dsp.js` on the page's `kit.wasm`, to -120 dB of the signal. A shifted filter
+     Q, resampler cutoff, amp output gain or limiter attack each fail it.
+   - **Module 4, the grid core.** *(Done.)* `runtime/src/core.cpp`: a voice's state, set up from a grid (mask,
+     row spans, fields), the plate coupling's stress modes loaded, batches run (the runtime packs the block),
+     the state read and loaded (`setState`, as from the modal engine). The specs carry each instrument's
+     kernels as function pointers, its carried values and its coupling.
+
+     The test plays each grid instrument for a second (two drum outlines) through the C++ core and the
+     JavaScript one: hits, a finger pressed and rubbed, the hi-hat's rod, a retuning that glides, odd batch
+     sizes. Every sample and the state match **to the bit**, and again after a state is moved into fresh
+     cores; with `VK_KIND=vk` too, through the von Karman stress modes. Bit for bit needs the very same
+     kernels: Emscripten's clang is another LLVM (24, against WASI SDK's 23), and under `-ffast-math` the two
+     order some sums differently (a last-bit difference in the first samples; the cymbal, chaotic, drifts).
+     So the WebAssembly build of the runtime links the kernels compiled as the page's are (`build/runtime.js`,
+     `WASM_CFLAGS` in `build/build.js`), and step 4 should keep that. A 0.1% change to the mask, a row span one
+     short, one cell of a loaded state, the energy not loaded, or the stress modes 0.1% off each fail it.
+
+     Computing the von Karman stress modes needs the eigensolver, so it moves to module 5; the core loads
+     modes it is given. The default cymbal's coupling (stretching) needs none.
+
+     The runtime costs nothing measurable on top of the kernels: natively (`runtime/bench`, `runtime_bench`),
+     a second of each instrument in 128-sample calls takes 0–3% longer through `Core::run` than the
+     kernels alone on prewritten blocks, within the noise between runs (drum 290 ms, cymbal 460, hi-hat 450,
+     snare 620: as step 2 measured the kernels).
    - **`setParams`**, the controls-to-physics formulas each instrument writes in JavaScript, is needed by
      the session (module 9). Porting it by hand would write every instrument twice. The plan: write it in
      the instrument language, which the compiler already emits as C for the update rule, and emit it as C

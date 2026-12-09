@@ -3,8 +3,8 @@
 #   natively (clang):   cmake -S runtime -B build-native -G Ninja && cmake --build build-native
 #   Emscripten:         emcmake cmake -S runtime -B build-wasm -G Ninja && cmake --build build-wasm
 #
-# (npm run runtime does both.) It needs the compiler's output in ../dist (npm run build): kit_specs.inc and
-# kit_geometry.inc now, kit.c when the grid core comes over (module 4).
+# (npm run runtime does both.) It needs the compiler's output in ../dist (npm run build): kit_specs.inc,
+# kit_geometry.inc, and kit.c (the kernels and the DSP's per-sample C) with kit.h.
 cmake_minimum_required(VERSION 3.24)
 project(resonant LANGUAGES C CXX)
 
@@ -19,10 +19,38 @@ if(NOT EXISTS "${KIT_DIR}/kit_specs.inc")
   message(FATAL_ERROR "${KIT_DIR}/kit_specs.inc is missing: run npm run build first")
 endif()
 
-add_library(resonant STATIC src/spec.cpp src/params.cpp src/grid.cpp)
+# the kernels: the same C, built as each target's own build does it. In WebAssembly, the page's compiler's object
+# (KIT_OBJECT, which build/runtime.js makes as build/build.js does: the very same kernels as the page); natively,
+# as build/native.js does.
+set(KIT_OBJECT "" CACHE FILEPATH "the kernels compiled already (WebAssembly)")
+if(KIT_OBJECT)
+  set(KIT_SOURCES "${KIT_OBJECT}")
+else()
+  add_library(kit OBJECT "${KIT_DIR}/kit.c")
+  if(EMSCRIPTEN)
+    target_compile_options(kit PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math)
+  else()
+    set(KIT_ARCH "x86-64-v3" CACHE STRING "the kernels' -march")
+    target_compile_options(kit PRIVATE -O3 -march=${KIT_ARCH} -ffast-math)
+  endif()
+  set(KIT_SOURCES $<TARGET_OBJECTS:kit>)
+endif()
+
+add_library(resonant STATIC src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp ${KIT_SOURCES})
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
 # no fused multiply-adds: the runtime computes as JavaScript does, step by IEEE-rounded step (src/lang/geometry.js hypot)
 target_compile_options(resonant PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
+
+# what the runtime costs on top of the kernels (runtime/bench/bench.cpp): native only
+if(NOT EMSCRIPTEN)
+  add_executable(runtime_bench bench/bench.cpp)
+  target_link_libraries(runtime_bench PRIVATE resonant)
+  target_include_directories(runtime_bench PRIVATE "${KIT_DIR}")
+  target_compile_options(runtime_bench PRIVATE -Wall -Wextra -Werror)
+  if(MINGW)
+    target_link_options(runtime_bench PRIVATE -static)   # runs without the toolchain's DLLs on PATH
+  endif()
+endif()
 
 # the differential tests' entry points (test/runtime): an ES module for Node
 if(EMSCRIPTEN)

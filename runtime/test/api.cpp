@@ -102,3 +102,96 @@ API const void *rs_grid_data(const Grid *g, int what) {
   return g->fields[std::size_t(what - 10)].data();
 }
 API unsigned rs_grid_nearest(const Grid *g, double x, double y) { return nearestInside(*g, x, y); }
+
+// ---- module 3: the DSP's design, and its blocks
+#include <cmath>
+
+#include "resonant/dsp.hpp"
+
+namespace {
+AmpKnobs knobs(double tone, double drive, double mid, double inGain) {
+  AmpKnobs k;   // NaN: unset
+  if (!std::isnan(tone)) k.tone = tone;
+  if (!std::isnan(drive)) k.drive = drive;
+  if (!std::isnan(mid)) k.mid = mid;
+  if (!std::isnan(inGain)) k.inGain = inGain;
+  return k;
+}
+}  // namespace
+
+// out: npre, nos, npost, stages, g, bias, level, then each biquad's b0 b1 b2 a1 a2; returns how many written
+API unsigned rs_amp_design(double fs, int guitar, double tone, double drive, double mid, double inGain, double *out) {
+  const AmpDesign c = ampDesign(fs, guitar ? AmpKind::guitar : AmpKind::bass, knobs(tone, drive, mid, inGain));
+  unsigned n = 0;
+  for (double v : {double(c.pre.size()), double(c.os.size()), double(c.post.size()), double(c.stages), c.g, c.bias, c.level}) out[n++] = v;
+  for (const auto *list : {&c.pre, &c.os, &c.post})
+    for (const Biquad &f : *list)
+      for (double v : {f.b0, f.b1, f.b2, f.a1, f.a2}) out[n++] = v;
+  return n;
+}
+API double rs_amp_gain(int guitar, double tone, double drive, double mid, double inGain) {
+  return ampGain(guitar ? AmpKind::guitar : AmpKind::bass, knobs(tone, drive, mid, inGain));
+}
+API double rs_pickup_gain(int kind, double gain, double ref, double fs) { return pickupGain(kind, gain, ref, fs); }
+API void rs_resample_table(double inRate, double outRate, float *out) {
+  const std::vector<float> t = resampleTable(inRate, outRate);
+  std::memcpy(out, t.data(), t.size() * sizeof(float));
+}
+
+// the blocks, end to end: x in place
+API void rs_amp_run(double fs, int guitar, double tone, double drive, double mid, double inGain, double out, float *x, unsigned n) {
+  StringAmp a(fs, guitar ? AmpKind::guitar : AmpKind::bass);
+  a.set(knobs(tone, drive, mid, inGain), out);
+  a.run(x, n);
+}
+API void rs_pickup_run(int kind, float g, float *x, unsigned n) { Pickup(kind, g).run(x, n); }
+// returns the output length (out must hold n * outRate / inRate + 64)
+API unsigned rs_resample_run(double inRate, double outRate, const float *x, unsigned n, unsigned chunk, float *out) {
+  Resampler r(inRate, outRate);
+  std::vector<float> got;
+  for (unsigned i = 0; i < n; i += chunk) r.push(x + i, std::min(chunk, n - i), got);
+  std::memcpy(out, got.data(), got.size() * sizeof(float));
+  return unsigned(got.size());
+}
+API void rs_limiter_run(double sr, float *l, float *r, unsigned n) { Limiter(sr).run(l, r, n); }
+API void rs_bus_run(double sr, float gain, float send, float *l, float *r, const float *wet, unsigned n) {
+  Bus b(sr);
+  b.set(gain, send);
+  for (unsigned i = 0; i < n; i += 1024) b.run(l + i, r + i, wet + i, std::min(1024u, n - i));
+}
+
+// ---- module 4: the grid core
+#include "resonant/core.hpp"
+
+API Core *rs_core_new(int s) { return new Core(specs()[std::size_t(s)]); }
+API void rs_core_free(Core *c) { delete c; }
+API void rs_core_setup(Core *c, const Grid *g) { c->setup(*g); }
+API void rs_core_reset(Core *c) { c->reset(); }
+// na == ~0u: switch the coupling off (nullptr)
+API void rs_core_stress(Core *c, unsigned na, unsigned NI, const float *psi) {
+  if (na == ~0u) { c->setStress(nullptr); return; }
+  StressModes m{na, NI, std::vector<float>(psi, psi + std::size_t(na) * NI)};
+  c->setStress(&m);
+}
+// the k samples into out; returns how many
+API unsigned rs_core_run(Core *c, unsigned k, const double *P, Excitation *ex, unsigned K, double fs, float *out) {
+  const auto got = c->run(k, P, *ex, K, fs);
+  std::copy(got.begin(), got.end(), out);
+  return unsigned(got.size());
+}
+// which: 0 now, 1 one step earlier, 2 energy
+API float *rs_core_state(Core *c, int which) { return (which == 0 ? c->cur() : which == 1 ? c->prev() : c->energy()).data(); }
+// carry: the first carried value's cells (nullptr: none), e: energy (nullptr: kept)
+API void rs_core_set_state(Core *c, const float *cur, const float *prev, const float *carry, const float *e) {
+  const std::size_t NN = c->grid().NN;
+  std::map<std::string, std::vector<float>> carries;
+  if (carry && !c->spec().carries.empty()) carries[c->spec().carries[0]] = std::vector<float>(carry, carry + NN);
+  c->setState({cur, NN}, {prev, NN}, carries, e ? std::span<const float>(e, NN) : std::span<const float>());
+}
+// the kernels alone: block (layout size bytes) as the host wrote it
+API unsigned rs_core_run_block(Core *c, const void *block, unsigned bytes, float *out) {
+  std::memcpy(c->params(), block, bytes);
+  const auto got = c->runBlock();
+  std::copy(got.begin(), got.end(), out);
+  return unsigned(got.size());
+}
