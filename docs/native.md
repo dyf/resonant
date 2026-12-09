@@ -1,0 +1,190 @@
+# A native build
+
+Resonant is a simulator. Its main home should be a native library, with threads, the machine's own vector
+units and a Python module on top. The browser stays a first-class way to run it, in real time with the picture
+and the controls. This plan says how one engine serves both: what moves, what stays, in what order, and how
+each step is checked.
+
+## Where things stand
+
+The engine is in three kinds of code (counts are lines):
+
+| kind | where | size | runs |
+|---|---|---|---|
+| **the compiler**: the instrument language, assemblies, the C and WGSL emitters | `src/lang`, `src/engine/{c,wgsl*,contact}.js`, `src/parts/{assembly,components}.js` | ~2,000 | at build time |
+| **the kernels**: per-step physics, modal banks, assemblies, pickups, amps, resampler, limiter, bus | generated `dist/kit.c` + `src/dsp/dsp.c`; generated WGSL | ~105 KB of C | per sample, in WebAssembly or on the GPU |
+| **the runtime**: everything that drives the kernels | `src/core`, `src/cpu`, `src/modal`, `src/kick`, `src/strings`, `src/dsp/dsp.js`, the runtime half of `src/engine` and `src/instruments` | ~4,500 | in JavaScript, at control rate |
+
+The kernels are already C, so they compile natively as they are. The runtime is the problem. It is not just
+glue. It builds the grids, packs the parameters, ramps them, decides between grid and modes and hands state
+across, solves for mode shapes (`eigh`), designs the kick's and the strings' models and the amps' filters,
+schedules events at their samples, and holds the voices, the session and the mix. A native build that leaves
+this in JavaScript still needs a JavaScript engine to run. A second copy of it in another language would drift
+from the first.
+
+## The design
+
+**One runtime, written once in C++, compiled two ways.** Natively (clang), it becomes a library with a C
+ABI, a Python module and a command-line renderer. With Emscripten, it becomes the WebAssembly the page loads.
+The JavaScript runtime is retired, not kept alongside.
+
+```
+  build time (Node, as now)       instrument specs ──> compiler ──> kit.c, kit.wgsl, kit.json
+                                                                       │
+  engine (C++)                    kernels (kit.c, dsp.c) + runtime (voices, modes, models, session, mix)
+                                     │                                 │
+                     ┌───────────────┴──────────┐            ┌─────────┴───────────┐
+  native             │ libresonant  (threads,   │   browser  │ resonant.wasm       │
+                     │ Dawn, AVX)               │            │ (Emscripten)        │
+                     ├──────────────────────────┤            ├─────────────────────┤
+  drivers            │ Python module, CLI       │            │ page, worklet,      │
+                     │                          │            │ workers (JS glue)   │
+                     └──────────────────────────┘            └─────────────────────┘
+```
+
+What decides it:
+
+- **The compiler stays in JavaScript.** It runs at build time and its output is C, WGSL and data. It needs
+  Node to build, not to run. Its output gets a third file, `kit.json`: each instrument's parameter layout,
+  controls, gestures and grid settings, the data the runtime reads that today comes from importing
+  `src/instruments`. Release builds ship the generated files, so the native library builds without Node.
+- **The engine's interface is messages.** This is already how a voice's two halves talk
+  (`docs/headless.md`). The engine takes commands in (strike, set, place a voice, render n samples) and gives
+  audio and observations out. Natively, the commands cross between threads through queues. In the browser,
+  they cross as `postMessage` between the page, the worklet and the voice workers, each running its own copy
+  of the engine's WebAssembly. That is the arrangement the page has today. The browser build has **no wasm
+  threads**: those need `SharedArrayBuffer`, so the page would have to be served with COOP/COEP headers, and
+  it could no longer be a single file opened from disk.
+- **The GPU host is written against `webgpu.h`**, the C API that Dawn implements natively and Emscripten
+  implements over the browser's WebGPU. The same WGSL runs on both, compiled by the same compiler (Tint) as
+  in Chrome, so a shader that works in the page works natively. Read-back is asynchronous on both: the host
+  is written with callbacks, as `gpu.js` is with promises, not with blocking waits (which would need Asyncify
+  in the browser).
+- **Voices are independent between events.** Within one chunk, a voice depends only on its own state and
+  the events already sent to it. The native driver runs voices on a thread pool and waits at the end of each
+  chunk, then mixes in a fixed order. The output is the same whatever the thread count or timing.
+
+### Why C++
+
+- The kernels are C. C++ links them with no boundary in between.
+- Dawn is C++, and `webgpu.h` is a C API, the same one for native and the browser.
+- Emscripten builds the browser half from the same sources, with its WebGPU port and its AudioWorklet
+  support.
+- nanobind gives a small, fast Python module.
+
+Rust was the alternative: wgpu, PyO3 and cargo are pleasant to use. Against it:
+
+- It would put a foreign-function boundary between the runtime and every kernel.
+- C and Rust together on `wasm32-unknown-unknown` are still delicate.
+- wgpu compiles WGSL with naga, not Tint, so it could accept or reject shaders differently from the browser.
+
+## The kernels: what has to change
+
+The generated C is nearly portable already. Four things tie it to WebAssembly:
+
+1. **One instance per module.** A grid instrument's state is static (`drum_A`, `drum_Q`, ...): the page
+   gives every voice its own WebAssembly instance. Natively, one process holds many voices, so the emitter
+   writes a state struct per instrument, and every exported function takes a pointer to one. Two snares are
+   then two structs.
+2. **The heap.** `md_heap` grows WebAssembly memory with a builtin, and `src/engine/heap.js` hands out
+   blocks. The runtime allocates instead, with `malloc` in both builds.
+3. **Subnormals.** The kernels flush values near zero by hand, because WebAssembly can't flush them itself.
+   Natively, the driver also sets flush-to-zero and denormals-are-zero on every thread. The manual flush
+   stays, so both builds behave the same.
+4. **Vector width.** `-msimd128` becomes `-march=x86-64-v3` (AVX2 and FMA) natively. The loops were written
+   to vectorise (`src/engine/c.js`), so they gain without changes.
+
+The hand-written `expf` and `sinf` stay in both builds. They make the two builds agree more closely than the
+platform's maths libraries would.
+
+## The runtime port
+
+The port goes from the leaves up. Each module is tested against the JavaScript one on the same inputs,
+because the old runtime is still there to compare with until the last step.
+
+| order | module | from |
+|---|---|---|
+| 1 | parameters: layout, packing, ramps, excitations, hits | `src/engine/params.js` |
+| 2 | grids, shapes, masks, row spans | `src/engine/grid.js`, `src/instruments/shapes.js` |
+| 3 | signal-processing design: amp filters, resampler table, pickup gains | `src/dsp/dsp.js` |
+| 4 | the grid core and the plate coupling's stress modes | `src/cpu/core.js`, `src/engine/coupling.js` |
+| 5 | mode shapes: probing the operators, the symmetric split, `eigh`, the modal bank, the policy | `src/modal` |
+| 6 | the kick's model (Bessel roots, air, beater) and engine | `src/kick` |
+| 7 | the strings' model and engine | `src/strings`, `src/parts/cpu.js` |
+| 8 | the simulating voices, sleep, resampling to the output rate | `src/cpu/sim.js`, `src/engine/sleep.js` |
+| 9 | the playing voices, session, mixer and offline driver | `src/core` |
+| 10 | the GPU host | `src/core/gpu.js` and the GPU half of `src/core/voices.js` |
+
+The page's own code stays JavaScript: the UI, drawing, MIDI, the realtime clock and Auto. So do the thin
+hosts that load the engine's WebAssembly into the worklet and the workers.
+
+## Steps
+
+Each step ends with the full unit and browser suites passing and the page working. Nothing is half-moved
+between steps.
+
+0. **References.** Render every piece and `examples/groove.json` with today's offline renderer, CPU and
+   GPU, and keep them as references, beside the existing goldens and spectra (`test/reference`,
+   `test/spectra`). Native and WebAssembly builds with `-ffast-math` won't match bit for bit, so the check is
+   a tolerance on the waveform (to start, error 80 dB below the signal over the first second) and the
+   spectra.
+1. **Portable kernels.** The emitters write state structs and take the allocator from the host. They still
+   build to WebAssembly, the JavaScript runtime uses them through the new pointers, and nothing a user sees
+   changes.
+2. **Native kernels.** CMake builds `kit.c` and `dsp.c` natively into a library with a header. A Python
+   smoke test drives one grid instrument through its C functions and matches the WebAssembly output within
+   the tolerance. The tolerance is decided here, and this is the first real measure of native speed.
+3. **The runtime port**, modules 1–9 above. Every module gets a differential test: Node runs the
+   JavaScript and the Emscripten build of the C++ module on the same inputs. When module 9 is done, the C++
+   offline renderer, built natively, renders the references within tolerance on the CPU.
+4. **The browser on the engine.** The worklet and the voice workers host `resonant.wasm` (built by
+   Emscripten) instead of the JavaScript sims and mixer, and the page drives the engine's session. The
+   JavaScript runtime is deleted. The browser suite is the acceptance test. The page stays one file: the
+   WebAssembly is inlined, as `kit.wasm` is now.
+5. **The GPU, natively.** Port the GPU host (module 10) against `webgpu.h`. Natively it runs on Dawn; in the
+   page, on Emscripten's WebGPU. `test_offline.py`'s checks (onsets, loudness against the CPU, no late
+   batches) run on both.
+6. **Threads.** The native driver's pool runs voices side by side, waiting at each chunk. The test is the
+   same output for 1, 2 and N threads. A large grid could later be split across threads by rows.
+7. **The Python module.** `import resonant`:
+
+   ```python
+   sim = resonant.Session(rate=48000, backend="cpu", seed=1, threads=8)
+   sim.load_score("examples/groove.json")          # or build the kit and send events
+   sim.set("snare", tension=0.85, at=2.5)
+   sim.strike("snare", velocity=0.9, at=3.0)
+   audio = sim.render(seconds=6)                    # numpy (2, n); stems=True for per piece
+   obs = sim.observe("snare")                       # field u, energy e, engine, mode count
+   ```
+
+   Built with nanobind and scikit-build-core, installed with uv. Observation (fields and energy at chosen
+   times) comes with it: the picture the page draws, as arrays.
+8. **The command line.** `resonant render score.json -o out.wav` from the native build. `bin/render.js`
+   stays as long as Node is a supported host: it runs the same engine's WebAssembly.
+
+## Toolchain (Windows first, all per-user)
+
+- LLVM clang for the native build, CMake and Ninja.
+- emsdk (Emscripten). It replaces wasi-sdk for the engine's WebAssembly; wasi-sdk can go once step 4 lands.
+- Dawn. It has no official prebuilt binaries to rely on, so build it from source in CMake (slow the first
+  time, then cached), or use a pinned prebuilt if one turns out to be trustworthy. Decide in step 5.
+- Python through uv: nanobind and scikit-build-core.
+
+## Risks
+
+- **The port is ~4,500 lines of careful numerics.** Model design, `eigh` and the grid-to-modes hand-over are
+  where differences would hide. The differential tests per module are the defence, and they are why the
+  JavaScript stays until step 4.
+- **Emscripten's AudioWorklet and threads.** The browser build avoids wasm threads on purpose, as above. If
+  that changes (served pages, cross-origin isolation), the native threading can be reused.
+- **The page's size.** The Emscripten build with the runtime will be larger than today's `kit.wasm` (134
+  KB). It is still inlined, and the page is already ~750 KB.
+- **The GPU on Emscripten.** `emdawnwebgpu` is the newer of Emscripten's two WebGPU ports. Step 5 checks it
+  against the page's current GPU path before the JavaScript host is removed.
+
+## Decided, and open
+
+- Decided: C++ for the runtime; the compiler stays in JavaScript at build time; messages as the engine's
+  interface; no wasm threads in the browser; Dawn natively; tolerance-based references.
+- Open: the exact tolerance (step 2); Dawn from source or prebuilt (step 5); the Python API's details beyond
+  the sketch (step 7); whether Node stays a supported host after step 8.

@@ -148,5 +148,5 @@ dependency).
   chosen times, beside the audio: the picture the page draws, as data.
 - **MIDI files as scores.** The page's MIDI mapping (`src/app/midi.js`, the pieces' `gm` notes) already
   turns notes into gestures.
-- **A native build.** The kernels are generated C; they can be compiled for the machine rather than
-  WebAssembly, for a faster command-line renderer or a Python module.
+- **A native build.** Planned in `docs/native.md`: one C++ runtime, built natively (threads, Dawn, a Python
+  module) and with Emscripten for the page.
