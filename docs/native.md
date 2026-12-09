@@ -112,7 +112,7 @@ because the old runtime is still there to compare with until the last step.
 
 | order | module | from |
 |---|---|---|
-| 1 | parameters: layout, packing, ramps, excitations, hits | `src/engine/params.js` |
+| 1 | parameters: layout, packing, ramps, excitations, hits *(done)* | `src/engine/params.js` |
 | 2 | grids, shapes, masks, row spans | `src/engine/grid.js`, `src/instruments/shapes.js` |
 | 3 | signal-processing design: amp filters, resampler table, pickup gains | `src/dsp/dsp.js` |
 | 4 | the grid core and the plate coupling's stress modes | `src/cpu/core.js`, `src/engine/coupling.js` |
@@ -178,6 +178,25 @@ between steps.
 3. **The runtime port**, modules 1–9 above. Every module gets a differential test: Node runs the
    JavaScript and the Emscripten build of the C++ module on the same inputs. When module 9 is done, the C++
    offline renderer, built natively, renders the references within tolerance on the CPU.
+
+   The runtime lives in `runtime/` (CMake), built by `npm run runtime` both ways: Emscripten for the tests,
+   natively as a compile check until the drivers come. The tests are `test/runtime` (`npm run
+   test:runtime`), through `runtime/test/api.cpp`, a C interface for tests only. The arithmetic is double, in
+   the JavaScript's order, so results match to the bit or, where `exp` and `pow` differ from V8's in a
+   double's last bit, to an f32 ulp. Each test is shown to fail on a 0.1% change of a constant it covers.
+
+   The instruments reach the runtime as data the compiler writes (`build/kit-data.js`): `dist/kit.json`, and
+   the same as C++ initialisers, `dist/kit_specs.inc`, compiled in, so the runtime needs no JSON parser. It
+   grows a module at a time.
+
+   - **Module 1, parameters.** *(Done.)* `runtime/src/params.cpp`: the block, the excitation (hits, finger,
+     actuator, ramps), retiming and the carried Laplacian. Its test runs every instrument at four rates and
+     step counts through 300 random batches (hits, presses, rubs, actuator moves, parameter changes, odd
+     batch sizes) and compares every block and the excitation after each.
+   - **`setParams`**, the controls-to-physics formulas each instrument writes in JavaScript, is needed by
+     the session (module 9). Porting it by hand would write every instrument twice. The plan: write it in
+     the instrument language, which the compiler already emits as C for the update rule, and emit it as C
+     and JavaScript both.
 4. **The browser on the engine.** The worklet and the voice workers host `resonant.wasm` (built by
    Emscripten) instead of the JavaScript sims and mixer, and the page drives the engine's session. The
    JavaScript runtime is deleted. The browser suite is the acceptance test. The page stays one file: the
@@ -208,6 +227,9 @@ between steps.
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
   `%LOCALAPPDATA%\Programs`; no Visual Studio). CMake and Ninja from step 3.
 - emsdk (Emscripten). It replaces wasi-sdk for the engine's WebAssembly; wasi-sdk can go once step 4 lands.
+  On Windows without a `python` on PATH, install it with `uv run --no-project python emsdk.py install latest`;
+  `build/runtime.js` finds emsdk's own Python through `$EMSDK`. With llvm-mingw on PATH too, set
+  `$WASI_SDK_PATH`: the two clangs share a name, and only wasi-sdk's targets WebAssembly.
 - Dawn. It has no official prebuilt binaries to rely on, so build it from source in CMake (slow the first
   time, then cached), or use a pinned prebuilt if one turns out to be trustworthy. Decide in step 5.
 - Python through uv: nanobind and scikit-build-core.
@@ -226,7 +248,8 @@ between steps.
 
 ## Decided, and open
 
-- Decided: C++ for the runtime; the compiler stays in JavaScript at build time; messages as the engine's
-  interface; no wasm threads in the browser; Dawn natively; tolerance-based references.
-- Open: the exact tolerance (step 2); Dawn from source or prebuilt (step 5); the Python API's details beyond
+- Decided: C++ for the runtime; the instruments as generated data (`kit.json`, `kit_specs.inc`); `setParams`
+  in the instrument language (module 9); the compiler stays in JavaScript at build time; messages as the engine's
+  interface; no wasm threads in the browser; Dawn natively; tolerance-based references (step 2: checkpoints).
+- Open: Dawn from source or prebuilt (step 5); the Python API's details beyond
   the sketch (step 7); whether Node stays a supported host after step 8.

@@ -3,3 +3,5 @@ dist/
 __pycache__/
 .pytest_cache/
 .venv/
+build-native/
+build-wasm/

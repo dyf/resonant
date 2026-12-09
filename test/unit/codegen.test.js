@@ -8,6 +8,7 @@ import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { genWGSL } from '../../src/engine/wgsl.js';
 import { genCProgram } from '../../src/engine/c.js';
+import { wasiClang } from '../../build/build.js';
 
 test('WGSL is generated for every instrument at several sizes and thread counts', () => {
   for (const spec of Object.values(INSTRUMENTS)) for (const G of [24, 44, 64]) for (const WG of [256, 1024]) {
@@ -42,6 +43,6 @@ test('the generated C compiles warning-free for WebAssembly', () => {
   const dir = mkdtempSync(join(tmpdir(), 'kit-'));
   const cfg = Object.fromEntries(Object.values(INSTRUMENTS).map((s) => [s.id, { G: s.grid.cpu.G, GMAX: 96 }]));
   writeFileSync(join(dir, 'k.c'), genCProgram(INSTRUMENTS, cfg));
-  execFileSync('clang', ['--target=wasm32', '-O2', '-msimd128', '-mbulk-memory', '-nostdlib', '-Wall', '-Werror',
+  execFileSync(wasiClang(), ['--target=wasm32', '-O2', '-msimd128', '-mbulk-memory', '-nostdlib', '-Wall', '-Werror',
     '-Wl,--no-entry', '-Wl,--export-dynamic', '-o', join(dir, 'k.wasm'), join(dir, 'k.c')]);
 });

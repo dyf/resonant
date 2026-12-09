@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { INSTRUMENTS } from '../src/instruments/index.js';
 import { genCProgram } from '../src/engine/c.js';
+import { writeKitData } from './kit-data.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -31,9 +32,12 @@ export function writeKitC(outDir = dist) {
   return { c, meta };
 }
 
+/** wasi-sdk's clang: $WASI_SDK_PATH's, else the first on PATH (another clang, llvm-mingw's say, may lack the wasm target). */
+export const wasiClang = () => (process.env.WASI_SDK_PATH ? join(process.env.WASI_SDK_PATH, 'bin', 'clang') : 'clang');
+
 export function buildWasm(outDir = dist) {
   const { c, meta } = writeKitC(outDir), wasm = join(outDir, 'kit.wasm');
-  execFileSync('clang', ['--target=wasm32', '-O3', '-msimd128', '-mbulk-memory', '-ffast-math', '-nostdlib',
+  execFileSync(wasiClang(), ['--target=wasm32', '-O3', '-msimd128', '-mbulk-memory', '-ffast-math', '-nostdlib',
     '-Wall', '-Werror', '-Wl,--no-entry', '-Wl,--export-dynamic', '-o', wasm, c], { stdio: 'inherit' });
   writeFileSync(join(outDir, 'wasm-meta.json'), JSON.stringify(meta));
   return { wasm: readFileSync(wasm), meta };
@@ -49,6 +53,7 @@ async function bundle(entry, dev) {
 
 export async function build() {
   const { wasm, meta } = buildWasm();
+  writeKitData(dist);   // the instruments as data, for the C++ runtime (build/kit-data.js)
   const template = readFileSync(join(root, 'src/app/ui.html'), 'utf8');
   const worklet = await bundle('src/cpu/worklet.js', false);
   const worker = await bundle('src/modal/worker.js', false);
