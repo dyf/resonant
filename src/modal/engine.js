@@ -82,10 +82,13 @@ export class ModalEngine {
 
   reset() { if (this.modes) { this.f32('x', this.modes.count).fill(0); this.f32('y', this.modes.count).fill(0); this.e.fill(0); } }
 
-  /** Spatial weights of a hit on every mode (cached on the hit). Kicks push the plate down, like hitF. */
+  /**
+   * Spatial weights of a hit on every mode (cached on the hit; all the modes, not just the bank's, so a change of
+   * parameters during the hit cannot leave the cache short). Kicks push the plate down, like hitF.
+   */
   hitWeights(h) {
     if (h._ver === this.ver && h._proj) return h._proj;
-    const { NI, count } = this.modes, phi = this.f32('phi', count * NI), G = this.grid.G, M = this.bank.M;
+    const { NI, count } = this.modes, phi = this.f32('phi', count * NI), G = this.grid.G;
     const w = Math.max(0.7, h.w), r = Math.ceil(4 * w), cells = [];
     for (let j = Math.floor(h.y - r); j <= h.y + r; j++) for (let i = Math.floor(h.x - r); i <= h.x + r; i++) {
       if (i < 0 || j < 0 || i >= G || j >= G) continue;
@@ -94,7 +97,7 @@ export class ModalEngine {
       cells.push([n, -Math.exp(-(dx * dx + dy * dy) / (2 * w * w))]);
     }
     const p = new Float32Array(count);
-    for (let i = 0; i < M; i++) { let s = 0; for (const [n, g] of cells) s += g * phi[i * NI + n]; p[i] = s; }
+    for (let i = 0; i < count; i++) { let s = 0; for (const [n, g] of cells) s += g * phi[i * NI + n]; p[i] = s; }
     h._proj = p; h._ver = this.ver;
     return p;
   }

@@ -115,8 +115,8 @@ because the old runtime is still there to compare with until the last step.
 | 1 | parameters: layout, packing, ramps, excitations, hits *(done)* | `src/engine/params.js` |
 | 2 | grids, shapes, masks, row spans *(done)* | `src/engine/grid.js`, `src/instruments/shapes.js` |
 | 3 | signal-processing design: amp filters, resampler table, pickup gains *(done)* | `src/dsp/dsp.js` |
-| 4 | the grid core and the plate coupling's stress modes *(done; computing von Karman modes moves to 5)* | `src/cpu/core.js`, `src/engine/coupling.js` |
-| 5 | mode shapes: probing the operators, the symmetric split, `eigh`, the modal bank, the policy | `src/modal` |
+| 4 | the grid core and the plate coupling's stress modes *(done; computing von Karman modes in 5)* | `src/cpu/core.js`, `src/engine/coupling.js` |
+| 5 | mode shapes: probing the operators, the symmetric split, `eigh`, the modal bank, the policy *(done; and the von Karman stress modes)* | `src/modal` |
 | 6 | the kick's model (Bessel roots, air, beater) and engine | `src/kick` |
 | 7 | the strings' model and engine | `src/strings`, `src/parts/cpu.js` |
 | 8 | the simulating voices, sleep, resampling to the output rate | `src/cpu/sim.js`, `src/engine/sleep.js` |
@@ -234,13 +234,51 @@ between steps.
      `WASM_CFLAGS` in `build/build.js`), and step 4 should keep that. A 0.1% change to the mask, a row span one
      short, one cell of a loaded state, the energy not loaded, or the stress modes 0.1% off each fail it.
 
-     Computing the von Karman stress modes needs the eigensolver, so it moves to module 5; the core loads
+     Computing the von Karman stress modes needs the eigensolver, so it moved to module 5; the core loads
      modes it is given. The default cymbal's coupling (stretching) needs none.
 
      The runtime costs nothing measurable on top of the kernels: natively (`runtime/bench`, `runtime_bench`),
      a second of each instrument in 128-sample calls takes 0–3% longer through `Core::run` than the
      kernels alone on prewritten blocks, within the noise between runs (drum 290 ms, cymbal 460, hi-hat 450,
      snare 620: as step 2 measured the kernels).
+   - **Module 5, mode shapes.** *(Done.)* `runtime/src/modes.cpp`, `coupling.cpp`, `modal.cpp`: the operators
+     probed off the instrument's own kernels through the core, the split by the grid's mirrors, the
+     eigensolver, the modes and their loss weights; the von Karman stress modes (so `VK_KIND=vk` no longer
+     needs JavaScript to set a core up); the coefficient tables; the policy (when the grid, when the modes)
+     with the energies it weighs; and the modal engine, playing on the `md_*` C in `dist/kit.c`, with its
+     hand-overs to and from the grid, carried values, glow and step changes.
+
+     `spec.modal` is JavaScript functions of the parameters. The compiler writes it as data
+     (`build/kit-data.js`): `coef` and `nonlinear` must each be one parameter, which it checks on two
+     assignments and names by index, and the bound on audible eigenvalues (`lambdaBound`, from `kMin`) is a
+     number per instrument. An instrument whose `coef` is a formula would fail the build, and the formula
+     would move into the instrument language with `setParams`.
+
+     Everything matches **to the bit**: the eigensolver on random and degenerate matrices, the cymbal's
+     probed operators and modes at both its grid sizes (444 and 2,032 modes), modes for every kind of
+     symmetry (`xyt`, `xy`, `x`, none: drum outlines and skewed operators), the stress modes for every
+     number wanted, the tables at four rates and step counts, the energies and the policy's answers over
+     a struck, touched plate, and the engine through a script of eight overlapping hits, two changes of
+     parameters (fewer modes, then more during a hit), a change of step length, a hand-over to the grid
+     and back. One change was needed: the eigensolver's `Math.hypot` is not correctly rounded, so the C++
+     computes it as V8 does (`jsHypot`: scaled by the largest, Kahan-summed), checked on 20,000 inputs. It
+     ties the modes to V8's `Math.hypot`; another engine's could move a last bit, which only matters until
+     step 4, when the page solves with the C++.
+
+     One fix in the JavaScript: a hit's weights were cached for the bank's modes at the time, so if the
+     parameters grew the bank during a hit, the new modes got none. They are now computed for all the
+     modes.
+
+     19 deliberate errors (a hypot without its compensation, the QL tolerance, a probe offset, no
+     transpose, the stress modes' degenerate pairs, energies 0.01% off, the mic taps, the hit radius,
+     the glow's decay, a carry from the wrong step, the step change, stale modes kept, the grid's minimum
+     time, ...) each fail it, but three that cannot change a result: the probed operators are already
+     symmetric to the bit, the transpose's sign is always +1 for these grids' orbits, and modes past the
+     bank are always zero already.
+
+     Natively, probing the cymbal's operators, solving for its modes and its stress modes take 1.5, 4.8
+     and 6.1 ms on its CPU grid (28²), and 5.8, 288 and 290 ms on its GPU grid (64²): about 2.8× faster
+     than the JavaScript (13.8, 822 and 751 ms in Node).
    - **`setParams`**, the controls-to-physics formulas each instrument writes in JavaScript, is needed by
      the session (module 9). Porting it by hand would write every instrument twice. The plan: write it in
      the instrument language, which the compiler already emits as C for the update rule, and emit it as C

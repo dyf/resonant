@@ -25,6 +25,7 @@ enum Addr : int {
 
 /** In-plane stress modes for the von Karman coupling, over the inside cells, scaled (src/engine/coupling.js). */
 struct StressModes {
+  CouplingKind kind = CouplingKind::vk;   // stretching: none (na = 0), and its energy is local (resonant/coupling.hpp)
   unsigned na = 0, NI = 0;   // modes, inside cells
   std::vector<float> psi;    // na x NI
 };

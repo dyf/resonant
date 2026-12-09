@@ -3,6 +3,7 @@
 #pragma once
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace resonant {
@@ -38,6 +39,30 @@ struct Kernels {
 /** The plate coupling (src/engine/coupling.js): none, stretching, or von Karman through stress modes. */
 enum class CouplingKind { none = 0, stretch = 1, vk = 2 };
 
+/** One operator to probe (src/modal/modes.js): the parameters that switch it on (by index), and its sign. */
+struct Probe {
+  std::string name;
+  std::vector<std::pair<int, double>> params;
+  double sign;
+};
+/** A carried value rebuilt from the modes (the operator applied to the displacement now or before). */
+struct ModalCarry {
+  std::string name, op;
+  bool ofPrev;
+};
+/**
+ * The linear part, for playing with modes (spec.modal; build/kit-data.js). One explicit step is
+ *   (1 + s0) u' = 2u - (1 - s0) u_ - k B u + s1 L (u - u_)
+ * with k, s0, s1 parameters (by index) and B, L probed. nonlinear: the plate coupling's strength (-1: none).
+ */
+struct Modal {
+  bool on = false;
+  std::vector<Probe> operators;
+  int k = -1, s0 = -1, s1 = -1, nonlinear = -1;
+  double lambdaMax = 0;   // the largest eigenvalue that can ever be audible (src/modal/bank.js lambdaBound)
+  std::vector<ModalCarry> carries;
+};
+
 struct Spec {
   std::string id;
   std::vector<std::string> params;   // the instrument's parameters, in block order
@@ -52,6 +77,7 @@ struct Spec {
   std::vector<std::string> carries;  // per-cell values carried from step to step
   CouplingKind coupling;
   unsigned airyModes;                // the stress modes the von Karman coupling wants
+  Modal modal;
   Kernels kernels;
 };
 

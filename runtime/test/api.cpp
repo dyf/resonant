@@ -170,7 +170,10 @@ API void rs_core_reset(Core *c) { c->reset(); }
 // na == ~0u: switch the coupling off (nullptr)
 API void rs_core_stress(Core *c, unsigned na, unsigned NI, const float *psi) {
   if (na == ~0u) { c->setStress(nullptr); return; }
-  StressModes m{na, NI, std::vector<float>(psi, psi + std::size_t(na) * NI)};
+  StressModes m;
+  m.na = na;
+  m.NI = NI;
+  m.psi.assign(psi, psi + std::size_t(na) * NI);
   c->setStress(&m);
 }
 // the k samples into out; returns how many
@@ -195,3 +198,114 @@ API unsigned rs_core_run_block(Core *c, const void *block, unsigned bytes, float
   std::copy(got.begin(), got.end(), out);
   return unsigned(got.size());
 }
+
+// ---- module 5: mode shapes, the bank, the policy, the modal engine
+#include <cstdlib>
+#include "resonant/coupling.hpp"
+#include "resonant/modal.hpp"
+#include "resonant/modes.hpp"
+
+namespace {
+template <class T>
+std::shared_ptr<const T> borrow(const T *p) { return p ? std::shared_ptr<const T>(p, [](const T *) {}) : nullptr; }
+const Spec &specAt(int s) { return specs()[std::size_t(s)]; }
+}  // namespace
+
+API double rs_hypot(const double *v, unsigned n) { return jsHypot(v, n); }
+// n values, then n x n vectors (rows), in a buffer the caller frees
+API double *rs_eigh(const double *A, unsigned n) {
+  const Eigen e = eigh(A, n);
+  double *out = static_cast<double *>(std::malloc(sizeof(double) * (n + std::size_t(n) * n + 1)));
+  std::copy(e.values.begin(), e.values.end(), out);
+  std::copy(e.vectors.begin(), e.vectors.end(), out + n);
+  return out;
+}
+
+API Csr *rs_csr_new(unsigned n, const std::int32_t *ptr, const std::int32_t *col, const double *val) {
+  Csr *M = new Csr();
+  M->n = n;
+  M->ptr.assign(ptr, ptr + n + 1);
+  M->col.assign(col, col + ptr[n]);
+  M->val.assign(val, val + ptr[n]);
+  return M;
+}
+API void rs_csr_free(Csr *M) { delete M; }
+// what: 0 rows, 1 entries
+API unsigned rs_csr_size(const Csr *M, int what) { return what == 0 ? M->n : unsigned(M->col.size()); }
+// what: 0 ptr, 1 col, 2 val
+API const void *rs_csr_data(const Csr *M, int what) {
+  return what == 0 ? static_cast<const void *>(M->ptr.data()) : what == 1 ? static_cast<const void *>(M->col.data()) : M->val.data();
+}
+
+API Operators *rs_probe(Core *c, const Grid *g) { return new Operators(probeOperators(*c, *g)); }
+API const Csr *rs_ops_get(const Operators *o, const char *name) { auto it = o->find(name); return it == o->end() ? nullptr : &it->second; }
+API void rs_ops_free(Operators *o) { delete o; }
+
+API Modes *rs_solve(const Csr *B, const Csr *L, const Grid *g, double lambdaMax) { return new Modes(solveModes(*B, *L, *g, lambdaMax)); }
+API void rs_modes_free(Modes *m) { delete m; }
+API unsigned rs_modes_size(const Modes *m, int what) { return what == 0 ? m->count : m->NI; }
+// what: 0 lambda, 1 ell (doubles), 2 phi (floats)
+API const void *rs_modes_data(const Modes *m, int what) {
+  return what == 0 ? static_cast<const void *>(m->lambda.data()) : what == 1 ? static_cast<const void *>(m->ell.data()) : m->phi.data();
+}
+API const char *rs_modes_symmetry(const Modes *m) { return m->symmetry.c_str(); }
+API double rs_lambda_bound(int s) { return lambdaBound(specAt(s)); }
+
+// kind: 1 stretch, 2 von Karman
+API StressModes *rs_airy(const Csr *L, const Grid *g, unsigned want, int kind) { return new StressModes(airyModes(*L, *g, want, CouplingKind(kind))); }
+API void rs_airy_free(StressModes *a) { delete a; }
+API unsigned rs_airy_na(const StressModes *a) { return a->na; }
+API const float *rs_airy_psi(const StressModes *a) { return a->psi.data(); }
+API double rs_coupling_energy(const StressModes *a, const Grid *g, const float *u, double gamma) { return couplingEnergy(a, *g, u, gamma); }
+API double rs_linear_energy(const Csr *B, double k, const Grid *g, const float *u, const float *up) { return linearEnergy(*B, k, *g, u, up); }
+
+API Bank *rs_bank(const Modes *m, int s, const double *P, unsigned K, double fs) { return new Bank(makeBank(*m, modalCoef(specAt(s), P), K, fs)); }
+API void rs_bank_free(Bank *b) { delete b; }
+API unsigned rs_bank_m(const Bank *b) { return b->M; }
+// what: 0 C, 1 kin, 2 kout, 3 cos, 4 inv
+API const float *rs_bank_data(const Bank *b, int what) {
+  const std::vector<float> *v[5] = {&b->C, &b->kin, &b->kout, &b->cos, &b->inv};
+  return v[what]->data();
+}
+
+API int rs_needs_grid(int s, const double *P, const Excitation *ex, unsigned k) { return needsGrid(specAt(s), P, *ex, k); }
+API double rs_crash_level(int s, const double *P, const Grid *g, const float *u, const float *up, const StressModes *a, const Csr *B) {
+  return crashLevel(specAt(s), P, *g, u, up, {a, B});
+}
+API int rs_can_use_modes(int s, const double *P, const Grid *g, const Excitation *ex, const float *u, const float *up, double since,
+                         unsigned k, const StressModes *a, const Csr *B) {
+  return canUseModes(specAt(s), P, *g, *ex, u, up, since, k, {a, B});
+}
+
+API ModalEngine *rs_modal_new(int s) { return new ModalEngine(specAt(s)); }
+API void rs_modal_free(ModalEngine *e) { delete e; }
+// the modes, operators and stress modes are borrowed: the caller keeps them alive
+API void rs_modal_set_modes(ModalEngine *e, const Modes *m, const Grid *g, const Operators *o, const StressModes *a) {
+  e->setModes(borrow(m), *g, borrow(o), borrow(a));
+}
+API void rs_modal_set_params(ModalEngine *e, const double *P, unsigned K, double fs) { e->setParams(P, K, fs); }
+API void rs_modal_set_mic(ModalEngine *e, int mk) { e->setMic(mk); }
+API void rs_modal_reset(ModalEngine *e) { e->reset(); }
+API unsigned rs_modal_count(const ModalEngine *e) { return e->count(); }
+API unsigned rs_modal_run(ModalEngine *e, unsigned n, const Excitation *ex, float *out) {
+  const auto got = e->run(n, *ex);
+  std::copy(got.begin(), got.end(), out);
+  return unsigned(got.size());
+}
+API float *rs_modal_xy(ModalEngine *e, int which) { return which == 0 ? e->x().data() : e->y().data(); }
+API void rs_modal_from_grid(ModalEngine *e, const float *cur, const float *prev) { e->fromGrid(cur, prev); }
+API GridState *rs_modal_to_grid(ModalEngine *e) { return new GridState(e->toGrid()); }
+API void rs_gridstate_free(GridState *s) { delete s; }
+// what: 0 cur, 1 prev, 2 e, 3 the named carry
+API const float *rs_gridstate_data(const GridState *s, int what, const char *carry) {
+  if (what == 3) { auto it = s->carries.find(carry); return it == s->carries.end() ? nullptr : it->second.data(); }
+  return (what == 0 ? s->cur : what == 1 ? s->prev : s->e).data();
+}
+API double rs_gridstate_r(const GridState *s) { return s->r; }
+API void rs_modal_field(ModalEngine *e, double decay, float *u, float *env) {
+  const auto [fu, fe] = e->field(decay);
+  std::copy(fu.begin(), fu.end(), u);
+  std::copy(fe.begin(), fe.end(), env);
+}
+API void rs_modal_retime(ModalEngine *e, double ratio) { e->retime(ratio); }
+API void rs_modal_set_glow(ModalEngine *e, const float *g) { e->setGlow(g); }
