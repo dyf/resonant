@@ -143,24 +143,28 @@ export function cCoupling(spec, p) {
       for (unsigned n = 0; n < na; n++) { const float *ps = ${p}PSI + n*NN; float a = 0; ${rows('a += ps[k]*nv[k]; (void)m;')} g[n] = a; }
       float V = 0; for (unsigned n = 0; n < na; n++) V += g[n]*g[n];
       V *= 0.5f*${Q};`;
-  return {
-    decl: `
-static float ${p}PSI[${NA}*GM*GM], ${p}NV[GM*GM], ${p}P1[GM*GM], ${p}P2[GM*GM], ${p}P3[GM*GM], ${p}GV[GM*GM], ${p}UD[GM*GM];
-static float ${p}vk[3] = { 1.4142136e-6f, 0, 0 };   /* [0] SAV variable r at the half step, [1] number of stress modes, [2] strength r was set for */
-EXPORT void ${p}vkInit(void) {   /* r = sqrt(2 (V + EPS)) for the current displacement, after a reset or a handover */
+  // r = sqrt(2 (V + EPS)) for the current displacement, after a reset or a handover: vkInit, and inline in run
+  // (where a call would reach run's restrict arrays behind its back)
+  const vkInit = `{
   const unsigned U = ${p}cu*NN, na = (unsigned)${p}vk[1];
   float g[${NA}];
   ${stress}
   ${p}vk[0] = sqrtf(2*(V + ${VK_EPS}f)); ${p}vk[2] = ${Q};
-}`,
-    addr: `case 30: return ${p}PSI; case 31: return ${p}vk;`,
+}`;
+  return {
+    // the state's arrays (genC puts them in the instrument's struct); vk: [0] SAV variable r at the half step,
+    // [1] number of stress modes, [2] strength r was set for
+    arrays: [[`${p}PSI`, 'float', `${NA}*GM*GM`], ...['NV', 'P1', 'P2', 'P3', 'GV', 'UD'].map((n) => [`${p}${n}`, 'float', 'GM*GM']), [`${p}vk`, 'float', '3']],
+    init: `${p}AT(${p}vk)[0] = 1.4142136e-6f; ${p}AT(${p}vk)[1] = 0; ${p}AT(${p}vk)[2] = 0;`,
+    fns: (kernel) => kernel('vkInit', 'void', vkInit),
+    addr: `case 30: return ${p}AT(${p}PSI); case 31: return ${p}AT(${p}vk);`,
     reset: `for (unsigned i = 0; i < NN; i++) { ${p}NV[i] = ${p}P1[i] = ${p}P2[i] = ${p}P3[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } ${p}vk[0] = 1.4142136e-6f;`,
     // before the sweep: in-plane stress from the displacement, then g on every cell
     pre: `
     float vkP1 = 0, vkP2 = 0;
     const int vkOn = ${Q} > 0 && ${p}vk[1] > 0;
     /* a new strength (the wash control moved) changes V: restart r from it, or SAV loses track */
-    if (vkOn && ${p}vk[2] != ${Q}) ${p}vkInit();
+    if (vkOn && ${p}vk[2] != ${Q}) ${vkInit}
     if (vkOn) {
       const unsigned na = (unsigned)${p}vk[1];
       float g[${NA}];
@@ -228,22 +232,23 @@ function cStretch(spec, p) {
   const sums = `
       const float *Au = A + U; float Q2[${NP}] = {0};
       ${rows(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); ${add('Q2', 'q*q')} ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
-  return {
-    decl: `
-static float ${p}QX[GM*GM], ${p}QY[GM*GM], ${p}GV[GM*GM], ${p}UD[GM*GM];
-/* per plate: [0] SAV variable r, [1] sum q^2 of the latest state, [2] strength r was set for */
-static float ${p}vk[${3 * NP}] = { ${Array.from({ length: NP }, () => '1.4142136e-6f, 0, 0').join(', ')} };
-EXPORT void ${p}vkInit(void) {
+  // vkInit, and inline in run (see cCoupling)
+  const vkInit = `{
   const unsigned U = ${p}cu*NN;
   ${sums}
   for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl + 1] = Q2[pl]; ${p}vk[3*pl] = sqrtf(2*(0.5f*${Q}*Q2[pl] + ${VK_EPS}f)); ${p}vk[3*pl + 2] = ${Q}; }
-}`,
-    addr: `case 31: return ${p}vk;`,
+}`;
+  return {
+    // per plate, vk: [0] SAV variable r, [1] sum q^2 of the latest state, [2] strength r was set for
+    arrays: [...['QX', 'QY', 'GV', 'UD'].map((n) => [`${p}${n}`, 'float', 'GM*GM']), [`${p}vk`, 'float', `${3 * NP}`]],
+    init: `for (int pl = 0; pl < ${NP}; pl++) { ${p}AT(${p}vk)[3*pl] = 1.4142136e-6f; ${p}AT(${p}vk)[3*pl + 1] = 0; ${p}AT(${p}vk)[3*pl + 2] = 0; }`,
+    fns: (kernel) => kernel('vkInit', 'void', vkInit),
+    addr: `case 31: return ${p}AT(${p}vk);`,
     reset: `for (unsigned i = 0; i < NN; i++) { ${p}QX[i] = ${p}QY[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl] = 1.4142136e-6f; ${p}vk[3*pl + 1] = 0; }`,
     pre: `
     float vkP1[${NP}] = {0}, vkP2[${NP}] = {0};
     const int vkOn = ${Q} > 0;
-    if (vkOn && ${p}vk[2] != ${Q}) ${p}vkInit();
+    if (vkOn && ${p}vk[2] != ${Q}) ${vkInit}
     if (vkOn) {
       float c[${NP}];
       for (int pl = 0; pl < ${NP}; pl++) {

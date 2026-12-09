@@ -82,12 +82,17 @@ Rust was the alternative: wgpu, PyO3 and cargo are pleasant to use. Against it:
 
 The generated C is nearly portable already. Four things tie it to WebAssembly:
 
-1. **One instance per module.** A grid instrument's state is static (`drum_A`, `drum_Q`, ...): the page
-   gives every voice its own WebAssembly instance. Natively, one process holds many voices, so the emitter
-   writes a state struct per instrument, and every exported function takes a pointer to one. Two snares are
-   then two structs.
-2. **The heap.** `md_heap` grows WebAssembly memory with a builtin, and `src/engine/heap.js` hands out
-   blocks. The runtime allocates instead, with `malloc` in both builds.
+1. **One instance per module.** *(Done, step 1.)* A grid instrument's state was static (`drum_A`, `drum_Q`,
+   ...), so the page gave every voice its own WebAssembly instance. Now the emitter writes a state struct per
+   instrument, and every exported function takes a pointer to one: two snares are two structs, in one module
+   or one process. Inside, the arrays are `restrict` parameters of an inner function. The compiler mostly
+   ignores `restrict` on local pointers, and with only those, the kernels ran ~20% slower. With the
+   parameters they run as fast as the static arrays did, within the few percent the order of measuring
+   makes.
+2. **The heap.** *(Done for WebAssembly, step 1.)* `md_heap`, which grows WebAssembly memory with a builtin,
+   is compiled only for WebAssembly. `src/engine/heap.js` hands out regions 64 bytes aligned (the state
+   arrays are declared so, for AVX-512), and takes them back when their owner is garbage-collected or closed.
+   Natively, the runtime will allocate with `aligned_alloc`.
 3. **Subnormals.** The kernels flush values near zero by hand, because WebAssembly can't flush them itself.
    Natively, the driver also sets flush-to-zero and denormals-are-zero on every thread. The manual flush
    stays, so both builds behave the same.
@@ -123,17 +128,26 @@ hosts that load the engine's WebAssembly into the worklet and the workers.
 Each step ends with the full unit and browser suites passing and the page working. Nothing is half-moved
 between steps.
 
-0. **References.** Render every piece and `examples/groove.json` with today's offline renderer, CPU and
-   GPU, and keep them as references, beside the existing goldens and spectra (`test/reference`,
-   `test/spectra`). Native and WebAssembly builds with `-ffast-math` won't match bit for bit, so the check is
-   a tolerance on the waveform (to start, error 80 dB below the signal over the first second) and the
-   spectra.
-1. **Portable kernels.** The emitters write state structs and take the allocator from the host. They still
-   build to WebAssembly, the JavaScript runtime uses them through the new pointers, and nothing a user sees
-   changes.
+0. **References.** *(Done.)* Every piece (alone, 1 s) and `examples/groove.json`, rendered on the CPU by the
+   offline renderer, kept as 24-bit WAVs in `test/reference/renders` and checked by
+   `test/unit/references.test.js`. Builds won't match bit for bit, and some pieces are chaotic: the cymbals'
+   stretching and the snare's wires grow a rounding difference (one part in 10^7, a sum vectorised another
+   way) by ~1.5 dB per millisecond, so after ~100 ms two renders share no waveform. So:
+   - the kick, toms, shaped drum, bass and guitar: their waveform, error below -80 dB;
+   - the snare, hi-hat, crash, ride and the groove: their spectrum over the second (within 1.2 dB) and their
+     energy envelope (within 0.6 dB). Calibrated on the engine itself: nudging a stroke by 10^-7 to 10^-5
+     moves them by at most 1.05 and 0.36 dB; a stroke 10% softer, more damping or less tension moves at
+     least one beyond 1.3 or 0.65 dB. The margin is thin for the crash, which measured 1.11 dB after step 1.
+   The GPU references come with step 5, where they are needed.
+1. **Portable kernels.** *(Done.)* The emitters write state structs and take the memory from the host. They
+   still build to WebAssembly, the JavaScript runtime uses them through the new pointers, and nothing a user
+   sees changes: the drums, strings and ride render as before, the crash as rounding allows. The same C
+   compiles for 64-bit pointers (`--target=wasm64`, strict cast warnings). Compiling it for x86-64 and ARM
+   waits for a native compiler (step 2).
 2. **Native kernels.** CMake builds `kit.c` and `dsp.c` natively into a library with a header. A Python
    smoke test drives one grid instrument through its C functions and matches the WebAssembly output within
-   the tolerance. The tolerance is decided here, and this is the first real measure of native speed.
+   the tolerance. The tolerance is settled here, with real native differences to measure (the band limits'
+   margin above is thin), and this is the first real measure of native speed.
 3. **The runtime port**, modules 1–9 above. Every module gets a differential test: Node runs the
    JavaScript and the Emscripten build of the C++ module on the same inputs. When module 9 is done, the C++
    offline renderer, built natively, renders the references within tolerance on the CPU.

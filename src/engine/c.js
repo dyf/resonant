@@ -13,9 +13,17 @@ import { cCoupling } from './coupling.js';
  * a 0/1 mask so the compiler can vectorise; a separate loop runs while a hit
  * or the finger is active. Semantics match the WGSL backend exactly.
  *
- * Exports per instrument (prefix p = "<id>_"): p_setG, p_addr(slot), p_cur,
- * p_reset, p_run. addr slots: 0 params, 1 state, 2 energy, 4 tape, 5 mask,
- * 6 row starts, 7 row ends, 10+ fields, 20+ carries.
+ * An instrument's state is a struct (p_S): the host allocates one per voice (p_size() bytes, 64-byte aligned) and
+ * calls p_init on it, so one module (or one native process) holds any number of voices. Every function takes it
+ * first: p_init, p_setG, p_addr(S, slot), p_cur, p_reset, p_run, and p_vkInit with a plate coupling; p_size and
+ * p_gmax take nothing. addr slots: 0 params, 1 state, 2 energy, 4 tape, 5 mask, 6 row starts, 7 row ends, 10+
+ * fields, 20+ carries, 30-31 the coupling's.
+ *
+ * Inside, the struct's members go by their old names (p_A, p_M, ...): the working functions (run, reset, vkInit:
+ * see kernel) take the arrays as restrict parameters of an inner function, so the compiler knows them apart as it
+ * did static arrays (restrict on local pointers it mostly ignores: those kernels ran ~20% slower); the grid size is
+ * a value there (G), and the parameters a local copy (Q). As fast as the static arrays the state used to be, in
+ * WebAssembly, measured alternately (within the few percent the order of measuring makes).
  */
 const GLOW = 8;   // steps between updates of the glow
 
@@ -24,6 +32,7 @@ export const ADDR = { params: 0, state: 1, energy: 2, tape: 4, mask: 5, rowLo: 6
 export const C_PRELUDE = `
 #define EXPORT __attribute__((visibility("default")))
 #define UNUSED __attribute__((unused))
+#define KIT_ALIGN __attribute__((aligned(64)))   /* a state array starts on a cache line (and an AVX-512 vector) */
 static inline UNUSED float fabsf(float x) { return __builtin_fabsf(x); }
 static inline UNUSED float fmaxf(float a, float b) { return a > b ? a : b; }
 static inline UNUSED float fminf(float a, float b) { return a < b ? a : b; }
@@ -51,11 +60,28 @@ static inline UNUSED float hsh(unsigned x) {
 
 export function genC(spec, cfg) {
   const prog = compileInstrument(spec), p = `${spec.id}_`, lay = layout(spec);
-  const qFields = lay.names.map((n, i) => `${i < 4 ? 'unsigned' : 'float'} ${n};`).join(' ');
+  // the parameters as packParams writes them: padded to 16 bytes (as the GPU's uniform block is), so a struct
+  // member after them is never written over
+  const pad = lay.size / 4 - 32 - lay.names.length;
+  const qFields = lay.names.map((n, i) => `${i < 4 ? 'unsigned' : 'float'} ${n};`).join(' ') + (pad > 0 ? ` float pad_[${pad}];` : '');
   const helpers = prog.helpers.map((h) =>
     `static inline float ${p}${h.name}(${h.args.map((a) => `float ${a}`).join(', ')}) {\n${emit(h.ast, 'c', { indent: '  ' })}\n}`).join('\n');
   const update = emit(prog.update, 'c', { helperPrefix: p, indent: '          ', ramps: spec.ramps });
   const cc = cCoupling(spec, p), CT = spec.contact;
+  // the state's arrays, [name, element type, length]; declared after the #defines below, so A, Q, F_x, C_x are
+  // the prefixed names everywhere
+  const arrays = [['A', 'float', '2*GM*GM'], [`${p}E`, 'float', 'GM*GM'], [`${p}M`, 'float', 'GM*GM'], [`${p}TAPE`, 'float', '8192'],
+    [`${p}LO`, 'unsigned', 'GM'], [`${p}HI`, 'unsigned', 'GM'],
+    ...spec.fields.map((f) => [`F_${f}`, 'float', 'GM*GM']), ...spec.carries.map((c) => [`C_${c}`, 'float', 'GM*GM']),
+    ...(CT ? [[`${p}PAIRS`, 'unsigned', 'GM*GM/2']] : []), ...(cc ? cc.arrays : [])];
+  /* an exported function p_name(S) whose body runs in p_name_, with the struct's arrays as restrict parameters by
+     their old names, and the parameters as a local copy Q */
+  const kernel = (name, ret, body) => `
+static __attribute__((noinline)) ${ret} ${p}${name}_(${p}S *S_, const unsigned Gv_, ${arrays.map(([n, t]) => `${t} *restrict ${n}`).join(', ')}) {
+  const ${p}Params Q = S_->Q; (void)Q; ${arrays.map(([n]) => `(void)${n};`).join(' ')}
+  ${body}
+}
+EXPORT ${ret} ${p}${name}(${p}S *S_) { ${ret === 'void' ? '' : 'return '}${p}${name}_(S_, S_->G_, ${arrays.map(([n]) => `S_->${n}`).join(', ')}); }`;
 
   const sweep = (touched) => `
       for (unsigned j = 2; j < G - 2; j++) {
@@ -79,39 +105,46 @@ ${update}
   return `
 /* ===== ${spec.name} ===== */
 #define GM ${cfg.GMAX}u
-static unsigned ${p}G = ${cfg.G}u;
-#define G ${p}G
-#define NN (${p}G*${p}G)
+#define G Gv_   /* in a kernel, the grid size as a value (a parameter) */
+#define NN (Gv_*Gv_)
 #define Q ${p}Q
 #define A ${p}A
 ${spec.fields.map((f) => `#define F_${f} ${p}F_${f}`).join('\n')}
 ${spec.carries.map((c) => `#define C_${c} ${p}C_${c}`).join('\n')}
 typedef struct { float hit[16]; float ht[16]; ${qFields} } ${p}Params;
-static ${p}Params Q;
-static float A[2*GM*GM], ${p}E[GM*GM], ${p}M[GM*GM], ${p}TAPE[8192];
-static unsigned ${p}LO[GM], ${p}HI[GM], ${p}cu = 0;
-${spec.fields.map((f) => `static float F_${f}[GM*GM];`).join('\n')}
-${spec.carries.map((c) => `static float C_${c}[GM*GM];`).join('\n')}
+typedef struct {
+  ${p}Params Q; unsigned G_, cu_, NPAIRS_;   /* NPAIRS: how many PAIRS, the top cells facing an inside bottom cell (built by reset) */
+  ${arrays.map(([n, t, len]) => `${t} ${n}[${len}] KIT_ALIGN;`).join('\n  ')}
+} ${p}S;
+#define ${p}G (S_->G_)
+#define ${p}cu (S_->cu_)
+#define ${p}NPAIRS (S_->NPAIRS_)
+#define ${p}AT(n) (S_->n)
 ${helpers}
-${cc ? cc.decl : ''}
-${CT ? `static unsigned ${p}PAIRS[GM*GM/2], ${p}NPAIRS = 0;   /* the top cells that face an inside bottom cell (built by reset) */
-${contactSolve('c', CT).replace('contactF', `${p}contactF`)}
-#define contactF ${p}contactF` : ''}
+${cc ? cc.fns(kernel) : ''}
+${CT ? `${contactSolve('c', CT).replace('static float contactF(', `static float ${p}contactF(const ${p}Params *Qp, `).replace(/\bQ\./g, 'Qp->')}
+#define contactF(...) ${p}contactF(&Q, __VA_ARGS__)` : ''}
 
-EXPORT void ${p}setG(unsigned g) { ${p}G = g; }
+EXPORT unsigned ${p}size(void) { return sizeof(${p}S); }
+EXPORT void ${p}init(${p}S *S_) {
+  for (unsigned i = 0; i < sizeof(${p}Params) / 4; i++) ((unsigned *)&${p}AT(Q))[i] = 0;
+  ${p}G = ${cfg.G}u; ${p}cu = 0; ${p}NPAIRS = 0;
+  ${cc ? cc.init : ''}
+}
+EXPORT void ${p}setG(${p}S *S_, unsigned g) { ${p}G = g; }
 EXPORT unsigned ${p}gmax(void) { return GM; }
-EXPORT void *${p}addr(int w) {
+EXPORT void *${p}addr(${p}S *S_, int w) {
   switch (w) {
-    case 0: return &Q; case 1: return A; case 2: return ${p}E; case 4: return ${p}TAPE;
-    case 5: return ${p}M; case 6: return ${p}LO; case 7: return ${p}HI;
-    ${spec.fields.map((f, i) => `case ${10 + i}: return F_${f};`).join(' ')}
-    ${spec.carries.map((c, i) => `case ${20 + i}: return C_${c};`).join(' ')}
+    case 0: return &${p}AT(Q); case 1: return ${p}AT(A); case 2: return ${p}AT(${p}E); case 4: return ${p}AT(${p}TAPE);
+    case 5: return ${p}AT(${p}M); case 6: return ${p}AT(${p}LO); case 7: return ${p}AT(${p}HI);
+    ${spec.fields.map((f, i) => `case ${10 + i}: return ${p}AT(F_${f});`).join(' ')}
+    ${spec.carries.map((c, i) => `case ${20 + i}: return ${p}AT(C_${c});`).join(' ')}
     ${cc ? cc.addr : ''}
   }
   return 0;
 }
-EXPORT unsigned ${p}cur(void) { return ${p}cu; }
-EXPORT void ${p}reset(void) {
+EXPORT unsigned ${p}cur(${p}S *S_) { return ${p}cu; }
+${kernel('reset', 'void', `
   for (unsigned i = 0; i < 2*NN; i++) A[i] = 0;
   for (unsigned i = 0; i < NN; i++) ${p}E[i] = 0;
   ${spec.carries.map((c) => `for (unsigned i = 0; i < NN; i++) C_${c}[i] = 0;`).join('\n  ')}
@@ -121,9 +154,8 @@ EXPORT void ${p}reset(void) {
   for (unsigned j = 2; j < G - 2; j++) for (unsigned i = ${p}LO[j]; i < ${p}HI[j]; i++) {
     const unsigned k = j*G + i;
     if (F_${CT.field}[k] < 1e8f && ${p}M[k] != 0 && ${p}M[k + G/2u] != 0) ${p}PAIRS[${p}NPAIRS++] = k;
-  }` : ''}
-}
-EXPORT unsigned ${p}run(void) {
+  }` : ''}`)}
+${kernel('run', 'unsigned', `
   unsigned oi = 0; float acc = 0;
   const int fingerOn = Q.fdamp > 0 || Q.pl0 != 0 || Q.pl1 != 0 || Q.rb0 != 0 || Q.rb1 != 0;
   float edecG = 1; for (int g = 0; g < ${GLOW}; g++) edecG *= Q.edec;   /* the glow's decay over GLOW steps */
@@ -180,11 +212,14 @@ EXPORT unsigned ${p}run(void) {
   }
   /* flush values heading for subnormal floats (WebAssembly doesn't, and they are ~100x slower) */
   for (unsigned i = 0; i < 2*NN; i++) if (fabsf(A[i]) < 1e-25f) A[i] = 0;
-  return oi;
-}
+  return oi;`)}
 ${CT ? '#undef contactF' : ''}
 #undef GM
 #undef G
+#undef ${p}G
+#undef ${p}cu
+#undef ${p}NPAIRS
+#undef ${p}AT
 #undef NN
 #undef Q
 #undef A
