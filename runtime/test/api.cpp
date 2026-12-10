@@ -880,3 +880,115 @@ API const float *rs_rendered_stem(const Rendered *o, unsigned i) { return o->r.s
 API void rs_rendered_free(Rendered *o) { delete o; }
 API double rs_master_gain(double vol) { return masterGain(vol); }
 API void rs_pan_gains(double gain, double pan, double *o) { const auto [l, r] = panGains(gain, pan); o[0] = l; o[1] = r; }
+
+// module 10: the kit's kernels from the templates (runtime/src/wgsl.cpp). in: JSON
+//   {"WG": 256, "subgroups": false, "voices": [{"spec": "drum", "G": 40, "shape": "round", "bases": {"st": 8, ...}},
+//                                             {"modal": "drum2", "name": "kick", "bases": {...}}]}
+// out: the kit's code (rs_kit_wgsl), a voice's step-change pass (rs_retime_wgsl: voice i), or "error: ..."
+#include "resonant/json.hpp"
+#include "resonant/wgsl.hpp"
+namespace {
+std::vector<wgsl::KitVoice> kitVoices(const Json &j) {
+  std::vector<wgsl::KitVoice> vs;
+  for (const Json &v : j.get("voices")->array()) {
+    wgsl::KitVoice k;
+    if (const Json *b = v.get("bases"))
+      for (std::size_t r = 0; r < wgsl::REGIONS.size(); r++) k.bases[r] = std::uint32_t(b->num(wgsl::REGIONS[r]).value_or(0));
+    if (auto m = v.str("modal")) {
+      k.modal = *m;
+      k.name = v.str("name").value_or("");
+    } else {
+      const Spec &s = *spec(*v.str("spec"));
+      k.grid = wgsl::gridTemplate(s.id);
+      const unsigned G = unsigned(*v.num("G"));
+      const Grid g = buildGrid(s, G, s.gpu.R * G / s.gpu.G, v.str("shape").value_or(""));
+      k.G = G; k.NI = unsigned(g.ix.size());
+      if (k.grid->kind == "split") { const wgsl::Split sp = wgsl::splitCounts(g); k.NI0 = sp.NI0; k.NI1 = sp.NI1; k.groups = 2; }
+    }
+    vs.push_back(std::move(k));
+  }
+  return vs;
+}
+}  // namespace
+API const char *rs_kit_wgsl(const char *in) {
+  try {
+    const Json j = Json::parse(in);
+    const wgsl::Kit kit = wgsl::kitWGSL(kitVoices(j), unsigned(*j.num("WG")), j.truthy("subgroups"));
+    out = kit.code;
+  } catch (const std::exception &e) { out = std::string("error: ") + e.what(); }
+  return out.c_str();
+}
+API const char *rs_retime_wgsl(const char *in, int i) {
+  try {
+    const wgsl::KitVoice v = kitVoices(Json::parse(in))[std::size_t(i)];
+    out = wgsl::retimeWGSL(*v.grid, v.G, v.NI, v.bases);
+  } catch (const std::exception &e) { out = std::string("error: ") + e.what(); }
+  return out.c_str();
+}
+
+// module 10: the GPU host (runtime/src/gpu.cpp), driven by test/runtime/gpu.test.js beside src/core/gpu.js on the
+// same Dawn. Nothing here waits: the test polls rs_gpu_ready and rs_gpu_reading while Node's event loop runs.
+#ifdef RESONANT_GPU
+#include <deque>
+#include <memory>
+#include "resonant/gpu.hpp"
+namespace {
+std::unique_ptr<GpuEngine> gpu;
+int gpuState = 0;   // 0 opening, 1 open, -1 none
+std::string gpuWhy;
+struct Batch { std::vector<float> samples, state; };
+std::vector<GpuKernel *> handles;
+std::vector<std::deque<Batch>> batches;
+}  // namespace
+API void rs_gpu_open() {
+  gpuState = 0;
+  GpuEngine::create([](std::unique_ptr<GpuEngine> g, std::string why) { gpu = std::move(g); gpuState = gpu ? 1 : -1; gpuWhy = why; });
+}
+API int rs_gpu_ready() { return gpuState; }
+API const char *rs_gpu_info() {
+  out = gpu ? gpu->name + "|" + std::to_string(gpu->WG) + "|" + std::to_string(gpu->subgroups) + "|" + std::to_string(gpu->timestamps) : gpuWhy;
+  return out.c_str();
+}
+API void rs_gpu_close() { gpu.reset(); handles.clear(); batches.clear(); }
+API unsigned rs_gpu_max_grid(int s) { return gpu->maxGrid(specs()[std::size_t(s)]); }
+API int rs_gpu_add_voice(int s, unsigned G, double R, const char *shape) {
+  const Spec &sp = specs()[std::size_t(s)];
+  const Grid g = buildGrid(sp, G, R, shape);
+  handles.push_back(gpu->addVoice(sp, g));
+  batches.emplace_back();
+  return int(handles.size() - 1);
+}
+API int rs_gpu_add_modal(const char *name, const char *kind) {
+  handles.push_back(gpu->addModalVoice(name, kind));
+  batches.emplace_back();
+  return int(handles.size() - 1);
+}
+API void rs_gpu_release(int h) { gpu->release(handles[std::size_t(h)]); }
+API void rs_gpu_set_airy(int h) { gpu->setAiry(handles[std::size_t(h)]); }
+API void rs_gpu_clear(int h) { gpu->clear(handles[std::size_t(h)]); }
+API void rs_gpu_write_state(int h, const float *cur, const float *prev, const float *e, float r, float vk) {
+  gpu->writeState(handles[std::size_t(h)], cur, prev, {}, e, r, vk);
+}
+API void rs_gpu_retime(int h, double ratio) { gpu->retime(ratio, handles[std::size_t(h)]); }
+API void rs_gpu_load_modal(int h, const float *f, unsigned nf, const std::uint32_t *ix, unsigned ni, const float *st, unsigned ns) {
+  gpu->loadModal(handles[std::size_t(h)], std::vector<float>(f, f + nf), std::vector<std::uint32_t>(ix, ix + ni), std::vector<float>(st, st + ns));
+}
+API void rs_gpu_write_modal(int h, unsigned at, const float *d, unsigned n) { gpu->writeModal(handles[std::size_t(h)], at, d, n); }
+API void rs_gpu_begin() { gpu->beginFrame(); }
+API void rs_gpu_end() { gpu->endFrame(); }
+API int rs_gpu_dispatch(int h, unsigned k, const void *block, unsigned bytes, double fs) {
+  GpuOn on;
+  auto pending = std::make_shared<Batch>();
+  on.samples = [pending](std::vector<float> &&s) { pending->samples = std::move(s); };
+  on.vis = [h, pending](std::vector<float> &&v) { pending->state = std::move(v); batches[std::size_t(h)].push_back(std::move(*pending)); };
+  return gpu->dispatch(handles[std::size_t(h)], k, block, bytes, fs, std::move(on)) ? 1 : 0;
+}
+API unsigned rs_gpu_reading() { return unsigned(gpu->reading()); }
+API unsigned rs_gpu_errors() { return unsigned(gpu->errors().size()); }
+API const char *rs_gpu_error(unsigned i) { return gpu->errors()[i].c_str(); }
+// the oldest batch delivered for h: its samples and state (then rs_gpu_pop)
+API unsigned rs_gpu_batches(int h) { return unsigned(batches[std::size_t(h)].size()); }
+API const float *rs_gpu_samples(int h, unsigned *n) { const Batch &b = batches[std::size_t(h)].front(); *n = unsigned(b.samples.size()); return b.samples.data(); }
+API const float *rs_gpu_state(int h, unsigned *n) { const Batch &b = batches[std::size_t(h)].front(); *n = unsigned(b.state.size()); return b.state.data(); }
+API void rs_gpu_pop(int h) { batches[std::size_t(h)].pop_front(); }
+#endif

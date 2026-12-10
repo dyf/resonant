@@ -201,11 +201,11 @@ export const KIT_WG = [256, 512];
 export function kitTemplates(specs, kinds, WGs = KIT_WG) {
   const grid = {}, modal = {};
   for (const s of specs) {
-    grid[s.id] = { kind: gridKernelKind(s), NA: s.coupling && !s.contact ? sumsPerStep(s) : 0,
+    grid[s.id] = { name: s.name, kind: gridKernelKind(s), NA: s.coupling && !s.contact ? sumsPerStep(s) : 0,
       kernel: [false, true].map((sg) => gridTemplate(s, sg)), retime: retimeTemplate(s) };
   }
   for (const k of kinds) modal[k.name] = Object.fromEntries(WGs.map((WG) => [WG, [false, true].map((sg) => modalTemplate(k, WG, sg))]));
-  return { grid, modal };
+  return { math: MATH_WGSL, grid, modal };
 }
 
 // the templates: the build's (the page), else made from the generators on first use (and kept)
