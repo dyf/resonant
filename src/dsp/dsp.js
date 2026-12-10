@@ -73,7 +73,7 @@ export function ampGain(kind, p) {
   return 2 * (p.inGain ?? 1) * c.g * c.level * (c.stages === 2 ? 1.8 : 1);
 }
 
-function ampDesign(fs, kind, p) {
+export function ampDesign(fs, kind, p) {
     let c;
     if (kind === 'bass') {
       const { tone = 0.6, drive = 0.2 } = p;

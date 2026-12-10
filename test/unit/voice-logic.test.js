@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VOICES } from '../../src/app/voices.js';
+import { VOICES } from '../../src/core/voices.js';
 import { SIM_VOICES } from '../../src/cpu/sim.js';
 import { bass, guitar, CHORDS } from '../../src/instruments/strings.js';
 import { wasmInstance } from './helpers.js';
 
-// What a string voice's hands do for notes, chords and bends (src/app/voices.js StringBase), recorded instead of
+// What a string voice's hands do for notes, chords and bends (src/core/voices.js StringBase), recorded instead of
 // sent to an engine; and the CPU voice's timing of what it is sent (src/cpu/sim.js)
 const StringBase = Object.getPrototypeOf(VOICES.strings.cpu);
 class Rec extends StringBase {

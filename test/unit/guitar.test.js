@@ -58,6 +58,23 @@ test('guitar: palm muting shortens the note; more events than a run takes still 
   for (let s = 0; s < 6; s++) assert.ok(u.subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).some((v) => v !== 0), `string ${s} plucked`);
 });
 
+test('guitar: changes past a run wait for a later one; a slide over many runs leaves the other strings playable', () => {
+  const e = make(), m = e.model, moved = (s) => e.c.array('u').subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).some((v) => v !== 0);
+  e.pluck(2, { force: 0.8 }, 300);                       // in the third block
+  e.run(128);
+  assert.ok(!moved(2), 'not yet');
+  e.run(128); e.run(128);
+  assert.ok(moved(2), 'plucked in a later run');
+  e.pluck(0, { force: 0.8 });
+  e.slide(0, 12, 0.25);                                  // twelve steps over 12000 samples
+  for (let k = 0; k < 20; k++) e.run(128);
+  e.pluck(4, { force: 0.8 }); e.damp(1, 30);
+  e.run(128);
+  assert.ok(moved(4), 'a pluck during the slide');
+  for (let k = 0; k < 80; k++) e.run(128);
+  assert.equal(e.events.length, 0, 'the slide done');
+});
+
 test('guitar amp: finite and about as loud clean as driven', () => {
   const x = new Float32Array(fs); for (let i = 0; i < fs; i++) x[i] = 5 * Math.sin((2 * Math.PI * 110 * i) / fs) * Math.exp(-i / 20000);
   const levels = [0, 0.5, 1].map((drive) => { const a = new StringAmp(fs, 'guitar'); a.set(guitar.amp({ drive })); const y = a.run(x.slice()); assert.ok(y.every(Number.isFinite)); return rms(y, 0, fs); });

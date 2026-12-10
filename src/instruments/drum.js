@@ -1,4 +1,5 @@
 import { SHAPES } from './shapes.js';
+import { controlOf } from '../lang/control.js';
 import { SHAPE, DAMPING, MALLET, slider } from './controls.js';
 
 /**
@@ -19,21 +20,25 @@ export const drum = {
   fields: [],
   carries: ['lp'],                 // previous step's Laplacian, for the frequency-dependent loss
   helpers: [],
-  mask: (x, y, ui) => SHAPES[ui.shape || 'round'](x, y),
-  fieldValue: {},
+  geometry: { mask: SHAPES, fields: {} },   // outline by ui.shape (src/lang/geometry.js)
   // hit: width in instrument radii, contact time in seconds, strength
-  hit: { width: (hard) => 0.025 + 0.059 * (1 - hard), seconds: (hard) => 0.00025 + 0.0032 * (1 - hard), amp: 0.5 },
+  hit: { width: [0.025, 0.059], seconds: [0.00025, 0.0032], amp: 0.5 },   // width (radii) and duration (s): a + b (1 - hard)
   finger: { damp: 0.03 },
 
   /** One step per sample unless the wave speed would pass the stability limit (high tension, low rate, fine grid). */
-  steps(ui, fs, R) { return Math.max(1, Math.ceil((60 * 2 ** (ui.tension * 2) * R) / (0.3828 * fs * 0.68) - 1e-9)); },
-
-  setParams(ui, fs, K, R) {
-    const fTarget = 60 * 2 ** (ui.tension * 2);                 // 60–240 Hz
-    const c = Math.min(0.68, (fTarget * R) / (0.3828 * fs * K)); // wave speed, cells per step (stability < 0.707)
-    const T60 = 0.15 + 3.8 * (1 - ui.damp) ** 1.6;
-    return { c2: c * c, s0: 6.9 / (T60 * fs * K), s1: ((0.0004 + 0.0035 * ui.damp) * 48000) / (fs * K), _c: c };
+  // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
+  control: {
+    inputs: { tension: null, damp: null },
+    extra: ['_c'],
+    steps: `return max(1.0, ceil((60.0 * pow(2.0, tension * 2.0) * R) / (0.3828 * fs * 0.68) - 1e-9));`,
+    params: `
+      let fTarget = 60.0 * pow(2.0, tension * 2.0);               // 60-240 Hz
+      let c = min(0.68, (fTarget * R) / (0.3828 * fs * K));       // wave speed, cells per step (stability < 0.707)
+      let T60 = 0.15 + 3.8 * pow(1.0 - damp, 1.6);
+      $c2 = c * c; $s0 = 6.9 / (T60 * fs * K); $s1 = ((0.0004 + 0.0035 * damp) * 48000.0) / (fs * K); $_c = c;`,
   },
+  steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
+  setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },
   /** Fundamental in Hz, or null when the shape has no closed form. */
   pitch(ui, fs, K, R, p) {
     if ((ui.shape || 'round') === 'round') return (0.3828 * p._c * fs * K) / R;   // j01 / 2π

@@ -1,0 +1,632 @@
+// A port of src/kick/bessel.js, model.js, engine.js and src/parts/drum2.js: see resonant/kick.hpp.
+#include "resonant/kick.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <numbers>
+#include <set>
+#include <stdexcept>
+
+#include "resonant/modes.hpp"
+#include "resonant/pmath.hpp"
+
+namespace resonant {
+
+namespace {
+
+constexpr double PI = std::numbers::pi;
+constexpr unsigned MMAX = 40;
+constexpr double XMAX = 520;
+constexpr unsigned CHUNK = 32;   // src/parts/components.js: air-coupling entries a GPU subgroup sums
+/** The states that carry over when a drum is retuned (src/parts/drum2.js DRUM2_CARRY). */
+const char *const DRUM2_CARRY[] = {"r_batter", "r_reso", "UMm", "UMf0", "UMf1", "Qf0", "Qf1", "zb",
+                                   "vb", "hold", "dprev", "UnPrev", "UfPrev", "wm1", "wm2", "Fc"};
+
+/** JavaScript's Math.round: the nearest integer, halves up. */
+double jsRound(double x) {
+  const double r = std::floor(x);
+  return x - r >= 0.5 ? r + 1 : r;
+}
+double hyp(double x, double y) { return jsHypot(x, y); }
+
+/** J_m on a uniform grid for m = 0..M, with cubic (Catmull-Rom) interpolation (src/kick/bessel.js besselTable). */
+struct BesselTable {
+  unsigned M, n;
+  double dx;
+  std::vector<double> T;
+  BesselTable(unsigned M_, double xmax, double dx_ = 0.02) : M(M_), dx(dx_) {
+    n = unsigned(std::ceil(xmax / dx)) + 3;
+    T.resize(std::size_t(M + 1) * n);
+    for (unsigned i = 0; i < n; i++) {
+      const std::vector<double> J = besselJAll(i * dx, M);
+      for (unsigned m = 0; m <= M; m++) T[std::size_t(m) * n + i] = J[m];
+    }
+  }
+  double at(unsigned m, double x) const {
+    const double t = x / dx;
+    const double i = std::min(double(n - 3), std::max(1.0, std::floor(t))), f = t - i;
+    const std::size_t o = std::size_t(m) * n + std::size_t(i);
+    const double p0 = T[o - 1], p1 = T[o], p2 = T[o + 1], p3 = T[o + 2];
+    return p1 + 0.5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)));
+  }
+};
+const BesselTable &table() {
+  static const BesselTable T(MMAX + 1, XMAX);
+  return T;
+}
+
+/** Zeros of J_m below xmax, cached per m as the JavaScript caches them (src/kick/model.js jZeros). */
+std::vector<double> jZeros(unsigned m, double xmax) {
+  struct Z {
+    std::vector<double> list;
+    double max;
+  };
+  static std::mutex lock;
+  static std::map<unsigned, Z> cache;
+  std::lock_guard<std::mutex> g(lock);
+  auto it = cache.find(m);
+  if (it == cache.end() || it->second.max < xmax) {
+    const BesselTable &T = table();
+    std::vector<double> out;
+    const double lim = std::min(XMAX - 1, std::max(xmax, it == cache.end() ? 0 : it->second.max) + 20);
+    double a = m == 0 ? 0.5 : m * 0.9, fa = T.at(m, a);
+    for (double b = a + 0.05; b < lim; b += 0.05) {
+      const double fb = T.at(m, b);
+      if (fa * fb < 0) {
+        double lo = a, hi = b, flo = fa;
+        for (int k = 0; k < 50; k++) {
+          const double mid = 0.5 * (lo + hi), fm = besselJ(m, mid);
+          if (flo * fm <= 0) hi = mid;
+          else {
+            lo = mid;
+            flo = fm;
+          }
+        }
+        out.push_back(0.5 * (lo + hi));
+      }
+      a = b;
+      fa = fb;
+    }
+    it = cache.insert_or_assign(m, Z{std::move(out), lim - 1}).first;
+  }
+  std::vector<double> r;
+  for (double x : it->second.list)
+    if (x <= xmax) r.push_back(x);
+  return r;
+}
+
+/** Zeros of J_m' (small arguments only: air modes). */
+std::vector<double> jpZeros(unsigned m, double xmax) {
+  auto f = [m](double x) {
+    const std::vector<double> v = besselJAll(x, m + 1);
+    return m == 0 ? -v[1] : 0.5 * (v[m - 1] - v[m + 1]);
+  };
+  std::vector<double> out;
+  double a = m == 0 ? 0.1 : std::max(1e-3, m * 0.8), fa = f(a);
+  for (double b = a + 0.02; b <= xmax; b += 0.02) {
+    const double fb = f(b);
+    if (fa * fb < 0) {
+      double lo = a, hi = b, flo = fa;
+      for (int k = 0; k < 50; k++) {
+        const double mid = 0.5 * (lo + hi), fm = f(mid);
+        if (flo * fm <= 0) hi = mid;
+        else {
+          lo = mid;
+          flo = fm;
+        }
+      }
+      out.push_back(0.5 * (lo + hi));
+    }
+    a = b;
+    fa = fb;
+  }
+  return out;
+}
+
+/** Sample points (r, theta) over the beater's face, a disc of radius rad centred x0 from the axis. */
+std::vector<std::pair<double, double>> beaterDisc(double x0, double rad) {
+  std::vector<std::pair<double, double>> disc;
+  for (int i = 0; i < 12; i++)
+    for (int t = 0; t < 32; t++) {
+      const double r = rad * std::sqrt((i + 0.5) / 12), th = (2 * PI * (t + 0.5)) / 32;
+      const double x = x0 + r * pm::cos(th), y = r * pm::sin(th);
+      disc.emplace_back(hyp(x, y), std::atan2(y, x));
+    }
+  return disc;
+}
+/** A head mode's mean displacement over the beater's face. */
+double discWeight(const BesselTable &T, unsigned m, double j, double a, double norm,
+                  const std::vector<std::pair<double, double>> &disc) {
+  double s = 0;
+  for (const auto &[r, th] : disc) s += T.at(m, (j * r) / a) * pm::cos(m * th);
+  return (s * norm) / double(disc.size());
+}
+
+/** The close mic over the batter: Rayleigh's integral without the travel time (src/kick/model.js closeMic). */
+void closeMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0) {
+  constexpr unsigned NR = 48, NT = 96;
+  const double rm = fm * a;
+  const BesselTable &T = table();
+  unsigned mmax = 0;
+  for (const HeadMode &md : kept) mmax = std::max(mmax, md.m);
+  std::vector<double> ang(std::size_t(mmax + 1) * NR, 0);
+  for (unsigned ir = 0; ir < NR; ir++) {
+    const double r = ((ir + 0.5) / NR) * a;
+    for (unsigned it = 0; it < NT; it++) {
+      const double t = ((it + 0.5) / NT) * 2 * PI, R = std::sqrt(r * r + rm * rm - 2 * r * rm * pm::cos(t) + hm * hm);
+      for (unsigned m = 0; m <= mmax; m++) ang[m * NR + ir] += pm::cos(m * t) / R;
+    }
+  }
+  const double dA = (a / NR) * ((2 * PI) / NT);
+  for (std::size_t i = 0; i < kept.size(); i++) {
+    const HeadMode &md = kept[i];
+    if (md.head != 0) continue;
+    double s = 0;
+    for (unsigned ir = 0; ir < NR; ir++) {
+      const double r = ((ir + 0.5) / NR) * a;
+      s += r * T.at(md.m, (md.j * r) / a) * ang[md.m * NR + ir];
+    }
+    TOP0[i] = float((RHO / (2 * PI)) * md.norm * s * dA);
+  }
+}
+std::vector<float> micTurn(const std::vector<HeadMode> &kept, const std::vector<float> &TOP0, double psi) {
+  std::vector<float> w(TOP0.size(), 0);
+  for (std::size_t i = 0; i < kept.size(); i++) w[i] = float(double(TOP0[i]) * pm::cos(kept[i].m * psi));
+  return w;
+}
+
+/** Overlap of a head mode with an air mode's radial profile, times the angular factor (closed form). */
+double overlap(const HeadMode &mode, const AirMode &cm, double a) {
+  const double ang = mode.m == 0 ? 2 * PI : PI;
+  const double r = (a * a * mode.j * cm.Js * -mode.Jm1) / (cm.s * cm.s - mode.j * mode.j);
+  return ang * mode.norm * r;
+}
+
+struct System {
+  std::vector<HeadMode> modes;
+  std::vector<AirMode> cav;
+  double kinMax = 0;
+};
+System kickSystem(const KickParams &P) {
+  const double a = P.a, L = P.L;
+  const BesselTable &T = table();
+  const double cB = (2 * PI * a * P.fB) / 2.404825557695773, cR = (2 * PI * a * P.fR) / 2.404825557695773;
+  const auto disc = beaterDisc(P.beatX, P.beatRad);
+  std::vector<std::vector<std::pair<double, double>>> reachAt;
+  for (double f : P.strikeAt) reachAt.push_back(beaterDisc(f * a, P.beatRad));
+  System sys;
+  struct H {
+    int head;
+    double c, fmax, sig;
+  };
+  for (const H &hd : {H{0, cB, P.fmaxB, P.sigB}, H{1, cR, P.fmaxR, P.sigR}}) {
+    const double jmax = (2 * PI * hd.fmax * a) / hd.c;
+    for (unsigned m = 0; m <= MMAX; m++)
+      for (double j : jZeros(m, std::min(jmax, XMAX - 2))) {
+        const double Jm1 = besselJAll(j, m + 1)[m + 1];
+        const double norm = 1 / std::sqrt(hd.sig * (m == 0 ? 2 * PI : PI) * (a * a / 2) * Jm1 * Jm1);
+        double kin = 0, reach = 0;
+        if (hd.head == 0) {
+          kin = discWeight(T, m, j, a, norm, disc);
+          reach = std::fabs(kin);
+          for (const auto &d : reachAt) reach = std::max(reach, std::fabs(discWeight(T, m, j, a, norm, d)));
+          sys.kinMax = std::max(sys.kinMax, reach);
+        }
+        const double ja = j / a;
+        sys.modes.push_back({hd.head, m, j, (hd.c * j) / a, norm, Jm1, kin, reach, (ja * ja) / hd.sig,
+                             m == 0 ? norm * 2 * PI * (a * a * Jm1) / j : 0});
+      }
+  }
+  // air modes
+  for (unsigned m = 0; m <= MMAX; m++) {
+    const double kmax = (2 * PI * P.fmaxCav) / C_AIR;
+    std::vector<double> ss;
+    if (m == 0) ss.push_back(0);
+    for (double s : jpZeros(m, kmax * a + 1)) ss.push_back(s);
+    for (double s : ss)
+      for (unsigned pp = 0;; pp++) {
+        const double w = C_AIR * hyp(s / a, (pp * PI) / L);
+        if (w > 2 * PI * P.fmaxCav) break;
+        const double Js = besselJAll(s, m + 1)[m];
+        const double radial = s == 0 ? (a * a) / 2 : ((a * a) / 2) * (1 - double(m * m) / (s * s)) * Js * Js;
+        const double N = L * (pp == 0 ? 1 : 0.5) * (m == 0 ? 2 * PI : PI) * radial;
+        sys.cav.push_back({m, s, pp, w, Js, (RHO * C_AIR * C_AIR) / N});
+      }
+  }
+  return sys;
+}
+
+/** The per-mode explicit scheme matched to the exact frequency and decay. */
+struct Coefs {
+  double s0, Kt;
+};
+Coefs coefs(double w, double dec, double h) {
+  const double R = pm::exp(-dec * h), wd = std::sqrt(std::max(w * w - dec * dec, 0.0));
+  const double s0 = (1 - R * R) / (1 + R * R);
+  return {s0, 2 - 2 * R * pm::cos(wd * h) * (1 + s0)};
+}
+
+}  // namespace
+
+std::vector<double> besselJAll(double x, unsigned M) {
+  std::vector<double> out(M + 1, 0);
+  if (x == 0) {
+    out[0] = 1;
+    return out;
+  }
+  const double ax = std::fabs(x), big = std::max(double(M), ax);
+  const long N = 2 * long(std::floor((big + 20 + std::sqrt(40 * big)) / 2));
+  double jp1 = 0, j = 1e-300, norm = 0;
+  for (long k = N; k > 0; k--) {
+    const double jm1 = ((2.0 * double(k)) / ax) * j - jp1;
+    jp1 = j;
+    j = jm1;
+    if (k - 1 <= long(M)) out[std::size_t(k - 1)] = j;
+    if ((k - 1) % 2 == 0 && k - 1 > 0) norm += 2 * j;
+    if (std::fabs(j) > 1e250) {   // rescale to avoid overflow
+      j *= 1e-250;
+      jp1 *= 1e-250;
+      norm *= 1e-250;
+      for (long i = k - 1; i <= long(M); i++) out[std::size_t(i)] *= 1e-250;
+    }
+  }
+  norm += j;   // J_0
+  for (unsigned i = 0; i <= M; i++) out[i] /= norm;
+  if (x < 0)
+    for (unsigned i = 1; i <= M; i += 2) out[i] = -out[i];
+  return out;
+}
+
+std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
+  const System sys = kickSystem(P);
+  const double a = P.a, h = 1 / fs;
+  auto out = std::make_shared<KickModel>();
+  KickModel &K = *out;
+  K.P = P;
+  K.fs = fs;
+  K.h = h;
+  // keep the head modes the air reaches, then batter modes by how strongly the beater drives them, up to maxModes
+  std::set<unsigned> airM;
+  for (const AirMode &c : sys.cav) airM.insert(c.m);
+  auto reach = [&](const HeadMode &md) { return airM.count(md.m) && md.w < 2 * PI * 2 * P.fmaxCav; };
+  std::vector<HeadMode> byAir, rest;
+  for (const HeadMode &md : sys.modes)
+    if (reach(md)) byAir.push_back(md);
+  for (const HeadMode &md : sys.modes)
+    if (!reach(md) && md.head == 0 && md.reach > P.keep * sys.kinMax) rest.push_back(md);
+  std::stable_sort(rest.begin(), rest.end(), [](const HeadMode &x, const HeadMode &y) { return y.reach < x.reach; });
+  std::vector<HeadMode> kept = byAir;
+  const double room = std::max(0.0, P.maxModes - double(byAir.size()));
+  for (std::size_t i = 0; i < rest.size() && double(i) < room; i++) kept.push_back(rest[i]);
+  std::stable_sort(kept.begin(), kept.end(), [](const HeadMode &x, const HeadMode &y) { return x.head < y.head; });
+  unsigned Mb = 0;
+  for (const HeadMode &md : kept) Mb += md.head == 0;
+  const bool port = P.portR > 0;
+  const unsigned M = unsigned(kept.size()) + (port ? 1 : 0), NC = unsigned(sys.cav.size());
+  K.M = M;
+  K.Mb = Mb;
+  K.Mr = unsigned(kept.size()) - Mb;
+  K.port = port;
+  K.NC = NC;
+
+  // the air coupling c_k (sparse rows); the port column
+  std::vector<std::vector<std::pair<std::int32_t, double>>> rows(NC);
+  for (unsigned k = 0; k < NC; k++) {
+    const AirMode &cm = sys.cav[k];
+    const double sq = std::sqrt(cm.sk);
+    for (std::size_t i = 0; i < kept.size(); i++) {
+      const HeadMode &md = kept[i];
+      if (md.m != cm.m) continue;
+      const double face = md.head == 0 ? 1 : (cm.p % 2 ? -1 : 1);
+      rows[k].emplace_back(std::int32_t(i), sq * face * overlap(md, cm, a));
+    }
+  }
+  double portMass = 0, portA = 0;
+  if (port) {
+    portA = PI * (P.portR * P.portR);
+    portMass = RHO * portA * 1.5 * P.portR;
+    for (unsigned k = 0; k < NC; k++) {
+      const AirMode &cm = sys.cav[k];
+      const double Jx = cm.s == 0 ? 1 : besselJAll((cm.s * P.portX) / a, cm.m + 1)[cm.m];
+      rows[k].emplace_back(std::int32_t(M - 1),
+                           (std::sqrt(cm.sk) * portA * (cm.p % 2 ? -1.0 : 1.0) * Jx) / std::sqrt(portMass));
+    }
+  }
+  K.rowPtr.assign(NC + 1, 0);
+  for (unsigned k = 0; k < NC; k++) {
+    K.rowPtr[k] = std::int32_t(K.col.size());
+    for (const auto &[i, v] : rows[k]) {
+      K.col.push_back(i);
+      K.val.push_back(float(v));
+    }
+  }
+  K.rowPtr[NC] = std::int32_t(K.col.size());
+
+  auto decay = [&](double w) {
+    const double f = w / (2 * PI), x = f / 1000;
+    return 6.9 / P.t60 + ((P.hfDb / 8.686) * (x * x)) / (1 + f / 4000);
+  };
+  for (auto *v : {&K.A1, &K.A2, &K.UD, &K.UDH, &K.K1, &K.K2, &K.LAM, &K.KIN, &K.VOL, &K.W, &K.TOP0}) v->assign(M, 0);
+  for (std::size_t i = 0; i < kept.size(); i++) {
+    const HeadMode &md = kept[i];
+    const auto [s0, Kt] = coefs(md.w, decay(md.w), h);
+    K.A1[i] = float((2 - Kt) / (1 + s0));
+    K.A2[i] = float((1 - s0) / (1 + s0));
+    K.K1[i] = float((2 * s0 + Kt) / (1 + s0));
+    K.K2[i] = float((2 * s0) / (1 + s0));
+    K.UD[i] = float(1 / (1 + s0));
+    K.UDH[i] = float((h * h) / (1 + s0));
+    K.LAM[i] = float(md.lam);
+    K.KIN[i] = float(md.head == 0 ? md.kin : 0);
+    K.VOL[i] = float(md.vol);
+    K.W[i] = float(md.w);
+  }
+  if (P.topMic) closeMic(kept, a, (*P.topMic)[0], (*P.topMic)[1], K.TOP0);
+  if (port) {
+    const unsigned i = M - 1;
+    const double wP = 2 * PI * 60, dec = wP / (2 * P.portQ), s0 = coefs(0, dec, h).s0;
+    K.A1[i] = float(2 / (1 + s0));
+    K.A2[i] = float((1 - s0) / (1 + s0));
+    K.K1[i] = float((2 * s0) / (1 + s0));
+    K.K2[i] = float((2 * s0) / (1 + s0));
+    K.UD[i] = float(1 / (1 + s0));
+    K.UDH[i] = float((h * h) / (1 + s0));
+    K.VOL[i] = float(portA / std::sqrt(portMass));
+  }
+  for (auto *v : {&K.CW, &K.B1, &K.B2, &K.CUDH, &K.OUT}) v->assign(NC, 0);
+  const double mx = P.mic[0], my = P.mic[1], mz = P.mic[2], mr = hyp(mx, my), mth = std::atan2(my, mx);
+  for (unsigned k = 0; k < NC; k++) {
+    const AirMode &cm = sys.cav[k];
+    // the air modes take the plain central-difference stiffness h^2 w^2: the explicit coupling stays stable
+    const double s0 = coefs(cm.w, cm.w / (2 * P.cavQ) + 3, h).s0, Kt = h * h * cm.w * cm.w;
+    K.CW[k] = float(cm.w);
+    K.B1[k] = float((2 - Kt) / (1 + s0));
+    K.B2[k] = float((1 - s0) / (1 + s0));
+    K.CUDH[k] = float((h * h) / (1 + s0));
+    const double psi = (cm.s == 0 ? 1 : besselJAll((cm.s * mr) / a, cm.m + 1)[cm.m]) * pm::cos(cm.m * mth) *
+                       pm::cos((cm.p * PI * mz) / P.L);
+    K.OUT[k] = float(psi * std::sqrt(cm.sk));
+  }
+  // tension modulation: V = beta G^2 per head, beta = E H / (8 (1 - nu) area)
+  const double area = PI * a * a;
+  K.betaB = (P.E * P.HB) / (8 * (1 - P.nu) * area);
+  K.betaR = (P.E * P.HR) / (8 * (1 - P.nu) * area);
+  // room: a monopole network on the total outward volume velocity, and one per face
+  const double Mm = (RHO * 0.6133) / (PI * a), Rm = (4 * PI * C_AIR * Mm * Mm) / RHO;
+  const double Rf = (RHO * C_AIR) / area, Cf = a / C_AIR / Rf;
+  K.room = {Mm, Rm, Mm, Rf, Cf};
+  K.beaterMass = P.beaterMass;
+  K.front = {jsRound((P.L / C_AIR) * fs), RHO / (4 * PI * P.frontDist)};
+  K.TOP = micTurn(kept, K.TOP0, P.topMic ? (*P.topMic)[2] : 0);
+  for (const HeadMode &md : kept) {
+    char b[64];
+    std::snprintf(b, sizeof b, "%d:%u:%.6f", md.head, md.m, md.j);
+    K.ids.push_back(b);
+  }
+  if (port) K.ids.push_back("port");
+  K.kept = std::move(kept);
+  K.cav = sys.cav;
+  return out;
+}
+
+std::shared_ptr<const std::vector<float>> strikeWeights(const KickModel &model, double f) {
+  const KickParams &P = model.P;
+  const double a = P.a, lim = std::max(0.0, 0.95 - P.beatRad / a);
+  const double fr = jsRound(std::min(lim, std::max(0.0, f)) * 40) / 40;
+  std::lock_guard<std::mutex> g(model.cacheLock);
+  auto &w = model.strikeCache[fr];
+  if (!w) {
+    const auto disc = beaterDisc(fr * a, P.beatRad);
+    auto v = std::make_shared<std::vector<float>>(model.M, 0.0f);
+    for (std::size_t i = 0; i < model.kept.size(); i++) {
+      const HeadMode &md = model.kept[i];
+      if (md.head == 0) (*v)[i] = float(discWeight(table(), md.m, md.j, a, md.norm, disc));
+    }
+    w = std::move(v);
+  }
+  return w;
+}
+
+std::shared_ptr<const std::vector<float>> micWeights(const KickModel &model, double phi) {
+  if (!model.P.topMic) return nullptr;
+  const double t = jsRound((((*model.P.topMic)[2] - phi) / (2 * PI)) * 64);
+  const int q = int(std::fmod(std::fmod(t, 64) + 64, 64));
+  std::lock_guard<std::mutex> g(model.cacheLock);
+  auto &w = model.micCache[q];
+  if (!w) w = std::make_shared<std::vector<float>>(micTurn(model.kept, model.TOP0, (q / 64.0) * 2 * PI));
+  return w;
+}
+
+KickDisplay kickDisplay(const KickModel &model, const Grid &grid, double fmax) {
+  KickDisplay D;
+  const BesselTable &T = table();
+  const double G = grid.G, R = grid.R;
+  for (std::size_t i = 0; i < model.kept.size(); i++)
+    if (model.kept[i].head == 0 && model.kept[i].w < 2 * PI * fmax) D.idx.push_back(std::int32_t(i));
+  const std::size_t NI = grid.ix.size();
+  D.basis.assign(D.idx.size() * NI, 0);
+  for (std::size_t n = 0; n < NI; n++) {
+    const unsigned k = grid.ix[n];
+    const double x = double(k % grid.G) + 0.5 - G / 2, y = std::floor(k / G) + 0.5 - G / 2;
+    const double r = std::min(1.0, hyp(x, y) / R), th = std::atan2(y, x);
+    for (std::size_t q = 0; q < D.idx.size(); q++) {
+      const HeadMode &md = model.kept[std::size_t(D.idx[q])];
+      D.basis[q * NI + n] = float(md.norm * T.at(md.m, md.j * r) * pm::cos(md.m * th));
+    }
+  }
+  return D;
+}
+
+/* ------------------------------ engine ------------------------------ */
+
+AsmModel drum2Model(const KickModel &m) {
+  const unsigned M = m.M, NC = m.NC, nnz = unsigned(m.val.size());
+  // the coupling by columns (mode i: which air modes push it, and how much)
+  std::vector<std::uint32_t> colPtr(M + 1, 0), rowT(nnz);
+  std::vector<float> valT(nnz);
+  for (unsigned o = 0; o < nnz; o++) colPtr[std::size_t(m.col[o]) + 1]++;
+  for (unsigned i = 0; i < M; i++) colPtr[i + 1] += colPtr[i];
+  std::vector<std::uint32_t> fill(colPtr.begin(), colPtr.begin() + M);
+  for (unsigned k = 0; k < NC; k++)
+    for (std::int32_t o = m.rowPtr[k]; o < m.rowPtr[k + 1]; o++) {
+      const std::uint32_t j = fill[std::size_t(m.col[std::size_t(o)])]++;
+      rowT[j] = k;
+      valT[j] = m.val[std::size_t(o)];
+    }
+  // each row in chunks of CHUNK entries (a GPU subgroup sums one)
+  std::vector<std::uint32_t> chStart, chLen, rowCh(NC + 1);
+  for (unsigned k = 0; k < NC; k++) {
+    rowCh[k] = std::uint32_t(chStart.size());
+    for (std::int32_t o = m.rowPtr[k]; o < m.rowPtr[k + 1]; o += CHUNK) {
+      chStart.push_back(std::uint32_t(o));
+      chLen.push_back(std::uint32_t(std::min<std::int32_t>(CHUNK, m.rowPtr[k + 1] - o)));
+    }
+  }
+  rowCh[NC] = std::uint32_t(chStart.size());
+  const unsigned DLEN = unsigned(std::max(1.0, m.front.delay));
+  const double h = m.h;
+  AsmModel A;
+  A.counts = {{"M", M}, {"e0", m.Mb}, {"e1", M}, {"NC", NC}, {"NCH", unsigned(chStart.size())}, {"nnz", nnz}, {"DLEN", DLEN}};
+  A.arrays = {{"K1", m.K1}, {"K2", m.K2}, {"UD", m.UD}, {"UDH", m.UDH}, {"LAM", m.LAM}, {"VOL", m.VOL}, {"KIN", m.KIN},
+              {"TOP", m.TOP}, {"KINn", m.KIN}, {"TOPn", m.TOP}, {"CW", m.CW}, {"B1", m.B1}, {"B2", m.B2},
+              {"CUDH", m.CUDH}, {"OUT", m.OUT}, {"val", m.val}, {"valT", valT}};
+  A.indices = {{"rowPtr", std::vector<std::uint32_t>(m.rowPtr.begin(), m.rowPtr.end())},
+               {"col", std::vector<std::uint32_t>(m.col.begin(), m.col.end())},
+               {"colPtr", colPtr}, {"rowT", rowT}, {"chStart", chStart}, {"chLen", chLen}, {"rowCh", rowCh}};
+  A.params = {{"h", h}, {"betaB", m.betaB * h * h}, {"betaR", m.betaR * h * h}, {"eps", 1e-12},
+              {"Mm", m.room.Mm}, {"Rm", m.room.Rm}, {"Mf", m.room.Mf}, {"Rf", m.room.Rf}, {"Cf", m.room.Cf},
+              {"mb", m.beaterMass}, {"gFront", m.front.gain}, {"gTop", 0}};
+  A.init = {{"r_batter", std::sqrt(2e-12)}, {"r_reso", std::sqrt(2e-12)}, {"zb", -0.02}};
+  return A;
+}
+
+void KickEngine::setModel(std::shared_ptr<const KickModel> m) {
+  struct Old {
+    std::vector<std::string> ids;
+    unsigned NC;
+    std::vector<float> u, up, q, qp;
+    std::vector<std::pair<const char *, double>> s;
+  };
+  std::optional<Old> old;
+  if (model_) {
+    Old o{model_->ids, model_->NC, {}, {}, {}, {}, {}};
+    for (auto [name, v] : {std::pair{"u", &o.u}, {"up", &o.up}, {"q", &o.q}, {"qp", &o.qp}}) {
+      auto a = c_->array(name);
+      v->assign(a.begin(), a.end());
+    }
+    for (const char *k : DRUM2_CARRY) o.s.emplace_back(k, c_->get(k));
+    old = std::move(o);
+  }
+  static const AssemblyDef &DRUM2 = *resonant::assembly("drum2");
+  c_ = std::make_unique<Assembly>(DRUM2, drum2Model(*m));
+  model_ = std::move(m);
+  setBeater(beater_ ? *beater_ : Beater{3e8, 2.3, 0.3});
+  if (old) {   // keep the motion: the same modes by identity, the air, the beater, the room and r
+    std::map<std::string, std::size_t> at;
+    for (std::size_t i = 0; i < old->ids.size(); i++) at[old->ids[i]] = i;
+    auto u = c_->array("u"), up = c_->array("up");
+    for (std::size_t i = 0; i < model_->ids.size(); i++) {
+      auto it = at.find(model_->ids[i]);
+      if (it == at.end()) continue;
+      u[i] = old->u[it->second];
+      up[i] = old->up[it->second];
+    }
+    if (old->NC == model_->NC) {
+      std::copy(old->q.begin(), old->q.end(), c_->array("q").begin());
+      std::copy(old->qp.begin(), old->qp.end(), c_->array("qp").begin());
+    }
+    for (const auto &[k, v] : old->s) c_->set(k, v);
+    auto top = c_->array("TOP");
+    const std::vector<float> w(top.begin(), top.end());   // the close mic's history through the new weights
+    setTop(w);
+  }
+}
+
+void KickEngine::setBeater(const Beater &b) {
+  beater_ = b;
+  if (!model_) return;
+  c_->set("Kb", b.K);
+  c_->set("pb", b.p);
+  c_->set("lb", b.lam);
+  c_->set("gFront", model_->front.gain * outside_.front);
+  c_->set("gTop", outside_.top);
+}
+
+void KickEngine::setKin(std::span<const float> w) {
+  if (model_ && w.size() == model_->M) std::copy(w.begin(), w.end(), c_->array("KIN").begin());
+}
+
+void KickEngine::setTop(std::span<const float> w) {
+  if (!model_ || w.size() != model_->M) return;
+  auto u = c_->array("u"), up = c_->array("up");
+  std::copy(w.begin(), w.end(), c_->array("TOP").begin());
+  // the mic's last two readings, as the new weights read the head: else its acceleration jumps
+  double a = 0, b = 0;
+  for (std::size_t i = 0; i < w.size(); i++) {
+    a += double(w[i]) * double(u[i]);
+    b += double(w[i]) * double(up[i]);
+  }
+  c_->set("wm1", a);
+  c_->set("wm2", b);
+}
+
+void KickEngine::setOutside(const Outside &o) {
+  outside_ = o;
+  if (model_) setBeater(*beater_);
+}
+
+void KickEngine::stroke(double v, double hold) {
+  events_ = {AsmEventAt{"stroke", 0, {{"sV", v}, {"sHold", hold}, {"land", 0}}}};
+}
+void KickEngine::release() { events_.push_back(AsmEventAt{"release", 0, {}}); }
+bool KickEngine::holding() const {
+  if (!model_) return false;
+  if (!events_.empty()) {
+    const AsmEventAt &last = events_.back();
+    auto it = last.args.find("sHold");
+    return last.name == "stroke" && it != last.args.end() && it->second > 0;
+  }
+  return c_->get("hold") > 0;
+}
+
+void KickEngine::reset() {
+  if (!model_) return;
+  for (const char *k : {"u", "up", "F_", "q", "qp", "z", "dbuf"}) {
+    auto a = c_->array(k);
+    std::fill(a.begin(), a.end(), 0.0f);
+  }
+  for (const char *k : DRUM2_CARRY) c_->set(k, 0);
+  c_->set("zb", -0.02);
+  c_->set("r_batter", std::sqrt(2e-12));
+  c_->set("r_reso", std::sqrt(2e-12));
+  events_.clear();
+}
+
+std::pair<std::span<const float>, std::span<const float>> KickEngine::run(unsigned n) {
+  inside_.resize(n);
+  front_.resize(n);
+  for (unsigned t0 = 0; t0 < n; t0 += OUT_MAX) {
+    const unsigned m = std::min(OUT_MAX, n - t0);
+    const auto o = c_->run(m, events_);
+    events_.clear();
+    std::copy(o[0].begin(), o[0].end(), inside_.begin() + t0);
+    std::copy(o[1].begin(), o[1].end(), front_.begin() + t0);
+  }
+  return {inside_, front_};
+}
+
+void KickEngine::field(const KickDisplay &display, std::span<float> out) const {
+  const auto u = c_->array("u");
+  const std::size_t NI = out.size();
+  std::fill(out.begin(), out.end(), 0.0f);
+  for (std::size_t q = 0; q < display.idx.size(); q++) {
+    const double a = u[std::size_t(display.idx[q])];
+    if (a == 0) continue;
+    for (std::size_t n = 0; n < NI; n++) out[n] = float(double(out[n]) + a * double(display.basis[q * NI + n]));
+  }
+}
+
+std::pair<double, double> KickEngine::beaterState() const { return {c_->get("Fc"), c_->get("zb")}; }
+
+}  // namespace resonant

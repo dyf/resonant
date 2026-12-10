@@ -1,5 +1,6 @@
 import { slider, choice } from './controls.js';
 import { BASS_DEFAULTS, GUITAR_DEFAULTS, fretLength, pointStiffness } from '../strings/model.js';
+import { pow } from '../engine/math.js';   // portable: the C++ runtime computes the same (runtime/src/instruments.cpp)
 
 /**
  * String instruments: the electric bass and the electric guitar, their strings as modes (src/strings), plucked,
@@ -14,7 +15,7 @@ const noteName = (p) => `${NAMES[p % 12]}${Math.floor(p / 12) - 1}`;
 const hz = (p) => 440 * 2 ** ((p - 69) / 12);
 
 /** How each plucking style holds the string: width (m), angle from the vertical, how long it pulls (s), force cap (N). */
-const HANDS = {
+export const HANDS = {
   finger: { width: 0.012, angle: 1.25, time: 0.012, cap: 12 },
   pick: { width: 0.002, angle: 0.8, time: 0.003, cap: 14 },
   thumb: { width: 0.02, angle: 0.45, time: 0.02, cap: 12, palm: 7 },   // the palm resting on the strings at the bridge
@@ -32,7 +33,7 @@ function stringSpec({ id, name, def, open, prefer, cpuCost, controls, outGain, i
     gestures: ['note', 'chord'],
     controls,
     /** The string tables' options from the controls: the pickup blend, the strings' age (more high loss). */
-    tables: (ui) => ({ pickup: ui.pickup ?? 0.4, age: 1 + 7 * (ui.age ?? 0.25) ** 1.5, action: ACTION(ui.action ?? 0.45) }),
+    tables: (ui) => ({ pickup: ui.pickup ?? 0.4, age: 1 + 7 * pow(ui.age ?? 0.25, 1.5), action: ACTION(ui.action ?? 0.45) }),
     amp: (ui) => ({ kind: ampKind, tone: ui.tone ?? 0.6, drive: ui.drive ?? 0.15, mid: ui.mid ?? 0.5, inGain }),
     /**
      * A note's string and fret: the strings that can play it (fret 0..maxFret), not one holding another note, the
@@ -61,7 +62,7 @@ function stringSpec({ id, name, def, open, prefer, cpuCost, controls, outGain, i
       return { x, width: H.width, angle: H.angle, time: H.time * (1.3 - 0.5 * vel), force: Math.min(H.cap, k * d) };
     },
     /** Damping (1/s) on a string while a note rings (the palm, if muting), and once it is let go. */
-    holdDamp: (ui) => (HANDS[ui.hand ?? hand]?.palm ?? 0) + 30 * (ui.palm ?? 0) ** 1.5,
+    holdDamp: (ui) => (HANDS[ui.hand ?? hand]?.palm ?? 0) + 30 * pow(ui.palm ?? 0, 1.5),
     /** Legato (a note while another rings on the string): 'hammer' (hammer-on, pull-off) or 'slide'. */
     legato: (ui) => ui.legato ?? 'hammer',
     /** A pull-off plucks a little as the finger leaves the string. */

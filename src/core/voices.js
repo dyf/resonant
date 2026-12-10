@@ -33,6 +33,7 @@ import { stringFret, stringPluck, stringDamp, stringBend, stringShape, slideStep
 import { kindFor, stringLayout, stringRestState } from '../strings/wgsl.js';
 import { EV_MAX } from '../parts/assembly.js';
 import { SLEEP_AFTER, peakOf, quietAfter } from '../engine/sleep.js';
+import { hypot } from '../lang/geometry.js';   // sqrt(x*x + y*y): the C++ engine's too (Math.hypot is not)
 
 /**
  * A round drum's picture turned by angle a (its modes are drawn with the stroke on the +x axis): each cell takes
@@ -132,6 +133,10 @@ class Voice {
   postMix() { if (this.mix) this.env.audio.post({ t: 'mix', id: this.id, ...this.mix }); }
   drop() { this.env.audio.post({ t: 'drop', id: this.id }); this.worker?.terminate(); this.worker = undefined; }
   setRod() {}
+  /** A random number: the session's (seeded headless), else Math.random. */
+  rand() { return (this.env.random ?? Math.random)(); }
+  /** Run f once a burst of control changes settles (at once headless: env.immediate). */
+  soon(f) { clearTimeout(this.later); if (this.env.immediate) f(); else this.later = setTimeout(f, 60); }
   /** A gesture (instruments/gestures.js): what the performer does, at audio time e.at (null: now). */
   gesture(e) {
     if (!(this.spec.gestures ?? DRUM_GESTURES).includes(e.gesture)) return;
@@ -185,8 +190,9 @@ class GridVoice extends Voice {
     Object.assign(this, { engine: 'grid', modal: null, modes: spec.modal ? 'computing modes…' : '' });
   }
   hitFor(u, vel) {
-    const s = this.spec, ui = this.ui, [x, y] = this.gridPos(u), R = this.grid.R;
-    return { x, y, w: s.hit.width(ui.hard) * R, amp: s.hit.amp * vel, durS: Math.max(3, Math.round(this.fs * s.hit.seconds(ui.hard))) };
+    const s = this.spec, ui = this.ui, [x, y] = this.gridPos(u), R = this.grid.R, soft = 1 - ui.hard;
+    const [w0, w1] = s.hit.width, [d0, d1] = s.hit.seconds;
+    return { x, y, w: (w0 + w1 * soft) * R, amp: s.hit.amp * vel, durS: Math.max(3, Math.round(this.fs * (d0 + d1 * soft))) };
   }
   /** Solve for the instrument's modes (cached), then hand them to whichever engine plays. */
   async loadModes(cfg) {
@@ -219,9 +225,10 @@ const GpuTimed = (Base) => class extends Base {
   where() { const g = this.env.gpu; return `GPU (${g.name}${g.software ? ', software mode, will be slow' : ''})`; }
   /** Sim samples from now until audio time at (1: as soon as possible). */
   delayFor(at) {
-    if (at == null || this.produced == null) return 1;
-    const rate = this.env.audio.sampleRate;
-    return Math.max(1, Math.round(((at * rate - this.produced) * this.fs) / rate));
+    // from what it has produced, or (asleep, or before its first batch) from now: its next batch starts there
+    const rate = this.env.audio.sampleRate, now = this.env.audio.now, from = this.produced ?? (now != null ? now * rate : null);
+    if (at == null || from == null) return 1;
+    return Math.max(1, Math.round(((at * rate - from) * this.fs) / rate));
   }
   wake() { if (this.asleep) { this.asleep = false; this.produced = null; } this.quiet = 0; }
 };
@@ -241,7 +248,7 @@ class GpuVoice extends GpuTimed(GridVoice) {
     this.wake();
     if (cfg !== this.cfg) return false;
     this.busy = false;
-    if (this.spec.modal) this.loadModes(cfg);
+    this.modesDone = this.spec.modal ? this.loadModes(cfg) : null;   // the session can wait for them (headless)
     return true;
   }
   async useModes(modes, ops, airy) {
@@ -359,7 +366,7 @@ class CpuVoice extends GridVoice {
     this.postMix();
     this.send({ t: 'params', P: this.P, K: this.K });
     this.busy = false;
-    if (this.spec.modal) this.loadModes(cfg);
+    this.modesDone = this.spec.modal ? this.loadModes(cfg) : null;   // the session can wait for them (headless)
     return true;
   }
   async useModes(modes, ops, airy, cfg) { this.send({ t: 'modes', cfg, modes, ops, airy }); }
@@ -420,8 +427,7 @@ class KickVoice extends Voice {
   }
   update(ui) {
     this.ui = ui;
-    clearTimeout(this.later);   // rebuilding the model takes a moment: once the slider settles
-    this.later = setTimeout(() => { this.sendModel(); this.env.changed(this); }, 60);
+    this.soon(() => { this.sendModel(); this.env.changed(this); });   // rebuilding the model takes a moment: once the slider settles
   }
   /** Controls that need no new model. */
   setBeater(ui) { this.ui = ui; this.send({ t: 'beater', beater: this.spec.beater(ui.hard) }); }
@@ -436,7 +442,7 @@ class KickVoice extends Voice {
    */
   landing(u) {
     this.turn = Math.atan2(u[1], u[0]);
-    return { kin: strikeWeights(this.model, Math.hypot(u[0], u[1])).slice(), top: micWeights(this.model, this.turn)?.slice() };
+    return { kin: strikeWeights(this.model, hypot(u[0], u[1])).slice(), top: micWeights(this.model, this.turn)?.slice() };
   }
   strike(u, vel, at) { this.send({ t: 'stroke', v: this.spec.speed(vel), hold: 0, at, ...this.landing(u) }); }
   /** A buried stroke: the foot keeps the beater on the head while the finger is down. */
@@ -579,8 +585,7 @@ class GpuKickVoice extends GpuModal(KickVoice) {
   }
   update(ui) {
     this.ui = ui;
-    clearTimeout(this.later);
-    this.later = setTimeout(() => { this.pendingModel = this.spec.build(this.ui, this.fs); this.wake(); this.env.changed(this); }, 60);
+    this.soon(() => { this.pendingModel = this.spec.build(this.ui, this.fs); this.wake(); this.env.changed(this); });
   }
   setBeater(ui) { this.ui = ui; this.beater = this.spec.beater(ui.hard); }
   setKickMic(ui) { this.ui = ui; this.gain = this.spec.outGain[this.micName()]; this.send({ t: 'gain', g: this.gain }); }
@@ -722,7 +727,7 @@ class StringBase extends Voice {
     played.forEach((s, k) => {
       const key = `chord:${s}`;
       this.held.set(key, { s, fret: frets[s] }); this.playing[s] = key; this.stack[s] = [key];
-      this.play(t0, s, frets[s], spec.pluckHow(this.ui, s, frets[s], vel * (0.92 + 0.08 * Math.random())), spec.holdDamp(this.ui), k * spread);
+      this.play(t0, s, frets[s], spec.pluckHow(this.ui, s, frets[s], vel * (0.92 + 0.08 * this.rand())), spec.holdDamp(this.ui), k * spread);
     });
     this.chordOn = { frets, name }; this.notePlayed = spec.open[played[0]] + frets[played[0]];
     this.hand = Math.max(...played.map((s) => frets[s])) || this.hand;
@@ -856,7 +861,7 @@ class GpuStringVoice extends GpuModal(StringBase) {
 /**
  * The voices for each kind of instrument (spec.kind; the grid instruments have none), on each engine. Every
  * instrument has both: a new kind adds its pair here, its CPU voice to src/cpu/sim.js SIM_VOICES, and (for a modal
- * one) a kind of kernel for src/app/gpu.js.
+ * one) a kind of kernel for src/core/gpu.js.
  */
 export const VOICES = {
   grid: { cpu: CpuVoice, gpu: GpuVoice },

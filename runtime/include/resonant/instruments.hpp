@@ -1,0 +1,147 @@
+// Every instrument's controls and the kit's pieces (data from src/instruments and src/core/kit.js, through
+// build/kit-data.js: dist/kit_instruments.inc), the settings a piece keeps, and the instruments' controls turned
+// into their models where that is not in the instrument language: the kick's and toms' (src/instruments/kick.js,
+// tom.js) and the strings' (src/instruments/strings.js). The grid instruments' are Spec::control (spec.hpp).
+#pragma once
+#include <array>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+#include "resonant/dsp.hpp"
+#include "resonant/kick.hpp"
+#include "resonant/spec.hpp"
+#include "resonant/strings.hpp"
+
+namespace resonant {
+
+/** A setting's value: a number, or a word (a choice's: 'inside', 'pick', 'round'). */
+using Value = std::variant<double, std::string>;
+
+/** A control (src/instruments/controls.js): slider, choice or hold; on: what a change does. */
+struct ControlDef {
+  std::string kind, id;
+  std::optional<Value> def;
+  std::string on;   // params, rebuild, next, rod, or a voice's method (setBeater, setStrings, ...)
+  double min = 0, max = 1;
+  std::vector<Value> options;   // a choice's values
+};
+/** A grid instrument's hit (spec.hit): width (radii) w0 + w1 (1 - hard), duration (s) d0 + d1 (1 - hard), amp. */
+struct HitShape {
+  double w0, w1, d0, d1, amp;
+};
+/**
+ * An instrument as the session sees it: its kind (grid, kick, strings), its controls, the gestures it takes, a grid
+ * instrument's hit, the grid it is drawn on (the kick's and toms'), the hi-hat's rod (open, press: the rod's target
+ * for a pedal p is open - p (open + press)).
+ */
+struct InstrumentDef {
+  std::string id, name, kind;
+  std::vector<ControlDef> controls;
+  std::vector<std::string> gestures;
+  std::optional<HitShape> hit;
+  GridSize grid;
+  std::optional<std::array<double, 2>> rod;
+};
+const std::vector<InstrumentDef> &instruments();
+const InstrumentDef *instrument(std::string_view id);
+
+/**
+ * A piece's settings: values by control id over shared ones (the session's: backend, simRate, vol, room), as the
+ * JavaScript's settings sit on the shared ones' prototype.
+ */
+class Settings {
+ public:
+  explicit Settings(std::shared_ptr<Settings> parent = nullptr) : parent_(std::move(parent)) {}
+  std::optional<Value> get(std::string_view id) const;
+  /** A number (nothing if unset, or a word). */
+  std::optional<double> num(std::string_view id) const;
+  std::optional<std::string> word(std::string_view id) const;
+  double num(std::string_view id, double def) const { return num(id).value_or(def); }
+  std::string word(std::string_view id, std::string def) const { return word(id).value_or(std::move(def)); }
+  void set(std::string_view id, Value v) { own_.insert_or_assign(std::string(id), std::move(v)); }
+  /** As Spec's control functions read settings. */
+  Setting setting() const {
+    return [this](std::string_view id) { return num(id); };
+  }
+  const std::map<std::string, Value, std::less<>> &own() const { return own_; }
+
+ private:
+  std::map<std::string, Value, std::less<>> own_;
+  std::shared_ptr<Settings> parent_;
+};
+/** An instrument's control defaults (src/instruments/controls.js defaultsFor), shape round, written into s. */
+void defaultsFor(const InstrumentDef &inst, Settings &s);
+
+/** A piece of the kit (src/core/kit.js PIECES): the page's keys and MIDI notes are not here. */
+struct Piece {
+  std::string id, inst, name;
+  std::vector<std::pair<std::string, Value>> preset;
+  std::optional<std::array<double, 2>> mic, at;   // where its mic starts, where its strokes land (instrument units)
+  double gain = 1, pan = 0;
+};
+const std::vector<Piece> &pieces();
+const Piece *piece(std::string_view id);
+
+/* ---- the kick and the toms (inst "kick" or "tom") ---- */
+
+/** The model's physical parameters from the controls (spec.modelParams). */
+KickParams kickModelParams(std::string_view inst, const Settings &ui);
+/** The beater's (or stick's) contact law for its hardness (spec.beater). */
+Beater kickBeater(std::string_view inst, double hard);
+/** A stroke's speed (m/s) for a velocity (spec.speed). */
+double kickSpeed(std::string_view inst, double vel);
+/** The foot (or stick) pushing a buried stroke into the head, N (spec.hold). */
+double kickHold(std::string_view inst);
+/** Pa to output units for a mic: inside, front, top (spec.outGain). */
+double kickOutGain(std::string_view inst, std::string_view mic);
+/** The mic when the settings name none (spec.mic, else inside). */
+std::string kickMicDefault(std::string_view inst);
+
+/* ---- the strings (inst "bass" or "guitar") ---- */
+
+struct StringsDef {
+  const StringParams *P;
+  std::vector<int> open;   // each string's open pitch (MIDI note)
+  AmpKind amp;
+  double outGain, inGain;
+  std::string hand;   // the plucking style when the settings name none
+  double spot;        // the plucking spot control's default
+  std::array<double, 2> where, disp;   // where: the spot w plucks at where[0] - where[1] w (m from the bridge); disp: m
+};
+const StringsDef &stringsDef(std::string_view inst);
+/** The string tables' options from the controls (spec.tables). */
+TableOpts stringTablesFor(std::string_view inst, const Settings &ui);
+/** The amp's knobs from the controls (spec.amp). */
+AmpKnobs stringAmpFor(std::string_view inst, const Settings &ui);
+/** A note's string and fret (spec.place): nothing if no string can play it. */
+struct Placed {
+  unsigned s;
+  int fret;
+  double cost;
+};
+std::optional<Placed> placeNote(std::string_view inst, int pitch, double hand = 3, int last = -1,
+                                const std::vector<bool> &busy = {}, int legato = -1);
+/** How the hand plucks string s at its fret, at velocity vel (spec.pluckHow), and a pull-off's (spec.pullHow). */
+Pluck pluckHow(std::string_view inst, const Settings &ui, unsigned s, int fret, double vel);
+Pluck pullHow(std::string_view inst, const Settings &ui, unsigned s, int fret);
+/** Damping (1/s) on a string while a note rings (spec.holdDamp); once let go (spec.releaseDamp). */
+double holdDamp(std::string_view inst, const Settings &ui);
+inline double releaseDamp(int fret) { return fret > 0 ? 35 : 18; }
+/** Legato: hammer (hammer-on, pull-off) or slide (spec.legato). */
+inline std::string legatoOf(const Settings &ui) { return ui.word("legato", "hammer"); }
+/** The guitar's chord shapes, low E to high e (src/instruments/strings.js CHORDS); a string not played: nothing. */
+using Chord = std::array<std::optional<int>, 6>;
+const std::map<std::string, Chord, std::less<>> &chords();
+
+/** The hi-hat's rod follows its pedal at these rates (rad/s): src/instruments/gestures.js PEDAL_RATES. */
+struct PedalRates {
+  double calm, follow, stamp, release;
+};
+const PedalRates &pedalRates();
+
+}  // namespace resonant

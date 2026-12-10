@@ -1,3 +1,5 @@
+import { lit } from '../lang/geometry.js';
+import { controlOf } from '../lang/control.js';
 import { THICKNESS, WASH, DAMPING, MALLET, slider, hold } from './controls.js';
 import { DRUM_GESTURES, PEDAL_GESTURES } from './gestures.js';
 /**
@@ -28,10 +30,11 @@ function pairsOf(grid) {
   return { off, pairs, gapMin };
 }
 
-function disc(x, y) {
-  const top = x < 0, cx = top ? -XC : XC, dx = x - cx, rho = Math.hypot(dx, y) / RD;
-  return { top, rho, xl: dx / RD };
-}
+// the two discs (top cymbal x < 0): rho, distance from the disc's centre in disc radii; xl, across it
+const DISC = [
+  { name: 'rho', args: ['x', 'y'], body: `var cx = ${lit(XC)}; if (x < 0.0) { cx = -${lit(XC)}; } return hypot(x - cx, y)/${lit(RD)};` },
+  { name: 'xl', args: ['x', 'y'], body: `var cx = ${lit(XC)}; if (x < 0.0) { cx = -${lit(XC)}; } return (x - cx)/${lit(RD)};` },
+];
 
 export const hihat = {
   id: 'hihat',
@@ -54,35 +57,44 @@ export const hihat = {
   coupling: { kind: 'stretch', strength: 'vk' },
   // the cells facing each other G/2 apart; gap: rest separation of the top cell from the one it faces (huge: never meet)
   contact: { field: 'gap', offset: (grid) => grid.G / 2, K: 'ck', lam: 'cl', visc: 'cv', friction: 'cf', squeeze: 'sq', squeezeMin: 'sm' },
-  mask: (x, y) => { const d = disc(x, y); return d.rho < 1 && d.rho > 0.1; },
-  fieldValue: {
-    dk: (x, y) => { const d = disc(x, y), r = d.rho; return (r < 0.3 ? 1 : 0.42 - (0.15 * (r - 0.3)) / 0.7) * (d.top ? 1 : 1.25); },
-    top: (x, y) => (disc(x, y).top ? 1 : 0),
-    clamp: (x, y) => (disc(x, y).rho < 0.17 ? 1 : 0),
-    felt: (x, y) => { const r = disc(x, y).rho; return r < 0.32 ? 1 : 0; },   // the felt washers around the clamp
-    // the cymbals bow towards each other: a few mm apart near the edge, ~15 mm further in; the bottom one is
-    // tilted, so its edge meets the top first on the side away from the player (x > 0 locally)
-    // (cells more than 2 mm apart at rest never meet, even pressed, and the air between them barely matters: no pair, nothing to exchange)
-    gap: (x, y) => { const d = disc(x, y), g = 14 * (1 - d.rho) ** 1.5 + 0.8 * (1 - d.xl); return d.top && d.rho >= 0.17 && g < 2 ? MM * g : 1e9; },
+  geometry: {   // in the instrument language (src/lang/geometry.js)
+    helpers: DISC,
+    mask: 'let r = rho(x, y); return r < 1.0 && r > 0.1;',
+    fields: {
+      dk: 'let r = rho(x, y); var v = 1.0; if (r >= 0.3) { v = 0.42 - (0.15*(r - 0.3))/0.7; } var s = 1.25; if (x < 0.0) { s = 1.0; } return v*s;',
+      top: 'var v = 0.0; if (x < 0.0) { v = 1.0; } return v;',
+      clamp: 'var v = 0.0; if (rho(x, y) < 0.17) { v = 1.0; } return v;',
+      felt: 'var v = 0.0; if (rho(x, y) < 0.32) { v = 1.0; } return v;',   // the felt washers around the clamp
+      // the cymbals bow towards each other: a few mm apart near the edge, ~15 mm further in; the bottom one is
+      // tilted, so its edge meets the top first on the side away from the player (x > 0 locally)
+      // (cells more than 2 mm apart at rest never meet, even pressed, and the air between them barely matters: no pair, nothing to exchange)
+      gap: `let r = rho(x, y); let g = 14.0*pow(1.0 - r, 1.5) + 0.8*(1.0 - xl(x, y)); var v = 1e9; if (x < 0.0 && r >= 0.17 && g < 2.0) { v = ${lit(MM)}*g; } return v;`,
+    },
   },
-  hit: { width: (hard) => 0.018 + 0.036 * (1 - hard), seconds: (hard) => 0.00006 + 0.0009 * (1 - hard), amp: 0.5 },
+  hit: { width: [0.018, 0.036], seconds: [0.00006, 0.0009], amp: 0.5 },   // width (radii) and duration (s): a + b (1 - hard)
   finger: { damp: 0.012 },
 
   /** The pedal: rod position (displacement units) for pedal 0 (up, open) ... 1 (down, pressed). */
   OPEN: 9 * MM, PRESS: 1.5 * MM,
   rodTarget(pedal) { return this.OPEN - pedal * (this.OPEN + this.PRESS); },
 
-  steps(ui, fs) { return Math.max(2, Math.ceil((((0.5 + 0.45 * ui.tension) * 48000) / fs) / 0.2375 - 1e-9)); },
-  setParams(ui, fs, K, R) {
-    const r = (K * fs) / 48000;
-    const mu = (0.5 + 0.45 * ui.tension) / r;
-    const T60 = 0.4 + 6 * (1 - ui.damp) ** 1.5;
-    // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth per step)
-    return { mu2: mu * mu, s0: 6.9 / (T60 * fs * K), s1: ((4e-6 + 1.2e-5 * ui.damp) * 4) / r, vk: (300 * ui.wash) / (r * r),
-      ck: (this.contactK ?? 400) / (r * r), cl: (this.contactLam ?? 0) * r, cv: (this.contactVisc ?? 0.05) / r, cf: 1 - (1 - (this.contactRub ?? 0.01)) ** (1 / r), sf: (this.felt ?? 0.0005) / r,
+  // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
+  control: {
+    inputs: { tension: null, damp: null, wash: null },
+    steps: `return max(2.0, ceil((((0.5 + 0.45 * tension) * 48000.0) / fs) / 0.2375 - 1e-9));`,
+    params: `
+      let r = (K * fs) / 48000.0;
+      let mu = (0.5 + 0.45 * tension) / r;
+      let T60 = 0.4 + 6.0 * pow(1.0 - damp, 1.5);
+      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((4e-6 + 1.2e-5 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);
+      // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth
+      // per step), viscosity, rub (a fraction per 48 kHz sample, per step), the felt
+      $ck = 400.0 / (r * r); $cl = 0.0 * r; $cv = 0.05 / r; $cf = 1.0 - pow(1.0 - 0.01, 1.0 / r); $sf = 0.0005 / r;
       // squeeze film: relative damping rate ~80/s at a 0.5 mm gap over a ~2 cm band (12 mu L^2 / h^3 / (rho H)), per step
-      sq: ((this.squeeze ?? 1) * 80 * (0.5 * MM) ** 3) / (fs * K), sm: 0.05 * MM, cx: 1 };
+      $sq = (1.0 * 80.0 * pow(0.5 * ${lit(MM)}, 3.0)) / (fs * K); $sm = 0.05 * ${lit(MM)}; $cx = 1.0;`,
   },
+  steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
+  setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },
   /**
    * GPU work to skip for the next batch (the page calls this; the CPU engine always does everything):
    *   cx 0  no edge exchange: the cymbals can't come within ~1 mm of each other during the batch (the air

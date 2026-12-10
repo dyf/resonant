@@ -20,11 +20,24 @@
  * which the engine's plate coupling (src/engine/coupling.js) needs.
  * Built-in functions: exp sin cos sqrt abs max min.
  * Float literals must contain a dot or exponent (2.0, not 2).
+ *
+ * Geometry (src/lang/geometry.js): an instrument's outline and per-cell fields are helper-like bodies of the
+ * cell's x, y (in instrument radii) that end in a return, with more built-ins: atan2 hypot pow floor, and
+ * spot(x, y), a fixed pseudo-random number in [0, 1) for a place. They run once, when a grid is built, in double
+ * precision: emitted as JavaScript ('js') and C++ ('cpp').
+ *
+ * Controls (src/lang/control.js): an instrument's step count and parameters as functions of its controls and the
+ * rate, also in double, also as JavaScript and C++: bodies whose arguments are the inputs, with the built-ins
+ * pow ceil floor besides the update's; the step count ends in a return, the parameters body assigns each
+ * parameter once, unconditionally, as `$name = expr;` (mode 'output'). exp sin cos pow are the portable ones
+ * (src/engine/math.js), so both runtimes get the same parameters to the bit.
  */
 
 export const STENCIL_RADIUS = 2;
 export const ENGINE_INPUTS = ['hitF', 'fingerDamp', 'fingerForce', 'actA'];
 const BUILTINS = { exp: 1, sin: 1, cos: 1, sqrt: 1, abs: 1, max: 2, min: 2 };
+const GEOMETRY_BUILTINS = { atan2: 2, hypot: 2, pow: 2, floor: 1, spot: 2 };
+const CONTROL_BUILTINS = { pow: 2, ceil: 1, floor: 1 };
 const KEYWORDS = new Set(['let', 'var', 'if', 'else', 'return']);
 
 export class LangError extends Error {
@@ -65,7 +78,8 @@ function tokenize(src, where) {
 
 /**
  * Parse and check source.
- * ctx: { params, fields, carries, helpers: {name: arity}, mode: 'update'|'helper', args: [], where }
+ * ctx: { params, fields, carries, helpers: {name: arity}, mode: 'update'|'helper'|'output', args: [], where,
+ *        geometry | control (more built-ins), outputs (mode 'output': the $names it assigns, all of them) }
  */
 export function parse(src, ctx) {
   const where = ctx.where || '';
@@ -79,7 +93,8 @@ export function parse(src, ctx) {
   // scopes: each maps name -> {mutable}
   const scopes = [new Map((ctx.args || []).map((a) => [a, { mutable: false }]))];
   const lookup = (n) => { for (let s = scopes.length - 1; s >= 0; s--) if (scopes[s].has(n)) return scopes[s].get(n); return null; };
-  let assignedUn = false, sawReturn = false;
+  let assignedUn = false, sawReturn = false, depth = 0;
+  const assigned = new Set();
 
   function intArg() {
     let sign = 1;
@@ -97,6 +112,7 @@ export function parse(src, ctx) {
     if (t.t === 'float') return { t: 'num', v: t.v };
     if (t.t === 'int') err(`write ${t.v}.0, not ${t.v}: numbers must be floats`, t);
     if (t.t === 'param') {
+      if (ctx.mode === 'output') err(`'$${t.v}' is an output; it can be assigned but not read`, t);
       if (!ctx.params.includes(t.v)) err(`unknown parameter '$${t.v}' (declared: ${ctx.params.map((x) => '$' + x).join(', ') || 'none'})`, t);
       return { t: 'param', name: t.v };
     }
@@ -119,13 +135,14 @@ export function parse(src, ctx) {
       return { t: 'C', name: c };
     }
     if (peek().v === '(') {
-      const arity = BUILTINS[n] ?? (ctx.helpers || {})[n];
+      const builtins = ctx.geometry ? { ...BUILTINS, ...GEOMETRY_BUILTINS } : ctx.control ? { ...BUILTINS, ...CONTROL_BUILTINS } : BUILTINS;
+      const arity = builtins[n] ?? (ctx.helpers || {})[n];
       if (arity === undefined) err(`unknown function '${n}'`, t);
       next(); const args = [];
       if (peek().v !== ')') { args.push(expr()); while (peek().v === ',') { next(); args.push(expr()); } }
       expect(')');
       if (args.length !== arity) err(`'${n}' takes ${arity} argument${arity > 1 ? 's' : ''}, got ${args.length}`, t);
-      return { t: 'call', fn: n, helper: !(n in BUILTINS), args };
+      return { t: 'call', fn: n, helper: !(n in builtins), args };
     }
     if (ENGINE_INPUTS.includes(n)) { if (!inUpdate) err(`'${n}' is only available in the update`, t); return { t: 'ext', name: n }; }
     if (n === 'un' || n === 'ud') err(`'${n}' is an output; it can be assigned but not read`, t);
@@ -142,7 +159,11 @@ export function parse(src, ctx) {
   }
   function expr() { return binary(0); }
 
-  function block() { expect('{'); scopes.push(new Map()); const body = []; while (peek().v !== '}') { if (peek().t === 'eof') err("missing '}'"); body.push(stmt()); } next(); scopes.pop(); return body; }
+  function block() {
+    expect('{'); scopes.push(new Map()); depth++; const body = [];
+    while (peek().v !== '}') { if (peek().t === 'eof') err("missing '}'"); body.push(stmt()); }
+    next(); scopes.pop(); depth--; return body;
+  }
 
   function stmt() {
     const t = peek();
@@ -167,6 +188,15 @@ export function parse(src, ctx) {
       if (ctx.mode !== 'helper') err('return is only allowed in helpers', t);
       next(); const e = expr(); expect(';'); sawReturn = true; return { t: 'return', e };
     }
+    if (t.t === 'param' && ctx.mode === 'output') {
+      next();
+      if (depth) err(`assign '$${t.v}' outside any if: every output is set once, unconditionally`, t);
+      if (!ctx.outputs.includes(t.v)) err(`unknown output '$${t.v}' (declared: ${ctx.outputs.map((x) => '$' + x).join(', ')})`, t);
+      if (assigned.has(t.v)) err(`'$${t.v}' is already assigned`, t);
+      expect('='); const e = expr(); expect(';');
+      assigned.add(t.v);
+      return { t: 'assign', target: { kind: 'output', name: t.v }, e };
+    }
     if (t.t === 'name') {
       next(); let target;
       if (t.v === 'un') { if (ctx.mode !== 'update') err("'un' can only be set in the update", t); target = { kind: 'un' }; assignedUn = true; }
@@ -188,6 +218,10 @@ export function parse(src, ctx) {
   while (peek().t !== 'eof') body.push(stmt());
   if (ctx.mode === 'update' && !assignedUn) throw new LangError("the update never sets 'un'", null, where);
   if (ctx.mode === 'helper' && !sawReturn) throw new LangError('a helper must end with return', null, where);
+  if (ctx.mode === 'output') {
+    const missing = ctx.outputs.filter((o) => !assigned.has(o));
+    if (missing.length) throw new LangError(`never assigns ${missing.map((x) => '$' + x).join(', ')}`, null, where);
+  }
   return body;
 }
 
@@ -203,12 +237,18 @@ export function offsetExpr(dx, dy) {
 export const fieldId = (name, dx, dy) => `f_${name}_${dx < 0 ? 'm' + -dx : dx}_${dy < 0 ? 'm' + -dy : dy}`;
 
 const C_FN = { exp: 'expf', sin: 'sinf', cos: 'cosf', sqrt: 'sqrtf', abs: 'fabsf', max: 'fmaxf', min: 'fminf' };
+// geometry, in double precision (spot: the runtime's own, src/lang/geometry.js and runtime/include/resonant/geometry.hpp)
+const JS_FN = { exp: 'Math.exp', sin: 'Math.sin', cos: 'Math.cos', sqrt: 'Math.sqrt', abs: 'Math.abs', max: 'Math.max', min: 'Math.min',
+  atan2: 'Math.atan2', hypot: 'hypot', pow: 'Math.pow', floor: 'Math.floor', spot: 'spot' };
+const CPP_FN = { exp: 'std::exp', sin: 'std::sin', cos: 'std::cos', sqrt: 'std::sqrt', abs: 'std::fabs', max: 'std::fmax', min: 'std::fmin',
+  atan2: 'std::atan2', hypot: 'resonant::hypot', pow: 'std::pow', floor: 'std::floor', spot: 'resonant::spot' };
 
 /**
- * target: 'wgsl' | 'c'
+ * target: 'wgsl' | 'c' (the update and its helpers, in float); 'js' | 'cpp' (geometry, in double)
  * names: { helperPrefix, slot } — slot suffix for per-cell GPU registers
  */
 export function emit(ast, target, names = {}) {
+  if (target === 'js' || target === 'cpp') return emitGeometry(ast, target, names);
   const W = target === 'wgsl';
   const sfx = names.slot ?? '';
   const ex = (e) => {
@@ -240,6 +280,36 @@ export function emit(ast, target, names = {}) {
       case 'return': return `${ind}return ${ex(s.e)};`;
     }
     throw new Error('emit: unknown statement ' + s.t);
+  };
+  return ast.map((s) => st(s, names.indent || '')).join('\n');
+}
+
+// controls: the portable functions (src/engine/math.js, runtime/include/resonant/pmath.hpp), and ceil
+const JS_CONTROL_FN = { ...JS_FN, exp: 'exp', sin: 'sin', cos: 'cos', pow: 'pow', ceil: 'Math.ceil' };
+const CPP_CONTROL_FN = { ...CPP_FN, exp: 'resonant::pm::exp', sin: 'resonant::pm::sin', cos: 'resonant::pm::cos', pow: 'resonant::pm::pow', ceil: 'std::ceil' };
+
+/** names: helperPrefix, indent; control (its built-ins: the portable functions); output(name) -> an output's lvalue */
+function emitGeometry(ast, target, names) {
+  const J = target === 'js', FN = names.control ? (J ? JS_CONTROL_FN : CPP_CONTROL_FN) : J ? JS_FN : CPP_FN;
+  const ex = (e) => {
+    switch (e.t) {
+      case 'num': return e.v;
+      case 'var': return e.name;
+      case 'call': return `${e.helper ? (names.helperPrefix || '') + e.fn : FN[e.fn]}(${e.args.map(ex).join(', ')})`;
+      case 'neg': return `${e.op}(${ex(e.a)})`;
+      case 'bin': return `(${ex(e.a)} ${e.op} ${ex(e.b)})`;
+    }
+    throw new Error('emit: geometry has no ' + e.t);
+  };
+  const st = (s, ind) => {
+    switch (s.t) {
+      case 'decl': return `${ind}${J ? (s.mutable ? 'let' : 'const') : s.mutable ? 'double' : 'const double'} ${s.name} = ${ex(s.e)};`;
+      case 'assign': return `${ind}${s.target.kind === 'output' ? names.output(s.target.name) : s.target.name} = ${ex(s.e)};`;
+      case 'if': return `${ind}if (${ex(s.cond)}) {\n${s.then.map((x) => st(x, ind + '  ')).join('\n')}\n${ind}}` +
+        (s.els ? ` else {\n${s.els.map((x) => st(x, ind + '  ')).join('\n')}\n${ind}}` : '');
+      case 'return': return `${ind}return ${ex(s.e)};`;
+    }
+    throw new Error('emit: geometry has no ' + s.t);
   };
   return ast.map((s) => st(s, names.indent || '')).join('\n');
 }

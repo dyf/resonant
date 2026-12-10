@@ -1,43 +1,31 @@
-import { INSTRUMENTS } from '../instruments/index.js';
-import { kick } from '../instruments/kick.js';
-import { tom } from '../instruments/tom.js';
-import { bass, guitar, CHORDS } from '../instruments/strings.js';
+import { CHORDS } from '../instruments/strings.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
-import { defaultsFor } from '../instruments/controls.js';
 import { addHit } from '../engine/params.js';
 import { ModeSolver } from '../modal/solver.js';
-import { GpuEngine, TAPE_CAPACITY } from './gpu.js';
+import { GpuEngine, TAPE_CAPACITY } from '../core/gpu.js';
 import { AudioOut } from './audio.js';
 import { Renderer } from './draw.js';
 import { Meter } from './meter.js';
 import { runBench } from './bench.js';
-import { makeVoice, cpuCost } from './voices.js';
+import { cpuCost } from '../core/voices.js';
+import { Session, specOf } from '../core/session.js';
 import { ThreadPool } from './pool.js';
 import { MidiIn } from './midi.js';
-import { PIECES, keyName, BASS_KEYS, GUITAR_KEYS } from './kit.js';
+import { PIECES, keyName, BASS_KEYS, GUITAR_KEYS } from '../core/kit.js';
 import { Clock, placeVoice } from './clock.js';
 import { startThread, refuseThreads, threadsAllowed } from './thread.js';
 
 /* global __DEV__ */ // replaced at build time: true in the dev build, false in production
 const $ = (id) => document.getElementById(id);
-// seconds of audio the GPU engine computes ahead: what a hit waits before it sounds. Starts low; each time the
-// worklet runs dry it grows (up to the max), and it creeps back down after a while without dropouts.
-const ALL = { ...INSTRUMENTS, kick, tom, bass, guitar };   // the kick, toms, bass and guitar are modal assemblies (src/parts), outside the grid instruments' code generators
-const specOf = (piece) => ALL[PIECES[piece].inst];
 const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 
 /* ------------------------------- state ------------------------------- */
 
-// settings for the whole page; each instrument's own (below) fall back to these
+// settings for the whole page; each piece's own (the session's settingsFor) fall back to these
 // the engine at start: Auto, unless the address says (#engine=gpu, cpu or auto)
 const startEngine = /[#?&]engine=(auto|gpu|cpu)/.exec(location.href)?.[1] ?? 'auto';
 const shared = { inst: 'drum', backend: startEngine, tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, room: 0.15, foot: false };
-// per piece of the kit (kit.js): its controls' values (spec.controls, then the piece's preset) and mic, over the shared settings
-const settings = {};
-const settingsFor = (inst) => (settings[inst] ??= Object.assign(Object.create(shared), defaultsFor(specOf(inst)), PIECES[inst].preset, { mic: PIECES[inst].mic ?? [0.3, 0] }));
-let ui = settingsFor('drum');   // the instrument on show: the controls read and write its settings
-// the voices playing, one per instrument once it has been played, and the one on show
-const voices = new Map();
+// the voice on show
 let voice = null, paused = false;
 const isStrings = (v) => v?.spec.kind === 'strings';
 const drawable = (v) => !!v && (!!v.grid || isStrings(v));
@@ -62,17 +50,19 @@ const audio = new AudioOut({ workletSource: $('worklet-src').textContent, wasm, 
 const clock = new Clock(audio);   // one output delay for every voice
 let gpu = null, solver = null, pool = null, poolFor = null;
 const wasmModule = WebAssembly.compile(wasm), wasmReady = wasmModule.then((m) => WebAssembly.instantiate(m));
-// what voices share
+// the session (src/core/session.js) runs the band; the page is its realtime driver: the sound card, threads, Auto
 const env = {
-  get gpu() { return gpu; }, audio, wasmMeta, wasmBytes: wasm,
+  get gpu() { return gpu; }, audio, wasmMeta,
   threads: () => startThread($('voice-worker').textContent),
   pool: () => {   // the CPU voices' threads, for the audio output there is now
     if (!audio.ready) return null;
     if (poolFor !== audio.node) { pool?.close(); pool = new ThreadPool({ start: env.threads, bytes: wasm, rate: audio.sampleRate }); poolFor = audio.node; }
     return pool;
   },
-  // a voice's worker thread could not start after all: no more threads; rebuild it in the audio thread
-  threadFailed: (v) => { refuseThreads(); for (const [inst, x] of voices) if (x === v) build(inst); },
+  // a voice's worker thread could not start after all: no more threads (the session rebuilds it in the audio thread)
+  threadFailed: () => refuseThreads(),
+  place: (inst, spec) => (moved.has(inst) && shared.backend === 'auto' && gpu ? 'gpu' : placeVoice(spec, shared.backend, !!gpu, (sp) => cpuRoom(inst, sp))),
+  fail,
   instance: async () => WebAssembly.instantiate(await wasmModule),
   solver: async () => (solver ??= new ModeSolver({ wasmInstance: await wasmReady, workerSource: $('modes-worker').textContent })),
   load: (v, wall, gpuFrac) => {
@@ -81,26 +71,15 @@ const env = {
   },
   changed: (v) => { if (v === voice) { showPitch(); describe(); } },
 };
+const session = new Session(env, { shared });
+const voices = session.voices;   // one per piece once it has been played
+const settingsFor = (inst) => session.settingsFor(inst);
+let ui = settingsFor('drum');   // the instrument on show: the controls read and write its settings
 
 /* ---------------------------- configuration ---------------------------- */
 
-
-let vid = 0;
-/**
- * (Re)build one instrument's voice: after a change of engine, shape, grid size or sample rate. The same kind of
- * voice rebuilds in place (keeping its id, level and pan); another replaces it.
- */
-async function build(inst) {
-  const spec = specOf(inst), s = settingsFor(inst), backend = moved.has(inst) && shared.backend === 'auto' && gpu ? 'gpu' : placeVoice(spec, shared.backend, !!gpu, (sp) => cpuRoom(inst, sp));
-  let v = voices.get(inst);
-  if (!v || v.backend !== backend) {
-    if (v) v.drop();
-    v = makeVoice(`v${++vid}`, spec, backend, env);
-    voices.set(inst, v);
-    const k = PIECES[inst]; v.mix = { gain: k.gain, pan: k.pan }; v.name = k.name;
-  }
-  try { return (await v.configure(s, { mic: s.mic })) ? v : null; } catch (e) { fail(e.message); return null; }
-}
+/** (Re)build one piece's voice (the session's build: in place, or replaced when its engine changes). */
+const build = (inst) => session.build(inst);
 /**
  * Budget-aware Auto. An instrument that prefers the CPU goes there if the CPU voices (what they use, measured, or
  * their estimates) leave room for it: a share of the pool's threads, or of the audio thread without them; else
@@ -167,12 +146,11 @@ async function configureAll() {
  */
 async function perform(piece, e, ms) {
   if (!piece) return;
-  let v = voices.get(piece);
-  if (!v) { v = await build(piece); if (!v) return; }
-  if (v.busy) return;
+  const v = await session.voiceFor(piece);
+  if (!v || v.busy) return;
   ensureAudio();
   if (v.spec.kind === 'strings' && (e.gesture === 'note' || e.gesture === 'chord')) lastStrings = piece;
-  v.gesture({ ...e, at: e.at ?? clock.at(ms) });
+  session.perform(piece, { ...e, at: e.at ?? clock.at(ms) });
 }
 /** The piece with a pedal the foot works (the hi-hat): the F key and the foot button play it. */
 const footPiece = () => Object.keys(PIECES).find((p) => specOf(p).gestures?.includes('foot'));
@@ -199,11 +177,10 @@ function describe() {
 function ensureAudio() {
   if (audio.ctx) return audio.start();
   return audio.start().then(() => {
-    audio.post({ t: 'gain', g: volumeGain() }); audio.post({ t: 'room', v: shared.room });
+    session.postMaster();
     return configureAll();   // the worklet sides of the voices are made now
   }).catch((e) => { console.warn(e); setStatus('Could not start audio in this browser.', true); });
 }
-const volumeGain = () => 0.4 + 4 * shared.vol ** 2;
 
 // for tests: each instrument's loudest output sample since the last call, as the worklet mixed it
 let peaksWanted = null;
@@ -215,7 +192,7 @@ function onWorkletMessage(d) {
   if (d.t === 'peaks') { peaksWanted?.(d.v); peaksWanted = null; return; }
   if (d.t === 'under') clock.under();
   else if (d.t === 'err') { console.warn('audio engine:', d.m); setStatus('Audio engine error: ' + d.m.split('\n')[0], true); }
-  else if (d.id) { for (const v of voices.values()) if (v.id === d.id) v.onWorklet(d); }
+  else session.fromAudio(d);   // a voice's report
 }
 
 /* --------------------------- hits, finger, mic -------------------------- */
@@ -224,10 +201,10 @@ function onWorkletMessage(d) {
 function strike(u, vel) { if (voice?.grid && voice.insideAt(u)) perform(shared.inst, { gesture: 'strike', u, vel }); }
 /** A piece struck where its player usually lands (keys, MIDI without a place), with a little scatter as real sticks have. */
 async function play(inst, vel, ms, where) {
-  let v = voices.get(inst);
-  if (!v) { v = await build(inst); if (!v) return; }
-  const [x, y] = where ?? PIECES[inst].at ?? [0.3, 0.1], j = 0.04;
-  for (let n = 0; n < 20; n++) { const u = [x + j * (Math.random() * 2 - 1), y + j * (Math.random() * 2 - 1)]; if (v.insideAt(u)) return perform(inst, { gesture: 'strike', u, vel }, ms); }
+  const v = await session.voiceFor(inst);
+  if (!v || v.busy) return;
+  ensureAudio();
+  return session.play(inst, vel, clock.at(ms), where);
 }
 function setFinger(on, u, rub = 0) { if (voice?.grid) perform(shared.inst, { gesture: 'press', on, u, rub }); }
 function setMic(u) { if (!voice?.grid || !voice.insideAt(u) || voice.spec.kind === 'kick') return; ui.mic = u; voice.setMic(u); }
@@ -262,8 +239,7 @@ function tick(now) {
     clock.frame(now, voices.values());
     // GPU voices keep the output delay's worth of audio computed ahead of the audio clock
     const c = { running: audio.ready, now: audio.ready ? audio.now : 0, rate: audio.sampleRate, ahead: clock.delay, maxBatch: TAPE_CAPACITY };
-    gpu?.beginFrame();   // every GPU voice's batch in one submit
-    try { for (const v of voices.values()) v.tick(c); } finally { gpu?.endFrame(); }
+    session.tick(c);   // every GPU voice's batch in one submit
   }
   if (isStrings(voice)) {
     renderer.drawStrings(voice.strings, stringLook(voice.spec));
@@ -453,8 +429,8 @@ $('inst').replaceChildren(...Object.entries(PIECES).map(([id, p]) => {
   ].join('; ');
 }
 segmented('inst', (v) => { show(v); });
-$('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; audio.post({ t: 'gain', g: volumeGain() }); });
-$('room').addEventListener('input', (e) => { shared.room = +e.target.value; audio.post({ t: 'room', v: shared.room }); });
+$('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; session.postMaster(); });
+$('room').addEventListener('input', (e) => { shared.room = +e.target.value; session.postMaster(); });
 document.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !typing(e.target)) setFoot(true); });
 document.addEventListener('keyup', (e) => { if (e.code === 'KeyF') setFoot(false); });
 const gridSlider = $('gridsz');

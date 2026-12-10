@@ -1,0 +1,465 @@
+# A native build
+
+Resonant is a simulator. Its main home should be a native library, with threads, the machine's own vector
+units and a Python module on top. The browser stays a first-class way to run it, in real time with the picture
+and the controls. This plan says how one engine serves both: what moves, what stays, in what order, and how
+each step is checked.
+
+## Where things stand
+
+The engine is in three kinds of code (counts are lines):
+
+| kind | where | size | runs |
+|---|---|---|---|
+| **the compiler**: the instrument language, assemblies, the C and WGSL emitters | `src/lang`, `src/engine/{c,wgsl*,contact}.js`, `src/parts/{assembly,components}.js` | ~2,000 | at build time |
+| **the kernels**: per-step physics, modal banks, assemblies, pickups, amps, resampler, limiter, bus | generated `dist/kit.c` + `src/dsp/dsp.c`; generated WGSL | ~105 KB of C | per sample, in WebAssembly or on the GPU |
+| **the runtime**: everything that drives the kernels | `src/core`, `src/cpu`, `src/modal`, `src/kick`, `src/strings`, `src/dsp/dsp.js`, the runtime half of `src/engine` and `src/instruments` | ~4,500 | in JavaScript, at control rate |
+
+The kernels are already C, so they compile natively as they are. The runtime is the problem. It is not just
+glue. It builds the grids, packs the parameters, ramps them, decides between grid and modes and hands state
+across, solves for mode shapes (`eigh`), designs the kick's and the strings' models and the amps' filters,
+schedules events at their samples, and holds the voices, the session and the mix. A native build that leaves
+this in JavaScript still needs a JavaScript engine to run. A second copy of it in another language would drift
+from the first.
+
+## The design
+
+**One runtime, written once in C++, compiled two ways.** Natively (clang), it becomes a library with a C
+ABI, a Python module and a command-line renderer. With Emscripten, it becomes the WebAssembly the page loads.
+The JavaScript runtime is retired, not kept alongside.
+
+```
+  build time (Node, as now)       instrument specs ──> compiler ──> kit.c, kit.wgsl, kit.json
+                                                                       │
+  engine (C++)                    kernels (kit.c, dsp.c) + runtime (voices, modes, models, session, mix)
+                                     │                                 │
+                     ┌───────────────┴──────────┐            ┌─────────┴───────────┐
+  native             │ libresonant  (threads,   │   browser  │ resonant.wasm       │
+                     │ Dawn, AVX)               │            │ (Emscripten)        │
+                     ├──────────────────────────┤            ├─────────────────────┤
+  drivers            │ Python module, CLI       │            │ page, worklet,      │
+                     │                          │            │ workers (JS glue)   │
+                     └──────────────────────────┘            └─────────────────────┘
+```
+
+What decides it:
+
+- **The compiler stays in JavaScript.** It runs at build time and its output is C, WGSL and data. It needs
+  Node to build, not to run. Its output gets a third file, `kit.json`: each instrument's parameter layout,
+  controls, gestures and grid settings, the data the runtime reads that today comes from importing
+  `src/instruments`. Release builds ship the generated files, so the native library builds without Node.
+- **The engine's interface is messages.** This is already how a voice's two halves talk
+  (`docs/headless.md`). The engine takes commands in (strike, set, place a voice, render n samples) and gives
+  audio and observations out. Natively, the commands cross between threads through queues. In the browser,
+  they cross as `postMessage` between the page, the worklet and the voice workers, each running its own copy
+  of the engine's WebAssembly. That is the arrangement the page has today. The browser build has **no wasm
+  threads**: those need `SharedArrayBuffer`, so the page would have to be served with COOP/COEP headers, and
+  it could no longer be a single file opened from disk.
+- **The GPU host is written against `webgpu.h`**, the C API that Dawn implements natively and Emscripten
+  implements over the browser's WebGPU. The same WGSL runs on both, compiled by the same compiler (Tint) as
+  in Chrome, so a shader that works in the page works natively. Read-back is asynchronous on both: the host
+  is written with callbacks, as `gpu.js` is with promises, not with blocking waits (which would need Asyncify
+  in the browser).
+- **Voices are independent between events.** Within one chunk, a voice depends only on its own state and
+  the events already sent to it. The native driver runs voices on a thread pool and waits at the end of each
+  chunk, then mixes in a fixed order. The output is the same whatever the thread count or timing.
+
+### Why C++
+
+- The kernels are C. C++ links them with no boundary in between.
+- Dawn is C++, and `webgpu.h` is a C API, the same one for native and the browser.
+- Emscripten builds the browser half from the same sources, with its WebGPU port and its AudioWorklet
+  support.
+- nanobind gives a small, fast Python module.
+
+Rust was the alternative: wgpu, PyO3 and cargo are pleasant to use. Against it:
+
+- It would put a foreign-function boundary between the runtime and every kernel.
+- C and Rust together on `wasm32-unknown-unknown` are still delicate.
+- wgpu compiles WGSL with naga, not Tint, so it could accept or reject shaders differently from the browser.
+
+## The kernels: what has to change
+
+The generated C is nearly portable already. Four things tie it to WebAssembly:
+
+1. **One instance per module.** *(Done, step 1.)* A grid instrument's state was static (`drum_A`, `drum_Q`,
+   ...), so the page gave every voice its own WebAssembly instance. Now the emitter writes a state struct per
+   instrument, and every exported function takes a pointer to one: two snares are two structs, in one module
+   or one process. Inside, the arrays are `restrict` parameters of an inner function. The compiler mostly
+   ignores `restrict` on local pointers, and with only those, the kernels ran ~20% slower. With the
+   parameters they run as fast as the static arrays did, within the few percent the order of measuring
+   makes.
+2. **The heap.** *(Done for WebAssembly, step 1.)* `md_heap`, which grows WebAssembly memory with a builtin,
+   is compiled only for WebAssembly. `src/engine/heap.js` hands out regions 64 bytes aligned (the state
+   arrays are declared so, for AVX-512), and takes them back when their owner is garbage-collected or closed.
+   Natively, the runtime will allocate with `aligned_alloc`.
+3. **Subnormals.** The kernels flush values near zero by hand, because WebAssembly can't flush them itself.
+   Natively, each thread that runs them also calls `kit_ftz()` (flush-to-zero and denormals-are-zero; native
+   builds only). The manual flush stays, so both builds behave the same.
+4. **Vector width.** *(Done, step 2.)* `-msimd128` becomes `-march=x86-64-v3` (AVX2 and FMA) natively. One
+   change was needed: grid indices were 32-bit `unsigned`, which is pointer-wide in wasm32 but not on x86-64,
+   where the vectoriser has to prove that sums like `k - 1u` never wrap, and for the cymbal's and hi-hat's
+   main loops gave up ("too many SCEV assumptions"). They are `ix` now, `size_t`: the same in wasm32, and
+   every loop vectorises natively.
+
+The hand-written `expf` and `sinf` stay in both builds. They make the two builds agree more closely than the
+platform's maths libraries would.
+
+## The runtime port
+
+The port goes from the leaves up. Each module is tested against the JavaScript one on the same inputs,
+because the old runtime is still there to compare with until the last step.
+
+| order | module | from |
+|---|---|---|
+| 1 | parameters: layout, packing, ramps, excitations, hits *(done)* | `src/engine/params.js` |
+| 2 | grids, shapes, masks, row spans *(done)* | `src/engine/grid.js`, `src/instruments/shapes.js` |
+| 3 | signal-processing design: amp filters, resampler table, pickup gains *(done)* | `src/dsp/dsp.js` |
+| 4 | the grid core and the plate coupling's stress modes *(done; computing von Karman modes in 5)* | `src/cpu/core.js`, `src/engine/coupling.js` |
+| 5 | mode shapes: probing the operators, the symmetric split, `eigh`, the modal bank, the policy *(done; and the von Karman stress modes)* | `src/modal` |
+| 6 | the kick's model (Bessel roots, air, beater) and engine *(done; and the assemblies' host)* | `src/kick` |
+| 7 | the strings' model and engine *(done)* | `src/strings`, `src/parts/cpu.js` |
+| 8 | the simulating voices, sleep, resampling to the output rate *(done)* | `src/cpu/sim.js`, `src/engine/sleep.js` |
+| 9 | the playing voices, session, mixer and offline driver *(done; the CPU voices)* | `src/core` |
+| 10 | the GPU host | `src/core/gpu.js` and the GPU half of `src/core/voices.js` |
+
+The page's own code stays JavaScript: the UI, drawing, MIDI, the realtime clock and Auto. So do the thin
+hosts that load the engine's WebAssembly into the worklet and the workers.
+
+## Steps
+
+Each step ends with the full unit and browser suites passing and the page working. Nothing is half-moved
+between steps.
+
+0. **References.** *(Done.)* Every piece (alone, 1 s) and `examples/groove.json`, rendered on the CPU by the
+   offline renderer, kept as 24-bit WAVs in `test/reference/renders` and checked by
+   `test/unit/references.test.js`. Builds won't match bit for bit, and some pieces are chaotic: the cymbals'
+   stretching and the snare's wires grow a rounding difference (one part in 10^7, a sum vectorised another
+   way) by ~1.5 dB per millisecond, so after ~100 ms two renders share no waveform. So:
+   - the kick, toms, shaped drum, bass and guitar: their waveform, error below -80 dB;
+   - the snare, hi-hat, crash, ride and the groove: their spectrum over the second (within 1.2 dB) and their
+     energy envelope (within 0.6 dB). Calibrated on the engine itself: nudging a stroke by 10^-7 to 10^-5
+     moves them by at most 1.05 and 0.36 dB; a stroke 10% softer, more damping or less tension moves at
+     least one beyond 1.3 or 0.65 dB. The margin is thin for the crash, which measured 1.11 dB after step 1.
+   The GPU references come with step 5, where they are needed.
+1. **Portable kernels.** *(Done.)* The emitters write state structs and take the memory from the host. They
+   still build to WebAssembly, the JavaScript runtime uses them through the new pointers, and nothing a user
+   sees changes: the drums, strings and ride render as before, the crash as rounding allows. The same C
+   compiles for 64-bit pointers (`--target=wasm64`, strict cast warnings).
+2. **Native kernels.** *(Done.)* `build/native.js` (`npm run native`) compiles the same `kit.c` (with the DSP)
+   into `dist/native/kit.dll` (`libkit.so`, `libkit.dylib`) and writes `kit.h`. CMake comes with the C++
+   runtime in step 3; one C file didn't need it. On Windows the compiler is llvm-mingw, clang with its own C
+   runtime, so no Visual Studio.
+
+   The check (`test/native`): `trace.js` runs the four grid instruments in WebAssembly for a second, two
+   strokes each, recording each call's parameter block and samples, and the voice's whole state every 25
+   calls. `test_kernels.py` replays them through the library with ctypes. The builds round differently
+   (FMA, 8-wide vectors), and turning FMA off doesn't bring them closer. Over the second, the snare and the
+   cymbal drift apart as chaos does, and the spectrum and envelope limits from step 0 can't tell that from a
+   bug in these traces (a 10^-7 nudge of native against itself moves the snare's envelope 1.9 dB). The snare's
+   wires are also a threshold: one cell flipping between touching and not jumps the sound ~20 dB in ~100
+   samples. So the tolerance is:
+   - from each checkpoint, one call (2.7 ms), within -60 dB of the voice's loudest: an error of 0.1% of a
+     stroke. Measured: -69 dB at worst (the cymbal), -81 to -91 for the rest;
+   - the drum, which isn't chaotic, over its whole second: within -70 dB (-77 measured).
+   A coefficient off by 10^-4 fails all of them by 25 dB or more.
+
+   Speed, one second of sound, best of five on this machine (x86-64-v3, one thread):
+
+   | | WebAssembly (Node) | native | |
+   |---|---|---|---|
+   | drum | 473 ms | 303 ms | 1.6× |
+   | snare | 1155 ms | 592 ms | 2.0× |
+   | cymbal | 618 ms | 498 ms | 1.2× |
+   | hi-hat | 661 ms | 454 ms | 1.5× |
+
+   Every loop vectorises 8 wide, so the cymbal's smaller gain is in memory or short rows: worth a profile
+   later, not now. Threads (step 6) are where the larger gain is.
+3. **The runtime port**, modules 1–9 above. Every module gets a differential test: Node runs the
+   JavaScript and the Emscripten build of the C++ module on the same inputs. When module 9 is done, the C++
+   offline renderer, built natively, renders the references within tolerance on the CPU.
+
+   The runtime lives in `runtime/` (CMake), built by `npm run runtime` both ways: Emscripten for the tests,
+   natively as a compile check (and `runtime_bench`) until the drivers come. The tests are `test/runtime` (`npm run
+   test:runtime`), through `runtime/test/api.cpp`, a C interface for tests only. The arithmetic is double, in
+   the JavaScript's order, so results match to the bit or, where `exp` and `pow` differ from V8's in a
+   double's last bit, to an f32 ulp. Each test is shown to fail on a 0.1% change of a constant it covers.
+
+   The instruments reach the runtime as data the compiler writes (`build/kit-data.js`): `dist/kit.json`, and
+   the same as C++ initialisers, `dist/kit_specs.inc`, compiled in, so the runtime needs no JSON parser. It
+   grows a module at a time.
+
+   - **Module 1, parameters.** *(Done.)* `runtime/src/params.cpp`: the block, the excitation (hits, finger,
+     actuator, ramps), retiming and the carried Laplacian. Its test runs every instrument at four rates and
+     step counts through 300 random batches (hits, presses, rubs, actuator moves, parameter changes, odd
+     batch sizes) and compares every block and the excitation after each.
+   - **Module 2, grids.** *(Done.)* An instrument's outline and fields were JavaScript closures, and a grid
+     can be any size the user picks (16 up to the backend's maximum), so they can't be baked at build time.
+     They are now written in the instrument language (`spec.geometry`, `src/lang/geometry.js`): bodies of a
+     cell's x, y with a few more built-ins (`atan2`, `hypot`, `pow`, `floor`, and `spot`, the snare's hash).
+     The compiler emits them as JavaScript, which `buildGrid` runs, and as C++ (`dist/kit_geometry.inc`),
+     which `runtime/src/grid.cpp` runs. The page's bundles get the JavaScript precompiled by the build, so
+     the workers don't carry the parser (+14 KB to the page). Every grid the old closures built (each
+     instrument and outline, sizes 16 to 128) comes out the same to the bit.
+
+     One change was needed to agree: the language's `hypot` is `sqrt(x*x + y*y)` in both, not `Math.hypot`
+     and `std::hypot`, which aren't correctly rounded and differ in the last bit: at G 119 the cymbal has
+     cells exactly on its rim (45² + 24² = 51²), and they fell inside in one and outside in the other. The
+     runtime is built with `-ffp-contract=off`, so no compiler fuses that into an FMA. `atan2`, `pow` and
+     `cos` still come from each platform's library. Over the ~1,700 grids tested no outline depends on their
+     last bit, but a new outline could, and the test would show it.
+
+     The test compares inside cells, the mask texture, row spans, the nearest inside cell exactly, and the
+     fields to an f32 ulp, for every instrument and outline at every size from 16 to 128 at three scales. A
+     shifted cell centre, a changed hash constant or a mis-scaled texture each fail it.
+   - **Module 3, signal processing.** *(Done.)* `runtime/src/dsp.cpp`: the amps' filter design, the
+     resampler's table and the pickup gain, and owners for the per-sample blocks in `dsp.c` (pickup, amp,
+     resampler, limiter, bus), which the runtime now links: it builds `dist/kit.c` in, kernels and DSP both,
+     through `dist/kit.h`, which the main build now writes too. The design matches the JavaScript to 10
+     double ulps (`sin`, `cos`, `pow` and `tanh` come from each side's library), the table exactly; each block
+     run end to end, C++ against `dsp.js` on the page's `kit.wasm`, to -120 dB of the signal. A shifted filter
+     Q, resampler cutoff, amp output gain or limiter attack each fail it.
+   - **Module 4, the grid core.** *(Done.)* `runtime/src/core.cpp`: a voice's state, set up from a grid (mask,
+     row spans, fields), the plate coupling's stress modes loaded, batches run (the runtime packs the block),
+     the state read and loaded (`setState`, as from the modal engine). The specs carry each instrument's
+     kernels as function pointers, its carried values and its coupling.
+
+     The test plays each grid instrument for a second (two drum outlines) through the C++ core and the
+     JavaScript one: hits, a finger pressed and rubbed, the hi-hat's rod, a retuning that glides, odd batch
+     sizes. Every sample and the state match **to the bit**, and again after a state is moved into fresh
+     cores; with `VK_KIND=vk` too, through the von Karman stress modes. Bit for bit needs the very same
+     kernels: Emscripten's clang is another LLVM (24, against WASI SDK's 23), and under `-ffast-math` the two
+     order some sums differently (a last-bit difference in the first samples; the cymbal, chaotic, drifts).
+     So the WebAssembly build of the runtime links the kernels compiled as the page's are (`build/runtime.js`,
+     `WASM_CFLAGS` in `build/build.js`), and step 4 should keep that. A 0.1% change to the mask, a row span one
+     short, one cell of a loaded state, the energy not loaded, or the stress modes 0.1% off each fail it.
+
+     Computing the von Karman stress modes needs the eigensolver, so it moved to module 5; the core loads
+     modes it is given. The default cymbal's coupling (stretching) needs none.
+
+     The runtime costs nothing measurable on top of the kernels: natively (`runtime/bench`, `runtime_bench`),
+     a second of each instrument in 128-sample calls takes 0–3% longer through `Core::run` than the
+     kernels alone on prewritten blocks, within the noise between runs (drum 290 ms, cymbal 460, hi-hat 450,
+     snare 620: as step 2 measured the kernels).
+   - **Module 5, mode shapes.** *(Done.)* `runtime/src/modes.cpp`, `coupling.cpp`, `modal.cpp`: the operators
+     probed off the instrument's own kernels through the core, the split by the grid's mirrors, the
+     eigensolver, the modes and their loss weights; the von Karman stress modes (so `VK_KIND=vk` no longer
+     needs JavaScript to set a core up); the coefficient tables; the policy (when the grid, when the modes)
+     with the energies it weighs; and the modal engine, playing on the `md_*` C in `dist/kit.c`, with its
+     hand-overs to and from the grid, carried values, glow and step changes.
+
+     `spec.modal` is JavaScript functions of the parameters. The compiler writes it as data
+     (`build/kit-data.js`): `coef` and `nonlinear` must each be one parameter, which it checks on two
+     assignments and names by index, and the bound on audible eigenvalues (`lambdaBound`, from `kMin`) is a
+     number per instrument. An instrument whose `coef` is a formula would fail the build, and the formula
+     would move into the instrument language with `setParams`.
+
+     Everything matches **to the bit**: the eigensolver on random and degenerate matrices, the cymbal's
+     probed operators and modes at both its grid sizes (444 and 2,032 modes), modes for every kind of
+     symmetry (`xyt`, `xy`, `x`, none: drum outlines and skewed operators), the stress modes for every
+     number wanted, the tables at four rates and step counts, the energies and the policy's answers over
+     a struck, touched plate, and the engine through a script of eight overlapping hits, two changes of
+     parameters (fewer modes, then more during a hit), a change of step length, a hand-over to the grid
+     and back. One change was needed: the eigensolver's `Math.hypot` is not correctly rounded, so the C++
+     computes it as V8 does (`jsHypot`: scaled by the largest, Kahan-summed), checked on 20,000 inputs. It
+     ties the modes to V8's `Math.hypot`; another engine's could move a last bit, which only matters until
+     step 4, when the page solves with the C++.
+
+     One fix in the JavaScript: a hit's weights were cached for the bank's modes at the time, so if the
+     parameters grew the bank during a hit, the new modes got none. They are now computed for all the
+     modes.
+
+     19 deliberate errors (a hypot without its compensation, the QL tolerance, a probe offset, no
+     transpose, the stress modes' degenerate pairs, energies 0.01% off, the mic taps, the hit radius,
+     the glow's decay, a carry from the wrong step, the step change, stale modes kept, the grid's minimum
+     time, ...) each fail it, but three that cannot change a result: the probed operators are already
+     symmetric to the bit, the transpose's sign is always +1 for these grids' orbits, and modes past the
+     bank are always zero already.
+
+     Natively, probing the cymbal's operators, solving for its modes and its stress modes take 1.5, 4.8
+     and 6.1 ms on its CPU grid (28²), and 5.8, 288 and 290 ms on its GPU grid (64²): about 2.8× faster
+     than the JavaScript (13.8, 822 and 751 ms in Node).
+   - **Module 6, the kick.** *(Done.)* `runtime/src/assembly.cpp`: the host for assemblies (`src/parts`: the
+     kick's and toms' drum2, the bass and guitar), which lays out an assembly's block, loads a model into it
+     and runs batches with their events, all by name, on the run functions in `dist/kit.c`. The compiler
+     writes each assembly as data (`dist/kit_assemblies.inc`: counts, parameters, states, arrays with their
+     sizes, events), checking each array's size is a count plus a constant. `runtime/src/kick.cpp`: the
+     Bessel functions, the model (head modes from Bessel zeros, the air in the shell, the port, the room,
+     the beater's reach, the close mic), where strokes land and the close mic's turns, the drawing's shapes,
+     and the engine, retunings that carry the motion over included. Each instrument's `modelParams` (its
+     controls to physics) came in module 9.
+
+     The model design calls `sin`, `cos` and `exp` thousands of times, and those are not the same in V8 and
+     a C library (V8 against musl: `exp` differs in the last bit on 10% of arguments, `sin` and `cos` on 1%;
+     `atan2` and `acos` agree). As module 2 did for `hypot`, the kick's model now uses its own
+     (`src/engine/math.js`, `runtime/include/resonant/pmath.hpp`): fdlibm's algorithms in IEEE-rounded
+     arithmetic only, the same to the bit in any JavaScript engine and the C++, and checked to be fdlibm's
+     (`sin` and `cos` as musl's, `exp` as V8's). The modal engine's hit shapes and forces use them too.
+
+     Everything matches **to the bit**: every assembly's block layout, the Bessel functions, the kick's and
+     toms' models over their controls and two rates (modes, air modes, coupling, every coefficient, the
+     mics, the room), strokes landing anywhere, the close mic's turns, the drawing, and the engine's whole
+     block through strokes, a held stroke, a release, the outside mics' gains, a retuning while it rings,
+     and a reset. 25 deliberate errors each fail it, but three that cannot change a result (the kick's
+     events all land on a batch's first sample, so their order never matters; no two modes reach alike;
+     a rewritten turn of the close mic was the same).
+
+     Natively the kick's model builds in 62 ms (141 in Node), and a second of a stroke plays in 100 ms (233 on
+     the page's WebAssembly).
+   - **Module 7, the strings.** *(Done.)* `runtime/src/strings.cpp`: the bass's and guitar's strings as modes
+     (each string's tables at a fret: frequencies and losses, the tension modulation, the pickups' weights, the
+     frets it buzzes on and how far below it they sit), the plucking hand, and the engine on the strings'
+     assemblies through module 6's host: frets, plucks, damping, bends with vibrato, slides. The assemblies'
+     data now names their parts (the strings), which the engine addresses by name. Fret lengths and bends use
+     `2^x`, which engines' `pow` also give differently, so the strings use a portable `pow2` (exact at whole
+     powers, `exp` between), in `src/engine/math.js` and `pmath.hpp` with the rest.
+
+     Porting it found a bug in the JavaScript engine. When a string changed twice in one run (a slide's steps,
+     a hammer-on then a pull-off), it played ahead to the second change, past the run's end if that was later;
+     while those samples were handed out, every other change (a pluck on another string during a slide, a
+     damping hand) was dropped, as were changes past a run's end, and a full queue could not be emptied. Now
+     changes wait for the run they fall in, and a run is cut where a string's tables would change a second time
+     or a batch's events are full (`test/unit/guitar.test.js` has the case). One batch plays as before, so the
+     GPU, which takes a batch's events at once, still agrees with it.
+
+     Everything matches **to the bit**: fret lengths, mode counts, the frets' gaps, plucking weights, the models
+     over frets, four rates (inert modes included), the tables' options and changed instruments, and the
+     engine's whole block and pickups through strums, hammer-ons and pull-offs in one run, two changes at one
+     sample, twenty events at one sample, damping, bends past their limits, slides over many runs, changes
+     waiting past a run, retabling every string, runs longer than a batch, and reloading high up the neck. 26
+     deliberate errors each fail it, but three that cannot change a result (an event on a batch's last sample
+     never fires; two that move results by less than a float's last bit).
+
+     Natively a model takes 0.05 ms (0.2 in Node), and a second of a strummed chord plays in 23.5 ms on the
+     bass and 26.2 on the guitar (62 and 65 on the page's WebAssembly).
+   - **Module 8, the simulating voices.** *(Done.)* `runtime/src/sim.cpp`: the voice that runs one instrument
+     at its own rate and resamples it into the output's queue, with sleep (half a second under the silence
+     level, nothing pushing it) and waking. Three kinds: a grid instrument, which hands its motion between the
+     grid and its modes, carries it over a new step count and glides its controls; the kick; and the strings
+     with their amp. Messages are typed (`GridMsg`, `KickMsg`, `StringMsg`); events due later wait for their
+     sample. The glow's decay now uses the portable `exp` in `src/cpu/sim.js` too.
+
+     Porting it found a bug in the JavaScript voice. A sleeping voice skipped its work only if its queue was
+     exactly empty, but each batch overshoots the block by a few samples, so the queue was almost never empty
+     and sleeping voices went on simulating silence at full cost. Now a voice that falls asleep plays out what
+     is queued and stops.
+
+     Everything matches **to the bit**, block by block, with the reports: a cymbal at 44.1 kHz on a 48 kHz
+     output through the grid and its modes (an older configuration's modes ignored, hits now and later, the
+     finger, the mic, a new step count while it rings, a glide, a soft hit's short stay on the grid, sleep,
+     waking by a silent message and by a hit due later); the hi-hat's rod closing, creeping and held off its
+     target; the kick's strokes now and later, held and released, a new beater, the front mic, a retuning;
+     and the guitar's strums, hammer-ons, pull-offs, bends, damping, new tables and amp. 43 deliberate errors
+     each fail it, but three that cannot change a result (a ramp's previous value, read only before the
+     first ramp; a change on a run's last sample, which plays on the next run's first either way; a grid
+     voice's new rate, which never comes).
+   - **Module 9, the session.** *(Done.)* Four parts:
+
+     - *The controls as physics.* Each instrument's `steps` and `setParams` (its controls to the engine's
+       parameters) are now written in the instrument language (`control: { inputs, extra, steps, params }`,
+       `src/lang/control.js`), which the compiler emits as JavaScript and as C++ (`dist/kit_control.inc`),
+       as module 2 does the geometry. The language gained `pow`, `ceil` and `floor`, and a mode whose
+       outputs are each set once, unconditionally. The portable maths gained `log` (fdlibm's, which V8's is)
+       and `pow` (squaring for whole exponents to 64, else `exp(b log a)`), so the two builds agree to the
+       bit: step counts on 600,000 random settings, parameters within a few ulps of the old closures.
+     - *The instruments as the session sees them* (`runtime/src/instruments.cpp`, with the data emitted in
+       `dist/kit_instruments.inc`): each one's controls, defaults, gestures, hit and rod; the kit's pieces;
+       the settings, which fall back to the shared ones; the kick's and toms' controls to their model,
+       beater, speed, hold and mics; the strings' tables, amp, plucks, pull-offs, damping and where a note
+       is played; the chords; the pedal's rates.
+     - *The voices, the session and the mix* (`runtime/src/session.cpp`). The voices are the CPU half of
+       `src/core/voices.js`: a grid instrument, the kick and toms, the strings with the hands' logic (legato,
+       slides, pull-offs, bends, strums). The session keeps the pieces, their settings and voices, and turns
+       a control's change into what it needs: new parameters, a rebuild, the pedal, one of the voice's
+       setters, the mic, the master, every voice at a new rate. The mix keeps the voices in order with
+       their levels and constant-power pans, through the bus. It is synchronous. Where the JavaScript
+       solves a voice's modes behind a timer, which the offline renderer waits for only before it starts,
+       building queues the solve and `settle()` runs it; a rebuild mid-score gets its modes at once only if
+       they are cached (by instrument and grid size), as in the JavaScript.
+     - *The offline renderer and the command line.* `Offline` renders a score as `src/core/offline.js`
+       does (events a little ahead of their chunk, the mix a block at a time, stems), with a small JSON
+       reader that keeps keys in order. `resonant-render score.json out.wav [--rate] [--seed] [--bits]
+       [--stems dir]` (`runtime/tools/render.cpp`, native) writes WAV files as `bin/render.js` does.
+
+     Three JavaScript changes so both sides compute the same: the mix pans with the portable `cos` and
+     `sin`; the kick's stroke distance uses the language's `hypot` (`Math.hypot` and C++'s differ in the
+     last bit); the master gain's `vol ** 2` is the portable `pow`. The hit shapes became data.
+
+     The WebAssembly build matches the JavaScript **to the bit**, the mix and every stem
+     (`test/runtime/session.test.js`): every piece struck at once; the groove; the drums with the hi-hat's
+     pedal and foot, a press with and without rubbing, strokes placed by the seeded scatter, by hand and
+     at a player's own place, and settings changed mid-score in every way (new parameters, a new outline
+     whose modes are cached, a new grid size whose modes are not, the mic, the master, the sample rate);
+     the kick and toms with their mics, beaters, retunings and buried strokes; notes with legato, slides,
+     pull-offs and bends, and chords down and up; another output rate and seed. The pan is checked
+     alone over 20,001 pans, and where notes are placed over every whole hand position, string and pitch.
+     82 deliberate errors (in the controls, the instruments' code, the voices, session, mix and renderer) each
+     fail the tests, but three that cannot change a result: the emitter's `exp`, which no control uses; the
+     pan's `cos` from the C library, which agrees with the portable one over the pan's range in WebAssembly
+     (natively it need not); and the mix's gain passed to the bus when only the room's change follows it.
+
+     Natively (`test/native/test_render.py`) the kernels round differently, so there are tolerances.
+     Each piece's first 2 ms is within -75 dB of the JavaScript (-82 at worst). The kick and toms are within
+     -50 dB: the beater's or stick's contact amplifies rounding while it lasts, 400-fold for a tom, then
+     holds at about -60 dB. Linear pieces' whole stems are within -40 dB (-46: the floor tom). The chaotic
+     ones (snare, hi-hat, cymbals) are within 1.5 dB of spectrum and 1.2 of envelope, set by measuring:
+     a 1e-7 nudge of the strokes moves the JavaScript against itself by up to 0.73 and 0.80, and native
+     against the JavaScript measured up to 1.22 and 0.97 over four nudges of the groove. The mix is within
+     the step 0 limits. Natively the 6 s groove renders in 4.7 s, modes included (the JavaScript: 8.1 s).
+4. **The browser on the engine.** The worklet and the voice workers host `resonant.wasm` (built by
+   Emscripten) instead of the JavaScript sims and mixer, and the page drives the engine's session. The
+   JavaScript runtime is deleted. The browser suite is the acceptance test. The page stays one file: the
+   WebAssembly is inlined, as `kit.wasm` is now.
+5. **The GPU, natively.** Port the GPU host (module 10) against `webgpu.h`. Natively it runs on Dawn; in the
+   page, on Emscripten's WebGPU. `test_offline.py`'s checks (onsets, loudness against the CPU, no late
+   batches) run on both.
+6. **Threads.** The native driver's pool runs voices side by side, waiting at each chunk. The test is the
+   same output for 1, 2 and N threads. A large grid could later be split across threads by rows.
+7. **The Python module.** `import resonant`:
+
+   ```python
+   sim = resonant.Session(rate=48000, backend="cpu", seed=1, threads=8)
+   sim.load_score("examples/groove.json")          # or build the kit and send events
+   sim.set("snare", tension=0.85, at=2.5)
+   sim.strike("snare", velocity=0.9, at=3.0)
+   audio = sim.render(seconds=6)                    # numpy (2, n); stems=True for per piece
+   obs = sim.observe("snare")                       # field u, energy e, engine, mode count
+   ```
+
+   Built with nanobind and scikit-build-core, installed with uv. Observation (fields and energy at chosen
+   times) comes with it: the picture the page draws, as arrays.
+8. **The command line.** `resonant render score.json -o out.wav` from the native build (module 9 has the
+   renderer as `resonant-render`; this step gives it the GPU, threads and `bin/render.js`'s options). `bin/render.js`
+   stays as long as Node is a supported host: it runs the same engine's WebAssembly.
+
+## Toolchain (Windows first, all per-user)
+
+- LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
+  `%LOCALAPPDATA%\Programs`; no Visual Studio). CMake and Ninja from step 3.
+- emsdk (Emscripten). It replaces wasi-sdk for the engine's WebAssembly; wasi-sdk can go once step 4 lands.
+  On Windows without a `python` on PATH, install it with `uv run --no-project python emsdk.py install latest`;
+  `build/runtime.js` finds emsdk's own Python through `$EMSDK`. With llvm-mingw on PATH too, set
+  `$WASI_SDK_PATH`: the two clangs share a name, and only wasi-sdk's targets WebAssembly.
+- Dawn. It has no official prebuilt binaries to rely on, so build it from source in CMake (slow the first
+  time, then cached), or use a pinned prebuilt if one turns out to be trustworthy. Decide in step 5.
+- Python through uv: nanobind and scikit-build-core.
+
+## Risks
+
+- **The port is ~4,500 lines of careful numerics.** Model design, `eigh` and the grid-to-modes hand-over are
+  where differences would hide. The differential tests per module are the defence, and they are why the
+  JavaScript stays until step 4.
+- **Emscripten's AudioWorklet and threads.** The browser build avoids wasm threads on purpose, as above. If
+  that changes (served pages, cross-origin isolation), the native threading can be reused.
+- **The page's size.** The Emscripten build with the runtime will be larger than today's `kit.wasm` (134
+  KB). It is still inlined, and the page is already ~750 KB.
+- **The GPU on Emscripten.** `emdawnwebgpu` is the newer of Emscripten's two WebGPU ports. Step 5 checks it
+  against the page's current GPU path before the JavaScript host is removed.
+
+## Decided, and open
+
+- Decided: C++ for the runtime; the instruments as generated data (`kit.json`, `kit_specs.inc`); `setParams`
+  in the instrument language (module 9: done); the compiler stays in JavaScript at build time; messages as the engine's
+  interface; no wasm threads in the browser; Dawn natively; tolerance-based references (step 2: checkpoints).
+- Open: Dawn from source or prebuilt (step 5); the Python API's details beyond
+  the sketch (step 7); whether Node stays a supported host after step 8.

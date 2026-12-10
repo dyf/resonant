@@ -1,0 +1,45 @@
+#include "resonant/spec.hpp"
+
+#include <cmath>
+
+#include "kit.h"
+#include "resonant/geometry.hpp"
+#include "resonant/pmath.hpp"
+
+namespace resonant {
+namespace {
+#include "kit_geometry.inc"
+#include "kit_control.inc"
+}  // namespace
+
+const std::vector<Spec> &specs() {
+  static const std::vector<Spec> all = {
+#include "kit_specs.inc"
+  };
+  return all;
+}
+
+const Spec *spec(std::string_view id) {
+  for (const Spec &s : specs())
+    if (s.id == id) return &s;
+  return nullptr;
+}
+
+std::vector<double> controlInputs(const Spec &spec, const Setting &ui) {
+  std::vector<double> in;
+  in.reserve(spec.control.inputs.size());
+  for (const auto &[name, def] : spec.control.inputs) in.push_back(ui ? ui(name).value_or(def) : def);
+  return in;
+}
+
+unsigned stepsFor(const Spec &spec, const Setting &ui, double fs, double R) {
+  return unsigned(spec.control.steps(controlInputs(spec, ui).data(), fs, R));
+}
+
+std::vector<double> paramsFor(const Spec &spec, const Setting &ui, double fs, unsigned K, double R) {
+  std::vector<double> out(spec.params.size() + spec.control.extra.size());
+  spec.control.params(controlInputs(spec, ui).data(), fs, K, R, out.data());
+  return out;
+}
+
+}  // namespace resonant

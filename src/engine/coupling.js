@@ -134,41 +134,45 @@ export function cCoupling(spec, p) {
   if (spec.coupling.kind === 'stretch') return cStretch(spec, p);
   const NA = spec.coupling.airyModes + 2, Q = `Q.${spec.coupling.strength}`;
   // row sweeps over each row's inside span; m is the 0/1 mask, so the compiler can vectorise
-  const rows = (body) => `for (unsigned j = 2; j < G - 2; j++) { const unsigned lo = ${p}LO[j], hi = ${p}HI[j]; for (unsigned i = lo; i < hi; i++) { const unsigned k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
+  const rows = (body) => `for (ix j = 2; j < G - 2; j++) { const ix lo = ${p}LO[j], hi = ${p}HI[j]; for (ix i = lo; i < hi; i++) { const ix k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
   const su = cStencils('Au'), sp = (a) => cStencils(a);
   const P1 = sp(`${p}P1`), P2 = sp(`${p}P2`), P3 = sp(`${p}P3`);
   const stress = `
       const float *Au = A + U; float *nv = ${p}NV;
       ${rows(`const float xx = ${su.xx}, yy = ${su.yy}, xy = ${su.xy}; nv[k] = m*2*(xx*yy - xy*xy); ${p}P1[k] = m*xx; ${p}P2[k] = m*yy; ${p}P3[k] = m*xy;`)}
-      for (unsigned n = 0; n < na; n++) { const float *ps = ${p}PSI + n*NN; float a = 0; ${rows('a += ps[k]*nv[k]; (void)m;')} g[n] = a; }
-      float V = 0; for (unsigned n = 0; n < na; n++) V += g[n]*g[n];
+      for (ix n = 0; n < na; n++) { const float *ps = ${p}PSI + n*NN; float a = 0; ${rows('a += ps[k]*nv[k]; (void)m;')} g[n] = a; }
+      float V = 0; for (ix n = 0; n < na; n++) V += g[n]*g[n];
       V *= 0.5f*${Q};`;
-  return {
-    decl: `
-static float ${p}PSI[${NA}*GM*GM], ${p}NV[GM*GM], ${p}P1[GM*GM], ${p}P2[GM*GM], ${p}P3[GM*GM], ${p}GV[GM*GM], ${p}UD[GM*GM];
-static float ${p}vk[3] = { 1.4142136e-6f, 0, 0 };   /* [0] SAV variable r at the half step, [1] number of stress modes, [2] strength r was set for */
-EXPORT void ${p}vkInit(void) {   /* r = sqrt(2 (V + EPS)) for the current displacement, after a reset or a handover */
-  const unsigned U = ${p}cu*NN, na = (unsigned)${p}vk[1];
+  // r = sqrt(2 (V + EPS)) for the current displacement, after a reset or a handover: vkInit, and inline in run
+  // (where a call would reach run's restrict arrays behind its back)
+  const vkInit = `{
+  const ix U = ${p}cu*NN, na = (unsigned)${p}vk[1];
   float g[${NA}];
   ${stress}
   ${p}vk[0] = sqrtf(2*(V + ${VK_EPS}f)); ${p}vk[2] = ${Q};
-}`,
-    addr: `case 30: return ${p}PSI; case 31: return ${p}vk;`,
-    reset: `for (unsigned i = 0; i < NN; i++) { ${p}NV[i] = ${p}P1[i] = ${p}P2[i] = ${p}P3[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } ${p}vk[0] = 1.4142136e-6f;`,
+}`;
+  return {
+    // the state's arrays (genC puts them in the instrument's struct); vk: [0] SAV variable r at the half step,
+    // [1] number of stress modes, [2] strength r was set for
+    arrays: [[`${p}PSI`, 'float', `${NA}*GM*GM`], ...['NV', 'P1', 'P2', 'P3', 'GV', 'UD'].map((n) => [`${p}${n}`, 'float', 'GM*GM']), [`${p}vk`, 'float', '3']],
+    init: `${p}AT(${p}vk)[0] = 1.4142136e-6f; ${p}AT(${p}vk)[1] = 0; ${p}AT(${p}vk)[2] = 0;`,
+    fns: (kernel) => kernel('vkInit', 'void', vkInit),
+    addr: `case 30: return ${p}AT(${p}PSI); case 31: return ${p}AT(${p}vk);`,
+    reset: `for (ix i = 0; i < NN; i++) { ${p}NV[i] = ${p}P1[i] = ${p}P2[i] = ${p}P3[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } ${p}vk[0] = 1.4142136e-6f;`,
     // before the sweep: in-plane stress from the displacement, then g on every cell
     pre: `
     float vkP1 = 0, vkP2 = 0;
     const int vkOn = ${Q} > 0 && ${p}vk[1] > 0;
     /* a new strength (the wash control moved) changes V: restart r from it, or SAV loses track */
-    if (vkOn && ${p}vk[2] != ${Q}) ${p}vkInit();
+    if (vkOn && ${p}vk[2] != ${Q}) ${vkInit}
     if (vkOn) {
       const unsigned na = (unsigned)${p}vk[1];
       float g[${NA}];
       ${stress}
       const float tgt = sqrtf(2*(V + ${VK_EPS}f)), two_r = 2/tgt;
       if (${p}vk[0] > ${RELAX.toFixed(1)}f*tgt) ${p}vk[0] = ${RELAX.toFixed(1)}f*tgt;   /* relaxation: r may not run far above sqrt(2V) */
-      for (unsigned n = 0; n < na; n++) g[n] *= ${Q};
-      ${rows(`float S = 0; for (unsigned n = 0; n < na; n++) S += g[n]*${p}PSI[n*NN + k]; ${p}P1[k] *= S; ${p}P2[k] *= S; ${p}P3[k] *= S; (void)m;`)}
+      for (ix n = 0; n < na; n++) g[n] *= ${Q};
+      ${rows(`float S = 0; for (ix n = 0; n < na; n++) S += g[n]*${p}PSI[n*NN + k]; ${p}P1[k] *= S; ${p}P2[k] *= S; ${p}P3[k] *= S; (void)m;`)}
       ${rows(`${p}GV[k] = m*two_r*(${P1.yy} + ${P2.xx} - 2*${P3.xy});`)}
     }`,
     // inside the sweep, after the instrument's update (un, ud, pv = previous displacement)
@@ -224,26 +228,27 @@ function cStretch(spec, p) {
   // an index computed per cell, which would stop the compiler vectorising the row loops
   const add = (arr, x) => (NP === 1 ? `${arr}[0] += ${x};` : `{ const float w_ = F_top[k], x_ = ${x}; ${arr}[0] += w_*x_; ${arr}[1] += (1 - w_)*x_; }`);
   const pick = (arr) => (NP === 1 ? `${arr}[0]` : `(F_top[k] > 0.5f ? ${arr}[0] : ${arr}[1])`);
-  const rows = (body) => `for (unsigned j = 2; j < G - 2; j++) { const unsigned lo = ${p}LO[j], hi = ${p}HI[j]; for (unsigned i = lo; i < hi; i++) { const unsigned k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
+  const rows = (body) => `for (ix j = 2; j < G - 2; j++) { const ix lo = ${p}LO[j], hi = ${p}HI[j]; for (ix i = lo; i < hi; i++) { const ix k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
   const sums = `
       const float *Au = A + U; float Q2[${NP}] = {0};
       ${rows(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); ${add('Q2', 'q*q')} ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
-  return {
-    decl: `
-static float ${p}QX[GM*GM], ${p}QY[GM*GM], ${p}GV[GM*GM], ${p}UD[GM*GM];
-/* per plate: [0] SAV variable r, [1] sum q^2 of the latest state, [2] strength r was set for */
-static float ${p}vk[${3 * NP}] = { ${Array.from({ length: NP }, () => '1.4142136e-6f, 0, 0').join(', ')} };
-EXPORT void ${p}vkInit(void) {
-  const unsigned U = ${p}cu*NN;
+  // vkInit, and inline in run (see cCoupling)
+  const vkInit = `{
+  const ix U = ${p}cu*NN;
   ${sums}
   for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl + 1] = Q2[pl]; ${p}vk[3*pl] = sqrtf(2*(0.5f*${Q}*Q2[pl] + ${VK_EPS}f)); ${p}vk[3*pl + 2] = ${Q}; }
-}`,
-    addr: `case 31: return ${p}vk;`,
-    reset: `for (unsigned i = 0; i < NN; i++) { ${p}QX[i] = ${p}QY[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl] = 1.4142136e-6f; ${p}vk[3*pl + 1] = 0; }`,
+}`;
+  return {
+    // per plate, vk: [0] SAV variable r, [1] sum q^2 of the latest state, [2] strength r was set for
+    arrays: [...['QX', 'QY', 'GV', 'UD'].map((n) => [`${p}${n}`, 'float', 'GM*GM']), [`${p}vk`, 'float', `${3 * NP}`]],
+    init: `for (int pl = 0; pl < ${NP}; pl++) { ${p}AT(${p}vk)[3*pl] = 1.4142136e-6f; ${p}AT(${p}vk)[3*pl + 1] = 0; ${p}AT(${p}vk)[3*pl + 2] = 0; }`,
+    fns: (kernel) => kernel('vkInit', 'void', vkInit),
+    addr: `case 31: return ${p}AT(${p}vk);`,
+    reset: `for (ix i = 0; i < NN; i++) { ${p}QX[i] = ${p}QY[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl] = 1.4142136e-6f; ${p}vk[3*pl + 1] = 0; }`,
     pre: `
     float vkP1[${NP}] = {0}, vkP2[${NP}] = {0};
     const int vkOn = ${Q} > 0;
-    if (vkOn && ${p}vk[2] != ${Q}) ${p}vkInit();
+    if (vkOn && ${p}vk[2] != ${Q}) ${vkInit}
     if (vkOn) {
       float c[${NP}];
       for (int pl = 0; pl < ${NP}; pl++) {

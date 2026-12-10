@@ -39,6 +39,7 @@ export class ModeSolver {
 
   startWorker() {
     if (this.worker !== null) return this.worker;
+    if (!this.src) return (this.worker = false);   // no worker source (headless): solve in this thread
     try {
       this.worker = new Worker(URL.createObjectURL(new Blob([this.src], { type: 'application/javascript' })));
     } catch {

@@ -2,19 +2,23 @@
  * The modal engine's C code, compiled into the same WebAssembly module as the
  * instruments. Instrument-agnostic: a bank of independent two-state
  * recursions whose coefficients src/modal/bank.js derives from the
- * instrument's explicit scheme. Arrays live on a heap above the static data
- * (md_heap); every function takes plain pointers.
+ * instrument's explicit scheme. Every function takes plain pointers: in
+ * WebAssembly into the heap above the static data (md_heap), natively wherever
+ * the host allocated them.
  */
 export const MODAL_C = `
 /* ===== modal engine (src/modal) ===== */
+#if defined(__wasm__) && !defined(__EMSCRIPTEN__)
+/* The page's WebAssembly only (a native host, or Emscripten's malloc, allocates as it likes): reserve 'bytes' at
+   the start of the heap, growing memory if needed; 0 on failure. src/engine/heap.js hands out regions of it. */
 extern unsigned char __heap_base;
-/* Reserve 'bytes' at the start of the heap (growing memory if needed); 0 on failure. */
 EXPORT float *md_heap(unsigned bytes) {
   const unsigned base = ((unsigned)(unsigned long)&__heap_base + 15u) & ~15u;
   const unsigned have = (unsigned)__builtin_wasm_memory_size(0) * 65536u;
   if (base + bytes > have && __builtin_wasm_memory_grow(0, (base + bytes - have + 65535u) / 65536u) < 0) return 0;
   return (float *)(unsigned long)base;
 }
+#endif
 /*
  * Advance n audio samples. Mode i has state x[i] (displacement at the first step
  * of the sample) and y[i] (one simulation step earlier). C holds six arrays of M:

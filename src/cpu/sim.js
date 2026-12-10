@@ -21,6 +21,7 @@ import { stringModel, BASS_DEFAULTS, GUITAR_DEFAULTS } from '../strings/model.js
 import { airyModes } from '../engine/coupling.js';
 import { needsGrid, canUseModes } from '../modal/policy.js';
 import { SLEEP_AFTER, peakOf, quietAfter } from '../engine/sleep.js';
+import { exp } from '../engine/math.js';
 
 const STRING_DEFS = { bass: BASS_DEFAULTS, guitar: GUITAR_DEFAULTS };
 const FIFO = 16384;          // a voice's resampled output waiting for the next blocks
@@ -46,7 +47,8 @@ export class Sim {
       if (++this.blocks % VIS_BLOCKS === 0) { this.report(L); this.busyMs = this.audioMs = 0; }
       return;
     }
-    while (this.fn < L) {
+    // asleep (now or within this block): nothing more is simulated; what is queued plays out, the rest is silence
+    while (this.fn < L && !this.asleep) {
       const n = Math.max(16, Math.ceil(((L - this.fn) * this.fs) / this.host.rate) + 4);
       const x = this.produce(n);
       // silent for a while and nothing pushing it: stop simulating until a message wakes it
@@ -56,8 +58,9 @@ export class Sim {
       for (let i = 0; i < y.length; i++) this.fifo[(this.fr + this.fn + i) & (FIFO - 1)] = y[i];
       this.fn += y.length;
     }
-    for (let i = 0; i < L; i++) mix[i] += this.fifo[(this.fr + i) & (FIFO - 1)];
-    this.fr = (this.fr + L) & (FIFO - 1); this.fn -= L;
+    const m = Math.min(L, this.fn);
+    for (let i = 0; i < m; i++) mix[i] += this.fifo[(this.fr + i) & (FIFO - 1)];
+    this.fr = (this.fr + m) & (FIFO - 1); this.fn -= m;
     this.busyMs += nowMs() - t0; this.audioMs += (L / this.host.rate) * 1000;
     if (++this.blocks % VIS_BLOCKS === 0) { this.report(L); this.busyMs = this.audioMs = 0; }
   }
@@ -145,7 +148,7 @@ export class GridSim extends Sim {
   }
   report(L) {
     if (this.asleep) { this.post({ t: 'vis', id: this.id, asleep: true, load: this.busyMs / this.audioMs, engine: 'asleep' }); return; }
-    const s = this.engine === 'modal' ? this.modal.field(Math.exp((-VIS_BLOCKS * L) / (ENGINE.glowTime * this.host.rate))) : this.core.state();
+    const s = this.engine === 'modal' ? this.modal.field(exp((-VIS_BLOCKS * L) / (ENGINE.glowTime * this.host.rate))) : this.core.state();
     this.post({ t: 'vis', id: this.id, u: s.u.slice(), e: s.e.slice(), load: this.busyMs / this.audioMs, engine: this.gridRan ? 'grid' : this.engine, modes: this.modal?.count ?? 0 });
     this.gridRan = false;   // report the grid if it ran at all since the last report
   }
@@ -172,35 +175,40 @@ export class KickSim extends Sim {
         break;
       case 'stroke':
         if (d.at != null && this.delayFor(d.at) > 0) { (this.due ??= []).push({ n: this.delayFor(d.at), v: d.v, hold: d.hold, kin: d.kin, top: d.top }); break; }
-        if (d.kin) this.kick.setKin(d.kin);
-        if (d.top) this.kick.setTop(d.top);
-        this.kick.stroke(d.v, d.hold); break;
+        this.strike(d); break;
       case 'release': this.kick.release(); break;
       case 'beater': this.kick.setBeater(d.beater); break;
       case 'mic': this.mic = d.mic; this.gain = d.gain; if (d.outside) this.kick.setOutside(d.outside); break;
       case 'clear': this.kick.reset(); break;
     }
   }
+  /** n samples; a stroke due within them starts at its own sample (the run is split there). */
   produce(n) {
-    // strokes due later: start them at the chunk they fall in (a chunk is a fraction of a millisecond)
-    if (this.due?.length) {
-      for (const s of this.due) s.n -= n;
-      const now = this.due.filter((s) => s.n <= 0);
-      this.due = this.due.filter((s) => s.n > 0);
-      for (const s of now) {
-        if (s.kin) this.kick.setKin(s.kin);
-        if (s.top) this.kick.setTop(s.top);
-        this.kick.stroke(s.v, s.hold);
+    if (!this.buf || this.buf.length < n) this.buf = new Float32Array(Math.max(n, 1024));
+    const due = this.due ?? [], x = this.buf.subarray(0, n), g = this.gain;
+    due.sort((a, b) => a.n - b.n);
+    for (let done = 0; ;) {
+      if (due.length && due[0].n <= done) { this.strike(due.shift()); continue; }
+      const until = due.length ? Math.min(n, due[0].n) : n;
+      if (until > done) {
+        const o = this.kick.run(until - done), y = this.mic === 'inside' ? o.inside : o.front;   // front and close mics share the outside channel
+        for (let i = 0; i < until - done; i++) x[done + i] = y[i] * g;
+        done = until;
       }
+      if (done >= n) break;
     }
-    const o = this.kick.run(n), x = this.mic === 'inside' ? o.inside : o.front, g = this.gain;   // front and close mics share the outside channel
-    for (let i = 0; i < n; i++) x[i] *= g;
+    for (const s of due) s.n -= n;
     return x;
+  }
+  strike(s) {
+    if (s.kin) this.kick.setKin(s.kin);
+    if (s.top) this.kick.setTop(s.top);
+    this.kick.stroke(s.v, s.hold);
   }
   report(L) {
     if (this.asleep) { this.post({ t: 'vis', id: this.id, asleep: true, load: this.busyMs / this.audioMs, engine: 'asleep' }); return; }
     // the batter from its low modes, scaled for drawing; glow = recent peak
-    const D = this.display, u = this.kick.field(D, this.dispU), dec = Math.exp((-VIS_BLOCKS * L) / (ENGINE.glowTime * this.host.rate));
+    const D = this.display, u = this.kick.field(D, this.dispU), dec = exp((-VIS_BLOCKS * L) / (ENGINE.glowTime * this.host.rate));
     this.disp.fill(0);
     for (let n = 0; n < D.ix.length; n++) { const k = D.ix[n], v = u[n] * D.scale; this.disp[k] = v; this.glow[k] = Math.max(Math.abs(v), this.glow[k] * dec); }
     this.post({ t: 'vis', id: this.id, u: this.disp.slice(), e: this.glow.slice(), load: this.busyMs / this.audioMs, engine: 'modes', modes: this.kick.count, beater: this.kick.beaterState });
@@ -256,5 +264,5 @@ export class StringSim extends Sim {
   }
 }
 
-/** The CPU voices by the kind the page asks for (src/app/voices.js simulate()): in the worklet or a worker. */
+/** The CPU voices by the kind the page asks for (src/core/voices.js simulate()): in the worklet or a worker. */
 export const SIM_VOICES = { grid: GridSim, kick: KickSim, strings: StringSim };

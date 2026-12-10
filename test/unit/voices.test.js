@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VOICES } from '../../src/app/voices.js';
+import { VOICES } from '../../src/core/voices.js';
 import { kick } from '../../src/instruments/kick.js';
 import { guitar } from '../../src/instruments/strings.js';
 import { EV_MAX } from '../../src/parts/assembly.js';
 
-// The GPU modal voices' batching (src/app/voices.js GpuModal), against a GPU that only records what it is given
+// The GPU modal voices' batching (src/core/voices.js GpuModal), against a GPU that only records what it is given
 function fakeEnv() {
   const log = { writes: [], batches: [], posts: [] };
   const gpu = {

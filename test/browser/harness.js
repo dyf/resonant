@@ -5,7 +5,7 @@
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { makeExcitation, addHit, packParams, retime, carriesFor, rampTo } from '../../src/engine/params.js';
-import { GpuEngine } from '../../src/app/gpu.js';
+import { GpuEngine } from '../../src/core/gpu.js';
 import { CpuCore } from '../../src/cpu/core.js';
 import { probeOperators, solveModes } from '../../src/modal/modes.js';
 import { lambdaBound } from '../../src/modal/bank.js';
@@ -19,6 +19,7 @@ import { strikeWeights, micWeights } from '../../src/kick/model.js';
 import { bassModel, guitarModel } from '../../src/strings/model.js';
 import { StringEngine, stringFret, stringPluck, stringDamp, stringBend } from '../../src/strings/engine.js';
 import { kindFor, stringLayout, stringRestState } from '../../src/strings/wgsl.js';
+import { Offline } from '../../src/core/offline.js';
 
 let gpu, wasm, wasmModule;
 async function setup() {
@@ -315,3 +316,28 @@ async function runStringsBoth(sc) {
   return out;
 }
 window.runStringsBoth = runStringsBoth;
+
+/**
+ * The offline renderer (src/core/offline.js) on this page's WebGPU, against the same score on the CPU: per piece,
+ * where its sound starts (s) and its RMS, and how many GPU batches came late. Its only use of the browser is the GPU.
+ */
+async function runOffline(score) {
+  await setup();
+  if (!gpu) throw new Error('no WebGPU');
+  const bytes = await (await fetch('/dist/kit.wasm')).arrayBuffer(), meta = await (await fetch('/dist/wasm-meta.json')).json();
+  const out = {};
+  for (const backend of ['cpu', 'gpu']) {
+    const r = await Offline.create({ wasm: bytes, meta, rate: 48000, gpu: backend === 'gpu' ? gpu : null });
+    const res = await r.render({ ...score, backend }, { stems: true });
+    const where = Object.fromEntries([...r.session.voices].map(([p, v]) => [p, v.backend]));
+    r.close();
+    out[backend] = { unders: res.unders, pieces: {} };
+    for (const [p, x] of Object.entries(res.stems)) {
+      let pk = 0, ss = 0; for (const v of x) { pk = Math.max(pk, Math.abs(v)); ss += v * v; }
+      const on = x.findIndex((v) => Math.abs(v) > 0.05 * pk);
+      out[backend].pieces[p] = { onset: on / 48000, rms: Math.sqrt(ss / x.length), backend: where[p] };
+    }
+  }
+  return out;
+}
+window.runOffline = runOffline;

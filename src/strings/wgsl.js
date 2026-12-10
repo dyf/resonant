@@ -1,6 +1,6 @@
 /**
  * String instruments on the GPU: their assemblies (src/parts/strings.js) compiled to WGSL, one workgroup each, as
- * kinds of modal kernel for the GPU host (src/app/gpu.js). The host keeps each string's fret and writes its next
+ * kinds of modal kernel for the GPU host (src/core/gpu.js). The host keeps each string's fret and writes its next
  * tables and plucking weights into the state (writeModal) before the batch whose events switch to them.
  */
 import { emitWGSL, gpuLayout, gpuParams, gpuState, wgslLayout } from '../parts/assembly.js';

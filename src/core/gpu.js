@@ -17,10 +17,11 @@ export const isSoftwareRenderer = (name) => /swiftshader|llvmpipe|software|basic
  * buffer and one submit (a pass each, so each still gets its own GPU timing).
  */
 export class GpuEngine {
-  static async create() {
+  /** api: a WebGPU entry point (navigator.gpu in a browser; headless, Dawn's: src/core/node-gpu.js). */
+  static async create(api = globalThis.navigator?.gpu) {
     try {
-      if (!navigator.gpu) return null;
-      const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!api) return null;
+      const adapter = await api.requestAdapter({ powerPreference: 'high-performance' });
       if (!adapter) return null;
       return await new GpuEngine().init(adapter);
     } catch (e) {
@@ -475,11 +476,14 @@ export class GpuEngine {
     return true;
   }
 
+  /** Resolves once every batch submitted so far has been read back and delivered (the offline renderer waits). */
+  async settle() { while (this.reading?.size) await Promise.all([...this.reading]); }
+
   readBack({ K, k, rb, q, on, fs, seq, tapeWords = k }, t0) {
     const maps = [rb.tape.mapAsync(GPUMapMode.READ, 0, tapeWords * 4), rb.state.mapAsync(GPUMapMode.READ)];
     if (q != null) maps.push(rb.time.mapAsync(GPUMapMode.READ));
     const NN = K.NN;
-    Promise.all(maps).then(() => {
+    const p = Promise.all(maps).then(() => {
       const samples = new Float32Array(rb.tape.getMappedRange(0, tapeWords * 4)).slice();
       const sv = new Float32Array(rb.state.getMappedRange());
       const vis = K.modal ? sv.slice() : { u: sv.slice(0, NN), prev: sv.slice(NN, 2 * NN), e: sv.slice(2 * NN, 3 * NN) };
@@ -495,5 +499,7 @@ export class GpuEngine {
         on.samples?.(it.samples); on.vis?.(it.vis);
       }
     }).catch((e) => { K.inFlight--; rb.busy = false; console.warn('GPU readback failed', e); });
+    (this.reading ??= new Set()).add(p);
+    p.finally(() => this.reading.delete(p));
   }
 }
