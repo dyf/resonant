@@ -739,3 +739,109 @@ API void rs_ssim_bend(SimBox *b, unsigned s, double semis, double vib, double at
 }
 API void rs_ssim_amp(SimBox *b, const double *knobs) { b->s->onMessage(StringAmpMsg{knobsOf(knobs)}); }
 API int rs_ssim_fret(SimBox *b, unsigned s) { return b->s->strings().model().frets[s]; }
+
+/* --------------------------- module 9: instruments --------------------------- */
+
+#include <cstdio>
+
+#include "resonant/instruments.hpp"
+
+namespace {
+std::string json(double v) {
+  if (v != v) return "null";
+  char b[32];
+  std::snprintf(b, sizeof b, "%.17g", v);
+  return b;
+}
+std::string json(const std::string &s) { return "\"" + s + "\""; }
+std::string json(const Value &v) { return std::holds_alternative<double>(v) ? json(std::get<double>(v)) : json(std::get<std::string>(v)); }
+template <class T> std::string jsonList(const T &xs) {
+  std::string o = "[";
+  for (const auto &x : xs) o += (o.size() > 1 ? "," : "") + json(x);
+  return o + "]";
+}
+std::string json(const std::optional<std::array<double, 2>> &a) { return a ? jsonList(*a) : "null"; }
+thread_local std::string out;
+}  // namespace
+
+// every instrument's controls and the kit's pieces, as JSON
+API const char *rs_instruments_json() {
+  out = "{\"instruments\":[";
+  for (const InstrumentDef &i : instruments()) {
+    out += (out.back() == '[' ? "" : ",") + std::string("{\"id\":") + json(i.id) + ",\"name\":" + json(i.name) + ",\"kind\":" + json(i.kind) + ",\"controls\":[";
+    for (const ControlDef &c : i.controls)
+      out += (out.back() == '[' ? "" : ",") + std::string("{\"kind\":") + json(c.kind) + ",\"id\":" + json(c.id) + ",\"def\":" + (c.def ? json(*c.def) : "null") +
+             ",\"on\":" + json(c.on) + ",\"min\":" + json(c.min) + ",\"max\":" + json(c.max) + ",\"options\":" + jsonList(c.options) + "}";
+    out += "]}";
+  }
+  out += "],\"pieces\":[";
+  for (const Piece &p : pieces()) {
+    out += (out.back() == '[' ? "" : ",") + std::string("{\"id\":") + json(p.id) + ",\"inst\":" + json(p.inst) + ",\"name\":" + json(p.name) + ",\"preset\":{";
+    for (const auto &[k, v] : p.preset) out += (out.back() == '{' ? "" : ",") + json(k) + ":" + json(v);
+    out += "},\"mic\":" + json(p.mic) + ",\"at\":" + json(p.at) + ",\"gain\":" + json(p.gain) + ",\"pan\":" + json(p.pan) + "}";
+  }
+  return (out += "]}").c_str();
+}
+
+// settings: an instrument's defaults (inst: "" for none), then values set one at a time
+API Settings *rs_settings_new(const char *inst) {
+  auto *s = new Settings();
+  if (*inst) defaultsFor(*instrument(inst), *s);
+  return s;
+}
+API void rs_settings_free(Settings *s) { delete s; }
+API void rs_settings_num(Settings *s, const char *id, double v) { s->set(id, v); }
+API void rs_settings_word(Settings *s, const char *id, const char *w) { s->set(id, std::string(w)); }
+API const char *rs_settings_json(const Settings *s) {
+  out = "{";
+  for (const auto &[k, v] : s->own()) out += (out.size() > 1 ? "," : "") + json(k) + ":" + json(v);
+  return (out += "}").c_str();
+}
+
+API const char *rs_kick_params_json(const char *inst, const Settings *ui) {
+  const KickParams P = kickModelParams(inst, *ui);
+  out = "{\"a\":" + json(P.a) + ",\"L\":" + json(P.L) + ",\"sigB\":" + json(P.sigB) + ",\"sigR\":" + json(P.sigR) + ",\"HB\":" + json(P.HB) +
+        ",\"HR\":" + json(P.HR) + ",\"E\":" + json(P.E) + ",\"nu\":" + json(P.nu) + ",\"fB\":" + json(P.fB) + ",\"fR\":" + json(P.fR) +
+        ",\"portR\":" + json(P.portR) + ",\"portX\":" + json(P.portX) + ",\"fmaxB\":" + json(P.fmaxB) + ",\"fmaxR\":" + json(P.fmaxR) +
+        ",\"fmaxCav\":" + json(P.fmaxCav) + ",\"beatX\":" + json(P.beatX) + ",\"beatRad\":" + json(P.beatRad) + ",\"t60\":" + json(P.t60) +
+        ",\"hfDb\":" + json(P.hfDb) + ",\"cavQ\":" + json(P.cavQ) + ",\"portQ\":" + json(P.portQ) + ",\"strikeAt\":" +
+        (P.strikeAt.empty() ? std::string("null") : jsonList(P.strikeAt)) + ",\"keep\":" + json(P.keep) + ",\"maxModes\":" + json(P.maxModes) +
+        ",\"beaterMass\":" + json(P.beaterMass) + ",\"mic\":" + jsonList(P.mic) + ",\"topMic\":" + (P.topMic ? jsonList(*P.topMic) : "null") +
+        ",\"frontDist\":" + json(P.frontDist) + "}";
+  return out.c_str();
+}
+// out: K, p, lam; speed; hold; out gain for mic
+API void rs_kick_beater(const char *inst, double hard, double *o) { const Beater b = kickBeater(inst, hard); o[0] = b.K; o[1] = b.p; o[2] = b.lam; }
+API double rs_kick_speed(const char *inst, double vel) { return kickSpeed(inst, vel); }
+API double rs_kick_hold(const char *inst) { return kickHold(inst); }
+API double rs_kick_out_gain(const char *inst, const char *mic) { return kickOutGain(inst, mic); }
+API const char *rs_kick_mic_default(const char *inst) { return (out = kickMicDefault(inst)).c_str(); }
+
+// out: age, pickup, action, relief / tone, drive, mid, inGain (nan: unset) / x, width, angle, force, time
+API void rs_string_tables_for(const char *inst, const Settings *ui, double *o) { const TableOpts t = stringTablesFor(inst, *ui); o[0] = t.age; o[1] = t.pickup; o[2] = t.action; o[3] = t.relief; }
+API void rs_string_amp_for(const char *inst, const Settings *ui, double *o) {
+  const AmpKnobs k = stringAmpFor(inst, *ui);
+  o[0] = k.tone.value_or(NAN); o[1] = k.drive.value_or(NAN); o[2] = k.mid.value_or(NAN); o[3] = k.inGain.value_or(NAN);
+}
+API void rs_string_pluck_how(const char *inst, const Settings *ui, unsigned s, int fret, double vel, int pull, double *o) {
+  const Pluck p = pull ? pullHow(inst, *ui, s, fret) : pluckHow(inst, *ui, s, fret, vel);
+  o[0] = p.x; o[1] = p.width; o[2] = p.angle; o[3] = p.force; o[4] = p.time;
+}
+API double rs_string_hold_damp(const char *inst, const Settings *ui) { return holdDamp(inst, *ui); }
+// busy: a mask of strings; out: s, fret, cost (s -1: none)
+API void rs_string_place(const char *inst, int pitch, double hand, int last, unsigned busy, int legato, double *o) {
+  std::vector<bool> b(8);
+  for (unsigned i = 0; i < 8; i++) b[i] = (busy >> i) & 1;
+  const auto p = placeNote(inst, pitch, hand, last, b, legato);
+  o[0] = p ? double(p->s) : -1; o[1] = p ? p->fret : 0; o[2] = p ? p->cost : 0;
+}
+API const char *rs_chords_json() {
+  out = "{";
+  for (const auto &[n, c] : chords()) {
+    out += (out.size() > 1 ? "," : "") + json(n) + ":[";
+    for (unsigned i = 0; i < c.size(); i++) out += (i ? "," : "") + (c[i] ? json(double(*c[i])) : std::string("null"));
+    out += "]";
+  }
+  return (out += "}").c_str();
+}
+API void rs_pedal_rates(double *o) { const PedalRates &r = pedalRates(); o[0] = r.calm; o[1] = r.follow; o[2] = r.stamp; o[3] = r.release; }

@@ -1,0 +1,239 @@
+#include "resonant/instruments.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <stdexcept>
+
+#include "resonant/pmath.hpp"
+
+namespace resonant {
+
+namespace {
+using V = Value;
+#include "kit_instruments.inc"   // INSTRUMENT_DEFS, PIECE_DEFS (build/kit-data.js)
+}  // namespace
+
+const std::vector<InstrumentDef> &instruments() { return INSTRUMENT_DEFS; }
+const InstrumentDef *instrument(std::string_view id) {
+  for (const InstrumentDef &i : INSTRUMENT_DEFS)
+    if (i.id == id) return &i;
+  return nullptr;
+}
+const std::vector<Piece> &pieces() { return PIECE_DEFS; }
+const Piece *piece(std::string_view id) {
+  for (const Piece &p : PIECE_DEFS)
+    if (p.id == id) return &p;
+  return nullptr;
+}
+
+std::optional<Value> Settings::get(std::string_view id) const {
+  if (auto it = own_.find(id); it != own_.end()) return it->second;
+  return parent_ ? parent_->get(id) : std::nullopt;
+}
+std::optional<double> Settings::num(std::string_view id) const {
+  const auto v = get(id);
+  if (v && std::holds_alternative<double>(*v)) return std::get<double>(*v);
+  return std::nullopt;
+}
+std::optional<std::string> Settings::word(std::string_view id) const {
+  const auto v = get(id);
+  if (v && std::holds_alternative<std::string>(*v)) return std::get<std::string>(*v);
+  return std::nullopt;
+}
+
+void defaultsFor(const InstrumentDef &inst, Settings &s) {
+  s.set("shape", std::string("round"));
+  for (const ControlDef &c : inst.controls)
+    if (c.def) s.set(c.id, *c.def);
+}
+
+/* ------------------------------ kick, toms ------------------------------ */
+
+namespace {
+bool isTom(std::string_view inst) {
+  if (inst == "tom") return true;
+  if (inst == "kick") return false;
+  throw std::invalid_argument("not a kick or tom: " + std::string(inst));
+}
+struct TomSize {
+  double d, L, f0, f1;   // diameter, depth (inches); batter fundamental range in vacuo (Hz)
+};
+const TomSize &tomSize(double size) {
+  static const std::map<double, TomSize> SIZES = {
+      {10, {10, 8, 130, 260}}, {12, {12, 9, 105, 210}}, {14, {14, 12, 85, 170}}, {16, {16, 16, 65, 135}}};
+  const auto it = SIZES.find(size);
+  if (it == SIZES.end()) throw std::invalid_argument("no tom of size " + std::to_string(size));
+  return it->second;
+}
+}  // namespace
+
+KickParams kickModelParams(std::string_view inst, const Settings &ui) {
+  KickParams P;
+  const double tension = ui.num("tension", NAN), damp = ui.num("damp", NAN);
+  if (!isTom(inst)) {
+    // the port in the resonant head: its diameter (inches) to a radius (m)
+    const double port = ui.num("port", 0);
+    P.fB = 32 * pm::pow(2, 1.4 * tension);
+    P.fR = P.fB * pm::pow(2, 0.5 * ui.num("reso", 0.2));
+    P.t60 = 2.5 * pm::pow(0.05, damp);
+    P.hfDb = 60 * pm::pow(10, damp);
+    P.portR = port == 4 ? 0.0508 : port == 6 ? 0.0762 : 0;
+    P.strikeAt = {0.05, 0.35, 0.65};
+    return P;
+  }
+  constexpr double IN = 0.0254;
+  const TomSize &s = tomSize(ui.num("size", 12));
+  const double a = (s.d * IN) / 2;
+  P.a = a;
+  P.L = s.L * IN;
+  P.sigB = 0.35;
+  P.sigR = 0.26;
+  P.HB = 0.254e-3;
+  P.HR = 0.19e-3;
+  P.fB = s.f0 * pm::pow(s.f1 / s.f0, tension);
+  P.fR = P.fB * pm::pow(2, 0.5 * ui.num("reso", 0));
+  P.t60 = 3 * pm::pow(0.05, damp);
+  P.hfDb = 40 * pm::pow(10, damp);
+  P.portR = 0;
+  P.beatX = a / 3;
+  P.beatRad = 0.006;
+  P.beaterMass = 0.025;
+  P.strikeAt = {0.05, 0.3, 0.55, 0.8, 0.92};
+  P.fmaxB = 6000;
+  P.fmaxR = 2500;
+  P.fmaxCav = 2000;
+  P.maxModes = 900;
+  P.mic = {a / 3, 0, 0.1};
+  P.frontDist = 1;
+  P.topMic = std::array<double, 3>{0.75, 0.06, 2.2};
+  return P;
+}
+
+Beater kickBeater(std::string_view inst, double hard) {
+  if (isTom(inst))
+    return {pm::exp((1 - hard) * pm::log(2e7) + hard * pm::log(4e8)), 2.2 - 0.7 * hard, 0.25 - 0.15 * hard};
+  return {pm::exp((1 - hard) * pm::log(3e8) + hard * pm::log(7e7)), 2.3 - 0.8 * hard, 0.3 - 0.2 * hard};
+}
+double kickSpeed(std::string_view inst, double vel) { return (isTom(inst) ? 5 : 3.5) * vel; }
+double kickHold(std::string_view inst) { return isTom(inst) ? 15 : 40; }
+double kickOutGain(std::string_view inst, std::string_view mic) {
+  const bool tom = isTom(inst);
+  if (mic == "inside") return tom ? 1.0 / 400 : 1.0 / 800;
+  if (mic == "front") return tom ? 1.0 / 14 : 1.0 / 24;
+  if (mic == "top" && tom) return 1.0 / 300;
+  throw std::invalid_argument("no " + std::string(mic) + " mic on the " + std::string(inst));
+}
+std::string kickMicDefault(std::string_view inst) { return isTom(inst) ? "top" : "inside"; }
+
+/* -------------------------------- strings -------------------------------- */
+
+namespace {
+/** How each plucking style holds the string (src/instruments/strings.js HANDS). */
+struct Hand {
+  double width, angle, time, cap;
+  std::optional<double> palm, at, disp;
+};
+const Hand &handOf(std::string_view style) {
+  static const std::map<std::string, Hand, std::less<>> HANDS = {
+      {"finger", {0.012, 1.25, 0.012, 12, {}, {}, {}}},
+      {"pick", {0.002, 0.8, 0.003, 14, {}, {}, {}}},
+      {"thumb", {0.02, 0.45, 0.02, 12, 7, {}, {}}},
+      {"slap", {0.018, std::numbers::pi, 0.0012, 40, {}, 0.27, 6e-3}},
+      {"pop", {0.01, 0, 0.004, 30, {}, 0.22, 5e-3}},
+  };
+  const auto it = HANDS.find(style);
+  return it == HANDS.end() ? HANDS.at("finger") : it->second;
+}
+const Hand *handOrNull(std::string_view style) {
+  static const std::array<std::string_view, 5> known = {"finger", "pick", "thumb", "slap", "pop"};
+  return std::find(known.begin(), known.end(), style) == known.end() ? nullptr : &handOf(style);
+}
+}  // namespace
+
+const StringsDef &stringsDef(std::string_view inst) {
+  static const StringParams BASS = bassDefaults(), GUITAR = guitarDefaults();
+  static const StringsDef bass{&BASS, {28, 33, 38, 43}, AmpKind::bass, 0.5, 1, "finger", 0.45, {0.2, 0.16}, {3e-4, 3e-3}};
+  static const StringsDef guitar{&GUITAR, {40, 45, 50, 55, 59, 64}, AmpKind::guitar, 0.35, 0.06, "pick", 0.5, {0.16, 0.13},
+                                 {2e-4, 2e-3}};
+  if (inst == "bass") return bass;
+  if (inst == "guitar") return guitar;
+  throw std::invalid_argument("not a string instrument: " + std::string(inst));
+}
+
+TableOpts stringTablesFor(std::string_view inst, const Settings &ui) {
+  stringsDef(inst);
+  TableOpts o;
+  o.pickup = ui.num("pickup", 0.4);
+  o.age = 1 + 7 * pm::pow(ui.num("age", 0.25), 1.5);
+  o.action = (0.5 + 2.2 * ui.num("action", 0.45)) * 1e-3;   // 0.5 mm (rattles) .. 2.7 mm (clean) at the 12th fret
+  return o;
+}
+
+AmpKnobs stringAmpFor(std::string_view inst, const Settings &ui) {
+  const StringsDef &d = stringsDef(inst);
+  return {ui.num("tone", 0.6), ui.num("drive", 0.15), ui.num("mid", 0.5), d.inGain};
+}
+
+std::optional<Placed> placeNote(std::string_view inst, int pitch, double hand, int last, const std::vector<bool> &busy,
+                                int legato) {
+  const StringsDef &d = stringsDef(inst);
+  std::optional<Placed> best;
+  for (unsigned s = 0; s < d.open.size(); s++) {
+    const int fret = pitch - d.open[s];
+    if (fret < 0 || fret > d.P->frets || (s < busy.size() && busy[s] && int(s) != legato)) continue;
+    // legato: the string already ringing, if the note is within reach on it
+    const double cost = std::fabs(fret - hand) - (fret == 0 ? 1.5 : 0) + (int(s) == last ? 0.3 : 0) -
+                        (int(s) == legato && std::fabs(fret - hand) <= 7 ? 20 : 0);
+    if (!best || cost < best->cost) best = Placed{s, fret, cost};
+  }
+  return best;
+}
+
+Pluck pluckHow(std::string_view inst, const Settings &ui, unsigned s, int fret, double vel) {
+  const StringsDef &d = stringsDef(inst);
+  std::string style = ui.word("hand", d.hand);
+  if (style == "slap") style = s < d.P->strings.size() / 2.0 ? "slap" : "pop";   // the thumb on the low strings, pop the high
+  const Hand &H = handOf(style);
+  const double L = fretLength(fret, d.P->scale);
+  const double x = std::min(H.at ? *H.at : d.where[0] - d.where[1] * ui.num("where", d.spot), 0.8 * L);
+  // the force for a displacement that grows with velocity (a ghost note .. dug in), whatever the string
+  const double disp = H.disp ? *H.disp * (0.3 + 0.7 * vel) : d.disp[0] + (d.disp[1] - d.disp[0]) * vel * vel;
+  const double k = pointStiffness(*d.P, s, L, x);
+  Pluck p;
+  p.x = x;
+  p.width = H.width;
+  p.angle = H.angle;
+  p.time = H.time * (1.3 - 0.5 * vel);
+  p.force = std::min(H.cap, k * disp);
+  return p;
+}
+
+Pluck pullHow(std::string_view inst, const Settings &ui, unsigned s, int fret) {
+  Pluck p = pluckHow(inst, ui, s, fret, 0.35);
+  p.angle = 0.3;
+  return p;
+}
+
+double holdDamp(std::string_view inst, const Settings &ui) {
+  const Hand *H = handOrNull(ui.word("hand", stringsDef(inst).hand));
+  return (H && H->palm ? *H->palm : 0) + 30 * pm::pow(ui.num("palm", 0), 1.5);
+}
+
+const std::map<std::string, Chord, std::less<>> &chords() {
+  constexpr std::nullopt_t x = std::nullopt;
+  static const std::map<std::string, Chord, std::less<>> C = {
+      {"E5", {0, 2, 2, x, x, x}}, {"G5", {3, 5, 5, x, x, x}}, {"A5", {x, 0, 2, 2, x, x}}, {"C5", {x, 3, 5, 5, x, x}},
+      {"D5", {x, 5, 7, 7, x, x}}, {"F5", {1, 3, 3, x, x, x}}, {"Em", {0, 2, 2, 0, 0, 0}}, {"G", {3, 2, 0, 0, 0, 3}},
+      {"C", {x, 3, 2, 0, 1, 0}},  {"D", {x, x, 0, 2, 3, 2}},  {"Am", {x, 0, 2, 2, 1, 0}},
+  };
+  return C;
+}
+
+const PedalRates &pedalRates() {
+  constexpr double TAU = 2 * std::numbers::pi;
+  static const PedalRates r{TAU * 12, TAU * 40, TAU * 200, TAU * 25};
+  return r;
+}
+
+}  // namespace resonant

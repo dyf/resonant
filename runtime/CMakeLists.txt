@@ -4,7 +4,7 @@
 #   Emscripten:         emcmake cmake -S runtime -B build-wasm -G Ninja && cmake --build build-wasm
 #
 # (npm run runtime does both.) It needs the compiler's output in ../dist (npm run build): kit_specs.inc,
-# kit_geometry.inc, kit_control.inc, and kit.c (the kernels and the DSP's per-sample C) with kit.h.
+# kit_geometry.inc, kit_control.inc, kit_instruments.inc, and kit.c (the kernels and the DSP's per-sample C) with kit.h.
 cmake_minimum_required(VERSION 3.24)
 project(resonant LANGUAGES C CXX)
 
@@ -37,7 +37,7 @@ else()
 endif()
 
 add_library(resonant STATIC src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/modes.cpp src/coupling.cpp
-  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp ${KIT_SOURCES})
+  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp ${KIT_SOURCES})
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
 # no fused multiply-adds: the runtime computes as JavaScript does, step by IEEE-rounded step (src/lang/geometry.js hypot)
 target_compile_options(resonant PRIVATE -Wall -Wextra -Werror -ffp-contract=off)

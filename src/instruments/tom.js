@@ -2,6 +2,7 @@ import { SHAPES } from './shapes.js';
 import { kickModel, kickDisplay } from '../kick/model.js';
 import { kick } from './kick.js';
 import { slider, choice } from './controls.js';
+import { exp, log, pow } from '../engine/math.js';   // portable: the C++ runtime computes the same (runtime/src/instruments.cpp)
 
 /**
  * Tom: the kick's two-head model (src/kick/model.js: batter and resonant head on a rigid shell, coupled
@@ -12,7 +13,7 @@ import { slider, choice } from './controls.js';
  * The stick lands where you click (keys and MIDI: a third of the way out, where drummers hit toms). It is the
  * kick's beater with a stick's mass and contact: wood is stiff and quick; a felt mallet soft and slow.
  */
-const SIZES = {   // diameter x depth (inches), batter fundamental range in vacuo (Hz, slack ... tight)
+export const TOM_SIZES = {   // diameter x depth (inches), batter fundamental range in vacuo (Hz, slack ... tight)
   10: { d: 10, L: 8, f: [130, 260] },
   12: { d: 12, L: 9, f: [105, 210] },
   14: { d: 14, L: 12, f: [85, 170] },
@@ -39,12 +40,12 @@ export const tom = {
   mic: 'top',
 
   modelParams(ui) {
-    const s = SIZES[ui.size ?? 12], a = (s.d * IN) / 2, fB = s.f[0] * (s.f[1] / s.f[0]) ** ui.tension;
+    const s = TOM_SIZES[ui.size ?? 12], a = (s.d * IN) / 2, fB = s.f[0] * pow(s.f[1] / s.f[0], ui.tension);
     return {
       a, L: s.L * IN,
       sigB: 0.35, sigR: 0.26, HB: 0.254e-3, HR: 0.19e-3,   // single-ply 10 mil coated batter, 7.5 mil clear resonant head
-      fB, fR: fB * 2 ** (0.5 * (ui.reso ?? 0)),
-      t60: 3 * 0.05 ** ui.damp, hfDb: 40 * 10 ** ui.damp,
+      fB, fR: fB * pow(2, 0.5 * (ui.reso ?? 0)),
+      t60: 3 * pow(0.05, ui.damp), hfDb: 40 * pow(10, ui.damp),
       portR: 0,
       beatX: a / 3, beatRad: 0.006, beaterMass: 0.025,
       strikeAt: [0.05, 0.3, 0.55, 0.8, 0.92],           // the stick may land anywhere: keep the modes any of these reach
@@ -56,7 +57,7 @@ export const tom = {
   },
   /** Stick contact: a felt mallet (soft) to a wooden tip (stiff, quick). */
   beater(hard) {
-    return { K: Math.exp((1 - hard) * Math.log(2e7) + hard * Math.log(4e8)), p: 2.2 - 0.7 * hard, lam: 0.25 - 0.15 * hard };
+    return { K: exp((1 - hard) * log(2e7) + hard * log(4e8)), p: 2.2 - 0.7 * hard, lam: 0.25 - 0.15 * hard };
   },
   speed: (vel) => 5 * vel,
   hold: 15,                     // the finger: the stick pressed into the head (a dead stroke)

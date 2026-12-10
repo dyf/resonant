@@ -2,6 +2,7 @@ import { SHAPES } from './shapes.js';
 import { kickModel, kickDisplay, C_AIR } from '../kick/model.js';
 import { eigh } from '../modal/eigh.js';
 import { slider, choice } from './controls.js';
+import { exp, log, pow } from '../engine/math.js';   // portable: the C++ runtime computes the same (runtime/src/instruments.cpp)
 
 /**
  * Kick drum: a modal instrument (src/kick), not a grid one, so it is not in
@@ -33,18 +34,18 @@ export const kick = {
 
   /** Physical parameters from the page's controls. */
   modelParams(ui) {
-    const fB = 32 * 2 ** (1.4 * ui.tension);            // batter in vacuo 32–85 Hz
+    const fB = 32 * pow(2, 1.4 * ui.tension);           // batter in vacuo 32–85 Hz
     return {
-      fB, fR: fB * 2 ** (0.5 * (ui.reso ?? 0.2)),        // resonant head up to half an octave either way
-      t60: 2.5 * 0.05 ** ui.damp,                        // ringing 2.5 s ... muffled 0.13 s
-      hfDb: 60 * 10 ** ui.damp,
+      fB, fR: fB * pow(2, 0.5 * (ui.reso ?? 0.2)),       // resonant head up to half an octave either way
+      t60: 2.5 * pow(0.05, ui.damp),                     // ringing 2.5 s ... muffled 0.13 s
+      hfDb: 60 * pow(10, ui.damp),
       portR: PORTS[ui.port ?? 0] ?? 0,
       strikeAt: [0.05, 0.35, 0.65],                     // the beater may be set anywhere from the centre out
     };
   },
   /** Beater contact law: felt (soft, gradual) to plastic (stiff). */
   beater(hard) {
-    return { K: Math.exp((1 - hard) * Math.log(3e8) + hard * Math.log(7e7)), p: 2.3 - 0.8 * hard, lam: 0.3 - 0.2 * hard };
+    return { K: exp((1 - hard) * log(3e8) + hard * log(7e7)), p: 2.3 - 0.8 * hard, lam: 0.3 - 0.2 * hard };
   },
   /** Beater speed (m/s) for a click (vel 1) or a roll stroke. */
   speed: (vel) => 3.5 * vel,
