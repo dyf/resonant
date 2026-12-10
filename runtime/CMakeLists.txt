@@ -63,6 +63,42 @@ if(NOT EMSCRIPTEN)
   endif()
 endif()
 
+# the GPU (docs/native.md, module 10): WebGPU through webgpu.h. Natively Dawn's DLL (DAWN_DIR, from build/dawn.js:
+# webgpu_dawn.dll, its import library, include/webgpu/webgpu.h), copied next to what links it; under Emscripten
+# the emdawnwebgpu port (EMDAWN_PORT, its .port.py). Without either, the runtime builds without its GPU.
+set(DAWN_DIR "" CACHE PATH "Dawn for the native build (build/dawn.js)")
+set(EMDAWN_PORT "" CACHE FILEPATH "the emdawnwebgpu port (build/dawn.js)")
+if(EMSCRIPTEN AND EMDAWN_PORT)
+  add_library(webgpu INTERFACE)
+  target_compile_options(webgpu INTERFACE "--use-port=${EMDAWN_PORT}")
+  target_link_options(webgpu INTERFACE "--use-port=${EMDAWN_PORT}")
+  set(RESONANT_GPU ON)
+elseif(NOT EMSCRIPTEN AND DAWN_DIR)
+  add_library(webgpu SHARED IMPORTED)
+  set_target_properties(webgpu PROPERTIES IMPORTED_LOCATION "${DAWN_DIR}/webgpu_dawn.dll"
+    IMPORTED_IMPLIB "${DAWN_DIR}/webgpu_dawn.lib" INTERFACE_INCLUDE_DIRECTORIES "${DAWN_DIR}/include")
+  set(RESONANT_GPU ON)
+else()
+  set(RESONANT_GPU OFF)
+endif()
+message(STATUS "resonant: GPU ${RESONANT_GPU}")
+
+if(RESONANT_GPU)
+  add_executable(gpu_probe tools/gpu_probe.cpp)
+  target_link_libraries(gpu_probe PRIVATE webgpu)
+  target_compile_options(gpu_probe PRIVATE -Wall -Wextra -Werror)
+  if(EMSCRIPTEN)
+    set_target_properties(gpu_probe PROPERTIES SUFFIX ".mjs" RUNTIME_OUTPUT_DIRECTORY "${KIT_DIR}/runtime")
+    target_link_options(gpu_probe PRIVATE -sEXPORT_ES6 -sENVIRONMENT=node)
+  else()
+    if(MINGW)
+      target_link_options(gpu_probe PRIVATE -static)   # all but Dawn's DLL, which sits beside it
+    endif()
+    add_custom_command(TARGET gpu_probe POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${DAWN_DIR}/webgpu_dawn.dll" "$<TARGET_FILE_DIR:gpu_probe>")
+  endif()
+endif()
+
 # the differential tests' entry points (test/runtime): an ES module for Node
 if(EMSCRIPTEN)
   add_executable(runtime_test test/api.cpp)

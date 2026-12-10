@@ -23,7 +23,10 @@ export class GpuEngine {
       if (!api) return null;
       const adapter = await api.requestAdapter({ powerPreference: 'high-performance' });
       if (!adapter) return null;
-      return await new GpuEngine().init(adapter);
+      const engine = new GpuEngine();
+      // held as long as the engine: Dawn for Node frees its instance with this object, under a device still in use
+      engine.api = api;
+      return await engine.init(adapter);
     } catch (e) {
       console.warn('WebGPU unavailable', e);
       return null;
