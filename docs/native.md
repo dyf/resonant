@@ -118,7 +118,7 @@ because the old runtime is still there to compare with until the last step.
 | 4 | the grid core and the plate coupling's stress modes *(done; computing von Karman modes in 5)* | `src/cpu/core.js`, `src/engine/coupling.js` |
 | 5 | mode shapes: probing the operators, the symmetric split, `eigh`, the modal bank, the policy *(done; and the von Karman stress modes)* | `src/modal` |
 | 6 | the kick's model (Bessel roots, air, beater) and engine *(done; and the assemblies' host)* | `src/kick` |
-| 7 | the strings' model and engine | `src/strings`, `src/parts/cpu.js` |
+| 7 | the strings' model and engine *(done)* | `src/strings`, `src/parts/cpu.js` |
 | 8 | the simulating voices, sleep, resampling to the output rate | `src/cpu/sim.js`, `src/engine/sleep.js` |
 | 9 | the playing voices, session, mixer and offline driver | `src/core` |
 | 10 | the GPU host | `src/core/gpu.js` and the GPU half of `src/core/voices.js` |
@@ -306,6 +306,32 @@ between steps.
 
      Natively the kick's model builds in 62 ms (141 in Node), and a second of a stroke plays in 100 ms (233 on
      the page's WebAssembly).
+   - **Module 7, the strings.** *(Done.)* `runtime/src/strings.cpp`: the bass's and guitar's strings as modes
+     (each string's tables at a fret: frequencies and losses, the tension modulation, the pickups' weights, the
+     frets it buzzes on and how far below it they sit), the plucking hand, and the engine on the strings'
+     assemblies through module 6's host: frets, plucks, damping, bends with vibrato, slides. The assemblies'
+     data now names their parts (the strings), which the engine addresses by name. Fret lengths and bends use
+     `2^x`, which engines' `pow` also give differently, so the strings use a portable `pow2` (exact at whole
+     powers, `exp` between), in `src/engine/math.js` and `pmath.hpp` with the rest.
+
+     Porting it found a bug in the JavaScript engine. When a string changed twice in one run (a slide's steps,
+     a hammer-on then a pull-off), it played ahead to the second change, past the run's end if that was later;
+     while those samples were handed out, every other change (a pluck on another string during a slide, a
+     damping hand) was dropped, as were changes past a run's end, and a full queue could not be emptied. Now
+     changes wait for the run they fall in, and a run is cut where a string's tables would change a second time
+     or a batch's events are full (`test/unit/guitar.test.js` has the case). One batch plays as before, so the
+     GPU, which takes a batch's events at once, still agrees with it.
+
+     Everything matches **to the bit**: fret lengths, mode counts, the frets' gaps, plucking weights, the models
+     over frets, four rates (inert modes included), the tables' options and changed instruments, and the
+     engine's whole block and pickups through strums, hammer-ons and pull-offs in one run, two changes at one
+     sample, twenty events at one sample, damping, bends past their limits, slides over many runs, changes
+     waiting past a run, retabling every string, runs longer than a batch, and reloading high up the neck. 26
+     deliberate errors each fail it, but three that cannot change a result (an event on a batch's last sample
+     never fires; two that move results by less than a float's last bit).
+
+     Natively a model takes 0.05 ms (0.2 in Node), and a second of a strummed chord plays in 23.5 ms on the
+     bass and 26.2 on the guitar (62 and 65 on the page's WebAssembly).
    - **`setParams`**, the controls-to-physics formulas each instrument writes in JavaScript, is needed by
      the session (module 9). Porting it by hand would write every instrument twice. The plan: write it in
      the instrument language, which the compiler already emits as C for the update rule, and emit it as C

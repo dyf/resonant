@@ -450,3 +450,90 @@ API double rs_libm(int f, double x, double y) {
 // the portable maths (resonant/pmath.hpp): 0 sin, 1 cos, 2 exp
 #include "resonant/pmath.hpp"
 API double rs_pmath(int f, double x) { return f == 0 ? pm::sin(x) : f == 1 ? pm::cos(x) : pm::exp(x); }
+
+// --- module 7: the strings ---
+#include <string_view>
+#include "resonant/strings.hpp"
+
+API StringParams *rs_strp_new(int guitar) { return new StringParams(guitar ? guitarDefaults() : bassDefaults()); }
+API void rs_strp_free(StringParams *p) { delete p; }
+API int rs_strp_set(StringParams *p, const char *name, double v) {
+  const std::string_view n = name;
+  double *x = n == "scale" ? &p->scale : n == "muRef" ? &p->muRef : n == "s0" ? &p->s0 : n == "s2" ? &p->s2
+            : n == "vertical" ? &p->vertical : n == "split" ? &p->split : n == "fmax" ? &p->fmax
+            : n == "E_steel" ? &p->E_steel : n == "neck" ? &p->pickups.neck : n == "bridge" ? &p->pickups.bridge
+            : n == "aperture" ? &p->pickups.aperture : n == "horizontal" ? &p->pickups.horizontal : nullptr;
+  if (n == "frets") { p->frets = int(v); return 1; }
+  if (!x) return 0;
+  *x = v;
+  return 1;
+}
+API void rs_strp_string(StringParams *p, unsigned i, double f, double T, double B, double core) {
+  p->strings[i].f = f;
+  p->strings[i].T = T;
+  p->strings[i].B = B;
+  p->strings[i].core = core;
+}
+API double rs_fret_length(double fret, double scale) { return fretLength(fret, scale); }
+API unsigned rs_mode_counts(const StringParams *p, unsigned *out) {
+  const auto c = modeCounts(*p);
+  std::copy(c.begin(), c.end(), out);
+  return unsigned(c.size());
+}
+API void rs_fret_gaps(const StringParams *p, int fret, double action, double relief, double *out) {
+  const auto g = fretGaps(*p, fret, action, relief);
+  out[0] = g[0].x; out[1] = g[0].gap; out[2] = g[1].x; out[3] = g[1].gap;
+}
+API void rs_pluck_weights(const StringParams *p, unsigned si, unsigned N, double L, double x, double width,
+                          double angle, float *out) {
+  pluckWeights(*p, si, N, L, x, width, angle, std::span<float>(out, 2 * N));
+}
+API double rs_point_stiffness(const StringParams *p, unsigned si, double L, double x) {
+  return pointStiffness(*p, si, L, x);
+}
+API void rs_slide_steps(int from, int to, double dur, double *out) {
+  const auto s = slideSteps(from, to, dur);
+  for (std::size_t i = 0; i < s.size(); i++) { out[2 * i] = s[i].fret; out[2 * i + 1] = s[i].t; }
+}
+API double rs_bend_tension(const StringModel *m, unsigned s, double semis) { return bendTension(*m, s, semis); }
+
+static TableOpts optsOf(const double *o) { return o ? TableOpts{o[0], o[1], o[2], o[3]} : TableOpts{}; }
+// a model: frets (n of them; 0: all open), opts: age, pickup, action, relief (null: defaults)
+API StringModel *rs_str_model(const StringParams *p, double fs, const int *frets, unsigned n, const double *opts) {
+  return new StringModel(stringModel(*p, fs, std::vector<int>(frets, frets + n), optsOf(opts)));
+}
+API void rs_str_free(StringModel *m) { delete m; }
+API unsigned rs_str_M(const StringModel *m) { return m->M; }
+API unsigned rs_str_N(const StringModel *m, unsigned s) { return m->Ns[s]; }
+API unsigned rs_str_start(const StringModel *m, unsigned s) { return m->starts[s]; }
+API double rs_str_beta(const StringModel *m, unsigned s) { return m->betas[s]; }
+API double rs_str_gap(const StringModel *m, unsigned s, unsigned j) { return m->gaps[s][j]; }
+API const float *rs_str_table(const StringModel *m, unsigned k) { return m->t[k].data(); }
+
+API StringEngine *rs_stre_new() { return new StringEngine(); }
+API void rs_stre_free(StringEngine *e) { delete e; }
+API void rs_stre_set_model(StringEngine *e, const StringModel *m) { e->setModel(*m); }
+API void rs_stre_set_opts(StringEngine *e, const double *opts) { e->model().opts = optsOf(opts); }
+API void rs_stre_fret(StringEngine *e, unsigned s, int fret, int at) { e->fret(s, fret, at); }
+API void rs_stre_pluck(StringEngine *e, unsigned s, double x, double width, double angle, double force, double time,
+                       int at) {
+  e->pluck(s, Pluck{x, width, angle, force, time}, at);
+}
+API void rs_stre_damp(StringEngine *e, unsigned s, double rate, int at) { e->damp(s, rate, at); }
+API void rs_stre_bend(StringEngine *e, unsigned s, double semis, double vib, int at) { e->bend(s, semis, vib, at); }
+API void rs_stre_slide(StringEngine *e, unsigned s, int to, double dur, int at) { e->slide(s, to, dur, at); }
+API void rs_stre_run(StringEngine *e, unsigned n, float *out) {
+  const auto o = e->run(n);
+  std::copy(o.begin(), o.end(), out);
+}
+API void rs_stre_shape(StringEngine *e, unsigned s, float *out, unsigned points) {
+  e->shape(s, std::span<float>(out, points));
+}
+API int rs_stre_fret_of(StringEngine *e, unsigned s) { return e->model().frets[s]; }
+API double rs_stre_beta(StringEngine *e, unsigned s) { return e->model().betas[s]; }
+API const std::uint32_t *rs_stre_block(StringEngine *e, unsigned *words) {
+  const auto b = e->assembly().block();
+  *words = unsigned(b.size());
+  return b.data();
+}
+API unsigned rs_stre_pending(StringEngine *e) { return unsigned(e->pending()); }

@@ -7,7 +7,7 @@
 //   kernels  the same blocks, written beforehand, and the kernels alone (Core::runBlock)
 //
 // Then the mode shapes (module 5): probing the cymbal's operators, solving for its modes and its von Karman stress
-// modes, on its CPU and GPU grids. And the kick (module 6): building its model, and playing a second of a stroke.
+// modes, on its CPU and GPU grids. And the kick (module 6): building its model, and playing a second of a stroke; the strings (module 7) alike.
 //
 // Best of five, one thread. Needs dist/runtime/bench-params.txt (node runtime/bench/params.js).
 //
@@ -25,6 +25,7 @@
 #include "resonant/core.hpp"
 #include "resonant/coupling.hpp"
 #include "resonant/kick.hpp"
+#include "resonant/strings.hpp"
 #include "resonant/modes.hpp"
 
 using namespace resonant;
@@ -144,4 +145,25 @@ int main(int argc, char **argv) {
     modes = m->M;
   }
   std::printf("%-14s %8.1f %8.1f %8u%s\n", "default", bm, br, modes, sink == 12345 ? "!" : "");
+
+  // the strings (module 7): a model, and a second of a strummed chord
+  std::printf("\n%-14s %8s %8s %8s   (ms, best of 5)\n", "strings", "model", "1 s", "modes");
+  for (const bool guitar : {false, true}) {
+    double sm = 1e9, sr = 1e9;
+    unsigned M = 0;
+    for (int rep = 0; rep < 5; rep++) {
+      const auto t0 = Clock::now();
+      StringModel m = stringModel(guitar ? guitarDefaults() : bassDefaults(), RATE);
+      const auto t1 = Clock::now();
+      M = m.M;
+      StringEngine e;
+      e.setModel(std::move(m));
+      for (unsigned s = 0; s < e.model().Ns.size(); s++) e.pluck(s, Pluck{}, int(200 * s));
+      const auto t2 = Clock::now();
+      for (unsigned c = 0; c < CALLS; c++) sink += e.run(CHUNK)[0];
+      sm = std::min(sm, ms(t0, t1));
+      sr = std::min(sr, ms(t2, Clock::now()));
+    }
+    std::printf("%-14s %8.2f %8.1f %8u%s\n", guitar ? "guitar" : "bass", sm, sr, M, sink == 12345 ? "!" : "");
+  }
 }

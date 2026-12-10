@@ -23,6 +23,8 @@
  * inharmonicity B, the steel core's diameter, which is what stretches), losses, pickups, how far up its modes go.
  */
 
+import { cos, exp, pow2, sin } from '../engine/math.js';
+
 export const BASS_DEFAULTS = {
   name: 'bass', scale: 0.864, frets: 20, muRef: 0.02,   // 34" scale
   // E A D G; tensions of a medium roundwound set
@@ -62,7 +64,7 @@ export const GUITAR_DEFAULTS = {
 };
 
 /** The fret's speaking length: equal temperament from the bridge. */
-export const fretLength = (fret, scale) => scale * 2 ** (-fret / 12);
+export const fretLength = (fret, scale) => scale * pow2(-fret / 12);
 
 /** The string's constants from its open tuning. */
 export function stringConsts(s, scale, E = 2e11) {
@@ -86,14 +88,14 @@ export function modeCounts(P) {
   });
 }
 
-const sinc = (x) => (Math.abs(x) < 1e-8 ? 1 : Math.sin(x) / x);
+const sinc = (x) => (Math.abs(x) < 1e-8 ? 1 : sin(x) / x);
 
 /** How far below the string at rest each of the next two frets towards the bridge sits (m; far: none there). */
 export function fretGaps(P, fret, action = 1.6e-3, relief = 1.5e-4) {
   const L = fretLength(fret, P.scale), hs = 2 * action, far = 1;
   return [1, 2].map((j) => {
     if (fret + j > P.frets) return { x: 0, gap: far };
-    const x = fretLength(fret + j, P.scale), bow = relief * Math.sin((Math.PI * x) / P.scale);
+    const x = fretLength(fret + j, P.scale), bow = relief * sin((Math.PI * x) / P.scale);
     return { x, gap: hs * (1 - x / L) + bow };
   });
 }
@@ -124,16 +126,16 @@ export function stringTables(P, si, N, fret, fs, out, o, { age = 1, pickup = 0.5
         continue;
       }
       // the frets meet the vertical swing only
-      out.BZ1[i] = pol === 0 && frets[0].x ? norm * Math.sin(k * frets[0].x) : 0;
-      out.BZ2[i] = pol === 0 && frets[1].x ? norm * Math.sin(k * frets[1].x) : 0;
+      out.BZ1[i] = pol === 0 && frets[0].x ? norm * sin(k * frets[0].x) : 0;
+      out.BZ2[i] = pol === 0 && frets[1].x ? norm * sin(k * frets[1].x) : 0;
       const dec = (P.s0 + P.s2 * age * f * f) * (pol === 0 ? P.vertical : 1);
       // the exact frequency and decay (as the drum's modes), K1 = 2 - A1 and K2 = 1 - A2 from the doubles
-      const R = Math.exp(-dec * h), wd = Math.sqrt(Math.max(w * w - dec * dec, 0));
-      const s0 = (1 - R * R) / (1 + R * R), Kt = 2 - 2 * R * Math.cos(wd * h) * (1 + s0);
+      const R = exp(-dec * h), wd = Math.sqrt(Math.max(w * w - dec * dec, 0));
+      const s0 = (1 - R * R) / (1 + R * R), Kt = 2 - 2 * R * cos(wd * h) * (1 + s0);
       out.K1[i] = (2 * s0 + Kt) / (1 + s0); out.K2[i] = (2 * s0) / (1 + s0);
       out.UD[i] = 1 / (1 + s0); out.UDH[i] = (h * h) / (1 + s0);
       out.LAM[i] = (k * k) / s.mu;
-      const win = sinc((k * aperture) / 2), at = (x) => (x < L ? Math.sin(k * x) : 0);
+      const win = sinc((k * aperture) / 2), at = (x) => (x < L ? sin(k * x) : 0);
       out.PU[i] = norm * win * mag * ((1 - pickup) * at(neck) + pickup * at(bridge)) * (pol === 0 ? 1 : horizontal);
     }
   }
@@ -147,10 +149,10 @@ export function stringTables(P, si, N, fret, fs, out, o, { age = 1, pickup = 0.5
 export function pluckWeights(P, si, N, L, x, width, angle, out, o) {
   const s = stringConsts(P.strings[si], P.scale), norm = Math.sqrt(2 / (s.mu * L)), xx = Math.min(x, 0.9 * L);
   for (let pol = 0; pol < 2; pol++) {
-    const g = pol === 0 ? Math.cos(angle) : Math.sin(angle);
+    const g = pol === 0 ? cos(angle) : sin(angle);
     for (let n = 1; n <= N; n++) {
       const k = (n * Math.PI) / L;
-      out[o + pol * N + n - 1] = g * norm * Math.sin(k * xx) * sinc((k * width) / 2);
+      out[o + pol * N + n - 1] = g * norm * sin(k * xx) * sinc((k * width) / 2);
     }
   }
 }

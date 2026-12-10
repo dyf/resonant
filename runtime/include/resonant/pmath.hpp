@@ -130,4 +130,10 @@ inline double exp(double x) {
   return y * fromHi(std::uint32_t(0x3ff00000 + ((k + 1000) << 20))) * TWOM1000;
 }
 
+/** 2^x as src/engine/math.js pow2: exact at whole x. */
+inline double pow2(double x) {
+  const double k = std::floor(x), f = x - k;
+  return std::ldexp(f == 0 ? 1.0 : exp(f * 0.6931471805599453), int(k));
+}
+
 }  // namespace resonant::pm

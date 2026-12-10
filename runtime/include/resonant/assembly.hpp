@@ -29,6 +29,7 @@ struct AsmEvent {
 /** An assembly as the compiler writes it (build/kit-data.js: dist/kit_assemblies.inc). */
 struct AssemblyDef {
   std::string id;
+  std::vector<std::string> parts;   // its modal parts (a string instrument's strings)
   std::vector<std::string> counts, params, states, perMode;
   std::vector<AsmArray> arrays;
   std::vector<std::string> outputs;

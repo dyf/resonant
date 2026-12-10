@@ -100,3 +100,9 @@ export function exp(x0) {
   if (k >= -1021) return k === 1024 ? y * 2.0 * TWO1023 : y * fromWords((0x3ff00000 + (k << 20)) >>> 0, 0);
   return y * fromWords((0x3ff00000 + ((k + 1000) << 20)) >>> 0, 0) * TWOM1000;
 }
+
+/** 2^x: exact at whole x (fret lengths at frets, octaves), exp's accuracy between. (Engines' pow differ too.) */
+export function pow2(x) {
+  const k = Math.floor(x), f = x - k;
+  return (f === 0 ? 1 : exp(f * Math.LN2)) * 2 ** k;
+}
