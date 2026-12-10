@@ -54,3 +54,26 @@ test('instrument errors name the instrument', () => {
   const broken = { ...INSTRUMENTS.drum, name: 'Broken', update: 'un = 1;' };
   assert.throws(() => compileInstrument(broken), /Broken update: write 1\.0/);
 });
+
+test('controls: outputs set once, unconditionally, never read; the portable built-ins', async () => {
+  const { compileControl, controlOf } = await import('../../src/lang/control.js');
+  const out = { params: [], fields: [], carries: [], helpers: {}, control: true, mode: 'output', outputs: ['a', 'b'], args: ['t', 'fs'], where: 'test' };
+  const okOut = (src) => parse(src, out);
+  const badOut = (src, re) => assert.throws(() => parse(src, out), (e) => e instanceof LangError && re.test(e.message), `expected ${re} for: ${src}`);
+  okOut('let x = pow(t, 1.5) + ceil(fs) - floor(fs); $a = x; $b = exp(x);');
+  badOut('$a = 1.0;', /never assigns \$b/);
+  badOut('$a = 1.0; $a = 2.0; $b = 0.0;', /'\$a' is already assigned/);
+  badOut('$a = 1.0; $b = $a;', /'\$a' is an output; it can be assigned but not read/);
+  badOut('if (t > 0.5) { $a = 1.0; } $b = 0.0;', /outside any if/);
+  badOut('$a = 1.0; $c = 0.0;', /unknown output '\$c'/);
+  badOut('$a = atan2(t, fs); $b = 0.0;', /unknown function 'atan2'/);
+  assert.throws(() => parse('un = pow(1.0, 2.0);', ctx), /unknown function 'pow'/);   // the update keeps its own built-ins
+  // emitted with the portable functions, both ways
+  const ast = okOut('$a = pow(t, 1.5); $b = exp(ceil(t));');
+  assert.match(emit(ast, 'js', { control: true, output: (n) => `P.${n}` }), /P\.a = pow\(t, 1\.5\);\nP\.b = exp\(Math\.ceil\(t\)\);/);
+  assert.match(emit(ast, 'cpp', { control: true, output: (n) => `out[${n === 'a' ? 0 : 1}]` }), /out\[0\] = resonant::pm::pow\(t, 1\.5\);\nout\[1\] = resonant::pm::exp\(std::ceil\(t\)\);/);
+  // every instrument's compile; an unset or null setting takes its input's default
+  for (const spec of Object.values(INSTRUMENTS)) assert.doesNotThrow(() => compileControl(spec), spec.name);
+  const s = INSTRUMENTS.snare, ui = { tension: 0.5, damp: 0.3 };
+  assert.deepEqual(controlOf(s).setParams(ui, 48000, 2, 30), controlOf(s).setParams({ ...ui, wires: 0.5, snares: null }, 48000, 2, 30));
+});

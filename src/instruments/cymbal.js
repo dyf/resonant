@@ -1,9 +1,9 @@
 import { lit } from '../lang/geometry.js';
+import { controlOf } from '../lang/control.js';
 import { THICKNESS, WASH, DAMPING, MALLET, slider } from './controls.js';
 
 // size: a plate's tones go as thickness / diameter^2; the grid stays the same, the stiffness per step scales
 const SIZE_REF = 18;   // inches: the size the cymbal was tuned at
-const sizeScale = (ui) => (SIZE_REF / (ui.size ?? SIZE_REF)) ** 2;
 /**
  * Cymbal: a stiff plate (biharmonic operator) with a thicker bell and a
  * mounting hole. Its crash comes from the von Karman plate coupling: bending
@@ -41,15 +41,20 @@ export const cymbal = {
    * stiffness k = mu^2 with k * lambda_max <= 3.6 (lambda_max <= 64 on any grid),
    * i.e. mu <= 0.2375. Softer plates and higher simulation rates need fewer.
    */
-  steps(ui, fs, R) { return Math.max(2, Math.ceil((((0.5 + 0.45 * ui.tension) * sizeScale(ui) * 48000) / fs) / 0.2375 - 1e-9)); },
-
-  setParams(ui, fs, K, R) {
-    const r = (K * fs) / 48000;                        // steps per 48 kHz sample: keeps tones and decay rate-independent
-    const mu = ((0.5 + 0.45 * ui.tension) * sizeScale(ui)) / r;   // per-step stiffness
-    const T60 = 0.6 + 9 * (1 - ui.damp) ** 1.5;
-    // s1 was tuned at 4 steps per 48 kHz sample; coupling strength per step^2: 300 per (48 kHz sample)^2 at full wash
-    return { mu2: mu * mu, s0: 6.9 / (T60 * fs * K), s1: ((3e-6 + 1e-5 * ui.damp) * 4) / r, vk: (300 * ui.wash) / (r * r) };
+  // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
+  control: {
+    inputs: { tension: null, damp: null, wash: null, size: SIZE_REF },
+    // stiffness scales as (SIZE_REF / size)^2
+    steps: `return max(2.0, ceil((((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0) * 48000.0) / fs) / 0.2375 - 1e-9));`,
+    params: `
+      let r = (K * fs) / 48000.0;                       // steps per 48 kHz sample: keeps tones and decay rate-independent
+      let mu = ((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0)) / r;   // per-step stiffness
+      let T60 = 0.6 + 9.0 * pow(1.0 - damp, 1.5);
+      // s1 was tuned at 4 steps per 48 kHz sample; coupling strength per step^2: 300 per (48 kHz sample)^2 at full wash
+      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((3e-6 + 1e-5 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);`,
   },
+  steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
+  setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },
   /**
    * Linear part for the modal engine (src/modal). One explicit step is
    *   (1 + s0) u' = 2u - (1 - s0) u_ - k B u + s1 L (u - u_)

@@ -1,6 +1,8 @@
-// An instrument as the runtime sees it: the data the compiler writes (build/kit-data.js, dist/kit_specs.inc and
-// dist/kit_geometry.inc).
+// An instrument as the runtime sees it: the data the compiler writes (build/kit-data.js, dist/kit_specs.inc,
+// dist/kit_geometry.inc and dist/kit_control.inc).
 #pragma once
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -63,6 +65,18 @@ struct Modal {
   std::vector<ModalCarry> carries;
 };
 
+/**
+ * The controls as physics (spec.control, src/lang/control.js): the inputs (named controls, with their defaults, in
+ * the order the functions take them), the outputs (the parameters, then extras the page alone reads), and the step
+ * count and parameters as functions of the inputs and the rate.
+ */
+struct Control {
+  std::vector<std::pair<std::string, double>> inputs;
+  std::vector<std::string> extra;
+  double (*steps)(const double *in, double fs, double R);
+  void (*params)(const double *in, double fs, double K, double R, double *out);
+};
+
 struct Spec {
   std::string id;
   std::vector<std::string> params;   // the instrument's parameters, in block order
@@ -79,7 +93,17 @@ struct Spec {
   unsigned airyModes;                // the stress modes the von Karman coupling wants
   Modal modal;
   Kernels kernels;
+  Control control;
 };
+
+/** A setting by name (a control's id), or nothing: the inputs of Control's functions take their defaults then. */
+using Setting = std::function<std::optional<double>(std::string_view)>;
+/** The control functions' inputs from settings, in order. */
+std::vector<double> controlInputs(const Spec &spec, const Setting &ui);
+/** Simulation steps per sample (spec.steps). */
+unsigned stepsFor(const Spec &spec, const Setting &ui, double fs, double R);
+/** The parameters, in spec.params order, then the extras (spec.setParams). */
+std::vector<double> paramsFor(const Spec &spec, const Setting &ui, double fs, unsigned K, double R);
 
 /** Every instrument the kit was built with, in the compiler's order. */
 const std::vector<Spec> &specs();

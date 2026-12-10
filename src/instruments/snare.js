@@ -1,4 +1,5 @@
 import { lit } from '../lang/geometry.js';
+import { controlOf } from '../lang/control.js';
 import { DAMPING, MALLET, slider, choice } from './controls.js';
 
 /**
@@ -55,23 +56,25 @@ export const snare = {
   finger: { damp: 0.03 },
 
   fundamental: (ui) => 150 * 2 ** (1.4 * ui.tension),   // 150–400 Hz
-  steps(ui, fs, R) { return Math.max(1, Math.ceil((this.fundamental(ui) * R) / (0.3828 * fs * 0.68) - 1e-9)); },
-
-  setParams(ui, fs, K, R) {
-    const c = Math.min(0.68, (this.fundamental(ui) * R) / (0.3828 * fs * K));
-    const T60 = 0.12 + 1.6 * (1 - ui.damp) ** 1.6;
-    const r = (K * fs) / 48000;                         // steps per 48 kHz sample
-    const tight = ui.wires ?? 0.5, w2 = (f) => (2 * Math.PI * f / (fs * K)) ** 2;
-    // the wires' base ring, Hz (each cell's is 1..SPREAD times it): a tight strainer holds them stiffer
-    const kw = w2(100 + 100 * tight);
-    // how hard the strainer presses each bit of wire on the head (an acceleration per step²): tighter, harder
-    const pa = w2(120 + 380 * tight) * (0.002 + 0.01 * tight);
-    return {
+  // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
+  control: {
+    inputs: { tension: null, damp: null, wires: 0.5, snares: 1 },
+    extra: ['_c'],
+    steps: `return max(1.0, ceil((150.0 * pow(2.0, 1.4 * tension) * R) / (0.3828 * fs * 0.68) - 1e-9));`,
+    params: `
+      let c = min(0.68, (150.0 * pow(2.0, 1.4 * tension) * R) / (0.3828 * fs * K));
+      let T60 = 0.12 + 1.6 * pow(1.0 - damp, 1.6);
+      let r = (K * fs) / 48000.0;                         // steps per 48 kHz sample
+      // the wires' base ring, Hz (each cell's is 1..SPREAD times it): a tight strainer holds them stiffer
+      $kw = pow(6.283185307179586 * (100.0 + 100.0 * wires) / (fs * K), 2.0);
+      // how hard the strainer presses each bit of wire on the head (an acceleration per step^2): tighter, harder
+      $pa = pow(6.283185307179586 * (120.0 + 380.0 * wires) / (fs * K), 2.0) * (0.002 + 0.01 * wires);
       // the head keeps its high partials longer than a tom's: the wires' slaps live up there
-      c2: c * c, s0: 6.9 / (T60 * fs * K), s1: (0.15 * (0.0004 + 0.0035 * ui.damp) * 48000) / (fs * K), _c: c,
-      kw, kc: 0.5 / (r * r), pa, mr: 0.4, dw: (0.0003 + 0.0006 * tight) / r, son: ui.snares ?? 1,
-    };
+      $c2 = c * c; $s0 = 6.9 / (T60 * fs * K); $s1 = (0.15 * (0.0004 + 0.0035 * damp) * 48000.0) / (fs * K); $_c = c;
+      $kc = 0.5 / (r * r); $mr = 0.4; $dw = (0.0003 + 0.0006 * wires) / r; $son = snares;`,
   },
+  steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
+  setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },
   pitch(ui, fs, K, R, p) { return (0.3828 * p._c * fs * K) / R; },
   noPitch: ['By ear', ''],
 

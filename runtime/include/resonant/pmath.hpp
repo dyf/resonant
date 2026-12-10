@@ -136,4 +136,57 @@ inline double pow2(double x) {
   return std::ldexp(f == 0 ? 1.0 : exp(f * 0.6931471805599453), int(k));
 }
 
+/** The natural logarithm as src/engine/math.js log: fdlibm's e_log.c. */
+inline double log(double x) {
+  using namespace detail;
+  constexpr double LN2HI = 6.93147180369123816490e-01, LN2LO = 1.90821492927058770002e-10,
+                   TWO54 = 1.80143985094819840000e+16, LG1 = 6.666666666666735130e-01,
+                   LG2 = 3.999999999940941908e-01, LG3 = 2.857142874366239149e-01, LG4 = 2.222219843214978396e-01,
+                   LG5 = 1.818357216161805012e-01, LG6 = 1.531383769920937332e-01, LG7 = 1.479819860511658591e-01;
+  const auto lo = [](double v) { return std::uint32_t(std::bit_cast<std::uint64_t>(v)); };
+  std::int32_t hx = std::int32_t(hiWord(x)), k = 0;
+  if (hx < 0x00100000) {
+    if (((hx & 0x7fffffff) | std::int32_t(lo(x))) == 0) return -std::numeric_limits<double>::infinity();
+    if (hx < 0) return std::numeric_limits<double>::quiet_NaN();
+    k -= 54;
+    x *= TWO54;
+    hx = std::int32_t(hiWord(x));
+  }
+  if (hx >= 0x7ff00000) return x + x;
+  k += (hx >> 20) - 1023;
+  hx &= 0x000fffff;
+  const std::int32_t i0 = (hx + 0x95f64) & 0x100000;
+  x = std::bit_cast<double>((std::uint64_t(std::uint32_t(hx | (i0 ^ 0x3ff00000))) << 32) | lo(x));
+  k += i0 >> 20;
+  const double f = x - 1.0, dk = k;
+  if ((0x000fffff & (2 + hx)) < 3) {
+    if (f == 0) return k == 0 ? 0 : dk * LN2HI + dk * LN2LO;
+    const double R = f * f * (0.5 - 0.33333333333333333 * f);
+    return k == 0 ? f - R : dk * LN2HI - ((R - dk * LN2LO) - f);
+  }
+  const double s = f / (2.0 + f), z = s * s, w = z * z;
+  const double t1 = w * (LG2 + w * (LG4 + w * LG6)), t2 = z * (LG1 + w * (LG3 + w * (LG5 + w * LG7))), R = t2 + t1;
+  if (((hx - 0x6147a) | (0x6b851 - hx)) > 0) {
+    const double hfsq = 0.5 * f * f;
+    return k == 0 ? f - (hfsq - s * (hfsq + R)) : dk * LN2HI - ((hfsq - (s * (hfsq + R) + dk * LN2LO)) - f);
+  }
+  return k == 0 ? f - s * (f - R) : dk * LN2HI - ((s * (f - R) - dk * LN2LO) - f);
+}
+
+/** a^b as src/engine/math.js pow: by squaring for whole b up to 64, exp(b log a) otherwise. */
+inline double pow(double a, double b) {
+  if (b == std::trunc(b) && std::fabs(b) <= 64) {
+    double r = 1, base = a, n = std::fabs(b);
+    while (n > 0) {
+      if (std::fmod(n, 2.0) == 1) r *= base;
+      n = std::floor(n / 2);
+      if (n > 0) base *= base;
+    }
+    return b < 0 ? 1 / r : r;
+  }
+  if (a != a || b != b || a < 0) return std::numeric_limits<double>::quiet_NaN();
+  if (a == 0) return b > 0 ? 0 : std::numeric_limits<double>::infinity();
+  return exp(b * log(a));
+}
+
 }  // namespace resonant::pm

@@ -1,4 +1,5 @@
 import { lit } from '../lang/geometry.js';
+import { controlOf } from '../lang/control.js';
 import { THICKNESS, WASH, DAMPING, MALLET, slider, hold } from './controls.js';
 import { DRUM_GESTURES, PEDAL_GESTURES } from './gestures.js';
 /**
@@ -77,17 +78,23 @@ export const hihat = {
   OPEN: 9 * MM, PRESS: 1.5 * MM,
   rodTarget(pedal) { return this.OPEN - pedal * (this.OPEN + this.PRESS); },
 
-  steps(ui, fs) { return Math.max(2, Math.ceil((((0.5 + 0.45 * ui.tension) * 48000) / fs) / 0.2375 - 1e-9)); },
-  setParams(ui, fs, K, R) {
-    const r = (K * fs) / 48000;
-    const mu = (0.5 + 0.45 * ui.tension) / r;
-    const T60 = 0.4 + 6 * (1 - ui.damp) ** 1.5;
-    // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth per step)
-    return { mu2: mu * mu, s0: 6.9 / (T60 * fs * K), s1: ((4e-6 + 1.2e-5 * ui.damp) * 4) / r, vk: (300 * ui.wash) / (r * r),
-      ck: (this.contactK ?? 400) / (r * r), cl: (this.contactLam ?? 0) * r, cv: (this.contactVisc ?? 0.05) / r, cf: 1 - (1 - (this.contactRub ?? 0.01)) ** (1 / r), sf: (this.felt ?? 0.0005) / r,
+  // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
+  control: {
+    inputs: { tension: null, damp: null, wash: null },
+    steps: `return max(2.0, ceil((((0.5 + 0.45 * tension) * 48000.0) / fs) / 0.2375 - 1e-9));`,
+    params: `
+      let r = (K * fs) / 48000.0;
+      let mu = (0.5 + 0.45 * tension) / r;
+      let T60 = 0.4 + 6.0 * pow(1.0 - damp, 1.5);
+      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((4e-6 + 1.2e-5 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);
+      // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth
+      // per step), viscosity, rub (a fraction per 48 kHz sample, per step), the felt
+      $ck = 400.0 / (r * r); $cl = 0.0 * r; $cv = 0.05 / r; $cf = 1.0 - pow(1.0 - 0.01, 1.0 / r); $sf = 0.0005 / r;
       // squeeze film: relative damping rate ~80/s at a 0.5 mm gap over a ~2 cm band (12 mu L^2 / h^3 / (rho H)), per step
-      sq: ((this.squeeze ?? 1) * 80 * (0.5 * MM) ** 3) / (fs * K), sm: 0.05 * MM, cx: 1 };
+      $sq = (1.0 * 80.0 * pow(0.5 * ${lit(MM)}, 3.0)) / (fs * K); $sm = 0.05 * ${lit(MM)}; $cx = 1.0;`,
   },
+  steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
+  setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },
   /**
    * GPU work to skip for the next batch (the page calls this; the CPU engine always does everything):
    *   cx 0  no edge exchange: the cymbals can't come within ~1 mm of each other during the batch (the air

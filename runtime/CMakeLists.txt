@@ -4,7 +4,7 @@
 #   Emscripten:         emcmake cmake -S runtime -B build-wasm -G Ninja && cmake --build build-wasm
 #
 # (npm run runtime does both.) It needs the compiler's output in ../dist (npm run build): kit_specs.inc,
-# kit_geometry.inc, and kit.c (the kernels and the DSP's per-sample C) with kit.h.
+# kit_geometry.inc, kit_control.inc, and kit.c (the kernels and the DSP's per-sample C) with kit.h.
 cmake_minimum_required(VERSION 3.24)
 project(resonant LANGUAGES C CXX)
 

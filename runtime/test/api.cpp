@@ -1,10 +1,14 @@
 // A C interface to the runtime's modules for the differential tests (test/runtime): Node drives this, built by
 // Emscripten, and the JavaScript module on the same inputs. Test-only: the engine's real interface is messages.
 #include <cstdint>
+#include <algorithm>
 #include <cstring>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "resonant/params.hpp"
+#include "resonant/pmath.hpp"
 #include "resonant/spec.hpp"
 
 using namespace resonant;
@@ -22,6 +26,36 @@ const Layout &layoutOf(int s) {
 
 API int rs_spec_count() { return int(specs().size()); }
 API const char *rs_spec_id(int s) { return specs()[std::size_t(s)].id.c_str(); }
+// module 9: the controls as physics (src/lang/control.js); in: the inputs in order (rs_control_input)
+API int rs_control_inputs(int s) { return int(specs()[std::size_t(s)].control.inputs.size()); }
+API const char *rs_control_input(int s, int i) { return specs()[std::size_t(s)].control.inputs[std::size_t(i)].first.c_str(); }
+API double rs_control_default(int s, int i) { return specs()[std::size_t(s)].control.inputs[std::size_t(i)].second; }
+API int rs_control_outputs(int s) { const Spec &x = specs()[std::size_t(s)]; return int(x.params.size() + x.control.extra.size()); }
+API double rs_control_steps(int s, const double *in, double fs, double R) { return specs()[std::size_t(s)].control.steps(in, fs, R); }
+API void rs_control_params(int s, const double *in, double fs, double K, double R, double *out) { specs()[std::size_t(s)].control.params(in, fs, K, R, out); }
+// a setting function from names and values (nan: unset), through stepsFor and paramsFor
+API unsigned rs_steps_for(int s, const char *names, const double *v, int n, double fs, double R) {
+  std::vector<std::string> ns; std::string cur;
+  for (const char *c = names;; c++) { if (*c == ',' || !*c) { ns.push_back(cur); cur.clear(); if (!*c) break; } else cur += *c; }
+  const Setting ui = [&](std::string_view k) -> std::optional<double> {
+    for (int i = 0; i < n; i++) if (ns[std::size_t(i)] == k && v[i] == v[i]) return v[i];
+    return std::nullopt;
+  };
+  return stepsFor(specs()[std::size_t(s)], ui, fs, R);
+}
+API void rs_params_for(int s, const char *names, const double *v, int n, double fs, unsigned K, double R, double *out) {
+  std::vector<std::string> ns; std::string cur;
+  for (const char *c = names;; c++) { if (*c == ',' || !*c) { ns.push_back(cur); cur.clear(); if (!*c) break; } else cur += *c; }
+  const Setting ui = [&](std::string_view k) -> std::optional<double> {
+    for (int i = 0; i < n; i++) if (ns[std::size_t(i)] == k && v[i] == v[i]) return v[i];
+    return std::nullopt;
+  };
+  const std::vector<double> P = paramsFor(specs()[std::size_t(s)], ui, fs, K, R);
+  std::copy(P.begin(), P.end(), out);
+}
+API double rs_pm_log(double x) { return pm::log(x); }
+API double rs_pm_pow(double a, double b) { return pm::pow(a, b); }
+
 API unsigned rs_layout_size(int s) { return unsigned(layoutOf(s).size); }
 API int rs_layout_off(int s, const char *name) { return layoutOf(s).off(name); }
 
