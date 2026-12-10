@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { INSTRUMENTS } from '../src/instruments/index.js';
 import { genCProgram } from '../src/engine/c.js';
-import { writeKitData } from './kit-data.js';
+import { writeKitData, wgslTemplates } from './kit-data.js';
 import { header } from './kit-header.js';
 import { jsSource } from '../src/lang/geometry.js';
 import { jsSource as controlSource } from '../src/lang/control.js';
@@ -23,6 +23,8 @@ import { tom } from '../src/instruments/tom.js';
 // every instrument's geometry as JavaScript, precompiled: the bundles then carry no language compiler (geometry.js)
 const GEOMETRY = JSON.stringify(Object.fromEntries([...Object.values(INSTRUMENTS), kick, tom].map((s) => [s.id, jsSource(s)])));
 // and their controls as physics (src/lang/control.js)
+// the GPU kernels as templates (src/engine/wgsl-template.js): the page expands them, as the C++ host does
+const WGSL = JSON.stringify(wgslTemplates());
 const CONTROL = JSON.stringify(Object.fromEntries(Object.values(INSTRUMENTS).map((s) => [s.id, controlSource(s)])));
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -60,7 +62,8 @@ async function bundle(entry, dev) {
   const r = await esbuild.build({
     entryPoints: [join(root, entry)], bundle: true, format: 'iife', write: false, target: 'es2022',
     define: { __DEV__: String(dev), 'globalThis.__RESONANT_GEOMETRY__': GEOMETRY, 'globalThis.__RESONANT_GEOMETRY_BUILT__': 'true',
-      'globalThis.__RESONANT_CONTROL__': CONTROL, 'globalThis.__RESONANT_CONTROL_BUILT__': 'true' }, minifySyntax: !dev, legalComments: 'none',
+      'globalThis.__RESONANT_CONTROL__': CONTROL, 'globalThis.__RESONANT_CONTROL_BUILT__': 'true',
+      'globalThis.__RESONANT_WGSL__': WGSL, 'globalThis.__RESONANT_WGSL_BUILT__': 'true' }, minifySyntax: !dev, legalComments: 'none',
   });
   return r.outputFiles[0].text.replaceAll('</script', '<\\/script');
 }

@@ -1,0 +1,63 @@
+/**
+ * The GPU kernels as templates (docs/native.md, module 10). A kernel's text depends on its grid and workgroup size
+ * only through a few numbers (the grid side, cell counts, array sizes, the region bases in the kit) and through how
+ * many cell slots each thread holds (CPT = ceil(cells / WG)), whose code is written once per slot. So the compiler
+ * writes each kernel once, at build time, with those numbers as placeholders and each slot's code as a block, and a
+ * host (the page's src/core/gpu.js, the C++ runtime's runtime/src/gpu.cpp) expands it: native builds need no
+ * JavaScript to make their kernels, and both hosts run the very same WGSL.
+ *
+ * A placeholder is __R_name__ (an identifier to WGSL's tokenizer, so the kit's rewrite passes it through), a slot
+ * block is the slot's code with __R_M__ for its index between the comments
+ *   / *@S* / ... / *@E:"separator"* /     (written without the spaces)
+ * expanded CPT times, joined by the separator.
+ */
+import { redFloats } from './wgsl-common.js';
+
+export const ph = (name) => `__R_${name}__`;
+export const SLOT = ph('M');
+
+/** What each kind of kernel's text depends on. */
+export const NUMBER_KEYS = {
+  plain: ['G', 'NN', 'NI', 'WG', 'CPN', 'CPT', 'A'],
+  coupled: ['G', 'NN', 'NI', 'WG', 'CPN', 'CPT', 'RED', 'NSG', 'MBN'],
+  split: ['GG', 'G', 'NN', 'NW', 'J0', 'NI', 'NI0', 'NI1', 'WG', 'CPT', 'RED', 'NSG', 'MBN', 'OFF'],
+  retime: ['G', 'NN', 'NI'],
+};
+
+/**
+ * The numbers for a kind of kernel, from its grid side G, its inside cells NI (a split kernel's NI0 + NI1, per
+ * plate), the threads per workgroup WG and the sums per step NA (coupled kernels): the C++ host computes the same
+ * (runtime/src/gpu.cpp kernelNumbers).
+ */
+export function kernelNumbers(kind, { G, NI, NI0 = 0, NI1 = 0, WG = 256, NA = 0 }) {
+  const NN = G * G, NSG = Math.max(WG / 4, 32);
+  switch (kind) {
+    case 'plain': return { G, NN, NI, WG, CPN: Math.ceil(NN / WG), CPT: Math.ceil(NI / WG), A: 2 * NN };
+    case 'coupled': return { G, NN, NI, WG, CPN: Math.ceil(NN / WG), CPT: Math.ceil(NI / WG), RED: redFloats(NA, WG), NSG, MBN: Math.ceil(NN / 32) };
+    case 'split': {
+      const GW = G / 2, NW = GW * GW;
+      return { GG: G, G: GW, NN, NW, J0: G / 4, NI, NI0, NI1, WG, CPT: Math.ceil(Math.max(NI0, NI1) / WG), RED: redFloats(3, WG), NSG, MBN: Math.ceil(NW / 32), OFF: G / 2 };
+    }
+    case 'retime': return { G, NN, NI };
+  }
+  throw new Error(`no kind of kernel ${kind}`);
+}
+
+/** The placeholders for a kind (a template's numbers). */
+export const templateNumbers = (kind) => ({ template: true, ...Object.fromEntries(NUMBER_KEYS[kind].map((k) => [k, ph(k)])) });
+
+/** Code written once per slot: n.CPT times (m = 0, 1, ...), joined by sep; in a template, one block. */
+export const perSlot = (n, f, sep) => (n.template ? `/*@S*/${f(SLOT)}/*@E:${JSON.stringify(sep)}*/`
+  : Array.from({ length: n.CPT }, (_, m) => f(m)).join(sep));
+
+const BLOCK = /\/\*@S\*\/([\s\S]*?)\/\*@E:("(?:[^"\\]|\\.)*")\*\//g;
+const NAME = /__R_(\w+?)__/g;
+
+/** A template with its numbers: slot blocks repeated CPT times (numbers.CPT), placeholders replaced. */
+export function expand(code, numbers) {
+  const slots = (body, sep) => Array.from({ length: numbers.CPT ?? 0 }, (_, m) => body.replaceAll(SLOT, String(m))).join(JSON.parse(sep));
+  return code.replace(BLOCK, (_, body, sep) => slots(body, sep)).replace(NAME, (all, k) => {
+    if (!(k in numbers)) throw new Error(`a kernel template's ${all} has no value`);
+    return String(numbers[k]);
+  });
+}

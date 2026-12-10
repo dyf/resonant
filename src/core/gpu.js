@@ -1,6 +1,6 @@
 import { genWGSL, genRetimeWGSL, WG_BINDINGS, reductionFloats } from '../engine/wgsl.js';
 import { splitCounts, splitFloats } from '../engine/wgsl-split.js';
-import { genWGSLKit, genRetimeWGSLKit, STORAGE } from '../engine/wgsl-kit.js';
+import { kitFromTemplates, retimeFromTemplate, STORAGE } from '../engine/wgsl-kit.js';
 import { VK_EPS } from '../engine/coupling.js';
 import { layout, packParams } from '../engine/params.js';
 import { DRUM2_KIND } from '../kick/wgsl.js';
@@ -267,7 +267,7 @@ export class GpuEngine {
     const ARENA = STORAGE, size = { rw: 0, ro: 0, rou: 0, xba: 0 };
     const bases = slots.map((k) => { const b = {}; for (const n in k.words) { b[n] = size[ARENA[n]]; size[ARENA[n]] += k.words[n]; } return b; });
     const WG = Math.min(512, this.WG);
-    const { code, groups } = genWGSLKit(slots.map((k, i) => (k.modal ? { modal: true, kind: k.kind, name: k.name, bases: bases[i], groups: 1 }
+    const { code, groups } = kitFromTemplates(slots.map((k, i) => (k.modal ? { modal: true, kind: k.kind, name: k.name, bases: bases[i], groups: 1 }
       : { spec: k.spec, grid: k.grid, bases: bases[i], groups: k.groups })), WG, { subgroups: this.subgroups });
     const module = dev.createShaderModule({ code });
     const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error');
@@ -296,7 +296,7 @@ export class GpuEngine {
       k.at = Object.fromEntries(Object.keys(k.words).map((nm) => [nm, [arena[ARENA[nm]], bases[i][nm] * 4]]));
       if (k.modal) return;
       // the step-length change pass, on the shared buffers
-      k.rtPipeline = dev.createComputePipeline({ layout: 'auto', compute: { module: dev.createShaderModule({ code: genRetimeWGSLKit(k.spec, k.grid, bases[i]) }), entryPoint: 'main' } });
+      k.rtPipeline = dev.createComputePipeline({ layout: 'auto', compute: { module: dev.createShaderModule({ code: retimeFromTemplate(k.spec, k.grid, bases[i]) }), entryPoint: 'main' } });
       k.rtBind = dev.createBindGroup({ layout: k.rtPipeline.getBindGroupLayout(0), entries: [k.rtParams, arena.rw, arena.rou].map((buffer, binding) => ({ binding, resource: { buffer } })) });
     });
     Object.assign(kit, {

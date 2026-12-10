@@ -14,6 +14,7 @@
 //   build-native/runtime_bench [dist/runtime/bench-params.txt]
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
