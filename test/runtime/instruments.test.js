@@ -129,6 +129,16 @@ for (const spec of [bass, guitar]) {
       if (!want) { assert.equal(f64(o, 3)[0], -1, w); continue; }
       assert.equal(f64(o, 3)[0], want.s, w); assert.equal(f64(o, 3)[1], want.fret, w); same(f64(o, 3)[2], want.cost, w);
     }
+    // every whole hand position, last string, legato string and pitch, some strings busy: ties, and the legato's reach
+    for (let hand = 0; hand <= 20; hand++) for (let last = -1; last < nS; last++) for (let legato = -1; legato < nS; legato++)
+      for (const busyMask of [0, legato >= 0 ? 1 << legato : 1, 0b0101])
+        for (let pitch = spec.open[0] - 1; pitch <= spec.open.at(-1) + spec.maxFret + 1; pitch++) {
+          const busy = spec.open.map((_, s) => !!((busyMask >> s) & 1));
+          withStr([spec.id], (n) => rt._rs_string_place(n, pitch, hand, last, busyMask, legato, o));
+          const want = spec.place(pitch, hand, last, busy, legato), w = `place ${pitch} ${hand} ${last} ${busyMask} ${legato}`;
+          if (!want) { assert.equal(f64(o, 3)[0], -1, w); continue; }
+          assert.equal(f64(o, 3)[0], want.s, w); assert.equal(f64(o, 3)[1], want.fret, w);
+        }
     rt._free(o);
   });
 }

@@ -43,7 +43,7 @@ API unsigned rs_steps_for(int s, const char *names, const double *v, int n, doub
   };
   return stepsFor(specs()[std::size_t(s)], ui, fs, R);
 }
-API void rs_params_for(int s, const char *names, const double *v, int n, double fs, unsigned K, double R, double *out) {
+API unsigned rs_params_for(int s, const char *names, const double *v, int n, double fs, unsigned K, double R, double *out) {
   std::vector<std::string> ns; std::string cur;
   for (const char *c = names;; c++) { if (*c == ',' || !*c) { ns.push_back(cur); cur.clear(); if (!*c) break; } else cur += *c; }
   const Setting ui = [&](std::string_view k) -> std::optional<double> {
@@ -52,6 +52,7 @@ API void rs_params_for(int s, const char *names, const double *v, int n, double 
   };
   const std::vector<double> P = paramsFor(specs()[std::size_t(s)], ui, fs, K, R);
   std::copy(P.begin(), P.end(), out);
+  return unsigned(P.size());
 }
 API double rs_pm_log(double x) { return pm::log(x); }
 API double rs_pm_pow(double a, double b) { return pm::pow(a, b); }
@@ -845,3 +846,37 @@ API const char *rs_chords_json() {
   return (out += "}").c_str();
 }
 API void rs_pedal_rates(double *o) { const PedalRates &r = pedalRates(); o[0] = r.calm; o[1] = r.follow; o[2] = r.stamp; o[3] = r.release; }
+
+/* ---------------------- module 9: the session and the offline renderer ---------------------- */
+#include "resonant/session.hpp"
+
+namespace {
+struct Rendered {
+  Offline::Result r;
+  std::vector<std::string> stems;
+  std::string err;
+};
+}  // namespace
+
+/** Render a score (JSON) at a rate with a seed; stems: each piece's output too. Read it with rs_rendered_*. */
+API Rendered *rs_offline_render(const char *score, double rate, unsigned seed, int stems) {
+  auto *o = new Rendered();
+  try {
+    Offline off(rate, seed);
+    o->r = off.render(Json::parse(score), stems != 0);
+    for (const auto &[p, x] : o->r.stems) o->stems.push_back(p);
+  } catch (const std::exception &e) {
+    o->err = e.what();
+  }
+  return o;
+}
+API const char *rs_rendered_error(const Rendered *o) { return o->err.c_str(); }
+API unsigned rs_rendered_length(const Rendered *o) { return unsigned(o->r.left.size()); }
+API const float *rs_rendered_left(const Rendered *o) { return o->r.left.data(); }
+API const float *rs_rendered_right(const Rendered *o) { return o->r.right.data(); }
+API unsigned rs_rendered_stems(const Rendered *o) { return unsigned(o->stems.size()); }
+API const char *rs_rendered_stem_name(const Rendered *o, unsigned i) { return o->stems[i].c_str(); }
+API const float *rs_rendered_stem(const Rendered *o, unsigned i) { return o->r.stems.at(o->stems[i]).data(); }
+API void rs_rendered_free(Rendered *o) { delete o; }
+API double rs_master_gain(double vol) { return masterGain(vol); }
+API void rs_pan_gains(double gain, double pan, double *o) { const auto [l, r] = panGains(gain, pan); o[0] = l; o[1] = r; }

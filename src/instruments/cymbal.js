@@ -33,7 +33,7 @@ export const cymbal = {
     mask: 'let r = hypot(x, y); return r < 1.0 && r > 0.1;',
     fields: { dk: 'let r = hypot(x, y); var v = 1.0; if (r >= 0.3) { v = 0.42 - (0.15*(r - 0.3))/0.7; } return v;' },
   },
-  hit: { width: (hard) => 0.018 + 0.036 * (1 - hard), seconds: (hard) => 0.00006 + 0.0009 * (1 - hard), amp: 0.5 },
+  hit: { width: [0.018, 0.036], seconds: [0.00006, 0.0009], amp: 0.5 },   // width (radii) and duration (s): a + b (1 - hard)
   finger: { damp: 0.012 },
 
   /**

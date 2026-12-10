@@ -37,7 +37,7 @@ else()
 endif()
 
 add_library(resonant STATIC src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/modes.cpp src/coupling.cpp
-  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp ${KIT_SOURCES})
+  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp ${KIT_SOURCES})
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
 # no fused multiply-adds: the runtime computes as JavaScript does, step by IEEE-rounded step (src/lang/geometry.js hypot)
 target_compile_options(resonant PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
@@ -50,6 +50,16 @@ if(NOT EMSCRIPTEN)
   target_compile_options(runtime_bench PRIVATE -Wall -Wextra -Werror)
   if(MINGW)
     target_link_options(runtime_bench PRIVATE -static)   # runs without the toolchain's DLLs on PATH
+  endif()
+endif()
+
+# a score to a WAV file with the C++ runtime (runtime/tools/render.cpp): native only
+if(NOT EMSCRIPTEN)
+  add_executable(resonant-render tools/render.cpp)
+  target_link_libraries(resonant-render PRIVATE resonant)
+  target_compile_options(resonant-render PRIVATE -Wall -Wextra -Werror)
+  if(MINGW)
+    target_link_options(resonant-render PRIVATE -static)
   endif()
 endif()
 

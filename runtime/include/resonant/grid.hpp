@@ -30,6 +30,10 @@ struct Grid {
  * shape picks the outline (empty or unknown: the first).
  */
 Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape = {});
+/** A grid from an outline and fields of its own. */
+Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsigned G, double R);
+/** A round grid with no fields: the kick's and toms' drawing (their spec.geometry, SHAPES.round). */
+Grid roundGrid(unsigned G, double R);
 
 /** The inside cell nearest grid coordinates (x, y). */
 std::uint32_t nearestInside(const Grid &grid, double x, double y);

@@ -24,6 +24,13 @@
  */
 import { SIM_VOICES } from '../cpu/sim.js';
 import { Bus, Pickup, Resampler, StringAmp, pickupGain } from '../dsp/dsp.js';
+import { cos, sin } from '../engine/math.js';   // portable: the C++ mixer pans the same (runtime/src/session.cpp)
+
+/** A voice's left and right gains for its level and pan (-1 left .. 1 right): constant power, 1 each at the centre. */
+export const panGains = (gain, pan) => {
+  const a = ((pan + 1) * Math.PI) / 4;
+  return [gain * cos(a) * Math.SQRT2, gain * sin(a) * Math.SQRT2];
+};
 
 const RING = 32768;          // a ring voice's samples posted to it
 
@@ -145,8 +152,7 @@ export class Mixer {
       this.tap?.(id, mix, L);
       let pk = this.peaks.get(id) ?? 0; for (let i = 0; i < L; i++) pk = Math.max(pk, Math.abs(mix[i])); this.peaks.set(id, pk);
       // constant-power pan
-      const lv = this.levels.get(id) ?? { gain: 1, pan: 0 }, a = ((lv.pan + 1) * Math.PI) / 4;
-      const gl = lv.gain * Math.cos(a) * Math.SQRT2, gr = lv.gain * Math.sin(a) * Math.SQRT2;
+      const lv = this.levels.get(id) ?? { gain: 1, pan: 0 }, [gl, gr] = panGains(lv.gain, lv.pan);
       for (let i = 0; i < L; i++) { const x = mix[i]; l[i] += x * gl; r[i] += x * gr; wet[i] += x * lv.gain; }
     }
     this.bus.run(L);   // the room, the DC blocker, the gain, the limiter

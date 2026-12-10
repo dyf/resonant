@@ -71,7 +71,7 @@ export const hihat = {
       gap: `let r = rho(x, y); let g = 14.0*pow(1.0 - r, 1.5) + 0.8*(1.0 - xl(x, y)); var v = 1e9; if (x < 0.0 && r >= 0.17 && g < 2.0) { v = ${lit(MM)}*g; } return v;`,
     },
   },
-  hit: { width: (hard) => 0.018 + 0.036 * (1 - hard), seconds: (hard) => 0.00006 + 0.0009 * (1 - hard), amp: 0.5 },
+  hit: { width: [0.018, 0.036], seconds: [0.00006, 0.0009], amp: 0.5 },   // width (radii) and duration (s): a + b (1 - hard)
   finger: { damp: 0.012 },
 
   /** The pedal: rod position (displacement units) for pedal 0 (up, open) ... 1 (down, pressed). */

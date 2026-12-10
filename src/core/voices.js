@@ -33,6 +33,7 @@ import { stringFret, stringPluck, stringDamp, stringBend, stringShape, slideStep
 import { kindFor, stringLayout, stringRestState } from '../strings/wgsl.js';
 import { EV_MAX } from '../parts/assembly.js';
 import { SLEEP_AFTER, peakOf, quietAfter } from '../engine/sleep.js';
+import { hypot } from '../lang/geometry.js';   // sqrt(x*x + y*y): the C++ engine's too (Math.hypot is not)
 
 /**
  * A round drum's picture turned by angle a (its modes are drawn with the stroke on the +x axis): each cell takes
@@ -189,8 +190,9 @@ class GridVoice extends Voice {
     Object.assign(this, { engine: 'grid', modal: null, modes: spec.modal ? 'computing modes…' : '' });
   }
   hitFor(u, vel) {
-    const s = this.spec, ui = this.ui, [x, y] = this.gridPos(u), R = this.grid.R;
-    return { x, y, w: s.hit.width(ui.hard) * R, amp: s.hit.amp * vel, durS: Math.max(3, Math.round(this.fs * s.hit.seconds(ui.hard))) };
+    const s = this.spec, ui = this.ui, [x, y] = this.gridPos(u), R = this.grid.R, soft = 1 - ui.hard;
+    const [w0, w1] = s.hit.width, [d0, d1] = s.hit.seconds;
+    return { x, y, w: (w0 + w1 * soft) * R, amp: s.hit.amp * vel, durS: Math.max(3, Math.round(this.fs * (d0 + d1 * soft))) };
   }
   /** Solve for the instrument's modes (cached), then hand them to whichever engine plays. */
   async loadModes(cfg) {
@@ -440,7 +442,7 @@ class KickVoice extends Voice {
    */
   landing(u) {
     this.turn = Math.atan2(u[1], u[0]);
-    return { kin: strikeWeights(this.model, Math.hypot(u[0], u[1])).slice(), top: micWeights(this.model, this.turn)?.slice() };
+    return { kin: strikeWeights(this.model, hypot(u[0], u[1])).slice(), top: micWeights(this.model, this.turn)?.slice() };
   }
   strike(u, vel, at) { this.send({ t: 'stroke', v: this.spec.speed(vel), hold: 0, at, ...this.landing(u) }); }
   /** A buried stroke: the foot keeps the beater on the head while the finger is down. */

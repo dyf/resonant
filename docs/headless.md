@@ -119,6 +119,13 @@ Writes a 32-bit float stereo WAV of the mix after the master bus, and with `--st
 before its level and pan. `--backend gpu` needs Dawn's WebGPU for Node (`npm install webgpu`, an optional
 dependency).
 
+The C++ runtime renders the same scores natively, on the CPU, without Node (`docs/native.md`, module 9):
+
+```
+npm run build && npm run runtime
+build-native/resonant-render score.json out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir]
+```
+
 ## What changed to get here
 
 - `src/app/voices.js`, `gpu.js` and `kit.js` moved to `src/core`; the mix moved out of the worklet into

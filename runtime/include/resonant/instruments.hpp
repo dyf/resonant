@@ -30,10 +30,22 @@ struct ControlDef {
   double min = 0, max = 1;
   std::vector<Value> options;   // a choice's values
 };
-/** An instrument as the session sees it: its kind (grid, kick, strings) and its controls. */
+/** A grid instrument's hit (spec.hit): width (radii) w0 + w1 (1 - hard), duration (s) d0 + d1 (1 - hard), amp. */
+struct HitShape {
+  double w0, w1, d0, d1, amp;
+};
+/**
+ * An instrument as the session sees it: its kind (grid, kick, strings), its controls, the gestures it takes, a grid
+ * instrument's hit, the grid it is drawn on (the kick's and toms'), the hi-hat's rod (open, press: the rod's target
+ * for a pedal p is open - p (open + press)).
+ */
 struct InstrumentDef {
   std::string id, name, kind;
   std::vector<ControlDef> controls;
+  std::vector<std::string> gestures;
+  std::optional<HitShape> hit;
+  GridSize grid;
+  std::optional<std::array<double, 2>> rod;
 };
 const std::vector<InstrumentDef> &instruments();
 const InstrumentDef *instrument(std::string_view id);

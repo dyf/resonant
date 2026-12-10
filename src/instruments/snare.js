@@ -52,7 +52,7 @@ export const snare = {
       wk: `return pow(${lit(SPREAD)}, 2.0*spot(x, y));`,   // frequency 1..SPREAD × base, log-uniform: stiffness its square
     },
   },
-  hit: { width: (hard) => 0.025 + 0.05 * (1 - hard), seconds: (hard) => 0.0002 + 0.0025 * (1 - hard), amp: 0.5 },
+  hit: { width: [0.025, 0.05], seconds: [0.0002, 0.0025], amp: 0.5 },   // width (radii) and duration (s): a + b (1 - hard)
   finger: { damp: 0.03 },
 
   fundamental: (ui) => 150 * 2 ** (1.4 * ui.tension),   // 150–400 Hz

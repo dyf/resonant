@@ -120,7 +120,7 @@ because the old runtime is still there to compare with until the last step.
 | 6 | the kick's model (Bessel roots, air, beater) and engine *(done; and the assemblies' host)* | `src/kick` |
 | 7 | the strings' model and engine *(done)* | `src/strings`, `src/parts/cpu.js` |
 | 8 | the simulating voices, sleep, resampling to the output rate *(done)* | `src/cpu/sim.js`, `src/engine/sleep.js` |
-| 9 | the playing voices, session, mixer and offline driver | `src/core` |
+| 9 | the playing voices, session, mixer and offline driver *(done; the CPU voices)* | `src/core` |
 | 10 | the GPU host | `src/core/gpu.js` and the GPU half of `src/core/voices.js` |
 
 The page's own code stays JavaScript: the UI, drawing, MIDI, the realtime clock and Auto. So do the thin
@@ -287,7 +287,7 @@ between steps.
      Bessel functions, the model (head modes from Bessel zeros, the air in the shell, the port, the room,
      the beater's reach, the close mic), where strokes land and the close mic's turns, the drawing's shapes,
      and the engine, retunings that carry the motion over included. Each instrument's `modelParams` (its
-     controls to physics) stays in JavaScript with `setParams`.
+     controls to physics) came in module 9.
 
      The model design calls `sin`, `cos` and `exp` thousands of times, and those are not the same in V8 and
      a C library (V8 against musl: `exp` differs in the last bit on 10% of arguments, `sin` and `cos` on 1%;
@@ -353,10 +353,59 @@ between steps.
      each fail it, but three that cannot change a result (a ramp's previous value, read only before the
      first ramp; a change on a run's last sample, which plays on the next run's first either way; a grid
      voice's new rate, which never comes).
-   - **`setParams`**, the controls-to-physics formulas each instrument writes in JavaScript, is needed by
-     the session (module 9). Porting it by hand would write every instrument twice. The plan: write it in
-     the instrument language, which the compiler already emits as C for the update rule, and emit it as C
-     and JavaScript both, as module 2 does the geometry.
+   - **Module 9, the session.** *(Done.)* Four parts:
+
+     - *The controls as physics.* Each instrument's `steps` and `setParams` (its controls to the engine's
+       parameters) are now written in the instrument language (`control: { inputs, extra, steps, params }`,
+       `src/lang/control.js`), which the compiler emits as JavaScript and as C++ (`dist/kit_control.inc`),
+       as module 2 does the geometry. The language gained `pow`, `ceil` and `floor`, and a mode whose
+       outputs are each set once, unconditionally. The portable maths gained `log` (fdlibm's, which V8's is)
+       and `pow` (squaring for whole exponents to 64, else `exp(b log a)`), so the two builds agree to the
+       bit: step counts on 600,000 random settings, parameters within a few ulps of the old closures.
+     - *The instruments as the session sees them* (`runtime/src/instruments.cpp`, with the data emitted in
+       `dist/kit_instruments.inc`): each one's controls, defaults, gestures, hit and rod; the kit's pieces;
+       the settings, which fall back to the shared ones; the kick's and toms' controls to their model,
+       beater, speed, hold and mics; the strings' tables, amp, plucks, pull-offs, damping and where a note
+       is played; the chords; the pedal's rates.
+     - *The voices, the session and the mix* (`runtime/src/session.cpp`). The voices are the CPU half of
+       `src/core/voices.js`: a grid instrument, the kick and toms, the strings with the hands' logic (legato,
+       slides, pull-offs, bends, strums). The session keeps the pieces, their settings and voices, and turns
+       a control's change into what it needs: new parameters, a rebuild, the pedal, one of the voice's
+       setters, the mic, the master, every voice at a new rate. The mix keeps the voices in order with
+       their levels and constant-power pans, through the bus. It is synchronous. Where the JavaScript
+       solves a voice's modes behind a timer, which the offline renderer waits for only before it starts,
+       building queues the solve and `settle()` runs it; a rebuild mid-score gets its modes at once only if
+       they are cached (by instrument and grid size), as in the JavaScript.
+     - *The offline renderer and the command line.* `Offline` renders a score as `src/core/offline.js`
+       does (events a little ahead of their chunk, the mix a block at a time, stems), with a small JSON
+       reader that keeps keys in order. `resonant-render score.json out.wav [--rate] [--seed] [--bits]
+       [--stems dir]` (`runtime/tools/render.cpp`, native) writes WAV files as `bin/render.js` does.
+
+     Three JavaScript changes so both sides compute the same: the mix pans with the portable `cos` and
+     `sin`; the kick's stroke distance uses the language's `hypot` (`Math.hypot` and C++'s differ in the
+     last bit); the master gain's `vol ** 2` is the portable `pow`. The hit shapes became data.
+
+     The WebAssembly build matches the JavaScript **to the bit**, the mix and every stem
+     (`test/runtime/session.test.js`): every piece struck at once; the groove; the drums with the hi-hat's
+     pedal and foot, a press with and without rubbing, strokes placed by the seeded scatter, by hand and
+     at a player's own place, and settings changed mid-score in every way (new parameters, a new outline
+     whose modes are cached, a new grid size whose modes are not, the mic, the master, the sample rate);
+     the kick and toms with their mics, beaters, retunings and buried strokes; notes with legato, slides,
+     pull-offs and bends, and chords down and up; another output rate and seed. The pan is checked
+     alone over 20,001 pans, and where notes are placed over every whole hand position, string and pitch.
+     82 deliberate errors (in the controls, the instruments' code, the voices, session, mix and renderer) each
+     fail the tests, but three that cannot change a result: the emitter's `exp`, which no control uses; the
+     pan's `cos` from the C library, which agrees with the portable one over the pan's range in WebAssembly
+     (natively it need not); and the mix's gain passed to the bus when only the room's change follows it.
+
+     Natively (`test/native/test_render.py`) the kernels round differently, so there are tolerances.
+     Each piece's first 2 ms is within -75 dB of the JavaScript (-82 at worst). The kick and toms are within
+     -50 dB: the beater's or stick's contact amplifies rounding while it lasts, 400-fold for a tom, then
+     holds at about -60 dB. Linear pieces' whole stems are within -40 dB (-46: the floor tom). The chaotic
+     ones (snare, hi-hat, cymbals) are within 1.5 dB of spectrum and 1.2 of envelope, set by measuring:
+     a 1e-7 nudge of the strokes moves the JavaScript against itself by up to 0.73 and 0.80, and native
+     against the JavaScript measured up to 1.22 and 0.97 over four nudges of the groove. The mix is within
+     the step 0 limits. Natively the 6 s groove renders in 4.7 s, modes included (the JavaScript: 8.1 s).
 4. **The browser on the engine.** The worklet and the voice workers host `resonant.wasm` (built by
    Emscripten) instead of the JavaScript sims and mixer, and the page drives the engine's session. The
    JavaScript runtime is deleted. The browser suite is the acceptance test. The page stays one file: the
@@ -379,7 +428,8 @@ between steps.
 
    Built with nanobind and scikit-build-core, installed with uv. Observation (fields and energy at chosen
    times) comes with it: the picture the page draws, as arrays.
-8. **The command line.** `resonant render score.json -o out.wav` from the native build. `bin/render.js`
+8. **The command line.** `resonant render score.json -o out.wav` from the native build (module 9 has the
+   renderer as `resonant-render`; this step gives it the GPU, threads and `bin/render.js`'s options). `bin/render.js`
    stays as long as Node is a supported host: it runs the same engine's WebAssembly.
 
 ## Toolchain (Windows first, all per-user)
@@ -409,7 +459,7 @@ between steps.
 ## Decided, and open
 
 - Decided: C++ for the runtime; the instruments as generated data (`kit.json`, `kit_specs.inc`); `setParams`
-  in the instrument language (module 9); the compiler stays in JavaScript at build time; messages as the engine's
+  in the instrument language (module 9: done); the compiler stays in JavaScript at build time; messages as the engine's
   interface; no wasm threads in the browser; Dawn natively; tolerance-based references (step 2: checkpoints).
 - Open: Dawn from source or prebuilt (step 5); the Python API's details beyond
   the sketch (step 7); whether Node stays a supported host after step 8.

@@ -35,6 +35,7 @@ import { kick } from '../src/instruments/kick.js';
 import { tom } from '../src/instruments/tom.js';
 import { bass, guitar } from '../src/instruments/strings.js';
 import { PIECES } from '../src/core/kit.js';
+import { DRUM_GESTURES } from '../src/instruments/gestures.js';
 
 /** The assemblies the kernels are compiled with (src/engine/c.js emitC). */
 export const ASSEMBLIES = [DRUM2, BASS, GUITAR];
@@ -150,9 +151,12 @@ export function instrumentsInc() {
   const all = [...Object.values(INSTRUMENTS), kick, tom, bass, guitar];
   const control = (c) => `{${str(c.kind)}, ${str(c.id)}, ${'def' in c ? value(c.def) : 'std::nullopt'}, ${str(c.on ?? '')}, ` +
     `${num(c.min ?? 0)}, ${num(c.max ?? 1)}, {${(c.options ?? []).map(([v]) => value(v)).join(', ')}}}`;
+  const hit = (h) => (h ? `HitShape{${[...h.width, ...h.seconds, h.amp].map(num).join(', ')}}` : 'std::nullopt');
+  const rod = (s) => (s.rodTarget ? `std::array<double, 2>{${num(s.OPEN)}, ${num(s.PRESS)}}` : 'std::nullopt');
   const inst = (s) => `  {${str(s.id)}, ${str(s.name)}, ${str(s.kind ?? 'grid')}, {
 ${(s.controls ?? []).map((c) => `    ${control(c)},`).join('\n')}
-  }},`;
+  },
+   ${list(s.gestures ?? DRUM_GESTURES)}, ${hit(s.hit)}, {${s.grid?.cpu.G ?? 0}, ${num(s.grid?.cpu.R ?? 0)}}, ${rod(s)}},`;
   const piece = ([id, p]) => {
     if (!all.some((s) => s.id === p.inst)) throw new Error(`piece ${id}: no instrument ${p.inst}`);
     const preset = Object.entries(p.preset ?? {}).map(([k, v]) => `{${str(k)}, ${value(v)}}`).join(', ');

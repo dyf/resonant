@@ -67,7 +67,7 @@ for (const spec of Object.values(INSTRUMENTS)) {
         rt._rs_control_params(s, vp, fs, K, R, out);
         outputs.forEach((n, j) => assert.ok(Object.is(f64(out, outputs.length)[j], P[n]), `${where}: ${n} ${f64(out, outputs.length)[j]} vs ${P[n]}`));
         f64(out, outputs.length).fill(NaN);
-        rt._rs_params_for(s, names, vu, inputs.length, fs, K, R, out);
+        assert.equal(rt._rs_params_for(s, names, vu, inputs.length, fs, K, R, out), outputs.length, 'paramsFor: how many');
         outputs.forEach((n, j) => assert.ok(Object.is(f64(out, outputs.length)[j], P[n]), `${where}: paramsFor ${n}`));
       }
       rt._free(vp); rt._free(vu);

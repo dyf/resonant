@@ -21,6 +21,7 @@ import { bass, guitar } from '../instruments/strings.js';
 import { defaultsFor } from '../instruments/controls.js';
 import { PIECES } from './kit.js';
 import { makeVoice } from './voices.js';
+import { pow } from '../engine/math.js';
 
 // the kick, toms, bass and guitar are modal assemblies (src/parts), outside the grid instruments' code generators
 export const ALL_INSTRUMENTS = { ...INSTRUMENTS, kick, tom, bass, guitar };
@@ -30,7 +31,7 @@ export const specOf = (piece) => {
   return ALL_INSTRUMENTS[p.inst];
 };
 /** The master gain for a volume setting (0..1). */
-export const masterGain = (vol) => 0.4 + 4 * vol ** 2;
+export const masterGain = (vol) => 0.4 + 4 * pow(vol, 2);   // pow: portable (vol * vol), as the C++ session's
 /** Settings every piece shares (each piece's own fall back to these). */
 export const SHARED_DEFAULTS = { backend: 'auto', simRate: 48000, vol: 0.6, room: 0.15, foot: false };
 

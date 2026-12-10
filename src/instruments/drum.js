@@ -22,7 +22,7 @@ export const drum = {
   helpers: [],
   geometry: { mask: SHAPES, fields: {} },   // outline by ui.shape (src/lang/geometry.js)
   // hit: width in instrument radii, contact time in seconds, strength
-  hit: { width: (hard) => 0.025 + 0.059 * (1 - hard), seconds: (hard) => 0.00025 + 0.0032 * (1 - hard), amp: 0.5 },
+  hit: { width: [0.025, 0.059], seconds: [0.00025, 0.0032], amp: 0.5 },   // width (radii) and duration (s): a + b (1 - hard)
   finger: { damp: 0.03 },
 
   /** One step per sample unless the wave speed would pass the stability limit (high tension, low rate, fine grid). */

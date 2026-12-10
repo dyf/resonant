@@ -38,11 +38,19 @@ void maskTexture(Grid &g) {
 }  // namespace
 
 Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape) {
+  return buildGrid(outlineOf(spec, shape), spec.fieldFns, G, R);
+}
+
+Grid roundGrid(unsigned G, double R) {
+  // src/instruments/shapes.js SHAPES.round
+  return buildGrid([](double x, double y) { return double(x * x + y * y < 1.0); }, {}, G, R);
+}
+
+Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsigned G, double R) {
   Grid g;
   g.G = G; g.R = R; g.NN = std::size_t(G) * G;
   g.inside.assign(g.NN, 0);
-  g.fields.assign(spec.fields.size(), std::vector<float>(g.NN, 0.0f));
-  const GeometryFn inside = outlineOf(spec, shape);
+  g.fields.assign(fieldFns.size(), std::vector<float>(g.NN, 0.0f));
   const unsigned M = STENCIL_RADIUS;
   for (unsigned j = 0; j < G; j++)
     for (unsigned i = 0; i < G; i++) {
@@ -51,7 +59,7 @@ Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape) {
       if (!(i >= M && j >= M && i < G - M && j < G - M && inside(x, y) != 0)) continue;
       g.inside[k] = 1;
       g.ix.push_back(std::uint32_t(k));
-      for (std::size_t f = 0; f < spec.fieldFns.size(); f++) g.fields[f][k] = float(spec.fieldFns[f](x, y));
+      for (std::size_t f = 0; f < fieldFns.size(); f++) g.fields[f][k] = float(fieldFns[f](x, y));
     }
   maskTexture(g);
   g.lo.assign(G, 0);
