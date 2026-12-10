@@ -119,7 +119,7 @@ because the old runtime is still there to compare with until the last step.
 | 5 | mode shapes: probing the operators, the symmetric split, `eigh`, the modal bank, the policy *(done; and the von Karman stress modes)* | `src/modal` |
 | 6 | the kick's model (Bessel roots, air, beater) and engine *(done; and the assemblies' host)* | `src/kick` |
 | 7 | the strings' model and engine *(done)* | `src/strings`, `src/parts/cpu.js` |
-| 8 | the simulating voices, sleep, resampling to the output rate | `src/cpu/sim.js`, `src/engine/sleep.js` |
+| 8 | the simulating voices, sleep, resampling to the output rate *(done)* | `src/cpu/sim.js`, `src/engine/sleep.js` |
 | 9 | the playing voices, session, mixer and offline driver | `src/core` |
 | 10 | the GPU host | `src/core/gpu.js` and the GPU half of `src/core/voices.js` |
 
@@ -332,6 +332,27 @@ between steps.
 
      Natively a model takes 0.05 ms (0.2 in Node), and a second of a strummed chord plays in 23.5 ms on the
      bass and 26.2 on the guitar (62 and 65 on the page's WebAssembly).
+   - **Module 8, the simulating voices.** *(Done.)* `runtime/src/sim.cpp`: the voice that runs one instrument
+     at its own rate and resamples it into the output's queue, with sleep (half a second under the silence
+     level, nothing pushing it) and waking. Three kinds: a grid instrument, which hands its motion between the
+     grid and its modes, carries it over a new step count and glides its controls; the kick; and the strings
+     with their amp. Messages are typed (`GridMsg`, `KickMsg`, `StringMsg`); events due later wait for their
+     sample. The glow's decay now uses the portable `exp` in `src/cpu/sim.js` too.
+
+     Porting it found a bug in the JavaScript voice. A sleeping voice skipped its work only if its queue was
+     exactly empty, but each batch overshoots the block by a few samples, so the queue was almost never empty
+     and sleeping voices went on simulating silence at full cost. Now a voice that falls asleep plays out what
+     is queued and stops.
+
+     Everything matches **to the bit**, block by block, with the reports: a cymbal at 44.1 kHz on a 48 kHz
+     output through the grid and its modes (an older configuration's modes ignored, hits now and later, the
+     finger, the mic, a new step count while it rings, a glide, a soft hit's short stay on the grid, sleep,
+     waking by a silent message and by a hit due later); the hi-hat's rod closing, creeping and held off its
+     target; the kick's strokes now and later, held and released, a new beater, the front mic, a retuning;
+     and the guitar's strums, hammer-ons, pull-offs, bends, damping, new tables and amp. 43 deliberate errors
+     each fail it, but three that cannot change a result (a ramp's previous value, read only before the
+     first ramp; a change on a run's last sample, which plays on the next run's first either way; a grid
+     voice's new rate, which never comes).
    - **`setParams`**, the controls-to-physics formulas each instrument writes in JavaScript, is needed by
      the session (module 9). Porting it by hand would write every instrument twice. The plan: write it in
      the instrument language, which the compiler already emits as C for the update rule, and emit it as C

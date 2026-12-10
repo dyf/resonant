@@ -1,0 +1,300 @@
+// The simulating voices (docs/native.md, step 3, module 8; src/cpu/sim.js, src/engine/sleep.js): a grid
+// instrument (and its modes), the kick, a bass's or guitar's strings. Each simulates at its own rate, resamples to
+// the sound card's into a queue, mixes a block at a time, and sleeps once it has been silent for a while with
+// nothing pushing it, waking at the next message that could make sound. The same to the bit as the JavaScript.
+#pragma once
+#include <array>
+#include <chrono>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "resonant/core.hpp"
+#include "resonant/dsp.hpp"
+#include "resonant/kick.hpp"
+#include "resonant/modal.hpp"
+#include "resonant/modes.hpp"
+#include "resonant/params.hpp"
+#include "resonant/strings.hpp"
+
+namespace resonant {
+
+/* ------------------------------ sleep (src/engine/sleep.js) ------------------------------ */
+
+inline constexpr double SILENT = 1e-5;      // output below this counts as silence
+inline constexpr double SLEEP_AFTER = 0.5;  // seconds of silence, with nothing pushing, before a voice sleeps
+/** The loudest of x's samples. */
+double peakOf(std::span<const float> x);
+/** Seconds of silence after `seconds` more output whose peak was `peak` (back to 0 on any sound or push). */
+inline double quietAfter(double quiet, double peak, double seconds, bool pushing) {
+  return peak < SILENT && !pushing ? quiet + seconds : 0;
+}
+
+/* ------------------------------ the voices ------------------------------ */
+
+inline constexpr unsigned VIS_BLOCKS = 12;   // 128-sample blocks between visual reports
+
+/** Where a voice plays: the sound card's rate, and the audio time (s) of the next sample this voice outputs. */
+struct Host {
+  double rate;
+  std::function<double()> now;
+};
+
+/** A voice's visual report (src/cpu/sim.js: the 'vis' message). */
+struct Report {
+  bool asleep = false;
+  double load = 0;      // simulating time over audio time
+  std::string engine;   // grid, modal, modes, asleep
+  std::vector<float> u, e;
+  unsigned modes = 0;
+  std::optional<std::pair<double, double>> beater;   // the kick: contact force and the beater's position
+  struct String {
+    int fret;
+    std::vector<float> y;
+  };
+  std::vector<String> strings;
+};
+using Post = std::function<void(const Report &)>;
+
+/** A voice that simulates here: produce(n) gives n samples at its rate fs; they are resampled and queued. */
+class Sim {
+ public:
+  virtual ~Sim() = default;
+  virtual bool ready() const = 0;
+  bool asleep() const { return asleep_; }
+  /** Resampled samples waiting. */
+  unsigned queued() const { return fn_; }
+  double fs() const { return fs_; }
+  /** Add the next L samples at the sound card's rate into mix. */
+  void mixInto(float *mix, unsigned L);
+
+ protected:
+  Sim(Post post, double fs, Host host);
+  virtual bool pushing() const = 0;
+  virtual std::span<const float> produce(unsigned n) = 0;
+  virtual void report(unsigned L) = 0;
+  virtual void rated(double) {}
+  void setRate(double fs);
+  void wake() {
+    asleep_ = false;
+    quiet_ = 0;
+  }
+  /** Audio time (s) -> samples from now at the simulation rate, for an event due then (none: as soon as possible). */
+  int delayFor(std::optional<double> at) const;
+  double load() const { return busyMs_ / audioMs_; }
+
+  Post post_;
+  double fs_;
+  Host host_;
+  bool asleep_ = false;
+
+ private:
+  static constexpr unsigned FIFO = 16384;
+  Resampler rs_;
+  std::vector<float> fifo_, y_;
+  unsigned fr_ = 0, fn_ = 0;
+  double quiet_ = 0;
+  unsigned blocks_ = 0;
+  double busyMs_ = 0, audioMs_ = 0;
+};
+
+/* the grid voice's messages */
+struct GridSetup {
+  std::string inst;
+  double fs = 48000;
+  unsigned G = 0;
+  double R = 0;
+  std::string shape;
+  unsigned K = 1;
+  double frad = 2;
+  std::uint32_t mk = 0;
+  std::optional<double> actZ, actV, actT, actW;
+  int cfg = 0;
+};
+struct GridModes {
+  int cfg;
+  std::shared_ptr<const Modes> modes;
+  std::shared_ptr<const Operators> ops;
+  std::shared_ptr<const StressModes> airy;
+};
+struct GridParams {
+  unsigned K;
+  std::vector<double> P;
+};
+struct GridHit {
+  Hit h;   // startS is set from at
+  std::optional<double> at;
+};
+struct GridFinger {
+  bool on;
+  double pos[2];
+  double rub = 0;
+};
+struct GridMic {
+  std::uint32_t mk;
+};
+struct GridAct {
+  std::optional<double> z, v, T, w;
+};
+struct Clear {};
+using GridMsg = std::variant<GridModes, GridParams, GridHit, GridFinger, GridMic, GridAct, Clear>;
+
+/** A grid instrument (and its modes) on the CPU. */
+class GridSim : public Sim {
+ public:
+  GridSim(Post post, const GridSetup &d, Host host);
+  bool ready() const override { return !P_.empty(); }
+  void onMessage(const GridMsg &d);
+  const std::string &engine() const { return engine_; }
+  Core &core() { return core_; }
+  ModalEngine *modal() { return modal_.get(); }
+  const Excitation &excitation() const { return ex_; }
+
+ protected:
+  bool pushing() const override;
+  std::span<const float> produce(unsigned n) override;
+  void report(unsigned L) override;
+  void rated(double fs) override;
+
+ private:
+  std::span<const float> step(unsigned L);
+  const Spec &spec_;
+  Core core_;
+  StressModes stretch_;
+  unsigned K_;
+  Excitation ex_;
+  Pickup pickup_;
+  std::vector<float> obuf_;
+  std::vector<double> P_;
+  int cfg_;
+  std::unique_ptr<ModalEngine> modal_;
+  std::shared_ptr<const StressModes> airy_;
+  std::string engine_ = "grid";
+  double since_ = 0;
+  bool gridRan_ = false;
+};
+
+/* the kick's messages */
+struct KickShow {
+  KickDisplay display;
+  std::vector<std::uint32_t> ix;   // the drawing grid's inside cells
+  double scale;
+  unsigned NN;
+};
+struct KickModelMsg {
+  std::shared_ptr<const KickModel> model;
+  std::optional<Beater> beater;
+  std::optional<double> gain;
+  KickShow display;
+};
+struct KickStroke {
+  double v, hold = 0;
+  std::shared_ptr<const std::vector<float>> kin, top;
+  std::optional<double> at;
+};
+struct KickRelease {};
+struct KickBeater {
+  Beater beater;
+};
+struct KickMic {
+  std::string mic;
+  double gain;
+  std::optional<Outside> outside;
+};
+using KickMsg = std::variant<KickModelMsg, KickStroke, KickRelease, KickBeater, KickMic, Clear>;
+
+/** The kick drum's modal engine. */
+class KickSim : public Sim {
+ public:
+  KickSim(Post post, const KickModelMsg &d, Host host);
+  bool ready() const override { return kick_.ready(); }
+  void onMessage(const KickMsg &d);
+  KickEngine &kick() { return kick_; }
+
+ protected:
+  bool pushing() const override;
+  std::span<const float> produce(unsigned n) override;
+  void report(unsigned L) override;
+
+ private:
+  struct Due {
+    int n;
+    KickStroke s;
+  };
+  void strike(const KickStroke &s);
+  KickEngine kick_;
+  std::string mic_ = "inside";
+  double gain_ = 1;
+  KickShow display_;
+  std::vector<float> disp_, glow_, dispU_, buf_;
+  std::vector<Due> due_;
+};
+
+/* a string instrument's messages */
+struct StringSetup {
+  std::string inst;   // bass, guitar
+  double fs = 48000;
+  TableOpts tables;
+  double gain = 1;
+  AmpKind ampKind = AmpKind::bass;
+  AmpKnobs amp;
+};
+struct StringNote {
+  unsigned s;
+  int fret;
+  std::optional<Pluck> how;
+  std::optional<double> hold;
+  std::optional<double> at, later;
+};
+struct StringOff {
+  unsigned s;
+  double damp;
+  std::optional<double> at, later;
+};
+struct StringTablesMsg {
+  TableOpts tables;
+  std::optional<double> at, later;
+};
+struct StringBendMsg {
+  unsigned s;
+  double semis, vib = 0;
+  std::optional<double> at, later;
+};
+struct StringAmpMsg {
+  AmpKnobs amp;
+};
+using StringMsg = std::variant<StringNote, StringOff, StringTablesMsg, StringBendMsg, StringAmpMsg, Clear>;
+
+/** A bass or guitar: its strings' modes, the hands' events at their samples, the amp after the pickups. */
+class StringSim : public Sim {
+ public:
+  StringSim(Post post, const StringSetup &d, Host host);
+  bool ready() const override { return e_.ready(); }
+  void onMessage(const StringMsg &d);
+  StringEngine &strings() { return e_; }
+
+ protected:
+  bool pushing() const override { return !due_.empty(); }
+  std::span<const float> produce(unsigned n) override;
+  void report(unsigned L) override;
+
+ private:
+  using Timed = std::variant<StringNote, StringOff, StringTablesMsg, StringBendMsg>;
+  struct Due {
+    int n;
+    Timed d;
+  };
+  void apply(const Timed &d, int at);
+  StringParams P_;
+  StringEngine e_;
+  double gain_;
+  StringAmp amp_;
+  std::vector<Due> due_;
+  std::vector<float> buf_;
+};
+
+}  // namespace resonant

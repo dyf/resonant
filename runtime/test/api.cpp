@@ -537,3 +537,171 @@ API const std::uint32_t *rs_stre_block(StringEngine *e, unsigned *words) {
   return b.data();
 }
 API unsigned rs_stre_pending(StringEngine *e) { return unsigned(e->pending()); }
+
+// --- module 8: the simulating voices ---
+#include "resonant/sim.hpp"
+
+namespace {
+// a voice, the clock its host reads (set by the test), and the reports it posted
+struct SimBox {
+  double now = 0;
+  std::unique_ptr<Sim> sim;
+  GridSim *g = nullptr;
+  KickSim *k = nullptr;
+  StringSim *s = nullptr;
+  std::vector<Report> reports;
+};
+Host hostOf(SimBox *b, double rate) { return Host{rate, [b] { return b->now; }}; }
+Post postOf(SimBox *b) { return [b](const Report &r) { b->reports.push_back(r); }; }
+std::optional<double> opt(double v) { return std::isnan(v) ? std::nullopt : std::optional<double>(v); }
+AmpKnobs knobsOf(const double *k) { return k ? AmpKnobs{opt(k[0]), opt(k[1]), opt(k[2]), opt(k[3])} : AmpKnobs{}; }
+TableOpts tablesOf(const double *t) { return t ? TableOpts{t[0], t[1], t[2], t[3]} : TableOpts{}; }
+}  // namespace
+
+API double rs_peak_of(const float *x, unsigned n) { return peakOf(std::span<const float>(x, n)); }
+API double rs_quiet_after(double quiet, double peak, double seconds, int pushing) {
+  return quietAfter(quiet, peak, seconds, pushing != 0);
+}
+
+API void rs_sim_free(SimBox *b) { delete b; }
+API void rs_sim_now(SimBox *b, double t) { b->now = t; }
+API void rs_sim_mix(SimBox *b, float *mix, unsigned L) { b->sim->mixInto(mix, L); }
+API int rs_sim_asleep(SimBox *b) { return b->sim->asleep(); }
+API unsigned rs_sim_queued(SimBox *b) { return b->sim->queued(); }
+API int rs_sim_ready(SimBox *b) { return b->sim->ready(); }
+API void rs_sim_clear(SimBox *b) {
+  if (b->g) b->g->onMessage(Clear{});
+  if (b->k) b->k->onMessage(Clear{});
+  if (b->s) b->s->onMessage(Clear{});
+}
+API unsigned rs_sim_reports(SimBox *b) { return unsigned(b->reports.size()); }
+API void rs_sim_reports_clear(SimBox *b) { b->reports.clear(); }
+API const char *rs_report_engine(SimBox *b, unsigned i) { return b->reports[i].engine.c_str(); }
+API int rs_report_asleep(SimBox *b, unsigned i) { return b->reports[i].asleep; }
+API unsigned rs_report_modes(SimBox *b, unsigned i) { return b->reports[i].modes; }
+// what: 0 u, 1 e
+API unsigned rs_report_n(SimBox *b, unsigned i, int what) {
+  const Report &r = b->reports[i];
+  return unsigned(what == 0 ? r.u.size() : what == 1 ? r.e.size() : r.strings.size());
+}
+API const float *rs_report_data(SimBox *b, unsigned i, int what) {
+  return what == 0 ? b->reports[i].u.data() : b->reports[i].e.data();
+}
+API double rs_report_beater(SimBox *b, unsigned i, int j) {
+  const auto &bt = b->reports[i].beater;
+  return !bt ? -1e300 : j == 0 ? bt->first : bt->second;
+}
+API const float *rs_report_string(SimBox *b, unsigned i, unsigned s, int *fret) {
+  const auto &st = b->reports[i].strings[s];
+  *fret = st.fret;
+  return st.y.data();
+}
+
+// a grid voice; act: z, v, T, w (NaN: unset)
+API SimBox *rs_gsim_new(const char *inst, double fs, unsigned G, double R, const char *shape, unsigned K, double frad,
+                        unsigned mk, const double *act, int cfg, double rate) {
+  auto *b = new SimBox();
+  GridSetup d;
+  d.inst = inst;
+  d.fs = fs;
+  d.G = G;
+  d.R = R;
+  d.shape = shape;
+  d.K = K;
+  d.frad = frad;
+  d.mk = mk;
+  if (act) {
+    d.actZ = opt(act[0]);
+    d.actV = opt(act[1]);
+    d.actT = opt(act[2]);
+    d.actW = opt(act[3]);
+  }
+  d.cfg = cfg;
+  auto g = std::make_unique<GridSim>(postOf(b), d, hostOf(b, rate));
+  b->g = g.get();
+  b->sim = std::move(g);
+  return b;
+}
+API void rs_gsim_modes(SimBox *b, int cfg, const Modes *m, const Operators *o, const StressModes *a) {
+  b->g->onMessage(GridModes{cfg, std::make_shared<Modes>(*m), std::make_shared<Operators>(*o),
+                            a ? std::make_shared<StressModes>(*a) : nullptr});
+}
+API void rs_gsim_params(SimBox *b, unsigned K, const double *P, unsigned n) {
+  b->g->onMessage(GridParams{K, std::vector<double>(P, P + n)});
+}
+API void rs_gsim_hit(SimBox *b, double x, double y, double w, double amp, double durS, double at) {
+  b->g->onMessage(GridHit{Hit{x, y, w, amp, durS, 0}, opt(at)});
+}
+API void rs_gsim_finger(SimBox *b, int on, double px, double py, double rub) {
+  b->g->onMessage(GridFinger{on != 0, {px, py}, rub});
+}
+API void rs_gsim_mic(SimBox *b, unsigned mk) { b->g->onMessage(GridMic{mk}); }
+API void rs_gsim_act(SimBox *b, const double *act) {
+  b->g->onMessage(GridAct{opt(act[0]), opt(act[1]), opt(act[2]), opt(act[3])});
+}
+API const char *rs_gsim_engine(SimBox *b) { return b->g->engine().c_str(); }
+
+// the kick; beater: K, p, lam (null: none); gain NaN: none
+static KickModelMsg kickMsg(const KickPtr *m, const double *beater, double gain, const KickDisplay *d,
+                            const std::uint32_t *ix, unsigned nix, double scale, unsigned NN) {
+  KickModelMsg x;
+  x.model = *m;
+  if (beater) x.beater = Beater{beater[0], beater[1], beater[2]};
+  x.gain = opt(gain);
+  x.display = KickShow{*d, std::vector<std::uint32_t>(ix, ix + nix), scale, NN};
+  return x;
+}
+API SimBox *rs_ksim_new(const KickPtr *m, const double *beater, double gain, const KickDisplay *d, const std::uint32_t *ix,
+                        unsigned nix, double scale, unsigned NN, double rate) {
+  auto *b = new SimBox();
+  auto k = std::make_unique<KickSim>(postOf(b), kickMsg(m, beater, gain, d, ix, nix, scale, NN), hostOf(b, rate));
+  b->k = k.get();
+  b->sim = std::move(k);
+  return b;
+}
+API void rs_ksim_model(SimBox *b, const KickPtr *m, const double *beater, double gain, const KickDisplay *d,
+                       const std::uint32_t *ix, unsigned nix, double scale, unsigned NN) {
+  b->k->onMessage(kickMsg(m, beater, gain, d, ix, nix, scale, NN));
+}
+API void rs_ksim_stroke(SimBox *b, double v, double hold, const float *kin, unsigned nk, const float *top, unsigned nt,
+                        double at) {
+  KickStroke s{v, hold, nullptr, nullptr, opt(at)};
+  if (kin) s.kin = std::make_shared<std::vector<float>>(kin, kin + nk);
+  if (top) s.top = std::make_shared<std::vector<float>>(top, top + nt);
+  b->k->onMessage(s);
+}
+API void rs_ksim_release(SimBox *b) { b->k->onMessage(KickRelease{}); }
+API void rs_ksim_beater(SimBox *b, double K, double p, double lam) { b->k->onMessage(KickBeater{Beater{K, p, lam}}); }
+API void rs_ksim_mic(SimBox *b, const char *mic, double gain, const double *outside) {
+  KickMic m{mic, gain, std::nullopt};
+  if (outside) m.outside = Outside{outside[0], outside[1]};
+  b->k->onMessage(m);
+}
+
+// a string instrument; tables: age, pickup, action, relief; knobs: tone, drive, mid, inGain (NaN: unset)
+API SimBox *rs_ssim_new(const char *inst, double fs, const double *tables, double gain, int guitarAmp,
+                        const double *knobs, double rate) {
+  auto *b = new SimBox();
+  StringSetup d{inst, fs, tablesOf(tables), gain, guitarAmp ? AmpKind::guitar : AmpKind::bass, knobsOf(knobs)};
+  auto s = std::make_unique<StringSim>(postOf(b), d, hostOf(b, rate));
+  b->s = s.get();
+  b->sim = std::move(s);
+  return b;
+}
+// how: x, width, angle, force, time (null: no pluck); hold, at, later NaN: none
+API void rs_ssim_note(SimBox *b, unsigned s, int fret, const double *how, double hold, double at, double later) {
+  StringNote n{s, fret, std::nullopt, opt(hold), opt(at), opt(later)};
+  if (how) n.how = Pluck{how[0], how[1], how[2], how[3], how[4]};
+  b->s->onMessage(n);
+}
+API void rs_ssim_off(SimBox *b, unsigned s, double damp, double at, double later) {
+  b->s->onMessage(StringOff{s, damp, opt(at), opt(later)});
+}
+API void rs_ssim_tables(SimBox *b, const double *tables, double at, double later) {
+  b->s->onMessage(StringTablesMsg{tablesOf(tables), opt(at), opt(later)});
+}
+API void rs_ssim_bend(SimBox *b, unsigned s, double semis, double vib, double at, double later) {
+  b->s->onMessage(StringBendMsg{s, semis, vib, opt(at), opt(later)});
+}
+API void rs_ssim_amp(SimBox *b, const double *knobs) { b->s->onMessage(StringAmpMsg{knobsOf(knobs)}); }
+API int rs_ssim_fret(SimBox *b, unsigned s) { return b->s->strings().model().frets[s]; }
