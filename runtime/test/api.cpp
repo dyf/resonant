@@ -1009,6 +1009,7 @@ API GpuRender *rs_goff_new(const char *score, double rate, unsigned seed, int st
   return r;
 }
 API int rs_goff_advance(GpuRender *r) { return r->off.advance() ? 1 : 0; }
+API int rs_goff_again(GpuRender *r) { return r->off.again() ? 1 : 0; }
 API void rs_goff_mix(GpuRender *r) { r->off.mix(); }
 API Rendered *rs_goff_finish(GpuRender *r) {
   auto *o = new Rendered();

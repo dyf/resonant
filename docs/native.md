@@ -406,13 +406,79 @@ between steps.
      a 1e-7 nudge of the strokes moves the JavaScript against itself by up to 0.73 and 0.80, and native
      against the JavaScript measured up to 1.22 and 0.97 over four nudges of the groove. The mix is within
      the step 0 limits. Natively the 6 s groove renders in 4.7 s, modes included (the JavaScript: 8.1 s).
+   - **Module 10, the GPU.** *(Done; brought forward from step 5.)* Step 4 deletes the JavaScript runtime,
+     and the GPU voices were about 20 of its modules (grids, parameters, the modes and the policy, the kick's
+     and strings' models, the mix's ring voice), with CPU and GPU voices playing in one session under Auto.
+     So the GPU came first, and step 4 deletes the runtime whole. Five parts:
+     - *WGSL templates.* The page wrote its WGSL at run time: the language compiled, constants per grid,
+       the cell code unrolled per thread slot, each kernel rewritten into the kit. Now the compiler writes,
+       at build time, each instrument's kit-ready kernel as a template (bundled into the page,
+       `dist/kit_wgsl.inc` for the C++) with the numbers as `__R_name__` placeholders and one block per
+       slot, and a small expander fills them in, in JavaScript (`src/engine/wgsl-template.js`) and in C++
+       (`runtime/src/wgsl.cpp`).
+       `test/unit/wgsl-templates.test.js` checks a kit expanded from the templates equals the old
+       generators' output character for character, over every instrument, outline, GPU grid size,
+       workgroup and subgroups setting, and the page now runs the templates.
+     - *Dawn* (`build/dawn.js`, into `.deps/`, pinned by hash). Natively mmozeiko/build-dawn's
+       `webgpu_dawn.dll`: Dawn's own Windows release is a static MSVC library, whose C++ llvm-mingw can't
+       link, and the DLL's boundary is `webgpu.h`, which is C. Under Emscripten Dawn's `emdawnwebgpu`
+       port; in Node the `webgpu` package (Dawn for Node), which the tests give to emdawnwebgpu as
+       `navigator.gpu`.
+     - *The host* (`runtime/src/gpu.cpp`): `src/core/gpu.js` against `webgpu.h`. The adapter, limits,
+       subgroups and timestamps; the kit's buffers, rebuilt (state carried across) when a voice comes or
+       goes; batches, up to three a voice in flight, read back through callbacks. Nothing blocks: natively
+       `process()` runs the callbacks that are due (`settle()` until none are pending), under Emscripten
+       the event loop does.
+     - *The GPU voices* (`runtime/src/gpu_voices.cpp`, `gpu_layout.cpp`), the GPU half of
+       `src/core/voices.js`. A grid instrument on the GPU with its modes beside it on the CPU, handing over
+       both ways; the hi-hat's batch schedule; the kick, toms and strings as modal kernels, their events
+       lowered into table writes and kernel events within a batch. Each keeps a little ahead of the audio
+       clock, sleeps when silent, and sends its samples to a ring voice in the mix. The modal layouts are
+       data from `build/kit-data.js`. `GpuVoices` gives them to a `Session`, so the session needs no GPU of
+       its own, and `Session::tick` puts every voice's batch in one submit. The string hands are shared by
+       both engines.
+     - *The renderer.* `Offline` renders a chunk at a time, waiting for the GPU's batches before mixing.
+       `resonant-render ... [--backend cpu|gpu]` opens Dawn when the score or the flag asks for the GPU
+       ("no GPU" without an adapter, or in a build without Dawn).
+
+     Under Emscripten on the same Dawn and GPU as the JavaScript, the C++ matches it **to the bit**. Every
+     batch's samples and state read back match in `test/runtime/gpu.test.js`: each grid instrument, the
+     whole kit with the kick's modal kernel, a voice released mid-way, a retime, a state written in. Scores
+     rendered with backend `gpu` match in `test/runtime/gpu-offline.test.js`, the mix, every stem and the
+     underruns (none): each drum alone; strokes and notes after a rest; the strings with legato, a slide, a
+     bend and chords; the kit with the hi-hat's pedal and foot, a rebuild, a buried stroke and a retuning.
+     Planted errors each fail them: a retime skipped, the kit's state not carried across a rebuild, the
+     hi-hat's schedule skipped, a strum's spread ignored, a retuning's motion dropped, and each of the last
+     three bugs below put back.
+
+     The comparisons found five bugs in the JavaScript's GPU voices, fixed on both sides (the first two by
+     the bit-for-bit test, the rest by the GPU against the CPU and by counting underruns):
+     - The hi-hat's schedule kept "the crash is off" under the same key as the offset to the bottom
+       cymbal, so both cymbals' clearance was read from the top one.
+     - The offline renderer ticked GPU voices while the kit was rebuilding, and every batch was refused
+       until it finished.
+     - A sleeping modal voice (kick, toms, strings) placed a stroke from the clock where it fell asleep,
+       so the first stroke after a rest came late by the rest's length (in the groove, the toms by 1 s).
+     - A grid voice playing its modes went to sleep before sending the batch that put it to sleep, so its
+       ring, told to go idle, was fed again and counted an underrun every quarter second until the next
+       stroke.
+     - A batch cut short (an event that must wait for the next one) left its voice behind for the chunk:
+       the offline renderer ticks again, once the batches are in, until no voice sends one.
+
+     Natively (`test/native/test_gpu.py`) the GPU differs from the CPU by design (float32 kernels, the
+     hi-hat's schedule), so each piece is checked for what is heard, with the CPU on the GPU's grid sizes
+     (a finer grid sounds different: the hi-hat's 88 cells ring 8 dB louder than the CPU's 32, on either
+     backend). Every 125 ms window's peak is within 6 dB of the CPU's (3.0 measured, in the chaotic
+     pieces' decays; a stroke moved or lost is 20 or more), the band spectrum within 2 dB (0.93) and the
+     envelope within 1.5 (0.68), and no ring runs dry. The 6 s groove renders in 7.3 s on the RTX 5070 Ti:
+     5.7 s to start, which is the modes for the GPU's finer grids solved first, and 1.6 s for the sound.
 4. **The browser on the engine.** The worklet and the voice workers host `resonant.wasm` (built by
    Emscripten) instead of the JavaScript sims and mixer, and the page drives the engine's session. The
    JavaScript runtime is deleted. The browser suite is the acceptance test. The page stays one file: the
    WebAssembly is inlined, as `kit.wasm` is now.
-5. **The GPU, natively.** Port the GPU host (module 10) against `webgpu.h`. Natively it runs on Dawn; in the
-   page, on Emscripten's WebGPU. `test_offline.py`'s checks (onsets, loudness against the CPU, no late
-   batches) run on both.
+   The page's GPU voices become the C++ ones too, on emdawnwebgpu (module 10).
+5. **The GPU, natively.** *(Done early, as module 10, so step 4 could delete the whole runtime.)* Left for
+   here: the GPU references (step 0), and the page's own GPU checks (`test/browser`) against the engine.
 6. **Threads.** The native driver's pool runs voices side by side, waiting at each chunk. The test is the
    same output for 1, 2 and N threads. A large grid could later be split across threads by rows.
 7. **The Python module.** `import resonant`:
@@ -440,8 +506,9 @@ between steps.
   On Windows without a `python` on PATH, install it with `uv run --no-project python emsdk.py install latest`;
   `build/runtime.js` finds emsdk's own Python through `$EMSDK`. With llvm-mingw on PATH too, set
   `$WASI_SDK_PATH`: the two clangs share a name, and only wasi-sdk's targets WebAssembly.
-- Dawn. It has no official prebuilt binaries to rely on, so build it from source in CMake (slow the first
-  time, then cached), or use a pinned prebuilt if one turns out to be trustworthy. Decide in step 5.
+- Dawn, fetched by `build/dawn.js` into `.deps/`, pinned by hash (module 10): natively mmozeiko/build-dawn's
+  DLL, which llvm-mingw links through `webgpu.h`; under Emscripten Dawn's `emdawnwebgpu` port. Node's tests
+  use the `webgpu` package.
 - Python through uv: nanobind and scikit-build-core.
 
 ## Risks
@@ -453,13 +520,15 @@ between steps.
   that changes (served pages, cross-origin isolation), the native threading can be reused.
 - **The page's size.** The Emscripten build with the runtime will be larger than today's `kit.wasm` (134
   KB). It is still inlined, and the page is already ~750 KB.
-- **The GPU on Emscripten.** `emdawnwebgpu` is the newer of Emscripten's two WebGPU ports. Step 5 checks it
-  against the page's current GPU path before the JavaScript host is removed.
+- **The GPU on Emscripten.** `emdawnwebgpu` is the newer of Emscripten's two WebGPU ports. Module 10 checked
+  it in Node, on Dawn, against the JavaScript host to the bit; in a browser it is first checked in step 4.
 
 ## Decided, and open
 
 - Decided: C++ for the runtime; the instruments as generated data (`kit.json`, `kit_specs.inc`); `setParams`
   in the instrument language (module 9: done); the compiler stays in JavaScript at build time; messages as the engine's
-  interface; no wasm threads in the browser; Dawn natively; tolerance-based references (step 2: checkpoints).
-- Open: Dawn from source or prebuilt (step 5); the Python API's details beyond
+  interface; no wasm threads in the browser; Dawn natively; tolerance-based references (step 2: checkpoints);
+  Dawn prebuilt and pinned, natively mmozeiko/build-dawn's DLL (Dawn's own Windows release is a static MSVC
+  library llvm-mingw can't link), and WGSL as templates the compiler writes (module 10).
+- Open: the Python API's details beyond
   the sketch (step 7); whether Node stays a supported host after step 8.

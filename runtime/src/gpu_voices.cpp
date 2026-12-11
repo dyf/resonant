@@ -32,7 +32,8 @@ class GpuTimed : public Base {
   /** Sim samples from now until audio time at (1: as soon as possible). */
   int delayFor(std::optional<double> at) {
     // from what it has produced, or (asleep, or before its first batch) from now: its next batch starts there
-    const double rate = this->mixer().rate(), from = produced_ ? *produced_ : this->mixer().host().now() * rate;
+    // (asleep: what it produced before it slept is stale, and an event is lowered before queue() wakes it)
+    const double rate = this->mixer().rate(), from = produced_ && !asleep_ ? *produced_ : this->mixer().host().now() * rate;
     if (!at) return 1;
     return int(std::max(1.0, jsRound(((*at * rate - from) * this->fs_) / rate)));
   }
@@ -321,11 +322,11 @@ class GpuGridVoice : public GpuTimed<Voice> {
     const auto run = m->run(k, ex_);
     const std::vector<float> s(run.begin(), run.end());
     advance(ex_, k, fs_);
-    listen(s);
     if (clock.running) {
       ring_->samples(s, fs_);
       sent(k, clock);
     }
+    listen(s);   // after sending: a batch that puts the voice to sleep idles the ring after its samples, not before
     if (++frames_ % 3 == 0) m->field(std::exp(-0.05 / engine::glowTime));   // (the picture's glow)
   }
   /** Grid sounding. Once the crash has faded, stop submitting, let the GPU finish, and hand its state to the modes. */

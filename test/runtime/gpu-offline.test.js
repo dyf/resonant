@@ -60,7 +60,10 @@ async function native(score, rate, seed) {
   let h;
   try { h = rt._rs_goff_new(sp, rate, seed, 1); } finally { rt._free(sp); }
   while (rt._rs_goff_advance(h)) {
-    await until(() => rt._rs_gpu_reading() === 0, 'the C++ host\'s batches');
+    while (rt._rs_gpu_reading() > 0) {
+      await until(() => rt._rs_gpu_reading() === 0, 'the C++ host\'s batches');
+      if (!rt._rs_goff_again(h)) break;
+    }
     rt._rs_goff_mix(h);
   }
   const o = rt._rs_goff_finish(h);
@@ -82,7 +85,8 @@ async function same(name, score, { rate = 48000, seed = score.seed ?? 1 } = {}) 
   score = { backend: 'gpu', ...score };
   const a = await js(score, rate, seed), b = await native(score, rate, seed);
   assert.equal(rt._rs_gpu_errors(), 0, `${name}: the C++ host's device errors`);
-  assert.equal(b.unders, a.unders, `${name}: GPU voices falling behind (the JavaScript's, the C++'s)`);
+  // the renderers wait for every batch, so a ring running dry is a voice's own clock gone wrong
+  assert.deepEqual([a.unders, b.unders], [0, 0], `${name}: GPU voices falling behind (the JavaScript's, the C++'s)`);
   assert.deepEqual(Object.keys(b.stems).sort(), Object.keys(a.stems).sort(), `${name}: stems`);
   for (const [p, x] of Object.entries(a.stems)) {
     const i = firstDiff(x, b.stems[p]);
@@ -102,6 +106,13 @@ for (const piece of ['drum', 'snare', 'crash', 'ride', 'hihat', 'kick', 'tom1'])
     await same(piece, { seconds: 1, seed: 2, kit: { [piece]: {} }, events: [hit(0.01, piece), hit(0.3, piece, 0.6)] });
   });
 }
+
+test('GPU voices match: strokes and notes after a rest (the voices asleep)', { skip, timeout: 300000 }, async () => {
+  await same('rest', {
+    seconds: 2.2, seed: 3, kit: { tom1: {}, bass: {}, drum: {}, ride: {} },
+    events: [hit(1.5, 'tom1'), hit(1.6, 'drum'), { t: 1.7, piece: 'bass', gesture: 'note', on: true, pitch: 33, vel: 0.9 }, hit(1.8, 'ride', 0.8)],
+  });
+});
 
 test('GPU voices match: the strings', { skip, timeout: 300000 }, async () => {
   await same('strings', {

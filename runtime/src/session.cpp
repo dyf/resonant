@@ -577,6 +577,7 @@ constexpr unsigned BLOCK = 128;           // samples the mixer renders at a time
 constexpr unsigned CHUNK = 8 * BLOCK;     // samples between event deliveries
 constexpr unsigned MARGIN = 256;
 constexpr unsigned LEAD = 2 * MARGIN;     // events go to the voices this many samples before their chunk
+constexpr unsigned PASSES = 16;           // GPU ticks a chunk at most (each after the last's batches are delivered)
 }  // namespace
 
 Offline::Offline(double rate, std::uint32_t seed, GpuHost *gpu)
@@ -587,6 +588,7 @@ struct Offline::Run {
   std::vector<const Json *> events;
   std::vector<std::string> pieces;
   std::size_t total = 0, next = 0;
+  unsigned pass = 0;   // GPU ticks this chunk, less one
   Result out;
 };
 
@@ -631,7 +633,10 @@ void Offline::apply(const Json &e) {
 Offline::Result Offline::render(const Json &score, bool stems) {
   start(score, stems);
   while (advance()) {
-    if (gpu_ && !gpu_->settle()) throw std::runtime_error("the GPU did not finish a batch");
+    while (gpu_ && gpu_->reading()) {
+      if (!gpu_->settle()) throw std::runtime_error("the GPU did not finish a batch");
+      if (!again()) break;
+    }
     mix();
   }
   return finish();
@@ -705,7 +710,19 @@ bool Offline::advance() {
   if (n_ >= R.total) return false;
   // the events due by the end of this chunk (and a little beyond), with their times; then every GPU voice's batch
   while (R.next < R.events.size() && R.events[R.next]->num("t").value_or(0) * rate_ < double(n_ + CHUNK + LEAD)) apply(*R.events[R.next++]);
-  if (gpu_) session_.tick({true, double(n_) / rate_, rate_, (CHUNK + MARGIN) / rate_, 4096});
+  R.pass = 0;
+  if (gpu_) session_.tick(clock());
+  return true;
+}
+
+Clock Offline::clock() const { return {true, double(n_) / rate_, rate_, (CHUNK + MARGIN) / rate_, 4096}; }
+
+bool Offline::again() {
+  // a batch cut short (at an event that must wait for the next) leaves its voice behind: tick again (a voice as
+  // far ahead as it wants sends nothing), as src/core/offline.js does
+  Run &R = *run_;
+  if (!gpu_ || ++R.pass >= PASSES) return false;
+  session_.tick(clock());
   return true;
 }
 

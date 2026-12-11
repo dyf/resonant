@@ -17,6 +17,7 @@ const BLOCK = 128;            // samples the mixer renders at a time: as the wor
 const CHUNK = 8 * BLOCK;      // samples between GPU batches (and event deliveries)
 const MARGIN = 256;           // samples GPU voices keep ready beyond the chunk
 const LEAD = 2 * MARGIN;      // events go to the voices this many samples before their chunk, so none arrives late
+const PASSES = 16;            // GPU ticks a chunk at most (each after the last's batches are delivered)
 
 export class Offline {
   /**
@@ -94,8 +95,14 @@ export class Offline {
       while (next < events.length && events[next].t * rate < this.n + CHUNK + LEAD) await this.apply(events[next++]);
       // a voice rebuilt or dropped rebuilds the GPU's kit behind it: until then it takes no batch (no dropouts here)
       await this.gpu?.kit?.building;
-      s.tick({ running: true, now: T, rate, ahead: (CHUNK + MARGIN) / rate, maxBatch: TAPE_CAPACITY });
-      if (this.gpu) await this.gpu.settle();
+      // a batch cut short (at an event that must wait for the next) leaves its voice behind: with the batches
+      // delivered, tick again until none goes out (a voice as far ahead as it wants sends nothing)
+      const clock = { running: true, now: T, rate, ahead: (CHUNK + MARGIN) / rate, maxBatch: TAPE_CAPACITY };
+      for (let pass = 0; pass < PASSES; pass++) {
+        s.tick(clock);
+        if (!this.gpu?.reading?.size) break;
+        await this.gpu.settle();
+      }
       const end = Math.min(total, this.n + CHUNK);
       while (this.n < end) {
         const [l, r] = this.mixer.render(BLOCK), m = Math.min(BLOCK, total - this.n);

@@ -226,7 +226,9 @@ const GpuTimed = (Base) => class extends Base {
   /** Sim samples from now until audio time at (1: as soon as possible). */
   delayFor(at) {
     // from what it has produced, or (asleep, or before its first batch) from now: its next batch starts there
-    const rate = this.env.audio.sampleRate, now = this.env.audio.now, from = this.produced ?? (now != null ? now * rate : null);
+    // (asleep: what it produced before it slept is stale, and an event is lowered before queue() wakes it)
+    const rate = this.env.audio.sampleRate, now = this.env.audio.now;
+    const from = (this.asleep ? null : this.produced) ?? (now != null ? now * rate : null);
     if (at == null || from == null) return 1;
     return Math.max(1, Math.round(((at * rate - from) * this.fs) / rate));
   }
@@ -319,8 +321,8 @@ class GpuVoice extends GpuTimed(GridVoice) {
     const t0 = performance.now();
     const s = m.run(k, this.ex);
     advance(this.ex, k, this.fs);
-    this.listen(s);
     if (send) { this.sendSamples(s); this.produced += (k * clock.rate) / this.fs; }
+    this.listen(s);   // after sending: a batch that puts the voice to sleep idles the ring after its samples, not before
     if (++this.frames % 3 === 0) this.surface = m.field(Math.exp(-0.05 / ENGINE.glowTime));
     this.env.load(this, (performance.now() - t0) / ((k / this.fs) * 1000), null);
   }

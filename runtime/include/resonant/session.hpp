@@ -258,16 +258,20 @@ class Offline {
   Result render(const Json &score, bool stems = false);
   /**
    * The same a chunk at a time, for a host whose GPU results come from an event loop (Emscripten): start(), then
-   * while advance() (the events due, then every GPU voice's next batch), wait for the GPU, then mix(); finish().
+   * while advance() (the events due, then every GPU voice's next batch): while the GPU is reading, wait for it,
+   * then again() (false: done); then mix(). Then finish().
    */
   void start(const Json &score, bool stems = false);
   bool advance();
+  /** With the batches delivered, every GPU voice's next batch again (a voice left behind by one cut short). */
+  bool again();
   void mix();
   Result finish();
   Session &session() { return session_; }
 
  private:
   void apply(const Json &e);
+  Clock clock() const;
   struct Run;
   std::unique_ptr<Run> run_;
   GpuHost *gpu_;

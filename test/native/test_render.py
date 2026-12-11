@@ -71,9 +71,9 @@ def test_scores(rendered):
 
 
 def test_errors(tmp_path):
-    """What the JavaScript refuses, the native renderer refuses too, with the reason."""
+    """What the JavaScript refuses, the native renderer refuses too, with the reason. (backend gpu without a GPU:
+    'no GPU', which test_gpu.py's renders skip on.)"""
     for score, why in [({'events': [R.hit(0, 'cowbell')]}, 'no piece cowbell'),
-                       ({'backend': 'gpu', 'events': [R.hit(0, 'snare')]}, 'no GPU'),
                        ({'kit': {'kick': {'kmic': 'top'}}, 'events': [R.hit(0, 'kick')]}, 'no top mic')]:
         (tmp_path / 's.json').write_text(json.dumps(score), encoding='utf-8')
         r = subprocess.run([str(R.EXE), str(tmp_path / 's.json'), str(tmp_path / 'o.wav')], capture_output=True, text=True)

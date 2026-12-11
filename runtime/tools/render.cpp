@@ -1,9 +1,10 @@
 // Render a score (docs/headless.md) with the C++ runtime, as bin/render.js does with the JavaScript's:
 //
-//   resonant-render score.json out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir]
+//   resonant-render score.json out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--backend cpu|gpu]
 //
-// The score's rate and seed are used unless given here. The WAV is float32 (format 3) or PCM, as src/core/offline.js
-// wavBytes writes it. Errors go to stderr with exit code 1.
+// The score's rate, seed and backend are used unless given here. With backend gpu the pieces run on the GPU (Dawn,
+// docs/native.md module 10) when the build has one and the machine an adapter; otherwise "no GPU". The WAV is float32
+// (format 3) or PCM, as src/core/offline.js wavBytes writes it. Errors go to stderr with exit code 1.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -15,6 +16,11 @@
 #include <vector>
 
 #include "resonant/session.hpp"
+#ifdef RESONANT_GPU
+#include <memory>
+#include "resonant/gpu.hpp"
+#include "resonant/gpu_voices.hpp"
+#endif
 
 using namespace resonant;
 
@@ -60,7 +66,7 @@ int main(int argc, char **argv) {
     double rate = 0;
     long seed = -1;
     unsigned bits = 32;
-    std::string stems;
+    std::string stems, backend;
     for (int i = 1; i < argc; i++) {
       const std::string a = argv[i];
       const auto next = [&]() -> std::string {
@@ -71,21 +77,39 @@ int main(int argc, char **argv) {
       else if (a == "--seed") seed = std::stol(next());
       else if (a == "--bits") bits = unsigned(std::stoul(next()));
       else if (a == "--stems") stems = next();
+      else if (a == "--backend") backend = next();
       else pos.push_back(a);
     }
-    if (pos.size() != 2 || (bits != 16 && bits != 24 && bits != 32)) {
-      std::cerr << "usage: resonant-render score.json out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir]\n";
+    if (pos.size() != 2 || (bits != 16 && bits != 24 && bits != 32) || (!backend.empty() && backend != "cpu" && backend != "gpu")) {
+      std::cerr << "usage: resonant-render score.json out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--backend cpu|gpu]\n";
       return 2;
     }
     std::ifstream f(pos[0], std::ios::binary);
     if (!f) throw std::runtime_error("cannot read " + pos[0]);
     std::stringstream ss;
     ss << f.rdbuf();
-    const Json score = Json::parse(ss.str());
+    Json score = Json::parse(ss.str());
+    if (!backend.empty()) {   // the score's backend, replaced
+      if (!score.isObject()) throw std::invalid_argument("a score is a JSON object");
+      Json::Object o;
+      for (const auto &kv : score.object()) if (kv.first != "backend") o.push_back(kv);
+      o.emplace_back("backend", Json(backend));
+      score = Json(std::move(o));
+    }
     if (rate == 0) rate = score.num("rate").value_or(48000);
     if (seed < 0) seed = long(score.num("seed").value_or(1));
-    Offline off(rate, std::uint32_t(seed));
+    GpuHost *host = nullptr;
+#ifdef RESONANT_GPU
+    std::unique_ptr<GpuEngine> gpu;
+    std::unique_ptr<GpuVoices> voices;
+    if (score.str("backend") == "gpu") {   // natively the engine opens at once (no adapter: no GPU, as without one)
+      GpuEngine::create([&](std::unique_ptr<GpuEngine> g, std::string) { gpu = std::move(g); });
+      if (gpu) { voices = std::make_unique<GpuVoices>(*gpu); host = voices.get(); }
+    }
+#endif
+    Offline off(rate, std::uint32_t(seed), host);
     const Offline::Result r = off.render(score, !stems.empty());
+    if (r.unders) std::cerr << pos[1] << ": the GPU fell behind " << r.unders << " times\n";
     write(pos[1], wavBytes({&r.left, &r.right}, std::uint32_t(rate), bits));
     for (const auto &[p, x] : r.stems) write(stems + "/" + p + ".wav", wavBytes({&x}, std::uint32_t(rate), bits));
     std::cerr << pos[1] << ": " << r.left.size() / rate << " s at " << rate << " Hz\n";
