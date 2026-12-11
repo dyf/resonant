@@ -17,8 +17,13 @@
 namespace resonant {
 
 namespace {
-const Post IGNORE = [](const Report &) {};   // the voices' reports are for the page's drawing
 inline double jsRound(double x) { return std::floor(x + 0.5); }
+template <class... F>
+struct overloaded : F... {
+  using F::operator()...;
+};
+template <class... F>
+overloaded(F...) -> overloaded<F...>;
 }  // namespace
 
 /* ------------------------------- Seeded ------------------------------- */
@@ -56,9 +61,62 @@ Source *Mixer::add(const std::string &id, std::unique_ptr<Source> sim) {
   voices_.emplace_back(id, std::move(sim));
   return voices_.back().second.get();
 }
+Source *Mixer::source(const std::string &id) {
+  for (auto &[k, v] : voices_)
+    if (k == id) return v.get();
+  return nullptr;
+}
 void Mixer::drop(const std::string &id) {
   std::erase_if(voices_, [&](const auto &v) { return v.first == id; });
   levels_.erase(id);
+}
+
+void Mixer::voice(const std::string &id, const VoiceSetup &d) {
+  const Post post = [this, id](const Report &r) {
+    if (onReport) onReport(id, r);
+  };
+  std::visit(overloaded{
+                 [&](const RingSetup &s) {
+                   Ring::Setup r{s.pickup.empty() ? nullptr : spec(s.pickup), s.amp, s.knobs, s.gain};
+                   add(id, std::make_unique<Ring>(host(), r, [this, id] {
+                     unders++;
+                     if (onUnder) onUnder(id);
+                   }));
+                 },
+                 [&](const GridSetup &s) { add(id, std::make_unique<GridSim>(post, s, host())); },
+                 [&](const KickModelMsg &s) { add(id, std::make_unique<KickSim>(post, s, host())); },
+                 [&](const StringSetup &s) { add(id, std::make_unique<StringSim>(post, s, host())); },
+             },
+             d);
+}
+
+void Mixer::to(const std::string &id, const VoiceMsg &m) {
+  Source *s = source(id);
+  if (!s) return;
+  std::visit(overloaded{
+                 [&](const GridMsg &g) {
+                   if (auto *x = dynamic_cast<GridSim *>(s)) x->onMessage(g);
+                 },
+                 [&](const KickMsg &g) {
+                   if (auto *x = dynamic_cast<KickSim *>(s)) x->onMessage(g);
+                 },
+                 [&](const StringMsg &g) {
+                   if (auto *x = dynamic_cast<StringSim *>(s)) x->onMessage(g);
+                 },
+                 [&](const RingMsg &g) {
+                   auto *r = dynamic_cast<Ring *>(s);
+                   if (!r) return;
+                   std::visit(overloaded{
+                                  [&](const RingSamples &x) { r->samples(x.s, x.fs); },
+                                  [&](const RingIdle &) { r->idle(); },
+                                  [&](const RingAmp &a) { r->amp(a.knobs); },
+                                  [&](const RingGain &a) { r->gain(a.g); },
+                                  [&](const Clear &) { r->clear(); },
+                              },
+                              g);
+                 },
+             },
+             m);
 }
 
 std::pair<const float *, const float *> Mixer::render(unsigned L) {
@@ -100,10 +158,30 @@ std::uint32_t Voice::micCell() const {
   const auto [x, y] = gridPos(mic_);
   return nearestInside(grid_, x, y);
 }
-Mixer &Voice::mixer() { return session_.mixer(); }
+Audio &Voice::audio() { return session_.audio(); }
 double Voice::rand() { return session_.rand(); }
-void Voice::postMix() { mixer().setMix(id, gain, pan); }
-void Voice::drop() { mixer().drop(id); }
+void Voice::postMix() { audio().mix(id, gain, pan); }
+void Voice::drop() { audio().drop(id); }
+void Voice::onReport(const Report &r) {
+  // src/core/voices.js onWorklet: the engine, the surface (zeros asleep), the strings
+  view.engine = r.engine;
+  view.asleep = r.asleep;
+  view.load = r.load;
+  if (r.modes) view.modes = r.modes;
+  if (r.beater) view.beater = r.beater;
+  if (r.asleep) {
+    if (!view.u.empty()) std::fill(view.u.begin(), view.u.end(), 0.0f);
+    if (!view.e.empty()) std::fill(view.e.begin(), view.e.end(), 0.0f);
+    view.fresh = true;
+    return;
+  }
+  if (!r.u.empty()) {
+    view.u = r.u;
+    view.e = r.e;
+    view.fresh = true;
+  }
+  if (!r.strings.empty()) view.strings = r.strings;
+}
 
 std::optional<std::pair<double, double>> Voice::rodAt(double rate) const {
   if (!def.rod) return std::nullopt;
@@ -159,13 +237,14 @@ class GridVoice : public Voice {
       d.actT = act_->first;
       d.actW = act_->second;
     }
-    sim_ = static_cast<GridSim *>(mixer().add(id, std::make_unique<GridSim>(IGNORE, d, mixer().host())));
+    audio().voice(id, d);
     postMix();
     sendParams();
     busy = false;
     // the modes: the JavaScript solves them behind a timer, which the offline renderer waits for only before it
     // starts (settle); a rebuild after that gets them at once only if they are cached (by instrument and grid size)
     modesFor_ = spec_.modal.on ? c : 0;
+    if (modesFor_) session_.need(spec_, grid_, ui_->word("shape", ""));
     if (modesFor_ && session_.settled() && session_.cached(spec_, grid_)) loadModes();
     return true;
   }
@@ -177,16 +256,17 @@ class GridVoice : public Voice {
   void setMic(std::array<double, 2> u) override {
     mic_ = u;
     mk_ = micCell();
-    sim_->onMessage(GridMic{mk_});
+    send(GridMic{mk_});
   }
-  void clear() override { sim_->onMessage(Clear{}); }
+  void clear() override { send(Clear{}); }
   bool wantsModes() const override { return modesFor_ != 0; }
+  bool modesReady() const override { return session_.cached(spec_, grid_); }
   void loadModes() override {
     const int c = modesFor_;
     modesFor_ = 0;
     if (c != cfg) return;
     const Session::Solved &m = session_.solve(spec_, grid_);
-    sim_->onMessage(GridModes{c, m.modes, m.ops, m.airy});
+    send(GridModes{c, m.modes, m.ops, m.airy});
   }
 
  protected:
@@ -195,15 +275,15 @@ class GridVoice : public Voice {
     const HitShape &s = *def.hit;
     const double soft = 1 - ui_->num("hard", NAN), R = grid_.R;
     Hit h{x, y, (s.w0 + s.w1 * soft) * R, s.amp * vel.value_or(NAN), std::max(3.0, jsRound(fs_ * (s.d0 + s.d1 * soft))), 0};
-    sim_->onMessage(GridHit{h, at});
+    send(GridHit{h, at});
   }
   void setFinger(bool on, std::array<double, 2> u, double rub) override {
     if (on) fpos_ = gridPos(u);
     GridFinger f{on, {0, 0}, rub};
     if (fpos_) { f.pos[0] = (*fpos_)[0]; f.pos[1] = (*fpos_)[1]; }
-    sim_->onMessage(f);
+    send(f);
   }
-  void setRod(double T, double w) override { sim_->onMessage(GridAct{std::nullopt, std::nullopt, T, w}); }
+  void setRod(double T, double w) override { send(GridAct{std::nullopt, std::nullopt, T, w}); }
 
  private:
   void setup(std::shared_ptr<Settings> ui, std::array<double, 2> mic) {
@@ -223,11 +303,11 @@ class GridVoice : public Voice {
     if (!pedal_) pedal_ = ui_->num("pedal");
     act_ = rodAt(pedalRates().calm);
   }
-  void sendParams() { sim_->onMessage(GridParams{K_, std::vector<double>(P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size()))}); }
+  void send(GridMsg m) { audio().to(id, VoiceMsg{std::move(m)}); }
+  void sendParams() { send(GridParams{K_, std::vector<double>(P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size()))}); }
   std::string pieceOf() const;
 
   const Spec &spec_;
-  GridSim *sim_ = nullptr;
   std::vector<double> P_;
   double frad_ = 2;
   std::uint32_t mk_ = 0;
@@ -253,34 +333,35 @@ class KickVoice : public Voice {
   }
   void update() override { sendModel(false); }
   void call(std::string_view method) override {
-    if (method == "setBeater") sim_->onMessage(KickBeater{kickBeater(def.id, ui_->num("hard", NAN))});
+    if (method == "setBeater") send(KickBeater{kickBeater(def.id, ui_->num("hard", NAN))});
     else if (method == "setKickMic") sendMic();
   }
-  void clear() override { sim_->onMessage(Clear{}); }
+  void clear() override { send(Clear{}); }
 
  protected:
   void strike(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) override {
     KickStroke s{kickSpeed(def.id, vel.value_or(NAN)), 0, nullptr, nullptr, at};
     landing(u, s);
-    sim_->onMessage(s);
+    send(s);
   }
   /** A buried stroke: the foot keeps the beater on the head while the finger is down. */
   void setFinger(bool on, std::array<double, 2> u, double rub) override {
     if (on && !rub) {
       KickStroke s{kickSpeed(def.id, 0.8), kickHold(def.id), nullptr, nullptr, std::nullopt};
       landing(u, s);
-      sim_->onMessage(s);
+      send(s);
     } else if (!on) {
-      sim_->onMessage(KickRelease{});
+      send(KickRelease{});
     }
   }
 
  private:
+  void send(KickMsg m) { audio().to(id, VoiceMsg{std::move(m)}); }
   std::string micName() const { return ui_->word("kmic", kickMicDefault(def.id)); }
   Outside outside() const { return micName() == "top" ? Outside{0, 1} : Outside{1, 0}; }
   void sendMic() {
     const std::string mic = micName();
-    sim_->onMessage(KickMic{mic, kickOutGain(def.id, mic), outside()});
+    send(KickMic{mic, kickOutGain(def.id, mic), outside()});
   }
   /** Build the model for the settings and send it (the sim keeps the motion). */
   void sendModel(bool first) {
@@ -291,11 +372,11 @@ class KickVoice : public Voice {
     KickModelMsg m{model_, kickBeater(def.id, ui_->num("hard", NAN)), kickOutGain(def.id, mic),
                    KickShow{display, grid_.ix, 1 / (30 * dmax), unsigned(grid_.NN)}};
     if (first) {
-      sim_ = static_cast<KickSim *>(mixer().add(id, std::make_unique<KickSim>(IGNORE, m, mixer().host())));
+      audio().voice(id, m);
       postMix();
       sendMic();
     } else {
-      sim_->onMessage(m);
+      send(m);
     }
   }
   /** Where a stroke at u lands: the modes' weights for its distance from the centre, and its angle's close mic. */
@@ -305,7 +386,6 @@ class KickVoice : public Voice {
     s.top = micWeights(*model_, turn);
   }
   std::shared_ptr<const KickModel> model_;
-  KickSim *sim_ = nullptr;
 };
 
 /* The bass and the guitar: the hands (voices.hpp), the strings in a sim. */
@@ -317,42 +397,43 @@ class StringVoice : public StringHands {
     start(std::move(ui));
     const StringsDef &d = stringsDef(def.id);
     StringSetup st{def.id, fs_, stringTablesFor(def.id, *ui_), d.outGain, d.amp, stringAmpFor(def.id, *ui_)};
-    sim_ = static_cast<StringSim *>(mixer().add(id, std::make_unique<StringSim>(IGNORE, st, mixer().host())));
+    audio().voice(id, st);
     postMix();
     busy = false;
     return c == cfg;
   }
   void call(std::string_view method) override {
-    if (method == "setStrings") sim_->onMessage(StringTablesMsg{stringTablesFor(def.id, *ui_), std::nullopt, std::nullopt});
-    else if (method == "setAmp") sim_->onMessage(StringAmpMsg{stringAmpFor(def.id, *ui_)});
+    if (method == "setStrings") send(StringTablesMsg{stringTablesFor(def.id, *ui_), std::nullopt, std::nullopt});
+    else if (method == "setAmp") send(StringAmpMsg{stringAmpFor(def.id, *ui_)});
   }
-  void clear() override { sim_->onMessage(Clear{}); }
+  void clear() override { send(Clear{}); }
 
  protected:
   void sendNote(std::optional<double> at, unsigned s, int fret, std::optional<Pluck> how, std::optional<double> hold, double later) override {
-    sim_->onMessage(StringNote{s, fret, how, hold, at, later});
+    send(StringNote{s, fret, how, hold, at, later});
   }
-  void sendOff(std::optional<double> at, unsigned s, double damp) override { sim_->onMessage(StringOff{s, damp, at, std::nullopt}); }
+  void sendOff(std::optional<double> at, unsigned s, double damp) override { send(StringOff{s, damp, at, std::nullopt}); }
   void sendBend(std::optional<double> at, unsigned s, double semis, double vib) override {
-    sim_->onMessage(StringBendMsg{s, semis, vib, at, std::nullopt});
+    send(StringBendMsg{s, semis, vib, at, std::nullopt});
   }
 
  private:
-  StringSim *sim_ = nullptr;
+  void send(StringMsg m) { audio().to(id, VoiceMsg{std::move(m)}); }
 };
 
 }  // namespace
 
 /* ------------------------------- Session ------------------------------- */
 
-Session::Session(Mixer &mixer, std::uint32_t seed, GpuHost *gpu)
-    : mixer_(mixer), shared_(std::make_shared<Settings>()), gpu_(gpu), random_(seed) {
+Session::Session(Audio &audio, std::uint32_t seed, GpuHost *gpu)
+    : audio_(audio), shared_(std::make_shared<Settings>()), gpu_(gpu), random_(seed) {
   // SHARED_DEFAULTS, with the offline renderer's backend (the CPU)
   shared_->set("backend", std::string("cpu"));
   shared_->set("simRate", 48000.0);
   shared_->set("vol", 0.6);
   shared_->set("room", 0.15);
   shared_->set("foot", 0.0);
+  audio_.onReport = [this](const std::string &id, const Report &r) { onReport(id, r); };
 }
 
 Settings &Session::settingsFor(const std::string &piece) {
@@ -389,10 +470,11 @@ std::vector<std::string> Session::pieces() const {
   return out;
 }
 
-Voice *Session::build(const std::string &piece) {
+Voice *Session::build(const std::string &piece, std::optional<std::string> placed) {
   Settings &s = settingsFor(piece);
-  // the offline renderer's placing (src/core/offline.js backendOf): the GPU only when asked for (auto: the CPU)
-  const bool onGpu = s.word("backend", "cpu") == "gpu";
+  // the offline renderer's placing (src/core/offline.js backendOf): the GPU only when asked for (auto: the CPU);
+  // the page places by its own Auto
+  const bool onGpu = placed ? *placed == "gpu" : s.word("backend", "cpu") == "gpu";
   if (onGpu && !gpu_) throw std::invalid_argument(piece + ": the GPU engine was asked for, but there is no GPU");
   const std::string backend = onGpu ? "gpu" : "cpu";
   const Piece &k = *resonant::piece(piece);
@@ -425,18 +507,57 @@ void Session::buildAll(const std::string &first) {
 }
 
 void Session::settle() {
-  for (auto &[p, v] : voices_)
-    if (v->wantsModes()) v->loadModes();
+  // (modes solved elsewhere come when they come: provide())
+  if (!request_)
+    for (auto &[p, v] : voices_)
+      if (v->wantsModes()) v->loadModes();
   settled_ = true;
 }
 
-namespace {
 std::string solveKey(const Spec &spec, const Grid &grid) {
   char key[96];
   std::snprintf(key, sizeof key, "%s:%u:%.17g", spec.id.c_str(), grid.G, grid.R);
   return key;
 }
-}  // namespace
+
+Session::Solved solveFor(const Spec &spec, const Grid &grid) {
+  Core core(spec);
+  auto ops = std::make_shared<const Operators>(probeOperators(core, grid));
+  auto modes = std::make_shared<const Modes>(solveModes(ops->at("B"), ops->at("L"), grid, lambdaBound(spec)));
+  std::shared_ptr<const StressModes> airy;
+  if (spec.airyModes) airy = std::make_shared<const StressModes>(airyModes(ops->at("L"), grid, spec.airyModes, spec.coupling));
+  return {modes, ops, airy};
+}
+
+void Session::solveElsewhere(ModesRequest request) {
+  request_ = std::move(request);
+  settled_ = true;   // the page has no start to wait at: modes load as they come
+}
+
+void Session::need(const Spec &spec, const Grid &grid, const std::string &shape) {
+  if (!request_) return;
+  const std::string key = solveKey(spec, grid);
+  if (solved_.count(key) || std::find(asked_.begin(), asked_.end(), key) != asked_.end()) return;
+  asked_.push_back(key);
+  request_(key, spec, grid, shape);
+}
+
+void Session::provide(const std::string &key, Solved s) {
+  std::erase(asked_, key);
+  solved_[key] = std::move(s);
+  for (auto &[p, v] : voices_)
+    if (v->wantsModes() && v->modesReady()) v->loadModes();
+}
+
+Voice *Session::voiceById(const std::string &id) {
+  for (auto &[p, v] : voices_)
+    if (v->id == id) return v.get();
+  return nullptr;
+}
+
+void Session::onReport(const std::string &id, const Report &r) {
+  if (Voice *v = voiceById(id)) v->onReport(r);
+}
 
 bool Session::cached(const Spec &spec, const Grid &grid) const { return solved_.count(solveKey(spec, grid)) != 0; }
 
@@ -445,12 +566,7 @@ const Session::Solved &Session::solve(const Spec &spec, const Grid &grid) {
   const std::string key = solveKey(spec, grid);
   auto it = solved_.find(key);
   if (it != solved_.end()) return it->second;
-  Core core(spec);
-  auto ops = std::make_shared<const Operators>(probeOperators(core, grid));
-  auto modes = std::make_shared<const Modes>(solveModes(ops->at("B"), ops->at("L"), grid, lambdaBound(spec)));
-  std::shared_ptr<const StressModes> airy;
-  if (spec.airyModes) airy = std::make_shared<const StressModes>(airyModes(ops->at("L"), grid, spec.airyModes, spec.coupling));
-  return solved_[key] = Solved{modes, ops, airy};
+  return solved_[key] = solveFor(spec, grid);
 }
 
 Voice *Session::voiceFor(const std::string &piece) {
@@ -553,8 +669,7 @@ void Session::tick(const Clock &clock) {
 }
 
 void Session::postMaster() {
-  mixer_.setGain(masterGain(shared_->num("vol", NAN)));
-  mixer_.setRoom(shared_->num("room", NAN));
+  audio_.master(masterGain(shared_->num("vol", NAN)), shared_->num("room", NAN));
 }
 
 Session::~Session() {
@@ -580,8 +695,12 @@ constexpr unsigned LEAD = 2 * MARGIN;     // events go to the voices this many s
 constexpr unsigned PASSES = 16;           // GPU ticks a chunk at most (each after the last's batches are delivered)
 }  // namespace
 
-Offline::Offline(double rate, std::uint32_t seed, GpuHost *gpu)
-    : gpu_(gpu), rate_(rate), mixer_(rate, [this] { return double(n_) / rate_; }), session_(mixer_, seed, gpu) {}
+Offline::Offline(double rate, std::uint32_t seed, GpuHost *gpu, bool wire)
+    : gpu_(gpu),
+      rate_(rate),
+      mixer_(rate, [this] { return double(n_) / rate_; }),
+      wire_(wire ? loopback(mixer_) : nullptr),
+      session_(wire_ ? *wire_ : static_cast<Audio &>(mixer_), seed, gpu) {}
 Offline::~Offline() = default;
 
 struct Offline::Run {

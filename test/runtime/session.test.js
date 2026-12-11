@@ -6,7 +6,8 @@
  * scores play every piece and every gesture (strokes placed by the seeded scatter and by hand, presses, the hi-hat's
  * pedal and foot, notes with legato, slides and pull-offs, bends, chords down and up) and change settings mid-score
  * in each way a control can (new parameters, a rebuild with its modes cached or not, the pedal, a voice's setters,
- * the mic, the master, the sample rate).
+ * the mic, the master, the sample rate). The C++ renders twice: its session beside the mix, and with every message
+ * between them crossing the wire as bytes and back (resonant/wire.hpp), as between the page and the audio thread.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,10 +21,10 @@ const MOD = join(ROOT, 'dist', 'runtime', 'runtime_test.mjs');
 const skip = existsSync(MOD) ? false : 'needs the runtime built by Emscripten: npm run runtime';
 const rt = skip ? null : await (await import('file://' + MOD.replace(/\\/g, '/'))).default();
 
-/** The C++ render of a score: { left, right, stems }. */
-function native(score, rate, seed) {
+/** The C++ render of a score: { left, right, stems }; wire: its messages cross the wire to the mix and back. */
+function native(score, rate, seed, wire = false) {
   const sp = rt.stringToNewUTF8(JSON.stringify(score));
-  const o = rt._rs_offline_render(sp, rate, seed, 1);
+  const o = rt._rs_offline_render(sp, rate, seed, 1, wire ? 1 : 0);
   rt._free(sp);
   try {
     const err = rt.UTF8ToString(rt._rs_rendered_error(o));
@@ -47,7 +48,11 @@ function firstDiff(a, b) {
 }
 const peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 async function same(name, score, { rate = 48000, seed = score.seed ?? 1 } = {}) {
-  const a = await js(score, rate, seed), b = native(score, rate, seed);
+  const a = await js(score, rate, seed);
+  for (const wire of [false, true]) bitsEqual(wire ? `${name} (over the wire)` : name, a, native(score, rate, seed, wire));
+  return a;
+}
+function bitsEqual(name, a, b) {
   assert.deepEqual(Object.keys(b.stems).sort(), Object.keys(a.stems).sort(), `${name}: stems`);
   for (const [p, x] of Object.entries(a.stems)) {
     const i = firstDiff(x, b.stems[p]);
@@ -58,7 +63,6 @@ async function same(name, score, { rate = 48000, seed = score.seed ?? 1 } = {}) 
     const i = firstDiff(a[ch], b[ch]);
     assert.equal(i, -1, `${name}: ${ch} differs from sample ${i} (${a[ch][i]} against ${b[ch][i]})`);
   }
-  return a;
 }
 const hit = (t, piece, vel = 1, more = {}) => ({ t, piece, gesture: 'strike', vel, ...more });
 

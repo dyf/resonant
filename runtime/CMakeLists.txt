@@ -36,8 +36,9 @@ else()
   set(KIT_SOURCES $<TARGET_OBJECTS:kit>)
 endif()
 
-add_library(resonant STATIC src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/modes.cpp src/coupling.cpp
-  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp src/wgsl.cpp src/gpu_layout.cpp ${KIT_SOURCES})
+set(RESONANT_SOURCES src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/modes.cpp src/coupling.cpp
+  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp src/wire.cpp src/wgsl.cpp src/gpu_layout.cpp)
+add_library(resonant STATIC ${RESONANT_SOURCES} ${KIT_SOURCES})
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
 # no fused multiply-adds: the runtime computes as JavaScript does, step by IEEE-rounded step (src/lang/geometry.js hypot)
 target_compile_options(resonant PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
@@ -127,3 +128,4 @@ if(EMSCRIPTEN)
   target_link_options(runtime_test PRIVATE -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH
     "-sEXPORTED_FUNCTIONS=_malloc,_free" -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,HEAPF64,HEAPU32,UTF8ToString,stringToNewUTF8)
 endif()
+

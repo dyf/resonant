@@ -21,6 +21,17 @@ namespace {
 
 inline double jsRound(double x) { return std::floor(x + 0.5); }
 
+/** A voice's ring in the mix, wherever the mix is: its messages. */
+struct RingLink {
+  Audio *a;
+  std::string id;
+  void samples(std::span<const float> s, double fs) { a->to(id, RingMsg{RingSamples{{s.begin(), s.end()}, fs}}); }
+  void idle() { a->to(id, RingMsg{RingIdle{}}); }
+  void amp(const AmpKnobs &k) { a->to(id, RingMsg{RingAmp{k}}); }
+  void gain(double g) { a->to(id, RingMsg{RingGain{g}}); }
+  void clear() { a->to(id, RingMsg{Clear{}}); }
+};
+
 /** What every GPU voice shares: where it runs, its ring voice in the mix, and the clock of what it has produced
  * (sound-card samples sent so far; none until the first batch or after sleeping). */
 template <class Base>
@@ -33,7 +44,7 @@ class GpuTimed : public Base {
   int delayFor(std::optional<double> at) {
     // from what it has produced, or (asleep, or before its first batch) from now: its next batch starts there
     // (asleep: what it produced before it slept is stale, and an event is lowered before queue() wakes it)
-    const double rate = this->mixer().rate(), from = produced_ && !asleep_ ? *produced_ : this->mixer().host().now() * rate;
+    const double rate = this->audio().rate(), from = produced_ && !asleep_ ? *produced_ : this->audio().now() * rate;
     if (!at) return 1;
     return int(std::max(1.0, jsRound(((*at * rate - from) * this->fs_) / rate)));
   }
@@ -44,9 +55,9 @@ class GpuTimed : public Base {
     }
     quiet_ = 0;
   }
-  void ringFor(Ring::Setup d) {
-    Mixer *m = &this->mixer();
-    ring_ = static_cast<Ring *>(m->add(this->id, std::make_unique<Ring>(m->host(), d, [m] { m->unders++; })));
+  void ringFor(RingSetup d) {
+    this->audio().voice(this->id, d);
+    ring_ = RingLink{&this->audio(), this->id};
     this->postMix();
   }
   /** Sound-card samples a batch of k simulation samples sends. */
@@ -61,7 +72,7 @@ class GpuTimed : public Base {
 
   GpuEngine &gpu_;
   GpuKernel *kernel_ = nullptr;
-  Ring *ring_ = nullptr;
+  std::optional<RingLink> ring_;
   bool asleep_ = false;
   std::optional<double> produced_;
   double quiet_ = 0;
@@ -166,15 +177,17 @@ class GpuGridVoice : public GpuTimed<Voice> {
     if (kernel_) gpu_.release(kernel_);
     kernel_ = k;
     if (spec_.coupling == CouplingKind::stretch && !spec_.modal.on) gpu_.setAiry(kernel_);
-    ringFor({&spec_, std::nullopt, {}, 1});
+    ringFor({spec_.id, std::nullopt, {}, 1});
     wake();
     busy = false;
     // the modes: before the render starts (settle), or at once if they are cached (as the CPU's voices)
     modesFor_ = spec_.modal.on ? c : 0;
+    if (modesFor_) session_.need(spec_, grid_, ui_->word("shape", ""));
     if (modesFor_ && session_.settled() && session_.cached(spec_, grid_)) loadModes();
     return true;
   }
   bool wantsModes() const override { return modesFor_ != 0; }
+  bool modesReady() const override { return session_.cached(spec_, grid_); }
   void loadModes() override {
     const int c = modesFor_;
     modesFor_ = 0;
@@ -545,7 +558,7 @@ class GpuKickVoice : public GpuModal<Voice> {
     begin();
     pendingModel_.reset();
     pendingClear_ = false;
-    ringFor({nullptr, std::nullopt, {}, gain_});
+    ringFor({"", std::nullopt, {}, gain_});
     busy = false;
     return c == cfg;
   }
@@ -675,7 +688,7 @@ class GpuStringVoice : public GpuModal<StringHands> {
     loud_ = ampGain(d.amp, amp) * d.outGain;   // for telling silence before the amp
     begin();
     pendingClear_ = false;
-    ringFor({nullptr, d.amp, amp, d.outGain});   // the ring voice runs the amp
+    ringFor({"", d.amp, amp, d.outGain});   // the ring voice runs the amp
     busy = false;
     return c == cfg;
   }

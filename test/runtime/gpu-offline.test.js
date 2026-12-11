@@ -58,7 +58,8 @@ async function native(score, rate, seed) {
   await open();
   const sp = rt.stringToNewUTF8(JSON.stringify(score));
   let h;
-  try { h = rt._rs_goff_new(sp, rate, seed, 1); } finally { rt._free(sp); }
+  // the C++ over the wire, as the page's will be (test_gpu.py renders it beside the mix)
+  try { h = rt._rs_goff_new(sp, rate, seed, 1, 1); } finally { rt._free(sp); }
   while (rt._rs_goff_advance(h)) {
     while (rt._rs_gpu_reading() > 0) {
       await until(() => rt._rs_gpu_reading() === 0, 'the C++ host\'s batches');

@@ -858,11 +858,14 @@ struct Rendered {
 };
 }  // namespace
 
-/** Render a score (JSON) at a rate with a seed; stems: each piece's output too. Read it with rs_rendered_*. */
-API Rendered *rs_offline_render(const char *score, double rate, unsigned seed, int stems) {
+/**
+ * Render a score (JSON) at a rate with a seed; stems: each piece's output too; wire: the session's messages cross the
+ * wire to the mix and back (resonant/wire.hpp loopback). Read it with rs_rendered_*.
+ */
+API Rendered *rs_offline_render(const char *score, double rate, unsigned seed, int stems, int wire) {
   auto *o = new Rendered();
   try {
-    Offline off(rate, seed);
+    Offline off(rate, seed, nullptr, wire != 0);
     o->r = off.render(Json::parse(score), stems != 0);
     for (const auto &[p, x] : o->r.stems) o->stems.push_back(p);
   } catch (const std::exception &e) {
@@ -878,6 +881,85 @@ API unsigned rs_rendered_stems(const Rendered *o) { return unsigned(o->stems.siz
 API const char *rs_rendered_stem_name(const Rendered *o, unsigned i) { return o->stems[i].c_str(); }
 API const float *rs_rendered_stem(const Rendered *o, unsigned i) { return o->r.stems.at(o->stems[i]).data(); }
 API void rs_rendered_free(Rendered *o) { delete o; }
+
+namespace {
+std::uint64_t fnv(const void *p, std::size_t n) {
+  std::uint64_t h = 1469598103934665603ull;
+  for (std::size_t i = 0; i < n; i++) h = (h ^ static_cast<const std::uint8_t *>(p)[i]) * 1099511628211ull;
+  return h;
+}
+std::string hex(std::uint64_t h) {
+  char b[17];
+  std::snprintf(b, sizeof b, "%016llx", static_cast<unsigned long long>(h));
+  return b;
+}
+}  // namespace
+
+/**
+ * What each voice would draw after a score (its View, from its sims' reports), as JSON: { piece: { engine, engines
+ * (each engine it reported, in turn), asleep, modes, u, e (hashes of the surface), n (its size), strings (hash),
+ * beater } }. wire: the reports cross the wire. delay >= 0: the modes are solved elsewhere, each answer arriving
+ * `delay` chunks after it was asked for (as the page's modes worker's); -1: beside the session, as offline.
+ */
+API char *rs_views(const char *score, double rate, unsigned seed, int wire, int delay) {
+  std::string out;
+  try {
+    const Json sc = Json::parse(score);
+    Offline off(rate, seed, nullptr, wire != 0);
+    Session &s = off.session();
+    struct Ask {
+      std::string key;
+      const Spec *spec;
+      Grid grid;
+      int due;
+    };
+    std::vector<Ask> asks;
+    int chunk = 0;
+    if (delay >= 0)
+      s.solveElsewhere([&](const std::string &key, const Spec &spec, const Grid &grid, const std::string &) {
+        asks.push_back({key, &spec, grid, chunk + delay});
+      });
+    std::map<std::string, std::vector<std::string>> engines;
+    off.start(sc, false);
+    while (off.advance()) {
+      off.mix();
+      chunk++;
+      for (std::size_t i = 0; i < asks.size();) {
+        if (asks[i].due > chunk) { i++; continue; }
+        const Ask a = asks[i];
+        asks.erase(asks.begin() + std::ptrdiff_t(i));
+        s.provide(a.key, solveFor(*a.spec, a.grid));
+      }
+      for (const std::string &p : s.pieces()) {
+        auto &e = engines[p];
+        const std::string &now = s.voice(p)->view.engine;
+        if (!now.empty() && (e.empty() || e.back() != now)) e.push_back(now);
+      }
+    }
+    off.finish();
+    out = "{";
+    for (const std::string &p : s.pieces()) {
+      const View &w = s.voice(p)->view;
+      std::uint64_t sh = 1469598103934665603ull;
+      for (const auto &x : w.strings) sh = sh * 31 + fnv(x.y.data(), x.y.size() * 4) + std::uint64_t(x.fret);
+      char beater[80] = "null";
+      if (w.beater) std::snprintf(beater, sizeof beater, "[%.17g,%.17g]", w.beater->first, w.beater->second);
+      std::string es;
+      for (const std::string &e : engines[p]) es += (es.empty() ? "\"" : ",\"") + e + "\"";
+      if (out.size() > 1) out += ",";
+      out += "\"" + p + "\":{\"engine\":\"" + w.engine + "\",\"engines\":[" + es + "],\"asleep\":" + (w.asleep ? "true" : "false") +
+             ",\"modes\":" + std::to_string(w.modes) + ",\"n\":" + std::to_string(w.u.size()) + ",\"u\":\"" +
+             hex(fnv(w.u.data(), w.u.size() * 4)) + "\",\"e\":\"" + hex(fnv(w.e.data(), w.e.size() * 4)) + "\",\"strings\":\"" + hex(sh) +
+             "\",\"beater\":" + beater + "}";
+    }
+    out += "}";
+  } catch (const std::exception &e) {
+    out = std::string("{\"error\":") + "\"" + e.what() + "\"}";
+  }
+  char *r = static_cast<char *>(std::malloc(out.size() + 1));
+  std::memcpy(r, out.c_str(), out.size() + 1);
+  return r;
+}
 API double rs_master_gain(double vol) { return masterGain(vol); }
 API void rs_pan_gains(double gain, double pan, double *o) { const auto [l, r] = panGains(gain, pan); o[0] = l; o[1] = r; }
 
@@ -1000,11 +1082,12 @@ struct GpuRender {
   Json score;
   GpuVoices voices;
   Offline off;
-  GpuRender(const char *s, double rate, unsigned seed) : score(Json::parse(s)), voices(*gpu), off(rate, seed, &voices) {}
+  GpuRender(const char *s, double rate, unsigned seed, bool wire)
+      : score(Json::parse(s)), voices(*gpu), off(rate, seed, &voices, wire) {}
 };
 }  // namespace
-API GpuRender *rs_goff_new(const char *score, double rate, unsigned seed, int stems) {
-  auto *r = new GpuRender(score, rate, seed);
+API GpuRender *rs_goff_new(const char *score, double rate, unsigned seed, int stems, int wire) {
+  auto *r = new GpuRender(score, rate, seed, wire != 0);
   r->off.start(r->score, stems != 0);
   return r;
 }
