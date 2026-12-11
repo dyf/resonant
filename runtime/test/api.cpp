@@ -102,6 +102,13 @@ API double rs_ex_get(const Excitation *ex, int f) {
   }
   return 0;
 }
+// the excitation's ramps in spec.ramps order (n of them), each from, to, t0, t1 (as src/engine/params.js keeps them)
+API void rs_ex_ramps(Excitation *ex, const double *r, unsigned n) {
+  ex->ramps.clear();
+  for (unsigned i = 0; i < n; i++) ex->ramps.push_back({r[4 * i], r[4 * i + 1], r[4 * i + 2], r[4 * i + 3]});
+}
+// lastHit (samples)
+API void rs_ex_last_hit(Excitation *ex, double v) { ex->lastHit = v; }
 API int rs_ex_active(const Excitation *ex) { return fingerActive(*ex); }
 
 API void rs_add_hit(Excitation *ex, double x, double y, double w, double amp, double durS, double startS) {
@@ -526,9 +533,10 @@ API void rs_pluck_weights(const StringParams *p, unsigned si, unsigned N, double
 API double rs_point_stiffness(const StringParams *p, unsigned si, double L, double x) {
   return pointStiffness(*p, si, L, x);
 }
-API void rs_slide_steps(int from, int to, double dur, double *out) {
+API unsigned rs_slide_steps(int from, int to, double dur, double *out) {
   const auto s = slideSteps(from, to, dur);
   for (std::size_t i = 0; i < s.size(); i++) { out[2 * i] = s[i].fret; out[2 * i + 1] = s[i].t; }
+  return unsigned(s.size());
 }
 API double rs_bend_tension(const StringModel *m, unsigned s, double semis) { return bendTension(*m, s, semis); }
 

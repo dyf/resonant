@@ -1,0 +1,276 @@
+{
+ "after the hand-over, batch 0: samples": {
+  "sha": "ca45aa79694b6d5e02a0506db14f320c",
+  "n": 1,
+  "peak": 0.05444863811135292
+ },
+ "after the hand-over, batch 10: samples": {
+  "sha": "213653534f23ce1efe7fbd99612389f6",
+  "n": 333,
+  "peak": 0.1177867129445076
+ },
+ "after the hand-over, batch 11: samples": {
+  "sha": "782b6c7add146a9d246dafb1155b287a",
+  "n": 128,
+  "peak": 0.11889617890119553
+ },
+ "after the hand-over, batch 1: samples": {
+  "sha": "b90ce0d29bbcb52868f95d68f962bd2c",
+  "n": 90,
+  "peak": 0.06350783258676529
+ },
+ "after the hand-over, batch 2: samples": {
+  "sha": "7fd3c014282e70a67ba4d6c9d6435474",
+  "n": 5000,
+  "peak": 0.14973454177379608
+ },
+ "after the hand-over, batch 3: samples": {
+  "sha": "658f5ca64d8e8417dfad92714faa1941",
+  "n": 333,
+  "peak": 0.09956245124340057
+ },
+ "after the hand-over, batch 4: samples": {
+  "sha": "9e9943841537d2709318970cdf3f66af",
+  "n": 128,
+  "peak": 0.14755862951278687
+ },
+ "after the hand-over, batch 5: samples": {
+  "sha": "9a2580741e5f41d32947191a5488ee9f",
+  "n": 37,
+  "peak": 0.13802359998226166
+ },
+ "after the hand-over, batch 6: samples": {
+  "sha": "8e12c53da2f4fea534bef64a0d21dd3e",
+  "n": 256,
+  "peak": 0.10768210887908936
+ },
+ "after the hand-over, batch 7: samples": {
+  "sha": "5465d9d13b3795fa67cab4200e9ce3c3",
+  "n": 1,
+  "peak": 0.013220313936471939
+ },
+ "after the hand-over, batch 8: samples": {
+  "sha": "d4ab3ecb7cac90d551eed276143888c1",
+  "n": 90,
+  "peak": 0.04625362902879715
+ },
+ "after the hand-over, batch 9: samples": {
+  "sha": "05e7b58e0043032a2e15eaebaf1fd033",
+  "n": 5000,
+  "peak": 0.12236268818378448
+ },
+ "batch 0: field, glow": {
+  "sha": "e2be10677076aacd2a84d691fcf80f36"
+ },
+ "batch 0: samples": {
+  "sha": "1e7172c42c89bdaaf9e4a9bd95e6f355",
+  "n": 128,
+  "peak": 0
+ },
+ "batch 0: x, y": {
+  "sha": "6184f62936b6f5af84e95013415c91de"
+ },
+ "batch 10: field, glow": {
+  "sha": "6134ac786bbae17bf8f4c1fc8576af79"
+ },
+ "batch 10: samples": {
+  "sha": "f275bddf40695de4fd8dd121b50c5ef0",
+  "n": 1,
+  "peak": 0.3557851016521454
+ },
+ "batch 10: x, y": {
+  "sha": "a34960e1e0b58f2331e6678e526b3c0b"
+ },
+ "batch 11: samples": {
+  "sha": "d749cc6a45d45f8825d08d13d6c57901",
+  "n": 90,
+  "peak": 0.7708876729011536
+ },
+ "batch 12: samples": {
+  "sha": "2b3a36575cdb2691b0c7a81b9d5b9940",
+  "n": 5000,
+  "peak": 0.6413592100143433
+ },
+ "batch 13: samples": {
+  "sha": "3d84f59b514bee908153f02118988e43",
+  "n": 333,
+  "peak": 0.4363771975040436
+ },
+ "batch 14: samples": {
+  "sha": "2515702147b4ea3563b0a80a3185a672",
+  "n": 128,
+  "peak": 0.5402843952178955
+ },
+ "batch 15: field, glow": {
+  "sha": "a0e420b9246b815ed3b68c8041086aef"
+ },
+ "batch 15: samples": {
+  "sha": "627eb2f3cac5d3a1b9a3372dc8a1b5d3",
+  "n": 37,
+  "peak": 0.36510443687438965
+ },
+ "batch 15: x, y": {
+  "sha": "b8e4dfa403b9c565bb92e528f6188d06"
+ },
+ "batch 16: samples": {
+  "sha": "ad74343a5963eafe8ecaf44f829c1ca1",
+  "n": 256,
+  "peak": 0.3252583146095276
+ },
+ "batch 17: samples": {
+  "sha": "e6437ca4718213dbcda1e0ad15c3f3d7",
+  "n": 1,
+  "peak": 0.04747170954942703
+ },
+ "batch 18: samples": {
+  "sha": "976b8632b02c08c27042f0995a7e34dd",
+  "n": 90,
+  "peak": 0.3621533513069153
+ },
+ "batch 19: samples": {
+  "sha": "228a75c00b0c3667577c5b0cfa182ce0",
+  "n": 5000,
+  "peak": 0.5259151458740234
+ },
+ "batch 1: samples": {
+  "sha": "e6a49ff34c430492766492272402591e",
+  "n": 37,
+  "peak": 0
+ },
+ "batch 20: field, glow": {
+  "sha": "2da5e94ff00f1b4d0d2447946adf9178"
+ },
+ "batch 20: samples": {
+  "sha": "7ce5017d60c6836086b51bc515d60211",
+  "n": 333,
+  "peak": 0.4745709300041199
+ },
+ "batch 20: x, y": {
+  "sha": "35fcefb333b9a4b6a02b9e3991dd2d17"
+ },
+ "batch 21: samples": {
+  "sha": "61d381e76b4beaa72f179853f5fa8934",
+  "n": 128,
+  "peak": 0.2586755156517029
+ },
+ "batch 22: samples": {
+  "sha": "4bb296cd4fe728e36aa8f379f6209c76",
+  "n": 37,
+  "peak": 0.1343855857849121
+ },
+ "batch 23: samples": {
+  "sha": "ec9e3ba3e0b6bf1102e7a74f0fad400e",
+  "n": 256,
+  "peak": 0.33824071288108826
+ },
+ "batch 24: samples": {
+  "sha": "f6aa73d1ae59324689aa0fa36ef18e6b",
+  "n": 1,
+  "peak": 0.18433769047260284
+ },
+ "batch 25: field, glow": {
+  "sha": "c74103a69e6ecc0ed79075b28e37f272"
+ },
+ "batch 25: samples": {
+  "sha": "262367b31df864488364585650240b62",
+  "n": 90,
+  "peak": 0.2881932258605957
+ },
+ "batch 25: x, y": {
+  "sha": "8fe492772723dce176fab2d22ac31a80"
+ },
+ "batch 26: samples": {
+  "sha": "2128739251243bba57e9183c5687f7df",
+  "n": 5000,
+  "peak": 0.4461015462875366
+ },
+ "batch 27: samples": {
+  "sha": "433f077d867c40a9aedaca9d0163d6ee",
+  "n": 333,
+  "peak": 0.4181291460990906
+ },
+ "batch 28: samples": {
+  "sha": "9d16af26d46ef323f4e2a8efa01d62ea",
+  "n": 128,
+  "peak": 0.20917537808418274
+ },
+ "batch 29: samples": {
+  "sha": "be419761aee81258354169145877d9d5",
+  "n": 37,
+  "peak": 0.17420455813407898
+ },
+ "batch 2: samples": {
+  "sha": "de091444d950e99261ed2f9a4efd8c81",
+  "n": 256,
+  "peak": 0
+ },
+ "batch 3: samples": {
+  "sha": "1116b84c998634179a5a2a1ba29b3293",
+  "n": 1,
+  "peak": 0
+ },
+ "batch 4: samples": {
+  "sha": "b11f5d118528313d9009745886adb111",
+  "n": 90,
+  "peak": 0
+ },
+ "batch 5: field, glow": {
+  "sha": "d916037b3e6adb0ce96cd86145eeb986"
+ },
+ "batch 5: samples": {
+  "sha": "165573c9f8147df4d2b3cbd5e913f361",
+  "n": 5000,
+  "peak": 0.8649724721908569
+ },
+ "batch 5: x, y": {
+  "sha": "59c1794f152f669ec124b7a3dfb5c018"
+ },
+ "batch 6: samples": {
+  "sha": "ab74b0033e7ed0104dc60b8f596c5ffd",
+  "n": 333,
+  "peak": 0.6341096758842468
+ },
+ "batch 7: samples": {
+  "sha": "bdb9b0ae799588d4f01f8c4ff7e85148",
+  "n": 128,
+  "peak": 0.5502442717552185
+ },
+ "batch 8: samples": {
+  "sha": "15d81018d688f0782408da9c3d78e86d",
+  "n": 37,
+  "peak": 0.3962233066558838
+ },
+ "batch 9: samples": {
+  "sha": "53f5333f86d6fde09291939510ed0309",
+  "n": 256,
+  "peak": 0.6487939357757568
+ },
+ "from the grid: field, glow": {
+  "sha": "5ba85bc44553dbc3c3e8f970a5308ed8"
+ },
+ "from the grid: x, y": {
+  "sha": "e213134d1531c9f1dc13f43b631c1f13"
+ },
+ "modes in the bank": {
+  "sha": "8bf6ac9b2a846f974872dd5a10ff527b",
+  "n": 1,
+  "peak": 378
+ },
+ "modes in the bank after the change": {
+  "sha": "f3599831e23e86dcdc9e78d3c51efa38",
+  "n": 1,
+  "peak": 421
+ },
+ "policy: needs the grid, crash levels, can use modes": {
+  "sha": "e89eaba1cfcfd421f0ebce948370f216"
+ },
+ "reset: x, y": {
+  "sha": "6184f62936b6f5af84e95013415c91de"
+ },
+ "the end: x, y": {
+  "sha": "99f8ca609833de6f562b5414b7766244"
+ },
+ "to the grid": {
+  "sha": "586d73c122ce4de97e57aa831b8471c3"
+ }
+}

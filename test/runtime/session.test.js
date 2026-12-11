@@ -2,7 +2,7 @@
  * The session, its voices, the mix and the offline renderer (runtime/src/session.cpp) against src/core (docs/native.md,
  * step 3, module 9). Needs npm run runtime.
  *
- * Scores rendered by the JavaScript's Offline and by the C++ one, compared to the bit: the mix and every stem. The
+ * Scores rendered by the C++ and compared to the bit with what the JavaScript's Offline rendered (frozen in test/fixtures/session.json): the mix and every stem. The
  * scores play every piece and every gesture (strokes placed by the seeded scatter and by hand, presses, the hi-hat's
  * pedal and foot, notes with legato, slides and pull-offs, bends, chords down and up) and change settings mid-score
  * in each way a control can (new parameters, a rebuild with its modes cached or not, the pedal, a voice's setters,
@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Offline, masterGainOf, panGainsOf } from './session-helpers.js';
+import { frozen } from '../fixtures/frozen.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MOD = join(ROOT, 'dist', 'runtime', 'runtime_test.mjs');
@@ -35,50 +35,37 @@ function native(score, rate, seed, wire = false) {
     return { left: f32(rt._rs_rendered_left(o)), right: f32(rt._rs_rendered_right(o)), stems };
   } finally { rt._rs_rendered_free(o); }
 }
-async function js(score, rate, seed) {
-  const r = await Offline.create({ rate, seed });
-  try { return await r.render(score, { stems: true }); } finally { r.close(); }
-}
-/** The first sample where two buffers differ (as bits), or -1. */
-function firstDiff(a, b) {
-  if (a.length !== b.length) return Math.min(a.length, b.length);
-  const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length);
-  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return i;
-  return -1;
-}
 const peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+const check = skip ? null : frozen('session');
+/** A score rendered by the C++, beside the mix and over the wire, each as the JavaScript's Offline rendered it. */
 async function same(name, score, { rate = 48000, seed = score.seed ?? 1 } = {}) {
-  const a = await js(score, rate, seed);
-  for (const wire of [false, true]) bitsEqual(wire ? `${name} (over the wire)` : name, a, native(score, rate, seed, wire));
+  let a;
+  for (const wire of [false, true]) {
+    const b = native(score, rate, seed, wire), what = wire ? `${name} (over the wire)` : name;
+    for (const [p, x] of Object.entries(b.stems)) assert.ok(peak(x) > 0, `${what}: stem ${p} is silent`);
+    check(`${name}: stems`, Object.keys(b.stems).sort());
+    for (const [p, x] of Object.entries(b.stems)) check(`${name}: stem ${p}`, x);
+    for (const ch of ['left', 'right']) check(`${name}: ${ch}`, b[ch]);
+    a ??= b;
+  }
   return a;
-}
-function bitsEqual(name, a, b) {
-  assert.deepEqual(Object.keys(b.stems).sort(), Object.keys(a.stems).sort(), `${name}: stems`);
-  for (const [p, x] of Object.entries(a.stems)) {
-    const i = firstDiff(x, b.stems[p]);
-    assert.equal(i, -1, `${name}: stem ${p} differs from sample ${i} (${x[i]} against ${b.stems[p][i]})`);
-    assert.ok(peak(x) > 0, `${name}: stem ${p} is silent`);
-  }
-  for (const ch of ['left', 'right']) {
-    const i = firstDiff(a[ch], b[ch]);
-    assert.equal(i, -1, `${name}: ${ch} differs from sample ${i} (${a[ch][i]} against ${b[ch][i]})`);
-  }
 }
 const hit = (t, piece, vel = 1, more = {}) => ({ t, piece, gesture: 'strike', vel, ...more });
 
 test('session: the master gain', { skip }, () => {
-  for (let i = 0; i <= 100; i++) assert.equal(rt._rs_master_gain(i / 100), masterGainOf(i / 100));
+  check('master gain', Float64Array.from({ length: 101 }, (_, i) => rt._rs_master_gain(i / 100)));
 });
 
 test('session: the pan, over every pan and level', { skip }, () => {
-  const o = rt._malloc(16);
+  const o = rt._malloc(16), all = new Float64Array(20001 * 4 * 2);
   try {
+    let k = 0;
     for (let i = 0; i <= 20000; i++) for (const gain of [1, 0.85, 0.9, 1.3]) {
-      const pan = i / 10000 - 1;
-      rt._rs_pan_gains(gain, pan, o);
-      assert.deepEqual([...new Float64Array(rt.HEAPU8.buffer, o, 2)], panGainsOf(gain, pan), `gain ${gain}, pan ${pan}`);
+      rt._rs_pan_gains(gain, i / 10000 - 1, o);
+      all.set(new Float64Array(rt.HEAPU8.buffer, o, 2), k); k += 2;
     }
   } finally { rt._free(o); }
+  check('pan gains', all);
 });
 
 test('session: every piece, struck where its player lands, alone and together', { skip, timeout: 900000 }, async () => {

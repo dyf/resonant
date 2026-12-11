@@ -1,122 +1,95 @@
 /**
- * The offline renderer with GPU voices: src/core/offline.js (the JavaScript's voices on src/core/gpu.js) against the
- * C++ (runtime/src/gpu_voices.cpp on runtime/src/gpu.cpp, under Emscripten on emdawnwebgpu), both on Node's Dawn
- * and the same GPU (docs/native.md, module 10). Same kernels, same batches, same events in them: the mix and every
- * stem must match bit for bit. Grid voices (the modes beside them, the hand-over both ways, the hi-hat's schedule,
- * settings mid-score, a rebuild), the two-head drums (strokes, a buried stroke, a retuning that keeps the motion)
- * and the strings (notes, legato, slides, bends, chords, the strings' age mid-score).
+ * The offline renderer with GPU voices against the same score on CPU voices, both on the engine
+ * (runtime/src/gpu_voices.cpp on Node's Dawn, and runtime/src/voices.cpp) (docs/native.md, module 10; this was the
+ * browser harness's test_offline, and the voice-level half of its GPU tests). Every piece alone, after a rest, the
+ * strings, and the kit with gestures and settings mid-score: no GPU voice falls behind, every stem sounds where the
+ * CPU's does and as loud. The linear pieces (the drum, the two-head drums, the strings) must also follow the CPU
+ * sample by sample, within a tolerance; the snare's wires, the cymbals and the hi-hat are nonlinear (contact, the
+ * crash), so their samples part ways as they ring, and only where and how loud they sound is compared (as for the\n * kit's score, whose rebuilds and retunings land on each backend's own batch). The grid
+ * pieces are given one grid on both backends.
  * Skipped without the webgpu package, without a GPU, or without the runtime's GPU build (npm run runtime).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { gpuSkip, openGpu, until } from './gpu-helpers.js';
+import { rt } from '../engine.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const MOD = join(ROOT, 'dist', 'runtime', 'runtime_test.mjs');
-let why = existsSync(MOD) ? null : 'needs the runtime built by Emscripten: npm run runtime';
-let api = null, GpuEngine = null, JsOffline = null, rt = null;
-if (!why) {
+const skip = gpuSkip;
+const RATE = 48000;
+
+function read(o) {
   try {
-    const mod = await import('webgpu');
-    Object.assign(globalThis, mod.globals);
-    api = mod.create([]);
-    ({ GpuEngine } = await import('../../src/core/gpu.js'));
-    ({ Offline: JsOffline } = await import('../../src/core/offline.js'));
-  } catch { why = 'needs Dawn for Node: npm install webgpu'; }
-}
-if (!why && !(await api.requestAdapter())) why = 'no GPU adapter';
-if (!why) {
-  Object.defineProperty(globalThis, 'navigator', { value: { gpu: api }, configurable: true });   // emdawnwebgpu's WebGPU
-  rt = await (await import('file://' + MOD.replace(/\\/g, '/'))).default();
-  if (!rt._rs_goff_new) why = 'the runtime was built without its GPU (RESONANT_NO_GPU)';
-}
-const skip = why ?? false;
-
-const tick = () => new Promise((r) => setTimeout(r, 1));
-async function until(f, what, ms = 30000) {
-  const t0 = Date.now();
-  while (!f()) { if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${what}`); await tick(); }
-}
-
-let gpu = null;
-async function open() {
-  if (gpu) return gpu;
-  gpu = await GpuEngine.create(api);
-  rt._rs_gpu_open();
-  await until(() => rt._rs_gpu_ready() !== 0, 'the C++ host to open');
-  assert.equal(rt._rs_gpu_ready(), 1, rt.UTF8ToString(rt._rs_gpu_info()));
-  return gpu;
-}
-
-async function js(score, rate, seed) {
-  const r = await JsOffline.create({ wasm: readFileSync(join(ROOT, 'dist', 'kit.wasm')), meta: JSON.parse(readFileSync(join(ROOT, 'dist', 'wasm-meta.json'), 'utf8')), rate, gpu: await open(), seed });
-  try { return await r.render(score, { stems: true }); } finally { r.close(); }
-}
-async function native(score, rate, seed) {
-  await open();
-  const sp = rt.stringToNewUTF8(JSON.stringify(score));
-  let h;
-  // the C++ over the wire, as the page's will be (test_gpu.py renders it beside the mix)
-  try { h = rt._rs_goff_new(sp, rate, seed, 1, 1); } finally { rt._free(sp); }
-  while (rt._rs_goff_advance(h)) {
-    while (rt._rs_gpu_reading() > 0) {
-      await until(() => rt._rs_gpu_reading() === 0, 'the C++ host\'s batches');
-      if (!rt._rs_goff_again(h)) break;
-    }
-    rt._rs_goff_mix(h);
-  }
-  const o = rt._rs_goff_finish(h);
-  try {
-    const n = rt._rs_rendered_length(o), f32 = (p) => new Float32Array(rt.HEAPU8.buffer, p, n).slice();
-    const stems = {};
+    const err = rt.UTF8ToString(rt._rs_rendered_error(o));
+    if (err) throw new Error(err);
+    const n = rt._rs_rendered_length(o), f32 = (p) => new Float32Array(rt.HEAPU8.buffer, p, n).slice(), stems = {};
     for (let i = 0; i < rt._rs_rendered_stems(o); i++) stems[rt.UTF8ToString(rt._rs_rendered_stem_name(o, i))] = f32(rt._rs_rendered_stem(o, i));
     return { left: f32(rt._rs_rendered_left(o)), right: f32(rt._rs_rendered_right(o)), stems, unders: rt._rs_rendered_unders(o) };
   } finally { rt._rs_rendered_free(o); }
 }
-function firstDiff(a, b) {
-  if (a.length !== b.length) return Math.min(a.length, b.length);
-  const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length);
-  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return i;
-  return -1;
+/** The score on GPU voices, its messages over the wire (as the page's are). */
+async function onGpu(score, seed) {
+  await openGpu();
+  const sp = rt.stringToNewUTF8(JSON.stringify({ ...score, backend: 'gpu' }));
+  let h;
+  try { h = rt._rs_goff_new(sp, RATE, seed, 1, 1); } finally { rt._free(sp); }
+  while (rt._rs_goff_advance(h)) {
+    while (rt._rs_gpu_reading() > 0) {
+      await until(() => rt._rs_gpu_reading() === 0, 'the GPU\'s batches');
+      if (!rt._rs_goff_again(h)) break;
+    }
+    rt._rs_goff_mix(h);
+  }
+  const r = read(rt._rs_goff_finish(h));
+  assert.equal(rt._rs_gpu_errors(), 0, 'device errors');
+  return r;
 }
-const peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-async function same(name, score, { rate = 48000, seed = score.seed ?? 1 } = {}) {
-  score = { backend: 'gpu', ...score };
-  const a = await js(score, rate, seed), b = await native(score, rate, seed);
-  assert.equal(rt._rs_gpu_errors(), 0, `${name}: the C++ host's device errors`);
+function onCpu(score, seed) {
+  const sp = rt.stringToNewUTF8(JSON.stringify({ ...score, backend: 'cpu' }));
+  try { return read(rt._rs_offline_render(sp, RATE, seed, 1, 0)); } finally { rt._free(sp); }
+}
+
+const peakOf = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+const rmsOf = (x) => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
+const onset = (x) => { const p = peakOf(x); return x.findIndex((v) => Math.abs(v) > 0.05 * p); };
+/** A linear piece's largest difference may be at most this much of its peak. */
+const FOLLOWS = { drum: 1e-4, kick: 2e-3, tom1: 1e-2, guitar: 2e-2, bass: 0.15 };
+
+async function compare(name, score, { seed = score.seed ?? 1, follow = true } = {}) {
+  const g = await onGpu(score, seed), c = onCpu(score, seed);
   // the renderers wait for every batch, so a ring running dry is a voice's own clock gone wrong
-  assert.deepEqual([a.unders, b.unders], [0, 0], `${name}: GPU voices falling behind (the JavaScript's, the C++'s)`);
-  assert.deepEqual(Object.keys(b.stems).sort(), Object.keys(a.stems).sort(), `${name}: stems`);
-  for (const [p, x] of Object.entries(a.stems)) {
-    const i = firstDiff(x, b.stems[p]);
-    assert.equal(i, -1, `${name}: stem ${p} differs from sample ${i} (${x[i]} against ${b.stems[p][i]})`);
-    assert.ok(peak(x) > 0, `${name}: stem ${p} is silent`);
+  assert.equal(g.unders, 0, `${name}: GPU voices fell behind`);
+  assert.deepEqual(Object.keys(g.stems).sort(), Object.keys(c.stems).sort(), `${name}: stems`);
+  for (const [p, x] of Object.entries(c.stems)) {
+    const y = g.stems[p], what = `${name}: ${p}`;
+    assert.ok(peakOf(x) > 0 && peakOf(y) > 0, `${what}: silent`);
+    assert.ok(Math.abs(onset(y) - onset(x)) <= 0.002 * RATE, `${what}: starts at sample ${onset(y)} on the GPU, ${onset(x)} on the CPU`);
+    const ratio = rmsOf(y) / rmsOf(x);
+    assert.ok(ratio > 0.85 && ratio < 1.15, `${what}: the GPU's RMS is ${ratio.toFixed(3)} of the CPU's`);
+    if (follow && FOLLOWS[p]) {
+      const d = y.reduce((m, v, i) => Math.max(m, Math.abs(v - x[i])), 0);
+      assert.ok(d <= FOLLOWS[p] * peakOf(x), `${what}: the largest difference is ${(d / peakOf(x)).toExponential(2)} of the peak`);
+    }
   }
-  for (const ch of ['left', 'right']) {
-    const i = firstDiff(a[ch], b[ch]);
-    assert.equal(i, -1, `${name}: ${ch} differs from sample ${i} (${a[ch][i]} against ${b[ch][i]})`);
-  }
-  return a;
 }
 const hit = (t, piece, vel = 1, more = {}) => ({ t, piece, gesture: 'strike', vel, ...more });
+const GRID = { gridSize: { cpu: 48, gpu: 48 } };
+const settingsFor = (p) => (['drum', 'snare', 'crash', 'ride', 'hihat'].includes(p) ? GRID : {});
 
 for (const piece of ['drum', 'snare', 'crash', 'ride', 'hihat', 'kick', 'tom1']) {
-  test(`GPU voices match: ${piece} alone`, { skip, timeout: 300000 }, async () => {
-    await same(piece, { seconds: 1, seed: 2, kit: { [piece]: {} }, events: [hit(0.01, piece), hit(0.3, piece, 0.6)] });
+  test(`GPU voices sound as the CPU's: ${piece} alone`, { skip, timeout: 300000 }, async () => {
+    await compare(piece, { seconds: 1, seed: 2, kit: { [piece]: settingsFor(piece) }, events: [hit(0.01, piece), hit(0.3, piece, 0.6)] });
   });
 }
 
-test('GPU voices match: strokes and notes after a rest (the voices asleep)', { skip, timeout: 300000 }, async () => {
-  await same('rest', {
-    seconds: 2.2, seed: 3, kit: { tom1: {}, bass: {}, drum: {}, ride: {} },
+test('GPU voices sound as the CPU\'s: strokes and notes after a rest (the voices asleep)', { skip, timeout: 300000 }, async () => {
+  await compare('rest', {
+    seconds: 2.2, seed: 3, kit: { tom1: {}, bass: {}, drum: GRID, ride: GRID },
     events: [hit(1.5, 'tom1'), hit(1.6, 'drum'), { t: 1.7, piece: 'bass', gesture: 'note', on: true, pitch: 33, vel: 0.9 }, hit(1.8, 'ride', 0.8)],
   });
 });
 
-test('GPU voices match: the strings', { skip, timeout: 300000 }, async () => {
-  await same('strings', {
+test('GPU voices sound as the CPU\'s: the strings', { skip, timeout: 300000 }, async () => {
+  await compare('strings', {
     seconds: 1.4, seed: 7, kit: { bass: {}, guitar: {} },
     events: [
       { t: 0, piece: 'bass', gesture: 'note', on: true, pitch: 40, vel: 0.9 },
@@ -134,10 +107,10 @@ test('GPU voices match: the strings', { skip, timeout: 300000 }, async () => {
   });
 });
 
-test('GPU voices match: the kit with gestures and settings mid-score', { skip, timeout: 900000 }, async () => {
-  await same('drums', {
+test('GPU voices sound as the CPU\'s: the kit with gestures and settings mid-score', { skip, timeout: 900000 }, async () => {
+  await compare('drums', {
     seconds: 1.6, seed: 11, master: { volume: 0.5, room: 0.3 },
-    kit: { snare: { tension: 0.3, mic: [0.1, -0.2] }, hihat: { pedal: 0.2 }, drum: { shape: 'star' }, ride: { hard: 0.2 }, kick: { kmic: 'front' }, tom1: {} },
+    kit: { snare: { ...GRID, tension: 0.3, mic: [0.1, -0.2] }, hihat: { ...GRID, pedal: 0.2 }, drum: { ...GRID, shape: 'star' }, ride: { ...GRID, hard: 0.2 }, kick: { kmic: 'front' }, tom1: {} },
     events: [
       hit(0, 'snare', 0.9), hit(0.02, 'drum', 1, { u: [0.1, 0.05] }), hit(0.03, 'ride', 0.7, { where: [0.5, 0.2] }), hit(0.04, 'kick'), hit(0.3, 'tom1', 0.9),
       { t: 0.1, piece: 'hihat', gesture: 'strike', vel: 0.8 },
@@ -155,5 +128,5 @@ test('GPU voices match: the kit with gestures and settings mid-score', { skip, t
       { t: 0.95, piece: 'drum', gesture: 'press', on: true, u: [0, 0] }, { t: 1.1, piece: 'drum', gesture: 'press', on: false },
       { t: 1.2, piece: 'snare', set: { tension: 0.5 } }, hit(1.25, 'snare'), hit(1.3, 'hihat', 0.9),
     ],
-  });
+  }, { follow: false });   // rebuilds and retunings land on each backend's own batch: where and how loud only
 });
