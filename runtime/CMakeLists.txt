@@ -37,7 +37,7 @@ else()
 endif()
 
 add_library(resonant STATIC src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/modes.cpp src/coupling.cpp
-  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp src/wgsl.cpp ${KIT_SOURCES})
+  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp src/wgsl.cpp src/gpu_layout.cpp ${KIT_SOURCES})
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
 # no fused multiply-adds: the runtime computes as JavaScript does, step by IEEE-rounded step (src/lang/geometry.js hypot)
 target_compile_options(resonant PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
@@ -85,7 +85,7 @@ message(STATUS "resonant: GPU ${RESONANT_GPU}")
 
 if(RESONANT_GPU)
   # the GPU host (runtime/src/gpu.cpp), on top of the runtime
-  add_library(resonant_gpu STATIC src/gpu.cpp)
+  add_library(resonant_gpu STATIC src/gpu.cpp src/gpu_voices.cpp)
   target_link_libraries(resonant_gpu PUBLIC resonant webgpu)
   target_compile_options(resonant_gpu PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
 

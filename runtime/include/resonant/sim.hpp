@@ -60,17 +60,61 @@ struct Report {
 };
 using Post = std::function<void(const Report &)>;
 
-/** A voice that simulates here: produce(n) gives n samples at its rate fs; they are resampled and queued. */
-class Sim {
+/** Something the mix plays: a voice that simulates in it (Sim), or one that is sent its samples (Ring). */
+class Source {
  public:
-  virtual ~Sim() = default;
+  virtual ~Source() = default;
+  /** Add the next L samples at the sound card's rate into mix. */
+  virtual void mixInto(float *mix, unsigned L) = 0;
+};
+
+/**
+ * Plays samples sent to it at the simulation's rate (src/core/mixer.js RingVoice: a GPU voice's, or modes run
+ * beside it): through the voice's pickup or amp, its gain, and the converter to the sound card's rate.
+ */
+class Ring : public Source {
+ public:
+  struct Setup {
+    const Spec *pickup = nullptr;   // a grid instrument's pickup
+    std::optional<AmpKind> amp;     // a string instrument's amp, with its knobs
+    AmpKnobs knobs;
+    double gain = 1;
+  };
+  /** under: the samples ran out mid-stream. */
+  Ring(Host host, Setup d, std::function<void()> under);
+  void samples(std::span<const float> s, double fs);
+  /** The sender is asleep: no samples is no dropout. */
+  void idle() { fed_ = false; }
+  void amp(const AmpKnobs &k);
+  void gain(double g);
+  void clear() {
+    if (amp_) amp_->reset();
+  }
+  void mixInto(float *mix, unsigned L) override;
+
+ private:
+  static constexpr unsigned RING = 32768;
+  Host host_;
+  Setup d_;
+  std::function<void()> under_;
+  std::vector<float> ring_ = std::vector<float>(RING), x_, y_;
+  unsigned w_ = 0, r_ = 0, n_ = 0;
+  bool fed_ = false;
+  double fs_ = 0, gain_, ampFs_ = 0, underAt_ = -1;
+  std::unique_ptr<Resampler> rs_;
+  std::unique_ptr<Pickup> pick_;
+  std::unique_ptr<StringAmp> amp_;
+};
+
+/** A voice that simulates here: produce(n) gives n samples at its rate fs; they are resampled and queued. */
+class Sim : public Source {
+ public:
   virtual bool ready() const = 0;
   bool asleep() const { return asleep_; }
   /** Resampled samples waiting. */
   unsigned queued() const { return fn_; }
   double fs() const { return fs_; }
-  /** Add the next L samples at the sound card's rate into mix. */
-  void mixInto(float *mix, unsigned L);
+  void mixInto(float *mix, unsigned L) override;
 
  protected:
   Sim(Post post, double fs, Host host);

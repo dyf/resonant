@@ -991,4 +991,31 @@ API unsigned rs_gpu_batches(int h) { return unsigned(batches[std::size_t(h)].siz
 API const float *rs_gpu_samples(int h, unsigned *n) { const Batch &b = batches[std::size_t(h)].front(); *n = unsigned(b.samples.size()); return b.samples.data(); }
 API const float *rs_gpu_state(int h, unsigned *n) { const Batch &b = batches[std::size_t(h)].front(); *n = unsigned(b.state.size()); return b.state.data(); }
 API void rs_gpu_pop(int h) { batches[std::size_t(h)].pop_front(); }
+
+// the offline renderer with GPU voices (runtime/src/gpu_voices.cpp) on the open GPU, a chunk at a time: the test
+// waits for rs_gpu_reading() == 0 between rs_goff_advance and rs_goff_mix, as src/core/offline.js awaits the GPU
+#include "resonant/gpu_voices.hpp"
+namespace {
+struct GpuRender {
+  Json score;
+  GpuVoices voices;
+  Offline off;
+  GpuRender(const char *s, double rate, unsigned seed) : score(Json::parse(s)), voices(*gpu), off(rate, seed, &voices) {}
+};
+}  // namespace
+API GpuRender *rs_goff_new(const char *score, double rate, unsigned seed, int stems) {
+  auto *r = new GpuRender(score, rate, seed);
+  r->off.start(r->score, stems != 0);
+  return r;
+}
+API int rs_goff_advance(GpuRender *r) { return r->off.advance() ? 1 : 0; }
+API void rs_goff_mix(GpuRender *r) { r->off.mix(); }
+API Rendered *rs_goff_finish(GpuRender *r) {
+  auto *o = new Rendered();
+  o->r = r->off.finish();
+  for (const auto &[p, x] : o->r.stems) o->stems.push_back(p);
+  delete r;
+  return o;
+}
+API unsigned rs_rendered_unders(const Rendered *o) { return o->r.unders; }
 #endif

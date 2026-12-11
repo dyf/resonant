@@ -86,6 +86,24 @@ struct Pluck {
   double x = 0.12, width = 0.012, angle = 1.2, force = 5, time = 0.012;
 };
 
+/** A change to a string as its assembly takes it: arrays written (from word `at`), then the event that uses them. */
+struct StringWrite {
+  std::string name;
+  std::size_t at;
+  std::vector<float> data;
+};
+struct StringChange {
+  std::vector<StringWrite> writes;
+  AsmEventAt event;
+};
+/** Stop string s at a fret: its next tables, and the tune event (the model's fret, beta and gaps move on). */
+StringChange stringFret(StringModel &m, unsigned s, int fret, int at = 0);
+/** A pluck of string s: its weights, and the pluck event. */
+StringChange stringPluck(const StringModel &m, unsigned s, const Pluck &how, int at = 0);
+AsmEventAt stringDamp(unsigned s, double rate, int at = 0);
+/** A bend of string s to semis semitones (0: back; within MAX_BEND), with vibrato vib semitones deep (0..1). */
+AsmEventAt stringBend(const StringModel &m, unsigned s, double semis, double vib = 0, int at = 0);
+
 /** src/strings/engine.js StringEngine: changes at samples from the next run's start (past it: a later run's). */
 class StringEngine {
  public:
@@ -109,11 +127,7 @@ class StringEngine {
   std::size_t pending() const { return changes_.size(); }
 
  private:
-  struct Write {
-    std::string name;
-    std::size_t at;
-    std::vector<float> data;
-  };
+  using Write = StringWrite;
   struct Change {
     std::vector<Write> writes;
     AsmEventAt event;

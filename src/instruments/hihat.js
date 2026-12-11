@@ -107,7 +107,7 @@ export const hihat = {
    */
   schedule(P, grid, ex, v, fs, mem) {
     if (!v) return {};
-    if (mem.grid !== grid) Object.assign(mem, { grid, ...pairsOf(grid), mean: null, vis: null, off: false });
+    if (mem.grid !== grid) Object.assign(mem, { grid, ...pairsOf(grid), mean: null, vis: null, crashOff: false });
     const c = mem;
     const since = (ex.samp - (ex.lastHit ?? -1e9)) / fs;   // addHit keeps lastHit
     const hitBound = since < 0.3 ? 0.6 : 0;
@@ -117,9 +117,9 @@ export const hihat = {
     const open = !moving && c.gapMin + Math.min(a.z, a.T) - (At + Ab + hitBound) > 1 * MM;
     // the crash is only dropped while the cymbals are apart and quiet; once dropped it stays off until the next hit
     // or until they come together (pressed cymbals hold a static bend that the stretching stiffens)
-    if (!open || since < 0.05) c.off = false;
+    if (!open || since < 0.05) c.crashOff = false;
     let crash = !open || since < 0.05;
-    if (!crash && !c.off && P.vk > 0) {
+    if (!crash && !c.crashOff && P.vk > 0) {
       const G = grid.G, lim = (0.03 * P.mu2) / P.vk, u = v.u;
       if (!c.mean) c.mean = Float32Array.from(u);
       if (c.vis !== v) { c.vis = v; for (const k of grid.ix) c.mean[k] = 0.8 * c.mean[k] + 0.2 * u[k]; }
@@ -128,7 +128,7 @@ export const hihat = {
         const gx = 0.5 * (d(k + 1) - d(k - 1)), gy = 0.5 * (d(k + G) - d(k - G));
         if (0.5 * (gx * gx + gy * gy) > lim) { crash = true; break; }
       }
-      if (!crash) c.off = true;
+      if (!crash) c.crashOff = true;
     }
     return { cx: open ? 0 : 1, ...(crash ? {} : { vk: 0 }) };
   },

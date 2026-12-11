@@ -92,6 +92,8 @@ export class Offline {
       const T = this.n / rate;
       // the events due by the end of this chunk (and a little beyond), with their times
       while (next < events.length && events[next].t * rate < this.n + CHUNK + LEAD) await this.apply(events[next++]);
+      // a voice rebuilt or dropped rebuilds the GPU's kit behind it: until then it takes no batch (no dropouts here)
+      await this.gpu?.kit?.building;
       s.tick({ running: true, now: T, rate, ahead: (CHUNK + MARGIN) / rate, maxBatch: TAPE_CAPACITY });
       if (this.gpu) await this.gpu.settle();
       const end = Math.min(total, this.n + CHUNK);

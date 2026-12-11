@@ -12,6 +12,7 @@
 #include "resonant/coupling.hpp"
 #include "resonant/params.hpp"
 #include "resonant/pmath.hpp"
+#include "voices.hpp"
 
 namespace resonant {
 
@@ -49,7 +50,7 @@ void Mixer::setRoom(double v) {
   send_ = v;
   bus_.set(float(gain_), float(send_));
 }
-Sim *Mixer::add(const std::string &id, std::unique_ptr<Sim> sim) {
+Source *Mixer::add(const std::string &id, std::unique_ptr<Source> sim) {
   for (auto &[k, v] : voices_)
     if (k == id) { v = std::move(sim); return v.get(); }
   voices_.emplace_back(id, std::move(sim));
@@ -307,10 +308,10 @@ class KickVoice : public Voice {
   KickSim *sim_ = nullptr;
 };
 
-/* The bass and the guitar: the hands (which string and fret a note takes, legato, chords), the strings in a sim. */
-class StringVoice : public Voice {
+/* The bass and the guitar: the hands (voices.hpp), the strings in a sim. */
+class StringVoice : public StringHands {
  public:
-  using Voice::Voice;
+  using StringHands::StringHands;
   bool configure(std::shared_ptr<Settings> ui, std::array<double, 2>) override {
     const int c = ++cfg;
     start(std::move(ui));
@@ -321,181 +322,31 @@ class StringVoice : public Voice {
     busy = false;
     return c == cfg;
   }
-  void gesture(const Gesture &e) override {
-    if (e.gesture == "note") return e.on ? noteOn(e) : noteOff(e);
-    if (e.gesture == "chord") return e.on ? chordStrum(e) : chordOff(e);
-    if (e.gesture == "bend") return bendTo(e);
-  }
   void call(std::string_view method) override {
     if (method == "setStrings") sim_->onMessage(StringTablesMsg{stringTablesFor(def.id, *ui_), std::nullopt, std::nullopt});
     else if (method == "setAmp") sim_->onMessage(StringAmpMsg{stringAmpFor(def.id, *ui_)});
   }
   void clear() override { sim_->onMessage(Clear{}); }
 
- private:
-  using Key = std::string;   // a note's pitch ("p40"), or a chord's string ("chord:2")
-  struct Held {
-    unsigned s;
-    int fret;
-  };
-  static Key pitchKey(int p) { return "p" + std::to_string(p); }
-
-  void start(std::shared_ptr<Settings> ui) {
-    const std::size_t n = stringsDef(def.id).open.size();
-    ui_ = std::move(ui);
-    fs_ = ui_->num("simRate", NAN);
-    held_.clear();
-    playing_.assign(n, std::nullopt);
-    fretNow_.assign(n, 0);
-    stack_.assign(n, {});
-    bent_.assign(n, 0);
-    chordOn_.reset();
-    bendSemis_ = bendVib_ = 0;
-  }
-  void sendNote(std::optional<double> at, unsigned s, int fret, std::optional<Pluck> how, std::optional<double> hold, double later) {
+ protected:
+  void sendNote(std::optional<double> at, unsigned s, int fret, std::optional<Pluck> how, std::optional<double> hold, double later) override {
     sim_->onMessage(StringNote{s, fret, how, hold, at, later});
   }
-  void sendOff(std::optional<double> at, unsigned s, double damp) { sim_->onMessage(StringOff{s, damp, at, std::nullopt}); }
-  /** Stop string s at a fret and pluck it (how), or (no how) just move the fretting finger there. */
-  void play(std::optional<double> at, unsigned s, int fret, std::optional<Pluck> how, std::optional<double> hold, double later = 0) {
-    fretNow_[s] = fret;
-    if (bent_[s] != bendSemis_ + 1e3 * bendVib_) bendString(at, s);
-    sendNote(at, s, fret, how, hold, later);
-  }
-  /** Legato on string s from its fret to another: a slide (a fret at a time) or a hammer-on / pull-off. */
-  void legatoTo(std::optional<double> at, unsigned s, int fret, bool slide) {
-    const int from = fretNow_[s];
-    if (fret == from) return;
-    if (slide) {
-      const double dur = 0.03 + 0.015 * std::abs(fret - from);
-      for (const SlideStep &st : slideSteps(from, fret, dur)) play(at, s, st.fret, std::nullopt, std::nullopt, st.t);
-    } else {
-      play(at, s, fret, fret < from ? std::optional<Pluck>(pullHow(def.id, *ui_, s, fret)) : std::nullopt, std::nullopt);
-    }
-  }
-  void noteOn(const Gesture &e) {
-    const StringsDef &d = stringsDef(def.id);
-    const double vel = e.vel.value_or(0.8);
-    // a note while another is held on the last string played: legato on it, if it is within reach there
-    const int leg = lastS_ >= 0 && playing_[std::size_t(lastS_)] ? lastS_ : -1;
-    std::optional<Held> p;
-    if (e.s) p = Held{unsigned(*e.s), e.fret.value_or(0)};
-    else {
-      std::vector<bool> busy(playing_.size());
-      for (std::size_t s = 0; s < playing_.size(); s++) busy[s] = playing_[s].has_value();
-      if (const auto q = placeNote(def.id, e.pitch.value_or(-1000), hand_, lastS_, busy, leg)) p = Held{q->s, q->fret};
-    }
-    if (!p) return;
-    if (p->fret > 0) hand_ = p->fret;
-    const Key key = pitchKey(e.pitch ? *e.pitch : d.open[p->s] + p->fret);
-    lastS_ = int(p->s);
-    held_[key] = *p;
-    if (playing_[p->s] && (int(p->s) == leg || e.slide)) {
-      legatoTo(e.at, p->s, p->fret, e.slide || legatoOf(*ui_) == "slide");
-    } else {
-      stack_[p->s].clear();
-      play(e.at, p->s, p->fret, pluckHow(def.id, *ui_, p->s, p->fret, vel), holdDamp(def.id, *ui_));
-    }
-    stack_[p->s].push_back(key);
-    playing_[p->s] = key;
-  }
-  void noteOff(const Gesture &e) {
-    if (!e.pitch) return;
-    const Key pitch = pitchKey(*e.pitch);
-    const auto it = held_.find(pitch);
-    if (it == held_.end()) return;
-    const Held p = it->second;
-    held_.erase(it);
-    auto &st = stack_[p.s];
-    const bool top = !st.empty() && st.back() == pitch;
-    std::erase(st, pitch);
-    if (!top || playing_[p.s] != pitch) return;   // not the sounding note: nothing to do
-    if (!st.empty()) {   // a note still held under it on the string: back to it (a pull-off, or a slide back)
-      const Key back = st.back();
-      const Held q = held_.at(back);
-      legatoTo(e.at, p.s, q.fret, legatoOf(*ui_) == "slide");
-      playing_[p.s] = back;
-      return;
-    }
-    playing_[p.s].reset();
-    sendOff(e.at, p.s, releaseDamp(p.fret));
-  }
-  /** Bend the strings being played (or the last one) by semis semitones, with vibrato vib semitones deep. */
-  void bendTo(const Gesture &e) {
-    bendSemis_ = e.semis;
-    bendVib_ = e.vib;
-    std::vector<unsigned> strings;
-    for (unsigned s = 0; s < playing_.size(); s++)
-      if (playing_[s]) strings.push_back(s);
-    if (strings.empty() && lastS_ >= 0) strings.push_back(unsigned(lastS_));
-    for (unsigned s : strings) bendString(e.at, s);
-  }
-  void bendString(std::optional<double> at, unsigned s) {
-    bent_[s] = bendSemis_ + 1e3 * bendVib_;
-    sim_->onMessage(StringBendMsg{s, bendSemis_, bendVib_, at, std::nullopt});
-  }
-  /** A chord: frets per string (none: not played, damped), strummed over a spread, down or up. */
-  void chordStrum(const Gesture &e) {
-    const std::size_t n = e.frets.size();
-    const double vel = e.vel.value_or(0.85);
-    std::vector<unsigned> order(n);
-    for (unsigned s = 0; s < n; s++) order[s] = s;
-    if (e.up) std::reverse(order.begin(), order.end());
-    std::vector<unsigned> played;
-    for (unsigned s : order)
-      if (e.frets[s]) played.push_back(s);
-    const double spread = 0.004 + 0.012 * (1 - vel);   // seconds between strings
-    // strings not in the chord are damped by the fretting hand (as a player mutes them)
-    for (unsigned s = 0; s < n && s < playing_.size(); s++)
-      if (!e.frets[s] && playing_[s]) {
-        sendOff(e.at, s, 40);
-        playing_[s].reset();
-      }
-    for (std::size_t k = 0; k < played.size(); k++) {
-      const unsigned s = played[k];
-      const int fret = *e.frets[s];
-      const Key key = "chord:" + std::to_string(s);
-      held_[key] = Held{s, fret};
-      playing_[s] = key;
-      stack_[s] = {key};
-      const double v = vel * (0.92 + 0.08 * rand());
-      play(e.at, s, fret, pluckHow(def.id, *ui_, s, fret, v), holdDamp(def.id, *ui_), double(k) * spread);
-    }
-    chordOn_ = e.frets;
-    double m = -INFINITY;
-    for (unsigned s : played) m = std::max(m, double(*e.frets[s]));
-    if (m != 0) hand_ = m;   // the highest fret, as Math.max(...) || hand
-  }
-  void chordOff(const Gesture &e) {
-    if (!chordOn_) return;
-    for (unsigned s = 0; s < chordOn_->size() && s < playing_.size(); s++) {
-      const Key key = "chord:" + std::to_string(s);
-      if (!(*chordOn_)[s] || playing_[s] != key) continue;
-      held_.erase(key);
-      playing_[s].reset();
-      stack_[s].clear();
-      sendOff(e.at, s, releaseDamp(*(*chordOn_)[s]));
-    }
-    chordOn_.reset();
+  void sendOff(std::optional<double> at, unsigned s, double damp) override { sim_->onMessage(StringOff{s, damp, at, std::nullopt}); }
+  void sendBend(std::optional<double> at, unsigned s, double semis, double vib) override {
+    sim_->onMessage(StringBendMsg{s, semis, vib, at, std::nullopt});
   }
 
+ private:
   StringSim *sim_ = nullptr;
-  std::map<Key, Held> held_;
-  std::vector<std::optional<Key>> playing_;
-  std::vector<int> fretNow_;
-  std::vector<std::vector<Key>> stack_;
-  std::vector<double> bent_;
-  double hand_ = 3;
-  int lastS_ = -1;
-  std::optional<std::vector<std::optional<int>>> chordOn_;
-  double bendSemis_ = 0, bendVib_ = 0;
 };
 
 }  // namespace
 
 /* ------------------------------- Session ------------------------------- */
 
-Session::Session(Mixer &mixer, std::uint32_t seed) : mixer_(mixer), shared_(std::make_shared<Settings>()), random_(seed) {
+Session::Session(Mixer &mixer, std::uint32_t seed, GpuHost *gpu)
+    : mixer_(mixer), shared_(std::make_shared<Settings>()), gpu_(gpu), random_(seed) {
   // SHARED_DEFAULTS, with the offline renderer's backend (the CPU)
   shared_->set("backend", std::string("cpu"));
   shared_->set("simRate", 48000.0);
@@ -540,21 +391,28 @@ std::vector<std::string> Session::pieces() const {
 
 Voice *Session::build(const std::string &piece) {
   Settings &s = settingsFor(piece);
-  if (s.word("backend", "cpu") == "gpu") throw std::invalid_argument(piece + ": the GPU engine was asked for, but there is no GPU");
+  // the offline renderer's placing (src/core/offline.js backendOf): the GPU only when asked for (auto: the CPU)
+  const bool onGpu = s.word("backend", "cpu") == "gpu";
+  if (onGpu && !gpu_) throw std::invalid_argument(piece + ": the GPU engine was asked for, but there is no GPU");
+  const std::string backend = onGpu ? "gpu" : "cpu";
   const Piece &k = *resonant::piece(piece);
   const InstrumentDef &def = *instrument(k.inst);
   Voice *v = voice(piece);
-  if (!v) {
+  if (!v || v->backend != backend) {
+    if (v) v->drop();
     std::unique_ptr<Voice> made;
     const std::string id = "v" + std::to_string(++vid_);
-    if (def.kind == "grid") made = std::make_unique<GridVoice>(id, def, *this, *spec(def.id));
+    if (onGpu) made = gpu_->make(id, def, *this);
+    else if (def.kind == "grid") made = std::make_unique<GridVoice>(id, def, *this, *spec(def.id));
     else if (def.kind == "kick") made = std::make_unique<KickVoice>(id, def, *this);
     else if (def.kind == "strings") made = std::make_unique<StringVoice>(id, def, *this);
     else throw std::invalid_argument("no voice for " + def.kind);
     made->gain = k.gain;
     made->pan = k.pan;
-    voices_.emplace_back(piece, std::move(made));
-    v = voices_.back().second.get();
+    v = made.get();
+    auto it = std::find_if(voices_.begin(), voices_.end(), [&](const auto &x) { return x.first == piece; });
+    if (it != voices_.end()) it->second = std::move(made);   // in its place, as a Map keeps a key's
+    else voices_.emplace_back(piece, std::move(made));
   }
   return v->configure(settings_.at(piece), mic_.at(piece)) ? v : nullptr;
 }
@@ -654,7 +512,10 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
       continue;
     }
     if (key == "mic") mic_[piece] = {value.array().at(0).number(), value.array().at(1).number()};
-    else if (key == "gridSize") gridSize_[piece] = value.num("cpu") ? std::optional<unsigned>(unsigned(*value.num("cpu"))) : std::nullopt;
+    else if (key == "gridSize") {
+      gridSize_[piece] = value.num("cpu") ? std::optional<unsigned>(unsigned(*value.num("cpu"))) : std::nullopt;
+      gpuGridSize_[piece] = value.num("gpu") ? std::optional<unsigned>(unsigned(*value.num("gpu"))) : std::nullopt;
+    }
     else s.set(key, valueOf(value));
     const ControlDef *c = nullptr;
     for (const ControlDef &x : def.controls)
@@ -685,9 +546,19 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
   }
 }
 
+void Session::tick(const Clock &clock) {
+  if (gpu_) gpu_->beginFrame();
+  for (auto &[p, v] : voices_) v->tick(clock);
+  if (gpu_) gpu_->endFrame();
+}
+
 void Session::postMaster() {
   mixer_.setGain(masterGain(shared_->num("vol", NAN)));
   mixer_.setRoom(shared_->num("room", NAN));
+}
+
+Session::~Session() {
+  for (auto &[p, v] : voices_) v->drop();
 }
 
 void Session::drop(const std::string &piece) {
@@ -708,8 +579,16 @@ constexpr unsigned MARGIN = 256;
 constexpr unsigned LEAD = 2 * MARGIN;     // events go to the voices this many samples before their chunk
 }  // namespace
 
-Offline::Offline(double rate, std::uint32_t seed)
-    : rate_(rate), mixer_(rate, [this] { return double(n_) / rate_; }), session_(mixer_, seed) {}
+Offline::Offline(double rate, std::uint32_t seed, GpuHost *gpu)
+    : gpu_(gpu), rate_(rate), mixer_(rate, [this] { return double(n_) / rate_; }), session_(mixer_, seed, gpu) {}
+Offline::~Offline() = default;
+
+struct Offline::Run {
+  std::vector<const Json *> events;
+  std::vector<std::string> pieces;
+  std::size_t total = 0, next = 0;
+  Result out;
+};
 
 Gesture gestureOf(const Json &e, std::optional<double> at) {
   Gesture g;
@@ -750,7 +629,18 @@ void Offline::apply(const Json &e) {
 }
 
 Offline::Result Offline::render(const Json &score, bool stems) {
+  start(score, stems);
+  while (advance()) {
+    if (gpu_ && !gpu_->settle()) throw std::runtime_error("the GPU did not finish a batch");
+    mix();
+  }
+  return finish();
+}
+
+void Offline::start(const Json &score, bool stems) {
   Session &s = session_;
+  run_ = std::make_unique<Run>();
+  Run &R = *run_;
   if (auto b = score.str("backend")) s.shared().set("backend", *b);
   if (const Json *m = score.get("master")) {
     if (auto v = m->num("volume")) s.shared().set("vol", *v);
@@ -776,7 +666,10 @@ Offline::Result Offline::render(const Json &score, bool stems) {
     if (const Json *k = kit ? kit->get(p) : nullptr)
       for (const auto &[key, v] : k->object()) {
         if (key == "mic") s.micOf(p) = {v.array().at(0).number(), v.array().at(1).number()};
-        else if (key == "gridSize") s.gridSizeOf(p) = v.num("cpu") ? std::optional<unsigned>(unsigned(*v.num("cpu"))) : std::nullopt;
+        else if (key == "gridSize") {
+          s.gridSizeOf(p) = v.num("cpu") ? std::optional<unsigned>(unsigned(*v.num("cpu"))) : std::nullopt;
+          s.gridSizeOf(p, true) = v.num("gpu") ? std::optional<unsigned>(unsigned(*v.num("gpu"))) : std::nullopt;
+        }
         else st.set(key, valueOf(v));
       }
   }
@@ -787,10 +680,14 @@ Offline::Result Offline::render(const Json &score, bool stems) {
   const double last = events.empty() ? 0 : events.back()->num("t").value_or(0);
   const auto seconds = score.num("seconds");
   const std::size_t total = std::size_t(std::ceil((seconds ? *seconds : last + score.num("tail").value_or(2)) * rate_));
-  Result out{std::vector<float>(total), std::vector<float>(total), {}, rate_};
+  R.total = total;
+  R.events = std::move(events);
+  R.pieces = pieces;
+  R.out = Result{std::vector<float>(total), std::vector<float>(total), {}, rate_};
+  Result &out = R.out;
   if (stems) {
     for (const std::string &p : pieces) out.stems[p].assign(total, 0.0f);
-    mixer_.tap = [&](const std::string &id, const float *x, unsigned L) {
+    mixer_.tap = [this, &s, &out, total](const std::string &id, const float *x, unsigned L) {
       for (const std::string &p : s.pieces())
         if (Voice *v = s.voice(p); v && v->id == id) {
           auto it = out.stems.find(p);
@@ -801,19 +698,35 @@ Offline::Result Offline::render(const Json &score, bool stems) {
         }
     };
   }
-  std::size_t next = 0;
-  while (n_ < total) {
-    while (next < events.size() && events[next]->num("t").value_or(0) * rate_ < double(n_ + CHUNK + LEAD)) apply(*events[next++]);
-    const std::size_t end = std::min<std::size_t>(total, n_ + CHUNK);
-    while (n_ < end) {
-      const auto [l, r] = mixer_.render(BLOCK);
-      const std::size_t m = std::min<std::size_t>(BLOCK, total - n_);
-      std::copy_n(l, m, out.left.begin() + std::ptrdiff_t(n_));
-      std::copy_n(r, m, out.right.begin() + std::ptrdiff_t(n_));
-      n_ += BLOCK;
-    }
+}
+
+bool Offline::advance() {
+  Run &R = *run_;
+  if (n_ >= R.total) return false;
+  // the events due by the end of this chunk (and a little beyond), with their times; then every GPU voice's batch
+  while (R.next < R.events.size() && R.events[R.next]->num("t").value_or(0) * rate_ < double(n_ + CHUNK + LEAD)) apply(*R.events[R.next++]);
+  if (gpu_) session_.tick({true, double(n_) / rate_, rate_, (CHUNK + MARGIN) / rate_, 4096});
+  return true;
+}
+
+void Offline::mix() {
+  Run &R = *run_;
+  if (gpu_ && !gpu_->errors().empty()) throw std::runtime_error("the engine failed: " + gpu_->errors().front());
+  const std::size_t end = std::min<std::size_t>(R.total, n_ + CHUNK);
+  while (n_ < end) {
+    const auto [l, r] = mixer_.render(BLOCK);
+    const std::size_t m = std::min<std::size_t>(BLOCK, R.total - n_);
+    std::copy_n(l, m, R.out.left.begin() + std::ptrdiff_t(n_));
+    std::copy_n(r, m, R.out.right.begin() + std::ptrdiff_t(n_));
+    n_ += BLOCK;
   }
+}
+
+Offline::Result Offline::finish() {
   mixer_.tap = nullptr;
+  Result out = std::move(run_->out);
+  out.unders = mixer_.unders;
+  run_.reset();
   return out;
 }
 
