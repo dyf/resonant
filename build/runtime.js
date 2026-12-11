@@ -19,7 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WASM_CFLAGS, wasiClang } from './build.js';
+import { WASM_CFLAGS, wasiClang } from './wasm.js';
 import { fetchDawnNative, fetchEmdawn } from './dawn.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');

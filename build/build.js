@@ -1,6 +1,7 @@
 /**
- * Build: generate C for every instrument, compile it to WebAssembly with clang,
- * bundle the app and the audio worklet with esbuild, and inline everything
+ * Build: generate C for every instrument, compile it to WebAssembly with clang, build the engine (the C++ runtime
+ * by Emscripten: build/runtime.js, its WebAssembly half), bundle the app, the audio worklet and the workers with
+ * esbuild, and inline everything (the engine's threads' module, engine.wasm, and the page's, inside its bundle)
  * into single-file pages:
  *   dist/resonant.html      production
  *   dist/resonant-dev.html  with the benchmark (open with #bench)
@@ -19,6 +20,8 @@ import { jsSource } from '../src/lang/geometry.js';
 import { jsSource as controlSource } from '../src/lang/control.js';
 import { kick } from '../src/instruments/kick.js';
 import { tom } from '../src/instruments/tom.js';
+import { WASM_CFLAGS, wasiClang } from './wasm.js';
+import { buildRuntime } from './runtime.js';
 
 // every instrument's geometry as JavaScript, precompiled: the bundles then carry no language compiler (geometry.js)
 const GEOMETRY = JSON.stringify(Object.fromEntries([...Object.values(INSTRUMENTS), kick, tom].map((s) => [s.id, jsSource(s)])));
@@ -45,11 +48,7 @@ export function writeKitC(outDir = dist) {
   return { c, meta };
 }
 
-/** wasi-sdk's clang: $WASI_SDK_PATH's, else the first on PATH (another clang, llvm-mingw's say, may lack the wasm target). */
-export const wasiClang = () => (process.env.WASI_SDK_PATH ? join(process.env.WASI_SDK_PATH, 'bin', 'clang') : 'clang');
-
-/** How the kernels are compiled to WebAssembly (the C++ runtime's WebAssembly build uses the same: build/runtime.js). */
-export const WASM_CFLAGS = ['--target=wasm32', '-O3', '-msimd128', '-mbulk-memory', '-ffast-math', '-nostdlib', '-Wall', '-Werror'];
+export { WASM_CFLAGS, wasiClang };
 
 export function buildWasm(outDir = dist) {
   const { c, meta } = writeKitC(outDir), wasm = join(outDir, 'kit.wasm');
@@ -61,6 +60,8 @@ export function buildWasm(outDir = dist) {
 async function bundle(entry, dev) {
   const r = await esbuild.build({
     entryPoints: [join(root, entry)], bundle: true, format: 'iife', write: false, target: 'es2022',
+    // the page's module (Emscripten's JavaScript) also runs in Node, behind checks the browser never passes
+    external: ['module', 'node:*', 'fs', 'path', 'url', 'crypto', 'worker_threads'], logOverride: { 'empty-import-meta': 'silent' },
     define: { __DEV__: String(dev), 'globalThis.__RESONANT_GEOMETRY__': GEOMETRY, 'globalThis.__RESONANT_GEOMETRY_BUILT__': 'true',
       'globalThis.__RESONANT_CONTROL__': CONTROL, 'globalThis.__RESONANT_CONTROL_BUILT__': 'true',
       'globalThis.__RESONANT_WGSL__': WGSL, 'globalThis.__RESONANT_WGSL_BUILT__': 'true' }, minifySyntax: !dev, legalComments: 'none',
@@ -69,8 +70,10 @@ async function bundle(entry, dev) {
 }
 
 export async function build() {
-  const { wasm, meta } = buildWasm();
+  const { meta } = buildWasm();
   writeKitData(dist);   // the instruments as data, for the C++ runtime (build/kit-data.js)
+  await buildRuntime(['wasm']);   // dist/runtime/engine.wasm, engine-page.mjs (and the tests' module)
+  const wasm = readFileSync(join(dist, 'runtime', 'engine.wasm'));
   const template = readFileSync(join(root, 'src/app/ui.html'), 'utf8');
   const worklet = await bundle('src/cpu/worklet.js', false);
   const worker = await bundle('src/modal/worker.js', false);

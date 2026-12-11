@@ -40,6 +40,22 @@ class GpuTimed : public Base {
   GpuTimed(std::string id, const InstrumentDef &d, Session &s, GpuEngine &g) : Base(std::move(id), d, s), gpu_(g) {
     this->backend = "gpu";
   }
+  /** Asleep: the picture still (src/core/voices.js: zeros on the grid, no strings). */
+  void slept() {
+    this->view.asleep = true;
+    std::fill(this->view.u.begin(), this->view.u.end(), 0.0f);
+    std::fill(this->view.e.begin(), this->view.e.end(), 0.0f);
+    this->view.strings.clear();
+    this->view.fresh = true;
+  }
+  /** A batch's timings, into the view: the GPU's share of its audio time (wall, and the kit's own). */
+  std::function<void(double, std::optional<double>, double)> timed() {
+    return [this](double wallMs, std::optional<double> gpuMs, double audioMs) {
+      this->view.load = wallMs / audioMs;
+      this->view.gpuLoad = gpuMs ? *gpuMs / audioMs : -1;
+      this->view.timings++;
+    };
+  }
   /** Sim samples from now until audio time at (1: as soon as possible). */
   int delayFor(std::optional<double> at) {
     // from what it has produced, or (asleep, or before its first batch) from now: its next batch starts there
@@ -51,6 +67,7 @@ class GpuTimed : public Base {
   void wake() {
     if (asleep_) {
       asleep_ = false;
+      this->view.asleep = false;
       produced_.reset();
     }
     quiet_ = 0;
@@ -188,6 +205,8 @@ class GpuGridVoice : public GpuTimed<Voice> {
   }
   bool wantsModes() const override { return modesFor_ != 0; }
   bool modesReady() const override { return session_.cached(spec_, grid_); }
+  std::vector<double> controlParams() const override { return {P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size())}; }
+  unsigned maxGrid() const override { return gpu_.maxGrid(spec_); }
   void loadModes() override {
     const int c = modesFor_;
     modesFor_ = 0;
@@ -195,6 +214,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
     const Session::Solved &m = session_.solve(spec_, grid_);
     modal_ = std::make_unique<ModalEngine>(spec_);
     modal_->setModes(m.modes, grid_, m.ops, m.airy);
+    view.modes = m.modes->count;
     modal_->setParams(P_.data(), K_, fs_);
     modal_->setMic(int(ex_.mk));
     if (m.airy) gpu_.setAiry(kernel_, m.airy->psi.data(), m.airy->psi.size(), m.airy->na);
@@ -309,6 +329,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
     if (quiet_ > SLEEP_AFTER && !asleep_) {
       asleep_ = true;
       ring_->idle();
+      slept();
     }
   }
   /** A read-back state's previous step, retimed if the step count has changed since it was simulated. */
@@ -340,7 +361,13 @@ class GpuGridVoice : public GpuTimed<Voice> {
       sent(k, clock);
     }
     listen(s);   // after sending: a batch that puts the voice to sleep idles the ring after its samples, not before
-    if (++frames_ % 3 == 0) m->field(std::exp(-0.05 / engine::glowTime));   // (the picture's glow)
+    view.engine = "modal";
+    if (++frames_ % 3 == 0) {   // the picture, with its glow
+      const auto [u, e] = m->field(std::exp(-0.05 / engine::glowTime));
+      view.u.assign(u.begin(), u.end());
+      view.e.assign(e.begin(), e.end());
+      view.fresh = true;
+    }
   }
   /** Grid sounding. Once the crash has faded, stop submitting, let the GPU finish, and hand its state to the modes. */
   void playGrid(unsigned k, const Clock &clock) {
@@ -367,9 +394,17 @@ class GpuGridVoice : public GpuTimed<Voice> {
       if (send) ring_->samples(s, fs_);
       listen(s);
     };
+    view.engine = "grid";
+    on.timing = timed();
     on.vis = [this, Kd](std::vector<float> &&v) {
       lastVis_ = Vis{std::move(v), Kd, ++visSeq_};
       const Vis &x = *lastVis_;
+      if (!asleep_) {   // the picture: the displacement and the glow
+        const std::size_t NN = grid_.NN;
+        view.u.assign(x.v.begin(), x.v.begin() + std::ptrdiff_t(NN));
+        view.e.assign(x.v.begin() + std::ptrdiff_t(2 * NN), x.v.begin() + std::ptrdiff_t(3 * NN));
+        view.fresh = true;
+      }
       if (modal_ && modal_->ready() && engine_ == Engine::grid && !draining_ &&
           canUseModes(spec_, P_.data(), grid_, ex_, x.v.data(), prevAtK(x).data(), (ex_.samp - gridSince_.value_or(0)) / fs_, 128,
                       modal_->ctx()))
@@ -476,6 +511,7 @@ class GpuModal : public GpuTimed<Base> {
       listen(x);
     };
     on.vis = [this](std::vector<float> &&v) { onVis(std::move(v)); };
+    on.timing = this->timed();
     if (!this->gpu_.dispatch(K, n, block.data(), block.size(), this->fs_, std::move(on))) {
       restore();   // as it was: the events go out again next time
       return;
@@ -525,6 +561,7 @@ class GpuModal : public GpuTimed<Base> {
     if (this->quiet_ > SLEEP_AFTER && !this->asleep_) {
       this->asleep_ = true;
       this->ring_->idle();
+      this->slept();
     }
   }
 
@@ -540,6 +577,7 @@ class GpuModal : public GpuTimed<Base> {
 class GpuKickVoice : public GpuModal<Voice> {
  public:
   GpuKickVoice(std::string id, const InstrumentDef &d, Session &s, GpuEngine &g) : GpuModal(std::move(id), d, s, g) {}
+  std::shared_ptr<const KickModel> drumModel() const override { return model_; }
 
   bool configure(std::shared_ptr<Settings> ui, std::array<double, 2> mic) override {
     const int c = ++cfg;
@@ -556,6 +594,8 @@ class GpuKickVoice : public GpuModal<Voice> {
     beater_ = kickBeater(def.id, ui_->num("hard", NAN));
     gain_ = kickOutGain(def.id, micName());
     begin();
+    view.engine = "modes";
+    view.modes = model_->M;
     pendingModel_.reset();
     pendingClear_ = false;
     ringFor({"", std::nullopt, {}, gain_});
@@ -639,13 +679,40 @@ class GpuKickVoice : public GpuModal<Voice> {
   double loudness() const override { return gain_; }
   void onVis(std::vector<float> &&v) override {
     lastState_ = std::move(v);
-    ++frames_;
+    if (++frames_ % 2 == 0) field(*lastState_);
+  }
+  /** The batter for drawing, from its low modes (as the CPU engine draws it), turned to the last stroke. */
+  void field(const std::vector<float> &v) {
+    if (display_.model != model_.get()) {
+      display_.d = kickDisplay(*model_, grid_, def.id == "tom" ? 900 : 500);
+      display_.model = model_.get();
+      glow_.assign(grid_.NN, 0.0f);
+    }
+    const KickDisplay &D = display_.d;
+    const std::size_t NN = grid_.NN, nx = grid_.ix.size(), ou = lay_.off.at("ou");
+    std::vector<float> disp(NN, 0.0f);
+    const double dec = std::exp(-0.033 / engine::glowTime), scale = 1 / (30 * 2e-3);
+    for (std::size_t q = 0; q < D.idx.size(); q++) {
+      const float a = v[ou + std::size_t(D.idx[q])];
+      if (a == 0) continue;
+      for (std::size_t m = 0, o = q * nx; m < nx; m++) disp[grid_.ix[m]] = float(double(disp[grid_.ix[m]]) + double(a) * D.basis[o + m]);
+    }
+    for (std::size_t m = 0; m < nx; m++) {
+      const auto c = grid_.ix[m];
+      disp[c] = float(disp[c] * scale);
+      glow_[c] = float(std::max(std::abs(double(disp[c])), glow_[c] * dec));
+    }
+    view.u = std::move(disp);
+    view.e = glow_;
+    turnPicture(grid_, view.u, view.e, view.turn);
+    view.fresh = true;
   }
 
  private:
   std::string micName() const { return ui_->word("kmic", kickMicDefault(def.id)); }
   Outside outside() const { return micName() == "top" ? Outside{0, 1} : Outside{1, 0}; }
-  void landing(std::array<double, 2> u, ModalEvent &e) const {
+  void landing(std::array<double, 2> u, ModalEvent &e) {
+    view.turn = std::atan2(u[1], u[0]);
     e.kin = strikeWeights(*model_, hypot(u[0], u[1]));
     e.top = micWeights(*model_, std::atan2(u[1], u[0]));
   }
@@ -661,6 +728,11 @@ class GpuKickVoice : public GpuModal<Voice> {
 
   std::shared_ptr<const KickModel> model_;
   std::shared_ptr<const KickModel> pendingModel_;
+  struct {
+    const KickModel *model = nullptr;
+    KickDisplay d;
+  } display_;
+  std::vector<float> glow_;
   bool pendingClear_ = false;
   std::optional<std::vector<float>> lastState_;
   Beater beater_{};
@@ -687,6 +759,8 @@ class GpuStringVoice : public GpuModal<StringHands> {
     const AmpKnobs amp = stringAmpFor(def.id, *ui_);
     loud_ = ampGain(d.amp, amp) * d.outGain;   // for telling silence before the amp
     begin();
+    view.engine = "modes";
+    view.modes = model_.M;
     pendingClear_ = false;
     ringFor({"", d.amp, amp, d.outGain});   // the ring voice runs the amp
     busy = false;
@@ -786,7 +860,19 @@ class GpuStringVoice : public GpuModal<StringHands> {
   std::vector<std::uint8_t> params(unsigned n, const std::vector<AsmEventAt> &events) override { return stringParams(model_, lay_, n, events); }
   std::vector<float> output(const std::vector<float> &s, unsigned n) override { return {s.begin(), s.begin() + n}; }
   double loudness() const override { return loud_; }
-  void onVis(std::vector<float> &&) override { ++frames_; }
+  void onVis(std::vector<float> &&v) override {
+    if (++frames_ % 2 != 0) return;
+    const StringModel &m = model_;
+    const std::size_t ou = lay_.off.at("u");
+    view.strings.resize(m.Ns.size());
+    for (unsigned s = 0; s < m.Ns.size(); s++) {
+      const unsigned N = m.Ns[s];
+      auto &out = view.strings[s];
+      out.fret = m.frets[s];
+      out.y.assign(48, 0.0f);
+      stringShape(m, s, std::span<const float>(v).subspan(ou + m.starts[s], 2 * N), N, fretLength(m.frets[s], m.P.scale), out.y);
+    }
+  }
 
  private:
   StringModel model_;

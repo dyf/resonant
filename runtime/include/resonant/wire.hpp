@@ -62,6 +62,8 @@ class WireAudio : public Audio {
       : rate_(rate), now_(std::move(now)), send_(std::move(send)) {}
   double rate() const override { return rate_; }
   double now() const override { return now_(); }
+  /** The output rate, once the page knows it (its sound card's). */
+  void setRate(double r) { rate_ = r; }
   void voice(const std::string &id, const VoiceSetup &d) override { send_(encode(ToMix{MixVoice{id, d}})); }
   void to(const std::string &id, const VoiceMsg &m) override { send_(encode(ToMix{MixTo{id, m}})); }
   void mix(const std::string &id, double gain, double pan) override { send_(encode(ToMix{MixLevel{id, gain, pan}})); }

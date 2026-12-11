@@ -166,10 +166,18 @@ struct View {
   std::string engine;
   bool asleep = false;
   double load = 0;
+  double gpuLoad = -1;   // a GPU voice: the kit's own share of its batches' audio time on the GPU (timestamps; -1 unknown)
+  unsigned timings = 0;  // a GPU voice: batches timed so far (load and gpuLoad are the last's)
   unsigned modes = 0;
   std::optional<std::pair<double, double>> beater;
   double turn = 0;   // the kick's picture turns to the last stroke's angle
 };
+
+/**
+ * A round drum's picture turned by angle a (its modes are drawn with the stroke on the +x axis): each inside cell
+ * takes the value at its spot turned back, to the nearest 1/64 turn (src/core/voices.js turned).
+ */
+void turnPicture(const Grid &grid, std::vector<float> &u, std::vector<float> &e, double a);
 
 /** A piece's voice (src/core/voices.js, its CPU kinds): what the session calls; the work goes to its sim. */
 class Voice {
@@ -206,6 +214,13 @@ class Voice {
   const Grid &grid() const { return grid_; }
   std::array<double, 2> mic() const { return mic_; }
   double fs() const { return fs_; }
+  /** For the page's readouts: steps a sample, the parameters, the largest grid it may take, the kick's model, the
+   * string played last (-1: none). */
+  unsigned steps() const { return K_; }
+  virtual std::vector<double> controlParams() const { return {}; }
+  virtual unsigned maxGrid() const { return grid_.G; }
+  virtual std::shared_ptr<const KickModel> drumModel() const { return nullptr; }
+  virtual int lastString() const { return -1; }
   View view;
 
  protected:
@@ -282,6 +297,10 @@ class Session {
    * [x, y]; gridSize: { cpu: G }; numbers, words).
    */
   void set(const std::string &piece, const Json &values, std::optional<double> at = std::nullopt);
+  /** The same, the settings stored only: the page applies a control's change as the control says. */
+  void put(const std::string &piece, const Json &values);
+  /** The GPU's voices, once the GPU has opened (the page opens it after the session starts). */
+  void setGpu(GpuHost *gpu) { gpu_ = gpu; }
   /** The master level and room to the mix. */
   void postMaster();
   /** Advance the voices that simulate outside the mix by the clock: every GPU voice's batch in one submit. */
@@ -314,6 +333,7 @@ class Session {
   Voice *voiceById(const std::string &id);
 
  private:
+  void set(const std::string &piece, const Json &values, std::optional<double> at, bool act);
   Audio &audio_;
   std::shared_ptr<Settings> shared_;
   std::map<std::string, std::shared_ptr<Settings>> settings_;

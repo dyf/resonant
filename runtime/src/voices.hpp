@@ -23,6 +23,7 @@ namespace resonant {
 class StringHands : public Voice {
  public:
   using Voice::Voice;
+  int lastString() const override { return lastS_; }
   void gesture(const Gesture &e) override {
     if (e.gesture == "note") return e.on ? noteOn(e) : noteOff(e);
     if (e.gesture == "chord") return e.on ? chordStrum(e) : chordOff(e);

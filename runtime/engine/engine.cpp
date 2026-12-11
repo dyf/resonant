@@ -9,6 +9,9 @@
 #include <cstdint>
 #include <cstring>
 #include <exception>
+#include <algorithm>
+#include <cstdio>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -83,11 +86,13 @@ struct Mix {
   Mixer mixer;
   MixEnd end;
   std::vector<float> out;
+  std::map<std::string, double> peaks;   // each voice's loudest sample since the last ask (for tests)
+  std::string text;
 };
 
 /** One voice simulating in a voice thread: its sim, and where the thread says the next sample it makes will play. */
 struct Slot {
-  double rate, now = 0;
+  double rate, now = 0, load = 0;
   std::unique_ptr<Mixer> mixer;   // a mix of one: the sim, at unit gain and centre, without the bus
   Source *sim = nullptr;
   std::vector<float> block;
@@ -128,6 +133,23 @@ API const float *en_mix_render(Mix *m, unsigned L) {
   return ok ? m->out.data() : nullptr;
 }
 API unsigned en_mix_unders(Mix *m) { return m->mixer.unders; }
+/** Each voice's loudest sample since the last ask, as JSON ({ id: peak }); starts keeping them at the first ask. */
+API const char *en_mix_peaks(Mix *m) {
+  if (!m->mixer.tap)
+    m->mixer.tap = [m](const std::string &id, const float *x, unsigned L) {
+      double &pk = m->peaks[id];
+      for (unsigned i = 0; i < L; i++) pk = std::max(pk, double(std::abs(x[i])));
+    };
+  std::string o = "{";
+  char b[48];
+  for (const auto &[id, pk] : m->peaks) {
+    std::snprintf(b, sizeof b, "%.9g", pk);
+    o += (o.size() > 1 ? ",\"" : "\"") + id + "\":" + b;
+  }
+  m->text = o + "}";
+  m->peaks.clear();
+  return m->text.c_str();
+}
 
 /* a voice thread's player: id (UTF-8, n bytes) */
 API void en_port_add(Mix *m, const char *id, std::size_t n) { m->mixer.add(std::string(id, n), std::make_unique<PortRing>()); }
@@ -154,10 +176,15 @@ API Slot *en_sim_new(double rate) {
   auto *s = new Slot();
   s->rate = rate;
   s->mixer = std::make_unique<Mixer>(rate, [s] { return s->now; });
-  s->mixer->onReport = [](const std::string &id, const Report &r) { outbox.push_back(encode(FromMix{FromReport{id, r}})); };
+  s->mixer->onReport = [s](const std::string &id, const Report &r) {
+    s->load = r.load;
+    outbox.push_back(encode(FromMix{FromReport{id, r}}));
+  };
   return s;
 }
 API void en_sim_free(Slot *s) { delete s; }
+/** What its last report said it uses of the thread (simulating time over audio time). */
+API double en_sim_load(Slot *s) { return s->load; }
 /** Where the next sample made plays (audio time, s). */
 API void en_sim_now(Slot *s, double t) { s->now = t; }
 /** The session's message for this voice (ToMix bytes: its setup, a message to it). 0: it failed (en_error). */

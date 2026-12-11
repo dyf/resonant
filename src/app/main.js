@@ -1,14 +1,10 @@
 import { CHORDS } from '../instruments/strings.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
-import { addHit } from '../engine/params.js';
-import { ModeSolver } from '../modal/solver.js';
-import { GpuEngine, TAPE_CAPACITY } from '../core/gpu.js';
 import { AudioOut } from './audio.js';
 import { Renderer } from './draw.js';
 import { Meter } from './meter.js';
 import { runBench } from './bench.js';
-import { cpuCost } from '../core/voices.js';
-import { Session, specOf } from '../core/session.js';
+import { Band, specOf, cpuCost, TAPE_CAPACITY, openGpu, modesWorker } from './engine.js';
 import { ThreadPool } from './pool.js';
 import { MidiIn } from './midi.js';
 import { PIECES, keyName, BASS_KEYS, GUITAR_KEYS } from '../core/kit.js';
@@ -39,7 +35,6 @@ function showVoice(v) {
 }
 
 const wasm = Uint8Array.from(atob($('wasm').textContent.trim()), (c) => c.charCodeAt(0));
-const wasmMeta = JSON.parse($('wasm-meta').textContent);
 const status = $('stat');
 const setStatus = (text, bad = false) => { status.textContent = text; status.classList.toggle('bad', bad); };
 const fail = (m) => { const e = $('err'); e.textContent = m; e.style.display = 'grid'; };
@@ -48,11 +43,10 @@ const renderer = new Renderer($('gl'), $('ov'), fail);
 const meter = new Meter({ pct: $('gpuPct'), bar: $('gpuBar'), note: $('gpuNote'), hist: $('gpuHist'), title: $('mTitle') });
 const audio = new AudioOut({ workletSource: $('worklet-src').textContent, wasm, onMessage: onWorkletMessage });
 const clock = new Clock(audio);   // one output delay for every voice
-let gpu = null, solver = null, pool = null, poolFor = null;
-const wasmModule = WebAssembly.compile(wasm), wasmReady = wasmModule.then((m) => WebAssembly.instantiate(m));
-// the session (src/core/session.js) runs the band; the page is its realtime driver: the sound card, threads, Auto
+let gpu = null, modes = null, pool = null, poolFor = null;
+// the session (src/app/engine.js: the engine's) runs the band; the page is its realtime driver: the sound card, threads, Auto
 const env = {
-  get gpu() { return gpu; }, audio, wasmMeta,
+  get gpu() { return gpu; }, audio, wasm,
   threads: () => startThread($('voice-worker').textContent),
   pool: () => {   // the CPU voices' threads, for the audio output there is now
     if (!audio.ready) return null;
@@ -63,15 +57,18 @@ const env = {
   threadFailed: () => refuseThreads(),
   place: (inst, spec) => (moved.has(inst) && shared.backend === 'auto' && gpu ? 'gpu' : placeVoice(spec, shared.backend, !!gpu, (sp) => cpuRoom(inst, sp))),
   fail,
-  instance: async () => WebAssembly.instantiate(await wasmModule),
-  solver: async () => (solver ??= new ModeSolver({ wasmInstance: await wasmReady, workerSource: $('modes-worker').textContent })),
+  // the modes worker (src/modal/worker.js): one, started when a voice first wants modes
+  modes: () => {
+    return (modes ??= modesWorker($('modes-worker').textContent, wasm));
+  },
+  under: () => clock.under(),
   load: (v, wall, gpuFrac) => {
     if (v.backend === 'cpu' && Number.isFinite(wall)) v.cpuLoad = v.cpuLoad == null ? wall : 0.8 * v.cpuLoad + 0.2 * wall;
     if (v === voice) meter.sample(wall, gpuFrac);
   },
   changed: (v) => { if (v === voice) { showPitch(); describe(); } },
 };
-const session = new Session(env, { shared });
+const session = new Band(env, { shared });
 const voices = session.voices;   // one per piece once it has been played
 const settingsFor = (inst) => session.settingsFor(inst);
 let ui = settingsFor('drum');   // the instrument on show: the controls read and write its settings
@@ -177,6 +174,7 @@ function describe() {
 function ensureAudio() {
   if (audio.ctx) return audio.start();
   return audio.start().then(() => {
+    session.setRate(audio.sampleRate);
     session.postMaster();
     return configureAll();   // the worklet sides of the voices are made now
   }).catch((e) => { console.warn(e); setStatus('Could not start audio in this browser.', true); });
@@ -190,8 +188,7 @@ window.kitPeaks = () => new Promise((res) => { peaksWanted = res; audio.post({ t
 
 function onWorkletMessage(d) {
   if (d.t === 'peaks') { peaksWanted?.(d.v); peaksWanted = null; return; }
-  if (d.t === 'under') clock.under();
-  else if (d.t === 'err') { console.warn('audio engine:', d.m); setStatus('Audio engine error: ' + d.m.split('\n')[0], true); }
+  if (d.t === 'err') { console.warn('audio engine:', d.m); setStatus('Audio engine error: ' + d.m.split('\n')[0], true); }
   else session.fromAudio(d);   // a voice's report
 }
 
@@ -445,24 +442,20 @@ $('clear').addEventListener('click', () => {
 
 (async () => {
   renderer.resize(fig.clientWidth, fig.clientHeight);
-  gpu = await GpuEngine.create();
-  if (gpu) gpu.lost.then(() => { gpu = null; if (voice?.backend === 'gpu') setStatus('The GPU was lost. Switch to CPU, or reload.', true); });
+  gpu = await openGpu();
   pressSegment('engine', shared.backend);
   if (!gpu) { shared.backend = 'cpu'; pressSegment('engine', 'cpu'); for (const v of ['gpu', 'auto']) $('engine').querySelector(`[data-v=${v}]`).disabled = true; }
   await show(shared.inst);
-  if (voice?.backend === 'gpu') { // a gentle first ripple so the page isn't static
-    const { G, R } = voice.grid;
-    addHit(voice.ex, { x: G / 2 + 0.4 * R, y: G / 2 - 0.2 * R, w: 0.045 * R, amp: 0.5, durS: 60 }, 2);
-  }
+  if (voice?.backend === 'gpu') session.perform(shared.inst, { gesture: 'strike', u: [0.4, -0.2], vel: 0.5 });   // a gentle first ripple so the page isn't static
   requestAnimationFrame(frame);
   // dev build: #bench, or the ` key (an artifact's address can't carry the #)
   if (__DEV__) document.addEventListener('keydown', async (e) => {
     if (e.code !== 'Backquote' || paused) return;
-    paused = true; await runBench({ gpu, wasm, wasmMeta, ui: { ...shared, ...ui }, output: status, threads: env.threads }); paused = false; configureAll();
+    paused = true; await runBench({ band: session, output: status, threads: env.threads }); paused = false; configureAll();
   });
   if (__DEV__ && /[#&]bench\b/.test(location.hash)) {
     paused = true;
-    await runBench({ gpu, wasm, wasmMeta, ui: { ...shared, ...ui }, output: status, threads: env.threads });
+    await runBench({ band: session, output: status, threads: env.threads });
     paused = false;
     configureAll();
   }

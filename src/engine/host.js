@@ -4,8 +4,37 @@
  * its memory grows, which works in an AudioWorklet too (no fetch, no Emscripten JavaScript). Bytes go in through
  * its memory; what it has to say comes out as messages (bytes) in its outbox.
  */
-const enc = new TextEncoder();
-const dec = new TextDecoder();
+/**
+ * UTF-8, by hand where the scope has no TextEncoder (an AudioWorklet's has none): ids and settings are short.
+ */
+export const utf8 = {
+  encode(s) {
+    if (globalThis.TextEncoder) return new TextEncoder().encode(s);
+    const o = [];
+    for (const ch of s) {
+      const c = ch.codePointAt(0);
+      if (c < 0x80) o.push(c);
+      else if (c < 0x800) o.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if (c < 0x10000) o.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      else o.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return new Uint8Array(o);
+  },
+  decode(b) {
+    if (globalThis.TextDecoder) return new TextDecoder().decode(b);
+    let s = '';
+    for (let i = 0; i < b.length;) {
+      const x = b[i++];
+      let c = x;
+      if (x >= 0xf0) c = ((x & 7) << 18) | ((b[i++] & 63) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63);
+      else if (x >= 0xe0) c = ((x & 15) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63);
+      else if (x >= 0xc0) c = ((x & 31) << 6) | (b[i++] & 63);
+      s += String.fromCodePoint(c);
+    }
+    return s;
+  },
+};
+const enc = utf8, dec = utf8;
 const clock = () => (globalThis.performance?.now?.() ?? Date.now()) * 1e6;   // ns (the worklet has no performance)
 
 export class Engine {

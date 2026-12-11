@@ -1,18 +1,20 @@
 /**
- * Web Worker that solves for mode shapes off the page's main thread.
- * In:  { id, B, L, G, ix, lambdaMax, airy }    Out: { id, modes, airy } or { id, error }
- * (airy: how many in-plane stress modes the plate coupling wants, 0 for none)
+ * Web Worker that solves for a grid's modes off the page's main thread, in the engine's WebAssembly
+ * (runtime/engine/engine.cpp en_solve, through src/engine/host.js).
+ * In:  init { bytes (engine.wasm) }; solve { key, inst, G, R, shape }
+ * Out: { key, b } (the modes as bytes, for the page's session: wire.hpp encodeSolved) or { key, error }
  */
-import { solveModes } from './modes.js';
-import { airyModes } from '../engine/coupling.js';
+import { Engine } from '../engine/host.js';
 
+let en = null;
 self.onmessage = (e) => {
-  const { id, B, L, G, ix, lambdaMax, airy: want, kind } = e.data;
+  const d = e.data;
+  if (d.t === 'init') { en = new Engine(new WebAssembly.Module(d.bytes)); return; }
   try {
-    const modes = solveModes(B, L, { G, ix }, { lambdaMax });
-    const airy = want ? airyModes(L, { G, ix }, want, kind) : null;
-    self.postMessage({ id, modes, airy }, [modes.phi.buffer]);
+    en.with([d.inst, d.shape], (a, na, s, ns) => en.check(en.x.en_solve(a, na, d.G, d.R, s, ns)));
+    const [b] = en.out();
+    self.postMessage({ key: d.key, b }, [b.buffer]);
   } catch (err) {
-    self.postMessage({ id, error: String(err?.stack || err) });
+    self.postMessage({ key: d.key, error: String(err?.stack || err) });
   }
 };

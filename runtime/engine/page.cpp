@@ -13,7 +13,10 @@
 #include <string>
 #include <vector>
 
+#include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
+#include "resonant/kick.hpp"
+#include "resonant/modes.hpp"
 #include "resonant/session.hpp"
 #include "resonant/wire.hpp"
 #ifdef RESONANT_GPU
@@ -58,6 +61,80 @@ void putNumber(Bytes &b, T x) {
   b.insert(b.end(), reinterpret_cast<const std::uint8_t *>(&x), reinterpret_cast<const std::uint8_t *>(&x) + sizeof x);
 }
 
+std::string jstr(const std::string &s) {
+  std::string o = "\"";
+  for (const char c : s) {
+    if (c == '"' || c == '\\') o += '\\';
+    if (c == '\n') { o += "\\n"; continue; }
+    o += c;
+  }
+  return o + "\"";
+}
+std::string jnum(double x) {
+  if (!std::isfinite(x)) return "null";
+  char b[32];
+  std::snprintf(b, sizeof b, "%.17g", x);
+  return b;
+}
+std::string jvalue(const Value &v) { return std::holds_alternative<double>(v) ? jnum(std::get<double>(v)) : jstr(std::get<std::string>(v)); }
+
+/**
+ * A drum's boom and punch (src/instruments/kick.js tones): the lowest coupled mode in which the heads move together
+ * (little air compressed), and the strongest compressing one, from the m = 0 modes below 400 Hz and the axisymmetric
+ * air modes.
+ */
+std::pair<std::optional<double>, std::optional<double>> kickTones(const KickModel &model) {
+  constexpr double PI = 3.141592653589793;
+  std::vector<std::size_t> sel, ks;
+  for (std::size_t i = 0; i < model.kept.size(); i++)
+    if (model.kept[i].m == 0 && model.W[i] < 2 * PI * 400) sel.push_back(i);
+  for (std::size_t k = 0; k < model.cav.size(); k++)
+    if (model.cav[k].m == 0) ks.push_back(k);
+  const std::size_t n = sel.size() + ks.size(), ns = sel.size();
+  if (!n) return {};
+  std::vector<double> A(n * n, 0.0);
+  std::map<std::size_t, std::size_t> pos;
+  for (std::size_t r = 0; r < ns; r++) {
+    pos[sel[r]] = r;
+    A[r * n + r] = double(model.W[sel[r]]) * model.W[sel[r]];
+  }
+  for (std::size_t kk = 0; kk < ks.size(); kk++) {
+    const std::size_t k = ks[kk], q = ns + kk;
+    std::vector<double> c(ns, 0.0);
+    for (std::int32_t o = model.rowPtr[k]; o < model.rowPtr[k + 1]; o++) {
+      const auto it = pos.find(std::size_t(model.col[std::size_t(o)]));
+      if (it != pos.end()) c[it->second] = model.val[std::size_t(o)];
+    }
+    const double cw = model.CW[k];
+    A[q * n + q] = cw * cw;
+    for (std::size_t r = 0; r < ns; r++) {
+      A[r * n + q] = A[q * n + r] = cw * c[r];
+      for (std::size_t s = 0; s < ns; s++) A[r * n + s] += c[r] * c[s];
+    }
+  }
+  const Eigen E = eigh(A.data(), unsigned(n));
+  std::optional<double> boom, punch;
+  double best = 0;
+  for (std::size_t e = 0; e < n; e++) {
+    const double f = std::sqrt(std::max(E.values[e], 0.0)) / (2 * PI);
+    if (f < 15) continue;
+    double dv = 0, mot = 0;
+    for (std::size_t r = 0; r < ns; r++) {
+      const double x = E.vectors[e * n + r];
+      dv += double(model.VOL[sel[r]]) * x;
+      mot += x * x;
+    }
+    if (mot < 0.2) continue;   // mostly air
+    const double comp = std::abs(dv) / std::sqrt(mot);
+    if (!boom) boom = f;
+    if (comp > best && f < 300) {
+      best = comp;
+      punch = f;
+    }
+  }
+  return {boom, punch};
+}
+
 }  // namespace
 
 struct Page {
@@ -88,6 +165,15 @@ struct Page {
   std::vector<Out> out;
   std::vector<float> lr;
   std::string text;
+  // the GPU, once it opens
+  int gpuState = 0;   // 0 opening (or not asked), 1 open, -1 none
+  std::string gpuWhy;
+#ifdef RESONANT_GPU
+  std::unique_ptr<GpuEngine> gpu;
+  std::unique_ptr<GpuVoices> gpuVoices;
+#endif
+  // the kick's tones, for the model they were found for (held: a new model at the same address is still new)
+  std::map<std::string, std::pair<std::shared_ptr<const KickModel>, std::pair<std::optional<double>, std::optional<double>>>> tones;
 };
 
 /* ---------------------------------- the page ---------------------------------- */
@@ -99,6 +185,8 @@ API Page *pg_new(double rate, unsigned seed, int local) {
 }
 API void pg_free(Page *p) { delete p; }
 API const char *pg_error() { return error.c_str(); }
+/** The sound card's rate, once the page knows it. */
+API void pg_rate(Page *p, double rate) { p->audio.setRate(rate); }
 /** The audio time (s) of the next sample out, as the page reckons it. */
 API void pg_now(Page *p, double t) { p->now = t; }
 
@@ -179,6 +267,165 @@ API unsigned pg_surface_n(Page *p, const char *piece) {
 }
 API const float *pg_surface_u(Page *p, const char *piece) { return p->session.voice(piece)->view.u.data(); }
 API const float *pg_surface_e(Page *p, const char *piece) { return p->session.voice(piece)->view.e.data(); }
+
+/* ---------------------------------- settings ---------------------------------- */
+
+/** A piece's settings as JSON: the shared ones, its own over them, its mic. */
+API const char *pg_settings(Page *p, const char *piece) {
+  p->text.clear();
+  guard([&] {
+    std::map<std::string, Value> all;
+    for (const auto &[k, v] : p->session.shared().own()) all[k] = v;
+    for (const auto &[k, v] : p->session.settingsFor(piece).own()) all[k] = v;
+    std::string o = "{";
+    for (const auto &[k, v] : all) o += (o.size() > 1 ? "," : "") + jstr(k) + ":" + jvalue(v);
+    const auto mic = p->session.micOf(piece);
+    o += std::string(o.size() > 1 ? "," : "") + "\"mic\":[" + jnum(mic[0]) + "," + jnum(mic[1]) + "]}";
+    p->text = o;
+  });
+  return p->text.c_str();
+}
+/** Store a piece's settings (a JSON object; mic [x, y], gridSize { cpu, gpu }), nothing applied yet. */
+API int pg_put(Page *p, const char *piece, const char *json) {
+  return guard([&] { p->session.put(piece, Json::parse(json)); });
+}
+/** Store shared settings (a JSON object of numbers and words). */
+API int pg_put_shared(Page *p, const char *json) {
+  return guard([&] {
+    const Json values = Json::parse(json);   // (kept: a range over a temporary's member would outlive it)
+    for (const auto &[k, v] : values.object()) {
+      if (v.isNumber()) p->session.shared().set(k, v.number());
+      else if (v.isString()) p->session.shared().set(k, v.string());
+      else if (v.isBool()) p->session.shared().set(k, v.boolean() ? 1.0 : 0.0);
+    }
+  });
+}
+
+/* ---------------------------------- a voice's controls ---------------------------------- */
+
+namespace {
+template <class F>
+int withVoice(Page *p, const char *piece, F &&f) {
+  return guard([&] {
+    Voice *v = p->session.voice(piece);
+    if (v && !v->busy) f(*v);
+  });
+}
+}  // namespace
+/** Controls changed (new parameters), a setter by name (setBeater, setKickMic, setStrings, setAmp), the mic moved. */
+API int pg_update(Page *p, const char *piece) { return withVoice(p, piece, [](Voice &v) { v.update(); }); }
+API int pg_call(Page *p, const char *piece, const char *name) { return withVoice(p, piece, [&](Voice &v) { v.call(name); }); }
+API int pg_set_mic(Page *p, const char *piece) {
+  return withVoice(p, piece, [&](Voice &v) { v.setMic(p->session.micOf(piece)); });
+}
+API int pg_clear(Page *p, const char *piece) { return withVoice(p, piece, [](Voice &v) { v.clear(); }); }
+
+/**
+ * What the page shows of a voice, as JSON: { id, cfg, backend, busy, G, R, NN, cells, maxG, fs, K, P, engine, asleep,
+ * modes, load, gpuLoad, timings (a GPU voice's batches timed), string (the last played, -1), tones? { boom, punch } (a drum) }.
+ */
+API const char *pg_info(Page *p, const char *piece) {
+  p->text = "null";
+  guard([&] {
+    Voice *v = p->session.voice(piece);
+    if (!v) return;
+    const Grid &g = v->grid();
+    std::string P = "[";
+    for (const double x : v->controlParams()) P += (P.size() > 1 ? "," : "") + jnum(x);
+    P += "]";
+    std::string tones;
+    if (const auto m = v->drumModel()) {
+      auto &t = p->tones[v->id];
+      if (t.first != m) t = {m, kickTones(*m)};
+      const auto [boom, punch] = t.second;
+      tones = ",\"tones\":{\"boom\":" + (boom ? jnum(*boom) : "null") + ",\"punch\":" + (punch ? jnum(*punch) : "null") + "}";
+    }
+    p->text = "{\"id\":" + jstr(v->id) + ",\"cfg\":" + std::to_string(v->cfg) + ",\"backend\":" + jstr(v->backend) +
+              ",\"busy\":" + (v->busy ? "true" : "false") + ",\"G\":" + std::to_string(g.G) + ",\"R\":" + jnum(g.R) +
+              ",\"NN\":" + std::to_string(g.NN) + ",\"cells\":" + std::to_string(g.ix.size()) + ",\"maxG\":" + std::to_string(v->maxGrid()) +
+              ",\"fs\":" + jnum(v->fs()) + ",\"K\":" + std::to_string(v->steps()) + ",\"P\":" + P + ",\"engine\":" + jstr(v->view.engine) +
+              ",\"asleep\":" + (v->view.asleep ? "true" : "false") + ",\"modes\":" + std::to_string(v->view.modes) +
+              ",\"load\":" + jnum(v->view.load) + ",\"gpuLoad\":" + jnum(v->view.gpuLoad) + ",\"timings\":" + std::to_string(v->view.timings) + ",\"string\":" + std::to_string(v->lastString()) + tones + "}";
+  });
+  return p->text.c_str();
+}
+/* the voice's grid: inside (NN bytes), ix (cells: uint32), tex (NN RGBA) */
+API const std::uint8_t *pg_grid_inside(Page *p, const char *piece) { return p->session.voice(piece)->grid().inside.data(); }
+API const std::uint32_t *pg_grid_ix(Page *p, const char *piece) { return p->session.voice(piece)->grid().ix.data(); }
+API const std::uint8_t *pg_grid_tex(Page *p, const char *piece) { return p->session.voice(piece)->grid().tex.data(); }
+/** A new picture since the last ask (1: read pg_surface_*; it is then not new). */
+API int pg_fresh(Page *p, const char *piece) {
+  Voice *v = p->session.voice(piece);
+  if (!v || !v->view.fresh) return 0;
+  v->view.fresh = false;
+  return 1;
+}
+/* the strings: how many, each one's fret and 48-point shape */
+API unsigned pg_strings(Page *p, const char *piece) {
+  Voice *v = p->session.voice(piece);
+  return v ? unsigned(v->view.strings.size()) : 0;
+}
+API int pg_string_fret(Page *p, const char *piece, unsigned s) { return p->session.voice(piece)->view.strings[s].fret; }
+API const float *pg_string_y(Page *p, const char *piece, unsigned s) { return p->session.voice(piece)->view.strings[s].y.data(); }
+
+/* ---------------------------------- the GPU ---------------------------------- */
+
+/** Open the GPU (its voices are made once it has): pg_gpu_state 1 open, -1 none (pg_gpu_name says why), 0 not yet. */
+API void pg_gpu_open(Page *p) {
+#ifdef RESONANT_GPU
+  GpuEngine::create([p](std::unique_ptr<GpuEngine> g, std::string why) {
+    p->gpu = std::move(g);
+    p->gpuWhy = why;
+    if (!p->gpu) { p->gpuState = -1; return; }
+    p->gpuVoices = std::make_unique<GpuVoices>(*p->gpu);
+    p->session.setGpu(p->gpuVoices.get());
+    p->gpuState = 1;
+  });
+#else
+  p->gpuState = -1;
+  p->gpuWhy = "built without the GPU";
+#endif
+}
+API int pg_gpu_state(Page *p) { return p->gpuState; }
+API const char *pg_gpu_name(Page *p) {
+#ifdef RESONANT_GPU
+  p->text = p->gpu ? p->gpu->name : p->gpuWhy;
+#else
+  p->text = p->gpuWhy;
+#endif
+  return p->text.c_str();
+}
+API int pg_gpu_software(Page *p) {
+#ifdef RESONANT_GPU
+  return p->gpu && p->gpu->software;
+#else
+  (void)p;
+  return 0;
+#endif
+}
+/** The GPU's errors and losses so far (the first, or ""). */
+API const char *pg_gpu_error(Page *p) {
+  p->text.clear();
+#ifdef RESONANT_GPU
+  if (p->gpu && !p->gpu->errors().empty()) p->text = p->gpu->errors().front();
+#endif
+  return p->text.c_str();
+}
+/** The largest grid the GPU holds for an instrument (0: no GPU). */
+API unsigned pg_gpu_max_grid(Page *p, const char *inst) {
+#ifdef RESONANT_GPU
+  const Spec *s = spec(inst);
+  return p->gpu && s ? p->gpu->maxGrid(*s) : 0;
+#else
+  (void)p;
+  (void)inst;
+  return 0;
+#endif
+}
+/** Every GPU voice's next batch, keeping ahead seconds of the audio clock (running: the sound has started). */
+API int pg_tick(Page *p, int running, double now, double rate, double ahead, unsigned maxBatch) {
+  return guard([&] { p->session.tick(Clock{running != 0, now, rate, ahead, maxBatch}); });
+}
 
 /* ---------------------------------- local ---------------------------------- */
 

@@ -146,6 +146,27 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
 
 /* -------------------------------- Voice -------------------------------- */
 
+void turnPicture(const Grid &grid, std::vector<float> &u, std::vector<float> &e, double a) {
+  if (!a || u.empty()) return;
+  const int q = ((int(std::floor((a / (2 * std::numbers::pi)) * 64 + 0.5)) % 64) + 64) % 64;
+  if (!q) return;
+  const unsigned G = grid.G;
+  const double c = G / 2.0, t = (-q / 64.0) * 2 * std::numbers::pi, cs = std::cos(t), sn = std::sin(t);
+  std::vector<std::int32_t> map(grid.NN, -1);
+  for (const auto k : grid.ix) {
+    const double x = (k % G) + 0.5 - c, y = std::floor(double(k) / G) + 0.5 - c;
+    const double sx = std::floor(c + cs * x - sn * y), sy = std::floor(c + sn * x + cs * y);
+    if (sx >= 0 && sy >= 0 && sx < G && sy < G) map[k] = std::int32_t(sy * G + sx);
+  }
+  for (std::vector<float> *src : {&u, &e}) {
+    if (src->size() != map.size()) continue;
+    std::vector<float> d(src->size(), 0.0f);
+    for (std::size_t k = 0; k < map.size(); k++)
+      if (map[k] >= 0) d[k] = (*src)[std::size_t(map[k])];
+    *src = std::move(d);
+  }
+}
+
 std::array<double, 2> Voice::gridPos(std::array<double, 2> u) const {
   return {u[0] * grid_.R + grid_.G / 2.0, u[1] * grid_.R + grid_.G / 2.0};
 }
@@ -261,6 +282,8 @@ class GridVoice : public Voice {
   void clear() override { send(Clear{}); }
   bool wantsModes() const override { return modesFor_ != 0; }
   bool modesReady() const override { return session_.cached(spec_, grid_); }
+  std::vector<double> controlParams() const override { return {P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size())}; }
+  unsigned maxGrid() const override { return spec_.kernels.gmax(); }
   void loadModes() override {
     const int c = modesFor_;
     modesFor_ = 0;
@@ -332,6 +355,11 @@ class KickVoice : public Voice {
     return c == cfg;
   }
   void update() override { sendModel(false); }
+  std::shared_ptr<const KickModel> drumModel() const override { return model_; }
+  void onReport(const Report &r) override {
+    Voice::onReport(r);
+    if (!r.asleep && !r.u.empty()) turnPicture(grid_, view.u, view.e, view.turn);   // the stroke's angle
+  }
   void call(std::string_view method) override {
     if (method == "setBeater") send(KickBeater{kickBeater(def.id, ui_->num("hard", NAN))});
     else if (method == "setKickMic") sendMic();
@@ -382,6 +410,7 @@ class KickVoice : public Voice {
   /** Where a stroke at u lands: the modes' weights for its distance from the centre, and its angle's close mic. */
   void landing(std::array<double, 2> u, KickStroke &s) {
     const double turn = std::atan2(u[1], u[0]);
+    view.turn = turn;
     s.kin = strikeWeights(*model_, hypot(u[0], u[1]));
     s.top = micWeights(*model_, turn);
   }
@@ -609,7 +638,10 @@ Value valueOf(const Json &v) {
 }
 }  // namespace
 
-void Session::set(const std::string &piece, const Json &values, std::optional<double> at) {
+void Session::put(const std::string &piece, const Json &values) { set(piece, values, std::nullopt, false); }
+void Session::set(const std::string &piece, const Json &values, std::optional<double> at) { set(piece, values, at, true); }
+
+void Session::set(const std::string &piece, const Json &values, std::optional<double> at, bool act) {
   Settings &s = settingsFor(piece);
   const InstrumentDef &def = *instrument(resonant::piece(piece)->inst);
   std::vector<std::string> needs;   // in order, each once (the JavaScript's Set)
@@ -619,7 +651,7 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
   for (const auto &[key, value] : values.object()) {
     if (key == "vol" || key == "room") {
       shared_->set(key, valueOf(value));
-      postMaster();
+      if (act) postMaster();
       continue;
     }
     if (key == "simRate") {
@@ -639,6 +671,7 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
     if (key == "backend" || key == "mic" || key == "gridSize" || key == "shape") need(key == "mic" ? "mic" : "rebuild");
     else if (c) need(c->on == "rod" ? "rod:" + key : c->on);
   }
+  if (!act) return;
   if (std::find(needs.begin(), needs.end(), "all") != needs.end()) return buildAll(piece);
   Voice *v = voice(piece);
   if (!v) return;   // applied when it is built
