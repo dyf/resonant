@@ -1082,6 +1082,25 @@ API const char *rs_retime_wgsl(const char *in, int i) {
   return out.c_str();
 }
 
+// a modal kind (drum2, bass, guitar) as the build's table gives it to the GPU host (kit_wgsl.inc), table = 1, or as
+// the C++ lays its assembly out, table = 0: field 0 tapes (its outputs), 1 words, 2 the word that holds the sample
+// count, 3-5 the state, coefficient and index regions' capacity, 6 the state words read back. -1: no such kind.
+#include "resonant/gpu_layout.hpp"
+API int rs_modal_kind(const char *kind, int table, int field) {
+  if (table) {
+    const wgsl::ModalKindInfo *k = wgsl::modalKind(kind);
+    if (!k) return -1;
+    const unsigned v[] = {k->tapes, k->words, k->nWord, k->st, k->md, k->ix, k->read};
+    return int(v[field]);
+  }
+  const AssemblyDef *a = assembly(kind);
+  if (!a) return -1;
+  const WgslLayout L = wgslLayout(*a);
+  const GpuCapacity c = gpuCapacity(*a);
+  const unsigned v[] = {unsigned(a->outputs.size()), L.words, L.nWord, c.st, c.md, c.ix, c.read};
+  return int(v[field]);
+}
+
 // module 10: the GPU host (runtime/src/gpu.cpp), driven by test/runtime/gpu.test.js beside src/core/gpu.js on the
 // same Dawn. Nothing here waits: the test polls rs_gpu_ready and rs_gpu_reading while Node's event loop runs.
 #ifdef RESONANT_GPU
@@ -1090,17 +1109,17 @@ API const char *rs_retime_wgsl(const char *in, int i) {
 #include "resonant/gpu.hpp"
 namespace {
 std::unique_ptr<GpuEngine> gpu;
-int gpuState = 0;   // 0 opening, 1 open, -1 none
+int gpuOpen = 0;   // 0 opening, 1 open, -1 none
 std::string gpuWhy;
 struct Batch { std::vector<float> samples, state; };
 std::vector<GpuKernel *> handles;
 std::vector<std::deque<Batch>> batches;
 }  // namespace
 API void rs_gpu_open() {
-  gpuState = 0;
-  GpuEngine::create([](std::unique_ptr<GpuEngine> g, std::string why) { gpu = std::move(g); gpuState = gpu ? 1 : -1; gpuWhy = why; });
+  gpuOpen = 0;
+  GpuEngine::create([](std::unique_ptr<GpuEngine> g, std::string why) { gpu = std::move(g); gpuOpen = gpu ? 1 : -1; gpuWhy = why; });
 }
-API int rs_gpu_ready() { return gpuState; }
+API int rs_gpu_ready() { return gpuOpen; }
 API const char *rs_gpu_info() {
   out = gpu ? gpu->name + "|" + std::to_string(gpu->WG) + "|" + std::to_string(gpu->subgroups) + "|" + std::to_string(gpu->timestamps) : gpuWhy;
   return out.c_str();

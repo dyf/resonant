@@ -71,11 +71,10 @@ test('slap and pop: the bass rattles; legato placement keeps to the ringing stri
 });
 
 test('bends stop at 4 semitones; a hard pluck on one string leaves another string\'s pitch alone', async () => {
-  const { stringBend, MAX_BEND } = await import('../../src/strings/engine.js');
-  const m = guitarModel({}, fs);
-  assert.equal(stringBend(m, 5, 12).args.bT, stringBend(m, 5, MAX_BEND).args.bT);
-  const e = G(); e.fret(5, 12); e.pluck(5, { force: 1, x: 0.03, width: 0.002, time: 0.002 }); e.bend(5, 12);
-  assert.ok(e.run(fs).pickup.every((v) => Number.isFinite(v) && Math.abs(v) < 100));
+  const bent = (semis) => { const e = G(); e.fret(5, 12); e.pluck(5, { force: 1, x: 0.03, width: 0.002, time: 0.002 }); e.bend(5, semis); return e.run(fs).pickup; };
+  const twelve = bent(12);
+  assert.deepEqual(Array.from(twelve), Array.from(bent(4)), 'a bend of 12 semitones goes as far as one of 4');
+  assert.ok(twelve.every((v) => Number.isFinite(v) && Math.abs(v) < 100));
   // the G string alone, and with the low E slammed at the same moment: the G string's own motion is the same
   const alone = G(); alone.pluck(3, pick); alone.run(fs / 2);
   const both = G(); both.pluck(3, pick); both.pluck(0, { force: 6, x: 0.09, width: 0.002, time: 0.003, angle: 1.2 }); both.run(fs / 2);

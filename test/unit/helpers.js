@@ -4,12 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { cppCore } from '../engine.js';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-let instance;
-/** The WebAssembly engine from the last build (npm test builds first). */
-export function wasmInstance() {
-  instance ??= new WebAssembly.Instance(new WebAssembly.Module(readFileSync(join(ROOT, 'dist', 'kit.wasm'))));
-  return instance;
-}
 /** A grid core: the engine's (test/engine.js). */
 export const cpuCore = (spec) => cppCore(spec);
 /** A CPU core set up on a grid, with the plate coupling's stress modes loaded when the instrument has one. */

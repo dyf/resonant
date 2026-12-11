@@ -5,9 +5,9 @@ units and a Python module on top. The browser stays a first-class way to run it,
 and the controls. This plan says how one engine serves both: what moves, what stays, in what order, and how
 each step is checked.
 
-## Where things stand
+## Where things stood
 
-The engine is in three kinds of code (counts are lines):
+Before the port, the engine was in three kinds of code (counts are lines):
 
 | kind | where | size | runs |
 |---|---|---|---|
@@ -21,6 +21,10 @@ across, solves for mode shapes (`eigh`), designs the kick's and the strings' mod
 schedules events at their samples, and holds the voices, the session and the mix. A native build that leaves
 this in JavaScript still needs a JavaScript engine to run. A second copy of it in another language would drift
 from the first.
+
+Since step 4 the runtime is C++ only (`runtime/`: about 9,600 lines), and the page, Node and native builds all
+run it. The JavaScript runtime is deleted (about 3,300 lines). What stays in JavaScript is the compiler and
+what it needs at build time (the instruments, the kick's and strings' models, the modal solver), the page (`src/app`) and the thin hosts that load the engine into the audio worklet and the workers.
 
 ## The design
 
@@ -89,10 +93,9 @@ The generated C is nearly portable already. Four things tie it to WebAssembly:
    ignores `restrict` on local pointers, and with only those, the kernels ran ~20% slower. With the
    parameters they run as fast as the static arrays did, within the few percent the order of measuring
    makes.
-2. **The heap.** *(Done for WebAssembly, step 1.)* `md_heap`, which grows WebAssembly memory with a builtin,
-   is compiled only for WebAssembly. `src/engine/heap.js` hands out regions 64 bytes aligned (the state
-   arrays are declared so, for AVX-512), and takes them back when their owner is garbage-collected or closed.
-   Natively, the runtime will allocate with `aligned_alloc`.
+2. **The heap.** *(Done.)* The page's JavaScript reserved WebAssembly memory with `md_heap` and handed out
+   regions 64 bytes aligned (the state arrays are declared so, for AVX-512) from `src/engine/heap.js`. Since
+   step 4 the engine allocates for itself, in WebAssembly as natively, and both are gone.
 3. **Subnormals.** The kernels flush values near zero by hand, because WebAssembly can't flush them itself.
    Natively, each thread that runs them also calls `kit_ftz()` (flush-to-zero and denormals-are-zero; native
    builds only). The manual flush stays, so both builds behave the same.
@@ -107,8 +110,9 @@ platform's maths libraries would.
 
 ## The runtime port
 
-The port goes from the leaves up. Each module is tested against the JavaScript one on the same inputs,
-because the old runtime is still there to compare with until the last step.
+The port goes from the leaves up. Each module was tested against the JavaScript one on the same inputs, while
+the old runtime was there to compare with. Step 4 deleted it; what it produced for those inputs is kept, to the
+bit, in `test/fixtures`.
 
 | order | module | from |
 |---|---|---|
@@ -472,11 +476,33 @@ between steps.
      pieces' decays; a stroke moved or lost is 20 or more), the band spectrum within 2 dB (0.93) and the
      envelope within 1.5 (0.68), and no ring runs dry. The 6 s groove renders in 7.3 s on the RTX 5070 Ti:
      5.7 s to start, which is the modes for the GPU's finer grids solved first, and 1.6 s for the sound.
-4. **The browser on the engine.** The worklet and the voice workers host `resonant.wasm` (built by
-   Emscripten) instead of the JavaScript sims and mixer, and the page drives the engine's session. The
-   JavaScript runtime is deleted. The browser suite is the acceptance test. The page stays one file: the
-   WebAssembly is inlined, as `kit.wasm` is now.
-   The page's GPU voices become the C++ ones too, on emdawnwebgpu (module 10).
+4. **The browser on the engine.** *(Done.)* The page runs the C++ engine, built by Emscripten, and the
+   JavaScript runtime is deleted. Five parts:
+   - *A message boundary* (`runtime/src/wire.cpp`). Every message between the session and the mix, and
+     every voice's setup and report, as bytes. Natively and offline the voices still call each other
+     directly. Checked by rendering scores with every voice behind the wire: the same samples, to the bit.
+   - *Two builds for the browser.* `engine.wasm` (361 KB) is standalone, CPU only, with no Emscripten
+     JavaScript, so the audio worklet can load it: the mix there, CPU voices in the voice threads, modes in
+     the modes worker. `engine-page.mjs` (1.2 MB, its WebAssembly inside) is the page's module: the session
+     and the GPU voices on emdawnwebgpu. Both are inlined, so the page is still one file opened from disk:
+     2.2 MB, against 1.2 MB before. Each thread runs its own copy, and they talk by `postMessage`.
+   - *The page on the engine* (`src/app/engine.js`). What the page saw of the JavaScript session and its
+     voices, over `engine-page`: settings, gestures, each voice's picture, strings and readouts. The
+     benchmark (`#bench`) runs the engine too.
+   - *Tests on the engine.* The JavaScript's outputs were frozen first (`test/fixtures/frozen.js`, which
+     says what they hold), and the unit tests, renders and traces re-pointed at the engine's test build.
+     GPU-against-JavaScript tests became GPU-against-CPU ones on Dawn (`test/runtime/gpu-offline.test.js`).
+     `bin/render.js` runs `engine-page` in Node, at the JavaScript's speed: the groove renders at 1.8 times
+     real time on the CPU and 0.8 on the GPU.
+   - *The JavaScript runtime deleted:* the session, voices, mixer, GPU host and offline renderer
+     (`src/core`), the CPU sims and grid core (`src/cpu`), the modal engine, policy and solver, the kick's and
+     strings' engines, the DSP design, sleep and the heap, and the GPU host's helpers for laying models out.
+     The build no longer makes `kit.wasm`.
+
+   The browser suite plays every piece on both engines, threads and Auto. Each part was also checked by hand
+   in the page, on an RTX 5070 Ti. In the page's benchmark the drum kernel's GPU time is the same as before
+   (25.4 times real time). The other lines don't compare: the old benchmark timed kernels directly, the new one whole voices through the
+   session.
 5. **The GPU, natively.** *(Done early, as module 10, so step 4 could delete the whole runtime.)* Left for
    here: the GPU references (step 0), and the page's own GPU checks (`test/browser`) against the engine.
 6. **Threads.** The native driver's pool runs voices side by side, waiting at each chunk. The test is the
@@ -502,7 +528,9 @@ between steps.
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
   `%LOCALAPPDATA%\Programs`; no Visual Studio). CMake and Ninja from step 3.
-- emsdk (Emscripten). It replaces wasi-sdk for the engine's WebAssembly; wasi-sdk can go once step 4 lands.
+- emsdk (Emscripten) builds the engine's WebAssembly. wasi-sdk still compiles the kernels in it
+  (`dist/kit-wasm.o`), so they stay bit for bit the kernels the fixtures were recorded with (module 4); it
+  can go once the fixtures are re-recorded on Emscripten's clang.
   On Windows without a `python` on PATH, install it with `uv run --no-project python emsdk.py install latest`;
   `build/runtime.js` finds emsdk's own Python through `$EMSDK`. With llvm-mingw on PATH too, set
   `$WASI_SDK_PATH`: the two clangs share a name, and only wasi-sdk's targets WebAssembly.
@@ -518,8 +546,8 @@ between steps.
   JavaScript stays until step 4.
 - **Emscripten's AudioWorklet and threads.** The browser build avoids wasm threads on purpose, as above. If
   that changes (served pages, cross-origin isolation), the native threading can be reused.
-- **The page's size.** The Emscripten build with the runtime will be larger than today's `kit.wasm` (134
-  KB). It is still inlined, and the page is already ~750 KB.
+- **The page's size.** *(Step 4: 2.2 MB, from 1.2 MB.)* The engine's two modules are inlined; the page's
+  is the larger, with the GPU voices and emdawnwebgpu.
 - **The GPU on Emscripten.** `emdawnwebgpu` is the newer of Emscripten's two WebGPU ports. Module 10 checked
   it in Node, on Dawn, against the JavaScript host to the bit; in a browser it is first checked in step 4.
 

@@ -1,13 +1,11 @@
 /**
- * Build: generate C for every instrument, compile it to WebAssembly with clang, build the engine (the C++ runtime
- * by Emscripten: build/runtime.js, its WebAssembly half), bundle the app, the audio worklet and the workers with
+ * Build: generate C for every instrument (dist/kit.c, with kit.h: the kernels and the DSP's per-sample C), build the
+ * engine around it (the C++ runtime by Emscripten: build/runtime.js), bundle the app, the audio worklet and the workers with
  * esbuild, and inline everything (the engine's threads' module, engine.wasm, and the page's, inside its bundle)
  * into single-file pages:
  *   dist/resonant.html      production
  *   dist/resonant-dev.html  with the benchmark (open with #bench)
- * Also writes dist/kit.wasm, dist/kit.c and dist/wasm-meta.json for tests.
  */
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +18,6 @@ import { jsSource } from '../src/lang/geometry.js';
 import { jsSource as controlSource } from '../src/lang/control.js';
 import { kick } from '../src/instruments/kick.js';
 import { tom } from '../src/instruments/tom.js';
-import { WASM_CFLAGS, wasiClang } from './wasm.js';
 import { buildRuntime } from './runtime.js';
 
 // every instrument's geometry as JavaScript, precompiled: the bundles then carry no language compiler (geometry.js)
@@ -37,24 +34,12 @@ export const CPU_GRID_MAX = 128;
 /** Write the engine's C (every instrument's kernels, the modal and assembly engines, the DSP) to outDir/kit.c. */
 export function writeKitC(outDir = dist) {
   mkdirSync(outDir, { recursive: true });
-  const cfgs = {}, meta = {};
-  for (const s of Object.values(INSTRUMENTS)) {
-    cfgs[s.id] = { G: s.grid.cpu.G, GMAX: CPU_GRID_MAX };
-    meta[s.id] = { ...s.grid.cpu, GMAX: CPU_GRID_MAX };
-  }
+  const cfgs = {};
+  for (const s of Object.values(INSTRUMENTS)) cfgs[s.id] = { G: s.grid.cpu.G, GMAX: CPU_GRID_MAX };
   const c = join(outDir, 'kit.c');
   writeFileSync(c, genCProgram(INSTRUMENTS, cfgs) + '\n' + readFileSync(join(root, 'src', 'dsp', 'dsp.c'), 'utf8'));
   writeFileSync(join(outDir, 'kit.h'), header(readFileSync(c, 'utf8')));   // its functions, for the C++ runtime
-  return { c, meta };
-}
-
-export { WASM_CFLAGS, wasiClang };
-
-export function buildWasm(outDir = dist) {
-  const { c, meta } = writeKitC(outDir), wasm = join(outDir, 'kit.wasm');
-  execFileSync(wasiClang(), [...WASM_CFLAGS, '-Wl,--no-entry', '-Wl,--export-dynamic', '-o', wasm, c], { stdio: 'inherit' });
-  writeFileSync(join(outDir, 'wasm-meta.json'), JSON.stringify(meta));
-  return { wasm: readFileSync(wasm), meta };
+  return { c };
 }
 
 async function bundle(entry, dev) {
@@ -70,7 +55,7 @@ async function bundle(entry, dev) {
 }
 
 export async function build() {
-  const { meta } = buildWasm();
+  writeKitC();
   writeKitData(dist);   // the instruments as data, for the C++ runtime (build/kit-data.js)
   await buildRuntime(['wasm']);   // dist/runtime/engine.wasm, engine-page.mjs (and the tests' module)
   const wasm = readFileSync(join(dist, 'runtime', 'engine.wasm'));
@@ -85,7 +70,6 @@ export async function build() {
       .replace('{{MODES_WORKER}}', () => worker)
       .replace('{{VOICE_WORKER}}', () => voiceWorker)
       .replace('{{WASM}}', () => wasm.toString('base64'))
-      .replace('{{WASM_META}}', () => JSON.stringify(meta))
       .replace('{{APP}}', () => app);
     const out = join(dist, dev ? 'resonant-dev.html' : 'resonant.html');
     writeFileSync(out, page);

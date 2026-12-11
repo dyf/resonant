@@ -1,4 +1,4 @@
-/** How the kernels are compiled to WebAssembly: by build/build.js (the page's kit.wasm, for tests) and build/runtime.js (the engine's). */
+/** How the kernels are compiled to WebAssembly (by build/runtime.js, into the engine; test/unit/codegen.test.js checks generated C the same way). */
 import { join } from 'node:path';
 
 /** wasi-sdk's clang: $WASI_SDK_PATH's, else the first on PATH (another clang, llvm-mingw's say, may lack the wasm target). */

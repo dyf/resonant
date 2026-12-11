@@ -3,8 +3,8 @@
  * only through a few numbers (the grid side, cell counts, array sizes, the region bases in the kit) and through how
  * many cell slots each thread holds (CPT = ceil(cells / WG)), whose code is written once per slot. So the compiler
  * writes each kernel once, at build time, with those numbers as placeholders and each slot's code as a block, and a
- * host (the page's src/core/gpu.js, the C++ runtime's runtime/src/gpu.cpp) expands it: native builds need no
- * JavaScript to make their kernels, and both hosts run the very same WGSL.
+ * host (the engine's runtime/src/gpu.cpp, in the page and natively) expands it: no JavaScript is needed to make
+ * the kernels, and the page and native builds run the very same WGSL.
  *
  * A placeholder is __R_name__ (an identifier to WGSL's tokenizer, so the kit's rewrite passes it through), a slot
  * block is the slot's code with __R_M__ for its index between the comments

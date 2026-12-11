@@ -42,8 +42,11 @@ export async function runBench({ band, output, threads }) {
   const withRate = (pieces, fs, f) => withSettings(pieces, { simRate: fs }, f);
 
   /** GPU: the pieces built on the GPU and struck, the clock driven on until each has n batches timed. */
-  async function onGpu(pieces, n = software ? 2 : 15) {
-    for (const p of pieces) { await band.build(p, 'gpu'); await strike(p); }
+  async function onGpu(pieces, n = software ? 2 : 15, hold = false) {
+    for (const p of pieces) {
+      await band.build(p, 'gpu'); await strike(p);
+      if (hold) band.perform(p, { gesture: 'press', on: true, u: [0.5, -0.2], rub: 0 });   // a finger: on the grid
+    }
     const vs = pieces.map((p) => band.voices.get(p));
     if (vs.some((v) => !v || v.backend !== 'gpu')) return null;
     const rate = 48000, loads = [], gpuLoads = [];
@@ -56,10 +59,10 @@ export async function runBench({ band, output, threads }) {
       for (const p of pieces) if (band.voices.get(p).info.asleep) await strike(p);   // keep them ringing
     };
     await until(3);
-    const seen = vs[0].info.timings;
     for (let i = 0; i < n; i++) {
+      const before = vs[0].info.timings;
       await until(1);
-      if (vs[0].info.timings === seen) break;
+      if (vs[0].info.timings === before) break;   // no batch in a minute (ringing on its modes, off the GPU): done
       loads.push(vs[0].info.load);
       if (vs[0].info.gpuLoad >= 0) gpuLoads.push(vs[0].info.gpuLoad);
     }
@@ -107,10 +110,11 @@ export async function runBench({ band, output, threads }) {
       const grid = GRIDS.includes(piece), spec = specOf(piece);
       const name = grid ? spec.name : PIECES[piece].name;   // a grid by its instrument (the crash is the cymbal)
       if (gpu) {
-        // a grid at every rate, and a cymbal both crashing (its wash) and ringing clean; the rest at 48 kHz
-        const runs = grid ? [...RATES.map((fs) => [fs, spec.coupling ? 'crash' : 'full', {}]), ...(spec.coupling ? [[48000, 'no wash', { wash: 0 }]] : [])] : [[48000, '', {}]];
-        for (const [fs, label, values] of runs) {
-          const r = await withSettings([piece], { simRate: fs, ...values }, () => onGpu([piece]));
+        // a grid at every rate, and a cymbal both crashing (its wash) and ringing clean (without it a hit rings on
+        // its modes, off the GPU, so a finger holds it on the grid); the rest at 48 kHz
+        const runs = grid ? [...RATES.map((fs) => [fs, spec.coupling ? 'crash' : 'full', {}]), ...(spec.coupling ? [[48000, 'no wash', { wash: 0 }, true]] : [])] : [[48000, '', {}]];
+        for (const [fs, label, values, hold] of runs) {
+          const r = await withSettings([piece], { simRate: fs, ...values }, () => onGpu([piece], undefined, hold));
           const v = r?.vs[0], head = `${name} GPU${label ? ' ' + label : ''} at ${fs / 1000} kHz`;
           if (!r) { log(`${head}: not built`); continue; }
           const what = grid ? `${v.info.K} steps/sample (${v.info.G}×${v.info.G})` : `${v.info.modes.toLocaleString()} modes`;

@@ -2,7 +2,7 @@ import { compileInstrument, emit, fieldId, offsetExpr } from '../lang/lang.js';
 import { wgslCouplingFns, VK_EPS, RELAX } from './coupling.js';
 import { genWGSLSplit } from './wgsl-split.js';
 import { kernelNumbers, templateNumbers, perSlot } from './wgsl-template.js';
-import { redFloats, sumsPerStep, BINDINGS_WGSL, paramsStruct, MATH_WGSL, STRETCH_WGSL, helpersWGSL, STEP_INPUTS_WGSL, cellForcesWGSL, FINGER_ON_WGSL, reduceWGSL, stretchStepWGSL, savUpdateWGSL } from './wgsl-common.js';
+import { sumsPerStep, BINDINGS_WGSL, paramsStruct, MATH_WGSL, STRETCH_WGSL, helpersWGSL, STEP_INPUTS_WGSL, cellForcesWGSL, FINGER_ON_WGSL, reduceWGSL, stretchStepWGSL, savUpdateWGSL } from './wgsl-common.js';
 
 /**
  * GPU backend. One workgroup holds the whole grid (current + previous
@@ -16,10 +16,6 @@ import { redFloats, sumsPerStep, BINDINGS_WGSL, paramsStruct, MATH_WGSL, STRETCH
  * coupling, which get their own kernel: genWGSLCoupled below).
  * Override VAR (benchmarks only): 2 = skip the maths, 3 = skip the syncs.
  */
-export const WG_BINDINGS = ['uniform', 'storage', 'read-only-storage', 'storage', 'read-only-storage', 'storage', 'read-only-storage', 'storage', 'storage'];   // 8: split kernels' exchange
-
-/** Workgroup floats the kernel needs besides the grid itself. */
-export const reductionFloats = (spec, WG) => (spec.coupling ? redFloats(sumsPerStep(spec), WG) + 1 : 0);
 
 /**
  * A small pass run between batches when the step length changes (ratio = old

@@ -63,3 +63,19 @@ test('mixed kits match: grid instruments and modal voices, in several orders', {
   }
 });
 
+// what the build tells the GPU host of each modal kind (dist/kit_wgsl.inc, from these kinds) is what the C++ lays
+// out: the parameter block's size and where a batch's sample count sits (an idle voice's is zeroed there), the
+// regions' capacity, the state read back, a tape per output
+test('the modal kinds the GPU host is told of match the C++ layouts', { skip }, () => {
+  const FIELDS = ['tapes', 'words', 'nWord', 'st', 'md', 'ix', 'read'];
+  for (const [id, kind] of Object.entries(KINDS)) {
+    const s = rt.stringToNewUTF8(id);
+    try {
+      FIELDS.forEach((f, i) => {
+        const table = rt._rs_modal_kind(s, 1, i), cpp = rt._rs_modal_kind(s, 0, i);
+        assert.equal(table, f in kind ? kind[f] : kind.capacity[f], `${id}.${f}: the table`);
+        assert.equal(table, cpp, `${id}.${f}: the table against the C++ layout`);
+      });
+    } finally { rt._free(s); }
+  }
+});

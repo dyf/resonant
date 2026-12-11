@@ -1,7 +1,8 @@
-// A modal kernel's model as the GPU holds it (docs/native.md, module 10; src/parts/assembly.js gpuLayout,
-// gpuState, gpuParams; src/kick/wgsl.js; src/strings/wgsl.js): where each array sits in the kernel's three buffers
+// A modal kernel's model as the GPU holds it (docs/native.md, module 10; ported from the JavaScript's gpuLayout,
+// gpuState, gpuParams and the kick's and strings' GPU hosts): where each array sits in the kernel's three buffers
 // (coefficients, indices, state), a fresh state, a carried-over one, and a batch's parameter block. Plain data: no
-// GPU here, so it is checked against the JavaScript word for word (test/runtime/gpu-layout.test.js).
+// GPU here. Checked through the GPU's voices against the CPU's (test/runtime/gpu-offline.test.js), and each kind's
+// sizes against what the build tells the GPU host (test/runtime/wgsl.test.js).
 #pragma once
 #include <cstdint>
 #include <map>

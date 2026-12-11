@@ -2,11 +2,11 @@
  * The band as the page plays it, on the engine (docs/native.md, step 4): the session and the GPU's voices in the
  * page's module (dist/runtime/engine-page.mjs, runtime/engine/page.cpp); the mix in the audio worklet and the CPU
  * voices there or in threads of the pool (src/cpu/worklet.js, src/cpu/voice-worker.js); the modes in the modes
- * worker (src/modal/worker.js). What the session sends leaves its module as bytes, and this routes them as
- * src/core/voices.js placed its voices: a CPU voice simulates in a thread of the pool when the page may have threads
- * (playing through a port voice in the worklet), else in the worklet; the rest goes to the worklet.
+ * worker (src/modal/worker.js). What the session sends leaves its module as bytes, and this routes them as the
+ * JavaScript runtime placed its voices before step 4: a CPU voice simulates in a thread of the pool when the page
+ * may have threads (playing through a port voice in the worklet), else in the worklet; the rest goes to the worklet.
  *
- * The page sees what it saw of src/core/session.js: settingsFor, build, voiceFor, voices (piece -> voice), perform,
+ * The page sees what it saw of the JavaScript's session: settingsFor, build, voiceFor, voices (piece -> voice), perform,
  * play, postMaster, tick, fromAudio; and of each voice what it draws and says (grid, surface, strings, mic, finger,
  * engine, backend, busy, pitch(), status(), gridLabel()). Settings live here as they did, each write stored in the
  * session too; the page applies a control's change as the control says (update, a setter, a rebuild).
@@ -37,7 +37,7 @@ export const SHARED_DEFAULTS = { backend: 'auto', simRate: 48000, vol: 0.6, room
 /** The most simulation samples one GPU batch produces (runtime/include/resonant/gpu.hpp TAPE_CAPACITY). */
 export const TAPE_CAPACITY = 4096;
 
-const NOTES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const TO_MIX = 0;
 const FROM = { report: 0, under: 1 };
 const dec = new TextDecoder();
@@ -419,7 +419,8 @@ class Voice {
       if (this.chordOn?.name) return { hz: this.chordOn.name, text: `chord, ${this.chordOn.frets.map((f) => f ?? 'x').join(' ')}` };
       return { hz: `${s.hz(n).toFixed(1)} Hz`, text: `${s.noteName(n)}, ${names[i.string] ?? names[0]} string` };
     }
-    const f = i.P ? s.pitch(this.ui, i.fs, i.K, i.R, i.P) : null;
+    // by name, with what only the host derives (_c): the engine's P is just the kernel's block
+    const f = i.P ? s.pitch(this.ui, i.fs, i.K, i.R, s.setParams(this.ui, i.fs, i.K, i.R)) : null;
     if (!f) return { hz: s.noPitch[0], text: s.noPitch[1] };
     const n = Math.round(12 * Math.log2(f / 440) + 69);
     return { hz: Math.round(f) + ' Hz', text: `fundamental · near ${NOTES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}` };

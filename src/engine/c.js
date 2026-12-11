@@ -27,8 +27,6 @@ import { cCoupling } from './coupling.js';
  */
 const GLOW = 8;   // steps between updates of the glow
 
-export const ADDR = { params: 0, state: 1, energy: 2, tape: 4, mask: 5, rowLo: 6, rowHi: 7, field: 10, carry: 20 };
-
 export const C_PRELUDE = `
 #if defined(_WIN32) && !defined(__wasm__)
 #define EXPORT __declspec(dllexport)   /* a Windows DLL exports only what it is told to */

@@ -1,5 +1,5 @@
 /**
- * The native build of the engine's kernels (docs/native.md, step 2): the same C as dist/kit.wasm (writeKitC),
+ * The native build of the engine's kernels (docs/native.md, step 2): the same C as the engine's WebAssembly (writeKitC: dist/kit.c),
  * compiled for this machine into a shared library, with a header.
  *
  *   dist/native/kit.dll (Windows), libkit.so (Linux), libkit.dylib (macOS)
