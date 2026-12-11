@@ -1,5 +1,5 @@
 /**
- * Traces of the grid kernels in WebAssembly, for the native build to replay (docs/native.md, step 2; replayed by
+ * Traces of the grid kernels in WebAssembly (the engine's grid core, its test build: npm run runtime), for the native build to replay (docs/native.md, step 2; replayed by
  * test/native/test_kernels.py). Each grid instrument is set up as a voice is (its default settings and grid, the
  * plate coupling's stress modes), struck twice, and run for a second in 128-sample calls. A trace holds:
  *
@@ -9,7 +9,7 @@
  *   <id>.snap.bin: the state again before every SNAP-th call, the checkpoints.
  *
  * A replay copies a state into a struct of its own, and for each call writes the block and runs. Nothing of the
- * JavaScript runtime is needed: it checks the C alone. The snare and the cymbals are chaotic (docs/native.md, step
+ * engine around the kernels is needed: it checks the C alone. The snare and the cymbals are chaotic (docs/native.md, step
  * 0), so a native replay of the whole second drifts from this one; from each checkpoint, a few calls still match.
  *
  *   node test/native/trace.js       writes dist/native/traces/<id>.bin, <id>.snap.bin and traces.json
@@ -30,17 +30,17 @@ const RATE = 48000, CHUNK = 128, CALLS = 375, K = 4, SNAP = 25;   // 1 s, a chec
 
 export async function record(id) {
   const spec = INSTRUMENTS[id], ui = defaultsFor(spec), grid = buildGrid(spec, spec.grid.cpu.G, spec.grid.cpu.R, ui);
-  const core = await coupledCore(spec, grid), x = core.x, size = x[`${id}_size`](), lay = layout(spec);
+  const core = await coupledCore(spec, grid), lay = layout(spec);
   const P = spec.setParams(ui, RATE, K, grid.R), ex = makeExcitation(); ex.mk = grid.ix[grid.ix.length >> 2];
   const G = grid.G;
   addHit(ex, { x: G / 2 + 2, y: G / 2, w: 1.5, amp: 0.4, durS: 20 }, 0);
   addHit(ex, { x: G / 2 - 3, y: G / 2 + 2, w: 1.2, amp: 0.3, durS: 15 }, Math.round(0.4 * RATE));
-  const state = () => new Uint8Array(core.mem.buffer, core.S, size).slice();
+  const state = () => core.raw(), size = state().length;
   const parts = [state()], snaps = [];
   for (let c = 0; c < CALLS; c++) {
     if (c % SNAP === 0) snaps.push(state());
     const out = core.run(CHUNK, P, ex, K, RATE);
-    parts.push(new Uint8Array(core.mem.buffer, core.at.params, lay.size).slice(), new Uint8Array(out.slice().buffer));
+    parts.push(core.paramBlock(lay.size), new Uint8Array(out.slice().buffer));
   }
   return { id, size, paramBytes: lay.size, chunk: CHUNK, calls: CALLS, rate: RATE, snap: SNAP, bytes: Buffer.concat(parts), snaps: Buffer.concat(snaps) };
 }

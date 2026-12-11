@@ -1,17 +1,6 @@
-"""Hybrid playing: the cymbal rings on modes and hands crashes and the finger to the grid, on both backends."""
+"""Hybrid playing: the cymbal rings on modes and hands crashes and the finger to the grid, on both backends, in the
+page. (The GPU against the CPU across a handover: test/runtime/gpu-offline.test.js.)"""
 from test_ui import centre, set_grid, wait_status
-
-
-def test_handover_into_gpu_grid_matches_cpu_grid(page, server):
-    page.goto(f'{server}/dist/test/harness.html')
-    page.wait_for_function('window.harnessReady === true')
-    r = page.evaluate('sc => runHandover(sc)', dict(G=28, R=12, ui={'tension': 0.6, 'damp': 0.3, 'wash': 0.0}, pre=300, post=200))
-    assert not page.errors, page.errors
-    g, c = r['gpu'], r['cpu']
-    peak = max(abs(v) for v in c)
-    assert peak > 0
-    err = max(abs(a - b) for a, b in zip(g, c))
-    assert err <= 1e-3 * peak, f'GPU vs CPU after a handover: {err:.3g} vs peak {peak:.3g}'
 
 
 def engine_title(page):

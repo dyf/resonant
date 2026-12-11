@@ -38,7 +38,7 @@ def test_kick_plays(page, server):
 
 
 def test_kick_and_toms_on_the_gpu(page, server):
-    """With the GPU engine the kick and toms run on its modal kernel (the harness checks it against the CPU);
+    """With the GPU engine the kick and toms run on its modal kernel (checked against the CPU in test/runtime/gpu*.test.js);
     here: they build, a stroke is heard, retuning carries on. Software WebGPU runs it far slower than real time."""
     from test_ui import wait_status, centre
     page.goto(f'{server}/dist/resonant.html#engine=gpu')

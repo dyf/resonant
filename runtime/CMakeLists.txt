@@ -119,6 +119,7 @@ endif()
 if(EMSCRIPTEN)
   add_executable(runtime_test test/api.cpp)
   target_link_libraries(runtime_test PRIVATE resonant)
+  target_include_directories(runtime_test PRIVATE "${KIT_DIR}")   # kit.h: the DSP's raw blocks
   if(RESONANT_GPU)   # the GPU host's entry points (test/runtime/gpu.test.js)
     target_link_libraries(runtime_test PRIVATE resonant_gpu)
     target_compile_definitions(runtime_test PRIVATE RESONANT_GPU)

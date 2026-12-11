@@ -427,6 +427,61 @@ API int pg_tick(Page *p, int running, double now, double rate, double ahead, uns
   return guard([&] { p->session.tick(Clock{running != 0, now, rate, ahead, maxBatch}); });
 }
 
+/* ---------------------------------- offline ---------------------------------- */
+
+// A score rendered as fast as it goes (docs/headless.md; bin/render.js), on the CPU and, once pg_gpu_open has opened
+// it, the page's GPU: pg_off_new, then while pg_off_advance is 1: while pg_gpu_reading, let the event loop run, then
+// pg_off_again (0: done); then pg_off_mix. Then pg_off_finish and read the result. -1 from any: pg_error says why.
+namespace {
+struct OffRender {
+  Json score;
+  std::unique_ptr<Offline> off;
+  Offline::Result r;
+  std::vector<std::string> stems;
+};
+}  // namespace
+API OffRender *pg_off_new(Page *p, const char *score, double rate, unsigned seed, int stems) {
+  auto *o = new OffRender();
+  const bool ok = guard([&] {
+    o->score = Json::parse(score);
+    GpuHost *gpu = nullptr;
+#ifdef RESONANT_GPU
+    gpu = p->gpuVoices.get();
+#else
+    (void)p;
+#endif
+    o->off = std::make_unique<Offline>(rate, seed, gpu);
+    o->off->start(o->score, stems != 0);
+  });
+  if (!ok) { delete o; return nullptr; }
+  return o;
+}
+API int pg_off_advance(OffRender *o) { int more = 0; return guard([&] { more = o->off->advance(); }) ? more : -1; }
+API int pg_off_again(OffRender *o) { int more = 0; return guard([&] { more = o->off->again(); }) ? more : -1; }
+API int pg_off_mix(OffRender *o) { return guard([&] { o->off->mix(); }) ? 1 : -1; }
+API int pg_off_finish(OffRender *o) {
+  return guard([&] {
+    o->r = o->off->finish();
+    for (const auto &[name, x] : o->r.stems) o->stems.push_back(name);
+  }) ? 1 : -1;
+}
+API unsigned pg_off_length(OffRender *o) { return unsigned(o->r.left.size()); }
+API const float *pg_off_left(OffRender *o) { return o->r.left.data(); }
+API const float *pg_off_right(OffRender *o) { return o->r.right.data(); }
+API unsigned pg_off_stems(OffRender *o) { return unsigned(o->stems.size()); }
+API const char *pg_off_stem_name(OffRender *o, unsigned i) { return o->stems[i].c_str(); }
+API const float *pg_off_stem(OffRender *o, unsigned i) { return o->r.stems.at(o->stems[i]).data(); }
+API unsigned pg_off_unders(OffRender *o) { return o->r.unders; }
+API void pg_off_free(OffRender *o) { delete o; }
+/** GPU batches being read back (0 without a GPU). */
+API unsigned pg_gpu_reading(Page *p) {
+#ifdef RESONANT_GPU
+  return p->gpuVoices ? unsigned(p->gpuVoices->reading()) : 0;
+#else
+  (void)p;
+  return 0;
+#endif
+}
 /* ---------------------------------- local ---------------------------------- */
 
 /** The next L samples of the local mix: left then right (2 L floats); now moves on by L samples. */

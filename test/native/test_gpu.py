@@ -3,8 +3,8 @@ an adapter that can run the kernels, the host runs the kit, and resonant-render 
 sound like the CPU's. Skipped when the build has no GPU (no Dawn for this machine, or RESONANT_NO_GPU) or the machine
 has no adapter.
 
-The GPU voices match the JavaScript's to the bit (test/runtime/gpu-offline.test.js); against the CPU (on the GPU's
-grid sizes) they differ by design (float32 kernels, the hi-hat's batch schedule), so here each piece is checked for
+The same in WebAssembly is checked against the CPU there (test/runtime/gpu.test.js, gpu-offline.test.js). Against the
+CPU (on the GPU's grid sizes) they differ by design (float32 kernels, the hi-hat's batch schedule), so here each piece is checked for
 what a listener hears:
 - every stroke where the CPU's is: each 125 ms window's peak within WINDOW_DB of the CPU's, wherever the CPU's is
   within 40 dB of the piece's loudest (a stroke late, early or lost moves a window by 20 dB or more);

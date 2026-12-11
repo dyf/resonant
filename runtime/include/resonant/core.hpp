@@ -53,6 +53,8 @@ class Core {
   /** The same with the parameter block already written (params(): layout(spec).size bytes). */
   std::span<const float> runBlock();
   void *params() { return at<void>(A_PARAMS); }
+  /** The whole state, spec().kernels.size() bytes (no pointers: the same bytes natively; test/native/trace.js). */
+  const void *raw() const { return S_.get(); }
 
   /** The displacement now and one step earlier, and the energy (valid until the next run). */
   std::span<float> cur();

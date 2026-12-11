@@ -1,5 +1,5 @@
-"""Scores rendered by the C++ runtime built natively (build-native/resonant-render) and by the JavaScript's offline
-renderer (bin/render.js, the WebAssembly engine), and how far apart each piece's stem is (docs/native.md, step 3).
+"""Scores rendered by the C++ runtime built natively (build-native/resonant-render) and built by Emscripten (bin/render.js:
+the page's engine, in Node), and how far apart each piece's stem is (docs/native.md, step 3).
 
     uv run python test/native/renders.py    # prints each stem's errors
 """
@@ -54,7 +54,7 @@ def read_wav(path):
 
 
 def render(score, native):
-    """{ 'mix': (2, N), piece: (N,) } for a score, by the native runtime or the JavaScript's."""
+    """{ 'mix': (2, N), piece: (N,) } for a score, by the native runtime or the WebAssembly one."""
     d = Path(tempfile.mkdtemp(prefix='resonant-'))
     try:
         (d / 'stems').mkdir()

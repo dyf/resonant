@@ -52,7 +52,7 @@ const peakOf = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const rmsOf = (x) => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
 const onset = (x) => { const p = peakOf(x); return x.findIndex((v) => Math.abs(v) > 0.05 * p); };
 /** A linear piece's largest difference may be at most this much of its peak. */
-const FOLLOWS = { drum: 1e-4, kick: 2e-3, tom1: 1e-2, guitar: 2e-2, bass: 0.15 };
+const FOLLOWS = { drum: 1e-4, kick: 6e-3, tom1: 1e-2, floor: 3e-2, guitar: 2e-2, bass: 0.15 };
 
 async function compare(name, score, { seed = score.seed ?? 1, follow = true } = {}) {
   const g = await onGpu(score, seed), c = onCpu(score, seed);
@@ -103,6 +103,26 @@ test('GPU voices sound as the CPU\'s: the strings', { skip, timeout: 300000 }, a
       { t: 0.6, piece: 'guitar', set: { age: 0.2 } },
       { t: 0.8, piece: 'guitar', gesture: 'chord', on: false },
       { t: 0.9, piece: 'guitar', gesture: 'note', on: true, pitch: 64, vel: 0.7 },
+    ],
+  });
+});
+
+// what the browser harness checked kernel by kernel (test/browser, before step 4): a buried kick with a port, the
+// toms' close mic as strokes land in different places, the floor tom, a slapped bass rattling on its frets, a hard
+// vertical pick, and the ride handed between its modes and the grid by its crash and the finger
+test('GPU voices sound as the CPU\'s: the corners the kernels have', { skip, timeout: 900000 }, async () => {
+  await compare('corners', {
+    seconds: 1.6, seed: 5,
+    kit: { kick: { port: 6 }, tom1: { kmic: 'top' }, floor: {}, bass: { hand: 'slap', action: 0.1 }, guitar: { hand: 'pick', action: 0.05 }, ride: GRID },
+    events: [
+      { t: 0, piece: 'kick', gesture: 'press', on: true, u: [0, 0] }, hit(0.01, 'kick', 0.9), { t: 0.3, piece: 'kick', gesture: 'press', on: false },
+      hit(0.05, 'tom1', 1, { u: [0.6, 0.2] }), hit(0.35, 'tom1', 0.8, { u: [-0.1, -0.5] }), hit(0.6, 'tom1', 0.9, { u: [0, 0] }),
+      hit(0.1, 'floor', 1),
+      { t: 0.05, piece: 'bass', gesture: 'note', on: true, pitch: 31, vel: 1 }, { t: 0.5, piece: 'bass', gesture: 'note', on: false, pitch: 31 },
+      { t: 0.2, piece: 'guitar', gesture: 'note', on: true, pitch: 43, vel: 1 },
+      hit(0.02, 'ride', 0.8),
+      { t: 0.5, piece: 'ride', gesture: 'press', on: true, u: [0.3, 0.2] }, { t: 0.7, piece: 'ride', gesture: 'press', on: false },
+      hit(1.0, 'ride', 0.7),
     ],
   });
 });

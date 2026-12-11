@@ -202,6 +202,38 @@ API void rs_bus_run(double sr, float gain, float send, float *l, float *r, const
   for (unsigned i = 0; i < n; i += 1024) b.run(l + i, r + i, wet + i, std::min(1024u, n - i));
 }
 
+// the blocks as objects, their state carried from call to call (for test/engine.js's stand-ins)
+API StringAmp *rs_dsp_amp_new(double fs, int guitar) { return new StringAmp(fs, guitar ? AmpKind::guitar : AmpKind::bass); }
+// NaN: a knob (or the output level) left as it is
+API void rs_dsp_amp_set(StringAmp *a, double tone, double drive, double mid, double inGain, double out) {
+  a->set(knobs(tone, drive, mid, inGain), std::isnan(out) ? std::optional<double>() : std::optional<double>(out));
+}
+API void rs_dsp_amp_run(StringAmp *a, float *x, unsigned n) { a->run(x, n); }
+API void rs_dsp_amp_free(StringAmp *a) { delete a; }
+struct RsBox { Resampler r; std::vector<float> out; };
+API RsBox *rs_dsp_rs_new(double inRate, double outRate) { return new RsBox{Resampler(inRate, outRate), {}}; }
+// returns how many samples came out (then rs_dsp_rs_out)
+API unsigned rs_dsp_rs_push(RsBox *b, const float *x, unsigned n) { b->out.clear(); b->r.push(x, n, b->out); return unsigned(b->out.size()); }
+API const float *rs_dsp_rs_out(RsBox *b) { return b->out.data(); }
+API void rs_dsp_rs_free(RsBox *b) { delete b; }
+#include <cstdlib>
+#include <sstream>
+#include "kit.h"
+
+// the limiter and the bus as raw C blocks, so a test can read the limiter's least gain (and the bus's limiter's);
+// rs_dsp_lim_new writes the look-ahead to *L
+API void *rs_dsp_lim_new(double sr, int *L) { void *p = std::malloc(dsp_lim_size()); *L = Limiter::init(p, sr); return p; }
+API void rs_dsp_lim_run(void *q, float *l, float *r, unsigned n) { dsp_lim_run(q, l, r, n); }
+API float rs_dsp_lim_gain(void *q) { return dsp_lim_gain(q); }
+API float rs_dsp_lim_min(void *q, int clear) { return dsp_lim_min(q, clear); }
+API void *rs_dsp_bus_new(double sr) { void *b = std::malloc(dsp_bus_size()); dsp_bus_init(b, float(sr)); Limiter::init(dsp_bus_lim(b), sr); return b; }
+API void *rs_dsp_bus_lim(void *b) { return dsp_bus_lim(b); }
+API void rs_dsp_bus_set(void *b, float gain, float send) { dsp_bus_set(b, gain, send); }
+API void rs_dsp_bus_run(void *b, float *l, float *r, const float *wet, unsigned n) { dsp_bus_run(b, l, r, wet, n); }
+API void rs_dsp_free(void *p) { std::free(p); }
+API Pickup *rs_dsp_pickup_new(int kind, float g) { return new Pickup(kind, g); }
+API void rs_dsp_pickup_run(Pickup *p, float *x, unsigned n) { p->run(x, n); }
+API void rs_dsp_pickup_free(Pickup *p) { delete p; }
 // ---- module 4: the grid core
 #include "resonant/core.hpp"
 
@@ -225,6 +257,10 @@ API unsigned rs_core_run(Core *c, unsigned k, const double *P, Excitation *ex, u
   return unsigned(got.size());
 }
 // which: 0 now, 1 one step earlier, 2 energy
+// the state struct and the parameter block the last run wrote, as bytes (test/native/trace.js)
+API const void *rs_core_raw(const Core *c) { return c->raw(); }
+API unsigned rs_core_raw_size(const Core *c) { return c->spec().kernels.size(); }
+API const void *rs_core_params(Core *c) { return c->params(); }
 API float *rs_core_state(Core *c, int which) { return (which == 0 ? c->cur() : which == 1 ? c->prev() : c->energy()).data(); }
 // carry: the first carried value's cells (nullptr: none), e: energy (nullptr: kept)
 API void rs_core_set_state(Core *c, const float *cur, const float *prev, const float *carry, const float *e) {
@@ -451,6 +487,31 @@ API void rs_kicke_set_outside(KickEngine *e, double front, double top) { e->setO
 API void rs_kicke_stroke(KickEngine *e, double v, double hold) { e->stroke(v, hold); }
 API void rs_kicke_release(KickEngine *e) { e->release(); }
 API int rs_kicke_holding(const KickEngine *e) { return e->holding(); }
+// the drum2 assembly under the engine, driven directly (test/unit/parts.test.js): its arrays and scalars by name, and
+// a run with events written one to a line, "name at key value key value ..." (at: samples from the run's start),
+// cut into OUT_MAX pieces as the engine's runs are; inside and front (n each) to out
+API float *rs_kicke_array(KickEngine *e, const char *name, unsigned *n) { auto a = e->assembly().array(name); *n = unsigned(a.size()); return a.data(); }
+API void rs_kicke_aset(KickEngine *e, const char *name, double v) { e->assembly().set(name, v); }
+API double rs_kicke_aget(KickEngine *e, const char *name) { return e->assembly().get(name); }
+API void rs_kicke_asm_run(KickEngine *e, unsigned n, const char *events, float *out) {
+  std::vector<AsmEventAt> all;
+  std::istringstream lines(events);
+  for (std::string line; std::getline(lines, line);) {
+    std::istringstream w(line);
+    AsmEventAt ev;
+    if (!(w >> ev.name >> ev.at)) continue;
+    for (std::string k; w >> k;) { double v; w >> v; ev.args[k] = v; }
+    all.push_back(ev);
+  }
+  for (unsigned t0 = 0; t0 < n; t0 += OUT_MAX) {
+    const unsigned m = std::min(OUT_MAX, n - t0);
+    std::vector<AsmEventAt> here;
+    for (const auto &ev : all) if (ev.at >= t0 && ev.at < t0 + m) { here.push_back(ev); here.back().at -= t0; }
+    const auto o = e->assembly().run(m, here);
+    std::copy(o[0].begin(), o[0].end(), out + t0);
+    std::copy(o[1].begin(), o[1].end(), out + n + t0);
+  }
+}
 API void rs_kicke_reset(KickEngine *e) { e->reset(); }
 API unsigned rs_kicke_count(const KickEngine *e) { return e->count(); }
 API void rs_kicke_run(KickEngine *e, unsigned n, float *inside, float *front) {
@@ -580,6 +641,11 @@ API const std::uint32_t *rs_stre_block(StringEngine *e, unsigned *words) {
   return b.data();
 }
 API unsigned rs_stre_pending(StringEngine *e) { return unsigned(e->pending()); }
+// the assembly's arrays and scalars by name (test/engine.js's stand-ins: e.c.array, e.c.set, e.c.get)
+API float *rs_stre_array(StringEngine *e, const char *name, unsigned *n) { auto a = e->assembly().array(name); *n = unsigned(a.size()); return a.data(); }
+API void rs_stre_set(StringEngine *e, const char *name, double v) { e->assembly().set(name, v); }
+API double rs_stre_get(StringEngine *e, const char *name) { return e->assembly().get(name); }
+API int rs_stre_fret_count(StringEngine *e) { return int(e->model().frets.size()); }
 
 // --- module 8: the simulating voices ---
 #include "resonant/sim.hpp"

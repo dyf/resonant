@@ -1,49 +1,48 @@
 /**
  * Golden spectra: fixed scenes for each modal instrument (the two-head drums, the strings, through their amps),
- * rendered on the CPU engine, reduced to a fingerprint that a refactor must not move: third-octave band levels in
+ * rendered on the engine (its test build: npm run runtime), reduced to a fingerprint that a refactor must not move: third-octave band levels in
  * six frames (how the sound's colour evolves) and the strongest spectral peaks (its pitches).
  *
  *   node test/spectra/make.js     write test/spectra/golden.json (after a change meant to alter the sound)
  *   test/unit/spectra.test.js     compare
  */
-import { KickEngine } from '../../src/kick/engine.js';
 import { kick } from '../../src/instruments/kick.js';
 import { tom } from '../../src/instruments/tom.js';
 import { bass, guitar, CHORDS } from '../../src/instruments/strings.js';
-import { StringEngine } from '../../src/strings/engine.js';
 import { stringModel } from '../../src/strings/model.js';
-import { StringAmp } from '../../src/dsp/dsp.js';
+import { KickEngine, StringEngine, StringAmp } from '../engine.js';
 
 export const FS = 48000, FRAME = 8192, FRAMES = 6;
 const KICK_UI = { tension: 0.4, damp: 0.3, hard: 0.55, reso: 0.2, port: 0 };
 const TOM_UI = { size: 12, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 };
 
-function drum(spec, ui, inst) {
-  const e = new KickEngine(inst);
+function drum(spec, ui) {
+  const e = new KickEngine();
   e.setModel(spec.build(ui, FS)); e.setBeater(spec.beater(ui.hard)); e.stroke(spec.speed(1), 0);
-  return Float32Array.from(e.run(FRAME * FRAMES).inside);
+  try { return e.run(FRAME * FRAMES).inside; } finally { e.close(); }
 }
 /** A string instrument: play(engine, spec) sets up the scene; then the amp, as the voices hear it. */
-function strings(spec, ui, inst, play) {
-  const e = new StringEngine(inst);
+function strings(spec, ui, play) {
+  const e = new StringEngine();
   e.setModel(stringModel(spec.def, FS, undefined, spec.tables(ui)));
   play(e, spec, ui);
-  const x = Float32Array.from(e.run(FRAME * FRAMES).pickup);
-  const amp = new StringAmp(inst, FS, spec.ampKind); amp.set(spec.amp(ui), spec.outGain);
-  return amp.run(x);
+  const x = e.run(FRAME * FRAMES).pickup, amp = new StringAmp(FS, spec.ampKind);
+  e.close();
+  amp.set(spec.amp(ui), spec.outGain);
+  try { return amp.run(x); } finally { amp.close(); }
 }
 const pluck = (e, spec, ui, s, fret, vel = 0.8, at = 0) => { if (fret) e.fret(s, fret, at); e.pluck(s, spec.pluckHow(ui, s, fret, vel), at); };
 
 export const SCENES = {
-  'kick': (inst) => drum(kick, KICK_UI, inst),
-  'tom 12': (inst) => drum(tom, TOM_UI, inst),
-  'bass open E, finger': (inst) => strings(bass, {}, inst, (e, s, ui) => pluck(e, s, ui, 0, 0)),
-  'bass A string 5th fret, pick': (inst) => strings(bass, { hand: 'pick' }, inst, (e, s, ui) => pluck(e, s, ui, 1, 5)),
-  'bass slap (rattles on the frets)': (inst) => strings(bass, { hand: 'slap' }, inst, (e, s, ui) => pluck(e, s, ui, 0, 3, 1)),
-  'guitar Em chord, strummed': (inst) => strings(guitar, {}, inst, (e, s, ui) => {
+  'kick': () => drum(kick, KICK_UI),
+  'tom 12': () => drum(tom, TOM_UI),
+  'bass open E, finger': () => strings(bass, {}, (e, s, ui) => pluck(e, s, ui, 0, 0)),
+  'bass A string 5th fret, pick': () => strings(bass, { hand: 'pick' }, (e, s, ui) => pluck(e, s, ui, 1, 5)),
+  'bass slap (rattles on the frets)': () => strings(bass, { hand: 'slap' }, (e, s, ui) => pluck(e, s, ui, 0, 3, 1)),
+  'guitar Em chord, strummed': () => strings(guitar, {}, (e, s, ui) => {
     CHORDS.Em.forEach((f, k) => { if (f != null) pluck(e, s, ui, k, f, 0.85, k * 300); });
   }),
-  'guitar bend and vibrato': (inst) => strings(guitar, { drive: 0.3 }, inst, (e, s, ui) => {
+  'guitar bend and vibrato': () => strings(guitar, { drive: 0.3 }, (e, s, ui) => {
     pluck(e, s, ui, 3, 7); e.bend(3, 2, 0, 4000); e.bend(3, 2, 0.4, 20000);
   }),
 };

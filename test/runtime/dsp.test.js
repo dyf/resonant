@@ -4,7 +4,7 @@
  *
  * The design (an amp's filters and levels, a pickup's gain, the resampler's table), then each block end to end on a
  * test signal: the amps, pickups, the resampler in chunks, the limiter and the bus. Frozen (test/fixtures/dsp.json)
- * as the C++ produced them when this test last held them against src/dsp/dsp.js (now gone) on dist/kit.wasm: the
+ * as the C++ produced them when this test last held them against src/dsp/dsp.js (deleted in step 4) on dist/kit.wasm: the
  * design within 64 double ulps (the table one f32 ulp), the blocks within -120 dB of the signal (two compilers of
  * one C).
  */
