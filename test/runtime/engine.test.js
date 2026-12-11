@@ -1,0 +1,101 @@
+/**
+ * The engine as the page's threads hold it (docs/native.md, step 4): the page's module (dist/runtime/engine-page.mjs:
+ * the session) with the mix and the modes in another module (dist/runtime/engine.wasm, through src/engine/host.js),
+ * every message crossing as bytes, as between the page, the audio worklet and the modes worker. It must play what
+ * the page's module plays with the mix inside it, to the bit. Needs npm run runtime.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Engine, head, MIX } from '../../src/engine/host.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PAGE = join(ROOT, 'dist', 'runtime', 'engine-page.mjs'), WASM = join(ROOT, 'dist', 'runtime', 'engine.wasm');
+const skip = existsSync(PAGE) && existsSync(WASM) ? false : 'needs the engine built: npm run runtime';
+const RATE = 48000, L = 128;
+
+/** The page's module, with C strings handled. */
+async function page() {
+  const M = await (await import('file://' + PAGE.replace(/\\/g, '/'))).default();
+  const call = (name, ...args) => {
+    const strs = [];
+    const a = args.map((x) => (typeof x === 'string' ? (strs.push(M.stringToNewUTF8(x)), strs.at(-1)) : x));
+    try { return M[`_${name}`](...a); } finally { for (const p of strs) M._free(p); }
+  };
+  return { M, call, str: (p) => M.UTF8ToString(p) };
+}
+
+/** A run of the session: the pieces built, the master posted, the gestures given; then n blocks rendered. */
+async function run({ local, pieces, gestures, blocks, seed = 1 }) {
+  const { M, call, str } = await page();
+  const en = new Engine(new WebAssembly.Module(readFileSync(WASM)));
+  const p = call('pg_new', RATE, seed, local ? 1 : 0);
+  assert.ok(p, str(M._pg_error()));
+  const mix = local ? null : en.check(en.x.en_mix_new(RATE));
+  const seen = new Set();
+  /** Deliver what the page said: to the mix (its bytes), modes requests (solved by the other module). */
+  const deliver = () => {
+    for (let i = 0; i < M._pg_out_count(p); i++) {
+      const ptr = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(ptr, ptr + M._pg_out_len(p, i));
+      if (M._pg_out_tag(p, i) === 0) {
+        seen.add(head(b).kind);
+        en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
+      } else {
+        const dv = new DataView(b.buffer), s = (o) => { const n = dv.getUint32(o, true); return [new TextDecoder().decode(b.subarray(o + 4, o + 4 + n)), o + 4 + n]; };
+        const [key, o1] = s(0), [inst, o2] = s(o1), G = dv.getUint32(o2, true), R = dv.getFloat64(o2 + 4, true), [shape] = s(o2 + 12);
+        en.with([inst, shape], (a, na, b2, nb) => en.check(en.x.en_solve(a, na, G, R, b2, nb)));
+        const [solved] = en.out(), q = M._malloc(solved.length);
+        M.HEAPU8.set(solved, q);
+        try { assert.ok(call('pg_provide', p, key, q, solved.length), str(M._pg_error())); } finally { M._free(q); }
+      }
+    }
+    M._pg_out_clear(p);
+  };
+  for (const piece of pieces) assert.ok(str(call('pg_build', p, piece, 'cpu')), `${piece}: built`);
+  M._pg_master(p);
+  const left = new Float32Array(blocks * L), right = new Float32Array(blocks * L);
+  for (let k = 0; k < blocks; k++) {
+    const t = (k * L) / RATE;
+    M._pg_now(p, t);
+    if (!local) en.x.en_mix_now(mix, t);   // the worklet's clock as its messages arrive
+    // each gesture a little before it is due, with its time (as the page schedules them)
+    for (const [piece, g] of gestures) if (g.t <= t + 0.03 && g.t > t + 0.03 - L / RATE) assert.equal(call('pg_perform', p, piece, JSON.stringify(g)), 1, `${piece}: played`);
+    deliver();
+    let lr;
+    if (local) { const q = M._pg_render(p, L); lr = M.HEAPF32.subarray(q / 4, q / 4 + 2 * L); }
+    else {
+      const q = en.check(en.x.en_mix_render(mix, L));
+      lr = en.f32.subarray(q / 4, q / 4 + 2 * L);
+      for (const b of en.out()) { const q2 = M._malloc(b.length); M.HEAPU8.set(b, q2); try { M._pg_receive(p, q2, b.length); } finally { M._free(q2); } }
+    }
+    left.set(lr.subarray(0, L), k * L); right.set(lr.subarray(L), k * L);
+  }
+  const views = Object.fromEntries(pieces.map((x) => [x, { engine: str(call('pg_engine', p, x)), modes: call('pg_modes', p, x), n: call('pg_surface_n', p, x) }]));
+  return { left, right, views, seen };
+}
+
+const bits = (x) => new Uint32Array(x.buffer, x.byteOffset, x.length);
+function firstDiff(a, b) { const x = bits(a), y = bits(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return i; return -1; }
+const peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+
+test('engine: the mix and the modes in another module play the same, to the bit', { skip, timeout: 600000 }, async () => {
+  const pieces = ['kick', 'snare', 'hihat', 'tom1', 'crash', 'bass', 'guitar'];
+  const gestures = [
+    ['kick', { gesture: 'strike', u: [0.1, 0], vel: 1, t: 0.04 }], ['snare', { gesture: 'strike', u: [0.1, 0.05], vel: 0.9, t: 0.05 }],
+    ['hihat', { gesture: 'strike', u: [0.2, 0.1], vel: 0.8, t: 0.1 }], ['tom1', { gesture: 'strike', u: [0.05, 0.1], vel: 1, t: 0.12 }],
+    ['crash', { gesture: 'strike', u: [0.3, 0.1], vel: 1, t: 0.15 }], ['bass', { gesture: 'note', on: true, pitch: 40, vel: 0.9, t: 0.2 }],
+    ['guitar', { gesture: 'chord', on: true, frets: [0, 2, 2, 1, 0, 0], vel: 0.9, t: 0.25 }],
+  ];
+  const opts = { pieces, gestures, blocks: Math.ceil((1.5 * RATE) / L), seed: 5 };
+  const a = await run({ ...opts, local: true }), b = await run({ ...opts, local: false });
+  for (const ch of ['left', 'right']) {
+    const i = firstDiff(a[ch], b[ch]);
+    assert.equal(i, -1, `${ch} differs from sample ${i} (${a[ch][i]} against ${b[ch][i]})`);
+  }
+  assert.ok(peak(a.left) > 0.01, 'it plays');
+  assert.deepEqual(b.views, a.views, 'what the voices draw');
+  assert.ok(b.views.crash.modes > 0 && b.views.crash.engine === 'modal', 'the crash got its modes from the modes module');
+  for (const k of [MIX.voice, MIX.to, MIX.mix, MIX.master]) assert.ok(b.seen.has(k), `message kind ${k} crossed`);
+});

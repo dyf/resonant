@@ -129,3 +129,36 @@ if(EMSCRIPTEN)
     "-sEXPORTED_FUNCTIONS=_malloc,_free" -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,HEAPF64,HEAPU32,UTF8ToString,stringToNewUTF8)
 endif()
 
+# the engine for the page's threads (runtime/engine/engine.cpp; docs/native.md, step 4): the audio worklet's mix, the
+# voice threads' sims, the modes worker. Standalone WebAssembly (no Emscripten JavaScript: src/engine/host.js gives
+# it the few imports it has), CPU only, built for size; the kernels as the page's (-O3).
+if(EMSCRIPTEN)
+  add_library(resonant_small STATIC ${RESONANT_SOURCES})
+  target_include_directories(resonant_small PUBLIC include PRIVATE "${KIT_DIR}")
+  target_compile_options(resonant_small PUBLIC -Oz -fwasm-exceptions PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
+  add_executable(engine engine/engine.cpp ${KIT_SOURCES})
+  target_link_libraries(engine PRIVATE resonant_small)
+  target_compile_options(engine PRIVATE -Wall -Wextra -Werror)
+  set_target_properties(engine PROPERTIES SUFFIX ".wasm" RUNTIME_OUTPUT_DIRECTORY "${KIT_DIR}/runtime")
+  target_link_options(engine PRIVATE -Oz -fwasm-exceptions -sSTANDALONE_WASM --no-entry -sALLOW_MEMORY_GROWTH
+    -sINITIAL_MEMORY=16MB -sSTACK_SIZE=1MB)
+endif()
+
+# the engine for the page itself (runtime/engine/page.cpp): the session and the GPU's voices, with Emscripten's
+# JavaScript (emdawnwebgpu's WebGPU), the WebAssembly inside it, for the page's bundle
+if(EMSCRIPTEN)
+  add_executable(engine_page engine/page.cpp ${KIT_SOURCES})
+  target_link_libraries(engine_page PRIVATE resonant_small)
+  if(RESONANT_GPU)
+    add_library(resonant_gpu_small STATIC src/gpu.cpp src/gpu_voices.cpp)
+    target_link_libraries(resonant_gpu_small PUBLIC resonant_small webgpu)
+    target_compile_options(resonant_gpu_small PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
+    target_link_libraries(engine_page PRIVATE resonant_gpu_small)
+    target_compile_definitions(engine_page PRIVATE RESONANT_GPU)
+  endif()
+  target_compile_options(engine_page PRIVATE -Wall -Wextra -Werror)
+  set_target_properties(engine_page PROPERTIES OUTPUT_NAME "engine-page" SUFFIX ".mjs" RUNTIME_OUTPUT_DIRECTORY "${KIT_DIR}/runtime")
+  target_link_options(engine_page PRIVATE -Oz -fwasm-exceptions -sMODULARIZE -sEXPORT_ES6 -sSINGLE_FILE
+    -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH "-sEXPORTED_FUNCTIONS=_malloc,_free"
+    -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString,stringToNewUTF8)
+endif()
