@@ -63,6 +63,10 @@ def test_same_as_the_renderer_gpu(resonant, tmp_path):
     assert s.score()['backend'] == 'gpu'
     mix = s.render()
     assert np.array_equal(mix, ref['mix']), 'GPU: the mix differs from resonant-render\'s'
+    # again in the same process (its one GPU engine, reused: a second engine crashed Dawn), and another score
+    # between: the same bytes
+    resonant.Session(backend='gpu').add('ride').strike('ride', at=0.01).render(seconds=0.3)
+    assert np.array_equal(s.render(), ref['mix']), 'GPU: a later render in the same process differs'
 
 
 def test_session_makes_the_score(resonant):

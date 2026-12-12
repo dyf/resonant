@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -65,6 +66,21 @@ nb::dict snapshot(Offline::Snapshot &&s) {
   return d;
 }
 
+#ifdef RESONANT_GPU
+// The process's one GPU engine, opened at the first GPU render and kept: Dawn crashes compiling a shader on an
+// engine opened after another was closed (D3D12), and opening one costs most of a second. Never closed (at exit
+// Dawn may already be unloaded). One render on it at a time: the lock.
+struct SharedGpu {
+  std::mutex lock;
+  GpuEngine *gpu = nullptr;
+  bool tried = false;
+};
+SharedGpu &sharedGpu() {
+  static SharedGpu *s = new SharedGpu();
+  return *s;
+}
+#endif
+
 nb::dict render(const std::string &text, double rate, long seed, unsigned threads, bool stems, std::vector<double> times,
                 std::vector<std::string> watch) {
   Json score = Json::parse(text);
@@ -77,12 +93,17 @@ nb::dict render(const std::string &text, double rate, long seed, unsigned thread
     nb::gil_scoped_release free;
     GpuHost *host = nullptr;
 #ifdef RESONANT_GPU
-    std::unique_ptr<GpuEngine> gpu;
+    std::unique_lock<std::mutex> held;
     std::unique_ptr<GpuVoices> voices;
-    if (score.str("backend") == "gpu") {   // natively the engine opens at once (no adapter: no GPU)
-      GpuEngine::create([&](std::unique_ptr<GpuEngine> g, std::string) { gpu = std::move(g); });
-      if (gpu) {
-        voices = std::make_unique<GpuVoices>(*gpu);
+    if (score.str("backend") == "gpu") {
+      SharedGpu &s = sharedGpu();
+      held = std::unique_lock<std::mutex>(s.lock);
+      if (!s.tried) {   // natively the engine opens at once (no adapter: no GPU)
+        s.tried = true;
+        GpuEngine::create([&](std::unique_ptr<GpuEngine> g, std::string) { s.gpu = g.release(); });
+      }
+      if (s.gpu) {
+        voices = std::make_unique<GpuVoices>(*s.gpu);
         host = voices.get();
       }
     }
