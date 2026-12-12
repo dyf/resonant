@@ -556,9 +556,16 @@ between steps.
    methods make the score they say, observation (still before a stroke, moving after; strings; by piece),
    and errors. Planted errors (the channels swapped, every piece observed when one was asked for, a
    setting changed on the way) each failed it.
-8. **The command line.** `resonant render score.json -o out.wav` from the native build (module 9 has the
-   renderer as `resonant-render`; this step gives it the GPU, threads and `bin/render.js`'s options). `bin/render.js`
-   stays as long as Node is a supported host: it runs the same engine's WebAssembly.
+8. **The command line.** *(Done.)* `resonant render score.json -o out.wav`, with `bin/render.js`'s options
+   (`--backend`, `--stems`, `--rate`, `--seconds`, `--seed`, `--pcm16`) and the native ones (`--bits`,
+   `--threads`); `resonant pieces [--controls]` lists the kit. It is the Python package's script
+   (`python/resonant/cli.py`, also `python -m resonant`), installed with it (`uv pip install ./python`), on the
+   session of step 7. The WAV writer moved into the library (`resonant/wav.hpp`), so the command writes
+   `resonant-render`'s bytes: `test/native/test_cli.py` compares them for both scores, at 32, 24 and 16 bits,
+   with stems, and the options against the score's own fields, on the GPU too. Planted errors (a channel
+   twice, `--seconds` or `--pcm16` ignored, stems always float) each failed it. `resonant-render` stays as
+   the build's own renderer (it now makes its stems folder, as `bin/render.js` does); `bin/render.js` stays
+   as long as Node is a supported host: it runs the same engine's WebAssembly.
 
 ## Toolchain (Windows first, all per-user)
 

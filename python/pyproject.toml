@@ -17,6 +17,9 @@ description = "Physically modelled drums, cymbals and strings: the resonant engi
 requires-python = ">=3.10"
 dependencies = ["numpy"]
 
+[project.scripts]
+resonant = "resonant.cli:main"   # resonant render score.json -o out.wav (docs/headless.md)
+
 [tool.scikit-build]
 cmake.source-dir = "../runtime"
 cmake.build-type = "Release"

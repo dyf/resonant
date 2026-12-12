@@ -101,7 +101,7 @@ src/
 runtime/                the engine, in C++ (docs/native.md): src/ (the grid core, modes, the kick, strings,
                         DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/
                         (resonant-render), python/ (the Python module's C++), test/ (the test build's API)
-python/                 the Python package: resonant.Session (docs/headless.md, From Python)
+python/                 the Python package: resonant.Session and the resonant command (docs/headless.md)
 bin/render.js           the headless renderer's command line: a score in, a WAV out (the engine, in Node)
 examples/               scores for it
 build/build.js          generate C; build the engine (runtime.js: Emscripten); esbuild bundles; inline into one HTML
@@ -111,6 +111,7 @@ test/
   runtime/              node --test: the engine's parts against the JavaScript's frozen outputs (fixtures/),
                         its GPU against its CPU
   native/               pytest: the native build against the WebAssembly one; its threads; the Python module
+                        and the resonant command
   browser/              pytest + Playwright: the page on both engines, threads, Auto, benchmark
   reference/            independent NumPy implementation of the physics; golden generator;
                         kick/ the kick's NumPy prototype (kick.py, sim.py, validate.py)

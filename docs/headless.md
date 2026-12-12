@@ -31,6 +31,7 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
      |
   drivers      session.cpp (Offline)  render a score: in-process, sample-timed, deterministic
                tools/render.cpp       natively: build-native/resonant-render
+               python/resonant/cli.py natively: the resonant command (resonant render, resonant pieces)
                python/module.cpp      natively, for Python: resonant._resonant (python/resonant: Session)
                engine/page.cpp        the page's module (engine-page.mjs): the session and the GPU in the
                                       page, and the offline renderer bin/render.js runs in Node
@@ -126,6 +127,15 @@ build-native/resonant-render score.json out.wav [--backend cpu|gpu] [--rate 4800
 `--threads`: how many threads render the voices, each block (default: one per hardware thread). The voices
 are mixed in their order after, so the output is the same for any count (`docs/native.md`, step 6).
 
+With the Python package installed (below), the same as a command, with `bin/render.js`'s options and the
+same bytes as `resonant-render`:
+
+```
+resonant render score.json [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s] [--seed n]
+                [--pcm16 | --bits 16|24|32] [--threads n]
+resonant pieces [--controls]
+```
+
 ### From Python
 
 The same renderer as a module (`docs/native.md`, step 7). `npm run runtime` builds it into
@@ -154,8 +164,8 @@ observation is the latest by the end of the block its time falls in.
 - `test/unit`: the instruments' behaviour on the engine (pitch, decay, rates, the hands, the amps), the NumPy
   goldens, golden spectra and the reference renders (`test/reference`).
 - `test/native`: the native build against the WebAssembly one (`bin/render.js`), its GPU, its threads
-  (the same bytes for any count), and the Python module (the renderer's bytes; the session's scores;
-  observation).
+  (the same bytes for any count), the Python module (the renderer's bytes; the session's scores;
+  observation), and the `resonant` command (the renderer's bytes, its options).
 - `test/browser`: the page.
 
 ## Still to do

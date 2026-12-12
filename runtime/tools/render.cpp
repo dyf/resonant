@@ -6,11 +6,12 @@
 // The score's rate, seed and backend are used unless given here. --threads: how many threads simulate the voices
 // (default: one per hardware thread); the output is the same for any count (docs/native.md, step 6). With backend gpu the pieces run on the GPU (Dawn,
 // docs/native.md module 10) when the build has one and the machine an adapter; otherwise "no GPU". The WAV is float32
-// (format 3) or PCM, as src/core/offline.js wavBytes writes it. Errors go to stderr with exit code 1.
+// (format 3) or PCM, as src/core/wav.js writes it (resonant/wav.hpp). Errors go to stderr with exit code 1.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -18,6 +19,7 @@
 #include <vector>
 
 #include "resonant/session.hpp"
+#include "resonant/wav.hpp"
 #ifdef RESONANT_GPU
 #include <memory>
 #include "resonant/gpu.hpp"
@@ -27,32 +29,6 @@
 using namespace resonant;
 
 namespace {
-
-/** src/core/offline.js wavBytes. */
-std::vector<std::uint8_t> wavBytes(const std::vector<const std::vector<float> *> &ch, std::uint32_t rate, unsigned bits) {
-  const std::uint32_t C = std::uint32_t(ch.size()), N = std::uint32_t(ch[0]->size()), bps = bits / 8, data = N * C * bps;
-  const bool flt = bits == 32;
-  std::vector<std::uint8_t> b(44 + std::size_t(data));
-  const auto u16 = [&](std::size_t o, std::uint32_t v) { b[o] = std::uint8_t(v); b[o + 1] = std::uint8_t(v >> 8); };
-  const auto u32 = [&](std::size_t o, std::uint32_t v) { u16(o, v & 0xffff); u16(o + 2, v >> 16); };
-  std::memcpy(&b[0], "RIFF", 4); u32(4, 36 + data); std::memcpy(&b[8], "WAVE", 4);
-  std::memcpy(&b[12], "fmt ", 4); u32(16, 16); u16(20, flt ? 3 : 1); u16(22, C);
-  u32(24, rate); u32(28, rate * C * bps); u16(32, C * bps); u16(34, bits);
-  std::memcpy(&b[36], "data", 4); u32(40, data);
-  const double full = std::ldexp(1.0, int(bits) - 1) - 1;
-  std::size_t o = 44;
-  for (std::uint32_t i = 0; i < N; i++)
-    for (std::uint32_t c = 0; c < C; c++, o += bps) {
-      const float x = (*ch[c])[i];
-      if (flt) { std::uint32_t v; std::memcpy(&v, &x, 4); u32(o, v); continue; }
-      // Math.round, then clamped
-      const double q = std::max(-full - 1, std::min(full, std::floor(double(x) * full + 0.5)));
-      const std::int32_t v = std::int32_t(q);
-      b[o] = std::uint8_t(v); b[o + 1] = std::uint8_t(v >> 8);
-      if (bits == 24) b[o + 2] = std::uint8_t(v >> 16);
-    }
-  return b;
-}
 
 void write(const std::string &path, const std::vector<std::uint8_t> &bytes) {
   std::ofstream f(path, std::ios::binary);
@@ -116,6 +92,7 @@ int main(int argc, char **argv) {
     const Offline::Result r = off.render(score, !stems.empty());
     if (r.unders) std::cerr << pos[1] << ": the GPU fell behind " << r.unders << " times\n";
     write(pos[1], wavBytes({&r.left, &r.right}, std::uint32_t(rate), bits));
+    if (!stems.empty()) std::filesystem::create_directories(stems);   // as bin/render.js
     for (const auto &[p, x] : r.stems) write(stems + "/" + p + ".wav", wavBytes({&x}, std::uint32_t(rate), bits));
     std::cerr << pos[1] << ": " << r.left.size() / rate << " s at " << rate << " Hz, " << off.threads() << (off.threads() == 1 ? " thread\n" : " threads\n");
     return 0;

@@ -16,6 +16,7 @@
 #include "resonant/json.hpp"
 #include "resonant/pool.hpp"
 #include "resonant/session.hpp"
+#include "resonant/wav.hpp"
 #ifdef RESONANT_GPU
 #include "resonant/gpu.hpp"
 #include "resonant/gpu_voices.hpp"
@@ -114,6 +115,18 @@ nb::dict render(const std::string &text, double rate, long seed, unsigned thread
   return out;
 }
 
+using Channel = nb::ndarray<const float, nb::ndim<1>, nb::c_contig, nb::device::cpu>;
+
+// a WAV file's bytes (resonant/wav.hpp, as resonant-render writes them): float32 channels, each as long
+nb::bytes wav(const std::vector<Channel> &channels, std::uint32_t rate, unsigned bits) {
+  std::vector<std::vector<float>> ch;
+  for (const Channel &c : channels) ch.emplace_back(c.data(), c.data() + c.shape(0));
+  std::vector<const std::vector<float> *> p;
+  for (const auto &c : ch) p.push_back(&c);
+  const std::vector<std::uint8_t> b = wavBytes(p, rate, bits);
+  return nb::bytes(reinterpret_cast<const char *>(b.data()), b.size());
+}
+
 }  // namespace
 
 NB_MODULE(_resonant, m) {
@@ -159,6 +172,8 @@ NB_MODULE(_resonant, m) {
     }
     return out;
   }, "The instruments: [{id, name, kind, gestures, controls: [{id, kind, default, min, max, options}]}].");
+  m.def("wav_bytes", &wav, nb::arg("channels"), nb::arg("rate"), nb::arg("bits") = 32,
+        "A WAV file's bytes: float32 channels (1-d, each as long), bits 32 (float), 24 or 16 (PCM).");
   m.def("hardware_threads", &Pool::hardware, "The machine's hardware threads (the default for threads=0).");
 #ifdef RESONANT_GPU
   m.attr("has_gpu") = true;

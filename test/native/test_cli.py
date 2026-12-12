@@ -1,0 +1,83 @@
+"""The command line (docs/native.md, step 8): `resonant render`, the Python package's, writes the bytes resonant-render
+writes, with bin/render.js's options:
+
+    npm run runtime && uv run pytest test/native/test_cli.py
+"""
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+import renders as R
+
+PY = R.ROOT / 'build-native' / 'python'
+pytestmark = pytest.mark.skipif(not (PY / 'resonant' / 'cli.py').exists() or not R.EXE.exists(),
+                                reason='needs the Python module and resonant-render: uv sync && npm run runtime')
+
+
+def resonant(*args, cwd=None):
+    env = dict(os.environ, PYTHONPATH=str(PY))
+    return subprocess.run([sys.executable, '-m', 'resonant', *map(str, args)], capture_output=True, text=True,
+                          env=env, cwd=cwd or R.ROOT)
+
+
+def native(*args):
+    return subprocess.run([str(R.EXE), *map(str, args)], capture_output=True, text=True, cwd=R.ROOT)
+
+
+def files(d):
+    return {f.name: f.read_bytes() for f in sorted(d.glob('*.wav'))}
+
+
+@pytest.mark.parametrize('bits', [32, 24, 16])
+@pytest.mark.parametrize('name', sorted(R.SCORES))
+def test_same_bytes_as_resonant_render(name, bits, tmp_path):
+    score = dict(R.SCORES[name], seconds=2)
+    (tmp_path / 'score.json').write_text(json.dumps(score), encoding='utf-8')
+    a = resonant('render', tmp_path / 'score.json', '-o', tmp_path / 'a.wav', '--stems', tmp_path / 'as', '--bits', bits)
+    assert a.returncode == 0, a.stderr
+    assert 'rendered in' in a.stderr
+    b = native(tmp_path / 'score.json', tmp_path / 'b.wav', '--stems', tmp_path / 'bs', '--bits', bits)
+    assert b.returncode == 0, b.stderr
+    assert (tmp_path / 'a.wav').read_bytes() == (tmp_path / 'b.wav').read_bytes(), f'{name}: the mix differs ({bits} bits)'
+    assert files(tmp_path / 'as') == files(tmp_path / 'bs'), f'{name}: the stems differ ({bits} bits)'
+
+
+def test_options(tmp_path):
+    """--seconds, --rate, --seed, --pcm16 and --backend as bin/render.js has them (the score's own, replaced); -o's
+    default: the score's name"""
+    score = dict(R.SCORES['groove'], seconds=1.5, rate=44100, seed=7)
+    (tmp_path / 'set.json').write_text(json.dumps(score), encoding='utf-8')
+    (tmp_path / 'opts.json').write_text(json.dumps(R.SCORES['groove']), encoding='utf-8')
+    a = resonant('render', tmp_path / 'set.json')   # -o: set.wav beside it
+    b = resonant('render', tmp_path / 'opts.json', '-o', tmp_path / 'opts.wav', '--seconds', 1.5, '--rate', 44100, '--seed', 7)
+    assert a.returncode == 0 and b.returncode == 0, a.stderr + b.stderr
+    assert (tmp_path / 'set.wav').read_bytes() == (tmp_path / 'opts.wav').read_bytes()
+    c = resonant('render', tmp_path / 'set.json', '-o', tmp_path / 'p16.wav', '--pcm16')
+    d = native(tmp_path / 'set.json', tmp_path / 'n16.wav', '--bits', 16)
+    assert c.returncode == 0 and d.returncode == 0
+    assert (tmp_path / 'p16.wav').read_bytes() == (tmp_path / 'n16.wav').read_bytes()
+    e = resonant('render', tmp_path / 'set.json', '-o', tmp_path / 'gpu.wav', '--backend', 'gpu')
+    if e.returncode == 1 and 'no GPU' in e.stderr:
+        pytest.skip('no GPU: ' + e.stderr.strip())
+    f = native(tmp_path / 'set.json', tmp_path / 'ngpu.wav', '--backend', 'gpu')
+    assert e.returncode == 0 and f.returncode == 0, e.stderr + f.stderr
+    assert (tmp_path / 'gpu.wav').read_bytes() == (tmp_path / 'ngpu.wav').read_bytes()
+
+
+def test_pieces():
+    r = resonant('pieces', '--controls')
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.startswith('kick ') and '\nguitar ' in r.stdout and 'tension' in r.stdout
+
+
+def test_errors(tmp_path):
+    r = resonant('render', tmp_path / 'missing.json')
+    assert r.returncode == 1 and r.stderr.startswith('resonant: ')
+    (tmp_path / 'bad.json').write_text(json.dumps({'events': [R.hit(0, 'nothing')]}), encoding='utf-8')
+    r = resonant('render', tmp_path / 'bad.json')
+    assert r.returncode == 1 and 'no piece nothing' in r.stderr
+    r = resonant('render', tmp_path / 'bad.json', '--bits', 8)
+    assert r.returncode == 2   # argparse: not one of 16, 24, 32
