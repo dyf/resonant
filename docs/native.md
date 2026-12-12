@@ -575,7 +575,13 @@ between steps.
      it. The same bytes; 4.5 s. The rest is real: 0.8 s opening the GPU, a second compiling the kit, and the
      GPU's steps, which a chunk runs one after another (about 7 ms a chunk for one voice, 10 for the kit: so
      longer batches, tried, barely help);
-   - the ride at wash 0 is 15-37% louder on the GPU than on the CPU (older than the port);
+   - *(Done.)* The ride at wash 0 was 15-37% louder on the GPU than on the CPU (older than the port). Not the
+     GPU: the comparisons gave both backends one grid size, but the cymbal's two grids put its plate at a
+     different R / G (12 of 28 on the CPU, 25.6 of 64 on the GPU), so the same size was another plate there,
+     with the mic and the strokes elsewhere on it. Struck once and linear, a plate's level at a point swings
+     with that: each backend alone went 37, 33, 36 (×10^-3) at grids 52, 56, 60. The GPU's R is now 64·12/28,
+     as the other instruments have theirs alike, and the ride is the same to 0.1% at any grid both run
+     (`test_gpu.py`). The GPU's cymbals sound a little different by default (a finer plate); the CPU's not;
    - the engine page's benchmark: its CPU-thread numbers are too high (the crash 45x against 4.7x on the
      JavaScript page), and the crash's GPU time is the same at every rate;
    - the page applies its controls' changes itself (`apply()` in `src/app/main.js`); the session's `set`

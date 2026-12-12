@@ -19,7 +19,9 @@ export const cymbal = {
   look: 1,
   prefer: 'gpu', cpuCost: 0.8,   // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
   output: { pickup: 'acceleration', gain: 40 },
-  grid: { gpu: { G: 64, R: 25.6 }, cpu: { G: 28, R: 12 } },
+  // the same plate for its grid on either backend (R / G alike), as the other instruments: with the GPU's R 25.6 a
+  // grid size given to both put the mic and the strokes elsewhere on the plate, the ride 20% louder on the GPU
+  grid: { gpu: { G: 64, R: (64 * 12) / 28 }, cpu: { G: 28, R: 12 } },
   stepsPerSample: { gpu: 4, cpu: 4 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
   params: ['mu2', 's0', 's1', 'vk'],
   ramps: ['mu2'],                   // glides through a batch when the control moves (engine/params.js)
