@@ -60,6 +60,12 @@ struct GpuKernel {
   WGPUComputePipeline rtPipeline = nullptr;
   WGPUBindGroup rtBind = nullptr;
   bool placed = false;                   // its regions are in the arena
+  struct Write {
+    int region;
+    std::size_t off;
+    std::vector<std::uint8_t> data;
+  };
+  std::vector<Write> unplaced;           // written before it was placed: written when it is
   // batches in flight, delivered in submission order
   unsigned inFlight = 0;
   std::uint64_t seq = 0, next = 0;
@@ -134,6 +140,7 @@ class GpuEngine {
   struct Job;
   void init(WGPUAdapter adapter, std::function<void(std::unique_ptr<GpuEngine>, std::string)> ready, std::unique_ptr<GpuEngine> self);
   void rebuildKit();
+  void ensureKit();
   void initData(GpuKernel *k);
   void readBack(std::shared_ptr<Job> job, std::chrono::steady_clock::time_point t0);
   void deliver(Job &job);
@@ -151,6 +158,7 @@ class GpuEngine {
   WGPUComputePipeline pipeline_ = nullptr;
   WGPUBindGroup bind_ = nullptr;
   unsigned groups_ = 0;
+  bool dirty_ = false;   // voices came or went: the kit is rebuilt at the next frame (ensureKit)
   std::unique_ptr<Frame> frame_;
   std::size_t reading_ = 0;
   std::vector<std::string> errors_;

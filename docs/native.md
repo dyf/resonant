@@ -567,6 +567,27 @@ between steps.
    the build's own renderer (it now makes its stems folder, as `bin/render.js` does); `bin/render.js` stays
    as long as Node is a supported host: it runs the same engine's WebAssembly.
 
+9. **Fixes.** What the port turned up and left open:
+   - *(Done.)* Offline on the GPU the groove rendered at 0.6 times real time (9.2 s), against 3.9 on the CPU.
+     The kit's one fused shader was compiled again at every voice added and every voice released: 3.5 s
+     building seven pieces, and 2.9 s releasing them at the end. Now adding or releasing only marks it, and
+     it is rebuilt once, at the next frame or batch; what is written to a voice before it is placed waits for
+     it. The same bytes; 4.5 s. The rest is real: 0.8 s opening the GPU, a second compiling the kit, and the
+     GPU's steps, which a chunk runs one after another (about 7 ms a chunk for one voice, 10 for the kit: so
+     longer batches, tried, barely help);
+   - the ride at wash 0 is 15-37% louder on the GPU than on the CPU (older than the port);
+   - the engine page's benchmark: its CPU-thread numbers are too high (the crash 45x against 4.7x on the
+     JavaScript page), and the crash's GPU time is the same at every rate;
+   - the page applies its controls' changes itself (`apply()` in `src/app/main.js`); the session's `set`
+     does the same from the controls' declarations, and the page should call it;
+   - the GPU references (step 0) against the native GPU (step 5's leftover);
+   - wasi-sdk: the kernels in the engine's WebAssembly are still its build, so the fixtures stay bit for
+     bit; with them re-recorded on Emscripten's clang, it can go.
+10. **Features.** MIDI files as scores; stepping a render from Python (render a while, look, change, go
+    on); finer observation (every cell, the modes' amplitudes, at any sample); a grid split across threads by
+    rows (the slowest voice sets the floor for step 6's threads); the voices side by side in Node
+    (`worker_threads`).
+
 ## Toolchain (Windows first, all per-user)
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
