@@ -17,7 +17,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WASM_CFLAGS, wasiClang } from './wasm.js';
 import { fetchDawnNative, fetchEmdawn } from './dawn.js';
@@ -39,6 +39,11 @@ function emEnv() {
 
 const slash = (p) => p.split('\\').join('/');
 
+// the Python module (docs/native.md, step 7) is built with the project's .venv (uv sync: it has nanobind), if there is one
+function pythonArgs() {
+  const py = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
+  return existsSync(py) ? [`-DPython_EXECUTABLE=${slash(resolve(py))}`] : [];
+}
 export async function buildRuntime(which = ['wasm', 'native']) {
   const gpu = !process.env.RESONANT_NO_GPU;
   if (which.includes('wasm')) {
@@ -54,7 +59,7 @@ export async function buildRuntime(which = ['wasm', 'native']) {
     const cxx = process.env.NATIVE_CXX ?? (win ? 'x86_64-w64-mingw32-clang++' : 'clang++');
     const dawn = gpu ? await fetchDawnNative() : null;
     run('cmake', ['-S', 'runtime', '-B', 'build-native', '-G', 'Ninja', `-DCMAKE_C_COMPILER=${cc}`, `-DCMAKE_CXX_COMPILER=${cxx}`,
-      `-DDAWN_DIR=${dawn ? slash(dawn.dir) : ''}`]);
+      `-DDAWN_DIR=${dawn ? slash(dawn.dir) : ''}`, ...pythonArgs()]);
     run('cmake', ['--build', 'build-native']);
   }
 }

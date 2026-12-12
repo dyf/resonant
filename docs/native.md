@@ -529,19 +529,33 @@ between steps.
    Two things were tried and dropped: keeping each voice on one thread (for its caches) and having idle
    threads wait busily for the next block. Neither was faster, and the second doubled the CPU time. The
    next gain is inside a voice: a large grid split across threads by rows.
-7. **The Python module.** `import resonant`:
+7. **The Python module.** *(Done.)* `import resonant`:
 
    ```python
    sim = resonant.Session(rate=48000, backend="cpu", seed=1, threads=8)
-   sim.load_score("examples/groove.json")          # or build the kit and send events
+   sim.load_score("examples/groove.json")          # or sim.add(piece, **settings) and events
    sim.set("snare", tension=0.85, at=2.5)
    sim.strike("snare", velocity=0.9, at=3.0)
-   audio = sim.render(seconds=6)                    # numpy (2, n); stems=True for per piece
-   obs = sim.observe("snare")                       # field u, energy e, engine, mode count
+   audio = sim.render(seconds=6)                    # numpy (2, n) float32; stems=True for per piece
+   obs = sim.observe("snare", at=[3.0, 3.1])        # field u, energy e, engine, mode count
    ```
 
-   Built with nanobind and scikit-build-core, installed with uv. Observation (fields and energy at chosen
-   times) comes with it: the picture the page draws, as arrays.
+   The session is a score (docs/headless.md) with methods to build it; each render plays it from the start
+   through `Offline`, so it is deterministic. The module (`runtime/python/module.cpp`, nanobind) takes the
+   score as JSON and gives back the mix, the stems and the pictures as NumPy arrays that own their memory,
+   without the GIL while it renders. `Offline::observe` takes the pictures: at each time asked for, every
+   piece's (or those named) `View` as the page draws it, the latest by the end of that block (sims send
+   one every 12 blocks). `python/resonant/__init__.py` is the Python side.
+
+   Built two ways from the same CMake: `npm run runtime` builds it into `build-native/python` with the
+   project's `.venv` (nanobind comes with `uv sync`); `uv pip install ./python` builds and installs it
+   (scikit-build-core, `python/pyproject.toml`; Dawn by `--config-settings=cmake.define.DAWN_DIR=...`). On
+   Windows it is llvm-mingw's clang against uv's CPython, which is built with MSVC: the module is linked
+   statically and needs only Python's DLL, the C runtime and Dawn's. `test/native/test_python.py` checks
+   the same bytes as `resonant-render` (both scores, 1 and all threads, and the GPU), that the session's
+   methods make the score they say, observation (still before a stroke, moving after; strings; by piece),
+   and errors. Planted errors (the channels swapped, every piece observed when one was asked for, a
+   setting changed on the way) each failed it.
 8. **The command line.** `resonant render score.json -o out.wav` from the native build (module 9 has the
    renderer as `resonant-render`; this step gives it the GPU, threads and `bin/render.js`'s options). `bin/render.js`
    stays as long as Node is a supported host: it runs the same engine's WebAssembly.

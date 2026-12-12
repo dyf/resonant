@@ -793,7 +793,31 @@ struct Offline::Run {
   std::size_t total = 0, next = 0;
   unsigned pass = 0;   // GPU ticks this chunk, less one
   Result out;
+  std::vector<double> watch;   // observe's times (s), sorted, and the next to take
+  std::size_t watched = 0;
+  std::vector<std::string> watchPieces;
 };
+
+void Offline::observe(std::vector<double> times, std::vector<std::string> pieces) {
+  for (double t : times)
+    if (!(t >= 0)) throw std::invalid_argument("observe: a time is a number of seconds, 0 or more");
+  std::sort(times.begin(), times.end());
+  watchTimes_ = std::move(times);
+  watchPieces_ = std::move(pieces);
+}
+
+// the pictures due by the end of the block just mixed (a time in a block: taken at its end), or all left (end)
+void Offline::snap(bool end) {
+  Run &R = *run_;
+  while (R.watched < R.watch.size() && (end || R.watch[R.watched] * rate_ < double(n_))) {
+    const double t = R.watch[R.watched++];
+    for (const std::string &p : R.watchPieces.empty() ? R.pieces : R.watchPieces) {
+      Voice *v = session_.voice(p);
+      if (!v) continue;
+      R.out.snapshots.push_back({t, p, v->grid().NN ? v->grid().G : 0u, v->view, v->backend});
+    }
+  }
+}
 
 Gesture gestureOf(const Json &e, std::optional<double> at) {
   Gesture g;
@@ -891,7 +915,11 @@ void Offline::start(const Json &score, bool stems) {
   R.total = total;
   R.events = std::move(events);
   R.pieces = pieces;
-  R.out = Result{std::vector<float>(total), std::vector<float>(total), {}, rate_};
+  for (const std::string &p : watchPieces_)
+    if (std::find(pieces.begin(), pieces.end(), p) == pieces.end()) throw std::invalid_argument("observe: " + p + " is not in the score");
+  R.watch = std::exchange(watchTimes_, {});
+  R.watchPieces = std::exchange(watchPieces_, {});
+  R.out = Result{std::vector<float>(total), std::vector<float>(total), {}, rate_, 0, {}};
   Result &out = R.out;
   if (stems) {
     for (const std::string &p : pieces) out.stems[p].assign(total, 0.0f);
@@ -939,10 +967,12 @@ void Offline::mix() {
     std::copy_n(l, m, R.out.left.begin() + std::ptrdiff_t(n_));
     std::copy_n(r, m, R.out.right.begin() + std::ptrdiff_t(n_));
     n_ += BLOCK;
+    snap();
   }
 }
 
 Offline::Result Offline::finish() {
+  snap(true);   // times at or past the end: the pictures as the render ends
   mixer_.tap = nullptr;
   Result out = std::move(run_->out);
   out.unders = mixer_.unders;

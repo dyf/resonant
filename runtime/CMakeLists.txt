@@ -119,6 +119,47 @@ if(RESONANT_GPU)
   endif()
 endif()
 
+# the Python module (docs/native.md, step 7): resonant._resonant beside python/resonant/__init__.py, natively, when the
+# Python given (Python_EXECUTABLE: build/runtime.js passes the project's .venv; scikit-build-core its own) has nanobind.
+# In the build it lands in build-native/python/resonant; `uv pip install ./python` installs it (python/pyproject.toml).
+if(NOT EMSCRIPTEN)
+  option(RESONANT_PYTHON "build the Python module, if nanobind is there" ON)
+  set(RESONANT_PYTHON_BUILT OFF)
+  if(RESONANT_PYTHON)
+    find_package(Python 3.10 COMPONENTS Interpreter Development.Module)
+    if(Python_FOUND)
+      execute_process(COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir OUTPUT_STRIP_TRAILING_WHITESPACE
+        OUTPUT_VARIABLE nanobind_ROOT RESULT_VARIABLE NANOBIND_MISSING ERROR_QUIET)
+    endif()
+    if(Python_FOUND AND NOT NANOBIND_MISSING)
+      find_package(nanobind CONFIG REQUIRED)
+      set(PY_OUT "${CMAKE_BINARY_DIR}/python/resonant")
+      nanobind_add_module(_resonant NB_STATIC python/module.cpp)
+      target_link_libraries(_resonant PRIVATE resonant)
+      set_target_properties(_resonant PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${PY_OUT}" RUNTIME_OUTPUT_DIRECTORY "${PY_OUT}")
+      if(MINGW)
+        target_link_options(_resonant PRIVATE -static)   # only Python's DLL, the C runtime's and Dawn's
+      endif()
+      add_custom_command(TARGET _resonant POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__init__.py" "${PY_OUT}/__init__.py")
+      if(RESONANT_GPU)
+        target_link_libraries(_resonant PRIVATE resonant_gpu)
+        target_compile_definitions(_resonant PRIVATE RESONANT_GPU)
+        add_custom_command(TARGET _resonant POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "${DAWN_DIR}/webgpu_dawn.dll" "${PY_OUT}")
+      endif()
+      if(SKBUILD)
+        install(TARGETS _resonant LIBRARY DESTINATION resonant RUNTIME DESTINATION resonant)
+        if(RESONANT_GPU)
+          install(FILES "${DAWN_DIR}/webgpu_dawn.dll" DESTINATION resonant)
+        endif()
+      endif()
+      set(RESONANT_PYTHON_BUILT ON)
+    endif()
+  endif()
+  message(STATUS "resonant: Python module ${RESONANT_PYTHON_BUILT}")
+endif()
+
 # the differential tests' entry points (test/runtime): an ES module for Node
 if(EMSCRIPTEN)
   add_executable(runtime_test test/api.cpp)

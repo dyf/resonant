@@ -31,6 +31,7 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
      |
   drivers      session.cpp (Offline)  render a score: in-process, sample-timed, deterministic
                tools/render.cpp       natively: build-native/resonant-render
+               python/module.cpp      natively, for Python: resonant._resonant (python/resonant: Session)
                engine/page.cpp        the page's module (engine-page.mjs): the session and the GPU in the
                                       page, and the offline renderer bin/render.js runs in Node
                engine/engine.cpp      engine.wasm: the mix in the audio worklet, CPU voices in threads, modes
@@ -125,14 +126,36 @@ build-native/resonant-render score.json out.wav [--backend cpu|gpu] [--rate 4800
 `--threads`: how many threads render the voices, each block (default: one per hardware thread). The voices
 are mixed in their order after, so the output is the same for any count (`docs/native.md`, step 6).
 
+### From Python
+
+The same renderer as a module (`docs/native.md`, step 7). `npm run runtime` builds it into
+`build-native/python` when the project's `.venv` has nanobind (`uv sync`); `uv pip install ./python` installs it
+as the package `resonant` (`python/pyproject.toml`; `--config-settings=cmake.define.DAWN_DIR=...` for the GPU).
+
+```python
+import resonant
+sim = resonant.Session(threads=8)                # rate, backend, seed: the score's unless given
+sim.load_score("examples/groove.json")           # or sim.add("snare", tension=0.8) and events:
+sim.set("snare", tension=0.85, at=2.5)           # set, strike, note, gesture (any of a score's)
+sim.strike("snare", velocity=0.9, at=3.0)
+mix, stems = sim.render(seconds=6, stems=True, observe=[3.0, 3.1])   # (2, n) float32; {piece: (n,)}
+sim.observe("snare")                             # [Observation(t, engine, modes, u, e, strings, ...)]
+```
+
+Each render plays the score from the start: the same bytes as `resonant-render`'s. An observation is a piece's
+picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
+modes, a string instrument's strings, the kick's beater. Sims send one every 12 blocks (32 ms at 48 kHz); an
+observation is the latest by the end of the block its time falls in.
+
 ## How it is tested
 
 - `test/runtime`: the engine's test build (`dist/runtime/runtime_test.mjs`) in Node: every part against the
   JavaScript's frozen outputs (`test/fixtures`) or the build's JavaScript; its GPU against its CPU on Dawn.
 - `test/unit`: the instruments' behaviour on the engine (pitch, decay, rates, the hands, the amps), the NumPy
   goldens, golden spectra and the reference renders (`test/reference`).
-- `test/native`: the native build against the WebAssembly one (`bin/render.js`), its GPU, and its threads
-  (the same bytes for any count).
+- `test/native`: the native build against the WebAssembly one (`bin/render.js`), its GPU, its threads
+  (the same bytes for any count), and the Python module (the renderer's bytes; the session's scores;
+  observation).
 - `test/browser`: the page.
 
 ## Still to do
@@ -144,8 +167,9 @@ are mixed in their order after, so the output is the same for any count (`docs/n
   on one thread. That stops at the slowest voice, the hi-hat; splitting a grid across threads by rows would
   go further. In Node the voices still take turns in one thread (about 1.8 times real time):
   `worker_threads` with the voice threads' protocol would put them side by side there too.
-- **Observation.** Snapshots of a piece's field (displacement, energy), its active engine and modes at
-  chosen times, beside the audio: the picture the page draws, as data.
+- **Observation, finer.** Python has the page's pictures at chosen times (step 7). The sims' own state
+  (every cell, the modes' amplitudes) at any sample, not only every 12 blocks, would serve analysis better.
 - **MIDI files as scores.** The page's MIDI mapping (`src/app/midi.js`, the pieces' `gm` notes) already
   turns notes into gestures.
-- **A Python module** around the native build (`docs/native.md`).
+- **Playing as it renders, from Python.** A session renders a whole score at once; stepping it (render a
+  while, look, change, go on) would need `Offline`'s start, advance and mix exposed.

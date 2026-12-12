@@ -392,12 +392,26 @@ class Offline {
   /** wire: the session's messages cross the wire to the mix (loopback). */
   explicit Offline(double rate = 48000, std::uint32_t seed = 1, GpuHost *gpu = nullptr, bool wire = false);
   ~Offline();
+  /** A piece's picture at a time (observe): what the page draws of its voice then. */
+  struct Snapshot {
+    double t;            // the time asked for (s); taken at the end of the block it falls in
+    std::string piece;
+    unsigned G = 0;      // the grid's cells across (u, e: G * G, row by row), 0 without a grid
+    View view;           // the voice's latest picture: sims report one every VIS_BLOCKS blocks
+    std::string backend;
+  };
   struct Result {
     std::vector<float> left, right;
     std::map<std::string, std::vector<float>> stems;
     double rate;
     unsigned unders = 0;
+    std::vector<Snapshot> snapshots;   // in time order, then the pieces' order
   };
+  /**
+   * Before render or start: the times (s) to take pieces' pictures at (pieces: which; empty: every piece). For
+   * this render only.
+   */
+  void observe(std::vector<double> times, std::vector<std::string> pieces = {});
   /**
    * Render a score (docs/headless.md): { seconds?, tail?, backend?, master: { volume, room }, kit: { piece:
    * settings }, events: [{ t, piece, gesture, ... } | { t, piece, set }] }.
@@ -421,7 +435,10 @@ class Offline {
 
  private:
   void apply(const Json &e);
+  void snap(bool end = false);
   Clock clock() const;
+  std::vector<double> watchTimes_;
+  std::vector<std::string> watchPieces_;
   struct Run;
   std::unique_ptr<Run> run_;
   GpuHost *gpu_;

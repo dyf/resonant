@@ -1,0 +1,34 @@
+# The engine for Python (docs/native.md, step 7): the native runtime (../runtime) with a nanobind module, as a package.
+# Needs the compiler's output first (npm run build: ../dist), CMake, Ninja and the native compiler (docs/native.md,
+# toolchain); then, into the environment uv is pointed at:
+#
+#   uv pip install ./python
+#   uv pip install ./python --config-settings=cmake.define.DAWN_DIR=<.deps/dawn-x64-...>   # with the GPU
+#
+# In the repository, npm run runtime builds the same module into build-native/python (the tests use that one).
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind>=2.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "resonant"
+version = "0.1.0"
+description = "Physically modelled drums, cymbals and strings: the resonant engine, natively"
+requires-python = ">=3.10"
+dependencies = ["numpy"]
+
+[tool.scikit-build]
+cmake.source-dir = "../runtime"
+cmake.build-type = "Release"
+wheel.packages = ["resonant"]
+build-dir = "build/{wheel_tag}"
+
+[tool.scikit-build.cmake.define]
+RESONANT_PYTHON = "ON"
+
+# Windows: llvm-mingw's clang (no Visual Studio), as build/runtime.js
+[[tool.scikit-build.overrides]]
+if.platform-system = "win32"
+cmake.args = ["-G", "Ninja"]
+cmake.define.CMAKE_C_COMPILER = "x86_64-w64-mingw32-clang"
+cmake.define.CMAKE_CXX_COMPILER = "x86_64-w64-mingw32-clang++"

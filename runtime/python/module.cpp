@@ -1,0 +1,168 @@
+// The engine for Python (docs/native.md, step 7): resonant._resonant, under python/resonant/__init__.py's Session.
+// A score goes in as JSON (docs/headless.md); the mix, the stems and the pieces' pictures come out as NumPy arrays.
+// The GIL is released while it renders.
+#include <nanobind/nanobind.h>
+#include <nanobind/ndarray.h>
+#include <nanobind/stl/string.h>
+#include <nanobind/stl/vector.h>
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "resonant/instruments.hpp"
+#include "resonant/json.hpp"
+#include "resonant/pool.hpp"
+#include "resonant/session.hpp"
+#ifdef RESONANT_GPU
+#include "resonant/gpu.hpp"
+#include "resonant/gpu_voices.hpp"
+#endif
+
+namespace nb = nanobind;
+using namespace resonant;
+
+namespace {
+
+using Array = nb::ndarray<nb::numpy, float>;
+
+// a NumPy array that owns the vector it views
+Array array(std::vector<float> &&x, std::vector<std::size_t> shape) {
+  auto *v = new std::vector<float>(std::move(x));
+  nb::capsule owner(v, [](void *p) noexcept { delete static_cast<std::vector<float> *>(p); });
+  return Array(v->data(), shape.size(), shape.data(), owner);
+}
+
+nb::object value(const Value &v) {
+  if (const double *d = std::get_if<double>(&v)) return nb::float_(*d);
+  return nb::str(std::get<std::string>(v).c_str());
+}
+
+nb::dict snapshot(Offline::Snapshot &&s) {
+  nb::dict d;
+  View &v = s.view;
+  d["t"] = s.t;
+  d["piece"] = s.piece;
+  d["backend"] = s.backend;
+  d["engine"] = v.engine;
+  d["asleep"] = v.asleep;
+  d["modes"] = v.modes;
+  d["load"] = v.load;
+  const std::size_t G = s.G;
+  const bool field = G && v.u.size() == G * G && v.e.size() == G * G;
+  d["u"] = field ? nb::object(nb::cast(array(std::move(v.u), {G, G}))) : nb::none();
+  d["e"] = field ? nb::object(nb::cast(array(std::move(v.e), {G, G}))) : nb::none();
+  nb::list strings;
+  for (Report::String &st : v.strings) {
+    const std::size_t n = st.y.size();
+    strings.append(nb::make_tuple(st.fret, array(std::move(st.y), {n})));
+  }
+  d["strings"] = strings;
+  d["beater"] = v.beater ? nb::object(nb::make_tuple(v.beater->first, v.beater->second)) : nb::none();
+  return d;
+}
+
+nb::dict render(const std::string &text, double rate, long seed, unsigned threads, bool stems, std::vector<double> times,
+                std::vector<std::string> watch) {
+  Json score = Json::parse(text);
+  if (!score.isObject()) throw std::invalid_argument("a score is a JSON object");
+  if (rate == 0) rate = score.num("rate").value_or(48000);
+  if (seed < 0) seed = long(score.num("seed").value_or(1));
+  Offline::Result r;
+  unsigned used = 1;
+  {
+    nb::gil_scoped_release free;
+    GpuHost *host = nullptr;
+#ifdef RESONANT_GPU
+    std::unique_ptr<GpuEngine> gpu;
+    std::unique_ptr<GpuVoices> voices;
+    if (score.str("backend") == "gpu") {   // natively the engine opens at once (no adapter: no GPU)
+      GpuEngine::create([&](std::unique_ptr<GpuEngine> g, std::string) { gpu = std::move(g); });
+      if (gpu) {
+        voices = std::make_unique<GpuVoices>(*gpu);
+        host = voices.get();
+      }
+    }
+#endif
+    if (score.str("backend") == "gpu" && !host) throw std::runtime_error("no GPU: this build or this machine has none");
+    Offline off(rate, std::uint32_t(seed), host);
+    off.threads(threads);
+    used = off.threads();
+    off.observe(std::move(times), std::move(watch));
+    r = off.render(score, stems);
+  }
+  nb::dict out;
+  const std::size_t n = r.left.size();
+  std::vector<float> mix(2 * n);
+  std::copy(r.left.begin(), r.left.end(), mix.begin());
+  std::copy(r.right.begin(), r.right.end(), mix.begin() + std::ptrdiff_t(n));
+  out["mix"] = array(std::move(mix), {2, n});
+  nb::dict st;
+  for (auto &[p, x] : r.stems) {
+    const std::size_t m = x.size();
+    st[p.c_str()] = array(std::move(x), {m});
+  }
+  out["stems"] = st;
+  nb::list snaps;
+  for (Offline::Snapshot &s : r.snapshots) snaps.append(snapshot(std::move(s)));
+  out["snapshots"] = snaps;
+  out["rate"] = r.rate;
+  out["unders"] = r.unders;
+  out["threads"] = used;
+  return out;
+}
+
+}  // namespace
+
+NB_MODULE(_resonant, m) {
+  m.doc() = "The resonant engine (docs/native.md, step 7): use resonant.Session.";
+  m.def("render", &render, nb::arg("score"), nb::arg("rate") = 0, nb::arg("seed") = -1, nb::arg("threads") = 0,
+        nb::arg("stems") = false, nb::arg("times") = std::vector<double>{}, nb::arg("pieces") = std::vector<std::string>{},
+        "Render a score (JSON text, docs/headless.md): {mix: (2, n) float32, stems: {piece: (n,)}, snapshots: "
+        "[{t, piece, engine, u, e, ...}] at the times asked for, rate, unders, threads}.");
+  m.def("pieces", [] {
+    nb::list out;
+    for (const Piece &p : pieces()) {
+      nb::dict d;
+      d["id"] = p.id;
+      d["instrument"] = p.inst;
+      d["name"] = p.name;
+      out.append(d);
+    }
+    return out;
+  }, "The kit's pieces: [{id, instrument, name}].");
+  m.def("instruments", [] {
+    nb::list out;
+    for (const InstrumentDef &i : instruments()) {
+      nb::dict d;
+      d["id"] = i.id;
+      d["name"] = i.name;
+      d["kind"] = i.kind;
+      d["gestures"] = i.gestures;
+      nb::list controls;
+      for (const ControlDef &c : i.controls) {
+        nb::dict cd;
+        cd["id"] = c.id;
+        cd["kind"] = c.kind;
+        cd["default"] = c.def ? value(*c.def) : nb::none();
+        cd["min"] = c.min;
+        cd["max"] = c.max;
+        nb::list opts;
+        for (const Value &o : c.options) opts.append(value(o));
+        cd["options"] = opts;
+        controls.append(cd);
+      }
+      d["controls"] = controls;
+      out.append(d);
+    }
+    return out;
+  }, "The instruments: [{id, name, kind, gestures, controls: [{id, kind, default, min, max, options}]}].");
+  m.def("hardware_threads", &Pool::hardware, "The machine's hardware threads (the default for threads=0).");
+#ifdef RESONANT_GPU
+  m.attr("has_gpu") = true;
+#else
+  m.attr("has_gpu") = false;
+#endif
+}
