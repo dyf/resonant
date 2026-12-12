@@ -271,35 +271,46 @@ void StringEngine::setModel(StringModel m) {
   changes_.clear();
 }
 
-void StringEngine::fret(unsigned s, int fret, int at) {
-  const unsigned N = m_.Ns[s], o = m_.starts[s];
+StringChange stringFret(StringModel &m, unsigned s, int fret, int at) {
+  const unsigned N = m.Ns[s], o = m.starts[s];
   StringTables t;
   for (auto &x : t) x.assign(2 * N, 0.0f);
-  const FretResult g = stringTables(m_.P, s, N, fret, m_.fs, t, 0, m_.opts);
-  m_.betas[s] = g.beta;
-  m_.gaps[s] = {g.g1, g.g2};
-  m_.frets[s] = fret;
-  Change c{{}, AsmEventAt{"tune", double(at), {{"str", s}, {"g1", g.g1}, {"g2", g.g2}}}, int(s), g.beta};
+  const FretResult g = stringTables(m.P, s, N, fret, m.fs, t, 0, m.opts);
+  m.betas[s] = g.beta;
+  m.gaps[s] = {g.g1, g.g2};
+  m.frets[s] = fret;
+  StringChange c{{}, AsmEventAt{"tune", double(at), {{"str", s}, {"g1", g.g1}, {"g2", g.g2}}}};
   for (std::size_t k = 0; k < STRING_TABLES.size(); k++) c.writes.push_back({std::string(STRING_TABLES[k]) + "n", o, t[k]});
-  changes_.push_back(std::move(c));
+  return c;
+}
+
+StringChange stringPluck(const StringModel &m, unsigned s, const Pluck &how, int at) {
+  const unsigned N = m.Ns[s];
+  std::vector<float> w(2 * N);
+  pluckWeights(m.P, s, N, fretLength(m.frets[s], m.P.scale), how.x, how.width, how.angle, w);
+  return {{{"PLKn", m.starts[s], std::move(w)}}, AsmEventAt{"pluck", double(at), {{"str", s}, {"pF", how.force}, {"pT", how.time}}}};
+}
+
+AsmEventAt stringDamp(unsigned s, double rate, int at) { return AsmEventAt{"damp", double(at), {{"str", s}, {"dv", rate}}}; }
+
+AsmEventAt stringBend(const StringModel &m, unsigned s, double semis, double vib, int at) {
+  const double b = std::max(-MAX_BEND, std::min(MAX_BEND, semis)), v = std::min(1.0, std::max(0.0, vib));
+  return AsmEventAt{"bend", double(at), {{"str", s}, {"bT", bendTension(m, s, b)}, {"vT", bendTension(m, s, v)}}};
+}
+
+void StringEngine::fret(unsigned s, int fret, int at) {
+  StringChange c = stringFret(m_, s, fret, at);
+  changes_.push_back({std::move(c.writes), std::move(c.event), int(s), m_.betas[s]});
 }
 
 void StringEngine::pluck(unsigned s, const Pluck &how, int at) {
-  const unsigned N = m_.Ns[s];
-  std::vector<float> w(2 * N);
-  pluckWeights(m_.P, s, N, fretLength(m_.frets[s], m_.P.scale), how.x, how.width, how.angle, w);
-  changes_.push_back({{{"PLKn", m_.starts[s], std::move(w)}},
-                      AsmEventAt{"pluck", double(at), {{"str", s}, {"pF", how.force}, {"pT", how.time}}}});
+  StringChange c = stringPluck(m_, s, how, at);
+  changes_.push_back({std::move(c.writes), std::move(c.event)});
 }
 
-void StringEngine::damp(unsigned s, double rate, int at) {
-  changes_.push_back({{}, AsmEventAt{"damp", double(at), {{"str", s}, {"dv", rate}}}});
-}
+void StringEngine::damp(unsigned s, double rate, int at) { changes_.push_back({{}, stringDamp(s, rate, at)}); }
 
-void StringEngine::bend(unsigned s, double semis, double vib, int at) {
-  const double b = std::max(-MAX_BEND, std::min(MAX_BEND, semis)), v = std::min(1.0, std::max(0.0, vib));
-  changes_.push_back({{}, AsmEventAt{"bend", double(at), {{"str", s}, {"bT", bendTension(m_, s, b)}, {"vT", bendTension(m_, s, v)}}}});
-}
+void StringEngine::bend(unsigned s, double semis, double vib, int at) { changes_.push_back({{}, stringBend(m_, s, semis, vib, at)}); }
 
 void StringEngine::slide(unsigned s, int to, double dur, int at) {
   for (const SlideStep &st : slideSteps(m_.frets[s], to, dur)) fret(s, st.fret, at + int(jsRound(st.t * m_.fs)));

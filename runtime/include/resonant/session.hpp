@@ -12,12 +12,14 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "resonant/dsp.hpp"
 #include "resonant/grid.hpp"
 #include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
+#include "resonant/pool.hpp"
 #include "resonant/sim.hpp"
 
 namespace resonant {
@@ -37,39 +39,115 @@ double masterGain(double vol);
 /** A voice's left and right gains for its level and pan (-1 left .. 1 right): constant power, 1 each at the centre. */
 std::pair<double, double> panGains(double gain, double pan);
 
+/* What a voice sends where its sound is made (src/core/mixer.js's messages). A ring voice plays samples sent to it
+   (a GPU voice's, or modes run beside it); the others simulate there (resonant/sim.hpp). */
+struct RingSetup {
+  std::string pickup;   // a grid instrument's pickup (its spec's id), or none
+  std::optional<AmpKind> amp;   // a string instrument's amp, with its knobs
+  AmpKnobs knobs;
+  double gain = 1;
+};
+struct RingSamples {
+  std::vector<float> s;   // at the simulation's rate fs
+  double fs;
+};
+struct RingIdle {};
+struct RingAmp {
+  AmpKnobs knobs;
+};
+struct RingGain {
+  double g;
+};
+using RingMsg = std::variant<RingSamples, RingIdle, RingAmp, RingGain, Clear>;
+using VoiceSetup = std::variant<RingSetup, GridSetup, KickModelMsg, StringSetup>;
+using VoiceMsg = std::variant<GridMsg, KickMsg, StringMsg, RingMsg>;
+
+/**
+ * Where the voices' sound is made (the JavaScript's env.audio): the mix here (Mixer), or in another thread, the
+ * messages crossing as bytes (resonant/wire.hpp WireAudio). Reports and the rings running dry come back by the
+ * callbacks.
+ */
+class Audio {
+ public:
+  virtual ~Audio() = default;
+  /** The output rate, and the audio time (s) of the next sample out. */
+  virtual double rate() const = 0;
+  virtual double now() const = 0;
+  /** Add, or replace in its place, a voice. */
+  virtual void voice(const std::string &id, const VoiceSetup &d) = 0;
+  virtual void to(const std::string &id, const VoiceMsg &m) = 0;
+  virtual void mix(const std::string &id, double gain, double pan) = 0;
+  virtual void drop(const std::string &id) = 0;
+  virtual void master(double gain, double room) = 0;
+  std::function<void(const std::string &id, const Report &r)> onReport;
+  std::function<void(const std::string &id)> onUnder;
+};
+
 /**
  * The mix (src/core/mixer.js): the simulating voices, in the order they came (a voice replaced keeps its place),
  * each with a level and a constant-power pan, through the master bus (the room, a DC blocker, the gain, the
  * limiter).
  */
-class Mixer {
+class Mixer : public Audio {
  public:
   Mixer(double rate, std::function<double()> now);
-  double rate() const { return rate_; }
+  double rate() const override { return rate_; }
+  double now() const override { return now_(); }
   /** What the sims see: the output rate and the audio time of the next sample. */
   Host host() const { return {rate_, now_}; }
+  void voice(const std::string &id, const VoiceSetup &d) override;
+  void to(const std::string &id, const VoiceMsg &m) override;
+  void mix(const std::string &id, double gain, double pan) override { setMix(id, gain, pan); }
+  void master(double gain, double room) override {
+    setGain(gain);
+    setRoom(room);
+  }
   void setGain(double g);
   void setRoom(double v);
   void setMix(const std::string &id, double gain, double pan) { levels_[id] = {gain, pan}; }
   /** Add (or replace, in its place) a voice's sim. */
-  Sim *add(const std::string &id, std::unique_ptr<Sim> sim);
-  void drop(const std::string &id);
+  Source *add(const std::string &id, std::unique_ptr<Source> sim);
+  Source *source(const std::string &id);
+  void drop(const std::string &id) override;
   /** The next L (at most 1024) samples of the mix: left and right, valid until the next call. */
   std::pair<const float *, const float *> render(unsigned L);
+  /** Times a ring voice's samples ran out mid-stream (a GPU voice fell behind: should not happen offline). */
+  unsigned unders = 0;
   /** Each voice's own output, before its level and pan (the offline renderer's stems). */
   std::function<void(const std::string &id, const float *x, unsigned L)> tap;
+  /**
+   * How many threads simulate the voices (docs/native.md, step 6; 0: one per hardware thread). Each block they
+   * render side by side, each into its own buffer; then they are mixed in their order on the calling thread, and
+   * what they reported meanwhile is passed on. The output is the same for any count. Natively only: under
+   * Emscripten the voices run on the calling thread.
+   */
+  void threads(unsigned n);
+  unsigned threads() const;
 
  private:
   struct Level {
     double gain = 1, pan = 0;
   };
+  /** A voice in the mix: its sim, its block, and what it reported while the voices ran (passed on after). */
+  struct Entry {
+    std::string id;
+    std::unique_ptr<Source> src;
+    std::vector<float> out;
+    std::vector<Report> reports;
+    unsigned unders = 0;
+    double cost = 0;   // its last block's time (s): the slowest are started first
+  };
+  Entry &entry(const std::string &id);
   double rate_;
   std::function<double()> now_;
-  std::vector<std::pair<std::string, std::unique_ptr<Sim>>> voices_;
+  std::vector<std::unique_ptr<Entry>> voices_;   // (each in place: the sims' callbacks hold their entry)
+  std::unique_ptr<Pool> pool_;
+  bool running_ = false;   // the voices are rendering: reports and under-runs wait in their entries
+  std::vector<unsigned> order_;
   std::map<std::string, Level> levels_;
   double gain_ = 1, send_ = 0.15;
   Bus bus_;
-  std::vector<float> l_, r_, wet_, mix_;
+  std::vector<float> l_, r_, wet_;
 };
 
 /**
@@ -95,6 +173,34 @@ struct Gesture {
 
 class Session;
 
+/** The audio clock the voices that simulate outside the mix keep ahead of (src/core/session.js tick). */
+struct Clock {
+  bool running = true;
+  double now = 0, rate = 48000, ahead = 0;   // s, Hz, s
+  unsigned maxBatch = 4096;
+};
+
+/** What the page draws of a voice (src/core/voices.js: surface, strings, engine, asleep), from its reports. */
+struct View {
+  std::vector<float> u, e;   // the surface: displacement and glow on the grid (NN each); fresh: new since taken
+  bool fresh = false;
+  std::vector<Report::String> strings;
+  std::string engine;
+  bool asleep = false;
+  double load = 0;
+  double gpuLoad = -1;   // a GPU voice: the kit's own share of its batches' audio time on the GPU (timestamps; -1 unknown)
+  unsigned timings = 0;  // a GPU voice: batches timed so far (load and gpuLoad are the last's)
+  unsigned modes = 0;
+  std::optional<std::pair<double, double>> beater;
+  double turn = 0;   // the kick's picture turns to the last stroke's angle
+};
+
+/**
+ * A round drum's picture turned by angle a (its modes are drawn with the stroke on the +x axis): each inside cell
+ * takes the value at its spot turned back, to the nearest 1/64 turn (src/core/voices.js turned).
+ */
+void turnPicture(const Grid &grid, std::vector<float> &u, std::vector<float> &e, double a);
+
 /** A piece's voice (src/core/voices.js, its CPU kinds): what the session calls; the work goes to its sim. */
 class Voice {
  public:
@@ -118,9 +224,26 @@ class Voice {
   virtual void clear() {}
   /** The modes this voice waits for (a grid instrument with modes, since its last build): solved by settle(). */
   virtual bool wantsModes() const { return false; }
+  /** Whether the modes it waits for are solved (the session's cache has them). */
+  virtual bool modesReady() const { return false; }
   virtual void loadModes() {}
+  /** Simulate ahead of the clock (the GPU's voices; the CPU's run in the mix). */
+  virtual void tick(const Clock &) {}
+  /** A report from its sim (CPU voices): what the page draws. */
+  virtual void onReport(const Report &r);
   bool insideAt(std::array<double, 2> u) const;
-  void drop();
+  virtual void drop();
+  const Grid &grid() const { return grid_; }
+  std::array<double, 2> mic() const { return mic_; }
+  double fs() const { return fs_; }
+  /** For the page's readouts: steps a sample, the parameters, the largest grid it may take, the kick's model, the
+   * string played last (-1: none). */
+  unsigned steps() const { return K_; }
+  virtual std::vector<double> controlParams() const { return {}; }
+  virtual unsigned maxGrid() const { return grid_.G; }
+  virtual std::shared_ptr<const KickModel> drumModel() const { return nullptr; }
+  virtual int lastString() const { return -1; }
+  View view;
 
  protected:
   virtual void strike(std::array<double, 2>, std::optional<double>, std::optional<double>) {}
@@ -132,7 +255,7 @@ class Voice {
   std::optional<std::pair<double, double>> rodAt(double rate) const;
   void moveRod(double rate);
   void postMix();
-  Mixer &mixer();
+  Audio &audio();
   double rand();
 
   Session &session_;
@@ -145,22 +268,42 @@ class Voice {
   std::optional<bool> foot_;
 };
 
+/** Where GPU voices come from (resonant_gpu's GpuVoices, over a GpuEngine): the session itself needs no GPU. */
+class GpuHost {
+ public:
+  virtual ~GpuHost() = default;
+  /** A voice for this instrument on the GPU. */
+  virtual std::unique_ptr<Voice> make(std::string id, const InstrumentDef &def, Session &session) = 0;
+  virtual void beginFrame() = 0;
+  virtual void endFrame() = 0;
+  /** Until every batch submitted has been delivered (natively; under Emscripten the event loop delivers). */
+  virtual bool settle() = 0;
+  virtual std::size_t reading() const = 0;
+  virtual const std::vector<std::string> &errors() const = 0;
+};
+
 /**
  * The session (src/core/session.js): the kit's pieces, each one's settings (over the shared ones) and voice. Voices
  * run on the CPU (the GPU's are module 10).
  */
 class Session {
  public:
-  Session(Mixer &mixer, std::uint32_t seed = 1);
-  Mixer &mixer() { return mixer_; }
+  Session(Audio &audio, std::uint32_t seed = 1, GpuHost *gpu = nullptr);
+  /** Drops every voice (a GPU voice gives its place in the kit up). */
+  ~Session();
+  Audio &audio() { return audio_; }
+  GpuHost *gpu() { return gpu_; }
   Settings &shared() { return *shared_; }
   /** A piece's settings: its instrument's control defaults, the piece's preset, over the shared ones. */
   Settings &settingsFor(const std::string &piece);
   std::array<double, 2> &micOf(const std::string &piece);
   /** A piece's grid size on the CPU, if it chose one (settings' gridSize). */
-  std::optional<unsigned> &gridSizeOf(const std::string &piece) { return gridSize_[piece]; }
-  /** (Re)build a piece's voice: nullptr if it could not be built. */
-  Voice *build(const std::string &piece);
+  std::optional<unsigned> &gridSizeOf(const std::string &piece, bool gpu = false) { return (gpu ? gpuGridSize_ : gridSize_)[piece]; }
+  /**
+   * (Re)build a piece's voice: nullptr if it could not be built. backend: where it runs (cpu, gpu), as the page's
+   * Auto places it; none: as its settings say (the offline renderer's placing: the GPU only when asked for).
+   */
+  Voice *build(const std::string &piece, std::optional<std::string> backend = std::nullopt);
   /** Rebuild every voice, first (if given) one piece. */
   void buildAll(const std::string &first = {});
   /** Solve every mode set a voice waits for and hand it over (the JavaScript's settle). */
@@ -176,8 +319,14 @@ class Session {
    * [x, y]; gridSize: { cpu: G }; numbers, words).
    */
   void set(const std::string &piece, const Json &values, std::optional<double> at = std::nullopt);
+  /** The same, the settings stored only: the page applies a control's change as the control says. */
+  void put(const std::string &piece, const Json &values);
+  /** The GPU's voices, once the GPU has opened (the page opens it after the session starts). */
+  void setGpu(GpuHost *gpu) { gpu_ = gpu; }
   /** The master level and room to the mix. */
   void postMaster();
+  /** Advance the voices that simulate outside the mix by the clock: every GPU voice's batch in one submit. */
+  void tick(const Clock &clock);
   void drop(const std::string &piece);
   /** The pieces with voices, in the order they were first built. */
   std::vector<std::string> pieces() const;
@@ -192,45 +341,111 @@ class Session {
   bool cached(const Spec &spec, const Grid &grid) const;
   /** Whether settle() has run: the render has started. */
   bool settled() const { return settled_; }
+  /**
+   * Modes solved elsewhere (the page's modes worker): from now on a voice that needs modes not cached asks for them
+   * (by key, once), and they are loaded when provide() brings them, as the JavaScript's solver does.
+   */
+  using ModesRequest = std::function<void(const std::string &key, const Spec &spec, const Grid &grid, const std::string &shape)>;
+  void solveElsewhere(ModesRequest request);
+  void provide(const std::string &key, Solved s);
+  /** A voice's modes are wanted: asked for, if they are solved elsewhere and not yet cached or asked for. */
+  void need(const Spec &spec, const Grid &grid, const std::string &shape);
+  /** A report from a voice's sim, by the voice's id. */
+  void onReport(const std::string &id, const Report &r);
+  Voice *voiceById(const std::string &id);
 
  private:
-  Mixer &mixer_;
+  void set(const std::string &piece, const Json &values, std::optional<double> at, bool act);
+  Audio &audio_;
   std::shared_ptr<Settings> shared_;
   std::map<std::string, std::shared_ptr<Settings>> settings_;
   std::map<std::string, std::array<double, 2>> mic_;
-  std::map<std::string, std::optional<unsigned>> gridSize_;
+  std::map<std::string, std::optional<unsigned>> gridSize_, gpuGridSize_;
+  GpuHost *gpu_;
   std::vector<std::pair<std::string, std::unique_ptr<Voice>>> voices_;
   unsigned vid_ = 0;
   Seeded random_;
   std::map<std::string, Solved> solved_;
   bool settled_ = false;
+  ModesRequest request_;
+  std::vector<std::string> asked_;
 };
+
+/** The key modes are cached under: the instrument and the grid's size (not its shape), as src/modal/solver.js. */
+std::string solveKey(const Spec &spec, const Grid &grid);
+/** Solve a grid's modes: its operators probed, the modes up to the instrument's bound, the stress modes. */
+Session::Solved solveFor(const Spec &spec, const Grid &grid);
 
 /**
  * The offline renderer (src/core/offline.js): a session driven by sample time. Events reach the voices with their
  * times a little before their chunk; the mix renders a block at a time. The same score and seed give the same
  * samples.
  */
+/**
+ * The mix behind the wire (resonant/wire.hpp): every message to it, and every report and dropout from it, encoded to
+ * bytes and decoded again, as between the page and the audio thread. The same mix to the bit (a test of the wire).
+ */
+std::unique_ptr<Audio> loopback(Mixer &mixer);
+
 class Offline {
  public:
-  explicit Offline(double rate = 48000, std::uint32_t seed = 1);
+  /** wire: the session's messages cross the wire to the mix (loopback). */
+  explicit Offline(double rate = 48000, std::uint32_t seed = 1, GpuHost *gpu = nullptr, bool wire = false);
+  ~Offline();
+  /** A piece's picture at a time (observe): what the page draws of its voice then. */
+  struct Snapshot {
+    double t;            // the time asked for (s); taken at the end of the block it falls in
+    std::string piece;
+    unsigned G = 0;      // the grid's cells across (u, e: G * G, row by row), 0 without a grid
+    View view;           // the voice's latest picture: sims report one every VIS_BLOCKS blocks
+    std::string backend;
+  };
   struct Result {
     std::vector<float> left, right;
     std::map<std::string, std::vector<float>> stems;
     double rate;
+    unsigned unders = 0;
+    std::vector<Snapshot> snapshots;   // in time order, then the pieces' order
   };
+  /**
+   * Before render or start: the times (s) to take pieces' pictures at (pieces: which; empty: every piece). For
+   * this render only.
+   */
+  void observe(std::vector<double> times, std::vector<std::string> pieces = {});
   /**
    * Render a score (docs/headless.md): { seconds?, tail?, backend?, master: { volume, room }, kit: { piece:
    * settings }, events: [{ t, piece, gesture, ... } | { t, piece, set }] }.
    */
   Result render(const Json &score, bool stems = false);
+  /**
+   * The same a chunk at a time, for a host whose GPU results come from an event loop (Emscripten): start(), then
+   * while advance() (the events due, then every GPU voice's next batch): while the GPU is reading, wait for it,
+   * then again() (false: done); then mix(). Then finish().
+   */
+  void start(const Json &score, bool stems = false);
+  bool advance();
+  /** With the batches delivered, every GPU voice's next batch again (a voice left behind by one cut short). */
+  bool again();
+  void mix();
+  Result finish();
   Session &session() { return session_; }
+  /** How many threads simulate the voices (Mixer::threads; 0: one per hardware thread). Any count, the same output. */
+  void threads(unsigned n) { mixer_.threads(n); }
+  unsigned threads() const { return mixer_.threads(); }
 
  private:
   void apply(const Json &e);
+  void snap(bool end = false);
+  Clock clock() const;
+  std::vector<double> watchTimes_;
+  std::vector<std::string> watchPieces_;
+  struct Run;
+  std::unique_ptr<Run> run_;
+  GpuHost *gpu_;
   double rate_;
   std::uint64_t n_ = 0;
   Mixer mixer_;
+  std::unique_ptr<Audio> wire_;
   Session session_;
 };
 

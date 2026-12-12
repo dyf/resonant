@@ -1,10 +1,11 @@
-# Python is only for the tests: the browser tests (pytest + Playwright) and the NumPy reference (npm run golden).
+# Python here is for the tests: the browser tests (pytest + Playwright), the NumPy reference (npm run golden), and
+# nanobind, which npm run runtime builds the Python module with (build-native/python; the package itself is python/).
 # `uv run` makes the environment from this; `uv run playwright install chromium` fetches the browser once.
 [project]
 name = "resonant-tests"
 version = "0"
 requires-python = ">=3.10"
-dependencies = ["numpy", "pytest", "playwright"]
+dependencies = ["numpy", "pytest", "playwright", "nanobind"]
 
 [tool.uv]
 package = false

@@ -48,6 +48,77 @@ int Sim::delayFor(std::optional<double> at) const {
   return int(std::max(0.0, jsRound((*at - host_.now() - fn_ / host_.rate) * fs_)));
 }
 
+/* ------------------------------ Ring ------------------------------ */
+
+Ring::Ring(Host host, Setup d, std::function<void()> under)
+    : host_(std::move(host)), d_(std::move(d)), under_(std::move(under)), gain_(d_.gain) {}
+
+void Ring::amp(const AmpKnobs &k) {
+  if (k.tone) d_.knobs.tone = k.tone;
+  if (k.drive) d_.knobs.drive = k.drive;
+  if (k.mid) d_.knobs.mid = k.mid;
+  if (k.inGain) d_.knobs.inGain = k.inGain;
+  if (amp_) amp_->set(k);
+}
+
+void Ring::gain(double g) {
+  gain_ = g;
+  if (pick_) pick_->set(d_.pickup->pickup, float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs_) * gain_));
+  if (amp_) amp_->set({}, gain_);
+}
+
+void Ring::samples(std::span<const float> s, double fs) {
+  fed_ = true;
+  // pickup or amp, gain, to the output rate
+  if (fs != fs_) {
+    const double rate = host_.rate;
+    fs_ = fs;
+    if (rs_) rs_->setRates(fs, rate);
+    else rs_ = std::make_unique<Resampler>(fs, rate);
+    if (d_.pickup) {
+      const float g = float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs) * gain_);
+      if (pick_) pick_->set(d_.pickup->pickup, g);
+      else pick_ = std::make_unique<Pickup>(d_.pickup->pickup, g);
+    }
+    if (d_.amp) {
+      if (!amp_ || ampFs_ != fs) {
+        amp_ = std::make_unique<StringAmp>(fs, *d_.amp);
+        ampFs_ = fs;
+      }
+      amp_->set(d_.knobs, gain_);
+    }
+  }
+  x_.assign(s.begin(), s.end());
+  if (pick_) pick_->run(x_.data(), unsigned(x_.size()));
+  else if (amp_) amp_->run(x_.data(), unsigned(x_.size()));
+  else if (gain_ != 1)
+    for (float &v : x_) v = float(double(v) * gain_);
+  y_.clear();
+  rs_->push(x_.data(), x_.size(), y_);
+  for (float v : y_) {
+    ring_[w_] = v;
+    w_ = (w_ + 1) & (RING - 1);
+  }
+  n_ = std::min<unsigned>(RING, n_ + unsigned(y_.size()));
+}
+
+void Ring::mixInto(float *mix, unsigned L) {
+  // the samples ran out mid-stream (not just before the first): the sender should work further ahead
+  const double now = host_.now();
+  if (fed_ && n_ < L && now - underAt_ > 0.25) {
+    underAt_ = now;
+    if (under_) under_();
+  }
+  const unsigned m = std::min(L, n_);
+  for (unsigned i = 0; i < m; i++) {
+    mix[i] += ring_[r_];
+    r_ = (r_ + 1) & (RING - 1);
+  }
+  n_ -= m;
+}
+
+/* ------------------------------ Sim ------------------------------ */
+
 void Sim::mixInto(float *mix, unsigned L) {
   if (!ready()) return;
   const double t0 = nowMs();

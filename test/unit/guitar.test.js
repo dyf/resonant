@@ -1,14 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { StringEngine } from '../../src/strings/engine.js';
+import { skip, StringEngine, StringAmp } from '../engine.js';
 import { guitarModel, GUITAR_DEFAULTS } from '../../src/strings/model.js';
 import { guitar, CHORDS } from '../../src/instruments/strings.js';
-import { StringAmp as CAmp } from '../../src/dsp/dsp.js';
-class StringAmp extends CAmp { constructor(fs, k) { super(wasmInstance(), fs, k); } }
-import { wasmInstance, rms } from './helpers.js';
+import { rms } from './helpers.js';
 
 const fs = 48000;
-const make = () => { const e = new StringEngine(wasmInstance()); e.setModel(guitarModel({}, fs)); return e; };
+const make = () => { const e = new StringEngine(); e.setModel(guitarModel({}, fs)); return e; };
 const cents = (f, ref) => 1200 * Math.log2(f / ref);
 function peakHz(x, i0, n, lo, hi, step = 0.01) {
   let best = 0, bf = 0;
@@ -20,7 +18,7 @@ function peakHz(x, i0, n, lo, hi, step = 0.01) {
   return bf;
 }
 
-test('guitar: open strings and fretted notes in tune (a soft pick)', () => {
+test('guitar: open strings and fretted notes in tune (a soft pick)', { skip }, () => {
   GUITAR_DEFAULTS.strings.forEach((s, i) => {
     for (const fret of [0, 7]) {
       const e = make(); e.fret(i, fret); e.pluck(i, { force: 0.3, x: 0.09, width: 0.002, time: 0.003 });
@@ -31,7 +29,7 @@ test('guitar: open strings and fretted notes in tune (a soft pick)', () => {
   });
 });
 
-test('guitar: a strummed chord rings on every string; strings out of the shape stay quiet', () => {
+test('guitar: a strummed chord rings on every string; strings out of the shape stay quiet', { skip }, () => {
   const e = make(), shape = CHORDS.A5;
   shape.forEach((f, s) => { if (f == null) return; if (f) e.fret(s, f, 0); e.pluck(s, guitar.pluckHow({ hand: 'pick' }, s, f, 0.9), 200 * s); });
   assert.equal(e.events.length, 3 + 2);
@@ -42,7 +40,7 @@ test('guitar: a strummed chord rings on every string; strings out of the shape s
   for (const s of [0, 4, 5]) assert.ok(u.subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).every((v) => v === 0), `string ${s} untouched`);
 });
 
-test('guitar: palm muting shortens the note; more events than a run takes still all happen', () => {
+test('guitar: palm muting shortens the note; more events than a run takes still all happen', { skip }, () => {
   const ring = make(), mute = make();
   for (const e of [ring, mute]) e.fret(0, 0);
   mute.damp(0, guitar.holdDamp({ hand: 'pick', palm: 1 }));
@@ -58,7 +56,7 @@ test('guitar: palm muting shortens the note; more events than a run takes still 
   for (let s = 0; s < 6; s++) assert.ok(u.subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).some((v) => v !== 0), `string ${s} plucked`);
 });
 
-test('guitar: changes past a run wait for a later one; a slide over many runs leaves the other strings playable', () => {
+test('guitar: changes past a run wait for a later one; a slide over many runs leaves the other strings playable', { skip }, () => {
   const e = make(), m = e.model, moved = (s) => e.c.array('u').subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).some((v) => v !== 0);
   e.pluck(2, { force: 0.8 }, 300);                       // in the third block
   e.run(128);
@@ -75,7 +73,7 @@ test('guitar: changes past a run wait for a later one; a slide over many runs le
   assert.equal(e.events.length, 0, 'the slide done');
 });
 
-test('guitar amp: finite and about as loud clean as driven', () => {
+test('guitar amp: finite and about as loud clean as driven', { skip }, () => {
   const x = new Float32Array(fs); for (let i = 0; i < fs; i++) x[i] = 5 * Math.sin((2 * Math.PI * 110 * i) / fs) * Math.exp(-i / 20000);
   const levels = [0, 0.5, 1].map((drive) => { const a = new StringAmp(fs, 'guitar'); a.set(guitar.amp({ drive })); const y = a.run(x.slice()); assert.ok(y.every(Number.isFinite)); return rms(y, 0, fs); });
   assert.ok(Math.max(...levels) / Math.min(...levels) < 4, levels.join(' '));

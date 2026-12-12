@@ -2,9 +2,9 @@
  *
  * What used to run per sample in JavaScript: a pickup's derivative and gain, a string instrument's amp, the
  * sample-rate converter, and the master bus (a small room, a DC blocker, the gain, a look-ahead limiter).
- * Each object is a struct the page places on the heap (src/engine/heap.js) and sets up through the functions
- * below; filter designs and the resampler's table are worked out in JavaScript (src/dsp/dsp.js), at control rate,
- * and handed over. Everything here runs in double precision where the JavaScript did.
+ * Each object is a struct the engine allocates and sets up through the functions below (runtime/src/dsp.cpp);
+ * filter designs and the resampler's table are worked out there, at control rate, and handed over. Everything
+ * here runs in double precision where the JavaScript it replaced did.
  */
 
 /* ---- maths (no libm here) ---- */

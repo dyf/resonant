@@ -25,6 +25,7 @@
  */
 import { compileInstrument, emit, fieldId } from '../lang/lang.js';
 import { contactSolve } from './contact.js';
+import { kernelNumbers, templateNumbers, perSlot } from './wgsl-template.js';
 import { redFloats, BINDINGS_WGSL, paramsStruct, MATH_WGSL, STRETCH_WGSL, helpersWGSL, STEP_INPUTS_WGSL, cellForcesWGSL, FINGER_ON_WGSL, reduceWGSL, stretchStepWGSL, savUpdateWGSL } from './wgsl-common.js';
 
 export const splitCounts = (grid) => {
@@ -35,40 +36,44 @@ export const splitCounts = (grid) => {
 /** Workgroup floats a split kernel needs: the window, the reduction, the mask bits. */
 export const splitFloats = (G, WG) => (G / 2) ** 2 * (1 + 1 / 32) + redFloats(3, WG) + 8;
 
-export function genWGSLSplit(spec, grid, WG, { subgroups = false } = {}) {
+export function genWGSLSplit(spec, grid, WG, { subgroups = false, template = false } = {}) {
   const prog = compileInstrument(spec), CT = spec.contact;
   if (spec.coupling?.kind !== 'stretch' || !CT) throw new Error('split kernels are for plates in contact with the stretching crash');
-  const GG = grid.G, NN = grid.NN, GW = GG / 2, NW = GW * GW, J0 = GG / 4, OFF = CT.offset(grid);
-  const { NI0, NI1 } = splitCounts(grid), NI = grid.ix.length, CPT = Math.ceil(Math.max(NI0, NI1) / WG);
+  let n;
+  if (template) n = templateNumbers('split');
+  else {
+    const { NI0, NI1 } = splitCounts(grid);
+    n = kernelNumbers('split', { G: grid.G, NI: grid.ix.length, NI0, NI1, WG });
+    if (CT.offset(grid) !== n.OFF) throw new Error(`${spec.id}: the facing cells must be half the grid apart (the kernel templates say so)`);
+  }
   const GAPI = spec.fields.indexOf(CT.field), VK = `Q.${spec.coupling.strength}`;
-  const slots = [...Array(CPT).keys()];
-  const RED = redFloats(3, WG), reduce = reduceWGSL(subgroups, WG);
+  const reduce = reduceWGSL(subgroups, n.NSG);
   // fields are read from the global grid: offsets use the global row stride
   const offG = (dx, dy) => `${dy ? `${dy > 0 ? '+' : '-'}${Math.abs(dy)}u*GG` : ''}${dx ? `${dx > 0 ? '+' : '-'}${Math.abs(dx)}u` : ''}`;
   const Q = (n) => `Q.${n}`;
 
-  const decl = slots.map((m) => [
+  const decl = perSlot(n, (m) => [
     `var k${m} = NW; var kg${m} = NN; var pr${m} = 0u; var e${m} = 0.0; var pv${m} = 0.0; var cu${m} = 0.0; var un${m} = 0.0; var ud${m} = 1.0; var gv${m} = 0.0; var gp${m} = 1e9;`,
     ...spec.carries.map((c) => `var c_${c}${m} = 0.0;`),
     ...prog.fieldRefs.map((f) => `var ${fieldId(f.name, f.dx, f.dy)}${m} = 0.0;`),
-  ].join(' ')).join('\n  ');
+  ].join(' '), '\n  ');
 
   // pr: 1 = top cell facing an inside bottom cell, 2 = bottom cell faced by a top one
-  const load = slots.map((m) => `{
+  const load = perSlot(n, (m) => `{
     let n = li + ${m}u * WG;
     if (n < cnt) {
       let kg = ix[base + n]; kg${m} = kg; k${m} = loc(kg, I0); e${m} = st[2u*NN + kg]; pv${m} = st[NN + kg];
-      if (p == 0u) { gp${m} = fld[${GAPI}u*NN + kg]; if (gp${m} < 1e8 && psi[kg + ${OFF}u] > 0.0) { pr${m} = 1u; } }
-      else if (kg >= ${OFF}u) { gp${m} = fld[${GAPI}u*NN + kg - ${OFF}u]; if (gp${m} < 1e8 && psi[kg - ${OFF}u] > 0.0) { pr${m} = 2u; } }
+      if (p == 0u) { gp${m} = fld[${GAPI}u*NN + kg]; if (gp${m} < 1e8 && psi[kg + ${n.OFF}u] > 0.0) { pr${m} = 1u; } }
+      else if (kg >= ${n.OFF}u) { gp${m} = fld[${GAPI}u*NN + kg - ${n.OFF}u]; if (gp${m} < 1e8 && psi[kg - ${n.OFF}u] > 0.0) { pr${m} = 2u; } }
       ${spec.carries.map((c, ci) => `c_${c}${m} = cr[${ci}u*NI + base + n];`).join(' ')}
       ${prog.fieldRefs.map((f) => `${fieldId(f.name, f.dx, f.dy)}${m} = fld[${spec.fields.indexOf(f.name)}u*NN + kg${offG(f.dx, f.dy)}];`).join('\n      ')}
     }
-  }`).join('\n  ');
+  }`, '\n  ');
 
-  const save = slots.map((m) => `{
+  const save = perSlot(n, (m) => `{
     let n = li + ${m}u * WG;
     if (n < cnt) { st[NN + kg${m}] = pv${m}; st[2u*NN + kg${m}] = e${m}; ${spec.carries.map((c, ci) => `cr[${ci}u*NI + base + n] = c_${c}${m};`).join(' ')} }
-  }`).join('\n  ');
+  }`, '\n  ');
 
   const cell = (m) => `
     if (k${m} < NW) {
@@ -92,7 +97,7 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
   const exchange = `
     if (Q.cx > 0.5) {
     let X0 = 4u + (s & 1u) * 2u * NN; let udc = 1.0 / (1.0 + Q.s0);
-    ${slots.map((m) => `if (pr${m} != 0u) { atomicStore(&xb[X0 + kg${m}], bitcast<u32>(un${m})); atomicStore(&xb[X0 + NN + kg${m}], bitcast<u32>(cu${m})); }`).join('\n    ')}
+    ${perSlot(n, (m) => `if (pr${m} != 0u) { atomicStore(&xb[X0 + kg${m}], bitcast<u32>(un${m})); atomicStore(&xb[X0 + NN + kg${m}], bitcast<u32>(cu${m})); }`, '\n    ')}
     storageBarrier(); workgroupBarrier();
     if (li == 0u) {
       atomicAdd(&xb[0], 1u);
@@ -105,29 +110,29 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
       }
     }
     workgroupBarrier(); storageBarrier();
-    ${slots.map((m) => `if (pr${m} != 0u) {   // one call site per slot (top or bottom of the pair): half the code, fewer registers
-      let isT = pr${m} == 1u; let ko = select(kg${m} - ${OFF}u, kg${m} + ${OFF}u, isT);
+    ${perSlot(n, (m) => `if (pr${m} != 0u) {   // one call site per slot (top or bottom of the pair): half the code, fewer registers
+      let isT = pr${m} == 1u; let ko = select(kg${m} - ${n.OFF}u, kg${m} + ${n.OFF}u, isT);
       let po = bitcast<f32>(atomicLoad(&xb[X0 + ko])); let pc = bitcast<f32>(atomicLoad(&xb[X0 + NN + ko]));
       let r2 = pairUpdate(select(po, un${m}, isT), select(un${m}, po, isT), select(pc, cu${m}, isT), select(cu${m}, pc, isT), gp${m}, udc, actZ);
       un${m} = select(r2.y, r2.x, isT);
-    }`).join('\n    ')}
+    }`, '\n    ')}
     }
-    ${slots.map((m) => `if (k${m} < NW && vkOn) { qs[0] += gv${m} * (un${m} - pv${m}); }`).join(' ')}`;
+    ${perSlot(n, (m) => `if (k${m} < NW && vkOn) { qs[0] += gv${m} * (un${m} - pv${m}); }`, ' ')}`;
 
   const write = (m) => `
     if (k${m} < NW) { let k = k${m}; let un = un${m} - ud${m} * gv${m} * corr; pv${m} = cu${m}; A[k] = un; e${m} = max(abs(un), e${m} * Q.edec); }`;
 
-  return `${subgroups ? 'enable subgroups;\n' : ''}// ${spec.name}: two plates in contact, one workgroup each: ${GG}x${GG} grid, ${GW}x${GW} windows, ${NI0}+${NI1} cells, ${WG} threads${subgroups ? ', subgroups' : ''}
+  return `${subgroups ? 'enable subgroups;\n' : ''}// ${spec.name}: two plates in contact, one workgroup each: ${n.GG}x${n.GG} grid, ${n.G}x${n.G} windows, ${n.NI0}+${n.NI1} cells, ${n.WG} threads${subgroups ? ', subgroups' : ''}
 ${paramsStruct(spec)}
 ${BINDINGS_WGSL}
 @group(0) @binding(8) var<storage, read_write> xb: array<atomic<u32>>;
 override VAR: u32 = 0u;
-const GG: u32 = ${GG}u; const G: u32 = ${GW}u; const NN: u32 = ${NN}u; const NW: u32 = ${NW}u; const J0: u32 = ${J0}u;
-const WG: u32 = ${WG}u; const NI: u32 = ${NI}u; const NI0: u32 = ${NI0}u; const NI1: u32 = ${NI1}u;
-var<workgroup> A: array<f32, ${NW}>;
-var<workgroup> red: array<f32, ${RED}>;
+const GG: u32 = ${n.GG}u; const G: u32 = ${n.G}u; const NN: u32 = ${n.NN}u; const NW: u32 = ${n.NW}u; const J0: u32 = ${n.J0}u;
+const WG: u32 = ${n.WG}u; const NI: u32 = ${n.NI}u; const NI0: u32 = ${n.NI0}u; const NI1: u32 = ${n.NI1}u;
+var<workgroup> A: array<f32, ${n.NW}>;
+var<workgroup> red: array<f32, ${n.RED}>;
 var<workgroup> wna: u32;
-var<workgroup> MB: array<u32, ${Math.ceil(NW / 32)}>;   // inside-cell mask of the window, one bit per cell
+var<workgroup> MB: array<u32, ${n.MBN}>;   // inside-cell mask of the window, one bit per cell
 
 fn loc(kg: u32, I0: u32) -> u32 { return (kg / GG - J0) * G + (kg % GG - I0); }
 ${MATH_WGSL}
@@ -147,14 +152,14 @@ fn pairUpdate(ut: f32, ub: f32, ct: f32, cb: f32, gp: f32, ud: f32, actZ: f32) -
 }
 ${helpersWGSL(prog)}
 
-@compute @workgroup_size(${WG})
+@compute @workgroup_size(${n.WG})
 fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: vec3u${subgroups ? ', @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32' : ''}) {
   let p = wid.x; let I0 = p * G; let base = select(0u, NI0, p == 1u); let cnt = select(NI0, NI1, p == 1u);
   let SB = 3u*NN + 4u*p;          // this plate's coupling state: r, na, strength r was set for, sum q^2
   ${decl}
   for (var l = li; l < NW; l += WG) { A[l] = st[(l / G + J0) * GG + (l % G) + I0]; }
   if (li == 0u) { wna = u32(st[SB + 1u]); }
-  if (li < ${Math.ceil(NW / 32)}u) { var b = 0u; for (var i = 0u; i < 32u; i++) { let l = li * 32u + i; if (l < NW && psi[(l / G + J0) * GG + (l % G) + I0] > 0.0) { b |= 1u << i; } } MB[li] = b; }
+  if (li < ${n.MBN}u) { var b = 0u; for (var i = 0u; i < 32u; i++) { let l = li * 32u + i; if (l < NW && psi[(l / G + J0) * GG + (l % G) + I0] > 0.0) { b |= 1u << i; } } MB[li] = b; }
   ${load}
   let na = workgroupUniformLoad(&wna);
   var r = st[SB];
@@ -166,7 +171,7 @@ fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: ve
   var Q2 = st[SB + 3u];
   if (vkOn && resync) {
     var z0: array<f32, 3>; var z1: array<f32, 3>; z0[0] = 0.0; z0[1] = 0.0; z0[2] = 0.0; z1[0] = 0.0; z1[1] = 0.0; z1[2] = 0.0;
-    ${slots.map((m) => `if (k${m} < NW) { let q = sq(k${m}); z0[0] += q * q; }`).join(' ')}
+    ${perSlot(n, (m) => `if (k${m} < NW) { let q = sq(k${m}); z0[0] += q * q; }`, ' ')}
     ${reduce(1, 'z0', 'z1')}
     Q2 = z1[0];
     workgroupBarrier();
@@ -178,14 +183,14 @@ fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: ve
     ${stretchStepWGSL(VK)}
     var qs: array<f32, 3>; var qt: array<f32, 3>;
     qs[0] = 0.0; qs[1] = 0.0; qs[2] = 0.0; qt[0] = 0.0; qt[1] = 0.0; qt[2] = 0.0;
-    ${slots.map(cell).join('')}
+    ${perSlot(n, cell, '')}
     ${exchange}
     var corr = 0.0;
     if (vkOn) {
       ${reduce(3, 'qs', 'qt')}
       Q2 = qt[2];${savUpdateWGSL}
     } else { workgroupBarrier(); }
-    ${slots.map(write).join('')}
+    ${perSlot(n, write, '')}
     if (last) { oi++; }
     workgroupBarrier();
   }

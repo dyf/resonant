@@ -20,7 +20,7 @@ export function buildGrid(spec, G, R, ui = {}) {
     inside[k] = 1; ix.push(k);
     for (const f of spec.fields) fields[f][k] = geo.fields[f](x, y);
   }
-  return { G, R, NN, inside, ix: Uint32Array.from(ix), fields, tex: maskTexture(G, inside, ix) };
+  return { G, R, NN, inside, ix: Uint32Array.from(ix), fields, tex: maskTexture(G, inside, ix), shape: ui.shape };
 }
 
 /** RGBA8 mask for the draw shader: r = inside, b = distance to the nearest edge cell (cells / 8). */

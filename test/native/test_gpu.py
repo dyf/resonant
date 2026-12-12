@@ -1,0 +1,128 @@
+"""The C++ runtime's GPU natively (docs/native.md, module 10): Dawn (build/dawn.js) linked by the native build finds
+an adapter that can run the kernels, the host runs the kit, and resonant-render --backend gpu renders scores that
+sound like the CPU's. Skipped when the build has no GPU (no Dawn for this machine, or RESONANT_NO_GPU) or the machine
+has no adapter.
+
+The same in WebAssembly is checked against the CPU there (test/runtime/gpu.test.js, gpu-offline.test.js). Against the
+CPU (on the GPU's grid sizes) they differ by design (float32 kernels, the hi-hat's batch schedule), so here each piece is checked for
+what a listener hears:
+- every stroke where the CPU's is: each 125 ms window's peak within WINDOW_DB of the CPU's, wherever the CPU's is
+  within 40 dB of the piece's loudest (a stroke late, early or lost moves a window by 20 dB or more);
+- the band spectrum and envelope within SPECTRUM_DB and ENVELOPE_DB (the step 0 metric);
+- no batch late (the renderer waits for each, so a late one is a voice that fell behind its own clock).
+"""
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import kernels as K
+import renders as R
+
+ROOT = Path(__file__).resolve().parents[2]
+PROBE = ROOT / 'build-native' / ('gpu_probe.exe' if sys.platform == 'win32' else 'gpu_probe')
+
+
+def test_probe_finds_an_adapter():
+    if not PROBE.exists():
+        pytest.skip('no build-native/gpu_probe: npm run runtime with Dawn')
+    r = subprocess.run([str(PROBE)], capture_output=True, text=True, timeout=60)
+    if r.returncode == 1 and r.stdout.startswith('no adapter'):
+        pytest.skip(r.stdout.strip())
+    assert r.returncode == 0, r.stdout + r.stderr
+    info = dict(line.split(': ', 1) for line in r.stdout.strip().splitlines())
+    assert info['adapter']
+    # what the kernels need: 256 threads a workgroup at least, and 16 KiB of workgroup memory (a 64-cell grid's two)
+    threads, bytes_ = info['workgroup'].replace(' invocations', '').replace(' bytes', '').split(', ')
+    assert int(threads) >= 256 and int(bytes_) >= 16384, r.stdout
+
+
+SMOKE = ROOT / 'build-native' / ('gpu_smoke.exe' if sys.platform == 'win32' else 'gpu_smoke')
+
+
+def test_host_runs_the_kit():
+    """The GPU host natively (runtime/test/gpu_smoke.cpp): every instrument in one kit, struck, batch after batch
+    delivered through process(), no device error, and the kit faster than real time on a real GPU."""
+    if not SMOKE.exists():
+        pytest.skip('no build-native/gpu_smoke: npm run runtime with Dawn')
+    r = subprocess.run([str(SMOKE)], capture_output=True, text=True, timeout=120)
+    if r.returncode == 1 and r.stdout.startswith('no GPU'):
+        pytest.skip(r.stdout.strip())
+    assert r.returncode == 0, r.stdout + r.stderr
+    lines = r.stdout.strip().splitlines()
+    gpu, *voices, time = lines
+    assert len(voices) == 4, r.stdout
+    for v in voices:
+        assert ', 20 batches, peak ' in v, v
+    if 'software' not in gpu.lower():
+        took, audio = (float(x) for x in time.split(': ')[1].replace(' ms per frame of', '').replace(' ms audio', '').split())
+        assert took < audio, f'the kit takes {took} ms of GPU for {audio} ms of audio'
+
+
+# measured worst: a window 3.0 dB (the ride's decay; the chaotic pieces' decays go their own ways), spectrum 0.93 (the
+# crash), envelope 0.68 (the shaped drum). A stroke moved or lost is 20 dB or more; the hi-hat on the CPU's own
+# coarser grid, 8.
+WINDOW_DB, SPECTRUM_DB, ENVELOPE_DB = 6.0, 2.0, 1.5
+
+
+def render(score, backend):
+    """{ 'mix': (2, N), piece: (N,) } and stderr, by resonant-render with a backend; skips when there is no GPU."""
+    d = Path(tempfile.mkdtemp(prefix='resonant-'))
+    try:
+        (d / 'stems').mkdir()
+        (d / 'score.json').write_text(json.dumps(score), encoding='utf-8')
+        r = subprocess.run([str(R.EXE), str(d / 'score.json'), str(d / 'out.wav'), '--stems', str(d / 'stems'), '--backend', backend],
+                           capture_output=True, text=True, timeout=600)
+        if r.returncode == 1 and 'no GPU' in r.stderr:
+            pytest.skip('resonant-render has no GPU: ' + r.stderr.strip())
+        assert r.returncode == 0, r.stderr
+        out = {'mix': R.read_wav(d / 'out.wav')}
+        for f in (d / 'stems').glob('*.wav'):
+            out[f.stem] = R.read_wav(f)[0]
+        return out, r.stderr
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def windows_db(x, rate=48000, win=0.125):
+    n = int(win * rate)
+    return np.array([20 * np.log10(np.abs(x[i:i + n]).max() + 1e-12) for i in range(0, len(x), n)])
+
+
+SPEC_OF = {'drum': 'drum', 'snare': 'snare', 'hihat': 'hihat', 'crash': 'cymbal', 'ride': 'cymbal'}
+
+
+def on_gpu_grids(score):
+    """The score with each grid piece on the CPU at its GPU grid size: a finer grid sounds different (the hi-hat's
+    88 cells against the CPU's 32 ring 8 dB louder, on either backend), and this compares the backends."""
+    G = {s['id']: s['grid']['gpu']['G'] for s in json.loads((ROOT / 'dist' / 'kit.json').read_text(encoding='utf-8'))}
+    kit = {p: {**k, 'gridSize': {**k.get('gridSize', {}), 'cpu': G[SPEC_OF[p]]}} if p in SPEC_OF else k
+           for p, k in score.get('kit', {}).items()}
+    return {**score, 'kit': kit}
+
+
+@pytest.mark.skipif(not R.EXE.exists(), reason='needs the native runtime: npm run runtime')
+@pytest.mark.parametrize('name', sorted(R.SCORES))
+def test_render_matches_the_cpu(name):
+    score = R.SCORES[name]
+    gpu, err = render(score, 'gpu')
+    cpu, _ = render(on_gpu_grids(score), 'cpu')
+    assert 'fell behind' not in err, err
+    assert sorted(gpu) == sorted(cpu)
+    report = []
+    for p in sorted(cpu):
+        a, b = (cpu[p].mean(0), gpu[p].mean(0)) if p == 'mix' else (cpu[p], gpu[p])
+        wa, wb = windows_db(a), windows_db(b)
+        heard = wa > wa.max() - 40
+        worst = int(np.argmax(np.where(heard, np.abs(wb - wa), 0)))
+        e = K.band_error(a, b)
+        report.append(f"{p} {abs(wb - wa)[worst]:.1f} dB at {worst * 0.125:.3f} s, {e['spectrum']:.2f}/{e['envelope']:.2f}")
+        assert abs(wb[worst] - wa[worst]) <= WINDOW_DB, \
+            f'{name}: {p} at {worst * 0.125:.3f} s peaks at {wb[worst]:.1f} dB on the GPU, {wa[worst]:.1f} on the CPU'
+        assert e['spectrum'] <= SPECTRUM_DB and e['envelope'] <= ENVELOPE_DB, f'{name}: {p} {e}'
+    print(f'{name}: ' + '; '.join(report))

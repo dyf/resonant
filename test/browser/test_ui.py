@@ -29,9 +29,12 @@ def test_page_plays_on_both_engines(page, server):
     page.mouse.click(cx - 40, cy + 20)
     page.wait_for_function('document.getElementById("gpuPct").textContent.includes("%")', timeout=20000)
     assert page.inner_text('#mTitle').startswith('CPU load')
+    # the round drum's fundamental has a formula (from its parameters by name, not the kernel's block)
+    page.wait_for_function('/^\\d+ Hz$/.test(document.getElementById("hz").textContent)', timeout=10000)
 
     page.click('#shape button[data-v=heart]')
     wait_status(page, '1,8')                                # heart has fewer cells than the round drum
+    assert page.inner_text('#hz') == 'By ear'
     set_grid(page, 96)
     wait_status(page, '96×96')
     page.click('#inst button[data-v=crash]')

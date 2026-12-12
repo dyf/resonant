@@ -5,3 +5,5 @@ __pycache__/
 .venv/
 build-native/
 build-wasm/
+.deps/
+python/build/

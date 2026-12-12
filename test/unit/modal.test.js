@@ -6,24 +6,25 @@ import { makeExcitation, addHit, advance } from '../../src/engine/params.js';
 import { eigh } from '../../src/modal/eigh.js';
 import { probeOperators, solveModes, spmv } from '../../src/modal/modes.js';
 import { lambdaBound } from '../../src/modal/bank.js';
-import { ModalEngine } from '../../src/modal/engine.js';
-import { needsGrid, canUseModes, crashLevel } from '../../src/modal/policy.js';
 import { airyModes } from '../../src/engine/coupling.js';
-import { cpuCore, wasmInstance, rms } from './helpers.js';
+import { skip, cppModes } from '../engine.js';
+import { cpuCore, rms } from './helpers.js';
 
 const spec = INSTRUMENTS.cymbal, K = 5, fs = 48000, B = 128;
 const G = 28, R = 12, grid = buildGrid(spec, G, R, {});
-const ops = probeOperators(cpuCore(spec), spec, grid);
-const modes = solveModes(ops.B, ops.L, grid, { lambdaMax: lambdaBound(spec) });
+const ops = skip ? null : probeOperators(cpuCore(spec), spec, grid);
+const modes = skip ? null : solveModes(ops.B, ops.L, grid, { lambdaMax: lambdaBound(spec) });
 const mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
-const airy = airyModes(ops.L, grid, spec.coupling.airyModes, spec.coupling.kind), ctx = { airy, B: ops.B };
+const airy = skip ? null : airyModes(ops.L, grid, spec.coupling.airyModes, spec.coupling.kind);
+// the modal engine and the policy: the engine's (the modes it plays are its own solve, checked against this one in test/runtime)
+const cpp = skip ? null : cppModes(spec, grid);
 const hit = () => ({ x: G / 2 + 0.25 * R, y: G / 2 - 0.35 * R, w: 0.05 * R, amp: 0.5, durS: 12 });
 const accel = (x) => x.map((v, i) => (i < 2 ? 0 : v - 2 * x[i - 1] + x[i - 2]));
 const relErr = (a, b, i0, n) => rms(a.map((v, i) => v - b[i]), i0, n) / rms(a, i0, n);
 
 function engine(P) {
-  const m = new ModalEngine(wasmInstance(), spec);
-  m.setModes(modes, grid, ops); m.setParams(P, K, fs); m.setMic(mk);
+  const m = cpp.engine();
+  m.setParams(P, K, fs); m.setMic(mk);
   return m;
 }
 function explicit(P, blocks, ex = makeExcitation(), core = cpuCore(spec)) {
@@ -48,7 +49,7 @@ test('eigensolver: random symmetric matrix', () => {
   }
 });
 
-test('modes: probed operator is the symmetric plate, and symmetry blocks give the same spectrum as a full solve', () => {
+test('modes: probed operator is the symmetric plate, and symmetry blocks give the same spectrum as a full solve', { skip }, () => {
   assert.equal(modes.symmetry, 'xyt');
   const n = ops.B.n, A = new Float64Array(n * n);
   for (let i = 0; i < n; i++) for (let t = ops.B.ptr[i]; t < ops.B.ptr[i + 1]; t++) A[i * n + ops.B.col[t]] = ops.B.val[t];
@@ -61,7 +62,7 @@ test('modes: probed operator is the symmetric plate, and symmetry blocks give th
   }
 });
 
-test('modal engine reproduces the explicit cymbal without wash', () => {
+test('modal engine reproduces the explicit cymbal without wash', { skip }, () => {
   const P = spec.setParams({ tension: 0.6, damp: 0.3, wash: 0 }, fs, K, R);
   const ex = makeExcitation(); addHit(ex, hit(), 3);
   const a = accel(explicit(P, 60, ex).out);
@@ -72,7 +73,7 @@ test('modal engine reproduces the explicit cymbal without wash', () => {
   assert.ok(err < 0.05, `modal vs explicit: ${(err * 100).toFixed(1)}% difference`);
 });
 
-test('handovers in both directions are seamless', () => {
+test('handovers in both directions are seamless', { skip }, () => {
   const P = spec.setParams({ tension: 0.6, damp: 0.3, wash: 0 }, fs, K, R);
   const e0 = makeExcitation(); addHit(e0, hit(), 3);
   const ref = accel(explicit(P, 60, e0).out);
@@ -95,17 +96,17 @@ test('handovers in both directions are seamless', () => {
   assert.ok(e3 < 0.05, `modes -> grid, right at the joint: ${(e3 * 100).toFixed(1)}%`);
 });
 
-test('policy: hits stay on modes without wash; with wash the grid plays the crash, then hands back at a matching level', () => {
+test('policy: hits stay on modes without wash; with wash the grid plays the crash, then hands back at a matching level', { skip }, () => {
   const clean = spec.setParams({ tension: 0.6, damp: 0.3, wash: 0 }, fs, K, R);
   const ex = makeExcitation(); addHit(ex, hit(), ex.samp + 1);
-  assert.equal(needsGrid(spec, clean, ex, B), false, 'a hit without wash is linear');
+  assert.equal(cpp.needsGrid(clean, ex, B), false, 'a hit without wash is linear');
   ex.finger = true;
-  assert.equal(needsGrid(spec, clean, ex, B), true, 'the finger needs the grid');
+  assert.equal(cpp.needsGrid(clean, ex, B), true, 'the finger needs the grid');
 
   const P = spec.setParams({ tension: 0.6, damp: 0.3, wash: 0.6 }, fs, K, R);
   const hard = { ...hit(), w: 0.02 * R, durS: 4 };
   const e0 = makeExcitation(); addHit(e0, { ...hard }, 3);
-  assert.equal(needsGrid(spec, P, e0, B), true, 'a hit with wash needs the grid');
+  assert.equal(cpp.needsGrid(P, e0, B), true, 'a hit with wash needs the grid');
   const c0 = cpuCore(spec); c0.setup(grid); c0.setAiry(airy);
   const ref = accel(explicit(P, 700, e0, c0).out);
 
@@ -117,12 +118,12 @@ test('policy: hits stay on modes without wash; with wash the grid plays the cras
     if (switched < 0) {
       out.push(...core.run(B, P, e1, K, fs)); since += B / fs;
       const st = core.getState();
-      if (canUseModes(spec, P, grid, e1, st.cur, st.prev, since, B, ctx)) { m.fromGrid(st.cur, st.prev); switched = b; }
+      if (cpp.canUseModes(P, e1, st.cur, st.prev, since, B)) { m.fromGrid(st.cur, st.prev); switched = b; }
     } else { out.push(...m.run(B, e1)); advance(e1, B, fs); }
   }
   assert.ok(switched > 0, 'hands back to the modes once the crash fades');
   const t = (switched + 30) * B, d = 20 * Math.log10(rms(accel(out), t, 9600) / rms(ref, t, 9600));
   assert.ok(Math.abs(d) < 1.5, `level after the handover within 1.5 dB of the grid alone (${d.toFixed(2)} dB)`);
   const st = core.getState();
-  assert.ok(crashLevel(spec, clean, grid, st.cur, st.prev, ctx) === 0, 'no crash term without wash');
+  assert.ok(cpp.crashLevel(clean, st.cur, st.prev) === 0, 'no crash term without wash');
 });

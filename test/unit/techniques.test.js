@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { StringEngine } from '../../src/strings/engine.js';
+import { skip, StringEngine } from '../engine.js';
 import { guitarModel, bassModel } from '../../src/strings/model.js';
 import { guitar, bass } from '../../src/instruments/strings.js';
-import { wasmInstance, rms } from './helpers.js';
+import { rms } from './helpers.js';
 
 const fs = 48000;
-const make = (m) => { const e = new StringEngine(wasmInstance()); e.setModel(m); return e; };
+const make = (m) => { const e = new StringEngine(); e.setModel(m); return e; };
 const G = (opts) => make(guitarModel({}, fs, undefined, opts));
 const cents = (f, ref) => 1200 * Math.log2(f / ref);
 const pick = { force: 0.6, x: 0.09, width: 0.002, time: 0.003 };
@@ -22,7 +22,7 @@ function peakHz(x, i0, n, lo, hi, step = 0.02) {
 /** Energy in the third difference (above a few kHz) over the signal's. */
 const hiss = (y, a, b) => { let e = 0, t = 0; for (let i = a + 3; i < b; i++) { const d = y[i] - 3 * y[i - 1] + 3 * y[i - 2] - y[i - 3]; e += d * d; t += y[i] * y[i]; } return e / t; };
 
-test('a bend lands on its pitch; vibrato swings either side', () => {
+test('a bend lands on its pitch; vibrato swings either side', { skip }, () => {
   const e = G(); e.fret(3, 7); e.pluck(3, pick); e.run(fs / 4);
   e.bend(3, 2);
   const x = Float32Array.from(e.run(fs).pickup), want = 196 * 2 ** (9 / 12);
@@ -33,7 +33,7 @@ test('a bend lands on its pitch; vibrato swings either side', () => {
   assert.ok(cents(Math.max(...fr), f0) > 35 && cents(Math.min(...fr), f0) < -35, fr.map((f) => f.toFixed(1)).join(' '));
 });
 
-test('a slide goes a fret at a time and ends on its note; a hammer-on keeps it ringing', () => {
+test('a slide goes a fret at a time and ends on its note; a hammer-on keeps it ringing', { skip }, () => {
   const e = G(); e.fret(1, 2); e.pluck(1, { ...pick, force: 1 }); e.run(fs / 4);
   e.slide(1, 9, 0.15);
   const x = Float32Array.from(e.run(fs).pickup), want = 110 * 2 ** (9 / 12);
@@ -46,7 +46,7 @@ test('a slide goes a fret at a time and ends on its note; a hammer-on keeps it r
   assert.ok(mid > 125 && mid < 180, `mid-slide ${mid.toFixed(1)} Hz`);
 });
 
-test('the frets: a string swinging wide rattles on them; a gentle one never meets them', () => {
+test('the frets: a string swinging wide rattles on them; a gentle one never meets them', { skip }, () => {
   const hard = { force: 5, x: 0.09, width: 0.002, time: 0.003, angle: 0.1 };
   const out = (Kf, how, action) => { const e = G({ action }); e.c.set('Kf', Kf); e.fret(0, 3); e.pluck(0, how); return Float32Array.from(e.run(fs / 2).pickup); };
   assert.ok(hiss(out(3e6, hard, 0.6e-3), 2400, 19200) > 100 * hiss(out(0, hard, 0.6e-3), 2400, 19200), 'rattles');
@@ -55,7 +55,7 @@ test('the frets: a string swinging wide rattles on them; a gentle one never meet
   assert.ok(a.every(Number.isFinite));
 });
 
-test('slap and pop: the bass rattles; legato placement keeps to the ringing string', () => {
+test('slap and pop: the bass rattles; legato placement keeps to the ringing string', { skip }, () => {
   const e = make(bassModel({}, fs));
   e.pluck(0, bass.pluckHow({ hand: 'slap' }, 0, 0, 0.9));
   e.pluck(3, bass.pluckHow({ hand: 'slap' }, 3, 0, 0.9), 4800);
@@ -71,11 +71,10 @@ test('slap and pop: the bass rattles; legato placement keeps to the ringing stri
 });
 
 test('bends stop at 4 semitones; a hard pluck on one string leaves another string\'s pitch alone', async () => {
-  const { stringBend, MAX_BEND } = await import('../../src/strings/engine.js');
-  const m = guitarModel({}, fs);
-  assert.equal(stringBend(m, 5, 12).args.bT, stringBend(m, 5, MAX_BEND).args.bT);
-  const e = G(); e.fret(5, 12); e.pluck(5, { force: 1, x: 0.03, width: 0.002, time: 0.002 }); e.bend(5, 12);
-  assert.ok(e.run(fs).pickup.every((v) => Number.isFinite(v) && Math.abs(v) < 100));
+  const bent = (semis) => { const e = G(); e.fret(5, 12); e.pluck(5, { force: 1, x: 0.03, width: 0.002, time: 0.002 }); e.bend(5, semis); return e.run(fs).pickup; };
+  const twelve = bent(12);
+  assert.deepEqual(Array.from(twelve), Array.from(bent(4)), 'a bend of 12 semitones goes as far as one of 4');
+  assert.ok(twelve.every((v) => Number.isFinite(v) && Math.abs(v) < 100));
   // the G string alone, and with the low E slammed at the same moment: the G string's own motion is the same
   const alone = G(); alone.pluck(3, pick); alone.run(fs / 2);
   const both = G(); both.pluck(3, pick); both.pluck(0, { force: 6, x: 0.09, width: 0.002, time: 0.003, angle: 1.2 }); both.run(fs / 2);

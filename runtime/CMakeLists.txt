@@ -36,9 +36,14 @@ else()
   set(KIT_SOURCES $<TARGET_OBJECTS:kit>)
 endif()
 
-add_library(resonant STATIC src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/modes.cpp src/coupling.cpp
-  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp ${KIT_SOURCES})
+set(RESONANT_SOURCES src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/modes.cpp src/coupling.cpp
+  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp src/wire.cpp src/wgsl.cpp src/gpu_layout.cpp src/pool.cpp src/wav.cpp)
+add_library(resonant STATIC ${RESONANT_SOURCES} ${KIT_SOURCES})
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
+if(NOT EMSCRIPTEN)   # the mix's voice threads (src/pool.cpp; under Emscripten the voices run on the calling thread)
+  find_package(Threads REQUIRED)
+  target_link_libraries(resonant PUBLIC Threads::Threads)
+endif()
 # no fused multiply-adds: the runtime computes as JavaScript does, step by IEEE-rounded step (src/lang/geometry.js hypot)
 target_compile_options(resonant PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
 
@@ -63,12 +68,145 @@ if(NOT EMSCRIPTEN)
   endif()
 endif()
 
+# the GPU (docs/native.md, module 10): WebGPU through webgpu.h. Natively Dawn's DLL (DAWN_DIR, from build/dawn.js:
+# webgpu_dawn.dll, its import library, include/webgpu/webgpu.h), copied next to what links it; under Emscripten
+# the emdawnwebgpu port (EMDAWN_PORT, its .port.py). Without either, the runtime builds without its GPU.
+set(DAWN_DIR "" CACHE PATH "Dawn for the native build (build/dawn.js)")
+set(EMDAWN_PORT "" CACHE FILEPATH "the emdawnwebgpu port (build/dawn.js)")
+if(EMSCRIPTEN AND EMDAWN_PORT)
+  add_library(webgpu INTERFACE)
+  target_compile_options(webgpu INTERFACE "--use-port=${EMDAWN_PORT}")
+  target_link_options(webgpu INTERFACE "--use-port=${EMDAWN_PORT}")
+  set(RESONANT_GPU ON)
+elseif(NOT EMSCRIPTEN AND DAWN_DIR)
+  add_library(webgpu SHARED IMPORTED)
+  set_target_properties(webgpu PROPERTIES IMPORTED_LOCATION "${DAWN_DIR}/webgpu_dawn.dll"
+    IMPORTED_IMPLIB "${DAWN_DIR}/webgpu_dawn.lib" INTERFACE_INCLUDE_DIRECTORIES "${DAWN_DIR}/include")
+  set(RESONANT_GPU ON)
+else()
+  set(RESONANT_GPU OFF)
+endif()
+message(STATUS "resonant: GPU ${RESONANT_GPU}")
+
+if(RESONANT_GPU)
+  # the GPU host (runtime/src/gpu.cpp), on top of the runtime
+  add_library(resonant_gpu STATIC src/gpu.cpp src/gpu_voices.cpp)
+  target_link_libraries(resonant_gpu PUBLIC resonant webgpu)
+  target_compile_options(resonant_gpu PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
+
+  add_executable(gpu_probe tools/gpu_probe.cpp)
+  target_link_libraries(gpu_probe PRIVATE webgpu)
+  target_compile_options(gpu_probe PRIVATE -Wall -Wextra -Werror)
+  if(EMSCRIPTEN)
+    set_target_properties(gpu_probe PROPERTIES SUFFIX ".mjs" RUNTIME_OUTPUT_DIRECTORY "${KIT_DIR}/runtime")
+    target_link_options(gpu_probe PRIVATE -sEXPORT_ES6 -sENVIRONMENT=node)
+  else()
+    if(MINGW)
+      target_link_options(gpu_probe PRIVATE -static)   # all but Dawn's DLL, which sits beside it
+    endif()
+    add_custom_command(TARGET gpu_probe POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${DAWN_DIR}/webgpu_dawn.dll" "$<TARGET_FILE_DIR:gpu_probe>")
+    # the renderer's backend gpu (runtime/tools/render.cpp)
+    target_link_libraries(resonant-render PRIVATE resonant_gpu)
+    target_compile_definitions(resonant-render PRIVATE RESONANT_GPU)
+    # the host natively: every instrument in the kit, struck (test/native/test_gpu.py)
+    add_executable(gpu_smoke test/gpu_smoke.cpp)
+    target_link_libraries(gpu_smoke PRIVATE resonant_gpu)
+    target_compile_options(gpu_smoke PRIVATE -Wall -Wextra -Werror)
+    if(MINGW)
+      target_link_options(gpu_smoke PRIVATE -static)
+    endif()
+  endif()
+endif()
+
+# the Python module (docs/native.md, step 7): resonant._resonant beside python/resonant/__init__.py, natively, when the
+# Python given (Python_EXECUTABLE: build/runtime.js passes the project's .venv; scikit-build-core its own) has nanobind.
+# In the build it lands in build-native/python/resonant; `uv pip install ./python` installs it (python/pyproject.toml).
+if(NOT EMSCRIPTEN)
+  option(RESONANT_PYTHON "build the Python module, if nanobind is there" ON)
+  set(RESONANT_PYTHON_BUILT OFF)
+  if(RESONANT_PYTHON)
+    find_package(Python 3.10 COMPONENTS Interpreter Development.Module)
+    if(Python_FOUND)
+      execute_process(COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir OUTPUT_STRIP_TRAILING_WHITESPACE
+        OUTPUT_VARIABLE nanobind_ROOT RESULT_VARIABLE NANOBIND_MISSING ERROR_QUIET)
+    endif()
+    if(Python_FOUND AND NOT NANOBIND_MISSING)
+      find_package(nanobind CONFIG REQUIRED)
+      set(PY_OUT "${CMAKE_BINARY_DIR}/python/resonant")
+      set(PY_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__init__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/cli.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py")
+      nanobind_add_module(_resonant NB_STATIC python/module.cpp)
+      target_link_libraries(_resonant PRIVATE resonant)
+      set_target_properties(_resonant PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${PY_OUT}" RUNTIME_OUTPUT_DIRECTORY "${PY_OUT}")
+      if(MINGW)
+        target_link_options(_resonant PRIVATE -static)   # only Python's DLL, the C runtime's and Dawn's
+      endif()
+      add_custom_command(TARGET _resonant POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${PY_SOURCES} "${PY_OUT}")
+      if(RESONANT_GPU)
+        target_link_libraries(_resonant PRIVATE resonant_gpu)
+        target_compile_definitions(_resonant PRIVATE RESONANT_GPU)
+        add_custom_command(TARGET _resonant POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "${DAWN_DIR}/webgpu_dawn.dll" "${PY_OUT}")
+      endif()
+      if(SKBUILD)
+        install(TARGETS _resonant LIBRARY DESTINATION resonant RUNTIME DESTINATION resonant)
+        if(RESONANT_GPU)
+          install(FILES "${DAWN_DIR}/webgpu_dawn.dll" DESTINATION resonant)
+        endif()
+      endif()
+      set(RESONANT_PYTHON_BUILT ON)
+    endif()
+  endif()
+  message(STATUS "resonant: Python module ${RESONANT_PYTHON_BUILT}")
+endif()
+
 # the differential tests' entry points (test/runtime): an ES module for Node
 if(EMSCRIPTEN)
   add_executable(runtime_test test/api.cpp)
   target_link_libraries(runtime_test PRIVATE resonant)
+  target_include_directories(runtime_test PRIVATE "${KIT_DIR}")   # kit.h: the DSP's raw blocks
+  if(RESONANT_GPU)   # the GPU host's entry points (test/runtime/gpu.test.js)
+    target_link_libraries(runtime_test PRIVATE resonant_gpu)
+    target_compile_definitions(runtime_test PRIVATE RESONANT_GPU)
+  endif()
   target_compile_options(runtime_test PRIVATE -Wall -Wextra -Werror)
   set_target_properties(runtime_test PROPERTIES SUFFIX ".mjs" RUNTIME_OUTPUT_DIRECTORY "${KIT_DIR}/runtime")
   target_link_options(runtime_test PRIVATE -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH
     "-sEXPORTED_FUNCTIONS=_malloc,_free" -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,HEAPF64,HEAPU32,UTF8ToString,stringToNewUTF8)
+endif()
+
+# the engine for the page's threads (runtime/engine/engine.cpp; docs/native.md, step 4): the audio worklet's mix, the
+# voice threads' sims, the modes worker. Standalone WebAssembly (no Emscripten JavaScript: src/engine/host.js gives
+# it the few imports it has), CPU only, built for size; the kernels as the page's (-O3).
+if(EMSCRIPTEN)
+  add_library(resonant_small STATIC ${RESONANT_SOURCES})
+  target_include_directories(resonant_small PUBLIC include PRIVATE "${KIT_DIR}")
+  target_compile_options(resonant_small PUBLIC -Oz -fwasm-exceptions PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
+  add_executable(engine engine/engine.cpp ${KIT_SOURCES})
+  target_link_libraries(engine PRIVATE resonant_small)
+  target_compile_options(engine PRIVATE -Wall -Wextra -Werror)
+  set_target_properties(engine PROPERTIES SUFFIX ".wasm" RUNTIME_OUTPUT_DIRECTORY "${KIT_DIR}/runtime")
+  target_link_options(engine PRIVATE -Oz -fwasm-exceptions -sSTANDALONE_WASM --no-entry -sALLOW_MEMORY_GROWTH
+    -sINITIAL_MEMORY=16MB -sSTACK_SIZE=1MB)
+endif()
+
+# the engine for the page itself (runtime/engine/page.cpp): the session and the GPU's voices, with Emscripten's
+# JavaScript (emdawnwebgpu's WebGPU), the WebAssembly inside it, for the page's bundle
+if(EMSCRIPTEN)
+  add_executable(engine_page engine/page.cpp ${KIT_SOURCES})
+  target_link_libraries(engine_page PRIVATE resonant_small)
+  if(RESONANT_GPU)
+    add_library(resonant_gpu_small STATIC src/gpu.cpp src/gpu_voices.cpp)
+    target_link_libraries(resonant_gpu_small PUBLIC resonant_small webgpu)
+    target_compile_options(resonant_gpu_small PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
+    target_link_libraries(engine_page PRIVATE resonant_gpu_small)
+    target_compile_definitions(engine_page PRIVATE RESONANT_GPU)
+  endif()
+  target_compile_options(engine_page PRIVATE -Wall -Wextra -Werror)
+  set_target_properties(engine_page PROPERTIES OUTPUT_NAME "engine-page" SUFFIX ".mjs" RUNTIME_OUTPUT_DIRECTORY "${KIT_DIR}/runtime")
+  target_link_options(engine_page PRIVATE -Oz -fwasm-exceptions -sMODULARIZE -sEXPORT_ES6 -sSINGLE_FILE
+    -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH "-sEXPORTED_FUNCTIONS=_malloc,_free"
+    -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString,stringToNewUTF8)
 endif()

@@ -11,12 +11,14 @@
  * Builds and runs need no float-exact match: a different compiler or vector width rounds differently. errorDb
  * says how far apart two renders are: the error's RMS over the reference's, in dB.
  *
- *   node test/reference/renders.js        rewrite the references from the current build (dist/kit.wasm)
+ *   node test/reference/renders.js        rewrite the references from the current build (the engine's test build,
+ *                                         npm run runtime)
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Offline, wavBytes, readWav } from '../../src/core/offline.js';
+import { wavBytes, readWav } from '../../src/core/wav.js';
+import { render as renderOn } from '../engine.js';
 import { PIECES } from '../../src/core/kit.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -28,13 +30,7 @@ export const playOf = (piece, t) => piece === 'bass' ? [{ t, piece, gesture: 'no
   : piece === 'guitar' ? [{ t, piece, gesture: 'chord', on: true, frets: [0, 2, 2, 1, 0, 0], vel: 0.9 }]
   : [{ t, piece, gesture: 'strike', vel: 1 }];
 
-async function render(score, opts) {
-  const r = await Offline.create({
-    wasm: readFileSync(join(ROOT, 'dist', 'kit.wasm')), meta: JSON.parse(readFileSync(join(ROOT, 'dist', 'wasm-meta.json'), 'utf8')),
-    rate: RATE, seed: score.seed ?? 1,
-  });
-  try { return await r.render(score, opts); } finally { r.close(); }
-}
+const render = async (score, { stems = false } = {}) => renderOn(score, { rate: RATE, stems });
 
 /** Every reference rendered now: { name: [channels] }. */
 export async function renderAll() {

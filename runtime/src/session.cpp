@@ -1,6 +1,7 @@
 #include "resonant/session.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <numbers>
@@ -12,12 +13,18 @@
 #include "resonant/coupling.hpp"
 #include "resonant/params.hpp"
 #include "resonant/pmath.hpp"
+#include "voices.hpp"
 
 namespace resonant {
 
 namespace {
-const Post IGNORE = [](const Report &) {};   // the voices' reports are for the page's drawing
 inline double jsRound(double x) { return std::floor(x + 0.5); }
+template <class... F>
+struct overloaded : F... {
+  using F::operator()...;
+};
+template <class... F>
+overloaded(F...) -> overloaded<F...>;
 }  // namespace
 
 /* ------------------------------- Seeded ------------------------------- */
@@ -49,15 +56,85 @@ void Mixer::setRoom(double v) {
   send_ = v;
   bus_.set(float(gain_), float(send_));
 }
-Sim *Mixer::add(const std::string &id, std::unique_ptr<Sim> sim) {
-  for (auto &[k, v] : voices_)
-    if (k == id) { v = std::move(sim); return v.get(); }
-  voices_.emplace_back(id, std::move(sim));
-  return voices_.back().second.get();
+// a voice's entry, in its place (a voice replaced keeps it), or a new one at the end
+Mixer::Entry &Mixer::entry(const std::string &id) {
+  for (auto &e : voices_)
+    if (e->id == id) return *e;
+  voices_.push_back(std::make_unique<Entry>());
+  voices_.back()->id = id;
+  return *voices_.back();
+}
+Source *Mixer::add(const std::string &id, std::unique_ptr<Source> sim) {
+  Entry &e = entry(id);
+  e.src = std::move(sim);
+  return e.src.get();
+}
+Source *Mixer::source(const std::string &id) {
+  for (auto &e : voices_)
+    if (e->id == id) return e->src.get();
+  return nullptr;
 }
 void Mixer::drop(const std::string &id) {
-  std::erase_if(voices_, [&](const auto &v) { return v.first == id; });
+  std::erase_if(voices_, [&](const auto &e) { return e->id == id; });
   levels_.erase(id);
+}
+void Mixer::threads(unsigned n) {
+  const unsigned want = n ? n : Pool::hardware();
+  if (want <= 1) pool_.reset();
+  else if (!pool_ || pool_->size() != want) pool_ = std::make_unique<Pool>(want);
+}
+unsigned Mixer::threads() const { return pool_ ? pool_->size() : 1; }
+
+void Mixer::voice(const std::string &id, const VoiceSetup &d) {
+  Entry *e = &entry(id);
+  // while the voices render (on any thread), what they report waits in their entries, passed on in order after
+  const Post post = [this, e](const Report &r) {
+    if (running_) e->reports.push_back(r);
+    else if (onReport) onReport(e->id, r);
+  };
+  std::visit(overloaded{
+                 [&](const RingSetup &s) {
+                   Ring::Setup r{s.pickup.empty() ? nullptr : spec(s.pickup), s.amp, s.knobs, s.gain};
+                   add(id, std::make_unique<Ring>(host(), r, [this, e] {
+                     if (running_) { e->unders++; return; }
+                     unders++;
+                     if (onUnder) onUnder(e->id);
+                   }));
+                 },
+                 [&](const GridSetup &s) { add(id, std::make_unique<GridSim>(post, s, host())); },
+                 [&](const KickModelMsg &s) { add(id, std::make_unique<KickSim>(post, s, host())); },
+                 [&](const StringSetup &s) { add(id, std::make_unique<StringSim>(post, s, host())); },
+             },
+             d);
+}
+
+void Mixer::to(const std::string &id, const VoiceMsg &m) {
+  Source *s = source(id);
+  if (!s) return;
+  std::visit(overloaded{
+                 [&](const GridMsg &g) {
+                   if (auto *x = dynamic_cast<GridSim *>(s)) x->onMessage(g);
+                 },
+                 [&](const KickMsg &g) {
+                   if (auto *x = dynamic_cast<KickSim *>(s)) x->onMessage(g);
+                 },
+                 [&](const StringMsg &g) {
+                   if (auto *x = dynamic_cast<StringSim *>(s)) x->onMessage(g);
+                 },
+                 [&](const RingMsg &g) {
+                   auto *r = dynamic_cast<Ring *>(s);
+                   if (!r) return;
+                   std::visit(overloaded{
+                                  [&](const RingSamples &x) { r->samples(x.s, x.fs); },
+                                  [&](const RingIdle &) { r->idle(); },
+                                  [&](const RingAmp &a) { r->amp(a.knobs); },
+                                  [&](const RingGain &a) { r->gain(a.g); },
+                                  [&](const Clear &) { r->clear(); },
+                              },
+                              g);
+                 },
+             },
+             m);
 }
 
 std::pair<const float *, const float *> Mixer::render(unsigned L) {
@@ -65,27 +142,81 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
   l_.assign(L, 0.0f);
   r_.assign(L, 0.0f);
   wet_.assign(L, 0.0f);
-  mix_.resize(L);
-  for (auto &[id, v] : voices_) {
-    std::fill(mix_.begin(), mix_.end(), 0.0f);
-    v->mixInto(mix_.data(), L);
-    if (tap) tap(id, mix_.data(), L);
+  // the voices, side by side, each into its own block: the slowest (last block) started first
+  order_.resize(voices_.size());
+  for (unsigned i = 0; i < order_.size(); i++) order_[i] = i;
+  std::stable_sort(order_.begin(), order_.end(), [&](unsigned a, unsigned b) { return voices_[a]->cost > voices_[b]->cost; });
+  running_ = true;
+  try {
+    const std::function<void(unsigned)> one = [&](unsigned k) {
+      Entry &e = *voices_[order_[k]];
+      e.out.assign(L, 0.0f);
+      if (!e.src) return;
+      const auto t0 = std::chrono::steady_clock::now();
+      e.src->mixInto(e.out.data(), L);
+      e.cost = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    };
+    if (pool_) pool_->run(unsigned(order_.size()), one);
+    else for (unsigned k = 0; k < order_.size(); k++) one(k);
+  } catch (...) {
+    running_ = false;
+    throw;
+  }
+  running_ = false;
+  // then mixed in their order, here
+  for (auto &ep : voices_) {
+    const std::string &id = ep->id;
+    const std::vector<float> &out = ep->out;
+    if (tap) tap(id, out.data(), L);
     // constant-power pan; the sums are float stores, as the JavaScript's Float32Arrays
     const auto it = levels_.find(id);
     const Level lv = it == levels_.end() ? Level{} : it->second;
     const auto [gl, gr] = panGains(lv.gain, lv.pan);
     for (unsigned i = 0; i < L; i++) {
-      const double x = mix_[i];
+      const double x = out[i];
       l_[i] = float(double(l_[i]) + x * gl);
       r_[i] = float(double(r_[i]) + x * gr);
       wet_[i] = float(double(wet_[i]) + x * lv.gain);
     }
   }
   bus_.run(l_.data(), r_.data(), wet_.data(), L);   // the room, the DC blocker, the gain, the limiter
+  // what the voices reported meanwhile, in their order (a report may change what is mixed next: not this block)
+  std::vector<std::pair<std::string, std::vector<Report>>> reports;
+  for (auto &e : voices_) {
+    for (; e->unders; e->unders--) {
+      unders++;
+      if (onUnder) onUnder(e->id);
+    }
+    if (!e->reports.empty()) reports.emplace_back(e->id, std::exchange(e->reports, {}));
+  }
+  if (onReport)
+    for (const auto &[id, rs] : reports)
+      for (const Report &r : rs) onReport(id, r);
   return {l_.data(), r_.data()};
 }
 
 /* -------------------------------- Voice -------------------------------- */
+
+void turnPicture(const Grid &grid, std::vector<float> &u, std::vector<float> &e, double a) {
+  if (!a || u.empty()) return;
+  const int q = ((int(std::floor((a / (2 * std::numbers::pi)) * 64 + 0.5)) % 64) + 64) % 64;
+  if (!q) return;
+  const unsigned G = grid.G;
+  const double c = G / 2.0, t = (-q / 64.0) * 2 * std::numbers::pi, cs = std::cos(t), sn = std::sin(t);
+  std::vector<std::int32_t> map(grid.NN, -1);
+  for (const auto k : grid.ix) {
+    const double x = (k % G) + 0.5 - c, y = std::floor(double(k) / G) + 0.5 - c;
+    const double sx = std::floor(c + cs * x - sn * y), sy = std::floor(c + sn * x + cs * y);
+    if (sx >= 0 && sy >= 0 && sx < G && sy < G) map[k] = std::int32_t(sy * G + sx);
+  }
+  for (std::vector<float> *src : {&u, &e}) {
+    if (src->size() != map.size()) continue;
+    std::vector<float> d(src->size(), 0.0f);
+    for (std::size_t k = 0; k < map.size(); k++)
+      if (map[k] >= 0) d[k] = (*src)[std::size_t(map[k])];
+    *src = std::move(d);
+  }
+}
 
 std::array<double, 2> Voice::gridPos(std::array<double, 2> u) const {
   return {u[0] * grid_.R + grid_.G / 2.0, u[1] * grid_.R + grid_.G / 2.0};
@@ -99,10 +230,30 @@ std::uint32_t Voice::micCell() const {
   const auto [x, y] = gridPos(mic_);
   return nearestInside(grid_, x, y);
 }
-Mixer &Voice::mixer() { return session_.mixer(); }
+Audio &Voice::audio() { return session_.audio(); }
 double Voice::rand() { return session_.rand(); }
-void Voice::postMix() { mixer().setMix(id, gain, pan); }
-void Voice::drop() { mixer().drop(id); }
+void Voice::postMix() { audio().mix(id, gain, pan); }
+void Voice::drop() { audio().drop(id); }
+void Voice::onReport(const Report &r) {
+  // src/core/voices.js onWorklet: the engine, the surface (zeros asleep), the strings
+  view.engine = r.engine;
+  view.asleep = r.asleep;
+  view.load = r.load;
+  if (r.modes) view.modes = r.modes;
+  if (r.beater) view.beater = r.beater;
+  if (r.asleep) {
+    if (!view.u.empty()) std::fill(view.u.begin(), view.u.end(), 0.0f);
+    if (!view.e.empty()) std::fill(view.e.begin(), view.e.end(), 0.0f);
+    view.fresh = true;
+    return;
+  }
+  if (!r.u.empty()) {
+    view.u = r.u;
+    view.e = r.e;
+    view.fresh = true;
+  }
+  if (!r.strings.empty()) view.strings = r.strings;
+}
 
 std::optional<std::pair<double, double>> Voice::rodAt(double rate) const {
   if (!def.rod) return std::nullopt;
@@ -158,13 +309,14 @@ class GridVoice : public Voice {
       d.actT = act_->first;
       d.actW = act_->second;
     }
-    sim_ = static_cast<GridSim *>(mixer().add(id, std::make_unique<GridSim>(IGNORE, d, mixer().host())));
+    audio().voice(id, d);
     postMix();
     sendParams();
     busy = false;
     // the modes: the JavaScript solves them behind a timer, which the offline renderer waits for only before it
     // starts (settle); a rebuild after that gets them at once only if they are cached (by instrument and grid size)
     modesFor_ = spec_.modal.on ? c : 0;
+    if (modesFor_) session_.need(spec_, grid_, ui_->word("shape", ""));
     if (modesFor_ && session_.settled() && session_.cached(spec_, grid_)) loadModes();
     return true;
   }
@@ -176,16 +328,19 @@ class GridVoice : public Voice {
   void setMic(std::array<double, 2> u) override {
     mic_ = u;
     mk_ = micCell();
-    sim_->onMessage(GridMic{mk_});
+    send(GridMic{mk_});
   }
-  void clear() override { sim_->onMessage(Clear{}); }
+  void clear() override { send(Clear{}); }
   bool wantsModes() const override { return modesFor_ != 0; }
+  bool modesReady() const override { return session_.cached(spec_, grid_); }
+  std::vector<double> controlParams() const override { return {P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size())}; }
+  unsigned maxGrid() const override { return spec_.kernels.gmax(); }
   void loadModes() override {
     const int c = modesFor_;
     modesFor_ = 0;
     if (c != cfg) return;
     const Session::Solved &m = session_.solve(spec_, grid_);
-    sim_->onMessage(GridModes{c, m.modes, m.ops, m.airy});
+    send(GridModes{c, m.modes, m.ops, m.airy});
   }
 
  protected:
@@ -194,15 +349,15 @@ class GridVoice : public Voice {
     const HitShape &s = *def.hit;
     const double soft = 1 - ui_->num("hard", NAN), R = grid_.R;
     Hit h{x, y, (s.w0 + s.w1 * soft) * R, s.amp * vel.value_or(NAN), std::max(3.0, jsRound(fs_ * (s.d0 + s.d1 * soft))), 0};
-    sim_->onMessage(GridHit{h, at});
+    send(GridHit{h, at});
   }
   void setFinger(bool on, std::array<double, 2> u, double rub) override {
     if (on) fpos_ = gridPos(u);
     GridFinger f{on, {0, 0}, rub};
     if (fpos_) { f.pos[0] = (*fpos_)[0]; f.pos[1] = (*fpos_)[1]; }
-    sim_->onMessage(f);
+    send(f);
   }
-  void setRod(double T, double w) override { sim_->onMessage(GridAct{std::nullopt, std::nullopt, T, w}); }
+  void setRod(double T, double w) override { send(GridAct{std::nullopt, std::nullopt, T, w}); }
 
  private:
   void setup(std::shared_ptr<Settings> ui, std::array<double, 2> mic) {
@@ -222,11 +377,11 @@ class GridVoice : public Voice {
     if (!pedal_) pedal_ = ui_->num("pedal");
     act_ = rodAt(pedalRates().calm);
   }
-  void sendParams() { sim_->onMessage(GridParams{K_, std::vector<double>(P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size()))}); }
+  void send(GridMsg m) { audio().to(id, VoiceMsg{std::move(m)}); }
+  void sendParams() { send(GridParams{K_, std::vector<double>(P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size()))}); }
   std::string pieceOf() const;
 
   const Spec &spec_;
-  GridSim *sim_ = nullptr;
   std::vector<double> P_;
   double frad_ = 2;
   std::uint32_t mk_ = 0;
@@ -251,35 +406,41 @@ class KickVoice : public Voice {
     return c == cfg;
   }
   void update() override { sendModel(false); }
+  std::shared_ptr<const KickModel> drumModel() const override { return model_; }
+  void onReport(const Report &r) override {
+    Voice::onReport(r);
+    if (!r.asleep && !r.u.empty()) turnPicture(grid_, view.u, view.e, view.turn);   // the stroke's angle
+  }
   void call(std::string_view method) override {
-    if (method == "setBeater") sim_->onMessage(KickBeater{kickBeater(def.id, ui_->num("hard", NAN))});
+    if (method == "setBeater") send(KickBeater{kickBeater(def.id, ui_->num("hard", NAN))});
     else if (method == "setKickMic") sendMic();
   }
-  void clear() override { sim_->onMessage(Clear{}); }
+  void clear() override { send(Clear{}); }
 
  protected:
   void strike(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) override {
     KickStroke s{kickSpeed(def.id, vel.value_or(NAN)), 0, nullptr, nullptr, at};
     landing(u, s);
-    sim_->onMessage(s);
+    send(s);
   }
   /** A buried stroke: the foot keeps the beater on the head while the finger is down. */
   void setFinger(bool on, std::array<double, 2> u, double rub) override {
     if (on && !rub) {
       KickStroke s{kickSpeed(def.id, 0.8), kickHold(def.id), nullptr, nullptr, std::nullopt};
       landing(u, s);
-      sim_->onMessage(s);
+      send(s);
     } else if (!on) {
-      sim_->onMessage(KickRelease{});
+      send(KickRelease{});
     }
   }
 
  private:
+  void send(KickMsg m) { audio().to(id, VoiceMsg{std::move(m)}); }
   std::string micName() const { return ui_->word("kmic", kickMicDefault(def.id)); }
   Outside outside() const { return micName() == "top" ? Outside{0, 1} : Outside{1, 0}; }
   void sendMic() {
     const std::string mic = micName();
-    sim_->onMessage(KickMic{mic, kickOutGain(def.id, mic), outside()});
+    send(KickMic{mic, kickOutGain(def.id, mic), outside()});
   }
   /** Build the model for the settings and send it (the sim keeps the motion). */
   void sendModel(bool first) {
@@ -290,218 +451,69 @@ class KickVoice : public Voice {
     KickModelMsg m{model_, kickBeater(def.id, ui_->num("hard", NAN)), kickOutGain(def.id, mic),
                    KickShow{display, grid_.ix, 1 / (30 * dmax), unsigned(grid_.NN)}};
     if (first) {
-      sim_ = static_cast<KickSim *>(mixer().add(id, std::make_unique<KickSim>(IGNORE, m, mixer().host())));
+      audio().voice(id, m);
       postMix();
       sendMic();
     } else {
-      sim_->onMessage(m);
+      send(m);
     }
   }
   /** Where a stroke at u lands: the modes' weights for its distance from the centre, and its angle's close mic. */
   void landing(std::array<double, 2> u, KickStroke &s) {
     const double turn = std::atan2(u[1], u[0]);
+    view.turn = turn;
     s.kin = strikeWeights(*model_, hypot(u[0], u[1]));
     s.top = micWeights(*model_, turn);
   }
   std::shared_ptr<const KickModel> model_;
-  KickSim *sim_ = nullptr;
 };
 
-/* The bass and the guitar: the hands (which string and fret a note takes, legato, chords), the strings in a sim. */
-class StringVoice : public Voice {
+/* The bass and the guitar: the hands (voices.hpp), the strings in a sim. */
+class StringVoice : public StringHands {
  public:
-  using Voice::Voice;
+  using StringHands::StringHands;
   bool configure(std::shared_ptr<Settings> ui, std::array<double, 2>) override {
     const int c = ++cfg;
     start(std::move(ui));
     const StringsDef &d = stringsDef(def.id);
     StringSetup st{def.id, fs_, stringTablesFor(def.id, *ui_), d.outGain, d.amp, stringAmpFor(def.id, *ui_)};
-    sim_ = static_cast<StringSim *>(mixer().add(id, std::make_unique<StringSim>(IGNORE, st, mixer().host())));
+    audio().voice(id, st);
     postMix();
     busy = false;
     return c == cfg;
   }
-  void gesture(const Gesture &e) override {
-    if (e.gesture == "note") return e.on ? noteOn(e) : noteOff(e);
-    if (e.gesture == "chord") return e.on ? chordStrum(e) : chordOff(e);
-    if (e.gesture == "bend") return bendTo(e);
-  }
   void call(std::string_view method) override {
-    if (method == "setStrings") sim_->onMessage(StringTablesMsg{stringTablesFor(def.id, *ui_), std::nullopt, std::nullopt});
-    else if (method == "setAmp") sim_->onMessage(StringAmpMsg{stringAmpFor(def.id, *ui_)});
+    if (method == "setStrings") send(StringTablesMsg{stringTablesFor(def.id, *ui_), std::nullopt, std::nullopt});
+    else if (method == "setAmp") send(StringAmpMsg{stringAmpFor(def.id, *ui_)});
   }
-  void clear() override { sim_->onMessage(Clear{}); }
+  void clear() override { send(Clear{}); }
+
+ protected:
+  void sendNote(std::optional<double> at, unsigned s, int fret, std::optional<Pluck> how, std::optional<double> hold, double later) override {
+    send(StringNote{s, fret, how, hold, at, later});
+  }
+  void sendOff(std::optional<double> at, unsigned s, double damp) override { send(StringOff{s, damp, at, std::nullopt}); }
+  void sendBend(std::optional<double> at, unsigned s, double semis, double vib) override {
+    send(StringBendMsg{s, semis, vib, at, std::nullopt});
+  }
 
  private:
-  using Key = std::string;   // a note's pitch ("p40"), or a chord's string ("chord:2")
-  struct Held {
-    unsigned s;
-    int fret;
-  };
-  static Key pitchKey(int p) { return "p" + std::to_string(p); }
-
-  void start(std::shared_ptr<Settings> ui) {
-    const std::size_t n = stringsDef(def.id).open.size();
-    ui_ = std::move(ui);
-    fs_ = ui_->num("simRate", NAN);
-    held_.clear();
-    playing_.assign(n, std::nullopt);
-    fretNow_.assign(n, 0);
-    stack_.assign(n, {});
-    bent_.assign(n, 0);
-    chordOn_.reset();
-    bendSemis_ = bendVib_ = 0;
-  }
-  void sendNote(std::optional<double> at, unsigned s, int fret, std::optional<Pluck> how, std::optional<double> hold, double later) {
-    sim_->onMessage(StringNote{s, fret, how, hold, at, later});
-  }
-  void sendOff(std::optional<double> at, unsigned s, double damp) { sim_->onMessage(StringOff{s, damp, at, std::nullopt}); }
-  /** Stop string s at a fret and pluck it (how), or (no how) just move the fretting finger there. */
-  void play(std::optional<double> at, unsigned s, int fret, std::optional<Pluck> how, std::optional<double> hold, double later = 0) {
-    fretNow_[s] = fret;
-    if (bent_[s] != bendSemis_ + 1e3 * bendVib_) bendString(at, s);
-    sendNote(at, s, fret, how, hold, later);
-  }
-  /** Legato on string s from its fret to another: a slide (a fret at a time) or a hammer-on / pull-off. */
-  void legatoTo(std::optional<double> at, unsigned s, int fret, bool slide) {
-    const int from = fretNow_[s];
-    if (fret == from) return;
-    if (slide) {
-      const double dur = 0.03 + 0.015 * std::abs(fret - from);
-      for (const SlideStep &st : slideSteps(from, fret, dur)) play(at, s, st.fret, std::nullopt, std::nullopt, st.t);
-    } else {
-      play(at, s, fret, fret < from ? std::optional<Pluck>(pullHow(def.id, *ui_, s, fret)) : std::nullopt, std::nullopt);
-    }
-  }
-  void noteOn(const Gesture &e) {
-    const StringsDef &d = stringsDef(def.id);
-    const double vel = e.vel.value_or(0.8);
-    // a note while another is held on the last string played: legato on it, if it is within reach there
-    const int leg = lastS_ >= 0 && playing_[std::size_t(lastS_)] ? lastS_ : -1;
-    std::optional<Held> p;
-    if (e.s) p = Held{unsigned(*e.s), e.fret.value_or(0)};
-    else {
-      std::vector<bool> busy(playing_.size());
-      for (std::size_t s = 0; s < playing_.size(); s++) busy[s] = playing_[s].has_value();
-      if (const auto q = placeNote(def.id, e.pitch.value_or(-1000), hand_, lastS_, busy, leg)) p = Held{q->s, q->fret};
-    }
-    if (!p) return;
-    if (p->fret > 0) hand_ = p->fret;
-    const Key key = pitchKey(e.pitch ? *e.pitch : d.open[p->s] + p->fret);
-    lastS_ = int(p->s);
-    held_[key] = *p;
-    if (playing_[p->s] && (int(p->s) == leg || e.slide)) {
-      legatoTo(e.at, p->s, p->fret, e.slide || legatoOf(*ui_) == "slide");
-    } else {
-      stack_[p->s].clear();
-      play(e.at, p->s, p->fret, pluckHow(def.id, *ui_, p->s, p->fret, vel), holdDamp(def.id, *ui_));
-    }
-    stack_[p->s].push_back(key);
-    playing_[p->s] = key;
-  }
-  void noteOff(const Gesture &e) {
-    if (!e.pitch) return;
-    const Key pitch = pitchKey(*e.pitch);
-    const auto it = held_.find(pitch);
-    if (it == held_.end()) return;
-    const Held p = it->second;
-    held_.erase(it);
-    auto &st = stack_[p.s];
-    const bool top = !st.empty() && st.back() == pitch;
-    std::erase(st, pitch);
-    if (!top || playing_[p.s] != pitch) return;   // not the sounding note: nothing to do
-    if (!st.empty()) {   // a note still held under it on the string: back to it (a pull-off, or a slide back)
-      const Key back = st.back();
-      const Held q = held_.at(back);
-      legatoTo(e.at, p.s, q.fret, legatoOf(*ui_) == "slide");
-      playing_[p.s] = back;
-      return;
-    }
-    playing_[p.s].reset();
-    sendOff(e.at, p.s, releaseDamp(p.fret));
-  }
-  /** Bend the strings being played (or the last one) by semis semitones, with vibrato vib semitones deep. */
-  void bendTo(const Gesture &e) {
-    bendSemis_ = e.semis;
-    bendVib_ = e.vib;
-    std::vector<unsigned> strings;
-    for (unsigned s = 0; s < playing_.size(); s++)
-      if (playing_[s]) strings.push_back(s);
-    if (strings.empty() && lastS_ >= 0) strings.push_back(unsigned(lastS_));
-    for (unsigned s : strings) bendString(e.at, s);
-  }
-  void bendString(std::optional<double> at, unsigned s) {
-    bent_[s] = bendSemis_ + 1e3 * bendVib_;
-    sim_->onMessage(StringBendMsg{s, bendSemis_, bendVib_, at, std::nullopt});
-  }
-  /** A chord: frets per string (none: not played, damped), strummed over a spread, down or up. */
-  void chordStrum(const Gesture &e) {
-    const std::size_t n = e.frets.size();
-    const double vel = e.vel.value_or(0.85);
-    std::vector<unsigned> order(n);
-    for (unsigned s = 0; s < n; s++) order[s] = s;
-    if (e.up) std::reverse(order.begin(), order.end());
-    std::vector<unsigned> played;
-    for (unsigned s : order)
-      if (e.frets[s]) played.push_back(s);
-    const double spread = 0.004 + 0.012 * (1 - vel);   // seconds between strings
-    // strings not in the chord are damped by the fretting hand (as a player mutes them)
-    for (unsigned s = 0; s < n && s < playing_.size(); s++)
-      if (!e.frets[s] && playing_[s]) {
-        sendOff(e.at, s, 40);
-        playing_[s].reset();
-      }
-    for (std::size_t k = 0; k < played.size(); k++) {
-      const unsigned s = played[k];
-      const int fret = *e.frets[s];
-      const Key key = "chord:" + std::to_string(s);
-      held_[key] = Held{s, fret};
-      playing_[s] = key;
-      stack_[s] = {key};
-      const double v = vel * (0.92 + 0.08 * rand());
-      play(e.at, s, fret, pluckHow(def.id, *ui_, s, fret, v), holdDamp(def.id, *ui_), double(k) * spread);
-    }
-    chordOn_ = e.frets;
-    double m = -INFINITY;
-    for (unsigned s : played) m = std::max(m, double(*e.frets[s]));
-    if (m != 0) hand_ = m;   // the highest fret, as Math.max(...) || hand
-  }
-  void chordOff(const Gesture &e) {
-    if (!chordOn_) return;
-    for (unsigned s = 0; s < chordOn_->size() && s < playing_.size(); s++) {
-      const Key key = "chord:" + std::to_string(s);
-      if (!(*chordOn_)[s] || playing_[s] != key) continue;
-      held_.erase(key);
-      playing_[s].reset();
-      stack_[s].clear();
-      sendOff(e.at, s, releaseDamp(*(*chordOn_)[s]));
-    }
-    chordOn_.reset();
-  }
-
-  StringSim *sim_ = nullptr;
-  std::map<Key, Held> held_;
-  std::vector<std::optional<Key>> playing_;
-  std::vector<int> fretNow_;
-  std::vector<std::vector<Key>> stack_;
-  std::vector<double> bent_;
-  double hand_ = 3;
-  int lastS_ = -1;
-  std::optional<std::vector<std::optional<int>>> chordOn_;
-  double bendSemis_ = 0, bendVib_ = 0;
+  void send(StringMsg m) { audio().to(id, VoiceMsg{std::move(m)}); }
 };
 
 }  // namespace
 
 /* ------------------------------- Session ------------------------------- */
 
-Session::Session(Mixer &mixer, std::uint32_t seed) : mixer_(mixer), shared_(std::make_shared<Settings>()), random_(seed) {
+Session::Session(Audio &audio, std::uint32_t seed, GpuHost *gpu)
+    : audio_(audio), shared_(std::make_shared<Settings>()), gpu_(gpu), random_(seed) {
   // SHARED_DEFAULTS, with the offline renderer's backend (the CPU)
   shared_->set("backend", std::string("cpu"));
   shared_->set("simRate", 48000.0);
   shared_->set("vol", 0.6);
   shared_->set("room", 0.15);
   shared_->set("foot", 0.0);
+  audio_.onReport = [this](const std::string &id, const Report &r) { onReport(id, r); };
 }
 
 Settings &Session::settingsFor(const std::string &piece) {
@@ -538,23 +550,31 @@ std::vector<std::string> Session::pieces() const {
   return out;
 }
 
-Voice *Session::build(const std::string &piece) {
+Voice *Session::build(const std::string &piece, std::optional<std::string> placed) {
   Settings &s = settingsFor(piece);
-  if (s.word("backend", "cpu") == "gpu") throw std::invalid_argument(piece + ": the GPU engine was asked for, but there is no GPU");
+  // the offline renderer's placing (src/core/offline.js backendOf): the GPU only when asked for (auto: the CPU);
+  // the page places by its own Auto
+  const bool onGpu = placed ? *placed == "gpu" : s.word("backend", "cpu") == "gpu";
+  if (onGpu && !gpu_) throw std::invalid_argument(piece + ": the GPU engine was asked for, but there is no GPU");
+  const std::string backend = onGpu ? "gpu" : "cpu";
   const Piece &k = *resonant::piece(piece);
   const InstrumentDef &def = *instrument(k.inst);
   Voice *v = voice(piece);
-  if (!v) {
+  if (!v || v->backend != backend) {
+    if (v) v->drop();
     std::unique_ptr<Voice> made;
     const std::string id = "v" + std::to_string(++vid_);
-    if (def.kind == "grid") made = std::make_unique<GridVoice>(id, def, *this, *spec(def.id));
+    if (onGpu) made = gpu_->make(id, def, *this);
+    else if (def.kind == "grid") made = std::make_unique<GridVoice>(id, def, *this, *spec(def.id));
     else if (def.kind == "kick") made = std::make_unique<KickVoice>(id, def, *this);
     else if (def.kind == "strings") made = std::make_unique<StringVoice>(id, def, *this);
     else throw std::invalid_argument("no voice for " + def.kind);
     made->gain = k.gain;
     made->pan = k.pan;
-    voices_.emplace_back(piece, std::move(made));
-    v = voices_.back().second.get();
+    v = made.get();
+    auto it = std::find_if(voices_.begin(), voices_.end(), [&](const auto &x) { return x.first == piece; });
+    if (it != voices_.end()) it->second = std::move(made);   // in its place, as a Map keeps a key's
+    else voices_.emplace_back(piece, std::move(made));
   }
   return v->configure(settings_.at(piece), mic_.at(piece)) ? v : nullptr;
 }
@@ -567,18 +587,57 @@ void Session::buildAll(const std::string &first) {
 }
 
 void Session::settle() {
-  for (auto &[p, v] : voices_)
-    if (v->wantsModes()) v->loadModes();
+  // (modes solved elsewhere come when they come: provide())
+  if (!request_)
+    for (auto &[p, v] : voices_)
+      if (v->wantsModes()) v->loadModes();
   settled_ = true;
 }
 
-namespace {
 std::string solveKey(const Spec &spec, const Grid &grid) {
   char key[96];
   std::snprintf(key, sizeof key, "%s:%u:%.17g", spec.id.c_str(), grid.G, grid.R);
   return key;
 }
-}  // namespace
+
+Session::Solved solveFor(const Spec &spec, const Grid &grid) {
+  Core core(spec);
+  auto ops = std::make_shared<const Operators>(probeOperators(core, grid));
+  auto modes = std::make_shared<const Modes>(solveModes(ops->at("B"), ops->at("L"), grid, lambdaBound(spec)));
+  std::shared_ptr<const StressModes> airy;
+  if (spec.airyModes) airy = std::make_shared<const StressModes>(airyModes(ops->at("L"), grid, spec.airyModes, spec.coupling));
+  return {modes, ops, airy};
+}
+
+void Session::solveElsewhere(ModesRequest request) {
+  request_ = std::move(request);
+  settled_ = true;   // the page has no start to wait at: modes load as they come
+}
+
+void Session::need(const Spec &spec, const Grid &grid, const std::string &shape) {
+  if (!request_) return;
+  const std::string key = solveKey(spec, grid);
+  if (solved_.count(key) || std::find(asked_.begin(), asked_.end(), key) != asked_.end()) return;
+  asked_.push_back(key);
+  request_(key, spec, grid, shape);
+}
+
+void Session::provide(const std::string &key, Solved s) {
+  std::erase(asked_, key);
+  solved_[key] = std::move(s);
+  for (auto &[p, v] : voices_)
+    if (v->wantsModes() && v->modesReady()) v->loadModes();
+}
+
+Voice *Session::voiceById(const std::string &id) {
+  for (auto &[p, v] : voices_)
+    if (v->id == id) return v.get();
+  return nullptr;
+}
+
+void Session::onReport(const std::string &id, const Report &r) {
+  if (Voice *v = voiceById(id)) v->onReport(r);
+}
 
 bool Session::cached(const Spec &spec, const Grid &grid) const { return solved_.count(solveKey(spec, grid)) != 0; }
 
@@ -587,12 +646,7 @@ const Session::Solved &Session::solve(const Spec &spec, const Grid &grid) {
   const std::string key = solveKey(spec, grid);
   auto it = solved_.find(key);
   if (it != solved_.end()) return it->second;
-  Core core(spec);
-  auto ops = std::make_shared<const Operators>(probeOperators(core, grid));
-  auto modes = std::make_shared<const Modes>(solveModes(ops->at("B"), ops->at("L"), grid, lambdaBound(spec)));
-  std::shared_ptr<const StressModes> airy;
-  if (spec.airyModes) airy = std::make_shared<const StressModes>(airyModes(ops->at("L"), grid, spec.airyModes, spec.coupling));
-  return solved_[key] = Solved{modes, ops, airy};
+  return solved_[key] = solveFor(spec, grid);
 }
 
 Voice *Session::voiceFor(const std::string &piece) {
@@ -635,7 +689,10 @@ Value valueOf(const Json &v) {
 }
 }  // namespace
 
-void Session::set(const std::string &piece, const Json &values, std::optional<double> at) {
+void Session::put(const std::string &piece, const Json &values) { set(piece, values, std::nullopt, false); }
+void Session::set(const std::string &piece, const Json &values, std::optional<double> at) { set(piece, values, at, true); }
+
+void Session::set(const std::string &piece, const Json &values, std::optional<double> at, bool act) {
   Settings &s = settingsFor(piece);
   const InstrumentDef &def = *instrument(resonant::piece(piece)->inst);
   std::vector<std::string> needs;   // in order, each once (the JavaScript's Set)
@@ -645,7 +702,7 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
   for (const auto &[key, value] : values.object()) {
     if (key == "vol" || key == "room") {
       shared_->set(key, valueOf(value));
-      postMaster();
+      if (act) postMaster();
       continue;
     }
     if (key == "simRate") {
@@ -654,7 +711,10 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
       continue;
     }
     if (key == "mic") mic_[piece] = {value.array().at(0).number(), value.array().at(1).number()};
-    else if (key == "gridSize") gridSize_[piece] = value.num("cpu") ? std::optional<unsigned>(unsigned(*value.num("cpu"))) : std::nullopt;
+    else if (key == "gridSize") {
+      gridSize_[piece] = value.num("cpu") ? std::optional<unsigned>(unsigned(*value.num("cpu"))) : std::nullopt;
+      gpuGridSize_[piece] = value.num("gpu") ? std::optional<unsigned>(unsigned(*value.num("gpu"))) : std::nullopt;
+    }
     else s.set(key, valueOf(value));
     const ControlDef *c = nullptr;
     for (const ControlDef &x : def.controls)
@@ -662,6 +722,7 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
     if (key == "backend" || key == "mic" || key == "gridSize" || key == "shape") need(key == "mic" ? "mic" : "rebuild");
     else if (c) need(c->on == "rod" ? "rod:" + key : c->on);
   }
+  if (!act) return;
   if (std::find(needs.begin(), needs.end(), "all") != needs.end()) return buildAll(piece);
   Voice *v = voice(piece);
   if (!v) return;   // applied when it is built
@@ -685,9 +746,18 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
   }
 }
 
+void Session::tick(const Clock &clock) {
+  if (gpu_) gpu_->beginFrame();
+  for (auto &[p, v] : voices_) v->tick(clock);
+  if (gpu_) gpu_->endFrame();
+}
+
 void Session::postMaster() {
-  mixer_.setGain(masterGain(shared_->num("vol", NAN)));
-  mixer_.setRoom(shared_->num("room", NAN));
+  audio_.master(masterGain(shared_->num("vol", NAN)), shared_->num("room", NAN));
+}
+
+Session::~Session() {
+  for (auto &[p, v] : voices_) v->drop();
 }
 
 void Session::drop(const std::string &piece) {
@@ -706,10 +776,48 @@ constexpr unsigned BLOCK = 128;           // samples the mixer renders at a time
 constexpr unsigned CHUNK = 8 * BLOCK;     // samples between event deliveries
 constexpr unsigned MARGIN = 256;
 constexpr unsigned LEAD = 2 * MARGIN;     // events go to the voices this many samples before their chunk
+constexpr unsigned PASSES = 16;           // GPU ticks a chunk at most (each after the last's batches are delivered)
 }  // namespace
 
-Offline::Offline(double rate, std::uint32_t seed)
-    : rate_(rate), mixer_(rate, [this] { return double(n_) / rate_; }), session_(mixer_, seed) {}
+Offline::Offline(double rate, std::uint32_t seed, GpuHost *gpu, bool wire)
+    : gpu_(gpu),
+      rate_(rate),
+      mixer_(rate, [this] { return double(n_) / rate_; }),
+      wire_(wire ? loopback(mixer_) : nullptr),
+      session_(wire_ ? *wire_ : static_cast<Audio &>(mixer_), seed, gpu) {}
+Offline::~Offline() = default;
+
+struct Offline::Run {
+  std::vector<const Json *> events;
+  std::vector<std::string> pieces;
+  std::size_t total = 0, next = 0;
+  unsigned pass = 0;   // GPU ticks this chunk, less one
+  Result out;
+  std::vector<double> watch;   // observe's times (s), sorted, and the next to take
+  std::size_t watched = 0;
+  std::vector<std::string> watchPieces;
+};
+
+void Offline::observe(std::vector<double> times, std::vector<std::string> pieces) {
+  for (double t : times)
+    if (!(t >= 0)) throw std::invalid_argument("observe: a time is a number of seconds, 0 or more");
+  std::sort(times.begin(), times.end());
+  watchTimes_ = std::move(times);
+  watchPieces_ = std::move(pieces);
+}
+
+// the pictures due by the end of the block just mixed (a time in a block: taken at its end), or all left (end)
+void Offline::snap(bool end) {
+  Run &R = *run_;
+  while (R.watched < R.watch.size() && (end || R.watch[R.watched] * rate_ < double(n_))) {
+    const double t = R.watch[R.watched++];
+    for (const std::string &p : R.watchPieces.empty() ? R.pieces : R.watchPieces) {
+      Voice *v = session_.voice(p);
+      if (!v) continue;
+      R.out.snapshots.push_back({t, p, v->grid().NN ? v->grid().G : 0u, v->view, v->backend});
+    }
+  }
+}
 
 Gesture gestureOf(const Json &e, std::optional<double> at) {
   Gesture g;
@@ -750,7 +858,21 @@ void Offline::apply(const Json &e) {
 }
 
 Offline::Result Offline::render(const Json &score, bool stems) {
+  start(score, stems);
+  while (advance()) {
+    while (gpu_ && gpu_->reading()) {
+      if (!gpu_->settle()) throw std::runtime_error("the GPU did not finish a batch");
+      if (!again()) break;
+    }
+    mix();
+  }
+  return finish();
+}
+
+void Offline::start(const Json &score, bool stems) {
   Session &s = session_;
+  run_ = std::make_unique<Run>();
+  Run &R = *run_;
   if (auto b = score.str("backend")) s.shared().set("backend", *b);
   if (const Json *m = score.get("master")) {
     if (auto v = m->num("volume")) s.shared().set("vol", *v);
@@ -776,7 +898,10 @@ Offline::Result Offline::render(const Json &score, bool stems) {
     if (const Json *k = kit ? kit->get(p) : nullptr)
       for (const auto &[key, v] : k->object()) {
         if (key == "mic") s.micOf(p) = {v.array().at(0).number(), v.array().at(1).number()};
-        else if (key == "gridSize") s.gridSizeOf(p) = v.num("cpu") ? std::optional<unsigned>(unsigned(*v.num("cpu"))) : std::nullopt;
+        else if (key == "gridSize") {
+          s.gridSizeOf(p) = v.num("cpu") ? std::optional<unsigned>(unsigned(*v.num("cpu"))) : std::nullopt;
+          s.gridSizeOf(p, true) = v.num("gpu") ? std::optional<unsigned>(unsigned(*v.num("gpu"))) : std::nullopt;
+        }
         else st.set(key, valueOf(v));
       }
   }
@@ -787,10 +912,18 @@ Offline::Result Offline::render(const Json &score, bool stems) {
   const double last = events.empty() ? 0 : events.back()->num("t").value_or(0);
   const auto seconds = score.num("seconds");
   const std::size_t total = std::size_t(std::ceil((seconds ? *seconds : last + score.num("tail").value_or(2)) * rate_));
-  Result out{std::vector<float>(total), std::vector<float>(total), {}, rate_};
+  R.total = total;
+  R.events = std::move(events);
+  R.pieces = pieces;
+  for (const std::string &p : watchPieces_)
+    if (std::find(pieces.begin(), pieces.end(), p) == pieces.end()) throw std::invalid_argument("observe: " + p + " is not in the score");
+  R.watch = std::exchange(watchTimes_, {});
+  R.watchPieces = std::exchange(watchPieces_, {});
+  R.out = Result{std::vector<float>(total), std::vector<float>(total), {}, rate_, 0, {}};
+  Result &out = R.out;
   if (stems) {
     for (const std::string &p : pieces) out.stems[p].assign(total, 0.0f);
-    mixer_.tap = [&](const std::string &id, const float *x, unsigned L) {
+    mixer_.tap = [this, &s, &out, total](const std::string &id, const float *x, unsigned L) {
       for (const std::string &p : s.pieces())
         if (Voice *v = s.voice(p); v && v->id == id) {
           auto it = out.stems.find(p);
@@ -801,19 +934,49 @@ Offline::Result Offline::render(const Json &score, bool stems) {
         }
     };
   }
-  std::size_t next = 0;
-  while (n_ < total) {
-    while (next < events.size() && events[next]->num("t").value_or(0) * rate_ < double(n_ + CHUNK + LEAD)) apply(*events[next++]);
-    const std::size_t end = std::min<std::size_t>(total, n_ + CHUNK);
-    while (n_ < end) {
-      const auto [l, r] = mixer_.render(BLOCK);
-      const std::size_t m = std::min<std::size_t>(BLOCK, total - n_);
-      std::copy_n(l, m, out.left.begin() + std::ptrdiff_t(n_));
-      std::copy_n(r, m, out.right.begin() + std::ptrdiff_t(n_));
-      n_ += BLOCK;
-    }
+}
+
+bool Offline::advance() {
+  Run &R = *run_;
+  if (n_ >= R.total) return false;
+  // the events due by the end of this chunk (and a little beyond), with their times; then every GPU voice's batch
+  while (R.next < R.events.size() && R.events[R.next]->num("t").value_or(0) * rate_ < double(n_ + CHUNK + LEAD)) apply(*R.events[R.next++]);
+  R.pass = 0;
+  if (gpu_) session_.tick(clock());
+  return true;
+}
+
+Clock Offline::clock() const { return {true, double(n_) / rate_, rate_, (CHUNK + MARGIN) / rate_, 4096}; }
+
+bool Offline::again() {
+  // a batch cut short (at an event that must wait for the next) leaves its voice behind: tick again (a voice as
+  // far ahead as it wants sends nothing), as src/core/offline.js does
+  Run &R = *run_;
+  if (!gpu_ || ++R.pass >= PASSES) return false;
+  session_.tick(clock());
+  return true;
+}
+
+void Offline::mix() {
+  Run &R = *run_;
+  if (gpu_ && !gpu_->errors().empty()) throw std::runtime_error("the engine failed: " + gpu_->errors().front());
+  const std::size_t end = std::min<std::size_t>(R.total, n_ + CHUNK);
+  while (n_ < end) {
+    const auto [l, r] = mixer_.render(BLOCK);
+    const std::size_t m = std::min<std::size_t>(BLOCK, R.total - n_);
+    std::copy_n(l, m, R.out.left.begin() + std::ptrdiff_t(n_));
+    std::copy_n(r, m, R.out.right.begin() + std::ptrdiff_t(n_));
+    n_ += BLOCK;
+    snap();
   }
+}
+
+Offline::Result Offline::finish() {
+  snap(true);   // times at or past the end: the pictures as the render ends
   mixer_.tap = nullptr;
+  Result out = std::move(run_->out);
+  out.unders = mixer_.unders;
+  run_.reset();
   return out;
 }
 

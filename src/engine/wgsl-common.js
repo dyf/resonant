@@ -94,10 +94,10 @@ export const FINGER_ON_WGSL = 'let fingerOn = Q.fdamp > 0.0 || Q.pl0 != 0.0 || Q
 /**
  * Workgroup-wide sums of R per-thread values in private array v, results into out (every thread), through the
  * workgroup array 'red' (redFloats in wgsl.js). With subgroups: one partial per subgroup, then summed inside each
- * subgroup; without: every thread's value, folded to 32 partials, then summed by every thread.
+ * subgroup; without: every thread's value, folded to 32 partials, then summed by every thread. NSG: the subgroups'
+ * stride in 'red', max(WG / 4, 32) (a number, or a template's placeholder: wgsl-template.js).
  */
-export function reduceWGSL(subgroups, WG) {
-  const NSG = Math.max(WG / 4, 32);
+export function reduceWGSL(subgroups, NSG) {
   return (R, v, out) => subgroups ? `{
       let nsg = WG / sgs; let sg = li / sgs;
       for (var a = 0u; a < ${R}u; a++) { let t = subgroupAdd(${v}[a]); if (sgi == 0u) { red[a * ${NSG}u + sg] = t; } }

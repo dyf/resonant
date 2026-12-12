@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BassEngine } from '../../src/strings/engine.js';
+import { skip, BassEngine } from '../engine.js';
 import { bassModel, BASS_DEFAULTS, fretLength } from '../../src/strings/model.js';
-import { wasmInstance, rms } from './helpers.js';
+import { rms } from './helpers.js';
 
 const fs = 48000;
-const bass = () => { const e = new BassEngine(wasmInstance()); e.setModel(bassModel({}, fs)); return e; };
+const bass = () => { const e = new BassEngine(); e.setModel(bassModel({}, fs)); return e; };
 const cents = (f, ref) => 1200 * Math.log2(f / ref);
 
 /** Strongest frequency between lo and hi in x[i0, i0 + n) (Hann window, fine steps). */
@@ -19,7 +19,7 @@ function peakHz(x, i0, n, lo, hi, step = 0.005) {
   return bf;
 }
 
-test('bass: each open string and its 12th fret sound in tune (a soft pluck)', () => {
+test('bass: each open string and its 12th fret sound in tune (a soft pluck)', { skip }, () => {
   BASS_DEFAULTS.strings.forEach((s, i) => {
     for (const fret of [0, 12]) {
       const e = bass(); e.fret(i, fret); e.pluck(i, { force: 0.3 });
@@ -31,7 +31,7 @@ test('bass: each open string and its 12th fret sound in tune (a soft pluck)', ()
   });
 });
 
-test('bass: a hard pluck starts sharp and settles (tension modulation)', () => {
+test('bass: a hard pluck starts sharp and settles (tension modulation)', { skip }, () => {
   const e = bass(); e.pluck(0, { force: 10 });
   const x = Float32Array.from(e.run(fs * 3).pickup);
   const early = peakHz(x, 0, 16384, 40, 43), late = peakHz(x, 2 * fs, 32768, 40, 43);
@@ -39,7 +39,7 @@ test('bass: a hard pluck starts sharp and settles (tension modulation)', () => {
   assert.ok(cents(early, late) < 40);
 });
 
-test('bass: a muting hand stops a ringing string; a free one rings for seconds', () => {
+test('bass: a muting hand stops a ringing string; a free one rings for seconds', { skip }, () => {
   const e = bass(); e.pluck(1, { force: 4 });
   const ring = Float32Array.from(e.run(fs).pickup);
   const free = bass(); free.pluck(1, { force: 4 });
@@ -51,7 +51,7 @@ test('bass: a muting hand stops a ringing string; a free one rings for seconds',
   assert.ok(rms(ringing, 2 * fs - 4800, 4800) > a / 10, 'free: within 20 dB a second later');
 });
 
-test('bass: a hammer-on keeps the string ringing at the new note; stable at any force', () => {
+test('bass: a hammer-on keeps the string ringing at the new note; stable at any force', { skip }, () => {
   const e = bass(); e.pluck(0, { force: 4 });
   e.run(fs / 2);
   e.fret(0, 7);

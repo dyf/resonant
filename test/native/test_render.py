@@ -1,5 +1,5 @@
-"""The C++ runtime built natively, rendering scores, against the JavaScript's offline renderer (docs/native.md, step 3,
-module 9). The WebAssembly build of the same C++ matches the JavaScript to the bit (test/runtime/session.test.js);
+"""The C++ runtime built natively, rendering scores, against the same C++ built for WebAssembly (bin/render.js, the page's
+engine; docs/native.md, step 3, module 9), which plays as the JavaScript runtime did to the bit (test/fixtures);
 natively the kernels round differently (FMA, vectors of 8: test_kernels.py), so here the checks have tolerances:
 
     cmake --build build-native && uv run pytest test/native/test_render.py
@@ -11,7 +11,7 @@ natively the kernels round differently (FMA, vectors of 8: test_kernels.py), so 
 - the pieces that are not chaotic (the shaped drum, kick, toms, bass, guitar): every stem of whole scores within -40
   dB (-46 measured: the floor tom, its contact as above);
 - the chaotic ones (snare, hi-hat, crash, ride): each stem's band spectrum within 1.5 dB and its envelope within 1.2
-  dB, the step 0 metric. Calibrated: a 1e-7 nudge of the strokes moves the JavaScript against itself by up to 0.73
+  dB, the step 0 metric. Calibrated: a 1e-7 nudge of the strokes moved the JavaScript against itself by up to 0.73
   (the crash's spectrum) and 0.80 (the hi-hat's envelope); native against the JavaScript measured 1.22 and 0.97 over
   four nudges of the groove;
 - the mix: within the step 0 limits (test/reference/renders.js BAND_LIMIT: 1.2 and 0.6; 0.23 and 0.28 measured).
@@ -25,8 +25,8 @@ import pytest
 import kernels as K
 import renders as R
 
-pytestmark = pytest.mark.skipif(not R.EXE.exists() or not (R.ROOT / 'dist' / 'kit.wasm').exists(),
-                                reason='needs the native runtime and the engine: npm run build && npm run runtime')
+pytestmark = pytest.mark.skipif(not R.EXE.exists() or not (R.ROOT / 'dist' / 'runtime' / 'engine-page.mjs').exists(),
+                                reason='needs the native runtime and the engine: cmake --build build-native && npm run runtime')
 ONSET_LIMIT, CONTACT_LIMIT, LINEAR_LIMIT = -75, -50, -40
 CONTACT = {'kick', 'tom1', 'floor'}
 CHAOTIC = {'snare', 'hihat', 'crash', 'ride'}
@@ -45,7 +45,7 @@ def test_onset(piece):
     assert np.abs(a).max() > 0
     err = K.waveform_db(a[:n].astype(np.float64), b[:n])
     limit = CONTACT_LIMIT if piece in CONTACT else ONSET_LIMIT
-    assert err < limit, f'{piece}: its first 2 ms {err:.1f} dB from the JavaScript\'s (limit {limit})'
+    assert err < limit, f'{piece}: its first 2 ms {err:.1f} dB from the WebAssembly\'s (limit {limit})'
 
 
 @pytest.fixture(scope='module', params=sorted(R.SCORES))
@@ -66,14 +66,14 @@ def test_scores(rendered):
         elif p in CHAOTIC:
             assert e['spectrum'] <= CHAOS_LIMIT['spectrum'] and e['envelope'] <= CHAOS_LIMIT['envelope'], f'{name}: {p} {e}'
         else:
-            assert e['waveform'] < LINEAR_LIMIT, f'{name}: {p} {e["waveform"]:.1f} dB from the JavaScript\'s (limit {LINEAR_LIMIT})'
+            assert e['waveform'] < LINEAR_LIMIT, f'{name}: {p} {e["waveform"]:.1f} dB from the WebAssembly\'s (limit {LINEAR_LIMIT})'
     print(f'{name}: ' + '; '.join(report))
 
 
 def test_errors(tmp_path):
-    """What the JavaScript refuses, the native renderer refuses too, with the reason."""
+    """What the WebAssembly build refuses, the native renderer refuses too, with the reason. (backend gpu without a GPU:
+    'no GPU', which test_gpu.py's renders skip on.)"""
     for score, why in [({'events': [R.hit(0, 'cowbell')]}, 'no piece cowbell'),
-                       ({'backend': 'gpu', 'events': [R.hit(0, 'snare')]}, 'no GPU'),
                        ({'kit': {'kick': {'kmic': 'top'}}, 'events': [R.hit(0, 'kick')]}, 'no top mic')]:
         (tmp_path / 's.json').write_text(json.dumps(score), encoding='utf-8')
         r = subprocess.run([str(R.EXE), str(tmp_path / 's.json'), str(tmp_path / 'o.wav')], capture_output=True, text=True)

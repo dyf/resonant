@@ -16,8 +16,10 @@
  * (src/engine/wgsl-tokens.js), so a name is only ever a name and brackets match.
  */
 import { genWGSL, genRetimeWGSL } from './wgsl.js';
-import { MATH_WGSL } from './wgsl-common.js';
+import { MATH_WGSL, sumsPerStep } from './wgsl-common.js';
+import { splitCounts } from './wgsl-split.js';
 import { tokens, text, closing, declarations, isName } from './wgsl-tokens.js';
+import { ph, expand, kernelNumbers } from './wgsl-template.js';
 
 /** Where an instrument's data sits in the shared buffers (in 4-byte words). */
 export const KIT_BUFFERS = ['rw', 'ro', 'rou', 'xba'];
@@ -32,9 +34,11 @@ const MATH_NAMES = new Set(declarations(tokens(MATH_WGSL)).map((d) => d.name));
  * kernel's tokens and top-level declarations (src/engine/wgsl-tokens.js), not on patterns in its text.
  */
 function rewrite(code, i, bases) {
-  const decls = declarations(tokens(code));
+  const decls = declarations(tokens(code)), template = typeof i === 'string';
   let struct = '', wf = 0, run = null;
-  const wg = {}, wu = {}, suffixed = new Set(), keep = [];
+  const wg = {}, wu = {}, suffixed = new Set(), keep = [], wgList = [];
+  // a template's workgroup arrays sit at placeholders (wgsl-template.js): their sizes may be placeholders too
+  const place = (name, size) => { if (!template) { const o = wf; wf += +size; return o; } wgList.push([name, size]); return ph(`W_${name}`); };
   for (const d of decls) {
     if (d.kind === 'enable' || d.kind === 'override') continue;                       // the kit says what it enables
     if (MATH_NAMES.has(d.name) && d.kind !== 'var') continue;                         // the shared maths: once, in the kit
@@ -45,8 +49,8 @@ function rewrite(code, i, bases) {
     if (d.kind === 'var' && (d.space === 'uniform' || d.space === 'storage')) continue; // bindings: the kit's own
     if (d.kind === 'var' && d.space === 'workgroup') {                                // workgroup memory: a region of W
       const t = d.toks, c = t.findIndex((x) => x.v === ':'), ty = t[c + 1].v;
-      if (ty === 'array') { const el = t[c + 3].v, n = +t[c + 5].v; (el === 'f32' ? wg : wu)[d.name] = wf; wf += n; }
-      else { wu[d.name] = wf; wf += 1; }
+      if (ty === 'array') { const el = t[c + 3].v; (el === 'f32' ? wg : wu)[d.name] = place(d.name, t[c + 5].v); }
+      else wu[d.name] = place(d.name, '1');
       continue;
     }
     if ((d.kind === 'const' || d.kind === 'fn') && !(d.kind === 'fn' && d.entry)) suffixed.add(d.name);
@@ -77,7 +81,7 @@ function rewrite(code, i, bases) {
     out.push(R(t.slice(k)));
   }
   if (!run) throw new Error('kit: a kernel without an entry point');
-  return { code: out.join(''), struct, run: run.name, params: run.params.map((p) => p.name), wf };
+  return { code: out.join(''), struct, run: run.name, params: run.params.map((p) => p.name), ...(template ? { wg: wgList } : { wf }) };
 }
 
 /**
@@ -123,6 +127,11 @@ function renamer({ arrays, wu, suffixed, i }) {
  */
 export function genWGSLKit(voices, WG, { subgroups = false } = {}) {
   const parts = voices.map((v, i) => rewrite(v.modal ? v.kind.wgsl({ subgroups, WG, kit: true }) : genWGSL(v.spec, v.grid, WG, { subgroups }), i, v.bases));
+  return assembleKit(voices, parts, WG, subgroups);
+}
+
+/** The kit's kernel around its voices' rewritten kernels (parts: { code, struct, run, params, wf }). */
+function assembleKit(voices, parts, WG, subgroups) {
   const WF = Math.max(1, ...parts.map((p) => p.wf));
   let first = 0;
   const calls = parts.map((p, i) => {
@@ -152,8 +161,8 @@ fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: ve
 }
 
 /** The step-length change pass for one instrument of the kit (its own small pipeline, on the shared buffers). */
-export function genRetimeWGSLKit(spec, grid, bases) {
-  const decls = declarations(tokens(genRetimeWGSL(spec, grid)));
+export function genRetimeWGSLKit(spec, grid, bases, { template = false } = {}) {
+  const decls = declarations(tokens(genRetimeWGSL(spec, grid, { template })));
   const arrays = Object.fromEntries(Object.entries({ st: 'rw', cr: 'rw', ix: 'rou' }).map(([n, buf]) => [n, [buf, bases[n]]]));
   const R = renamer({ arrays, wu: {}, suffixed: new Set(), i: null });
   const out = [];
@@ -167,4 +176,72 @@ export function genRetimeWGSLKit(spec, grid, bases) {
     out.push(d.kind === 'fn' ? R(d.toks) : text(d.toks));
   }
   return out.join('');
+}
+
+/* ------------------------------ templates (wgsl-template.js) ------------------------------ */
+
+const TEMPLATE_BASES = Object.fromEntries(Object.keys(STORAGE).map((n) => [n, ph(`B_${n}`)]));
+/** Which kind of kernel a grid instrument has (wgsl-template.js NUMBER_KEYS). */
+export const gridKernelKind = (spec) => (spec.contact ? 'split' : spec.coupling ? 'coupled' : 'plain');
+
+const kitPart = (p) => ({ code: p.code, struct: p.struct, params: p.params, wg: p.wg });
+/** A grid instrument's kit-ready kernel as a template (its numbers, index and bases as placeholders). */
+export const gridTemplate = (spec, subgroups) => kitPart(rewrite(genWGSL(spec, null, null, { subgroups, template: true }), ph('I'), TEMPLATE_BASES));
+/** A modal kind's (the kick's, the strings') kit-ready kernel for WG threads as a template. */
+export const modalTemplate = (kind, WG, subgroups) => kitPart(rewrite(kind.wgsl({ subgroups, WG, kit: true }), ph('I'), TEMPLATE_BASES));
+/** A grid instrument's step-change pass in the kit as a template. */
+export const retimeTemplate = (spec) => genRetimeWGSLKit(spec, null, TEMPLATE_BASES, { template: true });
+
+/**
+ * Every template the hosts need: { grid: { id: { kind, NA, kernel: [without subgroups, with], retime } },
+ * modal: { kind: { WG: [without, with] } } } for the kit's workgroup sizes. The build writes it (build/kit-data.js:
+ * dist/kit_wgsl.inc for the C++ host; the page's bundle gets it as globalThis.__RESONANT_WGSL__).
+ */
+export const KIT_WG = [256, 512];
+export function kitTemplates(specs, kinds, WGs = KIT_WG) {
+  const grid = {}, modal = {};
+  for (const s of specs) {
+    grid[s.id] = { name: s.name, kind: gridKernelKind(s), NA: s.coupling && !s.contact ? sumsPerStep(s) : 0,
+      kernel: [false, true].map((sg) => gridTemplate(s, sg)), retime: retimeTemplate(s) };
+  }
+  for (const k of kinds) modal[k.name] = Object.fromEntries(WGs.map((WG) => [WG, [false, true].map((sg) => modalTemplate(k, WG, sg))]));
+  return { math: MATH_WGSL, grid, modal };
+}
+
+// the templates: the build's (the page), else made from the generators on first use (and kept)
+const made = new Map();
+const builtTemplates = () => (globalThis.__RESONANT_WGSL_BUILT__ ? globalThis.__RESONANT_WGSL__ : null);
+const once = (key, f) => { if (!made.has(key)) made.set(key, f()); return made.get(key); };
+const gridT = (spec, sg) => builtTemplates()?.grid[spec.id]?.kernel[+sg] ?? once(`g:${spec.id}:${sg}`, () => gridTemplate(spec, sg));
+const modalT = (kind, WG, sg) => builtTemplates()?.modal[kind.name]?.[WG]?.[+sg] ?? once(`m:${kind.name}:${WG}:${sg}`, () => modalTemplate(kind, WG, sg));
+const retimeT = (spec) => builtTemplates()?.grid[spec.id]?.retime ?? once(`r:${spec.id}`, () => retimeTemplate(spec));
+
+/** A grid instrument's kernel numbers for its grid (as wgsl-template.js kernelNumbers). */
+export function gridNumbers(spec, grid, WG) {
+  const kind = gridKernelKind(spec), NI = grid.ix.length;
+  if (kind === 'split') { const { NI0, NI1 } = splitCounts(grid); return kernelNumbers(kind, { G: grid.G, NI, NI0, NI1, WG }); }
+  return kernelNumbers(kind, { G: grid.G, NI, WG, NA: kind === 'coupled' ? sumsPerStep(spec) : 0 });
+}
+
+/** A template part filled in for voice i: its index, its bases, its numbers, its workgroup arrays' places. */
+function fill(t, i, bases, numbers = {}) {
+  const n = { ...numbers, I: i };
+  for (const k of Object.keys(STORAGE)) n[`B_${k}`] = bases[k] ?? 0;
+  let wf = 0;
+  for (const [name, size] of t.wg) { n[`W_${name}`] = wf; wf += +expand(size, n); }
+  return { code: expand(t.code, n), struct: expand(t.struct, n), run: `run_${i}`, params: t.params, wf };
+}
+
+/** The kit's kernel from the templates: the same text genWGSLKit writes (voices as there). */
+export function kitFromTemplates(voices, WG, { subgroups = false } = {}) {
+  const parts = voices.map((v, i) => (v.modal ? fill(modalT(v.kind, WG, subgroups), i, v.bases)
+    : fill(gridT(v.spec, subgroups), i, v.bases, gridNumbers(v.spec, v.grid, WG))));
+  return assembleKit(voices, parts, WG, subgroups);
+}
+
+/** A kit voice's step-change pass from its template: the same text genRetimeWGSLKit writes. */
+export function retimeFromTemplate(spec, grid, bases) {
+  const n = kernelNumbers('retime', { G: grid.G, NI: grid.ix.length });
+  for (const k of Object.keys(STORAGE)) n[`B_${k}`] = bases[k] ?? 0;
+  return expand(retimeT(spec), n);
 }

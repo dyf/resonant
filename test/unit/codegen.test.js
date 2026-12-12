@@ -8,7 +8,7 @@ import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { genWGSL } from '../../src/engine/wgsl.js';
 import { genCProgram } from '../../src/engine/c.js';
-import { wasiClang } from '../../build/build.js';
+import { wasiClang } from '../../build/wasm.js';
 
 test('WGSL is generated for every instrument at several sizes and thread counts', () => {
   for (const spec of Object.values(INSTRUMENTS)) for (const G of [24, 44, 64]) for (const WG of [256, 1024]) {

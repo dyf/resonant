@@ -1,16 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CpuCore } from '../../src/cpu/core.js';
+import { cppCore } from '../engine.js';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-let instance;
-/** The WebAssembly engine from the last build (npm test builds first). */
-export function wasmInstance() {
-  instance ??= new WebAssembly.Instance(new WebAssembly.Module(readFileSync(join(ROOT, 'dist', 'kit.wasm'))));
-  return instance;
-}
-export const cpuCore = (spec) => new CpuCore(wasmInstance(), spec);
+/** A grid core: the engine's (test/engine.js). */
+export const cpuCore = (spec) => cppCore(spec);
 /** A CPU core set up on a grid, with the plate coupling's stress modes loaded when the instrument has one. */
 export async function coupledCore(spec, grid) {
   const core = cpuCore(spec); core.setup(grid);

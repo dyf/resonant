@@ -1,80 +1,76 @@
 # The engine without the browser
 
 Resonant is a simulator first. The browser page is one way to run it: in real time, with controls and a
-picture. The same engine also runs headless in Node, as fast as the machine allows: a scene and a score go
-in, a recording comes out, on the CPU or the GPU. This document says how the code is divided so that both
-work, and what each part may depend on.
+picture. The same engine also runs headless, as fast as the machine allows: a scene and a score go in, a
+recording comes out, on the CPU or the GPU. It runs in Node (the WebAssembly the page runs) and natively (the
+same C++ built for the machine). This document says how the engine is divided so that all of these work, and
+what each part may depend on.
 
-## What was in the way
-
-The physics already ran anywhere: the generated WebAssembly (`src/cpu/core.js`), the modal engines
-(`src/modal`, `src/kick`, `src/strings`) and the signal processing (`src/dsp`) never touched the page. What
-made them a band did not:
-
-- **Time was wall-clock time.** The page advanced the GPU voices in `requestAnimationFrame`, placed gestures
-  in milliseconds plus an output delay, and kept the GPU a fixed time ahead of the sound card. A simulator
-  counts samples: render the next N, with these events at these sample times, as fast as possible.
-- **The mix lived in the audio worklet.** The master bus, the limiter, the room, the ring and port voices and
-  the conversion to the sound card's rate were the `AudioWorkletProcessor` itself, using its globals
-  (`sampleRate`, `currentTime`).
-- **The band lived in the page script.** The voices, each piece's settings, building and rebuilding a voice,
-  where a stroke lands, what a control change does: all in `src/app/main.js`, among the controls and drawing.
-- **The GPU was looked up**, as `navigator.gpu`, not given.
-- **Some things were not repeatable.** Strums and strokes from the keys scatter by `Math.random()`, and a
-  new kick tuning waits for a timer.
+There is one engine: the C++ in `runtime/` (`docs/native.md`). The page, Node and native builds all run it.
+Until step 4 of `docs/native.md` the page ran a JavaScript runtime of its own; the C++ was ported from it, and
+matched it to the bit before it was deleted (its outputs are frozen in `test/fixtures`).
 
 ## The layers
 
 ```
-  physics      src/cpu/core.js, src/modal, src/kick, src/strings, src/dsp, src/engine, src/parts
-     |         (generated kernels, modal engines, pickups and amps; no I/O, no clock)
-  voices       src/cpu/sim.js         a voice simulating on the CPU (wherever it runs)
-               src/core/voices.js     a playing instrument: gestures to engine events, grid and modes, sleep
-               src/core/gpu.js        the GPU host: kernels, batches, read-back (given a WebGPU device)
+  kernels      dist/kit.c             generated: every instrument's grid kernels, the modal and assembly
+                                      engines, the DSP's per-sample C (src/engine, src/modal, src/parts, src/dsp)
      |
-  band         src/core/mixer.js      the voices mixed: ring and port voices, levels, pans, the master bus
-               src/core/session.js    the kit: pieces, settings, voices, gestures, control changes
-               src/core/kit.js        the pieces of the kit and their defaults
+  physics      runtime/src/core.cpp, coupling.cpp, modes.cpp, modal.cpp, kick.cpp, strings.cpp, dsp.cpp,
+               assembly.cpp           the grid core, the plate coupling, modes, the two-head drums, the
+                                      strings, pickups, amps, resampler, master bus (no I/O, no clock)
      |
-  drivers      src/core/offline.js    render a score: in-process, sample-timed, deterministic
-               bin/render.js          the command line around it (WAV out, per-piece stems)
-               src/cpu/worklet.js     the mixer inside an AudioWorklet (the realtime sound)
+  voices       sim.cpp                a voice simulating on the CPU (wherever it runs), and sleep
+               session.cpp (Voice)    a playing instrument: gestures to messages, grid and modes, the hands
+               gpu.cpp, gpu_voices.cpp  the GPU host and its voices: kernels, batches, read-back (on WebGPU's
+                                      C API: Dawn natively and in Node, the browser's WebGPU in the page)
+     |
+  band         session.cpp (Mixer)    the voices mixed: ring and port voices, levels, pans, the master bus
+               session.cpp (Session)  the kit: pieces, settings, voices, gestures, control changes
+               instruments.cpp        the pieces of the kit and their defaults (from src/core/kit.js, built)
+     |
+  drivers      session.cpp (Offline)  render a score: in-process, sample-timed, deterministic
+               tools/render.cpp       natively: build-native/resonant-render
+               python/resonant/cli.py natively: the resonant command (resonant render, resonant pieces)
+               python/module.cpp      natively, for Python: resonant._resonant (python/resonant: Session)
+               engine/page.cpp        the page's module (engine-page.mjs): the session and the GPU in the
+                                      page, and the offline renderer bin/render.js runs in Node
+               engine/engine.cpp      engine.wasm: the mix in the audio worklet, CPU voices in threads, modes
                src/app/*              the page: realtime clock, Auto, threads, controls, input, picture
 ```
 
-Everything above the drivers runs in plain Node with no browser globals. The rule is tested: the headless
-tests render every piece with nothing but Node's own globals, and nothing under `src/core`, `src/cpu`,
-`src/modal`, `src/kick`, `src/strings`, `src/dsp`, `src/engine`, `src/parts`, `src/lang` or
-`src/instruments` names `window`, `document` or `requestAnimationFrame`.
+The page's JavaScript (`src/app`, and the thin hosts `src/cpu/worklet.js`, `src/cpu/voice-worker.js`,
+`src/modal/worker.js`) only routes bytes between the engine's copies on each thread, draws, and listens. The
+JavaScript under `src/engine`, `src/modal`, `src/kick`, `src/strings`, `src/parts`, `src/lang` and
+`src/instruments` is the build's: it generates the kernels, the WGSL and the instruments' data the engine is
+compiled with, and the tests use it as a reference.
 
 ### The voices talk in messages
 
-A CPU voice has two halves: the playing half (`src/core/voices.js`) turns gestures and controls into
-messages, and the simulating half (`src/cpu/sim.js`) acts on them. In the browser the messages cross to the
-audio thread or a worker; headless they are function calls into the mixer in the same thread. The protocol
-is the same, so the code is: the offline renderer and the page run the same voices.
+A CPU voice has two halves: the playing half (in the session) turns gestures and controls into messages, and
+the simulating half (`sim.cpp`) acts on them. In the page the messages cross to the audio worklet or a voice
+thread as bytes (`wire.cpp`); headless they are function calls into the mixer in the same thread. Either way
+the session goes through a `Link`, so the offline renderer and the page run the same voices.
 
 A GPU voice runs its batches through the GPU host and posts the samples to a ring voice in the mixer. In the
-browser the batches keep a little ahead of the sound card; headless, the driver asks for each stretch, waits
-for the GPU to finish it (`GpuEngine.settle()`), then mixes.
+page the batches keep a little ahead of the sound card; headless, the driver asks for each stretch, waits for
+the GPU to finish it, then mixes (`Offline::start`, `advance`, `again`, `mix`, `finish`: in Node and the page
+the wait is the event loop's, which is why the steps are separate).
 
-### What a driver gives the session
+### What differs between places
 
-`new Session(env)`; env carries what differs between places:
-
-| env          | browser                                   | headless                                  |
-|--------------|-------------------------------------------|-------------------------------------------|
-| `audio`      | the AudioWorklet node (`src/app/audio.js`) | the mixer, called directly                |
-| `gpu`        | `GpuEngine` on `navigator.gpu`            | `GpuEngine` on Dawn (`webgpu` package), or none |
-| `pool`       | worker threads for CPU voices             | none: the mixer runs them in turn         |
-| `solver`     | modes solved in a Web Worker              | solved in the same thread                 |
-| `place`      | Auto: CPU or GPU by measured load         | fixed: the score's choice                 |
-| `random`     | `Math.random`                             | seeded                                    |
-| `immediate`  | false: a kick retuning waits for the slider to settle | true: applied at once        |
+| | page | Node (`bin/render.js`) | native (`resonant-render`) |
+|---|---|---|---|
+| the mix | the audio worklet (`engine.wasm`) | in-process | in-process |
+| CPU voices | voice threads, or the worklet | the mixer runs them in turn | side by side on a thread pool (`--threads`) |
+| the GPU | the browser's WebGPU | Dawn (the `webgpu` package), or none | Dawn linked in, or none |
+| modes | solved in the modes worker | solved in the same thread | solved in the same thread |
+| placing | Auto: CPU or GPU by measured load | the score's choice | the score's choice |
+| random | the session's generator, seeded from the clock | seeded | seeded |
 
 ### Time
 
-A score's times are seconds of output. The offline driver renders in blocks of 128 samples (as the worklet
+A score's times are seconds of output. The offline renderer renders in blocks of 128 samples (as the worklet
 does, so the CPU voices take the same steps); before each stretch it hands the session the events due in it,
 each with its time, and the voices place them at their sample exactly as they do live. Realtime, the page
 gives a gesture the audio clock's time plus the one output delay (`src/app/clock.js`).
@@ -82,10 +78,10 @@ gives a gesture the audio clock's time plus the one output delay (`src/app/clock
 ### What only realtime has
 
 Auto (moving a voice to the GPU when the CPU is overloaded), the output delay that grows after a dropout,
-worker threads, the CPU meter and the picture belong to the page. Headless, every piece keeps the backend the
+voice threads, the meters and the picture belong to the page. Headless, every piece keeps the backend the
 score gives it for the whole render, so a render is repeatable: the same score, backend and seed give the
-same samples on the same machine. (CPU and GPU differ from each other by rounding; the crash cymbal is
-chaotic, so its difference grows.)
+same samples on the same machine. (CPU and GPU differ from each other by rounding, and natively the kernels
+round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, so their differences grow.)
 
 ## The score
 
@@ -110,50 +106,80 @@ chaotic, so its difference grows.)
   player usually hits, scattered a little (seeded). `set` changes a piece's settings at `t`, as its control
   would.
 
+In Node, on the WebAssembly the page runs:
+
 ```
-npm run build
-node bin/render.js score.json -o out.wav [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds 4]
+npm run runtime
+node bin/render.js score.json -o out.wav [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds 4] [--seed n] [--pcm16]
 ```
 
 Writes a 32-bit float stereo WAV of the mix after the master bus, and with `--stems` one mono WAV per piece
 before its level and pan. `--backend gpu` needs Dawn's WebGPU for Node (`npm install webgpu`, an optional
 dependency).
 
-The C++ runtime renders the same scores natively, on the CPU, without Node (`docs/native.md`, module 9):
+Natively, without Node (`docs/native.md`, modules 9 and 10):
 
 ```
-npm run build && npm run runtime
-build-native/resonant-render score.json out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir]
+npm run build && cmake --build build-native
+build-native/resonant-render score.json out.wav [--backend cpu|gpu] [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--threads n]
 ```
 
-## What changed to get here
+`--threads`: how many threads render the voices, each block (default: one per hardware thread). The voices
+are mixed in their order after, so the output is the same for any count (`docs/native.md`, step 6).
 
-- `src/app/voices.js`, `gpu.js` and `kit.js` moved to `src/core`; the mix moved out of the worklet into
-  `src/core/mixer.js` (the worklet now only connects it to the sound card).
-- The page holds a `Session` for its pieces, settings, voices, gestures and the GPU frame; what stays in
-  `src/app/main.js` is the realtime driver (the output delay, Auto and its moves, threads) and the UI.
-- The kick and toms on the CPU start a stroke at its own sample. They used to start it at the start of the
-  simulation chunk it fell in, up to about 3 ms early; live, that was hidden in the jitter of the input.
-- A GPU voice that was asleep places a gesture at its time, from the audio clock, like every other voice. It
-  used to play it at once, ahead of the output delay the others keep.
-- `GpuEngine.create()` takes the WebGPU entry point; `GpuEngine.settle()` waits for every batch read back.
-- The voices draw random numbers from the session (`env.random`), and apply a kick retuning at once when the
-  session says (`env.immediate`).
+With the Python package installed (below), the same as a command, with `bin/render.js`'s options and the
+same bytes as `resonant-render`:
+
+```
+resonant render score.json [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s] [--seed n]
+                [--pcm16 | --bits 16|24|32] [--threads n]
+resonant pieces [--controls]
+```
+
+### From Python
+
+The same renderer as a module (`docs/native.md`, step 7). `npm run runtime` builds it into
+`build-native/python` when the project's `.venv` has nanobind (`uv sync`); `uv pip install ./python` installs it
+as the package `resonant` (`python/pyproject.toml`; `--config-settings=cmake.define.DAWN_DIR=...` for the GPU).
+
+```python
+import resonant
+sim = resonant.Session(threads=8)                # rate, backend, seed: the score's unless given
+sim.load_score("examples/groove.json")           # or sim.add("snare", tension=0.8) and events:
+sim.set("snare", tension=0.85, at=2.5)           # set, strike, note, gesture (any of a score's)
+sim.strike("snare", velocity=0.9, at=3.0)
+mix, stems = sim.render(seconds=6, stems=True, observe=[3.0, 3.1])   # (2, n) float32; {piece: (n,)}
+sim.observe("snare")                             # [Observation(t, engine, modes, u, e, strings, ...)]
+```
+
+Each render plays the score from the start: the same bytes as `resonant-render`'s. An observation is a piece's
+picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
+modes, a string instrument's strings, the kick's beater. Sims send one every 12 blocks (32 ms at 48 kHz); an
+observation is the latest by the end of the block its time falls in.
+
+## How it is tested
+
+- `test/runtime`: the engine's test build (`dist/runtime/runtime_test.mjs`) in Node: every part against the
+  JavaScript's frozen outputs (`test/fixtures`) or the build's JavaScript; its GPU against its CPU on Dawn.
+- `test/unit`: the instruments' behaviour on the engine (pitch, decay, rates, the hands, the amps), the NumPy
+  goldens, golden spectra and the reference renders (`test/reference`).
+- `test/native`: the native build against the WebAssembly one (`bin/render.js`), its GPU, its threads
+  (the same bytes for any count), the Python module (the renderer's bytes; the session's scores;
+  observation), and the `resonant` command (the renderer's bytes, its options).
+- `test/browser`: the page.
 
 ## Still to do
 
 - **Control changes through the session.** The page applies its controls' changes itself (`apply()` in
-  `src/app/main.js`, with its readouts); the offline renderer uses `Session.set`, which does the same from
-  the controls' declarations. The page should call it too.
-- **Dawn under Node, tested.** The GPU path is tested on the browser's WebGPU (`test/browser/test_offline.py`,
-  where the browser is only the device); `test/unit/headless.test.js` runs it on Dawn when the `webgpu`
-  package is installed, and skips otherwise.
-- **Speed.** Headless, the voices take turns in one thread: the full kit with the cymbals on the grid runs at
-  about half real time on the CPU. `worker_threads` (the realtime pool's protocol, with the driver waiting
-  for each stretch) would put them side by side.
-- **Observation.** Snapshots of a piece's field (displacement, energy), its active engine and modes at
-  chosen times, beside the audio: the picture the page draws, as data.
+  `src/app/main.js`, with its readouts) and stores the settings in the session; the offline renderer uses the
+  session's `set`, which does the same from the controls' declarations. The page should call it too.
+- **Speed.** Natively the voices run side by side (step 6): the groove at 3.9 times real time, against 2.7
+  on one thread. That stops at the slowest voice, the hi-hat; splitting a grid across threads by rows would
+  go further. In Node the voices still take turns in one thread (about 1.8 times real time):
+  `worker_threads` with the voice threads' protocol would put them side by side there too.
+- **Observation, finer.** Python has the page's pictures at chosen times (step 7). The sims' own state
+  (every cell, the modes' amplitudes) at any sample, not only every 12 blocks, would serve analysis better.
 - **MIDI files as scores.** The page's MIDI mapping (`src/app/midi.js`, the pieces' `gm` notes) already
   turns notes into gestures.
-- **A native build.** Planned in `docs/native.md`: one C++ runtime, built natively (threads, Dawn, a Python
-  module) and with Emscripten for the page.
+- **Playing as it renders, from Python.** A session renders a whole score at once; stepping it (render a
+  while, look, change, go on) would need `Offline`'s start, advance and mix exposed.

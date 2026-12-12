@@ -6,6 +6,7 @@
  * frets, rates and the tables' options (and changed instruments), and the engine (the assembly's whole block and
  * the pickups) through plucks, hammer-ons, a string changed twice in a run, damping, bends with vibrato, slides,
  * more events than a batch takes, changes waiting past a run, retabling every string, runs longer than a batch, and the strings' shapes.
+ * The engine, slides and bends as src/strings/engine.js (now gone) played them, frozen (test/fixtures/strings.json).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,8 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pow2 } from '../../src/engine/math.js';
 import { BASS_DEFAULTS, GUITAR_DEFAULTS, fretLength, modeCounts, fretGaps, pluckWeights, pointStiffness, stringModel } from '../../src/strings/model.js';
-import { StringEngine, slideSteps, bendTension } from '../../src/strings/engine.js';
-import { wasmInstance } from '../unit/helpers.js';
+import { frozen } from '../fixtures/frozen.js';
 
 const MOD = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'runtime', 'runtime_test.mjs');
 const skip = existsSync(MOD) ? false : 'needs the runtime built by Emscripten: npm run runtime';
@@ -29,6 +29,7 @@ function put(arr, T = Float64Array) {
   new T(rt.HEAPU8.buffer, p, arr.length).set(arr);
   return p;
 }
+const check = skip ? null : frozen('strings');
 const eq = (a, b, what) => { if (!Object.is(a, b)) assert.fail(`${what}: ${b} (C++) vs ${a} (JS)`); };
 function same(a, b, what) {
   assert.equal(b.length, a.length, `${what}: length`);
@@ -100,9 +101,8 @@ test('mode counts, the frets\' gaps, plucking weights and stiffness agree', { sk
   }
   const s = rt._malloc(16 * 30);
   for (const [a, b, d] of [[0, 5, 0.12], [7, 2, 0.3], [3, 3, 0.1], [12, 0, 1]]) {
-    const js = slideSteps(a, b, d);
-    rt._rs_slide_steps(a, b, d, s);
-    same(js.flatMap((x) => [x.fret, x.t]), f64(s, 2 * js.length), `slide ${a} to ${b}`);
+    const n = rt._rs_slide_steps(a, b, d, s);
+    check(`slide ${a} to ${b}`, f64(s, 2 * n).slice());
   }
   rt._free(s);
 });
@@ -130,7 +130,7 @@ test('the bass\'s and guitar\'s models agree', { skip }, () => {
       const js = stringModel(I.P, fs, frets, opts ?? {}), c = cppModel(I, fs, frets, opts);
       sameModel(js, c, `${what} at ${fs}, frets ${frets ?? 'open'}`);
       inert += js.K1.filter((x) => x === 2).length;
-      if (what === 'bass' && fs === 48000) eq(bendTension(js, 1, 2.5), rt._rs_bend_tension(c, 1, 2.5), 'bend tension');
+      if (what === 'bass' && fs === 48000) check(`bend tension, frets ${frets ?? 'open'}`, rt._rs_bend_tension(c, 1, 2.5));
       rt._rs_str_free(c);
     }
     rt._rs_strp_free(I.h);
@@ -138,102 +138,97 @@ test('the bass\'s and guitar\'s models agree', { skip }, () => {
   assert.ok(inert > 0, 'some modes inert (above a quarter of the rate)');
 });
 
-/** The JavaScript engine's whole block. */
-function jsBlock(e) {
-  const c = e.c;
-  let end = c.L.header;
-  for (const n of c.L.arrays) end = Math.max(end, c.at[n] + ((c.sz[n] + 3) & ~3));
-  return new Uint32Array(c.x.memory.buffer, c.base, end);
-}
-function sameBlock(js, c, what) {
+/** The engine's whole block (the assembly's), to check. */
+function block(c) {
   const words = rt._malloc(4), p = rt._rs_stre_block(c, words), n = u32(words, 1)[0];
   rt._free(words);
-  const a = jsBlock(js), b = u32(p, n);
-  assert.equal(n, a.length, `${what}: block size`);
-  for (let i = 0; i < n; i++) if (a[i] !== b[i]) assert.fail(`${what}: word ${i}: ${b[i]} vs ${a[i]}`);
+  return u32(p, n).slice();
 }
 
-test('the engine plays the same: plucks, hammer-ons, damping, bends, slides, retabling', { skip }, () => {
+test('the engine plays as the JavaScript did: plucks, hammer-ons, damping, bends, slides, retabling', { skip }, () => {
   for (const [what, make] of INSTRUMENTS.slice(0, 2).concat([INSTRUMENTS[3]])) {
     const I = make(), P = I.P, S = P.strings.length, fs = 48000;
-    const js = new StringEngine(wasmInstance()), c = rt._rs_stre_new(), out = rt._malloc(4 * 20000);
-    const load = (frets, opts) => { js.setModel(stringModel(P, fs, frets, opts ?? {})); const m = cppModel(I, fs, frets, opts); rt._rs_stre_set_model(c, m); rt._rs_str_free(m); };
+    const c = rt._rs_stre_new(), out = rt._malloc(4 * 20000);
+    const load = (frets, opts) => { const m = cppModel(I, fs, frets, opts); rt._rs_stre_set_model(c, m); rt._rs_str_free(m); };
+    const frets = () => Array.from({ length: S }, (_, s) => rt._rs_stre_fret_of(c, s));
     let batch = 0, peak = 0;
     const play = (n) => {
-      const o = js.run(n).pickup, w = `${what} batch ${batch++} (${n})`;
+      const w = `${what} batch ${batch++} (${n})`;
       rt._rs_stre_run(c, n, out);
-      const b = f32(out, n);
-      for (let i = 0; i < n; i++) { peak = Math.max(peak, Math.abs(o[i])); if (!Object.is(b[i], o[i])) assert.fail(`${w}: sample ${i}: ${b[i]} vs ${o[i]}`); }
-      sameBlock(js, c, w);
-      eq(js.events.length, rt._rs_stre_pending(c), `${w}: waiting`);
-      for (let s = 0; s < S; s++) { eq(js.model.frets[s], rt._rs_stre_fret_of(c, s), `${w}: fret ${s}`); eq(js.model.betas[s], rt._rs_stre_beta(c, s), `${w}: beta ${s}`); }
+      const b = f32(out, n).slice();
+      for (const x of b) peak = Math.max(peak, Math.abs(x));
+      check(`${w}: pickup`, b);
+      check(`${w}: block`, block(c));
+      check(`${w}: waiting, frets, betas`, [rt._rs_stre_pending(c), ...frets(), ...Array.from({ length: S }, (_, s) => rt._rs_stre_beta(c, s))]);
     };
-    const both = (f, g) => { f(js); g(c); };
+    const pluck = (s, x, width, angle, force, time, at) => rt._rs_stre_pluck(c, s, x, width, angle, force, time, at);
     load();
-    sameBlock(js, c, `${what}: loaded`);
+    check(`${what}: loaded`, block(c));
     // a strum, string by string
-    for (let s = 0; s < S; s++) both((e) => e.pluck(s, { x: 0.1 + 0.01 * s, angle: 1 - 0.1 * s, force: 3 + s }, 40 * s), (e) => rt._rs_stre_pluck(e, s, 0.1 + 0.01 * s, 0.012, 1 - 0.1 * s, 3 + s, 0.012, 40 * s));
+    for (let s = 0; s < S; s++) pluck(s, 0.1 + 0.01 * s, 0.012, 1 - 0.1 * s, 3 + s, 0.012, 40 * s);
     for (const n of [128, 37, 500, 1]) play(n);
     // a hammer-on and a pull-off on one string in one run (the second waits for the first), damping another
-    both((e) => e.fret(1, 5, 10), (e) => rt._rs_stre_fret(e, 1, 5, 10));
-    both((e) => e.pluck(1, { x: 0.15 }, 10), (e) => rt._rs_stre_pluck(e, 1, 0.15, 0.012, 1.2, 5, 0.012, 10));
-    both((e) => e.fret(1, 7, 90), (e) => rt._rs_stre_fret(e, 1, 7, 90));
-    both((e) => e.fret(1, 5, 300), (e) => rt._rs_stre_fret(e, 1, 5, 300));
-    both((e) => e.pluck(1, { x: 0.05, width: 0.002 }, 320), (e) => rt._rs_stre_pluck(e, 1, 0.05, 0.002, 1.2, 5, 0.012, 320));
-    both((e) => e.damp(0, 40, 64), (e) => rt._rs_stre_damp(e, 0, 40, 64));
+    rt._rs_stre_fret(c, 1, 5, 10);
+    pluck(1, 0.15, 0.012, 1.2, 5, 0.012, 10);
+    rt._rs_stre_fret(c, 1, 7, 90);
+    rt._rs_stre_fret(c, 1, 5, 300);
+    pluck(1, 0.05, 0.002, 1.2, 5, 0.012, 320);
+    rt._rs_stre_damp(c, 0, 40, 64);
     play(256); play(256);
     // a bend with vibrato, then back; a slide up and down
-    both((e) => e.bend(2, 2, 0.3, 0), (e) => rt._rs_stre_bend(e, 2, 2, 0.3, 0));
-    both((e) => e.pluck(2), (e) => rt._rs_stre_pluck(e, 2, 0.12, 0.012, 1.2, 5, 0.012, 0));
+    rt._rs_stre_bend(c, 2, 2, 0.3, 0);
+    pluck(2, 0.12, 0.012, 1.2, 5, 0.012, 0);
     play(1000);
-    both((e) => e.bend(2, 9, 2, 100), (e) => rt._rs_stre_bend(e, 2, 9, 2, 100));
+    rt._rs_stre_bend(c, 2, 9, 2, 100);
     play(700);
-    both((e) => e.bend(2, 0, 0, 0), (e) => rt._rs_stre_bend(e, 2, 0, 0, 0));
-    both((e) => e.slide(3, 9, 0.053, 20), (e) => rt._rs_stre_slide(e, 3, 9, 0.053, 20));
+    rt._rs_stre_bend(c, 2, 0, 0, 0);
+    rt._rs_stre_slide(c, 3, 9, 0.053, 20);
     play(5000);
-    both((e) => e.slide(3, 2, 0.23, 0), (e) => rt._rs_stre_slide(e, 3, 2, 0.23, 0));
+    rt._rs_stre_slide(c, 3, 2, 0.23, 0);
     play(4096 + 2000);
     // the slide goes on over the next runs, while another string is plucked and a change waits past a run
-    both((e) => e.pluck(0, { force: 4 }, 30), (e) => rt._rs_stre_pluck(e, 0, 0.12, 0.012, 1.2, 4, 0.012, 30));
-    both((e) => e.pluck(1, { force: 2 }, 900), (e) => rt._rs_stre_pluck(e, 1, 0.12, 0.012, 1.2, 2, 0.012, 900));
+    pluck(0, 0.12, 0.012, 1.2, 4, 0.012, 30);
+    pluck(1, 0.12, 0.012, 1.2, 2, 0.012, 900);
     play(256); play(256); play(700);
     // more events than a batch takes: every string plucked and damped, and played
     for (let s = 0; s < S; s++) for (let k = 0; k < 3; k++) {
-      both((e) => e.damp(s, k, 7 * k + s), (e) => rt._rs_stre_damp(e, s, k, 7 * k + s));
-      both((e) => e.pluck(s, { force: 2 + k }, 100 * k + s), (e) => rt._rs_stre_pluck(e, s, 0.12, 0.012, 1.2, 2 + k, 0.012, 100 * k + s));
+      rt._rs_stre_damp(c, s, k, 7 * k + s);
+      pluck(s, 0.12, 0.012, 1.2, 2 + k, 0.012, 100 * k + s);
     }
     play(128); play(512);
     // twenty events of other kinds in one run (no string changed twice): the sixteenth fills the batch
-    for (let k = 0; k < 20; k++) both((e) => e.damp(k % S, 0.5 * k, 3 * k), (e) => rt._rs_stre_damp(e, k % S, 0.5 * k, 3 * k));
+    for (let k = 0; k < 20; k++) rt._rs_stre_damp(c, k % S, 0.5 * k, 3 * k);
     play(256);
     // two changes to one string at one sample (the second waits a sample), twenty events at one sample, and a
     // change at the very end of a run (the next run's first)
-    both((e) => e.fret(1, 5, 40), (e) => rt._rs_stre_fret(e, 1, 5, 40));
-    both((e) => e.fret(1, 7, 40), (e) => rt._rs_stre_fret(e, 1, 7, 40));
-    for (let k = 0; k < 20; k++) both((e) => e.damp(k % S, 0.3 * k, 60), (e) => rt._rs_stre_damp(e, k % S, 0.3 * k, 60));
-    both((e) => e.pluck(2, { force: 3 }, 256), (e) => rt._rs_stre_pluck(e, 2, 0.12, 0.012, 1.2, 3, 0.012, 256));
+    rt._rs_stre_fret(c, 1, 5, 40);
+    rt._rs_stre_fret(c, 1, 7, 40);
+    for (let k = 0; k < 20; k++) rt._rs_stre_damp(c, k % S, 0.3 * k, 60);
+    pluck(2, 0.12, 0.012, 1.2, 3, 0.012, 256);
     play(256); play(256);
     // an event on the boundary between two batches of a long run, and one at the very sample a run is flushed to
-    both((e) => e.pluck(0, { force: 6 }, 4096), (e) => rt._rs_stre_pluck(e, 0, 0.12, 0.012, 1.2, 6, 0.012, 4096));
-    both((e) => e.damp(0, 2, 4096), (e) => rt._rs_stre_damp(e, 0, 2, 4096));
-    both((e) => e.fret(1, 3, 100), (e) => rt._rs_stre_fret(e, 1, 3, 100));
-    both((e) => e.damp(2, 1, 250), (e) => rt._rs_stre_damp(e, 2, 1, 250));
-    both((e) => e.fret(1, 4, 250), (e) => rt._rs_stre_fret(e, 1, 4, 250));
+    pluck(0, 0.12, 0.012, 1.2, 6, 0.012, 4096);
+    rt._rs_stre_damp(c, 0, 2, 4096);
+    rt._rs_stre_fret(c, 1, 3, 100);
+    rt._rs_stre_damp(c, 2, 1, 250);
+    rt._rs_stre_fret(c, 1, 4, 250);
     play(6000);
     // new tables for every string (the action, pickups and age), as a page's controls do
     const opts = { age: 4, pickup: 0.85, action: 0.55e-3, relief: 1.5e-4 }, po = optsArr(opts);
-    js.model.opts = opts; rt._rs_stre_set_opts(c, po); rt._free(po);
-    for (let s = 0; s < S; s++) both((e) => e.fret(s, e.model?.frets?.[s] ?? 0, 5), (e) => rt._rs_stre_fret(e, s, js.model.frets[s], 5));
+    rt._rs_stre_set_opts(c, po); rt._free(po);
+    const now = frets();
+    for (let s = 0; s < S; s++) rt._rs_stre_fret(c, s, now[s], 5);
     play(800);
     // the strings' shapes
     const sh = rt._malloc(4 * 48);
-    for (let s = 0; s < S; s++) { const y = js.shape(s, 48); rt._rs_stre_shape(c, s, sh, 48); same(y, f32(sh, 48), `${what}: shape ${s}`); }
+    for (let s = 0; s < S; s++) { rt._rs_stre_shape(c, s, sh, 48); check(`${what}: shape ${s}`, f32(sh, 48).slice()); }
     rt._free(sh);
     // reloaded fresh (as the page's clear), high up the neck: modes there go inert
-    load(js.model.frets.map((f, s) => (s % 2 ? P.frets - s : f)), opts);
-    assert.ok(js.model.K1.some((x) => x === 2), `${what}: inert modes`);
-    sameBlock(js, c, `${what}: reloaded`);
-    both((e) => e.pluck(0, { force: 8 }), (e) => rt._rs_stre_pluck(e, 0, 0.12, 0.012, 1.2, 8, 0.012, 0));
+    const high = frets().map((f, s) => (s % 2 ? P.frets - s : f));
+    assert.ok(stringModel(P, fs, high, opts).K1.some((x) => x === 2), `${what}: inert modes`);
+    load(high, opts);
+    check(`${what}: reloaded`, block(c));
+    pluck(0, 0.12, 0.012, 1.2, 8, 0.012, 0);
     play(2048);
     assert.ok(peak > 1e-3 && Number.isFinite(peak), `${what} made a sound (${peak})`);
     rt._rs_stre_free(c); rt._free(out); rt._rs_strp_free(I.h);

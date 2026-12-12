@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { makeExcitation, addHit } from '../../src/engine/params.js';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { CpuCore } from '../../src/cpu/core.js';
-import { cpuCore, coupledCore, goldens, maxAbs, rms, ROOT } from './helpers.js';
+import { cpuCore, coupledCore, goldens, maxAbs, rms } from './helpers.js';
 
 for (const g of goldens()) {
   test(`CPU engine matches the NumPy reference: ${g.name}`, async () => {
@@ -73,7 +70,7 @@ test('drum: rolls stay stable and the finger mutes the ring', () => {
   assert.ok(rms(muted, 22000, 3000) < 0.7 * rms(open, 22000, 3000), 'pressing the centre damps the drum');
 });
 
-test('voices of one instrument share a WebAssembly instance without touching each other (docs/native.md, step 1)', () => {
+test('two cores of one instrument, run in turns, do not touch each other', () => {
   const spec = INSTRUMENTS.snare, ui = { tension: 0.5, damp: 0.3 }, G = 48, R = (28 * G) / 64, K = 2;
   const grid = buildGrid(spec, G, R, ui), P = spec.setParams(ui, 48000, K, R);
   const play = (core, hit) => {
@@ -89,17 +86,12 @@ test('voices of one instrument share a WebAssembly instance without touching eac
     return out;
   };
   const want = solo(true), still = solo(false);   // (unstruck, the snare's wires settle on the head: a whisper)
-  // two in one fresh instance, run in turns: one struck, one not
-  const inst = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(join(ROOT, 'dist', 'kit.wasm'))));
-  const a = new CpuCore(inst, spec), b = new CpuCore(inst, spec);
-  assert.notEqual(a.S, b.S);
+  // two at once, run in turns: one struck, one not
+  const a = cpuCore(spec), b = cpuCore(spec);
   a.setup(grid); b.setup(grid);
   const ra = play(a, true), rb = play(b, false), got = [], quiet = [];
   for (let k = 0; k < 20; k++) { got.push(...ra()); quiet.push(...rb()); }
   assert.deepEqual(got, want, 'the struck one sounds as it does alone');
   assert.deepEqual(quiet, still, 'the other sounds as it does alone, unstruck');
-  // memory given back is used again
-  const S = b.S; b.close();
-  const c = new CpuCore(inst, spec);
-  assert.equal(c.S, S);
+  a.close(); b.close();
 });

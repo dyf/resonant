@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { makeExcitation, addHit, makeOutput, retime, carriesFor } from '../../src/engine/params.js';
-import { Resampler as CRs } from '../../src/dsp/dsp.js';
-class Resampler extends CRs { constructor(a, b) { super(wasmInstance(), a, b); } }
-import { coupledCore, rms, wasmInstance } from './helpers.js';
+import { Resampler } from '../engine.js';
+import { coupledCore, rms } from './helpers.js';
 
 /** Strongest frequency between lo and hi Hz (DFT on a 0.5 Hz grid, Hann window). */
 function peakHz(x, fs, lo, hi) {

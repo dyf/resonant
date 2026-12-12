@@ -102,6 +102,13 @@ API double rs_ex_get(const Excitation *ex, int f) {
   }
   return 0;
 }
+// the excitation's ramps in spec.ramps order (n of them), each from, to, t0, t1 (as src/engine/params.js keeps them)
+API void rs_ex_ramps(Excitation *ex, const double *r, unsigned n) {
+  ex->ramps.clear();
+  for (unsigned i = 0; i < n; i++) ex->ramps.push_back({r[4 * i], r[4 * i + 1], r[4 * i + 2], r[4 * i + 3]});
+}
+// lastHit (samples)
+API void rs_ex_last_hit(Excitation *ex, double v) { ex->lastHit = v; }
 API int rs_ex_active(const Excitation *ex) { return fingerActive(*ex); }
 
 API void rs_add_hit(Excitation *ex, double x, double y, double w, double amp, double durS, double startS) {
@@ -195,6 +202,38 @@ API void rs_bus_run(double sr, float gain, float send, float *l, float *r, const
   for (unsigned i = 0; i < n; i += 1024) b.run(l + i, r + i, wet + i, std::min(1024u, n - i));
 }
 
+// the blocks as objects, their state carried from call to call (for test/engine.js's stand-ins)
+API StringAmp *rs_dsp_amp_new(double fs, int guitar) { return new StringAmp(fs, guitar ? AmpKind::guitar : AmpKind::bass); }
+// NaN: a knob (or the output level) left as it is
+API void rs_dsp_amp_set(StringAmp *a, double tone, double drive, double mid, double inGain, double out) {
+  a->set(knobs(tone, drive, mid, inGain), std::isnan(out) ? std::optional<double>() : std::optional<double>(out));
+}
+API void rs_dsp_amp_run(StringAmp *a, float *x, unsigned n) { a->run(x, n); }
+API void rs_dsp_amp_free(StringAmp *a) { delete a; }
+struct RsBox { Resampler r; std::vector<float> out; };
+API RsBox *rs_dsp_rs_new(double inRate, double outRate) { return new RsBox{Resampler(inRate, outRate), {}}; }
+// returns how many samples came out (then rs_dsp_rs_out)
+API unsigned rs_dsp_rs_push(RsBox *b, const float *x, unsigned n) { b->out.clear(); b->r.push(x, n, b->out); return unsigned(b->out.size()); }
+API const float *rs_dsp_rs_out(RsBox *b) { return b->out.data(); }
+API void rs_dsp_rs_free(RsBox *b) { delete b; }
+#include <cstdlib>
+#include <sstream>
+#include "kit.h"
+
+// the limiter and the bus as raw C blocks, so a test can read the limiter's least gain (and the bus's limiter's);
+// rs_dsp_lim_new writes the look-ahead to *L
+API void *rs_dsp_lim_new(double sr, int *L) { void *p = std::malloc(dsp_lim_size()); *L = Limiter::init(p, sr); return p; }
+API void rs_dsp_lim_run(void *q, float *l, float *r, unsigned n) { dsp_lim_run(q, l, r, n); }
+API float rs_dsp_lim_gain(void *q) { return dsp_lim_gain(q); }
+API float rs_dsp_lim_min(void *q, int clear) { return dsp_lim_min(q, clear); }
+API void *rs_dsp_bus_new(double sr) { void *b = std::malloc(dsp_bus_size()); dsp_bus_init(b, float(sr)); Limiter::init(dsp_bus_lim(b), sr); return b; }
+API void *rs_dsp_bus_lim(void *b) { return dsp_bus_lim(b); }
+API void rs_dsp_bus_set(void *b, float gain, float send) { dsp_bus_set(b, gain, send); }
+API void rs_dsp_bus_run(void *b, float *l, float *r, const float *wet, unsigned n) { dsp_bus_run(b, l, r, wet, n); }
+API void rs_dsp_free(void *p) { std::free(p); }
+API Pickup *rs_dsp_pickup_new(int kind, float g) { return new Pickup(kind, g); }
+API void rs_dsp_pickup_run(Pickup *p, float *x, unsigned n) { p->run(x, n); }
+API void rs_dsp_pickup_free(Pickup *p) { delete p; }
 // ---- module 4: the grid core
 #include "resonant/core.hpp"
 
@@ -218,6 +257,10 @@ API unsigned rs_core_run(Core *c, unsigned k, const double *P, Excitation *ex, u
   return unsigned(got.size());
 }
 // which: 0 now, 1 one step earlier, 2 energy
+// the state struct and the parameter block the last run wrote, as bytes (test/native/trace.js)
+API const void *rs_core_raw(const Core *c) { return c->raw(); }
+API unsigned rs_core_raw_size(const Core *c) { return c->spec().kernels.size(); }
+API const void *rs_core_params(Core *c) { return c->params(); }
 API float *rs_core_state(Core *c, int which) { return (which == 0 ? c->cur() : which == 1 ? c->prev() : c->energy()).data(); }
 // carry: the first carried value's cells (nullptr: none), e: energy (nullptr: kept)
 API void rs_core_set_state(Core *c, const float *cur, const float *prev, const float *carry, const float *e) {
@@ -444,6 +487,31 @@ API void rs_kicke_set_outside(KickEngine *e, double front, double top) { e->setO
 API void rs_kicke_stroke(KickEngine *e, double v, double hold) { e->stroke(v, hold); }
 API void rs_kicke_release(KickEngine *e) { e->release(); }
 API int rs_kicke_holding(const KickEngine *e) { return e->holding(); }
+// the drum2 assembly under the engine, driven directly (test/unit/parts.test.js): its arrays and scalars by name, and
+// a run with events written one to a line, "name at key value key value ..." (at: samples from the run's start),
+// cut into OUT_MAX pieces as the engine's runs are; inside and front (n each) to out
+API float *rs_kicke_array(KickEngine *e, const char *name, unsigned *n) { auto a = e->assembly().array(name); *n = unsigned(a.size()); return a.data(); }
+API void rs_kicke_aset(KickEngine *e, const char *name, double v) { e->assembly().set(name, v); }
+API double rs_kicke_aget(KickEngine *e, const char *name) { return e->assembly().get(name); }
+API void rs_kicke_asm_run(KickEngine *e, unsigned n, const char *events, float *out) {
+  std::vector<AsmEventAt> all;
+  std::istringstream lines(events);
+  for (std::string line; std::getline(lines, line);) {
+    std::istringstream w(line);
+    AsmEventAt ev;
+    if (!(w >> ev.name >> ev.at)) continue;
+    for (std::string k; w >> k;) { double v; w >> v; ev.args[k] = v; }
+    all.push_back(ev);
+  }
+  for (unsigned t0 = 0; t0 < n; t0 += OUT_MAX) {
+    const unsigned m = std::min(OUT_MAX, n - t0);
+    std::vector<AsmEventAt> here;
+    for (const auto &ev : all) if (ev.at >= t0 && ev.at < t0 + m) { here.push_back(ev); here.back().at -= t0; }
+    const auto o = e->assembly().run(m, here);
+    std::copy(o[0].begin(), o[0].end(), out + t0);
+    std::copy(o[1].begin(), o[1].end(), out + n + t0);
+  }
+}
 API void rs_kicke_reset(KickEngine *e) { e->reset(); }
 API unsigned rs_kicke_count(const KickEngine *e) { return e->count(); }
 API void rs_kicke_run(KickEngine *e, unsigned n, float *inside, float *front) {
@@ -526,9 +594,10 @@ API void rs_pluck_weights(const StringParams *p, unsigned si, unsigned N, double
 API double rs_point_stiffness(const StringParams *p, unsigned si, double L, double x) {
   return pointStiffness(*p, si, L, x);
 }
-API void rs_slide_steps(int from, int to, double dur, double *out) {
+API unsigned rs_slide_steps(int from, int to, double dur, double *out) {
   const auto s = slideSteps(from, to, dur);
   for (std::size_t i = 0; i < s.size(); i++) { out[2 * i] = s[i].fret; out[2 * i + 1] = s[i].t; }
+  return unsigned(s.size());
 }
 API double rs_bend_tension(const StringModel *m, unsigned s, double semis) { return bendTension(*m, s, semis); }
 
@@ -572,6 +641,11 @@ API const std::uint32_t *rs_stre_block(StringEngine *e, unsigned *words) {
   return b.data();
 }
 API unsigned rs_stre_pending(StringEngine *e) { return unsigned(e->pending()); }
+// the assembly's arrays and scalars by name (test/engine.js's stand-ins: e.c.array, e.c.set, e.c.get)
+API float *rs_stre_array(StringEngine *e, const char *name, unsigned *n) { auto a = e->assembly().array(name); *n = unsigned(a.size()); return a.data(); }
+API void rs_stre_set(StringEngine *e, const char *name, double v) { e->assembly().set(name, v); }
+API double rs_stre_get(StringEngine *e, const char *name) { return e->assembly().get(name); }
+API int rs_stre_fret_count(StringEngine *e) { return int(e->model().frets.size()); }
 
 // --- module 8: the simulating voices ---
 #include "resonant/sim.hpp"
@@ -858,11 +932,14 @@ struct Rendered {
 };
 }  // namespace
 
-/** Render a score (JSON) at a rate with a seed; stems: each piece's output too. Read it with rs_rendered_*. */
-API Rendered *rs_offline_render(const char *score, double rate, unsigned seed, int stems) {
+/**
+ * Render a score (JSON) at a rate with a seed; stems: each piece's output too; wire: the session's messages cross the
+ * wire to the mix and back (resonant/wire.hpp loopback). Read it with rs_rendered_*.
+ */
+API Rendered *rs_offline_render(const char *score, double rate, unsigned seed, int stems, int wire) {
   auto *o = new Rendered();
   try {
-    Offline off(rate, seed);
+    Offline off(rate, seed, nullptr, wire != 0);
     o->r = off.render(Json::parse(score), stems != 0);
     for (const auto &[p, x] : o->r.stems) o->stems.push_back(p);
   } catch (const std::exception &e) {
@@ -878,5 +955,244 @@ API unsigned rs_rendered_stems(const Rendered *o) { return unsigned(o->stems.siz
 API const char *rs_rendered_stem_name(const Rendered *o, unsigned i) { return o->stems[i].c_str(); }
 API const float *rs_rendered_stem(const Rendered *o, unsigned i) { return o->r.stems.at(o->stems[i]).data(); }
 API void rs_rendered_free(Rendered *o) { delete o; }
+
+namespace {
+std::uint64_t fnv(const void *p, std::size_t n) {
+  std::uint64_t h = 1469598103934665603ull;
+  for (std::size_t i = 0; i < n; i++) h = (h ^ static_cast<const std::uint8_t *>(p)[i]) * 1099511628211ull;
+  return h;
+}
+std::string hex(std::uint64_t h) {
+  char b[17];
+  std::snprintf(b, sizeof b, "%016llx", static_cast<unsigned long long>(h));
+  return b;
+}
+}  // namespace
+
+/**
+ * What each voice would draw after a score (its View, from its sims' reports), as JSON: { piece: { engine, engines
+ * (each engine it reported, in turn), asleep, modes, u, e (hashes of the surface), n (its size), strings (hash),
+ * beater } }. wire: the reports cross the wire. delay >= 0: the modes are solved elsewhere, each answer arriving
+ * `delay` chunks after it was asked for (as the page's modes worker's); -1: beside the session, as offline.
+ */
+API char *rs_views(const char *score, double rate, unsigned seed, int wire, int delay) {
+  std::string out;
+  try {
+    const Json sc = Json::parse(score);
+    Offline off(rate, seed, nullptr, wire != 0);
+    Session &s = off.session();
+    struct Ask {
+      std::string key;
+      const Spec *spec;
+      Grid grid;
+      int due;
+    };
+    std::vector<Ask> asks;
+    int chunk = 0;
+    if (delay >= 0)
+      s.solveElsewhere([&](const std::string &key, const Spec &spec, const Grid &grid, const std::string &) {
+        asks.push_back({key, &spec, grid, chunk + delay});
+      });
+    std::map<std::string, std::vector<std::string>> engines;
+    off.start(sc, false);
+    while (off.advance()) {
+      off.mix();
+      chunk++;
+      for (std::size_t i = 0; i < asks.size();) {
+        if (asks[i].due > chunk) { i++; continue; }
+        const Ask a = asks[i];
+        asks.erase(asks.begin() + std::ptrdiff_t(i));
+        s.provide(a.key, solveFor(*a.spec, a.grid));
+      }
+      for (const std::string &p : s.pieces()) {
+        auto &e = engines[p];
+        const std::string &now = s.voice(p)->view.engine;
+        if (!now.empty() && (e.empty() || e.back() != now)) e.push_back(now);
+      }
+    }
+    off.finish();
+    out = "{";
+    for (const std::string &p : s.pieces()) {
+      const View &w = s.voice(p)->view;
+      std::uint64_t sh = 1469598103934665603ull;
+      for (const auto &x : w.strings) sh = sh * 31 + fnv(x.y.data(), x.y.size() * 4) + std::uint64_t(x.fret);
+      char beater[80] = "null";
+      if (w.beater) std::snprintf(beater, sizeof beater, "[%.17g,%.17g]", w.beater->first, w.beater->second);
+      std::string es;
+      for (const std::string &e : engines[p]) es += (es.empty() ? "\"" : ",\"") + e + "\"";
+      if (out.size() > 1) out += ",";
+      out += "\"" + p + "\":{\"engine\":\"" + w.engine + "\",\"engines\":[" + es + "],\"asleep\":" + (w.asleep ? "true" : "false") +
+             ",\"modes\":" + std::to_string(w.modes) + ",\"n\":" + std::to_string(w.u.size()) + ",\"u\":\"" +
+             hex(fnv(w.u.data(), w.u.size() * 4)) + "\",\"e\":\"" + hex(fnv(w.e.data(), w.e.size() * 4)) + "\",\"strings\":\"" + hex(sh) +
+             "\",\"beater\":" + beater + "}";
+    }
+    out += "}";
+  } catch (const std::exception &e) {
+    out = std::string("{\"error\":") + "\"" + e.what() + "\"}";
+  }
+  char *r = static_cast<char *>(std::malloc(out.size() + 1));
+  std::memcpy(r, out.c_str(), out.size() + 1);
+  return r;
+}
 API double rs_master_gain(double vol) { return masterGain(vol); }
 API void rs_pan_gains(double gain, double pan, double *o) { const auto [l, r] = panGains(gain, pan); o[0] = l; o[1] = r; }
+
+// module 10: the kit's kernels from the templates (runtime/src/wgsl.cpp). in: JSON
+//   {"WG": 256, "subgroups": false, "voices": [{"spec": "drum", "G": 40, "shape": "round", "bases": {"st": 8, ...}},
+//                                             {"modal": "drum2", "name": "kick", "bases": {...}}]}
+// out: the kit's code (rs_kit_wgsl), a voice's step-change pass (rs_retime_wgsl: voice i), or "error: ..."
+#include "resonant/json.hpp"
+#include "resonant/wgsl.hpp"
+namespace {
+std::vector<wgsl::KitVoice> kitVoices(const Json &j) {
+  std::vector<wgsl::KitVoice> vs;
+  for (const Json &v : j.get("voices")->array()) {
+    wgsl::KitVoice k;
+    if (const Json *b = v.get("bases"))
+      for (std::size_t r = 0; r < wgsl::REGIONS.size(); r++) k.bases[r] = std::uint32_t(b->num(wgsl::REGIONS[r]).value_or(0));
+    if (auto m = v.str("modal")) {
+      k.modal = *m;
+      k.name = v.str("name").value_or("");
+    } else {
+      const Spec &s = *spec(*v.str("spec"));
+      k.grid = wgsl::gridTemplate(s.id);
+      const unsigned G = unsigned(*v.num("G"));
+      const Grid g = buildGrid(s, G, s.gpu.R * G / s.gpu.G, v.str("shape").value_or(""));
+      k.G = G; k.NI = unsigned(g.ix.size());
+      if (k.grid->kind == "split") { const wgsl::Split sp = wgsl::splitCounts(g); k.NI0 = sp.NI0; k.NI1 = sp.NI1; k.groups = 2; }
+    }
+    vs.push_back(std::move(k));
+  }
+  return vs;
+}
+}  // namespace
+API const char *rs_kit_wgsl(const char *in) {
+  try {
+    const Json j = Json::parse(in);
+    const wgsl::Kit kit = wgsl::kitWGSL(kitVoices(j), unsigned(*j.num("WG")), j.truthy("subgroups"));
+    out = kit.code;
+  } catch (const std::exception &e) { out = std::string("error: ") + e.what(); }
+  return out.c_str();
+}
+API const char *rs_retime_wgsl(const char *in, int i) {
+  try {
+    const wgsl::KitVoice v = kitVoices(Json::parse(in))[std::size_t(i)];
+    out = wgsl::retimeWGSL(*v.grid, v.G, v.NI, v.bases);
+  } catch (const std::exception &e) { out = std::string("error: ") + e.what(); }
+  return out.c_str();
+}
+
+// a modal kind (drum2, bass, guitar) as the build's table gives it to the GPU host (kit_wgsl.inc), table = 1, or as
+// the C++ lays its assembly out, table = 0: field 0 tapes (its outputs), 1 words, 2 the word that holds the sample
+// count, 3-5 the state, coefficient and index regions' capacity, 6 the state words read back. -1: no such kind.
+#include "resonant/gpu_layout.hpp"
+API int rs_modal_kind(const char *kind, int table, int field) {
+  if (table) {
+    const wgsl::ModalKindInfo *k = wgsl::modalKind(kind);
+    if (!k) return -1;
+    const unsigned v[] = {k->tapes, k->words, k->nWord, k->st, k->md, k->ix, k->read};
+    return int(v[field]);
+  }
+  const AssemblyDef *a = assembly(kind);
+  if (!a) return -1;
+  const WgslLayout L = wgslLayout(*a);
+  const GpuCapacity c = gpuCapacity(*a);
+  const unsigned v[] = {unsigned(a->outputs.size()), L.words, L.nWord, c.st, c.md, c.ix, c.read};
+  return int(v[field]);
+}
+
+// module 10: the GPU host (runtime/src/gpu.cpp), driven by test/runtime/gpu.test.js beside src/core/gpu.js on the
+// same Dawn. Nothing here waits: the test polls rs_gpu_ready and rs_gpu_reading while Node's event loop runs.
+#ifdef RESONANT_GPU
+#include <deque>
+#include <memory>
+#include "resonant/gpu.hpp"
+namespace {
+std::unique_ptr<GpuEngine> gpu;
+int gpuOpen = 0;   // 0 opening, 1 open, -1 none
+std::string gpuWhy;
+struct Batch { std::vector<float> samples, state; };
+std::vector<GpuKernel *> handles;
+std::vector<std::deque<Batch>> batches;
+}  // namespace
+API void rs_gpu_open() {
+  gpuOpen = 0;
+  GpuEngine::create([](std::unique_ptr<GpuEngine> g, std::string why) { gpu = std::move(g); gpuOpen = gpu ? 1 : -1; gpuWhy = why; });
+}
+API int rs_gpu_ready() { return gpuOpen; }
+API const char *rs_gpu_info() {
+  out = gpu ? gpu->name + "|" + std::to_string(gpu->WG) + "|" + std::to_string(gpu->subgroups) + "|" + std::to_string(gpu->timestamps) : gpuWhy;
+  return out.c_str();
+}
+API void rs_gpu_close() { gpu.reset(); handles.clear(); batches.clear(); }
+API unsigned rs_gpu_max_grid(int s) { return gpu->maxGrid(specs()[std::size_t(s)]); }
+API int rs_gpu_add_voice(int s, unsigned G, double R, const char *shape) {
+  const Spec &sp = specs()[std::size_t(s)];
+  const Grid g = buildGrid(sp, G, R, shape);
+  handles.push_back(gpu->addVoice(sp, g));
+  batches.emplace_back();
+  return int(handles.size() - 1);
+}
+API int rs_gpu_add_modal(const char *name, const char *kind) {
+  handles.push_back(gpu->addModalVoice(name, kind));
+  batches.emplace_back();
+  return int(handles.size() - 1);
+}
+API void rs_gpu_release(int h) { gpu->release(handles[std::size_t(h)]); }
+API void rs_gpu_set_airy(int h) { gpu->setAiry(handles[std::size_t(h)]); }
+API void rs_gpu_clear(int h) { gpu->clear(handles[std::size_t(h)]); }
+API void rs_gpu_write_state(int h, const float *cur, const float *prev, const float *e, float r, float vk) {
+  gpu->writeState(handles[std::size_t(h)], cur, prev, {}, e, r, vk);
+}
+API void rs_gpu_retime(int h, double ratio) { gpu->retime(ratio, handles[std::size_t(h)]); }
+API void rs_gpu_load_modal(int h, const float *f, unsigned nf, const std::uint32_t *ix, unsigned ni, const float *st, unsigned ns) {
+  gpu->loadModal(handles[std::size_t(h)], std::vector<float>(f, f + nf), std::vector<std::uint32_t>(ix, ix + ni), std::vector<float>(st, st + ns));
+}
+API void rs_gpu_write_modal(int h, unsigned at, const float *d, unsigned n) { gpu->writeModal(handles[std::size_t(h)], at, d, n); }
+API void rs_gpu_begin() { gpu->beginFrame(); }
+API void rs_gpu_end() { gpu->endFrame(); }
+API int rs_gpu_dispatch(int h, unsigned k, const void *block, unsigned bytes, double fs) {
+  GpuOn on;
+  auto pending = std::make_shared<Batch>();
+  on.samples = [pending](std::vector<float> &&s) { pending->samples = std::move(s); };
+  on.vis = [h, pending](std::vector<float> &&v) { pending->state = std::move(v); batches[std::size_t(h)].push_back(std::move(*pending)); };
+  return gpu->dispatch(handles[std::size_t(h)], k, block, bytes, fs, std::move(on)) ? 1 : 0;
+}
+API unsigned rs_gpu_reading() { return unsigned(gpu->reading()); }
+API unsigned rs_gpu_errors() { return unsigned(gpu->errors().size()); }
+API const char *rs_gpu_error(unsigned i) { return gpu->errors()[i].c_str(); }
+// the oldest batch delivered for h: its samples and state (then rs_gpu_pop)
+API unsigned rs_gpu_batches(int h) { return unsigned(batches[std::size_t(h)].size()); }
+API const float *rs_gpu_samples(int h, unsigned *n) { const Batch &b = batches[std::size_t(h)].front(); *n = unsigned(b.samples.size()); return b.samples.data(); }
+API const float *rs_gpu_state(int h, unsigned *n) { const Batch &b = batches[std::size_t(h)].front(); *n = unsigned(b.state.size()); return b.state.data(); }
+API void rs_gpu_pop(int h) { batches[std::size_t(h)].pop_front(); }
+
+// the offline renderer with GPU voices (runtime/src/gpu_voices.cpp) on the open GPU, a chunk at a time: the test
+// waits for rs_gpu_reading() == 0 between rs_goff_advance and rs_goff_mix, as src/core/offline.js awaits the GPU
+#include "resonant/gpu_voices.hpp"
+namespace {
+struct GpuRender {
+  Json score;
+  GpuVoices voices;
+  Offline off;
+  GpuRender(const char *s, double rate, unsigned seed, bool wire)
+      : score(Json::parse(s)), voices(*gpu), off(rate, seed, &voices, wire) {}
+};
+}  // namespace
+API GpuRender *rs_goff_new(const char *score, double rate, unsigned seed, int stems, int wire) {
+  auto *r = new GpuRender(score, rate, seed, wire != 0);
+  r->off.start(r->score, stems != 0);
+  return r;
+}
+API int rs_goff_advance(GpuRender *r) { return r->off.advance() ? 1 : 0; }
+API int rs_goff_again(GpuRender *r) { return r->off.again() ? 1 : 0; }
+API void rs_goff_mix(GpuRender *r) { r->off.mix(); }
+API Rendered *rs_goff_finish(GpuRender *r) {
+  auto *o = new Rendered();
+  o->r = r->off.finish();
+  for (const auto &[p, x] : o->r.stems) o->stems.push_back(p);
+  delete r;
+  return o;
+}
+API unsigned rs_rendered_unders(const Rendered *o) { return o->r.unders; }
+#endif

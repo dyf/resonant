@@ -24,7 +24,7 @@ compiled to a GPU kernel and to C, like the grid instruments.
 ## Build and test
 
 Requirements: Node 20+, clang 18+ with the `wasm32` target and `wasm-ld`, and
-[uv](https://docs.astral.sh/uv/) for the Python tests (it installs NumPy, pytest and Playwright from
+[uv](https://docs.astral.sh/uv/) for the Python tests (it installs NumPy, pytest, Playwright and nanobind, for the Python module, from
 `pyproject.toml`). On Windows without admin rights: Node through fnm, and clang from
 [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) (unpack it and put its `bin` on PATH).
 
@@ -74,44 +74,45 @@ src/
     wgsl-common.js      WGSL pieces all three kernels share (parameters, hits, rod, sums, SAV step)
     coupling.js         the cymbal crash (stretching, or von Kármán stress modes): JS, C and WGSL
     contact.js          the contact force solve between facing cells, for C and WGSL
-    c.js                C generator (compiled to WebAssembly by the build)
-  core/                 the band, with no page (docs/headless.md): session.js (the kit's pieces, settings,
-                        voices, gestures, control changes), voices.js (one playing instrument each, whatever
-                        engine runs it), mixer.js (the voices mixed: ring and port voices, levels, the master
-                        bus), gpu.js (the WebGPU host, given a device), kit.js (the kit's pieces),
-                        offline.js (render a score, sample-timed), node-gpu.js (Dawn for Node)
+    c.js                C generator (compiled into the engine by the build)
+    host.js             the engine's WebAssembly in a thread of the page: load it, move bytes in and out
+  core/                 kit.js (the kit's pieces), wav.js (WAV files)
   cpu/
-    core.js             drives one instrument's WebAssembly functions
-    worklet.js          AudioWorklet: the mixer (core/mixer.js) as the page's sound
-    sim.js              the CPU voices (grid with modes, kick, bass): simulate, resample, sleep; in a worker or the worklet
-    voice-worker.js     a worker thread for CPU voices (a slot each), sending their samples straight to the worklet
-  dsp/                  the signal processing after the simulation, in WebAssembly: dsp.c (pickups, the
-                        string amps, the sample-rate converter, the limiter, the master bus: room, DC
-                        blocker, gain) built into the engine's module; dsp.js (filter designs and the
-                        converter's table, made at control rate; the objects on the heap)
+    worklet.js          AudioWorklet: the engine's mix as the page's sound
+    voice-worker.js     a worker thread for CPU voices (a slot each, in the engine), sending their samples straight to the worklet
+  dsp/                  dsp.c: the signal processing after the simulation, per sample (pickups, the string
+                        amps, the sample-rate converter, the limiter, the master bus: room, DC blocker,
+                        gain), built into the engine with the kernels
   parts/                modal assemblies: assembly.js (parts, components, phases, events; emits C and
                         WGSL; lays models out), components.js (tension modulation, shell air, room,
-                        contact, mics), strings.js (string components; bass, guitar), drum2.js (kick, toms),
-                        cpu.js (an assembly on the CPU)
+                        contact, mics), strings.js (string components; bass, guitar), drum2.js (kick, toms)
   kick/                 the two-head drums (kick, toms): bessel.js, model.js (physics → modes and
-                        couplings), engine.js (CPU), wgsl.js (GPU): the drum2 assembly
+                        couplings), wgsl.js (GPU): the drum2 assembly
   strings/              the bass and the guitar: model.js (strings → modes, frets, plucks, pickups; each
-                        instrument's strings), engine.js (CPU, and the host's steps both engines share),
-                        wgsl.js (GPU kinds); their amps are in dsp/
+                        instrument's strings), assembly.js (a model as its assembly), wgsl.js (GPU kinds)
   modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
                         symmetry-split eigen-solve), eigh.js, bank.js (per-mode tables), kernel.js
-                        (C), engine.js, policy.js (when to use which), solver.js + worker.js
-  app/                  the page, the session's realtime driver: main.js (controls, input, the picture,
-                        Auto), clock.js (one output delay; where a voice runs), audio.js, pool.js and
-                        thread.js (worker threads), midi.js, draw.js, meter.js,
-                        bench.js (dev build only), ui.html (markup and styles)
-bin/render.js           the headless renderer's command line: a score in, a WAV out
+                        (C), worker.js (the modes worker: the engine solves)
+  app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
+                        and voices, as the page sees them), main.js (controls, input, the picture, Auto),
+                        clock.js (one output delay; where a voice runs), audio.js, pool.js and thread.js
+                        (worker threads), midi.js, draw.js, meter.js, bench.js (dev build only), ui.html
+                        (markup and styles)
+runtime/                the engine, in C++ (docs/native.md): src/ (the grid core, modes, the kick, strings,
+                        DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/
+                        (resonant-render), python/ (the Python module's C++), test/ (the test build's API)
+python/                 the Python package: resonant.Session and the resonant command (docs/headless.md)
+bin/render.js           the headless renderer's command line: a score in, a WAV out (the engine, in Node)
 examples/               scores for it
-build/build.js          generate C → clang → WebAssembly; esbuild bundles; inline into one HTML
+build/build.js          generate C; build the engine (runtime.js: Emscripten); esbuild bundles; inline into one HTML
 test/
-  unit/                 node --test: language, grids and parameter layout, code generation,
-                        CPU engine vs golden recordings, stability, finger muting
-  browser/              pytest + Playwright: GPU vs CPU equivalence, page smoke test, benchmark
+  unit/                 node --test: language, grids and parameter layout, code generation, the engine
+                        against golden recordings, stability, finger muting, the instruments' behaviour
+  runtime/              node --test: the engine's parts against the JavaScript's frozen outputs (fixtures/),
+                        its GPU against its CPU
+  native/               pytest: the native build against the WebAssembly one; its threads; the Python module
+                        and the resonant command
+  browser/              pytest + Playwright: the page on both engines, threads, Auto, benchmark
   reference/            independent NumPy implementation of the physics; golden generator;
                         kick/ the kick's NumPy prototype (kick.py, sim.py, validate.py)
   golden/               recorded reference outputs
@@ -207,7 +208,7 @@ one step per sample, so for it a lower rate is proportionally cheaper.
 
 The cymbal has a second engine. While it is behaving linearly it is played as a
 bank of modes, 15–60 times cheaper than the grid; the grid takes over for
-anything local or nonlinear and hands back afterwards (`src/modal/policy.js`):
+anything local or nonlinear and hands back afterwards (`runtime/src/modal.cpp`):
 
 - **Modes from the instrument itself.** `probeOperators` runs single explicit
   steps of the compiled CPU engine on spaced impulses and reads off the plate's
@@ -275,13 +276,13 @@ its stretching crash; what is new is in the engine:
 
 ## Playing a kit
 
-Every instrument that has been played stays alive as a **voice** (`app/voices.js`), whichever engine runs it:
+Every instrument that has been played stays alive as a **voice** (in the engine's session), whichever engine runs it:
 the grid on the GPU with modes on the page, the grid and modes on the CPU, or a modal assembly (the two-head
-drums, the strings) on either. `VOICES` there names each kind's CPU and GPU voice (every instrument has both), and
-`SIM_VOICES` (`cpu/sim.js`) the CPU side that runs in a worker or the worklet. The modal GPU voices share one
-batching core (`GpuModal`): events at their samples, lowered into table writes and kernel events, a batch cut
-short where two events would write the same tables.
-The kit's pieces are listed in `app/kit.js`: each is an instrument with a preset (the crash and ride are both
+drums, the strings) on either. Every kind has a CPU and a GPU voice (`runtime/src/session.cpp`,
+`gpu_voices.cpp`); the CPU side (`runtime/src/sim.cpp`) runs in a worker or the worklet. The modal GPU voices
+share one batching core (`GpuModal`): events at their samples, lowered into table writes and kernel events, a
+batch cut short where two events would write the same tables.
+The kit's pieces are listed in `src/core/kit.js`: each is an instrument with a preset (the crash and ride are both
 the cymbal, at 17" thin and washy and 21" thick and dry), a mic, a level and pan, a key and its General MIDI
 notes; the picker, the key hint and the MIDI map all come from it. The instrument buttons choose which piece is
 on show (its picture, controls and readouts); the others keep sounding and keep their own settings. The audio

@@ -1,0 +1,966 @@
+{
+ "a changed guitar batch 0 (128): block": {
+  "sha": "94bdf9c4fafabc35bfb0257f1268d4ec",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 0 (128): pickup": {
+  "sha": "7a79bf7eedbf33569738078fb5848e5e",
+  "n": 128,
+  "peak": 0.3295084834098816
+ },
+ "a changed guitar batch 0 (128): waiting, frets, betas": {
+  "sha": "62ae68a255dd66b04aaa5572580d3aae"
+ },
+ "a changed guitar batch 1 (37): block": {
+  "sha": "5a86cbf3858886e78c863eb23029ef7b",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 1 (37): pickup": {
+  "sha": "0e9ffeae2f514f460859c6df6af3b585",
+  "n": 37,
+  "peak": 0.6717691421508789
+ },
+ "a changed guitar batch 1 (37): waiting, frets, betas": {
+  "sha": "37425b68e6ceeee3639cd84ea8ad4e90"
+ },
+ "a changed guitar batch 10 (256): block": {
+  "sha": "5f202021b210ef8c2d99f5de0a92c75d",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 10 (256): pickup": {
+  "sha": "84f977d910d770676fe41cd2b47d868d",
+  "n": 256,
+  "peak": 2.243628978729248
+ },
+ "a changed guitar batch 10 (256): waiting, frets, betas": {
+  "sha": "62a81d54b378f0b931fd9a723b288f12"
+ },
+ "a changed guitar batch 11 (256): block": {
+  "sha": "3ca59421de1b5470f875b0f0ad85a0f2",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 11 (256): pickup": {
+  "sha": "dd9981f6c69a694b87f5b554cb4c7ba6",
+  "n": 256,
+  "peak": 3.5917813777923584
+ },
+ "a changed guitar batch 11 (256): waiting, frets, betas": {
+  "sha": "62a81d54b378f0b931fd9a723b288f12"
+ },
+ "a changed guitar batch 12 (700): block": {
+  "sha": "fa54e4b07c17e03d2f84ef817af0730f",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 12 (700): pickup": {
+  "sha": "35c2166aaaa957bc9e4c96e62e273afe",
+  "n": 700,
+  "peak": 4.212979793548584
+ },
+ "a changed guitar batch 12 (700): waiting, frets, betas": {
+  "sha": "ba47e675fdd8ae05e9972a6106a844f2"
+ },
+ "a changed guitar batch 13 (128): block": {
+  "sha": "025cc61212b139f6f361e6958620ffdb",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 13 (128): pickup": {
+  "sha": "1e73c620b6e846dc8ba8fdac9123e940",
+  "n": 128,
+  "peak": 5.066797733306885
+ },
+ "a changed guitar batch 13 (128): waiting, frets, betas": {
+  "sha": "51611ac9626abdda5db5b9dc16bc360e"
+ },
+ "a changed guitar batch 14 (512): block": {
+  "sha": "77b0d1614ed2dddfb72eb050c4364b54",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 14 (512): pickup": {
+  "sha": "54ac336ed7645e9c50002547316b3393",
+  "n": 512,
+  "peak": 3.8581550121307373
+ },
+ "a changed guitar batch 14 (512): waiting, frets, betas": {
+  "sha": "ba47e675fdd8ae05e9972a6106a844f2"
+ },
+ "a changed guitar batch 15 (256): block": {
+  "sha": "b43e4d0c0ce3d4cee91f17531eeddff3",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 15 (256): pickup": {
+  "sha": "6e7afa3c89c2114dc68ff8b9ebf20984",
+  "n": 256,
+  "peak": 14.00797176361084
+ },
+ "a changed guitar batch 15 (256): waiting, frets, betas": {
+  "sha": "ba47e675fdd8ae05e9972a6106a844f2"
+ },
+ "a changed guitar batch 16 (256): block": {
+  "sha": "609877919c3e03fdbc9b567d174cf92f",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 16 (256): pickup": {
+  "sha": "d12e0571a68d8bc203618d319c2d45b1",
+  "n": 256,
+  "peak": 7.015325546264648
+ },
+ "a changed guitar batch 16 (256): waiting, frets, betas": {
+  "sha": "4e439a413118daf42264fb4852a59723"
+ },
+ "a changed guitar batch 17 (256): block": {
+  "sha": "16171943b366af2073682c147d60094f",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 17 (256): pickup": {
+  "sha": "00876acfe5e6e99c7f92d6951b87189d",
+  "n": 256,
+  "peak": 6.631832122802734
+ },
+ "a changed guitar batch 17 (256): waiting, frets, betas": {
+  "sha": "b614d00ad5e26bd1742816525fe30654"
+ },
+ "a changed guitar batch 18 (6000): block": {
+  "sha": "9c42a94bdec5503026fdca47cc78a003",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 18 (6000): pickup": {
+  "sha": "9491bf308c531053456800be38f3bdb5",
+  "n": 6000,
+  "peak": 5.486248016357422
+ },
+ "a changed guitar batch 18 (6000): waiting, frets, betas": {
+  "sha": "0a351f6a99cfb5c704044ec5039061e2"
+ },
+ "a changed guitar batch 19 (800): block": {
+  "sha": "996d2b03f1a129fc1a469a8c3dca6462",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 19 (800): pickup": {
+  "sha": "4296631d087265c3ba708a73e75edbc6",
+  "n": 800,
+  "peak": 4.259681224822998
+ },
+ "a changed guitar batch 19 (800): waiting, frets, betas": {
+  "sha": "0a351f6a99cfb5c704044ec5039061e2"
+ },
+ "a changed guitar batch 2 (500): block": {
+  "sha": "faff8e1a91bcf37597cf30ce8c2e9426",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 2 (500): pickup": {
+  "sha": "1d9f1af071bfc89f3433304135633e00",
+  "n": 500,
+  "peak": 5.295721530914307
+ },
+ "a changed guitar batch 2 (500): waiting, frets, betas": {
+  "sha": "e1c80d286d14eca29da3bea86e27ff20"
+ },
+ "a changed guitar batch 20 (2048): block": {
+  "sha": "a252e03de7be04d1616b1a853af27909",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 20 (2048): pickup": {
+  "sha": "5afc8f0a9838f8580c5cb34aaf7cb5da",
+  "n": 2048,
+  "peak": 5.5467658042907715
+ },
+ "a changed guitar batch 20 (2048): waiting, frets, betas": {
+  "sha": "3fede0b96c40e4dd1549137e9071ea76"
+ },
+ "a changed guitar batch 3 (1): block": {
+  "sha": "1854bc35570cd18bf97c3d3f752e1186",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 3 (1): pickup": {
+  "sha": "c18b52644113cd444350aa2edb94e1ed",
+  "n": 1,
+  "peak": 5.075776100158691
+ },
+ "a changed guitar batch 3 (1): waiting, frets, betas": {
+  "sha": "e1c80d286d14eca29da3bea86e27ff20"
+ },
+ "a changed guitar batch 4 (256): block": {
+  "sha": "3796715910b499c07ddb92302c45533d",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 4 (256): pickup": {
+  "sha": "6325f49905199ca88fb59ff58f919006",
+  "n": 256,
+  "peak": 25.598222732543945
+ },
+ "a changed guitar batch 4 (256): waiting, frets, betas": {
+  "sha": "f9fb0f4c7025267b6e2b6aa80f8cb772"
+ },
+ "a changed guitar batch 5 (256): block": {
+  "sha": "5cfed04a5f6ea1e8431f0a95ef3223fe",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 5 (256): pickup": {
+  "sha": "ecbced4555aca410d570d0529eadf846",
+  "n": 256,
+  "peak": 12.218605995178223
+ },
+ "a changed guitar batch 5 (256): waiting, frets, betas": {
+  "sha": "9f3fafc93f7cf98b63187db4c3ae4e4d"
+ },
+ "a changed guitar batch 6 (1000): block": {
+  "sha": "fc771af785ede8b587f30bdd7559b260",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 6 (1000): pickup": {
+  "sha": "2370b02da755719f4874582366e39d83",
+  "n": 1000,
+  "peak": 7.579432487487793
+ },
+ "a changed guitar batch 6 (1000): waiting, frets, betas": {
+  "sha": "9f3fafc93f7cf98b63187db4c3ae4e4d"
+ },
+ "a changed guitar batch 7 (700): block": {
+  "sha": "b0ea2a13f62434453627c642fdaea27a",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 7 (700): pickup": {
+  "sha": "fe2d66856284bcf70560fc14a8195b0a",
+  "n": 700,
+  "peak": 7.730936527252197
+ },
+ "a changed guitar batch 7 (700): waiting, frets, betas": {
+  "sha": "9f3fafc93f7cf98b63187db4c3ae4e4d"
+ },
+ "a changed guitar batch 8 (5000): block": {
+  "sha": "dc75b889ba0f693f707d1a59aabb986d",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 8 (5000): pickup": {
+  "sha": "1494f46898a2fb283da96b9fa626af25",
+  "n": 5000,
+  "peak": 9.146695137023926
+ },
+ "a changed guitar batch 8 (5000): waiting, frets, betas": {
+  "sha": "ed702685ea153cabf6652a758d6bb74f"
+ },
+ "a changed guitar batch 9 (6096): block": {
+  "sha": "7ecfb085dd21d64039bb8d6491c00327",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar batch 9 (6096): pickup": {
+  "sha": "bedf24915ebc867da43a8b6f15f27b03",
+  "n": 6096,
+  "peak": 6.237695693969727
+ },
+ "a changed guitar batch 9 (6096): waiting, frets, betas": {
+  "sha": "69083201a266ab381e0bea140b1c335c"
+ },
+ "a changed guitar: loaded": {
+  "sha": "4196c6abe86dd46adf3602bd8daf86ec",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar: reloaded": {
+  "sha": "0d8f65d8c8246ede7aed923c6626b79f",
+  "n": 14916,
+  "peak": 0
+ },
+ "a changed guitar: shape 0": {
+  "sha": "8a6fdc847d2d4338e2685158418276ff",
+  "n": 48,
+  "peak": 0.0016121460357680917
+ },
+ "a changed guitar: shape 1": {
+  "sha": "1e61890d46981a2648815e5892eead95",
+  "n": 48,
+  "peak": 0.0002504265576135367
+ },
+ "a changed guitar: shape 2": {
+  "sha": "4128cc8fb8df18086fae0965f34dad23",
+  "n": 48,
+  "peak": 0.0006578819011338055
+ },
+ "a changed guitar: shape 3": {
+  "sha": "705c53c2ba3fcdc6e2a3056801a12370",
+  "n": 48,
+  "peak": 0.00022836199786979705
+ },
+ "a changed guitar: shape 4": {
+  "sha": "526912170e1b1ac933b4c191e62a3fc8",
+  "n": 48,
+  "peak": 0.00023289963428396732
+ },
+ "a changed guitar: shape 5": {
+  "sha": "ddd87d5749e95965735f0520fe12ba21",
+  "n": 48,
+  "peak": 0.0002979657147079706
+ },
+ "bass batch 0 (128): block": {
+  "sha": "cda2627dd0befc3427d7963dc4db8d0c",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 0 (128): pickup": {
+  "sha": "bfd1561e3b6771c16697bb0d27ceaa8f",
+  "n": 128,
+  "peak": 0.06480888277292252
+ },
+ "bass batch 0 (128): waiting, frets, betas": {
+  "sha": "79bda5fd8db79214d5d8493e512013f9"
+ },
+ "bass batch 1 (37): block": {
+  "sha": "247cbc024f3acbac3cacd9f58e632199",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 1 (37): pickup": {
+  "sha": "3ae5f491319c59d1a1d5863fd57ce337",
+  "n": 37,
+  "peak": 0.15501669049263
+ },
+ "bass batch 1 (37): waiting, frets, betas": {
+  "sha": "79bda5fd8db79214d5d8493e512013f9"
+ },
+ "bass batch 10 (256): block": {
+  "sha": "ec19acc9842ab07febbfc744dd63f90a",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 10 (256): pickup": {
+  "sha": "d8a2d0aadb87c555c05a2f8883c414cd",
+  "n": 256,
+  "peak": 0.8126952648162842
+ },
+ "bass batch 10 (256): waiting, frets, betas": {
+  "sha": "78f461bf373cbd77b6480b8c130c705c"
+ },
+ "bass batch 11 (256): block": {
+  "sha": "36e15a6b53c0618d7663a112acecf228",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 11 (256): pickup": {
+  "sha": "a688617c1ad85a7d3c62347a9730aadc",
+  "n": 256,
+  "peak": 0.6808788180351257
+ },
+ "bass batch 11 (256): waiting, frets, betas": {
+  "sha": "78f461bf373cbd77b6480b8c130c705c"
+ },
+ "bass batch 12 (700): block": {
+  "sha": "ce523cda19b03090ed524bcd18040119",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 12 (700): pickup": {
+  "sha": "dda00ba795c12bf85567f2e9ad08c3e5",
+  "n": 700,
+  "peak": 0.7519825100898743
+ },
+ "bass batch 12 (700): waiting, frets, betas": {
+  "sha": "910c978fa7648de3447ca096600740b9"
+ },
+ "bass batch 13 (128): block": {
+  "sha": "7fb584041da3ae33b7b4a4dbe5522386",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 13 (128): pickup": {
+  "sha": "8aca592a11e636df3b8043f37563d84a",
+  "n": 128,
+  "peak": 0.3607451617717743
+ },
+ "bass batch 13 (128): waiting, frets, betas": {
+  "sha": "742df8aedc3eff7c63d67b768ccbe300"
+ },
+ "bass batch 14 (512): block": {
+  "sha": "ab3b99153ec85c768b9eac61cc2e9f24",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 14 (512): pickup": {
+  "sha": "1ca82654ba99f88ef59c3b89d59bb65b",
+  "n": 512,
+  "peak": 0.8772519826889038
+ },
+ "bass batch 14 (512): waiting, frets, betas": {
+  "sha": "910c978fa7648de3447ca096600740b9"
+ },
+ "bass batch 15 (256): block": {
+  "sha": "74fe6ca0946ea1a3b4f7f41e68d4cd9b",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 15 (256): pickup": {
+  "sha": "86a3d891877a1446313fde76273ec87f",
+  "n": 256,
+  "peak": 2.045412540435791
+ },
+ "bass batch 15 (256): waiting, frets, betas": {
+  "sha": "910c978fa7648de3447ca096600740b9"
+ },
+ "bass batch 16 (256): block": {
+  "sha": "ca9b20d681df8981c0a94bb6b3d16b13",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 16 (256): pickup": {
+  "sha": "0f139b44c0e989ef99c90499b662c110",
+  "n": 256,
+  "peak": 1.100494146347046
+ },
+ "bass batch 16 (256): waiting, frets, betas": {
+  "sha": "59ff3c48a33c5f00b21b4d7bd77377c6"
+ },
+ "bass batch 17 (256): block": {
+  "sha": "fd565fa3e7c30fa469411f75ef52e355",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 17 (256): pickup": {
+  "sha": "f034a5fee2dc857260270628271c50bb",
+  "n": 256,
+  "peak": 0.9370263814926147
+ },
+ "bass batch 17 (256): waiting, frets, betas": {
+  "sha": "f10b671e123b084ae679b3c8d249adbf"
+ },
+ "bass batch 18 (6000): block": {
+  "sha": "cab8623218d1e9229985ce0097ed53c6",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 18 (6000): pickup": {
+  "sha": "d11ba1171d2ce102d647fc6e72063ee1",
+  "n": 6000,
+  "peak": 0.9757012724876404
+ },
+ "bass batch 18 (6000): waiting, frets, betas": {
+  "sha": "26bf2fb60444e9cd6742f4cd9fdc1ef2"
+ },
+ "bass batch 19 (800): block": {
+  "sha": "c40a6aa71e14f0bb9e7c1cf35051e1fc",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 19 (800): pickup": {
+  "sha": "68fb65930fc8fd8b86b663778f8db642",
+  "n": 800,
+  "peak": 0.9795209169387817
+ },
+ "bass batch 19 (800): waiting, frets, betas": {
+  "sha": "26bf2fb60444e9cd6742f4cd9fdc1ef2"
+ },
+ "bass batch 2 (500): block": {
+  "sha": "9ee90582a107a50871220c0220f55840",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 2 (500): pickup": {
+  "sha": "23650f38297322fe4ec8be4f1541a9f6",
+  "n": 500,
+  "peak": 1.1525970697402954
+ },
+ "bass batch 2 (500): waiting, frets, betas": {
+  "sha": "79bda5fd8db79214d5d8493e512013f9"
+ },
+ "bass batch 20 (2048): block": {
+  "sha": "58d4f2cb5b05b02da668f11771274966",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 20 (2048): pickup": {
+  "sha": "7fb5506da018358a8af4c503eae832f9",
+  "n": 2048,
+  "peak": 1.40818452835083
+ },
+ "bass batch 20 (2048): waiting, frets, betas": {
+  "sha": "fc35ce4882544944ed09273b9b881b60"
+ },
+ "bass batch 3 (1): block": {
+  "sha": "b240b0aa7092bdccd623b0141044386f",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 3 (1): pickup": {
+  "sha": "d4ec167e866c2409dc73e75e8575a7fc",
+  "n": 1,
+  "peak": 1.2334973812103271
+ },
+ "bass batch 3 (1): waiting, frets, betas": {
+  "sha": "79bda5fd8db79214d5d8493e512013f9"
+ },
+ "bass batch 4 (256): block": {
+  "sha": "28b29488b72b7353caf2230039161194",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 4 (256): pickup": {
+  "sha": "6139035b31754eab735ecb2aad896569",
+  "n": 256,
+  "peak": 3.2735023498535156
+ },
+ "bass batch 4 (256): waiting, frets, betas": {
+  "sha": "053f90298c6de006105716d894041440"
+ },
+ "bass batch 5 (256): block": {
+  "sha": "8b1a7a4bde02fc2db2397387deb0f702",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 5 (256): pickup": {
+  "sha": "bf00d3a3bf9e1bd0aeb57a67de5b0a61",
+  "n": 256,
+  "peak": 1.6654422283172607
+ },
+ "bass batch 5 (256): waiting, frets, betas": {
+  "sha": "a609270031d79ea8d6823a8040ece251"
+ },
+ "bass batch 6 (1000): block": {
+  "sha": "e91fda411cae0bd607b6a161d2d57fd9",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 6 (1000): pickup": {
+  "sha": "c0c36da3f90a022e0d979056f05d6c27",
+  "n": 1000,
+  "peak": 1.5517919063568115
+ },
+ "bass batch 6 (1000): waiting, frets, betas": {
+  "sha": "a609270031d79ea8d6823a8040ece251"
+ },
+ "bass batch 7 (700): block": {
+  "sha": "23522997deedafa16b035da0cb09fd69",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 7 (700): pickup": {
+  "sha": "6caa55423177e30501732ffd0a5ba594",
+  "n": 700,
+  "peak": 0.9766973257064819
+ },
+ "bass batch 7 (700): waiting, frets, betas": {
+  "sha": "a609270031d79ea8d6823a8040ece251"
+ },
+ "bass batch 8 (5000): block": {
+  "sha": "064310c75f2abc1a9866fe67891f72bf",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 8 (5000): pickup": {
+  "sha": "a765a67be9a258c5c1fd8005c6831e66",
+  "n": 5000,
+  "peak": 1.210500955581665
+ },
+ "bass batch 8 (5000): waiting, frets, betas": {
+  "sha": "e50cc6de0ae6c7f1fe923202e2635cf7"
+ },
+ "bass batch 9 (6096): block": {
+  "sha": "ac1657aabd341fb1295038f170f1235c",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass batch 9 (6096): pickup": {
+  "sha": "c611adf26daa8f0f43acedd82da57329",
+  "n": 6096,
+  "peak": 1.1401005983352661
+ },
+ "bass batch 9 (6096): waiting, frets, betas": {
+  "sha": "8d05555a0ca01ffa3222e8c14c1d6432"
+ },
+ "bass: loaded": {
+  "sha": "38ce7108e1e4c4a98d6ba91036902e43",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass: reloaded": {
+  "sha": "d960ade9bad777c090ccd94b4b31ea78",
+  "n": 15636,
+  "peak": 0
+ },
+ "bass: shape 0": {
+  "sha": "1e07dcd9e83d596d071f93831f21f1e7",
+  "n": 48,
+  "peak": 0.0002991161891259253
+ },
+ "bass: shape 1": {
+  "sha": "94243545f076dcd9925249901b3e7dd0",
+  "n": 48,
+  "peak": 0.0002538618864491582
+ },
+ "bass: shape 2": {
+  "sha": "beb4831f037100e989689a763f25a354",
+  "n": 48,
+  "peak": 0.00021284028480295092
+ },
+ "bass: shape 3": {
+  "sha": "5ee93da3198fe46445bb26e0d1d4d035",
+  "n": 48,
+  "peak": 0.0002178508002543822
+ },
+ "bend tension, frets 1,4,7,10": {
+  "sha": "a706d7c0c67c75022d3edaa6ab6880bf",
+  "n": 1,
+  "peak": 65.2937715631567
+ },
+ "bend tension, frets 20,19,18,17": {
+  "sha": "a706d7c0c67c75022d3edaa6ab6880bf",
+  "n": 1,
+  "peak": 65.2937715631567
+ },
+ "bend tension, frets open": {
+  "sha": "a706d7c0c67c75022d3edaa6ab6880bf",
+  "n": 1,
+  "peak": 65.2937715631567
+ },
+ "guitar batch 0 (128): block": {
+  "sha": "5f6126a1c1612834f0c83fef7526d78b",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 0 (128): pickup": {
+  "sha": "08ffa948bda8a408c9488b4f6a9bb197",
+  "n": 128,
+  "peak": 0.3046817481517792
+ },
+ "guitar batch 0 (128): waiting, frets, betas": {
+  "sha": "da295cded133061888d31ee4636adad8"
+ },
+ "guitar batch 1 (37): block": {
+  "sha": "19d2242e6cc479b24a3636541614ac31",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 1 (37): pickup": {
+  "sha": "17a9002cdb95ff67ab602aa624d95e27",
+  "n": 37,
+  "peak": 0.6370416283607483
+ },
+ "guitar batch 1 (37): waiting, frets, betas": {
+  "sha": "5e6152e732432d71b214bf9fb8dd748e"
+ },
+ "guitar batch 10 (256): block": {
+  "sha": "f47da109b938261b5a43cb5418b482ff",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 10 (256): pickup": {
+  "sha": "f594bbddfeef0f36f2fd77a4d0619753",
+  "n": 256,
+  "peak": 2.6931991577148438
+ },
+ "guitar batch 10 (256): waiting, frets, betas": {
+  "sha": "ad5602d8d2d4e429390c511380fae603"
+ },
+ "guitar batch 11 (256): block": {
+  "sha": "562abaa50b1ef10d9b7a211f8bc62b6e",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 11 (256): pickup": {
+  "sha": "6f651c3af27fe85bdbf4d12538877032",
+  "n": 256,
+  "peak": 3.4760217666625977
+ },
+ "guitar batch 11 (256): waiting, frets, betas": {
+  "sha": "ad5602d8d2d4e429390c511380fae603"
+ },
+ "guitar batch 12 (700): block": {
+  "sha": "f644ea8deed9eb90864532f69baa67b0",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 12 (700): pickup": {
+  "sha": "6931707a5932396eba622f64c57dc059",
+  "n": 700,
+  "peak": 4.397255897521973
+ },
+ "guitar batch 12 (700): waiting, frets, betas": {
+  "sha": "3efaca551bf83b26d24327ac2e0c3314"
+ },
+ "guitar batch 13 (128): block": {
+  "sha": "b0530fe3b72538bbafbf05950b2a9aa8",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 13 (128): pickup": {
+  "sha": "c314d66409a0af666ba4b08f96352866",
+  "n": 128,
+  "peak": 4.4674248695373535
+ },
+ "guitar batch 13 (128): waiting, frets, betas": {
+  "sha": "449d165a430c5f5cd875494e733a3a82"
+ },
+ "guitar batch 14 (512): block": {
+  "sha": "883a328fa468d8299da0849556d4246b",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 14 (512): pickup": {
+  "sha": "d0775c63eaa7e75745a90ee2834e8191",
+  "n": 512,
+  "peak": 3.399775266647339
+ },
+ "guitar batch 14 (512): waiting, frets, betas": {
+  "sha": "3efaca551bf83b26d24327ac2e0c3314"
+ },
+ "guitar batch 15 (256): block": {
+  "sha": "b29525078d9880d3c7be471654cbd4b9",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 15 (256): pickup": {
+  "sha": "6052263ac6ddc45017e8268e44c23ad7",
+  "n": 256,
+  "peak": 12.32830810546875
+ },
+ "guitar batch 15 (256): waiting, frets, betas": {
+  "sha": "3efaca551bf83b26d24327ac2e0c3314"
+ },
+ "guitar batch 16 (256): block": {
+  "sha": "2d7360e7e5bf501b95ab8e90dcdbbc0c",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 16 (256): pickup": {
+  "sha": "2b09d29e03cff74e4ea82b5ec62126fa",
+  "n": 256,
+  "peak": 6.1780290603637695
+ },
+ "guitar batch 16 (256): waiting, frets, betas": {
+  "sha": "ea9efc6f9dd4a0dbddf8982a5aa34c37"
+ },
+ "guitar batch 17 (256): block": {
+  "sha": "775731cb901c17e42dfd2c94cd60de0e",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 17 (256): pickup": {
+  "sha": "6feafdadc675dd529ccbaaebf83950d0",
+  "n": 256,
+  "peak": 6.012298107147217
+ },
+ "guitar batch 17 (256): waiting, frets, betas": {
+  "sha": "89ac9260afb9d9370020157a82e3d1b6"
+ },
+ "guitar batch 18 (6000): block": {
+  "sha": "0e2c6056ff230df65cb9c3fed773b2f8",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 18 (6000): pickup": {
+  "sha": "a33b2e3710c817d70efa618bb117c0aa",
+  "n": 6000,
+  "peak": 5.134462833404541
+ },
+ "guitar batch 18 (6000): waiting, frets, betas": {
+  "sha": "9db0f587bab3df05bbceb4d74360b42f"
+ },
+ "guitar batch 19 (800): block": {
+  "sha": "5e2bd8758f7a73d34b74365150f98739",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 19 (800): pickup": {
+  "sha": "a255cb2eea3e591df4abe57bef784d3b",
+  "n": 800,
+  "peak": 5.002264976501465
+ },
+ "guitar batch 19 (800): waiting, frets, betas": {
+  "sha": "9db0f587bab3df05bbceb4d74360b42f"
+ },
+ "guitar batch 2 (500): block": {
+  "sha": "e194a71a0a4d0aa56b09fe0a95097402",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 2 (500): pickup": {
+  "sha": "a4360a389831c17bca747c58011956b0",
+  "n": 500,
+  "peak": 4.652872562408447
+ },
+ "guitar batch 2 (500): waiting, frets, betas": {
+  "sha": "38c53e9c36825f8fd322d37a023dd8ef"
+ },
+ "guitar batch 20 (2048): block": {
+  "sha": "c3dc9556f746732928545383d3f1ed12",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 20 (2048): pickup": {
+  "sha": "f10ed60fa542cbd420a1a32ee37b16e9",
+  "n": 2048,
+  "peak": 5.247374057769775
+ },
+ "guitar batch 20 (2048): waiting, frets, betas": {
+  "sha": "284df38828efb01b27c2f6ccc50f5264"
+ },
+ "guitar batch 3 (1): block": {
+  "sha": "4ca1f06c02517bb318c53fefaffefe7b",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 3 (1): pickup": {
+  "sha": "fb7aa7ad257c089d1a00855a46be67a8",
+  "n": 1,
+  "peak": 4.506772041320801
+ },
+ "guitar batch 3 (1): waiting, frets, betas": {
+  "sha": "38c53e9c36825f8fd322d37a023dd8ef"
+ },
+ "guitar batch 4 (256): block": {
+  "sha": "292ca9be7646503eed4b7b7303194e53",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 4 (256): pickup": {
+  "sha": "bae4aa262532e007c4d2ba1ed9ff071d",
+  "n": 256,
+  "peak": 29.63787269592285
+ },
+ "guitar batch 4 (256): waiting, frets, betas": {
+  "sha": "f7d1251b51f8d06b3c1bfc843f179cbe"
+ },
+ "guitar batch 5 (256): block": {
+  "sha": "0f274bf1151bf9062a027b97f315affa",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 5 (256): pickup": {
+  "sha": "84cecdae180de974bc55f6925fef96dd",
+  "n": 256,
+  "peak": 14.344772338867188
+ },
+ "guitar batch 5 (256): waiting, frets, betas": {
+  "sha": "5f8ad32d3b3b635d6bccbf6a7f280967"
+ },
+ "guitar batch 6 (1000): block": {
+  "sha": "ebd28da4d4f158ef41fa95571c95e128",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 6 (1000): pickup": {
+  "sha": "c8ae957fe9e13187c7c684dc21436154",
+  "n": 1000,
+  "peak": 9.868695259094238
+ },
+ "guitar batch 6 (1000): waiting, frets, betas": {
+  "sha": "5f8ad32d3b3b635d6bccbf6a7f280967"
+ },
+ "guitar batch 7 (700): block": {
+  "sha": "d251ccc95287bd1a37c9453d121957bb",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 7 (700): pickup": {
+  "sha": "db0eb18b27df08d707d0ae298086b79e",
+  "n": 700,
+  "peak": 6.975854396820068
+ },
+ "guitar batch 7 (700): waiting, frets, betas": {
+  "sha": "5f8ad32d3b3b635d6bccbf6a7f280967"
+ },
+ "guitar batch 8 (5000): block": {
+  "sha": "b23602b2458fdb5aca99db0aba30b3cc",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 8 (5000): pickup": {
+  "sha": "300086be41d6c01d1cdfc93f8a8de235",
+  "n": 5000,
+  "peak": 8.887932777404785
+ },
+ "guitar batch 8 (5000): waiting, frets, betas": {
+  "sha": "2f6cf8e39f377f984771cbe16809655c"
+ },
+ "guitar batch 9 (6096): block": {
+  "sha": "412c7015123cb2d4f352873ee762ce6f",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar batch 9 (6096): pickup": {
+  "sha": "92a9d98c3e64dcc8bfdfb9dc4913b8ad",
+  "n": 6096,
+  "peak": 5.9942216873168945
+ },
+ "guitar batch 9 (6096): waiting, frets, betas": {
+  "sha": "acc18df1c452a151c1732613a0718e04"
+ },
+ "guitar: loaded": {
+  "sha": "b1897dda78a7c297a6890278aee3e6e4",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar: reloaded": {
+  "sha": "4aec1220b4abfd79c74d448c5d513e1c",
+  "n": 14916,
+  "peak": 0
+ },
+ "guitar: shape 0": {
+  "sha": "b5462c29016dff185616df5cfa4c66a3",
+  "n": 48,
+  "peak": 0.0016439907485619187
+ },
+ "guitar: shape 1": {
+  "sha": "44199f92c8119ca8efee1bb4600cf9a5",
+  "n": 48,
+  "peak": 0.00025739503325894475
+ },
+ "guitar: shape 2": {
+  "sha": "9fce01e7b5cc3d56206645e6d2b55fd2",
+  "n": 48,
+  "peak": 0.0005572115769609809
+ },
+ "guitar: shape 3": {
+  "sha": "a60191a00e584c29050f96c0c2eb5bbd",
+  "n": 48,
+  "peak": 0.000141851109219715
+ },
+ "guitar: shape 4": {
+  "sha": "e0280f45b874091dfcc2cb38e5f29510",
+  "n": 48,
+  "peak": 0.0002196591522078961
+ },
+ "guitar: shape 5": {
+  "sha": "4765adf58d338b9ec33bb568a3b003d4",
+  "n": 48,
+  "peak": 0.00012799628893844783
+ },
+ "slide 0 to 5": {
+  "sha": "40a82b2e0bd3352801f072c534083018",
+  "n": 10,
+  "peak": 5
+ },
+ "slide 12 to 0": {
+  "sha": "062cd2d92ffa595acbf36a9e6c7859f4",
+  "n": 24,
+  "peak": 11
+ },
+ "slide 3 to 3": {
+  "sha": "4a11f3fca7c3a704940c74820f05be82",
+  "n": 0,
+  "peak": 0
+ },
+ "slide 7 to 2": {
+  "sha": "86ab89d986ae316c21db075d80ea215e",
+  "n": 10,
+  "peak": 6
+ }
+}
