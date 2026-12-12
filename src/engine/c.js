@@ -48,6 +48,11 @@ EXPORT void kit_ftz(void) {}
 #define UNUSED __attribute__((unused))
 typedef __SIZE_TYPE__ ix;   /* a grid index: pointer-wide, so a 64-bit vectoriser need not prove 32-bit sums never wrap */
 #define KIT_ALIGN __attribute__((aligned(64)))   /* a state array starts on a cache line (and an AVX-512 vector) */
+#if defined(__wasm__)
+#define KIT_SCRATCH static   /* each WebAssembly instance runs on one thread */
+#else
+#define KIT_SCRATCH static _Thread_local   /* natively voices run on several threads at once */
+#endif
 static inline UNUSED float fabsf(float x) { return __builtin_fabsf(x); }
 static inline UNUSED float fmaxf(float a, float b) { return a > b ? a : b; }
 static inline UNUSED float fminf(float a, float b) { return a < b ? a : b; }
@@ -98,17 +103,26 @@ static __attribute__((noinline)) ${ret} ${p}${name}_(${p}S *S_, const ix Gv_, ${
 }
 EXPORT ${ret} ${p}${name}(${p}S *S_) { ${ret === 'void' ? '' : 'return '}${p}${name}_(S_, S_->G_, ${arrays.map(([n]) => `S_->${n}`).join(', ')}); }`;
 
+  // The finger's weight per cell is the same at every step of a batch (where it is and how wide), so the kernels
+  // without coupling make it once a batch (FG) rather than an expf per cell per step, and sweep a held finger without
+  // a per-cell branch, as the plain sweep (a held drum on a CPU thread 1.3x real time in the page, now 4x; natively
+  // 7x, now 18x). The same floats. The coupled ones (cymbal, hi-hat) are left as they were: any change to their run
+  // moves their coupling's sums by a rounding under -ffast-math, and their fixtures with it (step 9 re-records them).
+  const fingerTable = !cc;
+  const fingerAt = fingerTable ? `const float fg = ${p}FG[k];`
+    : 'float dx = qx - Q.fx, dy = qy - Q.fy; float fg = expf(-(dx*dx + dy*dy)/(2*Q.frad*Q.frad));';
+  // touched: 'hit' (a stroke landing, maybe the finger too), 'finger' (the finger alone), or none
   const sweep = (touched) => `
       for (ix j = 2; j < G - 2; j++) {
         const ix lo = ${p}LO[j], hi = ${p}HI[j];
         for (ix i = lo; i < hi; i++) {
           const ix k = j*G + i;
           float hitF = 0, fingerDamp = 0, fingerForce = 0;
-          ${touched ? `{
+          ${touched === 'hit' ? `{
             const float qx = (float)i + .5f, qy = (float)j + .5f;
-            if (fingerOn) { float dx = qx - Q.fx, dy = qy - Q.fy; float fg = expf(-(dx*dx + dy*dy)/(2*Q.frad*Q.frad)); fingerDamp = Q.fdamp*fg; fingerForce = fF*fg; }
+            if (fingerOn) { ${fingerAt} fingerDamp = Q.fdamp*fg; fingerForce = fF*fg; }
             if (hitOn) for (int h = 0; h < 4; h++) if (hf[h] != 0) { float dx = qx - Q.hit[h*4], dy = qy - Q.hit[h*4 + 1], w = Q.hit[h*4 + 2]; hitF += hf[h]*expf(-(dx*dx + dy*dy)/(2*w*w)); }
-          }` : ''}
+          }` : touched === 'finger' ? `{ const float fg = ${p}FG[k]; fingerDamp = Q.fdamp*fg; fingerForce = fF*fg; }` : ''}
           float un = 0, ud = 1; const float pv = A[V + k]; (void)ud; (void)pv;
 ${update}
           un *= ${p}M[k];
@@ -136,6 +150,8 @@ typedef struct {
 #define ${p}NPAIRS (S_->NPAIRS_)
 #define ${p}AT(n) (S_->n)
 ${helpers}
+${fingerTable ? `/* the finger's weight per cell, made once a batch (run): scratch, not state */
+KIT_SCRATCH float ${p}FG[GM*GM] KIT_ALIGN;` : ''}
 ${cc ? cc.fns(kernel) : ''}
 ${CT ? `${contactSolve('c', CT).replace('static float contactF(', `static float ${p}contactF(const ${p}Params *Qp, `).replace(/\bQ\./g, 'Qp->')}
 #define contactF(...) ${p}contactF(&Q, __VA_ARGS__)` : ''}
@@ -174,7 +190,13 @@ ${kernel('run', 'unsigned', `
   unsigned oi = 0; float acc = 0;
   const int fingerOn = Q.fdamp > 0 || Q.pl0 != 0 || Q.pl1 != 0 || Q.rb0 != 0 || Q.rb1 != 0;
   float edecG = 1; for (int g = 0; g < ${GLOW}; g++) edecG *= Q.edec;   /* the glow's decay over GLOW steps */
-  for (unsigned s = 0; s < Q.steps; s++) {
+${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hold for the batch) */
+  if (fingerOn)
+    for (ix j = 2; j < G - 2; j++) for (ix i = ${p}LO[j]; i < ${p}HI[j]; i++) {
+      const float qx = (float)i + .5f, qy = (float)j + .5f, dx = qx - Q.fx, dy = qy - Q.fy;
+      ${p}FG[j*G + i] = expf(-(dx*dx + dy*dy)/(2*Q.frad*Q.frad));
+    }
+` : ''}  for (unsigned s = 0; s < Q.steps; s++) {
     const float fs = (float)s; int hitOn = 0; float hf[4];
     for (int h = 0; h < 4; h++) {
       float ph = (fs - Q.ht[h*4]) / fmaxf(Q.ht[h*4 + 1], 1.0f); hf[h] = 0;
@@ -194,8 +216,9 @@ ${kernel('run', 'unsigned', `
       acc += A[U + k] + .5f*(A[U + k - 1u] + A[U + k + 1u] + A[U + k - G] + A[U + k + G]);
       if (last) { ${p}TAPE[oi] = acc / (3.0f*(float)Q.K); acc = 0; }
     }
-    if (fingerOn || hitOn) {${sweep(true)}
-    } else {${sweep(false)}
+    if (${fingerTable ? 'hitOn' : 'fingerOn || hitOn'}) {${sweep('hit')}${fingerTable ? `
+    } else if (fingerOn) {${sweep('finger')}` : ''}
+    } else {${sweep(null)}
     }${CT ? `
     { /* contact: press the facing cells apart (see contactF) */
       const ix OFF = G / 2u;

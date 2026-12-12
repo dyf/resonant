@@ -1,4 +1,6 @@
 """Smoke test of the built page: engines, instruments, shapes, grid size, and the dev benchmark."""
+import re
+
 import pytest
 
 
@@ -94,6 +96,11 @@ def test_dev_benchmark_runs(page, server):
     text = page.inner_text('pre')
     for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU crash', 'Cymbal GPU no wash', 'Cymbal CPU', 'Kick CPU']:
         assert line in text, text
+    # each rate is the one simulated (it was the page's 48 kHz throughout: the cymbal's steps per sample stayed put),
+    # and a grid held by the finger timed on its grid (the finger arrived after the thread's messages: its modes)
+    steps = {fs: int(re.search(rf'Cymbal CPU at {fs} kHz, (\d+) steps/sample', text).group(1)) for fs in (48, 40)}
+    assert steps[40] > steps[48], text
+    assert 'not the grid' not in text, text
     assert not page.errors, page.errors
 
 

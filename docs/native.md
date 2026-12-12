@@ -582,8 +582,17 @@ between steps.
      with that: each backend alone went 37, 33, 36 (×10^-3) at grids 52, 56, 60. The GPU's R is now 64·12/28,
      as the other instruments have theirs alike, and the ride is the same to 0.1% at any grid both run
      (`test_gpu.py`). The GPU's cymbals sound a little different by default (a finer plate); the CPU's not;
-   - the engine page's benchmark: its CPU-thread numbers are too high (the crash 45x against 4.7x on the
-     JavaScript page), and the crash's GPU time is the same at every rate;
+   - *(Done.)* The engine page's benchmark: its CPU-thread numbers were too high (the crash 45x against 4.7x
+     on the JavaScript page), and the crash's GPU time the same at every rate. Two of its own bugs: the finger
+     meant to hold a plate on its grid was sent after the thread had its messages (`perform` became async), so
+     the cymbal timed its modes; and it set the rate on a piece, which the session keeps for all of them and
+     the next build overwrote, so every rate ran at 48 kHz. Now the cymbal on a CPU thread is 1.8x held (4.7x
+     struck, unheld) and the rates take. Timed truly, a held drum ran at 1.3x: the kernels worked out the
+     finger's weight with an `expf` per cell per step, though it holds for the batch. The kernels without
+     coupling (drum, snare) now make it once a batch and sweep a held finger without a branch per cell: 12.5x
+     on the page (natively 7x to 19x), and the whole kit as Auto places it 4.1x on its CPU threads, from 1.0x;
+     the same floats in WebAssembly (the fixtures). The cymbals keep theirs until the fixtures are re-recorded
+     (below): any change to their `run` moved their coupling's sums by a rounding under `-ffast-math`;
    - the page applies its controls' changes itself (`apply()` in `src/app/main.js`); the session's `set`
      does the same from the controls' declarations, and the page should call it;
    - the GPU references (step 0) against the native GPU (step 5's leftover);
