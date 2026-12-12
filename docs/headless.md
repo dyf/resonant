@@ -60,7 +60,7 @@ the wait is the event loop's, which is why the steps are separate).
 | | page | Node (`bin/render.js`) | native (`resonant-render`) |
 |---|---|---|---|
 | the mix | the audio worklet (`engine.wasm`) | in-process | in-process |
-| CPU voices | voice threads, or the worklet | the mixer runs them in turn | the mixer runs them in turn |
+| CPU voices | voice threads, or the worklet | the mixer runs them in turn | side by side on a thread pool (`--threads`) |
 | the GPU | the browser's WebGPU | Dawn (the `webgpu` package), or none | Dawn linked in, or none |
 | modes | solved in the modes worker | solved in the same thread | solved in the same thread |
 | placing | Auto: CPU or GPU by measured load | the score's choice | the score's choice |
@@ -119,8 +119,11 @@ Natively, without Node (`docs/native.md`, modules 9 and 10):
 
 ```
 npm run build && cmake --build build-native
-build-native/resonant-render score.json out.wav [--backend cpu|gpu] [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir]
+build-native/resonant-render score.json out.wav [--backend cpu|gpu] [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--threads n]
 ```
+
+`--threads`: how many threads render the voices, each block (default: one per hardware thread). The voices
+are mixed in their order after, so the output is the same for any count (`docs/native.md`, step 6).
 
 ## How it is tested
 
@@ -128,7 +131,8 @@ build-native/resonant-render score.json out.wav [--backend cpu|gpu] [--rate 4800
   JavaScript's frozen outputs (`test/fixtures`) or the build's JavaScript; its GPU against its CPU on Dawn.
 - `test/unit`: the instruments' behaviour on the engine (pitch, decay, rates, the hands, the amps), the NumPy
   goldens, golden spectra and the reference renders (`test/reference`).
-- `test/native`: the native build against the WebAssembly one (`bin/render.js`), and its GPU.
+- `test/native`: the native build against the WebAssembly one (`bin/render.js`), its GPU, and its threads
+  (the same bytes for any count).
 - `test/browser`: the page.
 
 ## Still to do
@@ -136,9 +140,10 @@ build-native/resonant-render score.json out.wav [--backend cpu|gpu] [--rate 4800
 - **Control changes through the session.** The page applies its controls' changes itself (`apply()` in
   `src/app/main.js`, with its readouts) and stores the settings in the session; the offline renderer uses the
   session's `set`, which does the same from the controls' declarations. The page should call it too.
-- **Speed.** Headless, the voices take turns in one thread: the groove runs at about 1.8 times real time in
-  Node on the CPU. Threads (natively; Node's `worker_threads` with the voice threads' protocol) would put them
-  side by side.
+- **Speed.** Natively the voices run side by side (step 6): the groove at 3.9 times real time, against 2.7
+  on one thread. That stops at the slowest voice, the hi-hat; splitting a grid across threads by rows would
+  go further. In Node the voices still take turns in one thread (about 1.8 times real time):
+  `worker_threads` with the voice threads' protocol would put them side by side there too.
 - **Observation.** Snapshots of a piece's field (displacement, energy), its active engine and modes at
   chosen times, beside the audio: the picture the page draws, as data.
 - **MIDI files as scores.** The page's MIDI mapping (`src/app/midi.js`, the pieces' `gm` notes) already

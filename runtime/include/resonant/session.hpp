@@ -19,6 +19,7 @@
 #include "resonant/grid.hpp"
 #include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
+#include "resonant/pool.hpp"
 #include "resonant/sim.hpp"
 
 namespace resonant {
@@ -114,18 +115,39 @@ class Mixer : public Audio {
   unsigned unders = 0;
   /** Each voice's own output, before its level and pan (the offline renderer's stems). */
   std::function<void(const std::string &id, const float *x, unsigned L)> tap;
+  /**
+   * How many threads simulate the voices (docs/native.md, step 6; 0: one per hardware thread). Each block they
+   * render side by side, each into its own buffer; then they are mixed in their order on the calling thread, and
+   * what they reported meanwhile is passed on. The output is the same for any count. Natively only: under
+   * Emscripten the voices run on the calling thread.
+   */
+  void threads(unsigned n);
+  unsigned threads() const;
 
  private:
   struct Level {
     double gain = 1, pan = 0;
   };
+  /** A voice in the mix: its sim, its block, and what it reported while the voices ran (passed on after). */
+  struct Entry {
+    std::string id;
+    std::unique_ptr<Source> src;
+    std::vector<float> out;
+    std::vector<Report> reports;
+    unsigned unders = 0;
+    double cost = 0;   // its last block's time (s): the slowest are started first
+  };
+  Entry &entry(const std::string &id);
   double rate_;
   std::function<double()> now_;
-  std::vector<std::pair<std::string, std::unique_ptr<Source>>> voices_;
+  std::vector<std::unique_ptr<Entry>> voices_;   // (each in place: the sims' callbacks hold their entry)
+  std::unique_ptr<Pool> pool_;
+  bool running_ = false;   // the voices are rendering: reports and under-runs wait in their entries
+  std::vector<unsigned> order_;
   std::map<std::string, Level> levels_;
   double gain_ = 1, send_ = 0.15;
   Bus bus_;
-  std::vector<float> l_, r_, wet_, mix_;
+  std::vector<float> l_, r_, wet_;
 };
 
 /**
@@ -393,6 +415,9 @@ class Offline {
   void mix();
   Result finish();
   Session &session() { return session_; }
+  /** How many threads simulate the voices (Mixer::threads; 0: one per hardware thread). Any count, the same output. */
+  void threads(unsigned n) { mixer_.threads(n); }
+  unsigned threads() const { return mixer_.threads(); }
 
  private:
   void apply(const Json &e);

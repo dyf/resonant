@@ -1,8 +1,10 @@
 // Render a score (docs/headless.md) with the C++ runtime, as bin/render.js does with the JavaScript's:
 //
 //   resonant-render score.json out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--backend cpu|gpu]
+//                                      [--threads n]
 //
-// The score's rate, seed and backend are used unless given here. With backend gpu the pieces run on the GPU (Dawn,
+// The score's rate, seed and backend are used unless given here. --threads: how many threads simulate the voices
+// (default: one per hardware thread); the output is the same for any count (docs/native.md, step 6). With backend gpu the pieces run on the GPU (Dawn,
 // docs/native.md module 10) when the build has one and the machine an adapter; otherwise "no GPU". The WAV is float32
 // (format 3) or PCM, as src/core/offline.js wavBytes writes it. Errors go to stderr with exit code 1.
 #include <cmath>
@@ -67,6 +69,7 @@ int main(int argc, char **argv) {
     long seed = -1;
     unsigned bits = 32;
     std::string stems, backend;
+    unsigned threads = 0;
     for (int i = 1; i < argc; i++) {
       const std::string a = argv[i];
       const auto next = [&]() -> std::string {
@@ -78,10 +81,11 @@ int main(int argc, char **argv) {
       else if (a == "--bits") bits = unsigned(std::stoul(next()));
       else if (a == "--stems") stems = next();
       else if (a == "--backend") backend = next();
+      else if (a == "--threads") threads = unsigned(std::stoul(next()));
       else pos.push_back(a);
     }
     if (pos.size() != 2 || (bits != 16 && bits != 24 && bits != 32) || (!backend.empty() && backend != "cpu" && backend != "gpu")) {
-      std::cerr << "usage: resonant-render score.json out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--backend cpu|gpu]\n";
+      std::cerr << "usage: resonant-render score.json out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--backend cpu|gpu] [--threads n]\n";
       return 2;
     }
     std::ifstream f(pos[0], std::ios::binary);
@@ -108,11 +112,12 @@ int main(int argc, char **argv) {
     }
 #endif
     Offline off(rate, std::uint32_t(seed), host);
+    off.threads(threads);
     const Offline::Result r = off.render(score, !stems.empty());
     if (r.unders) std::cerr << pos[1] << ": the GPU fell behind " << r.unders << " times\n";
     write(pos[1], wavBytes({&r.left, &r.right}, std::uint32_t(rate), bits));
     for (const auto &[p, x] : r.stems) write(stems + "/" + p + ".wav", wavBytes({&x}, std::uint32_t(rate), bits));
-    std::cerr << pos[1] << ": " << r.left.size() / rate << " s at " << rate << " Hz\n";
+    std::cerr << pos[1] << ": " << r.left.size() / rate << " s at " << rate << " Hz, " << off.threads() << (off.threads() == 1 ? " thread\n" : " threads\n");
     return 0;
   } catch (const std::exception &e) {
     std::cerr << "resonant-render: " << e.what() << "\n";

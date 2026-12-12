@@ -97,8 +97,9 @@ The generated C is nearly portable already. Four things tie it to WebAssembly:
    regions 64 bytes aligned (the state arrays are declared so, for AVX-512) from `src/engine/heap.js`. Since
    step 4 the engine allocates for itself, in WebAssembly as natively, and both are gone.
 3. **Subnormals.** The kernels flush values near zero by hand, because WebAssembly can't flush them itself.
-   Natively, each thread that runs them also calls `kit_ftz()` (flush-to-zero and denormals-are-zero; native
-   builds only). The manual flush stays, so both builds behave the same.
+   Natively `kit_ftz()` (flush-to-zero and denormals-are-zero; native builds only) is there for the
+   benchmark. The renderer and its threads (step 6) don't call it: every thread runs with the same default
+   flags, and the manual flush keeps both builds the same.
 4. **Vector width.** *(Done, step 2.)* `-msimd128` becomes `-march=x86-64-v3` (AVX2 and FMA) natively. One
    change was needed: grid indices were 32-bit `unsigned`, which is pointer-wide in wasm32 but not on x86-64,
    where the vectoriser has to prove that sums like `k - 1u` never wrap, and for the cymbal's and hi-hat's
@@ -178,7 +179,7 @@ between steps.
    | hi-hat | 661 ms | 454 ms | 1.5× |
 
    Every loop vectorises 8 wide, so the cymbal's smaller gain is in memory or short rows: worth a profile
-   later, not now. Threads (step 6) are where the larger gain is.
+   later, not now. Threads (step 6) are where the larger gain is: the groove 1.4x faster on 3 threads or more.
 3. **The runtime port**, modules 1–9 above. Every module gets a differential test: Node runs the
    JavaScript and the Emscripten build of the C++ module on the same inputs. When module 9 is done, the C++
    offline renderer, built natively, renders the references within tolerance on the CPU.
@@ -505,8 +506,29 @@ between steps.
    session.
 5. **The GPU, natively.** *(Done early, as module 10, so step 4 could delete the whole runtime.)* Left for
    here: the GPU references (step 0), and the page's own GPU checks (`test/browser`) against the engine.
-6. **Threads.** The native driver's pool runs voices side by side, waiting at each chunk. The test is the
-   same output for 1, 2 and N threads. A large grid could later be split across threads by rows.
+6. **Threads.** *(Done.)* Natively the mixer renders its voices side by side, each block (128 samples): a
+   small pool (`runtime/src/pool.cpp`) hands them out, the slowest of the last block first, each voice into
+   its own buffer, and the calling thread takes some too. When all are done, the calling thread mixes them in
+   their order, exactly as before, and passes on what they reported meanwhile (picture reports, the GPU
+   rings' under-runs), which wait in each voice's entry while the voices run. So the output is the same to
+   the bit for any thread count: `test/native/test_threads.py` renders both of `renders.py`'s scores with
+   1, 2 and all threads, CPU and GPU, and requires the same bytes in the mix and every stem. A summing order
+   that changes with threads, or a pool that returns before its threads finish, each failed it.
+   `resonant-render --threads n` (default: one per hardware thread). Under Emscripten the voices run on the
+   calling thread, as before: the page has its own voice threads.
+
+   Speed on the Ryzen 9 9900X (12 cores, 24 threads), median of seven, setup included:
+
+   | | 1 thread | 2 | 3 | 8 | 24 |
+   |---|---|---|---|---|---|
+   | groove (6 s) | 2.20 s | 1.95 | 1.61 | 1.56 | 1.55 s, 3.9x real time |
+   | `renders.py`'s other score (3 s) | 0.62 s | 0.56 | 0.48 | 0.49 | 0.49 s, 6.1x real time |
+
+   The gain stops at the slowest voice: the hi-hat alone takes about 1.2 s of the groove's 2.2. More
+   threads than that needs cost nothing (a block wakes only as many as there are voices), but don't help.
+   Two things were tried and dropped: keeping each voice on one thread (for its caches) and having idle
+   threads wait busily for the next block. Neither was faster, and the second doubled the CPU time. The
+   next gain is inside a voice: a large grid split across threads by rows.
 7. **The Python module.** `import resonant`:
 
    ```python

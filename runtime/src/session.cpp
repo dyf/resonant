@@ -1,6 +1,7 @@
 #include "resonant/session.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <numbers>
@@ -55,32 +56,49 @@ void Mixer::setRoom(double v) {
   send_ = v;
   bus_.set(float(gain_), float(send_));
 }
+// a voice's entry, in its place (a voice replaced keeps it), or a new one at the end
+Mixer::Entry &Mixer::entry(const std::string &id) {
+  for (auto &e : voices_)
+    if (e->id == id) return *e;
+  voices_.push_back(std::make_unique<Entry>());
+  voices_.back()->id = id;
+  return *voices_.back();
+}
 Source *Mixer::add(const std::string &id, std::unique_ptr<Source> sim) {
-  for (auto &[k, v] : voices_)
-    if (k == id) { v = std::move(sim); return v.get(); }
-  voices_.emplace_back(id, std::move(sim));
-  return voices_.back().second.get();
+  Entry &e = entry(id);
+  e.src = std::move(sim);
+  return e.src.get();
 }
 Source *Mixer::source(const std::string &id) {
-  for (auto &[k, v] : voices_)
-    if (k == id) return v.get();
+  for (auto &e : voices_)
+    if (e->id == id) return e->src.get();
   return nullptr;
 }
 void Mixer::drop(const std::string &id) {
-  std::erase_if(voices_, [&](const auto &v) { return v.first == id; });
+  std::erase_if(voices_, [&](const auto &e) { return e->id == id; });
   levels_.erase(id);
 }
+void Mixer::threads(unsigned n) {
+  const unsigned want = n ? n : Pool::hardware();
+  if (want <= 1) pool_.reset();
+  else if (!pool_ || pool_->size() != want) pool_ = std::make_unique<Pool>(want);
+}
+unsigned Mixer::threads() const { return pool_ ? pool_->size() : 1; }
 
 void Mixer::voice(const std::string &id, const VoiceSetup &d) {
-  const Post post = [this, id](const Report &r) {
-    if (onReport) onReport(id, r);
+  Entry *e = &entry(id);
+  // while the voices render (on any thread), what they report waits in their entries, passed on in order after
+  const Post post = [this, e](const Report &r) {
+    if (running_) e->reports.push_back(r);
+    else if (onReport) onReport(e->id, r);
   };
   std::visit(overloaded{
                  [&](const RingSetup &s) {
                    Ring::Setup r{s.pickup.empty() ? nullptr : spec(s.pickup), s.amp, s.knobs, s.gain};
-                   add(id, std::make_unique<Ring>(host(), r, [this, id] {
+                   add(id, std::make_unique<Ring>(host(), r, [this, e] {
+                     if (running_) { e->unders++; return; }
                      unders++;
-                     if (onUnder) onUnder(id);
+                     if (onUnder) onUnder(e->id);
                    }));
                  },
                  [&](const GridSetup &s) { add(id, std::make_unique<GridSim>(post, s, host())); },
@@ -124,23 +142,56 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
   l_.assign(L, 0.0f);
   r_.assign(L, 0.0f);
   wet_.assign(L, 0.0f);
-  mix_.resize(L);
-  for (auto &[id, v] : voices_) {
-    std::fill(mix_.begin(), mix_.end(), 0.0f);
-    v->mixInto(mix_.data(), L);
-    if (tap) tap(id, mix_.data(), L);
+  // the voices, side by side, each into its own block: the slowest (last block) started first
+  order_.resize(voices_.size());
+  for (unsigned i = 0; i < order_.size(); i++) order_[i] = i;
+  std::stable_sort(order_.begin(), order_.end(), [&](unsigned a, unsigned b) { return voices_[a]->cost > voices_[b]->cost; });
+  running_ = true;
+  try {
+    const std::function<void(unsigned)> one = [&](unsigned k) {
+      Entry &e = *voices_[order_[k]];
+      e.out.assign(L, 0.0f);
+      if (!e.src) return;
+      const auto t0 = std::chrono::steady_clock::now();
+      e.src->mixInto(e.out.data(), L);
+      e.cost = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    };
+    if (pool_) pool_->run(unsigned(order_.size()), one);
+    else for (unsigned k = 0; k < order_.size(); k++) one(k);
+  } catch (...) {
+    running_ = false;
+    throw;
+  }
+  running_ = false;
+  // then mixed in their order, here
+  for (auto &ep : voices_) {
+    const std::string &id = ep->id;
+    const std::vector<float> &out = ep->out;
+    if (tap) tap(id, out.data(), L);
     // constant-power pan; the sums are float stores, as the JavaScript's Float32Arrays
     const auto it = levels_.find(id);
     const Level lv = it == levels_.end() ? Level{} : it->second;
     const auto [gl, gr] = panGains(lv.gain, lv.pan);
     for (unsigned i = 0; i < L; i++) {
-      const double x = mix_[i];
+      const double x = out[i];
       l_[i] = float(double(l_[i]) + x * gl);
       r_[i] = float(double(r_[i]) + x * gr);
       wet_[i] = float(double(wet_[i]) + x * lv.gain);
     }
   }
   bus_.run(l_.data(), r_.data(), wet_.data(), L);   // the room, the DC blocker, the gain, the limiter
+  // what the voices reported meanwhile, in their order (a report may change what is mixed next: not this block)
+  std::vector<std::pair<std::string, std::vector<Report>>> reports;
+  for (auto &e : voices_) {
+    for (; e->unders; e->unders--) {
+      unders++;
+      if (onUnder) onUnder(e->id);
+    }
+    if (!e->reports.empty()) reports.emplace_back(e->id, std::exchange(e->reports, {}));
+  }
+  if (onReport)
+    for (const auto &[id, rs] : reports)
+      for (const Report &r : rs) onReport(id, r);
   return {l_.data(), r_.data()};
 }
 
