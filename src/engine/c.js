@@ -48,11 +48,6 @@ EXPORT void kit_ftz(void) {}
 #define UNUSED __attribute__((unused))
 typedef __SIZE_TYPE__ ix;   /* a grid index: pointer-wide, so a 64-bit vectoriser need not prove 32-bit sums never wrap */
 #define KIT_ALIGN __attribute__((aligned(64)))   /* a state array starts on a cache line (and an AVX-512 vector) */
-#if defined(__wasm__)
-#define KIT_SCRATCH static   /* each WebAssembly instance runs on one thread */
-#else
-#define KIT_SCRATCH static _Thread_local   /* natively voices run on several threads at once */
-#endif
 static inline UNUSED float fabsf(float x) { return __builtin_fabsf(x); }
 static inline UNUSED float fmaxf(float a, float b) { return a > b ? a : b; }
 static inline UNUSED float fminf(float a, float b) { return a < b ? a : b; }
@@ -93,7 +88,10 @@ export function genC(spec, cfg) {
   const arrays = [['A', 'float', '2*GM*GM'], [`${p}E`, 'float', 'GM*GM'], [`${p}M`, 'float', 'GM*GM'], [`${p}TAPE`, 'float', '8192'],
     [`${p}LO`, 'unsigned', 'GM'], [`${p}HI`, 'unsigned', 'GM'],
     ...spec.fields.map((f) => [`F_${f}`, 'float', 'GM*GM']), ...spec.carries.map((c) => [`C_${c}`, 'float', 'GM*GM']),
-    ...(CT ? [[`${p}PAIRS`, 'unsigned', 'GM*GM/2']] : []), ...(cc ? cc.arrays : [])];
+    ...(CT ? [[`${p}PAIRS`, 'unsigned', 'GM*GM/2']] : []), ...(cc ? cc.arrays : []),
+    // the finger's weight per cell, made once a batch (run): scratch, but the voice's own, as voices of one instrument
+    // (the crash and the ride) run on several threads at once
+    [`${p}FG`, 'float', 'GM*GM']];
   /* an exported function p_name(S) whose body runs in p_name_, with the struct's arrays as restrict parameters by
      their old names, and the parameters as a local copy Q */
   const kernel = (name, ret, body) => `
@@ -148,8 +146,6 @@ typedef struct {
 #define ${p}NPAIRS (S_->NPAIRS_)
 #define ${p}AT(n) (S_->n)
 ${helpers}
-${fingerTable ? `/* the finger's weight per cell, made once a batch (run): scratch, not state */
-KIT_SCRATCH float ${p}FG[GM*GM] KIT_ALIGN;` : ''}
 ${cc ? cc.fns(kernel) : ''}
 ${CT ? `${contactSolve('c', CT).replace('static float contactF(', `static float ${p}contactF(const ${p}Params *Qp, `).replace(/\bQ\./g, 'Qp->')}
 #define contactF(...) ${p}contactF(&Q, __VA_ARGS__)` : ''}
