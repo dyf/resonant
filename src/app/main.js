@@ -313,7 +313,7 @@ function drawKit(now) {
     if (v?.grid) {
       const pic = pictureOf(v);
       if (v.surface) { renderer.surface(pic, v.surface); v.surface = null; }
-      renderer.drawPicture(pic, t.cx, t.cy, t.r, { look: v.spec.look, shape: v.spec.look ? 0 : SHAPE_NAMES.indexOf(settingsFor(t.piece).shape),
+      renderer.drawPicture(pic, t.pcx, t.cy, t.r, { clip: t.clip, look: v.spec.look, shape: v.spec.look ? 0 : SHAPE_NAMES.indexOf(settingsFor(t.piece).shape),
         snapshot: shared.snapshot, mic: sel ? v.mic : null, finger: v.finger, fingerRadius: FINGER_DRAW_RADIUS, draw: v.spec.draw });
     } else renderer.ring(t.cx, t.cy, t.hy, { color: ink, dash: [4, 6], width: 1 });
     renderer.label(`${p.name}${key}`, t.cx, t.cy + t.hy + 13, { color: ink, alpha: sel ? 1 : 0.8 });
@@ -343,7 +343,7 @@ function aim(e, tile) {
   if (!t) return null;
   const v = voices.get(t.piece) ?? null;
   if (t.kind === 'strip') return { piece: t.piece, v, tile: t, at: isStrings(v) ? renderer.stringAt(px, py, stringLook(v.spec), t.rect) : null };
-  return { piece: t.piece, v, tile: t, u: [(px - t.cx) / t.r, (py - t.cy) / t.r] };
+  return { piece: t.piece, v, tile: t, u: [(px - t.pcx) / t.r, (py - t.cy) / t.r] };
 }
 let drag = null;
 

@@ -221,7 +221,8 @@ export class Renderer {
   }
   /**
    * A picture with its centre at (cx, cy) and the instrument's radius r (CSS px). opts: { look, shape (index),
-   * snapshot, draw (spec.draw), mic: [ux,uy] or null, finger: [ux,uy] or null, fingerRadius }.
+   * snapshot, draw (spec.draw), mic: [ux,uy] or null, finger: [ux,uy] or null, fingerRadius, clip: { x, y, w, h }
+   * (CSS px: draw only there) or none }.
    */
   drawPicture(p, cx, cy, r, opts) {
     const gl = this.gl, { H, dpr } = this.view, g = p.grid, U = this.prog.U;
@@ -233,7 +234,10 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, p.maskTex); gl.uniform1i(U.Mk, 1);
     gl.uniform1i(U.N, g.G); gl.uniform1i(U.look, opts.look); gl.uniform1i(U.shp, opts.shape);
     gl.uniform1f(U.AR, g.R); gl.uniform1f(U.XC, opts.draw?.xc ?? 0); gl.uniform1f(U.RDK, opts.draw?.rd ?? 1); gl.uniform1f(U.mode, opts.snapshot ? 1 : 0); gl.uniform1f(U.gv, opts.snapshot ? 3 : 30);
+    const k = opts.clip;
+    if (k) { gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(k.x * dpr), Math.round((H - k.y - k.h) * dpr), Math.round(k.w * dpr), Math.round(k.h * dpr)); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (k) gl.disable(gl.SCISSOR_TEST);
 
     const c = this.octx;
     if (opts.mic) {
