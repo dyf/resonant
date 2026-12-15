@@ -217,4 +217,5 @@ the samples differ by rounding; an open run holds the process's GPU until it is 
 
 - **Speed.** Natively the voices run side by side (step 6): the groove at 3.9 times real time, against 2.7
   on one thread; in Node with `--threads`, 3.6 against 2.4. Both stop at the slowest voice, the hi-hat;
-  splitting a grid across threads by rows would go further.
+  splitting a grid across threads by rows would go further, natively (measured, about 1.4x on the groove,
+  saved for later: `docs/native.md`, step 10).

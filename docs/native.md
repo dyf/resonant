@@ -671,6 +671,18 @@ between steps.
       applied a block late, the sim's clock at 0 as a message comes, a run of blocks past the next message,
       the feed replaced when a voice is set up again. (A clock a block ahead while blocks are made is
       harmless: a sim reads its clock only as a message comes.)
+    - *(Measured, saved for later.)* A grid split across threads by rows. Natively the groove (8 s) takes
+      1.45 s on all threads against 2.04 on one, and the hi-hat alone 1.19 s: it is the floor. Its step costs
+      about 3.4 µs a sample (the cymbals' too; the snare 1.7, the shaped drum 0.9). A bare barrier between two
+      threads costs 43 ns here, but with real sweeps about 107 ns each (the boundary rows move between
+      cores), against several sweeps a step (the coupling's sums, the stress field, the stencil, the contact
+      pairs). So two threads might take the hi-hat to about 0.75 s and the groove to about 1.05 s (1.4x).
+      What it would take: the kernel generator emitting row ranges with a barrier between sweeps; the
+      coupling's sums over a fixed split (so the bytes stay the same at any thread count, which changes the
+      native output once); a helper thread spinning inside the pool. Native only: a split needs shared
+      memory, and the page's threads are separate WebAssembly copies talking by `postMessage` (shared-memory
+      WebAssembly needs a cross-origin isolated page, served with COOP and COEP headers, which a page opened
+      from disk cannot be).
 
 ## Toolchain (Windows first, all per-user)
 
