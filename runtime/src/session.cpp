@@ -144,22 +144,60 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
   l_.assign(L, 0.0f);
   r_.assign(L, 0.0f);
   wet_.assign(L, 0.0f);
-  // the voices, side by side, each into its own block: the slowest (last block) started first
+  // the voices, side by side, each into its own block: the costliest (last block) started first
   order_.resize(voices_.size());
   for (unsigned i = 0; i < order_.size(); i++) order_[i] = i;
   std::stable_sort(order_.begin(), order_.end(), [&](unsigned a, unsigned b) { return voices_[a]->cost > voices_[b]->cost; });
+  // a grid voice that costs more than its share of the threads gets helpers: its parts take their places right after
+  // it, so the pool hands them out while it runs (the bits are the same however many join: resonant/crew.hpp)
+  const unsigned T = threads();
+  double total = 0;
+  for (const auto &e : voices_) total += e->cost;
+  const double share = total / T;
+  work_.clear();
+  for (unsigned v : order_) {
+    Entry &e = *voices_[v];
+    e.parts = 1;
+    if (T > 1 && share > 0 && e.cost > share && e.cost > SPLIT_LEAST && dynamic_cast<GridSim *>(e.src.get()))
+      e.parts = std::min({SPLIT_MOST, T, unsigned(std::ceil(e.cost / share))});
+    // its helpers' places: parts - 1 for each cache domain, since only threads on the owner's join it (the others
+    // move straight on)
+    unsigned places = 1;
+    if (e.parts > 1) {
+      if (!e.crew) e.crew = std::make_unique<Crew>();
+      e.crew->open(e.parts - 1);
+      places += (e.parts - 1) * Pool::domains();
+    }
+    for (unsigned h = 0; h < places; h++) work_.push_back({v, h});
+  }
   running_ = true;
   try {
     const std::function<void(unsigned)> one = [&](unsigned k) {
-      Entry &e = *voices_[order_[k]];
+      const auto [v, h] = work_[k];
+      Entry &e = *voices_[v];
+      if (h) { e.crew->help(); return; }
       e.out.assign(L, 0.0f);
-      if (!e.src) return;
+      if (!e.src) {
+        if (e.parts > 1) e.crew->close();
+        return;
+      }
+      if (e.parts > 1) e.crew->home(Pool::here());
+      Crew *const was = Crew::own(e.parts > 1 ? e.crew.get() : nullptr);
       const auto t0 = std::chrono::steady_clock::now();
-      e.src->mixInto(e.out.data(), L);
-      e.cost = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      try {
+        e.src->mixInto(e.out.data(), L);
+      } catch (...) {
+        Crew::own(was);
+        if (e.parts > 1) e.crew->close();
+        throw;
+      }
+      // its threads' time: the wall time by the threads it took (so it stays split, rather than flipping each block)
+      e.cost = (e.parts > 1 ? e.crew->most() : 1) * std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      Crew::own(was);
+      if (e.parts > 1) e.crew->close();   // its helpers go on to the other voices
     };
-    if (pool_) pool_->run(unsigned(order_.size()), one);
-    else for (unsigned k = 0; k < order_.size(); k++) one(k);
+    if (pool_) pool_->run(unsigned(work_.size()), one);
+    else for (unsigned k = 0; k < work_.size(); k++) one(k);
   } catch (...) {
     running_ = false;
     throw;

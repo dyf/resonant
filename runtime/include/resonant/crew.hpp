@@ -16,10 +16,14 @@ class Crew {
   /** Most parts a batch runs as (the kernels' bands, KIT_NB = 12, split evenly up to 6 ways). */
   static constexpr unsigned MOST = 6;
 
-  /** A block begins: no helpers yet, none closed out. (Before the pool hands out the block's work.) */
-  void open();
+  /** A block begins, with room for `helpers` helpers (those beyond take no part): none yet, none closed out. (Before
+   * the pool hands out the block's work.) */
+  void open(unsigned helpers);
   /** The block is over (the owner, after its voice's block): helpers leave, and late ones take nothing. */
   void close();
+  /** The owner, before its voice's block: the cache domain it runs on (Pool::here). Helpers from another domain take
+   * no part. */
+  void home(unsigned domain);
   /** A helper's whole block: take part in every batch until the owner closes. */
   void help();
   /** The owner: one batch as runPart's parts, this thread part 0. Returns what part 0 returned (the samples made). */
@@ -31,8 +35,8 @@ class Crew {
   /** Sets the calling thread's crew; returns the one it replaces. */
   static Crew *own(Crew *c);
 
-  /** Batches run with more than one part since open (tests and measurements). */
-  unsigned shared() const { return shared_.load(std::memory_order_relaxed); }
+  /** The most parts a batch ran as since open (the owner, after its block: the threads its voice took). */
+  unsigned most() const { return most_; }
 
  private:
   static void sync(void *crew);   // the barrier between a batch's phases
@@ -44,7 +48,9 @@ class Crew {
   std::atomic<unsigned> joined_{0};   // helpers arrived this block (their ids are 1, 2, ...)
   std::atomic<unsigned> left_{0};     // helpers still on the batch
   std::atomic<bool> closed_{true};
-  std::atomic<unsigned> shared_{0};
+  std::atomic<int> home_{-1};         // the owner's cache domain (-1: not yet said)
+  unsigned want_ = 0;                 // the most helpers (set before the block's work is handed out)
+  unsigned batches_ = 0, most_ = 1;  // (the owner's) batches run since open, and the most parts one ran as
   // the barrier: arrivals this round, and the round
   alignas(64) std::atomic<unsigned> count_{0};
   alignas(64) std::atomic<unsigned> round_{0};

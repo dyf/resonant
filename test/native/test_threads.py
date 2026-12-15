@@ -51,6 +51,39 @@ def test_same_for_any_threads(name):
         assert not differ, f'{name}: with {n} threads {differ} differ from one thread\'s'
 
 
+def hihat_alone(seconds):
+    """the groove's hi-hat alone: one grid voice costing more than any thread's share, so the mix splits its rows
+    across threads (docs/native.md, step 12)"""
+    g = R.SCORES['groove']
+    return dict(g, seconds=seconds, kit={'hihat': g['kit']['hihat']}, events=[e for e in g['events'] if e['piece'] == 'hihat'])
+
+
+def test_one_voice_split_the_same():
+    """the hi-hat alone, its rows on as many threads as the mix gives it: the same bytes as one thread's"""
+    score = hihat_alone(2)
+    ref, _ = render_bytes(score, 1)
+    for n in sorted({2, 4, 8, *THREADS[1:]}):
+        out, _ = render_bytes(score, n)
+        assert out == ref, f'the hi-hat alone on {n} threads differs from one thread\'s'
+
+
+@pytest.mark.skipif((os.cpu_count() or 1) < 4, reason='needs 4 hardware threads')
+def test_one_voice_split_faster():
+    """the hi-hat alone takes clearly less time on 4 threads than on 1: its rows were split (measured: 0.63x)"""
+    import time
+    score = hihat_alone(4)
+
+    def best(n):
+        times = []
+        for _ in range(2):
+            t = time.perf_counter()
+            render_bytes(score, n)
+            times.append(time.perf_counter() - t)
+        return min(times)
+    t1, t4 = best(1), best(4)
+    assert t4 < 0.8 * t1, f'4 threads {t4:.2f} s vs 1 thread {t1:.2f} s'
+
+
 def test_same_for_any_threads_gpu():
     """the GPU's pieces (their rings, read back) mixed with the CPU's: the threads change nothing there either"""
     score = R.SCORES['groove']

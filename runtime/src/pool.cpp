@@ -1,13 +1,153 @@
 // The mix's thread pool (resonant/pool.hpp).
 #include "resonant/pool.hpp"
 #include <algorithm>
+#include <bit>
 #include <stdexcept>
+
+#if defined(_WIN32)
+#include <windows.h>
+#elif defined(__linux__)
+#include <sched.h>
+#include <fstream>
+#include <sstream>
+#include <string>
+#endif
 
 namespace resonant {
 
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__)
+#include <immintrin.h>
+#define RESONANT_POOL_PAUSE() _mm_pause()
+#elif defined(__aarch64__)
+#define RESONANT_POOL_PAUSE() __asm__ volatile("yield")
+#else
+#define RESONANT_POOL_PAUSE() ((void)0)
+#endif
+
 namespace {
 constexpr std::uint64_t MASK = (1u << 20) - 1;
+constexpr int SPIN = 4000;   // pauses before a worker sleeps
+
+// The machine's cache domains, found once: natively on Windows and Linux; elsewhere one.
+struct Domains {
+#if defined(_WIN32)
+  std::vector<GROUP_AFFINITY> masks;
+  Domains() {
+    DWORD len = 0;
+    GetLogicalProcessorInformationEx(RelationCache, nullptr, &len);
+    std::vector<char> buf(len);
+    if (len && GetLogicalProcessorInformationEx(RelationCache, reinterpret_cast<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *>(buf.data()), &len)) {
+      for (DWORD at = 0; at < len;) {
+        const auto *e = reinterpret_cast<const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *>(buf.data() + at);
+        if (e->Relationship == RelationCache && e->Cache.Level == 3) masks.push_back(e->Cache.GroupMask);
+        at += e->Size;
+      }
+    }
+  }
+  unsigned count() const { return masks.empty() ? 1 : unsigned(masks.size()); }
+  unsigned here() const {
+    if (masks.size() < 2) return 0;
+    PROCESSOR_NUMBER pn;
+    GetCurrentProcessorNumberEx(&pn);
+    for (unsigned d = 0; d < masks.size(); d++)
+      if (masks[d].Group == pn.Group && (masks[d].Mask >> pn.Number & 1)) return d;
+    return 0;
+  }
+  unsigned width(unsigned d) const { return masks.size() < 2 ? 1 : unsigned(std::popcount(std::uint64_t(masks[d].Mask))); }
+  using Was = GROUP_AFFINITY;
+  // the calling thread onto domain d; what it was, for back()
+  Was stay(unsigned d) const {
+    Was was{};
+    if (masks.size() < 2) return was;
+    GROUP_AFFINITY a = masks[d % masks.size()];
+    SetThreadGroupAffinity(GetCurrentThread(), &a, &was);
+    return was;
+  }
+  void back(Was was) const {
+    if (masks.size() >= 2 && was.Mask) SetThreadGroupAffinity(GetCurrentThread(), &was, nullptr);
+  }
+#elif defined(__linux__)
+  std::vector<int> of;            // each CPU's domain
+  std::vector<cpu_set_t> sets;    // each domain's CPUs
+  Domains() {
+    std::vector<std::string> seen;
+    for (int c = 0; c < CPU_SETSIZE; c++) {
+      std::ifstream f("/sys/devices/system/cpu/cpu" + std::to_string(c) + "/cache/index3/shared_cpu_list");
+      if (!f) {
+        if (c >= int(std::thread::hardware_concurrency())) break;
+        of.push_back(0);
+        continue;
+      }
+      std::string list;
+      std::getline(f, list);
+      unsigned d = unsigned(std::find(seen.begin(), seen.end(), list) - seen.begin());
+      if (d == seen.size()) {
+        seen.push_back(list);
+        cpu_set_t s;
+        CPU_ZERO(&s);
+        std::stringstream in(list);
+        for (std::string r; std::getline(in, r, ',');) {
+          const auto dash = r.find('-');
+          const int a = std::stoi(r), b = dash == std::string::npos ? a : std::stoi(r.substr(dash + 1));
+          for (int x = a; x <= b && x < CPU_SETSIZE; x++) CPU_SET(x, &s);
+        }
+        sets.push_back(s);
+      }
+      of.push_back(int(d));
+    }
+  }
+  unsigned count() const { return sets.empty() ? 1 : unsigned(sets.size()); }
+  unsigned here() const {
+    if (sets.size() < 2) return 0;
+    const int c = sched_getcpu();
+    return c >= 0 && c < int(of.size()) ? unsigned(of[c]) : 0;
+  }
+  unsigned width(unsigned d) const { return sets.size() < 2 ? 1 : unsigned(CPU_COUNT(&sets[d])); }
+  struct Was {
+    cpu_set_t set;
+    bool ok = false;
+  };
+  Was stay(unsigned d) const {
+    Was was;
+    if (sets.size() < 2) return was;
+    was.ok = sched_getaffinity(0, sizeof(cpu_set_t), &was.set) == 0;
+    sched_setaffinity(0, sizeof(cpu_set_t), &sets[d % sets.size()]);
+    return was;
+  }
+  void back(const Was &was) const {
+    if (was.ok) sched_setaffinity(0, sizeof(cpu_set_t), &was.set);
+  }
+#else
+  unsigned count() const { return 1; }
+  unsigned here() const { return 0; }
+  unsigned width(unsigned) const { return 1; }
+  struct Was {};
+  Was stay(unsigned) const { return {}; }
+  void back(Was) const {}
+#endif
+  // the pool's thread i's domain (0: the caller's): the domains filled in turn, so that a few threads share one
+  unsigned of(unsigned i) const {
+    const unsigned D = count();
+    if (D < 2) return 0;
+    unsigned total = 0;
+    for (unsigned d = 0; d < D; d++) total += width(d);
+    i %= total;
+    for (unsigned d = 0; d < D; d++) {
+      if (i < width(d)) return d;
+      i -= width(d);
+    }
+    return 0;
+  }
+};
+
+const Domains &machine() {
+  static const Domains d;
+  return d;
+}
 }  // namespace
+
+unsigned Pool::here() { return machine().here(); }
+unsigned Pool::domains() { return machine().count(); }
 
 unsigned Pool::hardware() {
 #ifdef __EMSCRIPTEN__
@@ -21,7 +161,11 @@ unsigned Pool::hardware() {
 Pool::Pool(unsigned threads) {
 #ifndef __EMSCRIPTEN__
   const unsigned n = threads ? threads : hardware();
-  for (unsigned i = 1; i < n; i++) workers_.emplace_back([this] { work(); });
+  // each worker on one cache domain, the first filled first (the caller's thread too, while it runs: run)
+  for (unsigned i = 1; i < n; i++) workers_.emplace_back([this, i] {
+    machine().stay(machine().of(i));
+    work();
+  });
 #else
   (void)threads;
 #endif
@@ -62,6 +206,13 @@ void Pool::take(std::uint64_t run) {
 void Pool::work() {
   std::uint64_t seen = 0;
   for (;;) {
+    // a while awake first (about 50 us): the mix's runs come one after another, and a voice split across threads
+    // starts at once, with the threads awake then (resonant/crew.hpp)
+    for (int spin = 0; spin < SPIN; spin++) {
+      const std::uint64_t s = state_.load(std::memory_order_acquire);
+      if ((s >> 40) != (seen & 0xffffff) && (s & MASK) < ((s >> 20) & MASK)) break;
+      RESONANT_POOL_PAUSE();
+    }
     {
       std::unique_lock lk(m_);
       wake_.wait(lk, [&] { return run_ != seen || stop_; });
@@ -79,6 +230,11 @@ void Pool::run(unsigned n, const std::function<void(unsigned)> &f) {
     for (unsigned i = 0; i < n; i++) f(i);
     return;
   }
+  // the caller's thread on the first domain while it takes part (as thread 0), then back as it was
+  struct Hold {
+    Domains::Was was = machine().stay(0);
+    ~Hold() { machine().back(was); }
+  } hold;
   std::uint64_t run;
   {
     std::lock_guard lk(m_);

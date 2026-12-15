@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+#include "resonant/pool.hpp"
+
 #if defined(__x86_64__) || defined(_M_X64) || defined(__i386__)
 #include <immintrin.h>
 #define RESONANT_PAUSE() _mm_pause()
@@ -16,6 +18,7 @@ namespace resonant {
 
 namespace {
 thread_local Crew *owned = nullptr;
+constexpr int WAIT = 1500;
 }  // namespace
 
 Crew *Crew::current() { return owned; }
@@ -25,12 +28,17 @@ Crew *Crew::own(Crew *c) {
   return was;
 }
 
-void Crew::open() {
+void Crew::open(unsigned helpers) {
+  want_ = std::min(helpers, MOST - 1);
   joined_.store(0, std::memory_order_relaxed);
   left_.store(0, std::memory_order_relaxed);
-  shared_.store(0, std::memory_order_relaxed);
+  batches_ = 0;
+  most_ = 1;
+  home_.store(-1, std::memory_order_relaxed);
   closed_.store(false, std::memory_order_release);
 }
+
+void Crew::home(unsigned domain) { home_.store(int(domain), std::memory_order_release); }
 
 void Crew::close() { closed_.store(true, std::memory_order_release); }
 
@@ -47,8 +55,11 @@ void Crew::sync(void *crew) {
 }
 
 unsigned Crew::run(unsigned (*runPart)(void *, unsigned, unsigned, void (*)(void *), void *), void *S) {
+  // the block's first batch waits a moment (WAIT pauses, some microseconds) for helpers on their way
+  if (!batches_++ && want_)
+    for (int w = 0; w < WAIT && joined_.load(std::memory_order_acquire) < want_; w++) RESONANT_PAUSE();
   // the helpers here now: they take part in this batch, whoever comes later in the next
-  const unsigned nt = std::min(MOST, 1 + joined_.load(std::memory_order_acquire));
+  const unsigned nt = 1 + std::min(want_, joined_.load(std::memory_order_acquire));
   if (nt == 1) return runPart(S, 0, 1, nullptr, nullptr);
   const std::uint32_t s = seq_.load(std::memory_order_relaxed);
   seq_.store(s + 1, std::memory_order_relaxed);   // odd: being written
@@ -62,16 +73,22 @@ unsigned Crew::run(unsigned (*runPart)(void *, unsigned, unsigned, void (*)(void
   const unsigned got = runPart(S, 0, nt, &Crew::sync, this);
   // every part done before the state is the owner's again
   while (left_.load(std::memory_order_acquire)) RESONANT_PAUSE();
-  shared_.fetch_add(1, std::memory_order_relaxed);
+  most_ = std::max(most_, nt);
   return got;
 }
 
 void Crew::help() {
   // the batch on offer before joining: any batch that counts this helper is offered after it
   std::uint32_t seen = seq_.load(std::memory_order_acquire);
+  // only on the owner's cache domain (the owner was handed out before this helper: it says which at once)
+  int home;
+  while ((home = home_.load(std::memory_order_acquire)) < 0)
+    if (closed_.load(std::memory_order_acquire)) return;
+    else RESONANT_PAUSE();
+  if (unsigned(home) != Pool::here()) return;
   if (closed_.load(std::memory_order_acquire)) return;
   const unsigned id = joined_.fetch_add(1, std::memory_order_acq_rel) + 1;
-  if (id >= MOST) return;   // never in a batch
+  if (id > want_) return;   // enough already
   for (;;) {
     std::uint32_t s = seq_.load(std::memory_order_acquire);
     if (s == seen || (s & 1u)) {

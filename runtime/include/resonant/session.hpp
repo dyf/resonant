@@ -19,6 +19,7 @@
 #include "resonant/grid.hpp"
 #include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
+#include "resonant/crew.hpp"
 #include "resonant/pool.hpp"
 #include "resonant/sim.hpp"
 
@@ -118,11 +119,17 @@ class Mixer : public Audio {
   /**
    * How many threads simulate the voices (docs/native.md, step 6; 0: one per hardware thread). Each block they
    * render side by side, each into its own buffer; then they are mixed in their order on the calling thread, and
-   * what they reported meanwhile is passed on. The output is the same for any count. Natively only: under
-   * Emscripten the voices run on the calling thread.
+   * what they reported meanwhile is passed on. A grid voice that costs more than its share of the threads (all the
+   * voices' cost over the thread count) gets helpers for the block, and its batches run as parts across them (step
+   * 12, resonant/crew.hpp). The output is the same for any count. Natively only: in WebAssembly (the page's
+   * modules have no threads) the voices run on the calling thread.
    */
   void threads(unsigned n);
   unsigned threads() const;
+  /** The most threads one grid voice's batches run on (its own and helpers: step 12). */
+  static constexpr unsigned SPLIT_MOST = 6;
+  /** A voice's block that costs less (s of thread time) is not split: the wait for helpers would cost more. */
+  static constexpr double SPLIT_LEAST = 50e-6;
 
  private:
   struct Level {
@@ -135,7 +142,9 @@ class Mixer : public Audio {
     std::vector<float> out;
     std::vector<Report> reports;
     unsigned unders = 0;
-    double cost = 0;   // its last block's time (s): the slowest are started first
+    double cost = 0;   // its last block's thread time (s: wall time times its parts): the costliest start first
+    unsigned parts = 1;            // this block: its own thread and parts - 1 helpers (a grid voice over its share)
+    std::unique_ptr<Crew> crew;    // (a grid voice's, made when it is first split)
   };
   Entry &entry(const std::string &id);
   double rate_;
@@ -144,6 +153,8 @@ class Mixer : public Audio {
   std::unique_ptr<Pool> pool_;
   bool running_ = false;   // the voices are rendering: reports and under-runs wait in their entries
   std::vector<unsigned> order_;
+  // the block's work for the pool: (voice, 0) renders voice, (voice, h > 0) is its helper h
+  std::vector<std::pair<unsigned, unsigned>> work_;
   std::map<std::string, Level> levels_;
   double gain_ = 1, send_ = 0.15;
   Bus bus_;
