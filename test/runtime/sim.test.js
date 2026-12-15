@@ -159,7 +159,8 @@ test('the cymbal plays as it did: grid and modes, hits, the finger, new steps, a
   // new parameters at the same step count glide from the old ones
   v.params(S.K, S.spec.setParams({ ...S.ui, tension: S.ui.tension + 0.02, wash: 0.7 }, fs, S.K, S.R)); hit(6); v.mix(40, 'glide');
   // a soft hit: back to the grid for the shortest stay, then the modes again
-  for (let i = 0; i < 200 && v.engine() !== 'modal'; i++) v.mix(1, 'settling');
+  // (when it hands back depends on a chaotic plate's roundings: 218 blocks on Emscripten's clang, under 200 on wasi-sdk's)
+  for (let i = 0; i < 400 && v.engine() !== 'modal'; i++) v.mix(1, 'settling');
   assert.equal(v.engine(), 'modal', 'modes again');
   hit(7, undefined, 0.002);
   const stay = [];

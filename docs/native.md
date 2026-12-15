@@ -235,8 +235,8 @@ between steps.
      cores; with `VK_KIND=vk` too, through the von Karman stress modes. Bit for bit needs the very same
      kernels: Emscripten's clang is another LLVM (24, against WASI SDK's 23), and under `-ffast-math` the two
      order some sums differently (a last-bit difference in the first samples; the cymbal, chaotic, drifts).
-     So the WebAssembly build of the runtime links the kernels compiled as the page's are (`build/runtime.js`,
-     `WASM_CFLAGS` in `build/build.js`), and step 4 should keep that. A 0.1% change to the mask, a row span one
+     So the WebAssembly build of the runtime linked the kernels compiled as the page's were (wasi-sdk), until
+     step 9 re-recorded the fixtures on Emscripten's clang. A 0.1% change to the mask, a row span one
      short, one cell of a loaded state, the energy not loaded, or the stress modes 0.1% off each fail it.
 
      Computing the von Karman stress modes needs the eigensolver, so it moved to module 5; the core loads
@@ -591,7 +591,7 @@ between steps.
      finger's weight with an `expf` per cell per step, though it holds for the batch. The kernels without
      coupling (drum, snare) now make it once a batch and sweep a held finger without a branch per cell: 12.5x
      on the page (natively 7x to 19x), and the whole kit as Auto places it 4.1x on its CPU threads, from 1.0x;
-     the same floats in WebAssembly (the fixtures). The cymbals keep theirs until the fixtures are re-recorded
+     the same floats in WebAssembly (the fixtures). The cymbals waited for the fixtures to be re-recorded
      (below): any change to their `run` moved their coupling's sums by a rounding under `-ffast-math`;
    - *(Done.)* The page applied its controls' changes itself (`apply()` in `src/app/main.js`), the same work
      the session's `set` does from the controls' declarations. It now calls `set` (`pg_set`, the facade's
@@ -608,8 +608,13 @@ between steps.
      0.59, the groove 0.16 and 0.28, the rest stayed within -50 dB. Limits 0.6 and 1.0, 0.5 and 0.6, -40 dB.
      A stroke 10% softer fails them for every piece tried (0.90 to 1.46 dB in spectrum; a tom -9 dB). The
      envelope alone could not tell a softer stroke from a rounding;
-   - wasi-sdk: the kernels in the engine's WebAssembly are still its build, so the fixtures stay bit for
-     bit; with them re-recorded on Emscripten's clang, it can go.
+   - *(Done.)* wasi-sdk is gone: the engine's WebAssembly build compiles the kernels itself, on Emscripten's
+     clang (`runtime/CMakeLists.txt`), and the fixtures were re-recorded from it (`core`, `modal`, `sim`,
+     `session`: the pieces whose sums it orders differently; the others stayed bit for bit). With that, the
+     coupled kernels (cymbal, hi-hat) take fix 3's finger table too. One test's wait was too tight: after
+     the glide the cymbal hands back to its modes after 218 blocks (under 200 before), a chaotic plate's
+     roundings; its cap is 400. `test/unit/codegen.test.js` compiles generated C with emsdk's clang. All
+     suites pass from a clean build with no wasi-sdk on PATH.
 10. **Features.** MIDI files as scores; stepping a render from Python (render a while, look, change, go
     on); finer observation (every cell, the modes' amplitudes, at any sample); a grid split across threads by
     rows (the slowest voice sets the floor for step 6's threads); the voices side by side in Node
@@ -619,12 +624,11 @@ between steps.
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
   `%LOCALAPPDATA%\Programs`; no Visual Studio). CMake and Ninja from step 3.
-- emsdk (Emscripten) builds the engine's WebAssembly. wasi-sdk still compiles the kernels in it
-  (`dist/kit-wasm.o`), so they stay bit for bit the kernels the fixtures were recorded with (module 4); it
-  can go once the fixtures are re-recorded on Emscripten's clang.
-  On Windows without a `python` on PATH, install it with `uv run --no-project python emsdk.py install latest`;
-  `build/runtime.js` finds emsdk's own Python through `$EMSDK`. With llvm-mingw on PATH too, set
-  `$WASI_SDK_PATH`: the two clangs share a name, and only wasi-sdk's targets WebAssembly.
+- emsdk (Emscripten) builds the engine's WebAssembly, kernels included (step 9: wasi-sdk is no longer
+  needed). On Windows without a `python` on PATH, install it with `uv run --no-project python emsdk.py
+  install latest`; `build/runtime.js` finds emsdk's own Python through `$EMSDK`, and
+  `test/unit/codegen.test.js` its clang (`$EMSDK/upstream/bin`: llvm-mingw's clang, also on PATH, lacks
+  the WebAssembly target).
 - Dawn, fetched by `build/dawn.js` into `.deps/`, pinned by hash (module 10): natively mmozeiko/build-dawn's
   DLL, which llvm-mingw links through `webgpu.h`; under Emscripten Dawn's `emdawnwebgpu` port. Node's tests
   use the `webgpu` package.

@@ -19,22 +19,16 @@ if(NOT EXISTS "${KIT_DIR}/kit_specs.inc")
   message(FATAL_ERROR "${KIT_DIR}/kit_specs.inc is missing: run npm run build first")
 endif()
 
-# the kernels: the same C, built as each target's own build does it. In WebAssembly, the page's compiler's object
-# (KIT_OBJECT, which build/runtime.js makes as build/build.js does: the very same kernels as the page); natively,
-# as build/native.js does.
-set(KIT_OBJECT "" CACHE FILEPATH "the kernels compiled already (WebAssembly)")
-if(KIT_OBJECT)
-  set(KIT_SOURCES "${KIT_OBJECT}")
+# the kernels: the same C, built by each target's own compiler (in WebAssembly Emscripten's clang: the fixtures,
+# test/fixtures, were recorded from that build; until step 9 it was wasi-sdk's).
+add_library(kit OBJECT "${KIT_DIR}/kit.c")
+if(EMSCRIPTEN)
+  target_compile_options(kit PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math)
 else()
-  add_library(kit OBJECT "${KIT_DIR}/kit.c")
-  if(EMSCRIPTEN)
-    target_compile_options(kit PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math)
-  else()
-    set(KIT_ARCH "x86-64-v3" CACHE STRING "the kernels' -march")
-    target_compile_options(kit PRIVATE -O3 -march=${KIT_ARCH} -ffast-math)
-  endif()
-  set(KIT_SOURCES $<TARGET_OBJECTS:kit>)
+  set(KIT_ARCH "x86-64-v3" CACHE STRING "the kernels' -march")
+  target_compile_options(kit PRIVATE -O3 -march=${KIT_ARCH} -ffast-math)
 endif()
+set(KIT_SOURCES $<TARGET_OBJECTS:kit>)
 
 set(RESONANT_SOURCES src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/modes.cpp src/coupling.cpp
   src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp src/wire.cpp src/wgsl.cpp src/gpu_layout.cpp src/pool.cpp src/wav.cpp)

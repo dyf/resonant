@@ -104,11 +104,9 @@ static __attribute__((noinline)) ${ret} ${p}${name}_(${p}S *S_, const ix Gv_, ${
 EXPORT ${ret} ${p}${name}(${p}S *S_) { ${ret === 'void' ? '' : 'return '}${p}${name}_(S_, S_->G_, ${arrays.map(([n]) => `S_->${n}`).join(', ')}); }`;
 
   // The finger's weight per cell is the same at every step of a batch (where it is and how wide), so the kernels
-  // without coupling make it once a batch (FG) rather than an expf per cell per step, and sweep a held finger without
-  // a per-cell branch, as the plain sweep (a held drum on a CPU thread 1.3x real time in the page, now 4x; natively
-  // 7x, now 18x). The same floats. The coupled ones (cymbal, hi-hat) are left as they were: any change to their run
-  // moves their coupling's sums by a rounding under -ffast-math, and their fixtures with it (step 9 re-records them).
-  const fingerTable = !cc;
+  // make it once a batch (FG) rather than an expf per cell per step, and sweep a held finger without a per-cell
+  // branch, as the plain sweep (a held drum on a CPU thread 1.3x real time in the page, then 12x; natively 7x, 19x)
+  const fingerTable = true;
   const fingerAt = fingerTable ? `const float fg = ${p}FG[k];`
     : 'float dx = qx - Q.fx, dy = qy - Q.fy; float fg = expf(-(dx*dx + dy*dy)/(2*Q.frad*Q.frad));';
   // touched: 'hit' (a stroke landing, maybe the finger too), 'finger' (the finger alone), or none

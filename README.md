@@ -23,10 +23,10 @@ compiled to a GPU kernel and to C, like the grid instruments.
 
 ## Build and test
 
-Requirements: Node 20+, clang 18+ with the `wasm32` target and `wasm-ld`, and
-[uv](https://docs.astral.sh/uv/) for the Python tests (it installs NumPy, pytest, Playwright and nanobind, for the Python module, from
-`pyproject.toml`). On Windows without admin rights: Node through fnm, and clang from
-[wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) (unpack it and put its `bin` on PATH).
+Requirements: Node 20+, [emsdk](https://emscripten.org/docs/getting_started/downloads.html) (Emscripten, with
+`$EMSDK` set) for the engine's WebAssembly, CMake and Ninja, and [uv](https://docs.astral.sh/uv/) for the Python
+tests (it installs NumPy, pytest, Playwright and nanobind, for the Python module, from `pyproject.toml`). On
+Windows without admin rights: Node through fnm, and llvm-mingw for the native build (`docs/native.md`, Toolchain).
 
 ```sh
 npm install
