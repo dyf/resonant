@@ -293,6 +293,12 @@ class GpuHost {
   virtual const std::vector<std::string> &errors() const = 0;
 };
 
+/** What any piece's settings may name beside its instrument's controls (Session::set reads them; the Python module
+ * checks names against them). */
+inline constexpr std::array<const char *, 4> ANY_PIECE_SETTINGS{"backend", "mic", "gridSize", "simRate"};
+/** What a set event may name besides: the master's. */
+inline constexpr std::array<const char *, 2> MASTER_SETTINGS{"vol", "room"};
+
 /**
  * The session (src/core/session.js): the kit's pieces, each one's settings (over the shared ones) and voice. Voices
  * run on the CPU (the GPU's are module 10).

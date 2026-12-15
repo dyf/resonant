@@ -6,6 +6,7 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -16,7 +17,6 @@
 #include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
 #include "resonant/midi.hpp"
-#include "resonant/pool.hpp"
 #include "resonant/session.hpp"
 #include "resonant/wav.hpp"
 #ifdef RESONANT_GPU
@@ -104,6 +104,30 @@ nb::dict inspected(Offline::Inspected &&in) {
   return d;
 }
 
+// what a render or a step made, for Python: {mix: (2, n), stems: {piece: (n,)}, snapshots, inspections, unders}
+nb::dict result(Offline::Result &&r) {
+  nb::dict out;
+  const std::size_t n = r.left.size();
+  std::vector<float> mix(2 * n);
+  std::copy(r.left.begin(), r.left.end(), mix.begin());
+  std::copy(r.right.begin(), r.right.end(), mix.begin() + std::ptrdiff_t(n));
+  out["mix"] = array(std::move(mix), {2, n});
+  nb::dict st;
+  for (auto &[p, x] : r.stems) {
+    const std::size_t m = x.size();
+    st[p.c_str()] = array(std::move(x), {m});
+  }
+  out["stems"] = st;
+  nb::list snaps;
+  for (Offline::Snapshot &s : r.snapshots) snaps.append(snapshot(std::move(s)));
+  out["snapshots"] = snaps;
+  nb::list ins;
+  for (Offline::Inspected &s : r.inspections) ins.append(inspected(std::move(s)));
+  out["inspections"] = ins;
+  out["unders"] = r.unders;
+  return out;
+}
+
 #ifdef RESONANT_GPU
 // The process's one GPU engine, opened at the first GPU render and kept: Dawn crashes compiling a shader on an
 // engine opened after another was closed (D3D12), and opening one costs most of a second. Never closed (at exit
@@ -123,8 +147,6 @@ nb::dict render(const std::string &text, double rate, long seed, unsigned thread
                 std::vector<std::string> watch, std::vector<double> inspectTimes, std::vector<std::string> inspectPieces) {
   Json score = Json::parse(text);
   if (!score.isObject()) throw std::invalid_argument("a score is a JSON object");
-  if (rate == 0) rate = score.num("rate").value_or(48000);
-  if (seed < 0) seed = long(score.num("seed").value_or(1));
   Offline::Result r;
   unsigned used = 1;
   {
@@ -154,26 +176,9 @@ nb::dict render(const std::string &text, double rate, long seed, unsigned thread
     if (!inspectTimes.empty()) off.inspect(std::move(inspectTimes), std::move(inspectPieces));
     r = off.render(score, stems);
   }
-  nb::dict out;
-  const std::size_t n = r.left.size();
-  std::vector<float> mix(2 * n);
-  std::copy(r.left.begin(), r.left.end(), mix.begin());
-  std::copy(r.right.begin(), r.right.end(), mix.begin() + std::ptrdiff_t(n));
-  out["mix"] = array(std::move(mix), {2, n});
-  nb::dict st;
-  for (auto &[p, x] : r.stems) {
-    const std::size_t m = x.size();
-    st[p.c_str()] = array(std::move(x), {m});
-  }
-  out["stems"] = st;
-  nb::list snaps;
-  for (Offline::Snapshot &s : r.snapshots) snaps.append(snapshot(std::move(s)));
-  out["snapshots"] = snaps;
-  nb::list ins;
-  for (Offline::Inspected &s : r.inspections) ins.append(inspected(std::move(s)));
-  out["inspections"] = ins;
-  out["rate"] = r.rate;
-  out["unders"] = r.unders;
+  const double played = r.rate;
+  nb::dict out = result(std::move(r));
+  out["rate"] = played;
   out["threads"] = used;
   return out;
 }
@@ -182,11 +187,9 @@ nb::dict render(const std::string &text, double rate, long seed, unsigned thread
 // time, with events put in between. On the GPU it holds the process's engine while open.
 class Run {
  public:
-  Run(const std::string &text, double rate, long seed, unsigned threads, bool stems) : stems_(stems) {
+  Run(const std::string &text, double rate, long seed, unsigned threads, bool stems) {
     Json score = Json::parse(text);
     if (!score.isObject()) throw std::invalid_argument("a score is a JSON object");
-    if (rate == 0) rate = score.num("rate").value_or(48000);
-    if (seed < 0) seed = long(score.num("seed").value_or(1));
     nb::gil_scoped_release free;
     GpuHost *host = nullptr;
 #ifdef RESONANT_GPU
@@ -215,26 +218,7 @@ class Run {
       nb::gil_scoped_release free;
       r = off().step(samples);
     }
-    nb::dict out;
-    const std::size_t n = r.left.size();
-    std::vector<float> mix(2 * n);
-    std::copy(r.left.begin(), r.left.end(), mix.begin());
-    std::copy(r.right.begin(), r.right.end(), mix.begin() + std::ptrdiff_t(n));
-    out["mix"] = array(std::move(mix), {2, n});
-    nb::dict st;
-    for (auto &[p, x] : r.stems) {
-      const std::size_t m = x.size();
-      st[p.c_str()] = array(std::move(x), {m});
-    }
-    out["stems"] = st;
-    nb::list snaps;
-    for (Offline::Snapshot &s : r.snapshots) snaps.append(snapshot(std::move(s)));
-    out["snapshots"] = snaps;
-    nb::list ins;
-    for (Offline::Inspected &s : r.inspections) ins.append(inspected(std::move(s)));
-    out["inspections"] = ins;
-    out["unders"] = r.unders;
-    return out;
+    return result(std::move(r));
   }
   void inspect(std::vector<double> times, std::vector<std::string> pieces) { off().inspectMore(std::move(times), std::move(pieces)); }
   void add(const std::string &event) {
@@ -263,7 +247,6 @@ class Run {
     if (!off_) throw std::runtime_error("this run is closed");
     return *off_;
   }
-  bool stems_;
 #ifdef RESONANT_GPU
   std::unique_lock<std::mutex> held_;
   std::unique_ptr<GpuVoices> voices_;
@@ -287,19 +270,18 @@ nb::bytes wav(const std::vector<Channel> &channels, std::uint32_t rate, unsigned
 
 NB_MODULE(_resonant, m) {
   m.doc() = "The resonant engine (docs/native.md, step 7): use resonant.Session.";
-  m.def("render", &render, nb::arg("score"), nb::arg("rate") = 0, nb::arg("seed") = -1, nb::arg("threads") = 0,
-        nb::arg("stems") = false, nb::arg("times") = std::vector<double>{}, nb::arg("pieces") = std::vector<std::string>{},
-        nb::arg("inspect_times") = std::vector<double>{}, nb::arg("inspect_pieces") = std::vector<std::string>{},
-        "Render a score (JSON text, docs/headless.md): {mix: (2, n) float32, stems: {piece: (n,)}, snapshots: "
-        "[{t, piece, engine, u, e, ...}] at the times asked for, rate, unders, threads}.");
+  m.def("render", &render, nb::arg("score"), nb::arg("rate"), nb::arg("seed"), nb::arg("threads"), nb::arg("stems"),
+        nb::arg("times"), nb::arg("pieces"), nb::arg("inspect_times"), nb::arg("inspect_pieces"),
+        "Render a score (JSON text, docs/headless.md): {mix: (2, n) float32, stems: {piece: (n,)}, snapshots and "
+        "inspections at the times asked for, rate, unders, threads}.");
   nb::class_<Run>(m, "Run", "A render stepped a stretch at a time: use resonant.Session.start().")
-      .def(nb::init<const std::string &, double, long, unsigned, bool>(), nb::arg("score"), nb::arg("rate") = 0,
-           nb::arg("seed") = -1, nb::arg("threads") = 0, nb::arg("stems") = false)
+      .def(nb::init<const std::string &, double, long, unsigned, bool>(), nb::arg("score"), nb::arg("rate"),
+           nb::arg("seed"), nb::arg("threads"), nb::arg("stems"))
       .def("step", &Run::step, nb::arg("samples"), "The next samples (whole blocks of 128): {mix, stems, snapshots, unders}.")
       .def("add", &Run::add, nb::arg("event"), "An event (JSON text) at its t, not before now (none: now).")
       .def("look", &Run::look, nb::arg("piece"), "A piece's picture now, or None.")
-      .def("observe", &Run::observe, nb::arg("times"), nb::arg("pieces") = std::vector<std::string>{})
-      .def("inspect", &Run::inspect, nb::arg("times"), nb::arg("pieces") = std::vector<std::string>{})
+      .def("observe", &Run::observe, nb::arg("times"), nb::arg("pieces"))
+      .def("inspect", &Run::inspect, nb::arg("times"), nb::arg("pieces"))
       .def_prop_ro("now", &Run::now)
       .def_prop_ro("horizon", &Run::horizon)
       .def_prop_ro("threads", &Run::threads)
@@ -343,11 +325,15 @@ NB_MODULE(_resonant, m) {
   }, "The instruments: [{id, name, kind, gestures, controls: [{id, kind, default, min, max, options}]}].");
   m.def("wav_bytes", &wav, nb::arg("channels"), nb::arg("rate"), nb::arg("bits") = 32,
         "A WAV file's bytes: float32 channels (1-d, each as long), bits 32 (float), 24 or 16 (PCM).");
-  m.def("hardware_threads", &Pool::hardware, "The machine's hardware threads (the default for threads=0).");
   m.def("midi_score", [](nb::bytes b) {
     const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t *>(b.c_str()), b.size());
     return midiScore(bytes).dump();
   }, nb::arg("data"), "A MIDI file's bytes as a score (JSON text, docs/headless.md), as the page plays live MIDI.");
+  nb::list any, master;
+  for (const char *k : ANY_PIECE_SETTINGS) any.append(k);
+  for (const char *k : MASTER_SETTINGS) master.append(k);
+  m.attr("any_piece_settings") = any;   // beside a piece's instrument's controls (Session::set)
+  m.attr("master_settings") = master;   // and in a set event, the master's
 #ifdef RESONANT_GPU
   m.attr("has_gpu") = true;
 #else

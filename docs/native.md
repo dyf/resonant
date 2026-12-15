@@ -765,7 +765,15 @@ between steps.
       tests of the `Render`, the names, `write_wav` and the version. Planted errors (`add` unchecked,
       `write_wav`'s channels swapped, a stretch's `Render` given every observation so far, `watch` ignoring
       `states`) each failed them.
-
+    - *Cleaned up after* (an audit of the package and its binding): the binding lost what nothing used (`Run`'s
+      kept stems flag, `hardware_threads`, its arguments' defaults and the score-reading fallbacks Python never
+      reaches) and builds a result in one place for both a render and a step; the names any piece takes and the
+      master's come from the engine (`ANY_PIECE_SETTINGS`, `MASTER_SETTINGS` in `resonant/session.hpp`, which
+      `Session::set` uses too) instead of a copy in Python. `--pcm16` is gone (`--bits 16`: it mirrored the Node
+      renderer's option). The command loads a score through `load_score`. `Session.score()` gives a copy;
+      `observe` and `inspect` with no times say so; the types are spelled out for `py.typed`. CMake copies the
+      package's Python files whenever one changes, not only when the module relinks (the tests could import a
+      stale copy).
 ## Toolchain (Windows first, all per-user)
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in

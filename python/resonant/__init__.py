@@ -13,11 +13,12 @@ A session is a score (docs/headless.md): its pieces with their settings, the mas
 plays it from the start, so the same score and seed give the same samples, whatever the thread count. A piece or a
 setting the kit doesn't have is a ValueError where it is named (add, set, strike, ..., load_score), not at the render.
 """
+import copy
 import functools
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from os import PathLike
-from typing import Optional, Sequence, Union
 
 import numpy as np
 
@@ -31,12 +32,12 @@ __all__ = ['Session', 'Running', 'Render', 'Observation', 'Inspection', 'pieces'
 has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine without an adapter still has none
 
 
-def pieces() -> list:
+def pieces() -> list[dict]:
     """The kit's pieces: [{id, instrument, name}]."""
     return _resonant.pieces()
 
 
-def write_wav(path: Union[str, PathLike], audio: np.ndarray, rate: float, bits: int = 32) -> None:
+def write_wav(path: str | PathLike, audio: np.ndarray, rate: float, bits: int = 32) -> None:
     """A WAV file, byte for byte as `resonant render` and resonant-render write it. audio: (channels, n), or (n,) for
     one channel (a stem); bits 32 (float), 24 or 16 (PCM)."""
     if bits not in (16, 24, 32):
@@ -51,25 +52,25 @@ def write_wav(path: Union[str, PathLike], audio: np.ndarray, rate: float, bits: 
         f.write(data)
 
 
-# what a piece's settings may name beside its instrument's controls (runtime/src/session.cpp, Session::set), and what
-# a set event may name besides: the master's volume and room
-_ANY_PIECE = frozenset({'backend', 'mic', 'gridSize', 'simRate'})
-_MASTER = frozenset({'vol', 'room'})
+# what a piece's settings may name beside its instrument's controls, and what a set event may name besides: the
+# master's volume and room (resonant/session.hpp, as Session::set reads them)
+_ANY_PIECE = frozenset(_resonant.any_piece_settings)
+_MASTER = frozenset(_resonant.master_settings)
 
 
 @functools.cache
-def _kit() -> dict:
+def _kit() -> dict[str, frozenset]:
     """{piece: its instrument's control ids}"""
     controls = {i['id']: frozenset(c['id'] for c in i['controls']) for i in _resonant.instruments()}
     return {p['id']: controls.get(p['instrument'], frozenset()) for p in _resonant.pieces()}
 
 
-def _check_piece(piece) -> None:
+def _check_piece(piece: str) -> None:
     if piece not in _kit():
         raise ValueError(f'no piece {piece!r} in the kit (resonant.pieces(): {", ".join(_kit())})')
 
 
-def _check_settings(piece, keys, event: bool = False) -> None:
+def _check_settings(piece: str, keys, event: bool = False) -> None:
     _check_piece(piece)
     bad = sorted(set(keys) - _kit()[piece] - _ANY_PIECE - (_MASTER if event else frozenset()))
     if bad:
@@ -84,14 +85,14 @@ def _check_event(e: dict) -> None:
         _check_piece(e.get('piece'))
 
 
-def _check_score(kit: dict, events: list) -> None:
+def _check_score(kit: dict, events: list[dict]) -> None:
     for p, settings in kit.items():
         _check_settings(p, settings or {})
     for e in events:
         _check_event(e)
 
 
-def midi_score(data: Union[bytes, str, PathLike]) -> dict:
+def midi_score(data: bytes | str | PathLike) -> dict:
     """A MIDI file (its bytes, or a path) as a score, the way the page plays live MIDI (src/app/midi.js): channel 10
     by the General MIDI drum map, channel 2 the guitar, the others the bass; the foot controller moves the hi-hat's
     pedal, the pitch wheel bends and the mod wheel adds vibrato. Times in seconds by the file's tempo map."""
@@ -101,7 +102,7 @@ def midi_score(data: Union[bytes, str, PathLike]) -> dict:
     return json.loads(_resonant.midi_score(bytes(data)))
 
 
-def instruments() -> list:
+def instruments() -> list[dict]:
     """The instruments: [{id, name, kind, gestures, controls: [{id, kind, default, min, max, options}]}]."""
     return _resonant.instruments()
 
@@ -117,10 +118,10 @@ class Observation:
     asleep: bool
     modes: int             # modes in use (a modal engine), else 0
     load: float            # simulating time over audio time, as last reported
-    u: Optional[np.ndarray] = None    # (G, G) displacement on the grid, row by row; None without a grid picture
-    e: Optional[np.ndarray] = None    # (G, G) energy (the picture's glow)
-    strings: list = field(default_factory=list)   # [(fret, y)]: a string instrument's strings
-    beater: Optional[tuple] = None    # the kick: (contact force, the beater's position)
+    u: np.ndarray | None = None    # (G, G) displacement on the grid, row by row; None without a grid picture
+    e: np.ndarray | None = None    # (G, G) energy (the picture's glow)
+    strings: list[tuple] = field(default_factory=list)   # [(fret, y)]: a string instrument's strings
+    beater: tuple | None = None    # the kick: (contact force, the beater's position)
 
 
 @dataclass
@@ -133,16 +134,17 @@ class Inspection:
     sample: int             # that sample, counted at the sim's rate fs since its voice was built
     fs: float
     engine: str             # grid, modal (a grid instrument's modes), modes (the kick, toms, strings), asleep
-    u: Optional[np.ndarray] = None      # (G, G): a grid instrument's displacement (the modes' field when modal); the
+    u: np.ndarray | None = None      # (G, G): a grid instrument's displacement (the modes' field when modal); the
                                         # kick's and toms' batter on their drawing grid
-    up: Optional[np.ndarray] = None     # (G, G): the grid's displacement one step before (the grid engine)
-    e: Optional[np.ndarray] = None      # (G, G): the grid's energy (modal: the drawn envelope)
-    x: Optional[np.ndarray] = None      # the modes' amplitudes now (a grid instrument with modes; on the grid: its
-    y: Optional[np.ndarray] = None      # motion projected on them) and one step before
-    freqs: Optional[np.ndarray] = None  # the modes' frequencies (Hz)
-    arrays: dict = field(default_factory=dict)    # an assembly's state arrays by name (kick, toms, strings)
-    values: dict = field(default_factory=dict)    # and its scalar states (the kick: beater.force, beater.position)
-    strings: list = field(default_factory=list)   # a string instrument: each string's shape, bridge to fret
+    up: np.ndarray | None = None     # (G, G): the grid's displacement one step before (the grid engine)
+    e: np.ndarray | None = None      # (G, G): the grid's energy (modal: the drawn envelope)
+    x: np.ndarray | None = None      # the modes' amplitudes now (a grid instrument with modes; on the grid: its
+    y: np.ndarray | None = None      # motion projected on them) and one step before
+    freqs: np.ndarray | None = None  # the modes' frequencies (Hz)
+    arrays: dict[str, np.ndarray | None] = field(default_factory=dict)   # an assembly's state arrays by name (kick,
+                                                                         # toms, strings)
+    values: dict[str, float] = field(default_factory=dict)    # and its scalar states (the kick: beater.force, ...)
+    strings: list[np.ndarray | None] = field(default_factory=list)   # a string instrument: each string's shape
 
 
 @dataclass
@@ -150,9 +152,9 @@ class Render:
     """What a render made: Session.render's whole score, or Running.render's next stretch."""
     mix: np.ndarray                  # (2, n) float32: the mix after the master bus
     rate: float                      # its samples a second
-    stems: Optional[dict] = None     # {piece: (n,) float32}, before each piece's level and pan; None unless asked for
-    observations: list = field(default_factory=list)   # the pictures (Observation) asked for, taken on the way
-    inspections: list = field(default_factory=list)    # the states (Inspection) asked for, taken on the way
+    stems: dict[str, np.ndarray] | None = None   # {piece: (n,) float32}, before its level and pan; None unless asked
+    observations: list[Observation] = field(default_factory=list)   # the pictures asked for, taken on the way
+    inspections: list[Inspection] = field(default_factory=list)     # the states asked for, taken on the way
     threads: int = 0                 # the threads that simulated the voices
     unders: int = 0                  # GPU batches that came late (should be 0 offline)
 
@@ -161,8 +163,8 @@ class Render:
         return self.mix.shape[1] / self.rate
 
 
-def _which(spec):
-    """times, or {piece: times} -> (times, pieces, {piece: set of times} or None)"""
+def _which(spec) -> tuple[list[float], list[str], dict[str, list[float]] | None]:
+    """times, or {piece: times} -> (every time, sorted; the pieces named; {piece: its times} or None)"""
     if spec is None:
         return [], [], None
     if isinstance(spec, dict):
@@ -172,24 +174,24 @@ def _which(spec):
 
 
 class Session:
-    def __init__(self, rate: Optional[float] = None, backend: Optional[str] = None, seed: Optional[int] = None,
+    def __init__(self, rate: float | None = None, backend: str | None = None, seed: int | None = None,
                  threads: int = 0):
         """rate, backend ('cpu' or 'gpu') and seed: the score's (load_score) unless given here; else 48000, 'cpu'
         and 1. threads: how many simulate the voices (0: one per hardware thread)."""
         if backend not in (None, 'cpu', 'gpu'):
             raise ValueError(f"backend is 'cpu' or 'gpu', not {backend!r}")
         self.rate, self.backend, self.seed, self.threads = rate, backend, seed, int(threads)
-        self.kit: dict = {}
-        self.events: list = []
-        self.master_settings: dict = {}   # the master's (volume, room)
-        self.seconds: Optional[float] = None
-        self.tail: Optional[float] = None
+        self.kit: dict[str, dict] = {}        # {piece: its settings}
+        self.events: list[dict] = []
+        self.master_settings: dict[str, float] = {}   # the master's (volume, room)
+        self.seconds: float | None = None
+        self.tail: float | None = None
         self._score_meta: dict = {}
-        self.last: Optional[Render] = None   # the last render
+        self.last: Render | None = None   # the last render
 
     # ---- the score ----
 
-    def load_score(self, score: Union[str, PathLike, dict]) -> 'Session':
+    def load_score(self, score: str | PathLike | dict) -> 'Session':
         """A score (docs/headless.md), as a path to its JSON or as a dict: replaces the pieces, master and events.
         A path to a MIDI file loads the score it makes (midi_score)."""
         if not isinstance(score, dict):
@@ -211,7 +213,7 @@ class Session:
         self.kit.setdefault(piece, {}).update(settings)
         return self
 
-    def master(self, volume: Optional[float] = None, room: Optional[float] = None) -> 'Session':
+    def master(self, volume: float | None = None, room: float | None = None) -> 'Session':
         if volume is not None:
             self.master_settings['volume'] = volume
         if room is not None:
@@ -224,7 +226,7 @@ class Session:
         self.events.append({'t': at, 'piece': piece, 'set': values})
         return self
 
-    def strike(self, piece: str, velocity: float = 1.0, at: float = 0, where: Optional[Sequence[float]] = None,
+    def strike(self, piece: str, velocity: float = 1.0, at: float = 0, where: Sequence[float] | None = None,
                **more) -> 'Session':
         """Strike a piece (where: the spot, in instrument units; else the piece's own)."""
         _check_piece(piece)
@@ -234,7 +236,7 @@ class Session:
         self.events.append(e)
         return self
 
-    def note(self, piece: str, pitch: int, at: float = 0, velocity: Optional[float] = None, on: bool = True,
+    def note(self, piece: str, pitch: int, at: float = 0, velocity: float | None = None, on: bool = True,
              **more) -> 'Session':
         """A note on (or off) for a string instrument, by MIDI pitch (velocity: the instrument's own if not given)."""
         _check_piece(piece)
@@ -250,11 +252,11 @@ class Session:
         self.events.append({'t': at, 'piece': piece, 'gesture': gesture, **fields})
         return self
 
-    def score(self, seconds: Optional[float] = None) -> dict:
-        """The score a render plays."""
-        s = {'kit': self.kit, 'events': self.events}
+    def score(self, seconds: float | None = None) -> dict:
+        """The score a render plays (a copy: changing it changes nothing here)."""
+        s = {'kit': copy.deepcopy(self.kit), 'events': copy.deepcopy(self.events)}
         if self.master_settings:
-            s['master'] = self.master_settings
+            s['master'] = dict(self.master_settings)
         seconds = seconds if seconds is not None else self.seconds
         if seconds is not None:
             s['seconds'] = seconds
@@ -267,9 +269,9 @@ class Session:
 
     # ---- rendering ----
 
-    def render(self, seconds: Optional[float] = None, stems: bool = False,
-               observe: Union[None, Sequence[float], dict] = None,
-               inspect: Union[None, Sequence[float], dict] = None) -> Render:
+    def render(self, seconds: float | None = None, stems: bool = False,
+               observe: Sequence[float] | dict | None = None,
+               inspect: Sequence[float] | dict | None = None) -> Render:
         """Play the score from the start (a Render: its mix, (2, n) float32; with stems, each piece's too).
         observe: times (s) to take every piece's picture at, or {piece: times}; then observe(piece) has them.
         inspect: times to take every piece's own state at (Inspection), or {piece: times}; then inspect(piece)."""
@@ -288,7 +290,7 @@ class Session:
                            observations=obs, inspections=ins, threads=int(r['threads']), unders=int(r['unders']))
         return self.last
 
-    def inspect(self, piece: str, at: Optional[Sequence[float]] = None) -> list:
+    def inspect(self, piece: str, at: Sequence[float] | None = None) -> list[Inspection]:
         """A piece's own states (Inspection): at these times (s), from a render of the score up to the last of them
         (or the whole score, if longer), or with no times, those the last render took (render's inspect)."""
         if at is None:
@@ -296,10 +298,7 @@ class Session:
                 raise ValueError('nothing rendered yet: render(inspect=...) first, or give times')
             return [o for o in self.last.inspections if o.piece == piece]
         at = [float(t) for t in at]
-        seconds = self.score().get('seconds')
-        if seconds is None or seconds < max(at):
-            seconds = max(at) + 0.01
-        return self.render(seconds=seconds, inspect={piece: at}).inspections
+        return self.render(seconds=self._through(at), inspect={piece: at}).inspections
 
     def start(self, stems: bool = False) -> 'Running':
         """The score played a stretch at a time (docs/native.md, step 10): its pieces and events so far, with no end.
@@ -313,21 +312,23 @@ class Session:
         """
         return Running(self, stems)
 
-    def observe(self, piece: str, at: Optional[Sequence[float]] = None) -> list:
+    def observe(self, piece: str, at: Sequence[float] | None = None) -> list[Observation]:
         """A piece's pictures: at these times (s), from a render of the score up to the last of them (or the whole
         score, if longer), or with no times, those the last render took (render's observe)."""
         if at is None:
             if self.last is None:
                 raise ValueError('nothing rendered yet: render(observe=...) first, or give times')
             return [o for o in self.last.observations if o.piece == piece]
-        if piece not in self.kit and not any(e.get('piece') == piece for e in self.events):
-            raise ValueError(f'{piece} is not in the score')
         at = [float(t) for t in at]
-        whole = self.score()
-        seconds = whole.get('seconds')
-        if seconds is None or seconds < max(at):
-            seconds = max(at) + 0.01
-        return self.render(seconds=seconds, observe={piece: at}).observations
+        return self.render(seconds=self._through(at), observe={piece: at}).observations
+
+    def _through(self, at: list[float]) -> float:
+        """How long to render to pass these times: the score's length, or a little past the last of them."""
+        if not at:
+            raise ValueError('give one time or more')
+        if self.seconds is not None and self.seconds >= max(at):
+            return self.seconds
+        return max(at) + 0.01
 
 
 class Running:
@@ -342,8 +343,8 @@ class Running:
         s.pop('tail', None)
         self.rate = float(s['rate'])
         self.stems = bool(stems)
-        self.observations: list = []   # every picture asked for (watch), as the render passed them
-        self.inspections: list = []    # every state asked for (watch, states=True), as the render passed them
+        self.observations: list[Observation] = []   # every picture asked for (watch), as the render passed them
+        self.inspections: list[Inspection] = []     # every state asked for (watch, states=True), likewise
         self._run = _resonant.Run(json.dumps(s), self.rate, int(s['seed']), session.threads, self.stems)
 
     # ---- time ----
@@ -358,7 +359,7 @@ class Running:
         """The time from which an event added now plays as if it had been in the score (now plus up to 27 ms)."""
         return self._run.horizon
 
-    def render(self, seconds: Optional[float] = None, samples: Optional[int] = None) -> Render:
+    def render(self, seconds: float | None = None, samples: int | None = None) -> Render:
         """The next stretch (whole blocks of 128 samples), as a Render: its mix, (2, n) float32, its stems if the run
         was started with them, and the pictures and states taken in it (also added to observations, inspections)."""
         if (seconds is None) == (samples is None):
@@ -376,41 +377,41 @@ class Running:
 
     # ---- events ----
 
-    def _add(self, e: dict, at: Optional[float]) -> 'Running':
+    def _add(self, e: dict, at: float | None) -> 'Running':
         _check_event(e)
         if at is not None:
             e = {'t': float(at), **e}
         self._run.add(json.dumps(e))
         return self
 
-    def set(self, piece: str, at: Optional[float] = None, **values) -> 'Running':
+    def set(self, piece: str, at: float | None = None, **values) -> 'Running':
         return self._add({'piece': piece, 'set': values}, at)
 
-    def strike(self, piece: str, velocity: float = 1.0, at: Optional[float] = None,
-               where: Optional[Sequence[float]] = None, **more) -> 'Running':
+    def strike(self, piece: str, velocity: float = 1.0, at: float | None = None,
+               where: Sequence[float] | None = None, **more) -> 'Running':
         e = {'piece': piece, 'gesture': 'strike', 'vel': velocity, **more}
         if where is not None:
             e['where'] = list(where)
         return self._add(e, at)
 
-    def note(self, piece: str, pitch: int, at: Optional[float] = None, velocity: Optional[float] = None,
+    def note(self, piece: str, pitch: int, at: float | None = None, velocity: float | None = None,
              on: bool = True, **more) -> 'Running':
         e = {'piece': piece, 'gesture': 'note', 'on': on, 'pitch': pitch, **more}
         if velocity is not None:
             e['vel'] = velocity
         return self._add(e, at)
 
-    def gesture(self, piece: str, gesture: str, at: Optional[float] = None, **fields) -> 'Running':
+    def gesture(self, piece: str, gesture: str, at: float | None = None, **fields) -> 'Running':
         return self._add({'piece': piece, 'gesture': gesture, **fields}, at)
 
     # ---- looking ----
 
-    def observe(self, piece: str) -> Optional[Observation]:
+    def observe(self, piece: str) -> Observation | None:
         """A piece's picture now (the latest its voice sent: every 12 blocks), or None if it has no voice."""
         o = self._run.look(piece)
         return Observation(**o) if o is not None else None
 
-    def watch(self, times: Sequence[float], pieces: Optional[Sequence[str]] = None, states: bool = False) -> 'Running':
+    def watch(self, times: Sequence[float], pieces: Sequence[str] | None = None, states: bool = False) -> 'Running':
         """What to take as the render passes these times (now or later): every piece's picture (Observation), or
         those named; with states=True their own states (Inspection) instead, at the sample asked for when at or past
         the horizon (nearer, the sim may have passed it: their `taken` says). They come in the Render of the stretch

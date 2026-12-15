@@ -1,11 +1,11 @@
 """The command line (docs/native.md, step 8): rendering scores on the native build.
 
     resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s]
-                               [--seed n] [--pcm16 | --bits 16|24|32] [--threads n]
+                               [--seed n] [--bits 16|24|32] [--threads n]
     resonant midi song.mid [-o score.json]   the score a MIDI file plays (the page's MIDI mapping)
     resonant pieces            the kit's pieces, their instruments, gestures and controls
 
-The WAV files are byte for byte resonant-render's (float32, or PCM with --pcm16 or --bits). Messages go to stderr;
+The WAV files are byte for byte resonant-render's (float32, or PCM with --bits 16 or 24). Messages go to stderr;
 errors exit with 1.
 """
 import argparse
@@ -17,18 +17,10 @@ from pathlib import Path
 from . import Session, __version__, instruments, midi_score, pieces, write_wav
 
 
-def _load(path) -> dict:
-    """a score from its JSON, or from a MIDI file"""
-    data = Path(path).read_bytes()
-    return midi_score(data) if data[:4] == b'MThd' else json.loads(data.decode('utf-8'))
-
-
 def _render(a) -> int:
-    score = _load(a.score)
+    s = Session(rate=a.rate, backend=a.backend, seed=a.seed, threads=a.threads).load_score(a.score)
     if a.seconds is not None:
-        score['seconds'] = a.seconds
-    s = Session(rate=a.rate, backend=a.backend, seed=a.seed, threads=a.threads).load_score(score)
-    bits = 16 if a.pcm16 else a.bits
+        s.seconds = a.seconds
     t0 = time.perf_counter()
     try:
         r = s.render(stems=a.stems is not None)
@@ -37,14 +29,14 @@ def _render(a) -> int:
         return 1
     wall = time.perf_counter() - t0
     out = Path(a.out) if a.out else Path(a.score).with_suffix('.wav')
-    write_wav(out, r.mix, r.rate, bits)
+    write_wav(out, r.mix, r.rate, a.bits)
     print(f'{out}: {r.seconds:.2f} s rendered in {wall:.2f} s ({r.seconds / wall:.1f}x real time, '
           f'{r.threads} thread{"s" if r.threads != 1 else ""})', file=sys.stderr)
     if a.stems is not None:
         d = Path(a.stems)
         d.mkdir(parents=True, exist_ok=True)
         for p, x in r.stems.items():
-            write_wav(d / f'{p}.wav', x, r.rate, bits)
+            write_wav(d / f'{p}.wav', x, r.rate, a.bits)
         print(f'stems in {d}: {", ".join(r.stems)}', file=sys.stderr)
     if r.unders:
         print(f'warning: {r.unders} GPU batches came late', file=sys.stderr)
@@ -85,9 +77,7 @@ def main(argv=None) -> int:
     r.add_argument('--rate', type=float, help='samples a second (default: the score\'s, else 48000)')
     r.add_argument('--seconds', type=float, help='the length (default: the score\'s, else its last event and a tail)')
     r.add_argument('--seed', type=int, help='the random seed (default: the score\'s, else 1)')
-    fmt = r.add_mutually_exclusive_group()
-    fmt.add_argument('--pcm16', action='store_true', help='16-bit PCM (as --bits 16)')
-    fmt.add_argument('--bits', type=int, choices=[16, 24, 32], default=32, help='32: float (default); 16, 24: PCM')
+    r.add_argument('--bits', type=int, choices=[16, 24, 32], default=32, help='32: float (default); 16, 24: PCM')
     r.add_argument('--threads', type=int, default=0, help='threads simulating the voices (default 0: one per hardware thread)')
     r.set_defaults(run=_render)
     m = sub.add_parser('midi', help='a MIDI file as a score (JSON)')

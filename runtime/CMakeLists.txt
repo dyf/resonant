@@ -148,8 +148,15 @@ if(NOT EMSCRIPTEN)
       if(MINGW)
         target_link_options(_resonant PRIVATE -static)   # only Python's DLL, the C runtime's and Dawn's
       endif()
-      add_custom_command(TARGET _resonant POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${PY_SOURCES} "${PY_OUT}")
+      # the package's Python files beside it, copied again whenever one changes (not only when the module relinks)
+      set(PY_COPIED "")
+      foreach(src ${PY_SOURCES})
+        get_filename_component(name "${src}" NAME)
+        add_custom_command(OUTPUT "${PY_OUT}/${name}" COMMAND ${CMAKE_COMMAND} -E copy_if_different "${src}" "${PY_OUT}/${name}"
+          DEPENDS "${src}")
+        list(APPEND PY_COPIED "${PY_OUT}/${name}")
+      endforeach()
+      add_custom_target(resonant_py ALL DEPENDS ${PY_COPIED})
       if(RESONANT_GPU)
         target_link_libraries(_resonant PRIVATE resonant_gpu)
         target_compile_definitions(_resonant PRIVATE RESONANT_GPU)

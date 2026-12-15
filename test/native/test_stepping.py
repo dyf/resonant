@@ -32,9 +32,12 @@ def stepped(resonant, score, sizes, cut=1.0, backend=None, threads=0):
             k += 1
             while i < len(later) and later[i]['t'] < run.now + L / RATE + 0.04:
                 e = dict(later[i])
-                t = e.pop('t')
+                t, piece = e.pop('t'), e.pop('piece')
                 assert t >= run.horizon
-                run._add(e, t)
+                if 'set' in e:
+                    run.set(piece, at=t, **e['set'])
+                else:
+                    run.gesture(piece, e.pop('gesture'), at=t, **e)
                 i += 1
             r = run.render(samples=L)
             mix, st = r.mix, r.stems

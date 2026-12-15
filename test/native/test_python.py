@@ -202,3 +202,27 @@ def test_version_and_types(resonant):
     assert 'dynamic = ["version"]' in toml, 'pyproject.toml reads the version from __init__.py'
     assert re.fullmatch(r'\d+\.\d+\.\d+', resonant.__version__)
     assert (PY / 'resonant' / 'py.typed').exists() and (R.ROOT / 'python' / 'resonant' / 'py.typed').exists()
+
+
+def test_times_and_copies(resonant):
+    s = resonant.Session().add('drum').strike('drum', at=0.1)
+    for ask in (s.observe, s.inspect):
+        with pytest.raises(ValueError, match='one time or more'):
+            ask('drum', at=[])
+    with pytest.raises(ValueError, match='observe: tom1 is not in the score'):
+        s.observe('tom1', at=[0.1])
+    with pytest.raises(ValueError, match='inspect: tom1 is not in the score'):
+        s.inspect('tom1', at=[0.1])
+    # score() is a copy: changing it leaves the session (and its checks) alone
+    sc = s.score()
+    sc['kit']['drum']['tensoin'] = 1
+    sc['events'].append({'t': 0, 'piece': 'nothing'})
+    assert s.kit == {'drum': {}} and len(s.events) == 1
+
+
+def test_settings_names_from_the_engine(resonant):
+    """the names any piece takes, and a set event's master names, are the engine's own (resonant/session.hpp)"""
+    from resonant import _resonant
+    assert set(_resonant.any_piece_settings) == {'backend', 'mic', 'gridSize', 'simRate'}
+    assert set(_resonant.master_settings) == {'vol', 'room'}
+    assert not hasattr(_resonant, 'hardware_threads')

@@ -123,7 +123,7 @@ With the Python package installed (below), the same as a command, with the same 
 
 ```
 resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s] [--seed n]
-                [--pcm16 | --bits 16|24|32] [--threads n]
+                [--bits 16|24|32] [--threads n]
 resonant midi song.mid [-o score.json]
 resonant pieces [--controls]
 ```

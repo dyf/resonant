@@ -740,7 +740,7 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
     if (std::find(needs.begin(), needs.end(), n) == needs.end()) needs.push_back(std::move(n));
   };
   for (const auto &[key, value] : values.object()) {
-    if (key == "vol" || key == "room") {
+    if (std::find(MASTER_SETTINGS.begin(), MASTER_SETTINGS.end(), key) != MASTER_SETTINGS.end()) {
       shared_->set(key, valueOf(value));
       if (act) postMaster();
       continue;
