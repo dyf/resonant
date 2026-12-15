@@ -15,6 +15,7 @@
 
 #include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
+#include "resonant/midi.hpp"
 #include "resonant/pool.hpp"
 #include "resonant/session.hpp"
 #include "resonant/wav.hpp"
@@ -196,6 +197,10 @@ NB_MODULE(_resonant, m) {
   m.def("wav_bytes", &wav, nb::arg("channels"), nb::arg("rate"), nb::arg("bits") = 32,
         "A WAV file's bytes: float32 channels (1-d, each as long), bits 32 (float), 24 or 16 (PCM).");
   m.def("hardware_threads", &Pool::hardware, "The machine's hardware threads (the default for threads=0).");
+  m.def("midi_score", [](nb::bytes b) {
+    const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t *>(b.c_str()), b.size());
+    return midiScore(bytes).dump();
+  }, nb::arg("data"), "A MIDI file's bytes as a score (JSON text, docs/headless.md), as the page plays live MIDI.");
 #ifdef RESONANT_GPU
   m.attr("has_gpu") = true;
 #else

@@ -83,6 +83,16 @@ struct Piece {
   std::vector<std::pair<std::string, Value>> preset;
   std::optional<std::array<double, 2>> mic, at;   // where its mic starts, where its strokes land (instrument units)
   double gain = 1, pan = 0;
+  /** A General MIDI note that plays it (src/core/kit.js gm): where (none: its own spot), velocity scale, gesture. */
+  struct GmNote {
+    int note;
+    std::optional<std::array<double, 2>> where;
+    double scale;
+    std::string gesture;
+  };
+  std::vector<GmNote> gm;
+  std::vector<std::pair<int, std::string>> cc;   // MIDI controllers that move it: controller, gesture
+  int melodic = -1;   // the MIDI channel (0-15) its notes come on; -1 none, -2 every channel no other piece takes but 10
 };
 const std::vector<Piece> &pieces();
 const Piece *piece(std::string_view id);

@@ -131,10 +131,23 @@ With the Python package installed (below), the same as a command, with `bin/rend
 same bytes as `resonant-render`:
 
 ```
-resonant render score.json [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s] [--seed n]
+resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s] [--seed n]
                 [--pcm16 | --bits 16|24|32] [--threads n]
+resonant midi song.mid [-o score.json]
 resonant pieces [--controls]
 ```
+
+### MIDI files
+
+A Standard MIDI File plays as a score: `resonant-render`, `resonant render` and Python's `load_score` take one
+where they take a score, and `resonant midi` (or `resonant.midi_score`) writes the score it makes, for Node's
+`bin/render.js` or for editing. Its notes become gestures the way the page plays live MIDI (`src/app/midi.js`,
+with the pieces' `gm` notes and `cc` controllers in `src/core/kit.js`): channel 10 plays the drums by the
+General MIDI drum map (a strike lands where the piece's player hits, scattered, unless its note names a spot: a
+rim shot, the bell), channel 2 the guitar and every other channel the bass, by pitch; the pitch wheel bends two
+semitones either way and the mod wheel adds vibrato; the foot controller (4) moves the hi-hat's pedal, and the
+pedal note (44) is a quick chick. Times follow the file's tempo map (or SMPTE frames). The kit is the pieces it
+plays, with their defaults: add settings to the written score to change them.
 
 ### From Python
 
@@ -165,21 +178,17 @@ observation is the latest by the end of the block its time falls in.
   goldens, golden spectra and the reference renders (`test/reference`).
 - `test/native`: the native build against the WebAssembly one (`bin/render.js`), its GPU, its threads
   (the same bytes for any count), the Python module (the renderer's bytes; the session's scores;
-  observation), and the `resonant` command (the renderer's bytes, its options).
+  observation), the `resonant` command (the renderer's bytes, its options), and MIDI files (`test_midi.py`:
+  files written byte by byte, the score each makes, and that they render as it).
 - `test/browser`: the page.
 
 ## Still to do
 
-- **Control changes through the session.** The page applies its controls' changes itself (`apply()` in
-  `src/app/main.js`, with its readouts) and stores the settings in the session; the offline renderer uses the
-  session's `set`, which does the same from the controls' declarations. The page should call it too.
 - **Speed.** Natively the voices run side by side (step 6): the groove at 3.9 times real time, against 2.7
   on one thread. That stops at the slowest voice, the hi-hat; splitting a grid across threads by rows would
   go further. In Node the voices still take turns in one thread (about 1.8 times real time):
   `worker_threads` with the voice threads' protocol would put them side by side there too.
 - **Observation, finer.** Python has the page's pictures at chosen times (step 7). The sims' own state
   (every cell, the modes' amplitudes) at any sample, not only every 12 blocks, would serve analysis better.
-- **MIDI files as scores.** The page's MIDI mapping (`src/app/midi.js`, the pieces' `gm` notes) already
-  turns notes into gestures.
 - **Playing as it renders, from Python.** A session renders a whole score at once; stepping it (render a
   while, look, change, go on) would need `Offline`'s start, advance and mix exposed.

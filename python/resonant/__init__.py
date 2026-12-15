@@ -20,7 +20,7 @@ import numpy as np
 
 from . import _resonant
 
-__all__ = ['Session', 'Observation', 'pieces', 'instruments', 'has_gpu']
+__all__ = ['Session', 'Observation', 'pieces', 'instruments', 'midi_score', 'has_gpu']
 
 has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine without an adapter still has none
 
@@ -28,6 +28,16 @@ has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine witho
 def pieces() -> list:
     """The kit's pieces: [{id, instrument, name}]."""
     return _resonant.pieces()
+
+
+def midi_score(data: Union[bytes, str, PathLike]) -> dict:
+    """A MIDI file (its bytes, or a path) as a score, the way the page plays live MIDI (src/app/midi.js): channel 10
+    by the General MIDI drum map, channel 2 the guitar, the others the bass; the foot controller moves the hi-hat's
+    pedal, the pitch wheel bends and the mod wheel adds vibrato. Times in seconds by the file's tempo map."""
+    if not isinstance(data, (bytes, bytearray)):
+        with open(data, 'rb') as f:
+            data = f.read()
+    return json.loads(_resonant.midi_score(bytes(data)))
 
 
 def instruments() -> list:
@@ -71,10 +81,12 @@ class Session:
     # ---- the score ----
 
     def load_score(self, score: Union[str, PathLike, dict]) -> 'Session':
-        """A score (docs/headless.md), as a path to its JSON or as a dict: replaces the pieces, master and events."""
+        """A score (docs/headless.md), as a path to its JSON or as a dict: replaces the pieces, master and events.
+        A path to a MIDI file loads the score it makes (midi_score)."""
         if not isinstance(score, dict):
-            with open(score, encoding='utf-8') as f:
-                score = json.load(f)
+            with open(score, 'rb') as f:
+                data = f.read()
+            score = midi_score(data) if data[:4] == b'MThd' else json.loads(data.decode('utf-8'))
         self.kit = {p: dict(v) for p, v in (score.get('kit') or {}).items()}
         self.events = [dict(e) for e in score.get('events') or []]
         self.master_ = dict(score.get('master') or {})

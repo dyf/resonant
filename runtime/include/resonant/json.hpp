@@ -27,6 +27,8 @@ class Json {
   Json(Object o) : v_(std::make_shared<Object>(std::move(o))) {}
 
   static Json parse(std::string_view text);
+  /** As JSON text (numbers in the shortest form that reads back to the same double; NaN and infinities: null). */
+  std::string dump() const;
 
   bool isNull() const { return std::holds_alternative<std::monostate>(v_); }
   bool isBool() const { return std::holds_alternative<bool>(v_); }

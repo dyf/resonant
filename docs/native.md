@@ -619,6 +619,16 @@ between steps.
     on); finer observation (every cell, the modes' amplitudes, at any sample); a grid split across threads by
     rows (the slowest voice sets the floor for step 6's threads); the voices side by side in Node
     (`worker_threads`).
+    - *(Done.)* MIDI files as scores (`runtime/src/midi.cpp`): a Standard MIDI File's notes, controllers and
+      pitch wheel become the gestures the page makes of live MIDI (`src/app/midi.js`), by the kit's own map,
+      which the build now gives the C++ pieces too (`gm`, `cc`, `melodic` from `src/core/kit.js`). Times by the
+      file's tempo map, or SMPTE frames; running status, system exclusive messages and other chunks are read
+      past. `resonant-render`, `resonant render` and Python's `load_score` take a MIDI file where they take a
+      score; `resonant midi` and `resonant.midi_score` write the score (JSON: `Json::dump`, new). In
+      `test/native/test_midi.py`: files written byte by byte (two tempos, both kinds of channel, the pedal's
+      note and controller, the wheels, a note no piece plays), the exact score each makes, errors, and the
+      same bytes as rendering that score. Planted errors (the tempo map ignored, the drums on the wrong
+      channel, a note's velocity scale dropped) each failed it.
 
 ## Toolchain (Windows first, all per-user)
 
