@@ -4,15 +4,16 @@
  *
  *   on the GPU   the session's own GPU voices, the clock driven ahead batch by batch; each batch's wall time on the
  *                GPU and, where the GPU has timestamps, the kit kernel's own time (what the GPU host measures)
- *   on the CPU   the session's messages for the voice, given to a voice thread of its own (src/cpu/voice-worker.js),
- *                which simulates n blocks as fast as it can
+ *   on the CPU   the session's messages for the voices, given to a mix worker of the benchmark's own
+ *                (src/cpu/mix-worker.js, no ring), which mixes n blocks as fast as it can on its threads
  *
- * Each instrument at each simulation rate, then the kit together: the grids in the GPU's kit kernel and on CPU
- * threads (one after another, and all at once), the whole kit on the GPU, and the whole kit as Auto places it
- * (plates on the GPU and heads on CPU threads, both at once). Real-time factors: above 1 keeps up.
+ * Each instrument at each simulation rate, then the kit together: the grids in the GPU's kit kernel and in the mix
+ * on one thread and on all of its threads, the whole kit on the GPU, and the whole kit as Auto places it (plates on
+ * the GPU and heads in the mix, both at once). Real-time factors: above 1 keeps up.
  */
 import { PIECES } from '../core/kit.js';
 import { specOf } from './engine.js';
+import { mixThreads } from './audio.js';
 
 const RATES = [48000, 40000, 32000];
 const BATCH = 800;
@@ -20,7 +21,8 @@ const GRIDS = ['drum', 'crash', 'hihat'];       // a piece of each grid instrume
 const HEADS = ['snare', 'kick', 'tom1', 'tom2', 'floor'];
 const PLATES = ['crash', 'ride', 'hihat'];
 
-export async function runBench({ band, output, threads }) {
+/** mix(threads): a new mix worker, started without a ring (src/app/audio.js startMix), or null. */
+export async function runBench({ band, output, mix }) {
   const box = document.createElement('pre');
   box.style.cssText = 'white-space:pre-wrap;font:13px/1.45 ui-monospace,monospace;margin:0;padding:10px;border:1px solid var(--line);border-radius:10px';
   output.after(box);
@@ -75,43 +77,39 @@ export async function runBench({ band, output, threads }) {
     return { wall: med(loads), own: best(gpuLoads), vs };
   }
 
-  /** CPU: a voice thread for each piece, given the session's messages for it; then n blocks each, as fast as they go. */
-  async function onThreads(pieces) {
-    const ws = pieces.map(() => threads?.());
-    if (!ws.length || !ws.every(Boolean)) { ws.forEach((w) => w?.terminate()); return null; }
-    const ask = (w, m) => new Promise((res, rej) => {
+  /**
+   * CPU: the pieces in a mix worker of their own on n threads, given the session's messages for them; bench(k) mixes
+   * k blocks as fast as they go (ms).
+   */
+  async function onMix(pieces, n = 1) {
+    const w = await mix(n);
+    if (!w) return null;
+    const ask = (m) => new Promise((res, rej) => {
       w.onmessage = (e) => {
         if (e.data.t === 'bench') res(e.data.ms);
         else if (e.data.t === 'err') rej(new Error(e.data.m));
-        else if (e.data.t === 'vis') band.fromMix(e.data.b);   // its reports, to its voice (its engine, modes, load)
+        else if (e.data.t === 'b') band.fromMix(e.data.b);   // its voices' reports (their engine, modes, load)
       };
       w.postMessage(m);
     });
-    for (const [i, p] of pieces.entries()) {
-      band.capture.length = 0;
+    band.capture.length = 0;
+    for (const p of pieces) {
       await band.build(p, 'cpu');
       // a plate with modes: once they are solved (as it plays after its first moments), so every rate runs alike
       const t0 = performance.now();
       while (band.solving && performance.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 50));
       await strike(p);
-      // a finger on it: it keeps simulating, on the grid (awaited: the message must be among those the thread is given)
+      // a finger on it: it keeps simulating, on the grid (awaited: the message must be among those the mix is given)
       await band.perform(p, { gesture: 'press', on: true, u: [0.5, -0.2], rub: 0 });
-      const port = new MessageChannel().port1, w = ws[i];
-      w.postMessage({ t: 'init', bytes: band.env.wasm, rate: 48000, port }, [port]);
-      for (const b of band.capture) w.postMessage({ t: 'b', b });
-      w.onmessage = (e) => e.data.t === 'vis' && band.fromMix(e.data.b);
     }
+    for (const b of band.capture) w.postMessage({ t: 'b', b });
     band.capture.length = 0;
-    return {
-      ws,
-      bench: (w, n) => ask(w, { t: 'bench', n }),
-      close: () => { for (const w of ws) w.terminate(); },
-    };
+    return { bench: (k) => ask({ t: 'bench', n: k }), close: () => w.terminate() };
   }
-  const blocks = 750, audioMs = (blocks * 128 * 1000) / 48000;
+  const blocks = 750, audioMs = (blocks * 128 * 1000) / 48000, all = mixThreads();
 
   try {
-    // each instrument: on the GPU at every rate, on a CPU thread at two
+    // each instrument: on the GPU at every rate, in the mix on one thread at two
     for (const piece of [...GRIDS, 'kick', 'floor', 'bass', 'guitar']) {
       const grid = GRIDS.includes(piece), spec = specOf(piece);
       const name = grid ? spec.name : PIECES[piece].name;   // a grid by its instrument (the crash is the cymbal)
@@ -129,10 +127,10 @@ export async function runBench({ band, output, threads }) {
         }
       }
       for (const fs of [48000, 40000]) {
-        const t = await withRate(fs, () => onThreads([piece]));
-        if (!t) { log('CPU threads: none (the page may not start workers)'); break; }
-        await t.bench(t.ws[0], 50);
-        const ms = await t.bench(t.ws[0], blocks), v = band.voices.get(piece);
+        const t = await withRate(fs, () => onMix([piece]));
+        if (!t) { log('CPU: no mix worker (the page is not cross-origin isolated)'); break; }
+        await t.bench(50);
+        const ms = await t.bench(blocks), v = band.voices.get(piece);
         const what = grid ? `${v.info.K} steps/sample (${v.info.G}×${v.info.G}, max ${v.info.maxG})` : `${(v.info.modes ?? 0).toLocaleString()} modes`;
         // a grid held by the finger stays on it; if it went to its modes, this timed the modes, not the grid
         const off = grid && v.info.engine === 'modal' ? ' (ended on its modes: not the grid\'s cost)' : '';
@@ -141,7 +139,7 @@ export async function runBench({ band, output, threads }) {
       }
     }
 
-    // the grids together: in the GPU's kit kernel (what the page does), and on CPU threads
+    // the grids together: in the GPU's kit kernel (what the page does), and in the mix on one thread and on all
     if (gpu && !software) {
       const r = await onGpu(GRIDS);
       if (r) log(`Kit GPU (${r.vs.map((v) => v.spec.name).join(', ')}), one kernel: wall ${x(r.wall)} real time${Number.isFinite(r.own) ? `; GPU alone ${x(r.own)}` : ''}`);
@@ -151,34 +149,27 @@ export async function runBench({ band, output, threads }) {
       if (w) log(`Whole kit GPU (${w.vs.map((v) => v.name).join(', ')}), one kernel: wall ${x(w.wall)} real time${Number.isFinite(w.own) ? `; GPU alone ${x(w.own)}` : ''}`);
       for (const p of whole) band.drop(p);
     }
-    const t = await onThreads(GRIDS);
-    if (t) {
-      await Promise.all(t.ws.map((w) => t.bench(w, 50)));
-      let one = 0;
-      const each = [];
-      for (const w of t.ws) { const ms = await t.bench(w, blocks); one += ms; each.push(x(audioMs / ms)); }
-      const t0 = performance.now(); await Promise.all(t.ws.map((w) => t.bench(w, blocks))); const all = performance.now() - t0;
-      const names = GRIDS.map((p) => band.voices.get(p).name).join(', ');
-      log(`Kit CPU (${names}), one after another (one thread's worth): ${x(audioMs / one)} real time (each: ${each.join(', ')})`);
-      log(`Kit CPU (${names}), a thread each, together: ${x(audioMs / all)} real time (${navigator.hardwareConcurrency ?? '?'} logical cores)`);
+    const names = (ps) => ps.map((p) => band.voices.get(p)?.name ?? p).join(', ');
+    for (const n of [...new Set([1, all])]) {
+      const t = await onMix(GRIDS, n);
+      if (!t) break;
+      await t.bench(50);
+      const ms = await t.bench(blocks);
+      log(`Kit CPU (${names(GRIDS)}), the mix on ${n} thread${n > 1 ? 's' : ''}: ${x(audioMs / ms)} real time (${navigator.hardwareConcurrency ?? '?'} logical cores)`);
       t.close();
       for (const p of GRIDS) band.drop(p);
     }
 
-    // the whole kit as Auto places it, all ringing at once: the plates on the GPU, the heads on CPU threads
+    // the whole kit as Auto places it, all ringing at once: the plates on the GPU, the heads in the mix on its threads
     if (gpu && !software) {
-      const h = await onThreads(HEADS);
+      const h = await onMix(HEADS, all);
       if (h) {
-        await Promise.all(h.ws.map((w) => h.bench(w, 50)));
+        await h.bench(50);
         let stop = false, result = null;
-        const gpuLoop = (async () => { while (!stop) result = await onGpuRound(); })();
-        async function onGpuRound() { const r = await onGpu(PLATES, 4); return r; }
-        const t0 = performance.now();
-        const cpuMs = await Promise.all(h.ws.map((w) => h.bench(w, blocks)));
-        const cpuWall = performance.now() - t0;
+        const gpuLoop = (async () => { while (!stop) result = await onGpu(PLATES, 4); })();
+        const cpuMs = await h.bench(blocks);
         stop = true; await gpuLoop;
-        const names = HEADS.map((p, i) => `${PIECES[p].name} ${x(audioMs / cpuMs[i])}`).join(', ');
-        log(`Whole kit, Auto (plates on the GPU, heads on CPU threads), all ringing: GPU ${x(result?.wall)} real time; CPU threads ${x(audioMs / cpuWall)} together (slowest ${x(audioMs / Math.max(...cpuMs))}: ${names})`);
+        log(`Whole kit, Auto (plates on the GPU, heads in the mix on ${all} threads), all ringing: GPU ${x(result?.wall)} real time; the mix ${x(audioMs / cpuMs)} (${names(HEADS)})`);
         h.close();
       }
     }

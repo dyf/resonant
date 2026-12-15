@@ -220,7 +220,7 @@ if(EMSCRIPTEN)
   set(MT_LINK -O3 ${MT_FLAGS} -sMODULARIZE -sEXPORT_ES6 -sSINGLE_FILE -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=64MB
     -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=1MB -sDEFAULT_PTHREAD_STACK_SIZE=1MB "-sPTHREAD_POOL_SIZE=Module.pool"
     -sPTHREAD_POOL_SIZE_STRICT=2 "-sEXPORTED_FUNCTIONS=_malloc,_free"
-    -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString,stringToNewUTF8)
+    -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString,stringToNewUTF8,wasmMemory)
   add_executable(engine_mix engine/mix.cpp $<TARGET_OBJECTS:kit_mt>)
   target_link_libraries(engine_mix PRIVATE resonant_mt)
   target_compile_options(engine_mix PRIVATE -Wall -Wextra -Werror)

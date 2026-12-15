@@ -12,13 +12,38 @@ CHROMIUM_ARGS = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '
                  '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required']
 
 
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+class Isolated(Quiet):
+    """The headers that make the page cross-origin isolated (shared memory for the mix: docs/native.md, step 11)."""
+    def end_headers(self):
+        self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
+        self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
+        super().end_headers()
+
+
+def serve(handler):
+    assert (ROOT / 'dist' / 'resonant.html').exists(), 'run `npm run build` first'
+    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(handler, directory=str(ROOT)))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd
+
+
 @pytest.fixture(scope='session')
 def server():
-    assert (ROOT / 'dist' / 'resonant.html').exists(), 'run `npm run build` first'
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
-    handler.log_message = lambda *a: None
-    httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    """The repo, served as npm run serve serves it (isolated)."""
+    httpd = serve(Isolated)
+    yield f'http://127.0.0.1:{httpd.server_address[1]}'
+    httpd.shutdown()
+
+
+@pytest.fixture(scope='session')
+def plain_server():
+    """The repo, served without the isolation headers (a static host)."""
+    httpd = serve(Quiet)
     yield f'http://127.0.0.1:{httpd.server_address[1]}'
     httpd.shutdown()
 

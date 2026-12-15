@@ -1,19 +1,16 @@
 /**
  * The band as the page plays it, on the engine (docs/native.md, step 4): the session and the GPU's voices in the
- * page's module (dist/runtime/engine-page.mjs, runtime/engine/page.cpp); the mix in the audio worklet and the CPU
- * voices there or in threads of the pool (src/cpu/worklet.js, src/cpu/voice-worker.js); the modes in the modes
- * worker (src/modal/worker.js). What the session sends leaves its module as bytes, and this routes them as the
- * JavaScript runtime placed its voices before step 4: a CPU voice simulates in a thread of the pool when the page
- * may have threads (playing through a port voice in the worklet), else in the worklet; the rest goes to the worklet.
+ * page's module (dist/runtime/engine-page.mjs, runtime/engine/page.cpp); the mix and every CPU voice in the mix
+ * worker, on its threads (src/cpu/mix-worker.js, step 11); the modes in the modes worker (src/modal/worker.js). What
+ * the session sends leaves its module as bytes, all of it for the mix worker.
  *
  * The page sees what it saw of the JavaScript's session: settingsFor, build, voiceFor, voices (piece -> voice), perform,
  * play, postMaster, tick, fromAudio; and of each voice what it draws and says (grid, surface, strings, mic, finger,
  * engine, backend, busy, pitch(), status(), gridLabel()). Settings live here as they did, each write stored in the
  * session too; the page applies a control's change as the control says (update, a setter, a rebuild).
  *
- * env: { audio (src/app/audio.js), gpu (openGpu's), wasm (engine.wasm), pool() (src/app/pool.js, or null),
- *        place(piece, spec), modes() (a modes worker),
- *        load(v, wall, gpu), changed(v), under(), threadFailed(v) }.
+ * env: { audio (src/app/audio.js), gpu (openGpu's), wasm (engine.wasm), place(piece, spec), modes() (a modes worker),
+ *        load(v, wall, gpu), changed(v), under() }.
  */
 import createPage from '../../dist/runtime/engine-page.mjs';
 import { INSTRUMENTS } from '../instruments/index.js';
@@ -100,7 +97,6 @@ export class Band {
     this.env = env;
     this.voices = new Map();
     this.settings = {};
-    this.threads = new Map();   // voice id -> its slot in the pool
     this.solving = 0;           // modes requests not yet answered
     const raw = Object.assign(shared, { ...SHARED_DEFAULTS, ...shared });
     this.raw = raw;   // the page also writes it directly (the engine, the rate): given to the session at each build
@@ -260,38 +256,14 @@ export class Band {
     }
     M._pg_out_clear(p);
   }
-  /** A message for the mix: to the worklet, or to the voice's thread. */
+  /** A message for the mix, to the mix worker. */
   toMix(b) {
     if (this.capture) { this.capture.push(b); return; }   // the benchmark's (src/app/bench.js)
     const audio = this.env.audio;
     if (!audio.ready) return;   // made once audio starts (the page rebuilds every voice then)
-    const h = head(b), slot = h.id != null ? this.threads.get(h.id) : null;
-    if (h.kind === MIX.voice && h.setup !== 0) {   // a voice that simulates: in a thread when it may
-      const t = slot ?? this.openThread(h.id);
-      if (t) { t.postMessage({ t: 'b', b }, [b.buffer]); return; }
-    } else if (h.kind === MIX.to && slot) { slot.postMessage({ t: 'b', b }, [b.buffer]); return; }
-    else if (h.kind === MIX.drop && slot) { slot.terminate(); this.threads.delete(h.id); }
     audio.post({ t: 'b', b }, [b.buffer]);
   }
-  /** A thread of the pool for a voice (playing through a port voice in the worklet), or null. */
-  openThread(id) {
-    const v = [...this.voices.values()].find((x) => x.id === id);
-    const ch = new MessageChannel(), t = this.env.pool?.()?.open(ch.port2, cpuCost(v ? v.spec : {}));
-    if (!t) return null;
-    this.threads.set(id, t);
-    this.env.audio.post({ t: 'port', id, port: ch.port1 }, [ch.port1]);
-    t.onmessage = (e) => (e.data.t === 'err' ? console.warn('voice thread:', e.data.m) : e.data.b && this.fromMix(e.data.b));
-    t.onerror = (e) => {
-      console.warn('voice thread failed', e.message);
-      if (this.threads.get(id) !== t) return;
-      this.threads.delete(id);
-      const piece = [...this.voices].find(([, x]) => x.id === id)?.[0];
-      this.env.threadFailed?.(this.voices.get(piece));
-      if (piece) this.build(piece);   // in the audio thread now
-    };
-    return t;
-  }
-  /** Bytes from the mix or a voice thread: a report (to its voice), a ring that ran dry. */
+  /** Bytes from the mix: a report (to its voice), a ring that ran dry. */
   fromMix(b) {
     if (b[0] === FROM.under) { this.env.under?.(); return; }
     this.E.bytes(b, (q, n) => this.E.M._pg_receive(this.p, q, n));
@@ -302,7 +274,7 @@ export class Band {
     this.env.load?.(v, v.info.load, null);
     if (v.info.modes !== modes || v.info.engine !== engine) this.env.changed?.(v);   // what the page says of it
   }
-  /** A message from the worklet. */
+  /** A message from the mix worker. */
   fromAudio(d) { if (d.t === 'b') this.fromMix(d.b); }
   /** A modes request: { key, inst, G, R, shape }, to the modes worker; the answer goes to the session. */
   solve(b) {
@@ -406,10 +378,8 @@ class Voice {
 
   /* what the page says of it */
   thread() {
-    const t = this.band.threads.get(this.id);
-    if (!t) return 'WebAssembly in the audio thread';
-    const n = t.thread?.slots.size ?? 1;
-    return n > 1 ? `WebAssembly in a thread shared with ${n - 1} other voice${n > 2 ? 's' : ''}` : 'WebAssembly in a thread of its own';
+    const n = this.band.env.audio?.mix?.threads ?? 1;
+    return n > 1 ? `WebAssembly in the mix, on its ${n} threads` : 'WebAssembly in the mix, on its one thread';
   }
   where() {
     if (this.backend !== 'gpu') return `CPU (${this.thread()})`;

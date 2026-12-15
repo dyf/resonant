@@ -1,15 +1,13 @@
 import { CHORDS } from '../instruments/strings.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
-import { AudioOut } from './audio.js';
+import { AudioOut, startMix } from './audio.js';
 import { Renderer } from './draw.js';
 import { Meter } from './meter.js';
 import { runBench } from './bench.js';
 import { Band, specOf, cpuCost, TAPE_CAPACITY, openGpu, modesWorker } from './engine.js';
-import { ThreadPool } from './pool.js';
 import { MidiIn } from './midi.js';
 import { PIECES, keyName, BASS_KEYS, GUITAR_KEYS } from '../core/kit.js';
 import { Clock, placeVoice } from './clock.js';
-import { startThread, refuseThreads, threadsAllowed } from './thread.js';
 
 /* global __DEV__ */ // replaced at build time: true in the dev build, false in production
 const $ = (id) => document.getElementById(id);
@@ -41,20 +39,13 @@ const fail = (m) => { const e = $('err'); e.textContent = m; e.style.display = '
 
 const renderer = new Renderer($('gl'), $('ov'), fail);
 const meter = new Meter({ pct: $('gpuPct'), bar: $('gpuBar'), note: $('gpuNote'), hist: $('gpuHist'), title: $('mTitle') });
-const audio = new AudioOut({ workletSource: $('worklet-src').textContent, wasm, onMessage: onWorkletMessage });
+const mixSources = [$('mix-worker').textContent, $('mix-engine').textContent];
+const audio = new AudioOut({ workletSource: $('worklet-src').textContent, mixWorker: mixSources[0], mixEngine: mixSources[1], onMessage: onMixMessage });
 const clock = new Clock(audio);   // one output delay for every voice
-let gpu = null, modes = null, pool = null, poolFor = null;
-// the session (src/app/engine.js: the engine's) runs the band; the page is its realtime driver: the sound card, threads, Auto
+let gpu = null, modes = null;
+// the session (src/app/engine.js: the engine's) runs the band; the page is its realtime driver: the sound card, the mix, Auto
 const env = {
   get gpu() { return gpu; }, audio, wasm,
-  threads: () => startThread($('voice-worker').textContent),
-  pool: () => {   // the CPU voices' threads, for the audio output there is now
-    if (!audio.ready) return null;
-    if (poolFor !== audio.node) { pool?.close(); pool = new ThreadPool({ start: env.threads, bytes: wasm, rate: audio.sampleRate }); poolFor = audio.node; }
-    return pool;
-  },
-  // a voice's worker thread could not start after all: no more threads (the session rebuilds it in the audio thread)
-  threadFailed: () => refuseThreads(),
   place: (inst, spec) => (moved.has(inst) && shared.backend === 'auto' && gpu ? 'gpu' : placeVoice(spec, shared.backend, !!gpu, (sp) => cpuRoom(inst, sp))),
   fail,
   // the modes worker (src/modal/worker.js): one, started when a voice first wants modes
@@ -79,23 +70,23 @@ let ui = settingsFor('drum');   // the instrument on show: the controls read and
 const build = (inst) => session.build(inst);
 /**
  * Budget-aware Auto. An instrument that prefers the CPU goes there if the CPU voices (what they use, measured, or
- * their estimates) leave room for it: a share of the pool's threads, or of the audio thread without them; else
- * the GPU. And when the CPU is overloaded all the same (measured: the busiest thread, or all of them together, for
- * a few seconds), the busiest CPU voice moves to the GPU and stays there until the engine choice changes.
+ * their estimates) leave room for it: a share of the mix's threads; else the GPU. And when the mix is overloaded all
+ * the same (measured: its wall time over the audio time it made, for a few seconds), the busiest CPU voice moves to
+ * the GPU and stays there until the engine choice changes.
  */
 const CPU_SHARE = 0.7;
 const moved = new Set();
 function cpuRoom(inst, spec) {
-  // before the sound starts there is no pool yet: the one it will be
-  const threads = threadsAllowed() ? (env.pool()?.size ?? ThreadPool.cores()) : 0, cap = threads ? CPU_SHARE * threads : 0.5;
+  const cap = CPU_SHARE * audio.mix.threads;
   let used = 0;
   for (const [i, v] of voices) if (i !== inst && v.backend === 'cpu') used += v.cpuLoad ?? cpuCost(v.spec);
   return used + cpuCost(spec) <= cap;
 }
 let strikes = 0;
 setInterval(() => {
-  if (shared.backend !== 'auto' || !gpu || !pool?.threads.length) { strikes = 0; return; }
-  const u = pool.usage(), over = u.busiest > 0.9 || u.total > 0.85 * u.size;
+  const anyCpu = [...voices.values()].some((v) => v.backend === 'cpu');
+  if (shared.backend !== 'auto' || !gpu || !audio.ready || !anyCpu) { strikes = 0; return; }
+  const u = audio.mix, over = u.load > 0.85;
   strikes = over ? strikes + 1 : 0;
   if (strikes < 3) return;
   strikes = 0;
@@ -103,10 +94,10 @@ setInterval(() => {
   for (const [i, v] of voices) if (v.backend === 'cpu' && !v.busy && (!worst || (v.cpuLoad ?? 0) > (worst[1].cpuLoad ?? 0))) worst = [i, v];
   if (!worst) return;
   moved.add(worst[0]);
-  console.info(`Auto: the CPU is overloaded (busiest thread ${(100 * u.busiest).toFixed(0)}%); ${worst[1].name ?? worst[0]} moves to the GPU`);
+  console.info(`Auto: the mix is overloaded (${(100 * u.load).toFixed(0)}% of real time on ${u.threads} threads); ${worst[1].name ?? worst[0]} moves to the GPU`);
   build(worst[0]).then((v) => { if (v && worst[0] === shared.inst) { voice = v; showVoice(v); describe(); } });
 }, 1000);
-window.cpuUsage = () => ({ ...(pool?.usage() ?? {}), moved: [...moved] });   // for tests
+window.cpuUsage = () => ({ ...audio.mix, moved: [...moved] });   // for tests: { load, ahead, threads, moved }
 
 /** Show an instrument: its picture, controls and readouts (building its voice the first time). */
 let showToken = 0;
@@ -184,11 +175,14 @@ window.kitVoices = voices;   // for tests and debugging
 window.kitPeaks = () => new Promise((res) => { peaksWanted = res; audio.post({ t: 'peaks' }); })
   .then((v) => Object.fromEntries([...voices].map(([inst, x]) => [inst, { peak: v[x.id] ?? 0, where: x.backend === 'gpu' ? 'gpu' : x.thread() }])));
 
-function onWorkletMessage(d) {
+function onMixMessage(d) {
   if (d.t === 'peaks') { peaksWanted?.(d.v); peaksWanted = null; return; }
   if (d.t === 'err') { console.warn('audio engine:', d.m); setStatus('Audio engine error: ' + d.m.split('\n')[0], true); }
-  else session.fromAudio(d);   // a voice's report
+  else if (d.t === 'ready') describe();   // how many threads the mix has
+  else if (d.t === 'b') session.fromAudio(d);   // a voice's report
 }
+/** A mix worker of the benchmark's own (no ring), on n threads. */
+const benchMix = (threads) => startMix(...mixSources, { threads });
 
 /* --------------------------- hits, finger, mic -------------------------- */
 
@@ -454,11 +448,11 @@ $('clear').addEventListener('click', () => {
   // dev build: #bench, or the ` key (an artifact's address can't carry the #)
   if (__DEV__) document.addEventListener('keydown', async (e) => {
     if (e.code !== 'Backquote' || paused) return;
-    paused = true; await runBench({ band: session, output: status, threads: env.threads }); paused = false; configureAll();
+    paused = true; await runBench({ band: session, output: status, mix: benchMix }); paused = false; configureAll();
   });
   if (__DEV__ && /[#&]bench\b/.test(location.hash)) {
     paused = true;
-    await runBench({ band: session, output: status, threads: env.threads });
+    await runBench({ band: session, output: status, mix: benchMix });
     paused = false;
     configureAll();
   }
