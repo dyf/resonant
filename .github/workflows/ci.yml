@@ -67,6 +67,17 @@ jobs:
 
       - name: Native tests
         run: uv run pytest -q test/native
+        env:
+          RESONANT_KEEP_RENDERS: ${{ runner.temp }}/renders
+
+      - name: Keep the native tests' renders
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-renders-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/renders
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Browser tests
         run: uv run pytest -q test/browser
