@@ -83,6 +83,8 @@ export async function build() {
     writeFileSync(out, page);
     console.log(`built ${out} (${(page.length / 1024).toFixed(0)} KB)`);
   }
+  // beside the pages: the service worker that makes them cross-origin isolated on a host without the headers
+  writeFileSync(join(dist, 'coi-sw.js'), readFileSync(join(root, 'src/app/coi-sw.js')));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await build();

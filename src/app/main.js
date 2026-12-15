@@ -1,6 +1,7 @@
 import { CHORDS } from '../instruments/strings.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
 import { AudioOut, startMix } from './audio.js';
+import { isolate, NOT_ISOLATED } from './isolate.js';
 import { Renderer } from './draw.js';
 import { Meter } from './meter.js';
 import { runBench } from './bench.js';
@@ -438,6 +439,7 @@ $('clear').addEventListener('click', () => {
 /* -------------------------------- start --------------------------------- */
 
 (async () => {
+  if (!(await isolate())) { fail(NOT_ISOLATED); return; }   // no shared memory: no mix (a page from disk, say)
   renderer.resize(fig.clientWidth, fig.clientHeight);
   gpu = await openGpu();
   pressSegment('engine', shared.backend);
