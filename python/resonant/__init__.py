@@ -20,7 +20,7 @@ import numpy as np
 
 from . import _resonant
 
-__all__ = ['Session', 'Observation', 'pieces', 'instruments', 'midi_score', 'has_gpu']
+__all__ = ['Session', 'Running', 'Observation', 'pieces', 'instruments', 'midi_score', 'has_gpu']
 
 has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine without an adapter still has none
 
@@ -171,6 +171,18 @@ class Session:
         self.last = r
         return (r['mix'], r['stems']) if stems else r['mix']
 
+    def start(self, stems: bool = False) -> 'Running':
+        """The score played a stretch at a time (docs/native.md, step 10): its pieces and events so far, with no end.
+        Render a while, look, change, go on:
+
+            with sim.start() as run:
+                a = run.render(0.5)                  # the next 0.5 s
+                run.strike("snare", at=run.now + 0.1)
+                run.observe("snare")                 # its picture now
+                b = run.render(1.0)
+        """
+        return Running(self, stems)
+
     def observe(self, piece: str, at: Optional[Sequence[float]] = None) -> list:
         """A piece's pictures: at these times (s), from a render of the score up to the last of them (or the whole
         score, if longer), or with no times, those the last render took (render's observe)."""
@@ -187,3 +199,91 @@ class Session:
             seconds = max(at) + 0.01
         self.render(seconds=seconds, observe={piece: at})
         return self.last['observations']
+
+class Running:
+    """A session's score rendered a stretch at a time (Session.start). Events go in on the way, at now or later
+    (at=None: now). One at or past `horizon` plays as if it had been in the score from the start: rendering in steps
+    gives the bytes a whole render of the same events gives (on the CPU). One between now and the horizon goes to its
+    voice at once, with its time. On the GPU a run holds the process's GPU engine until it is closed."""
+
+    def __init__(self, session: Session, stems: bool = False):
+        s = session.score()
+        s.pop('seconds', None)
+        s.pop('tail', None)
+        self.rate = float(s['rate'])
+        self.stems = bool(stems)
+        self.observations: list = []   # those taken at times asked for (watch), as the render passed them
+        self._run = _resonant.Run(json.dumps(s), self.rate, int(s['seed']), session.threads, self.stems)
+
+    # ---- time ----
+
+    @property
+    def now(self) -> float:
+        """Seconds rendered so far."""
+        return self._run.now
+
+    @property
+    def horizon(self) -> float:
+        """The time from which an event added now plays as if it had been in the score (now plus up to 27 ms)."""
+        return self._run.horizon
+
+    def render(self, seconds: Optional[float] = None, samples: Optional[int] = None):
+        """The next stretch (whole blocks of 128 samples): the mix, (2, n) float32, or (mix, {piece: (n,)}) with
+        stems."""
+        if (seconds is None) == (samples is None):
+            raise ValueError('give seconds or samples')
+        n = int(samples) if samples is not None else round(float(seconds) * self.rate)
+        if n < 0:
+            raise ValueError('a stretch is 0 samples or more')
+        r = self._run.step(n)
+        self.observations += [Observation(**o) for o in r['snapshots']]
+        return (r['mix'], r['stems']) if self.stems else r['mix']
+
+    # ---- events ----
+
+    def _add(self, e: dict, at: Optional[float]) -> 'Running':
+        if at is not None:
+            e = {'t': float(at), **e}
+        self._run.add(json.dumps(e))
+        return self
+
+    def set(self, piece: str, at: Optional[float] = None, **values) -> 'Running':
+        return self._add({'piece': piece, 'set': values}, at)
+
+    def strike(self, piece: str, velocity: float = 1.0, at: Optional[float] = None,
+               where: Optional[Sequence[float]] = None, **more) -> 'Running':
+        e = {'piece': piece, 'gesture': 'strike', 'vel': velocity, **more}
+        if where is not None:
+            e['where'] = list(where)
+        return self._add(e, at)
+
+    def note(self, piece: str, pitch: int, at: Optional[float] = None, velocity: Optional[float] = None,
+             on: bool = True, **more) -> 'Running':
+        e = {'piece': piece, 'gesture': 'note', 'on': on, 'pitch': pitch, **more}
+        if velocity is not None:
+            e['vel'] = velocity
+        return self._add(e, at)
+
+    def gesture(self, piece: str, gesture: str, at: Optional[float] = None, **fields) -> 'Running':
+        return self._add({'piece': piece, 'gesture': gesture, **fields}, at)
+
+    # ---- looking ----
+
+    def observe(self, piece: str) -> Optional[Observation]:
+        """A piece's picture now (the latest its voice sent: every 12 blocks), or None if it has no voice."""
+        o = self._run.look(piece)
+        return Observation(**o) if o is not None else None
+
+    def watch(self, times: Sequence[float], pieces: Optional[Sequence[str]] = None) -> 'Running':
+        """Pictures to take as the render passes these times (now or later), into observations."""
+        self._run.observe([float(t) for t in times], list(pieces or []))
+        return self
+
+    def close(self) -> None:
+        self._run.close()
+
+    def __enter__(self) -> 'Running':
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()

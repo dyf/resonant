@@ -629,6 +629,19 @@ between steps.
       note and controller, the wheels, a note no piece plays), the exact score each makes, errors, and the
       same bytes as rendering that score. Planted errors (the tempo map ignored, the drums on the wrong
       channel, a note's velocity scale dropped) each failed it.
+    - *(Done.)* Stepping a render from Python: `Session.start()` gives a `Running` render with no end:
+      `render(seconds)` the next stretch, `set`, `strike`, `note` and `gesture` on the way (at now or later),
+      `observe(piece)` its picture now, `watch(times)` pictures to take as it passes. Underneath, `Offline`
+      gained `open`, `step`, `add`, `horizon`, `look` and `observeMore`: a step mixes whole blocks and stops
+      between them, mid-chunk if it must, and the next chunk hands out its events as a whole render's would.
+      An event added at or past the horizon (the end of what was handed out, plus the lead) goes in its place
+      among those to come; one before it goes to its voice at once, with its time. So on the CPU the steps
+      join into a whole render's bytes: `test/native/test_stepping.py` renders both scores whole and in steps
+      (uneven sizes, whole seconds, single blocks), the events from 1 s on added on the way, and requires the
+      same mix and stems; a stroke added before the horizon gives them too. On the GPU within the GPU
+      references' tolerance. Planted errors (early events queued instead of handed out, the stems written at
+      the render's offset instead of the step's, a step's observations given again by the next) each failed
+      it.
 
 ## Toolchain (Windows first, all per-user)
 

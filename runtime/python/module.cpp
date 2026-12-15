@@ -137,6 +137,95 @@ nb::dict render(const std::string &text, double rate, long seed, unsigned thread
   return out;
 }
 
+// A render stepped from Python (docs/native.md, step 10): an Offline opened on a score, rendered a stretch at a
+// time, with events put in between. On the GPU it holds the process's engine while open.
+class Run {
+ public:
+  Run(const std::string &text, double rate, long seed, unsigned threads, bool stems) : stems_(stems) {
+    Json score = Json::parse(text);
+    if (!score.isObject()) throw std::invalid_argument("a score is a JSON object");
+    if (rate == 0) rate = score.num("rate").value_or(48000);
+    if (seed < 0) seed = long(score.num("seed").value_or(1));
+    nb::gil_scoped_release free;
+    GpuHost *host = nullptr;
+#ifdef RESONANT_GPU
+    if (score.str("backend") == "gpu") {
+      SharedGpu &s = sharedGpu();
+      held_ = std::unique_lock<std::mutex>(s.lock, std::try_to_lock);
+      if (!held_) throw std::runtime_error("the GPU is in use by another open run: close it first");
+      if (!s.tried) {
+        s.tried = true;
+        GpuEngine::create([&](std::unique_ptr<GpuEngine> g, std::string) { s.gpu = g.release(); });
+      }
+      if (s.gpu) {
+        voices_ = std::make_unique<GpuVoices>(*s.gpu);
+        host = voices_.get();
+      }
+    }
+#endif
+    if (score.str("backend") == "gpu" && !host) throw std::runtime_error("no GPU: this build or this machine has none");
+    off_ = std::make_unique<Offline>(rate, std::uint32_t(seed), host);
+    off_->threads(threads);
+    off_->open(score, stems);
+  }
+  nb::dict step(std::size_t samples) {
+    Offline::Result r;
+    {
+      nb::gil_scoped_release free;
+      r = off().step(samples);
+    }
+    nb::dict out;
+    const std::size_t n = r.left.size();
+    std::vector<float> mix(2 * n);
+    std::copy(r.left.begin(), r.left.end(), mix.begin());
+    std::copy(r.right.begin(), r.right.end(), mix.begin() + std::ptrdiff_t(n));
+    out["mix"] = array(std::move(mix), {2, n});
+    nb::dict st;
+    for (auto &[p, x] : r.stems) {
+      const std::size_t m = x.size();
+      st[p.c_str()] = array(std::move(x), {m});
+    }
+    out["stems"] = st;
+    nb::list snaps;
+    for (Offline::Snapshot &s : r.snapshots) snaps.append(snapshot(std::move(s)));
+    out["snapshots"] = snaps;
+    out["unders"] = r.unders;
+    return out;
+  }
+  void add(const std::string &event) {
+    Json e = Json::parse(event);
+    if (!e.isObject()) throw std::invalid_argument("an event is a JSON object");
+    off().add(std::move(e));
+  }
+  nb::object look(const std::string &piece) {
+    auto s = off().look(piece);
+    return s ? nb::object(snapshot(std::move(*s))) : nb::none();
+  }
+  void observe(std::vector<double> times, std::vector<std::string> pieces) { off().observeMore(std::move(times), std::move(pieces)); }
+  double now() { return off().now(); }
+  double horizon() { return off().horizon(); }
+  unsigned threads() { return off().threads(); }
+  void close() {
+    off_.reset();
+#ifdef RESONANT_GPU
+    voices_.reset();
+    if (held_) held_.unlock();
+#endif
+  }
+
+ private:
+  Offline &off() {
+    if (!off_) throw std::runtime_error("this run is closed");
+    return *off_;
+  }
+  bool stems_;
+#ifdef RESONANT_GPU
+  std::unique_lock<std::mutex> held_;
+  std::unique_ptr<GpuVoices> voices_;
+#endif
+  std::unique_ptr<Offline> off_;
+};
+
 using Channel = nb::ndarray<const float, nb::ndim<1>, nb::c_contig, nb::device::cpu>;
 
 // a WAV file's bytes (resonant/wav.hpp, as resonant-render writes them): float32 channels, each as long
@@ -157,6 +246,17 @@ NB_MODULE(_resonant, m) {
         nb::arg("stems") = false, nb::arg("times") = std::vector<double>{}, nb::arg("pieces") = std::vector<std::string>{},
         "Render a score (JSON text, docs/headless.md): {mix: (2, n) float32, stems: {piece: (n,)}, snapshots: "
         "[{t, piece, engine, u, e, ...}] at the times asked for, rate, unders, threads}.");
+  nb::class_<Run>(m, "Run", "A render stepped a stretch at a time: use resonant.Session.start().")
+      .def(nb::init<const std::string &, double, long, unsigned, bool>(), nb::arg("score"), nb::arg("rate") = 0,
+           nb::arg("seed") = -1, nb::arg("threads") = 0, nb::arg("stems") = false)
+      .def("step", &Run::step, nb::arg("samples"), "The next samples (whole blocks of 128): {mix, stems, snapshots, unders}.")
+      .def("add", &Run::add, nb::arg("event"), "An event (JSON text) at its t, not before now (none: now).")
+      .def("look", &Run::look, nb::arg("piece"), "A piece's picture now, or None.")
+      .def("observe", &Run::observe, nb::arg("times"), nb::arg("pieces") = std::vector<std::string>{})
+      .def_prop_ro("now", &Run::now)
+      .def_prop_ro("horizon", &Run::horizon)
+      .def_prop_ro("threads", &Run::threads)
+      .def("close", &Run::close);
   m.def("pieces", [] {
     nb::list out;
     for (const Piece &p : pieces()) {

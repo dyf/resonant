@@ -170,6 +170,25 @@ picture at a time, as the page draws it: its field `u` and glow `e` on the grid 
 modes, a string instrument's strings, the kick's beater. Sims send one every 12 blocks (32 ms at 48 kHz); an
 observation is the latest by the end of the block its time falls in.
 
+A render can also go a stretch at a time, with changes on the way (`docs/native.md`, step 10):
+
+```python
+with sim.start(stems=False) as run:              # the score so far, with no end
+    a = run.render(0.5)                          # the next 0.5 s (whole blocks of 128 samples)
+    run.observe("snare")                         # its picture now
+    run.set("snare", tension=0.9)                # at=None: now; set, strike, note, gesture as on the session
+    run.strike("snare", at=run.now + 0.1)
+    run.watch([1.0, 1.2])                        # pictures to take on the way, into run.observations
+    b = run.render(1.0)
+```
+
+An event at or past `run.horizon` (now, plus up to 27 ms: what has been handed to the voices already) plays
+as if it had been in the score from the start, so on the CPU the steps join into the bytes of a whole render
+of the same events, in any step sizes. One between now and the horizon goes to its voice at once, with its
+time: a stroke still lands at its sample (the same bytes again), but a change that acts when it arrives (a
+rebuild) acts a little earlier than a whole render would make it. On the GPU the steps cut its batches, so
+the samples differ by rounding; an open run holds the process's GPU until it is closed.
+
 ## How it is tested
 
 - `test/runtime`: the engine's test build (`dist/runtime/runtime_test.mjs`) in Node: every part against the
@@ -190,5 +209,3 @@ observation is the latest by the end of the block its time falls in.
   `worker_threads` with the voice threads' protocol would put them side by side there too.
 - **Observation, finer.** Python has the page's pictures at chosen times (step 7). The sims' own state
   (every cell, the modes' amplitudes) at any sample, not only every 12 blocks, would serve analysis better.
-- **Playing as it renders, from Python.** A session renders a whole score at once; stepping it (render a
-  while, look, change, go on) would need `Offline`'s start, advance and mix exposed.

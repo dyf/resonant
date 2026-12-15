@@ -428,6 +428,26 @@ class Offline {
   bool again();
   void mix();
   Result finish();
+
+  /**
+   * Stepping (docs/native.md, step 10): open() starts the score with no end (its seconds and tail are ignored);
+   * step() renders the next samples (whole blocks of 128) and gives them back; add() puts in an event on the way.
+   * An event at or past horizon() plays as it would have in the score from the start, so stepping gives the
+   * bytes a whole render of the same events gives (on the CPU). One before the horizon goes to its voice at once,
+   * with its time; one before now() is refused. Observations (observe()) are taken as the render passes them.
+   */
+  void open(const Json &score, bool stems = false);
+  Result step(std::size_t samples);
+  void add(Json event);
+  double now() const { return double(n_) / rate_; }
+  /** The time from which an event added now plays as if it had been in the score: past what was handed out. */
+  double horizon() const;
+  /** A piece's picture now (what observe takes): nullopt if it has no voice. */
+  std::optional<Snapshot> look(const std::string &piece);
+  /** While stepping: more times (not before now) to take pictures at, of these pieces (empty: every piece). */
+  void observeMore(std::vector<double> times, std::vector<std::string> pieces = {});
+  bool stepping() const;
+
   Session &session() { return session_; }
   /** How many threads simulate the voices (Mixer::threads; 0: one per hardware thread). Any count, the same output. */
   void threads(unsigned n) { mixer_.threads(n); }

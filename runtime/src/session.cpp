@@ -4,6 +4,8 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <deque>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 
@@ -789,9 +791,14 @@ Offline::Offline(double rate, std::uint32_t seed, GpuHost *gpu, bool wire)
 Offline::~Offline() = default;
 
 struct Offline::Run {
+  Json score;                  // kept: events points into it
+  std::deque<Json> added;      // events put in while stepping
   std::vector<const Json *> events;
   std::vector<std::string> pieces;
   std::size_t total = 0, next = 0;
+  std::size_t chunkEnd = 0;    // where the chunk advance() last handed out events for ends
+  std::size_t base = 0;        // the output's first sample (a step's: where it began)
+  bool open = false;           // stepping: no end
   unsigned pass = 0;   // GPU ticks this chunk, less one
   Result out;
   std::vector<double> watch;   // observe's times (s), sorted, and the next to take
@@ -870,10 +877,12 @@ Offline::Result Offline::render(const Json &score, bool stems) {
   return finish();
 }
 
-void Offline::start(const Json &score, bool stems) {
+void Offline::start(const Json &scoreIn, bool stems) {
   Session &s = session_;
   run_ = std::make_unique<Run>();
   Run &R = *run_;
+  R.score = scoreIn;
+  const Json &score = R.score;
   if (auto b = score.str("backend")) s.shared().set("backend", *b);
   if (const Json *m = score.get("master")) {
     if (auto v = m->num("volume")) s.shared().set("vol", *v);
@@ -922,15 +931,18 @@ void Offline::start(const Json &score, bool stems) {
   R.watchPieces = std::exchange(watchPieces_, {});
   R.out = Result{std::vector<float>(total), std::vector<float>(total), {}, rate_, 0, {}};
   Result &out = R.out;
+  R.base = n_;
   if (stems) {
     for (const std::string &p : pieces) out.stems[p].assign(total, 0.0f);
-    mixer_.tap = [this, &s, &out, total](const std::string &id, const float *x, unsigned L) {
+    // each voice's samples into its piece's stem, where the output's block is (n_, from the output's start)
+    mixer_.tap = [this, &s, &R](const std::string &id, const float *x, unsigned L) {
       for (const std::string &p : s.pieces())
         if (Voice *v = s.voice(p); v && v->id == id) {
-          auto it = out.stems.find(p);
-          if (it == out.stems.end()) return;
-          const std::size_t m = std::min<std::size_t>(L, total - n_);
-          std::copy_n(x, m, it->second.begin() + std::ptrdiff_t(n_));
+          auto it = R.out.stems.find(p);
+          const std::size_t at = n_ - R.base;
+          if (it == R.out.stems.end() || at >= it->second.size()) return;
+          const std::size_t m = std::min<std::size_t>(L, it->second.size() - at);
+          std::copy_n(x, m, it->second.begin() + std::ptrdiff_t(at));
           return;
         }
     };
@@ -941,10 +953,104 @@ bool Offline::advance() {
   Run &R = *run_;
   if (n_ >= R.total) return false;
   // the events due by the end of this chunk (and a little beyond), with their times; then every GPU voice's batch
+  R.chunkEnd = n_ + CHUNK;
   while (R.next < R.events.size() && R.events[R.next]->num("t").value_or(0) * rate_ < double(n_ + CHUNK + LEAD)) apply(*R.events[R.next++]);
   R.pass = 0;
   if (gpu_) session_.tick(clock());
   return true;
+}
+
+void Offline::open(const Json &score, bool stems) {
+  start(score, stems);
+  Run &R = *run_;
+  R.open = true;
+  R.total = std::numeric_limits<std::size_t>::max();
+  R.out.left.clear();
+  R.out.right.clear();
+  for (auto &[p, x] : R.out.stems) x.clear();
+}
+
+bool Offline::stepping() const { return run_ && run_->open; }
+
+double Offline::horizon() const {
+  if (!stepping()) throw std::logic_error("not stepping: open() first");
+  // past the chunk handed out (its events were due before its end and a lead beyond)
+  return double(std::max<std::size_t>(run_->chunkEnd, n_) + LEAD) / rate_;
+}
+
+Offline::Result Offline::step(std::size_t samples) {
+  if (!stepping()) throw std::logic_error("not stepping: open() first");
+  Run &R = *run_;
+  const std::size_t L = (samples + BLOCK - 1) / BLOCK * BLOCK;
+  R.base = n_;
+  R.out.left.assign(L, 0.0f);
+  R.out.right.assign(L, 0.0f);
+  for (auto &[p, x] : R.out.stems) x.assign(L, 0.0f);
+  const std::size_t end = n_ + L;
+  while (n_ < end) {
+    if (n_ >= R.chunkEnd) {   // a chunk starts: its events, the GPU's batches (as render)
+      advance();
+      while (gpu_ && gpu_->reading()) {
+        if (!gpu_->settle()) throw std::runtime_error("the GPU did not finish a batch");
+        if (!again()) break;
+      }
+    }
+    if (gpu_ && !gpu_->errors().empty()) throw std::runtime_error("the engine failed: " + gpu_->errors().front());
+    const std::size_t stop = std::min(end, R.chunkEnd);
+    while (n_ < stop) {
+      const auto [l, r] = mixer_.render(BLOCK);
+      std::copy_n(l, BLOCK, R.out.left.begin() + std::ptrdiff_t(n_ - R.base));
+      std::copy_n(r, BLOCK, R.out.right.begin() + std::ptrdiff_t(n_ - R.base));
+      n_ += BLOCK;
+      snap();
+    }
+  }
+  Result out = R.out;   // the step's samples and the pictures it passed; the stems' buffers stay
+  R.out.snapshots.clear();
+  out.unders = mixer_.unders;
+  return out;
+}
+
+void Offline::add(Json e) {
+  if (!stepping()) throw std::logic_error("not stepping: open() first");
+  Run &R = *run_;
+  const std::string piece = e.str("piece").value_or("");
+  if (std::find(R.pieces.begin(), R.pieces.end(), piece) == R.pieces.end())
+    throw std::invalid_argument("no piece " + piece + " in this render (pieces come from the score it opened with)");
+  const double t = e.num("t").value_or(now());
+  if (t < now()) throw std::invalid_argument("an event at " + std::to_string(t) + " s is in the past (now " + std::to_string(now()) + " s)");
+  if (!e.num("t")) {   // no time: now
+    Json::Object o = e.object();
+    o.emplace_back("t", t);
+    e = Json(std::move(o));
+  }
+  R.added.push_back(std::move(e));
+  const Json *p = &R.added.back();
+  // handed out already for its chunk: to its voice now, with its time; else in its place among those to come
+  if (t * rate_ < double(R.chunkEnd + LEAD)) return apply(*p);
+  const auto at = std::upper_bound(R.events.begin() + std::ptrdiff_t(R.next), R.events.end(), t,
+                                   [](double x, const Json *ev) { return x < ev->num("t").value_or(0); });
+  R.events.insert(at, p);
+}
+
+void Offline::observeMore(std::vector<double> times, std::vector<std::string> pieces) {
+  if (!stepping()) throw std::logic_error("not stepping: open() first");
+  Run &R = *run_;
+  for (const std::string &p : pieces)
+    if (std::find(R.pieces.begin(), R.pieces.end(), p) == R.pieces.end()) throw std::invalid_argument("observe: " + p + " is not in the score");
+  for (double t : times)
+    if (!(t >= now())) throw std::invalid_argument("observe: a time is now or later");
+  if (R.watched < R.watch.size() && R.watchPieces != pieces)
+    throw std::invalid_argument("observe: other pieces while earlier times are still to come");
+  R.watchPieces = std::move(pieces);
+  R.watch.insert(R.watch.end(), times.begin(), times.end());
+  std::sort(R.watch.begin() + std::ptrdiff_t(R.watched), R.watch.end());
+}
+
+std::optional<Offline::Snapshot> Offline::look(const std::string &piece) {
+  Voice *v = session_.voice(piece);
+  if (!v) return std::nullopt;
+  return Snapshot{now(), piece, v->grid().NN ? v->grid().G : 0u, v->view, v->backend};
 }
 
 Clock Offline::clock() const { return {true, double(n_) / rate_, rate_, (CHUNK + MARGIN) / rate_, 4096}; }
