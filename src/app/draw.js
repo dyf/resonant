@@ -1,6 +1,8 @@
 /**
- * WebGL2 renderer for the vibrating surface, plus a 2-D overlay for the mic and finger.
- * The surface texture holds displacement (r) and recent peak amplitude (b) per cell.
+ * WebGL2 renderer for the vibrating surfaces, plus a 2-D overlay for the mic, the finger and labels. Each piece's
+ * picture (a Picture: its grid's mask and its surface) has textures of its own, so one canvas can draw one piece
+ * large or the whole kit side by side. The surface texture holds displacement (r) and recent peak amplitude (b)
+ * per cell.
  */
 const VS = `#version 300 es
 out vec2 v;
@@ -83,7 +85,7 @@ export class Renderer {
     if (!gl) { onError('This needs WebGL2 for drawing, which this browser does not offer.'); throw new Error('no webgl2'); }
     this.prog = this.compile(onError);
     gl.bindVertexArray(gl.createVertexArray());
-    this.visTex = gl.createTexture(); this.maskTex = gl.createTexture();
+    this.cur = null;   // the picture draw() shows (setGrid, setSurface)
     this.view = { W: 1, H: 1, D: 1, dpr: 1 };
     try {
       const ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -123,32 +125,45 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   }
-  setGrid(grid) {
-    this.grid = grid;
-    this.vis = new Float32Array(grid.NN * 4);
-    const gl = this.gl;
-    this.tex(this.maskTex, grid.G, grid.G, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, grid.tex);
-    this.setSurface(null);
+  /** A picture for a grid: its mask and a still surface, in textures of its own (drop() it when done). */
+  picture(grid) {
+    const gl = this.gl, p = { grid, vis: new Float32Array(grid.NN * 4), visTex: gl.createTexture(), maskTex: gl.createTexture() };
+    this.tex(p.maskTex, grid.G, grid.G, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, grid.tex);
+    this.surface(p, null);
+    return p;
   }
-  setSurface(s) {
-    const gl = this.gl, NN = this.grid.NN, V = this.vis;
+  /** A picture's new surface ({ u, e } per cell), or null: still. */
+  surface(p, s) {
+    const gl = this.gl, NN = p.grid.NN, V = p.vis;
     if (s) for (let i = 0; i < NN; i++) { V[i * 4] = s.u[i]; V[i * 4 + 2] = s.e[i]; } else V.fill(0);
-    this.tex(this.visTex, this.grid.G, this.grid.G, gl.RGBA32F, gl.RGBA, gl.FLOAT, V);
+    this.tex(p.visTex, p.grid.G, p.grid.G, gl.RGBA32F, gl.RGBA, gl.FLOAT, V);
+  }
+  drop(p) { if (p) { this.gl.deleteTexture(p.visTex); this.gl.deleteTexture(p.maskTex); } }
+  /** The grid draw() shows (null: none, a string instrument). */
+  setGrid(grid) { this.drop(this.cur); this.cur = grid ? this.picture(grid) : null; }
+  get grid() { return this.cur?.grid ?? null; }
+  setSurface(s) { if (this.cur) this.surface(this.cur, s); }
+  /** Both layers cleared, for a frame. */
+  clear() {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.glc.width, this.glc.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    this.octx.clearRect(0, 0, this.view.W, this.view.H);
   }
 
   /**
    * A string instrument, as a player reads tablature: the neck to the left (nut, frets), the body to the right
    * (pickups, the bridge), the highest string on top. strings: [{ fret, y: displacement along the string from its
-   * fret to the bridge (m) }]; look: { n strings, names, scale, frets, pickups (m from the bridge) }.
+   * fret to the bridge (m) }]; look: { n strings, names, scale, frets, pickups (m from the bridge) }. rect: where
+   * (CSS px; the whole view by default), and fill: the share of its height the strings span.
    */
-  stringGeometry(n) {
-    const { W, H } = this.view, x0 = W * 0.06, x1 = W * 0.96, gap = Math.min((H * 0.36) / n, 34), top = H * 0.5 - (gap * (n - 1)) / 2;
+  stringGeometry(n, rect = this.whole()) {
+    const { x, y, w: W, h: H, fill = 0.36 } = rect, x0 = x + W * 0.06, x1 = x + W * 0.96, gap = Math.min((H * fill) / n, 34), top = y + H * 0.5 - (gap * (n - 1)) / 2;
     return { x0, x1, top, gap, n, xAt: (d, scale) => x1 - (d / scale) * (x1 - x0), yOf: (s) => top + (n - 1 - s) * gap };
   }
-  drawStrings(strings, { n, names, scale, frets: FRETS, pickups, held }) {
-    const gl = this.gl, c = this.octx, { W, H } = this.view, g = this.stringGeometry(n), { x0, x1, gap } = g;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    c.clearRect(0, 0, W, H);
+  whole() { return { x: 0, y: 0, w: this.view.W, h: this.view.H }; }
+  drawStrings(strings, { n, names, scale, frets: FRETS, pickups, held }, rect) {
+    const c = this.octx, g = this.stringGeometry(n, rect), { x0, x1, gap } = g;
     const yT = g.yOf(n - 1) - gap * 0.7, yB = g.yOf(0) + gap * 0.7, fx = (f) => g.xAt(scale * 2 ** (-f / 12), scale);
     // the body, the neck, fret markers, frets, the nut
     c.fillStyle = '#5a1f12'; c.beginPath(); c.roundRect(fx(FRETS) - 30, yT - gap * 1.2, x1 - fx(FRETS) + 50, yB - yT + gap * 2.4, 40); c.fill();
@@ -190,8 +205,8 @@ export class Renderer {
     names.forEach((nm, s) => c.fillText(nm, x0 - 10, g.yOf(s) + 4));
   }
   /** Where a pointer is on the strings: { s, fret } (fret 0 past the frets: the open string, plucked over the body). */
-  stringAt(px, py, { n, scale, frets: FRETS }) {
-    const g = this.stringGeometry(n), s = Math.round(n - 1 - (py - g.top) / g.gap);
+  stringAt(px, py, { n, scale, frets: FRETS }, rect) {
+    const g = this.stringGeometry(n, rect), s = Math.round(n - 1 - (py - g.top) / g.gap);
     if (s < 0 || s > n - 1 || Math.abs(py - g.yOf(s)) > g.gap * 0.6) return null;
     const fx = (f) => g.xAt(scale * 2 ** (-f / 12), scale);
     if (px < g.x0 - 10) return null;
@@ -199,31 +214,57 @@ export class Renderer {
     return { s, fret: 0 };
   }
 
-  /** opts: { look, shape (index), snapshot, mic: [ux,uy], finger: [ux,uy]|null, fingerRadius } */
+  /** The picture on show, filling the view. opts: as drawPicture's. */
   draw(opts) {
-    const gl = this.gl, { W, H, dpr } = this.view, g = this.grid, U = this.prog.U;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.glc.width, this.glc.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    this.octx.clearRect(0, 0, W, H);
-    if (!g) return;
-    const r = this.radiusPx(), side = (r * g.G) / g.R, x0 = (W - side) / 2, y0 = (H - side) / 2;
+    this.clear();
+    if (this.cur) this.drawPicture(this.cur, this.view.W / 2, this.view.H / 2, this.radiusPx(), opts);
+  }
+  /**
+   * A picture with its centre at (cx, cy) and the instrument's radius r (CSS px). opts: { look, shape (index),
+   * snapshot, draw (spec.draw), mic: [ux,uy] or null, finger: [ux,uy] or null, fingerRadius, clip: { x, y, w, h }
+   * (CSS px: draw only there) or none }.
+   */
+  drawPicture(p, cx, cy, r, opts) {
+    const gl = this.gl, { H, dpr } = this.view, g = p.grid, U = this.prog.U;
+    const side = (r * g.G) / g.R, x0 = cx - side / 2, y0 = cy - side / 2;
     gl.viewport(Math.round(x0 * dpr), Math.round((H - y0 - side) * dpr), Math.round(side * dpr), Math.round(side * dpr));
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.prog.p);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.visTex); gl.uniform1i(U.S, 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.maskTex); gl.uniform1i(U.Mk, 1);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.visTex); gl.uniform1i(U.S, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, p.maskTex); gl.uniform1i(U.Mk, 1);
     gl.uniform1i(U.N, g.G); gl.uniform1i(U.look, opts.look); gl.uniform1i(U.shp, opts.shape);
     gl.uniform1f(U.AR, g.R); gl.uniform1f(U.XC, opts.draw?.xc ?? 0); gl.uniform1f(U.RDK, opts.draw?.rd ?? 1); gl.uniform1f(U.mode, opts.snapshot ? 1 : 0); gl.uniform1f(U.gv, opts.snapshot ? 3 : 30);
+    const k = opts.clip;
+    if (k) { gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(k.x * dpr), Math.round((H - k.y - k.h) * dpr), Math.round(k.w * dpr), Math.round(k.h * dpr)); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (k) gl.disable(gl.SCISSOR_TEST);
 
-    const c = this.octx, cx = W / 2, cy = H / 2;
-    const [mx, my] = [cx + opts.mic[0] * r, cy + opts.mic[1] * r];
-    c.fillStyle = '#1b1513'; c.strokeStyle = '#fbf8f3'; c.lineWidth = 2;
-    c.beginPath(); c.arc(mx, my, 7, 0, 7); c.fill(); c.stroke();
-    c.fillStyle = '#fbf8f3'; c.fillRect(mx - 1.5, my - 3, 3, 6);
+    const c = this.octx;
+    if (opts.mic) {
+      const [mx, my] = [cx + opts.mic[0] * r, cy + opts.mic[1] * r];
+      c.fillStyle = '#1b1513'; c.strokeStyle = '#fbf8f3'; c.lineWidth = 2;
+      c.beginPath(); c.arc(mx, my, 7, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#fbf8f3'; c.fillRect(mx - 1.5, my - 3, 3, 6);
+    }
     if (opts.finger) {
       c.fillStyle = 'rgba(200,55,30,.25)'; c.strokeStyle = 'rgba(200,55,30,.8)';
       c.beginPath(); c.arc(cx + opts.finger[0] * r, cy + opts.finger[1] * r, opts.fingerRadius * r, 0, 7); c.fill(); c.stroke();
     }
+  }
+
+  /** A line of text on the overlay, centred on (x, y). */
+  label(text, x, y, { size = 13, color = '#f2ebe2', alpha = 1, weight = 600 } = {}) {
+    const c = this.octx;
+    c.globalAlpha = alpha; c.fillStyle = color; c.font = `${weight} ${size}px "Instrument Sans", system-ui, sans-serif`;
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y);
+    c.globalAlpha = 1; c.textBaseline = 'alphabetic';
+  }
+  /** An outline: a circle (r) or, with h, a rounded box w by h, centred on (x, y). */
+  ring(x, y, r, { h, color = '#c9973a', width = 2, dash = null } = {}) {
+    const c = this.octx;
+    c.strokeStyle = color; c.lineWidth = width; c.setLineDash(dash ?? []);
+    c.beginPath();
+    if (h == null) c.arc(x, y, r, 0, 7); else c.roundRect(x - r / 2, y - h / 2, r, h, 12);
+    c.stroke(); c.setLineDash([]);
   }
 }

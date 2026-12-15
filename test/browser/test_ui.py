@@ -22,7 +22,7 @@ def centre(page):
 
 
 def test_page_plays_on_both_engines(page, server):
-    page.goto(f'{server}/dist/resonant.html#engine=gpu')
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)                     # first hit starts audio
@@ -57,7 +57,7 @@ def test_page_plays_on_both_engines(page, server):
 
 
 def test_simulation_rate_and_step_count_changes(page, server):
-    page.goto(f'{server}/dist/resonant.html#engine=gpu')
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)
@@ -106,7 +106,7 @@ def test_dev_benchmark_runs(page, server):
 
 def test_kit_plays_together(page, server):
     """The kit's keys play every instrument at once on the CPU engine; each keeps its own settings; quiet voices sleep."""
-    page.goto(f'{server}/dist/resonant.html#engine=gpu')
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
     page.click('#engine button[data-v=cpu]')
     wait_status(page, 'Drum on the CPU')
@@ -132,7 +132,7 @@ def test_kit_plays_together(page, server):
 
 def test_midi_connect_reports(page, server):
     """Connect builds the whole kit and says what it found (here: no MIDI device, or no permission)."""
-    page.goto(f'{server}/dist/resonant.html#engine=gpu')
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
     page.click('#engine button[data-v=cpu]')
     wait_status(page, 'Drum on the CPU')
@@ -160,7 +160,7 @@ def kit_on_cpu(page, url):
 
 def test_cpu_voices_in_threads(page, server):
     """On the CPU engine each instrument simulates in a worker thread of its own, heard through the worklet."""
-    peaks = kit_on_cpu(page, f'{server}/dist/resonant.html#engine=gpu')
+    peaks = kit_on_cpu(page, f'{server}/dist/resonant.html#view=piece&engine=gpu')
     assert set(peaks) == {'drum', 'kick', 'snare', 'tom1', 'tom2', 'floor', 'hihat', 'crash', 'ride'}, peaks
     for inst, p in peaks.items():
         assert p['where'].startswith('WebAssembly in a thread'), (inst, p)
@@ -171,7 +171,7 @@ def test_cpu_voices_in_threads(page, server):
 
 def test_cpu_voices_without_threads(page, server):
     """With worker threads off (as in frames that refuse them) the voices simulate in the audio thread instead."""
-    peaks = kit_on_cpu(page, f'{server}/dist/resonant.html#engine=gpu&threads=0')
+    peaks = kit_on_cpu(page, f'{server}/dist/resonant.html#view=piece&engine=gpu&threads=0')
     for inst, p in peaks.items():
         assert p['where'] == 'WebAssembly in the audio thread', (inst, p)
         assert inst == 'drum' or p['peak'] > 1e-4, (inst, p)
@@ -180,7 +180,7 @@ def test_cpu_voices_without_threads(page, server):
 
 def test_snare_wires_throw_off(page, server):
     """The snare shows its own controls; throwing the snares off and on rebuilds nothing and keeps it playing."""
-    page.goto(f'{server}/dist/resonant.html#engine=gpu')
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
     page.click('#inst button[data-v=snare]')
     wait_status(page, 'Snare on the GPU', timeout=120000)
@@ -201,7 +201,7 @@ def test_auto_places_each_instrument(page, server):
     """Auto (the default) runs the heads on CPU threads and the plates on the GPU; keys play each where it is.
     (On a machine with cores to spare: Auto places by the CPU's budget, and this one has two.)"""
     page.add_init_script("Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => 8 })")
-    page.goto(f'{server}/dist/resonant.html')
+    page.goto(f'{server}/dist/resonant.html#view=piece')
     wait_status(page, 'Drum on the CPU')
     assert page.get_attribute('#engine button[data-v=auto]', 'aria-pressed') == 'true'
     cx, cy = centre(page)
@@ -226,7 +226,7 @@ def test_auto_places_each_instrument(page, server):
 def test_strings_play(page, server, engine, inst):
     """A string instrument on show: a click on a string at a fret plays it; keys play notes (the bass) or strum
     chords (the guitar); its strings are drawn moving."""
-    page.goto(f'{server}/dist/resonant.html#engine={engine}')
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine={engine}')
     wait_status(page, 'Drum on the')
     page.click(f'#inst button[data-v={inst}]')
     name = inst.capitalize()
@@ -263,7 +263,7 @@ def test_cpu_voices_share_threads(page, server):
     """With fewer cores than voices (here: one thread to spare), CPU voices share the pool's threads, and each
     still plays: a thread holds several voices, each in its own slot."""
     page.add_init_script("Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => 3 })")
-    page.goto(f'{server}/dist/resonant.html#engine=cpu')
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=cpu')
     wait_status(page, 'Drum on the CPU')
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)                     # starts audio
@@ -277,4 +277,34 @@ def test_cpu_voices_share_threads(page, server):
     assert usage['size'] == 1 and usage['threads'] == 1, usage
     for i in ['snare', 'kick']:
         assert peaks[i]['where'].startswith('WebAssembly in a thread shared with') and peaks[i]['peak'] > 1e-3, (i, peaks[i])
+    assert not page.errors, page.errors
+
+def test_kit_view(page, server):
+    """The whole kit at once (the default view): every piece drawn and built; a click plays the piece under it and
+    shows its controls; a double click shows that piece alone, and the view switch comes back."""
+    page.goto(f'{server}/dist/resonant.html#engine=cpu')
+    assert page.get_attribute('#layout button[data-v=kit]', 'aria-pressed') == 'true'
+    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    box = page.locator('#fig').bounding_box()
+    tiles = {t['piece']: (box['x'] + t['x'], box['y'] + t['y']) for t in page.evaluate('kitTiles()')}
+    page.mouse.click(*tiles['snare'])                     # first click starts audio
+    page.wait_for_timeout(1500)
+    page.mouse.click(*tiles['kick'])
+    wait_status(page, 'Kick on the CPU')
+    assert page.get_attribute('#inst button[data-v=kick]', 'aria-pressed') == 'true'
+    page.evaluate('kitPeaks()')
+    for p in ['snare', 'tom1', 'bass']:
+        page.mouse.click(*tiles[p])
+        page.wait_for_timeout(150)
+    page.wait_for_timeout(800)
+    peaks = page.evaluate('kitPeaks()')
+    for p in ['snare', 'tom1', 'bass']:
+        assert peaks[p]['peak'] > 1e-3, (p, peaks[p])
+    assert page.get_attribute('#inst button[data-v=bass]', 'aria-pressed') == 'true'
+    page.mouse.dblclick(*tiles['floor'])
+    wait_status(page, 'Floor on the CPU')
+    assert page.get_attribute('#layout button[data-v=piece]', 'aria-pressed') == 'true'
+    page.evaluate('scrollTo(0, 0)')
+    page.click('#layout button[data-v=kit]')
+    page.wait_for_function('document.querySelector("#layout [data-v=kit]").getAttribute("aria-pressed") === "true"')
     assert not page.errors, page.errors

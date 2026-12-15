@@ -37,13 +37,13 @@ def play_cymbal(page, backend, crash):
 
 
 def test_cpu_backend_switches_engines(page, server):
-    page.goto(f'{server}/dist/resonant.html#engine=gpu')
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
     play_cymbal(page, 'cpu', crash=True)
 
 
 def test_gpu_backend_switches_engines(page, server):
-    page.goto(f'{server}/dist/resonant.html#engine=gpu')
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
     # software WebGPU is far too slow for the crash kernel in real time, so the GPU round trip uses the finger
     play_cymbal(page, 'gpu', crash=False)
