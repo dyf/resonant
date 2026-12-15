@@ -132,7 +132,6 @@ API const float *en_mix_render(Mix *m, unsigned L) {
   });
   return ok ? m->out.data() : nullptr;
 }
-API unsigned en_mix_unders(Mix *m) { return m->mixer.unders; }
 /** Each voice's loudest sample since the last ask, as JSON ({ id: peak }); starts keeping them at the first ask. */
 API const char *en_mix_peaks(Mix *m) {
   if (!m->mixer.tap)

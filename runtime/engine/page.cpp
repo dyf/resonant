@@ -76,7 +76,6 @@ std::string jnum(double x) {
   std::snprintf(b, sizeof b, "%.17g", x);
   return b;
 }
-std::string jvalue(const Value &v) { return std::holds_alternative<double>(v) ? jnum(std::get<double>(v)) : jstr(std::get<std::string>(v)); }
 
 /**
  * A drum's boom and punch (src/instruments/kick.js tones): the lowest coupled mode in which the heads move together
@@ -183,7 +182,6 @@ API Page *pg_new(double rate, unsigned seed, int local) {
   guard([&] { p = new Page(rate, seed, local != 0, nullptr); });
   return p;
 }
-API void pg_free(Page *p) { delete p; }
 API const char *pg_error() { return error.c_str(); }
 /** The sound card's rate, once the page knows it. */
 API void pg_rate(Page *p, double rate) { p->audio.setRate(rate); }
@@ -242,20 +240,10 @@ API void pg_master(Page *p) { guard([&] { p->session.postMaster(); }); }
 API void pg_drop(Page *p, const char *piece) { guard([&] { p->session.drop(piece); }); }
 
 /* what a voice draws: valid until the next call that may change it */
-API int pg_has(Page *p, const char *piece) { return p->session.voice(piece) ? 1 : 0; }
-API const char *pg_voice_id(Page *p, const char *piece) {
-  Voice *v = p->session.voice(piece);
-  p->text = v ? v->id : "";
-  return p->text.c_str();
-}
 API const char *pg_engine(Page *p, const char *piece) {
   Voice *v = p->session.voice(piece);
   p->text = v ? v->view.engine : "";
   return p->text.c_str();
-}
-API int pg_asleep(Page *p, const char *piece) {
-  Voice *v = p->session.voice(piece);
-  return v && v->view.asleep;
 }
 API unsigned pg_modes(Page *p, const char *piece) {
   Voice *v = p->session.voice(piece);
@@ -270,21 +258,6 @@ API const float *pg_surface_e(Page *p, const char *piece) { return p->session.vo
 
 /* ---------------------------------- settings ---------------------------------- */
 
-/** A piece's settings as JSON: the shared ones, its own over them, its mic. */
-API const char *pg_settings(Page *p, const char *piece) {
-  p->text.clear();
-  guard([&] {
-    std::map<std::string, Value> all;
-    for (const auto &[k, v] : p->session.shared().own()) all[k] = v;
-    for (const auto &[k, v] : p->session.settingsFor(piece).own()) all[k] = v;
-    std::string o = "{";
-    for (const auto &[k, v] : all) o += (o.size() > 1 ? "," : "") + jstr(k) + ":" + jvalue(v);
-    const auto mic = p->session.micOf(piece);
-    o += std::string(o.size() > 1 ? "," : "") + "\"mic\":[" + jnum(mic[0]) + "," + jnum(mic[1]) + "]}";
-    p->text = o;
-  });
-  return p->text.c_str();
-}
 /** Store a piece's settings (a JSON object; mic [x, y], gridSize { cpu, gpu }), nothing applied yet. */
 API int pg_put(Page *p, const char *piece, const char *json) {
   return guard([&] { p->session.put(piece, Json::parse(json)); });
