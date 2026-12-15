@@ -42,6 +42,10 @@ npm run golden       # regenerate test/golden/ from the NumPy reference
 npm run golden:spectra  # regenerate test/spectra/golden.json (the modal instruments' fingerprints)
 ```
 
+CI (`.github/workflows/ci.yml`, on Linux) builds all of it and runs every suite on each pull request and each
+push to `main`; a push to `main` also keeps the built page (`resonant.html`, `resonant-dev.html`) as an artifact
+of the run, for 90 days. There is no GPU there: the native GPU tests skip, and the page's run on software WebGPU.
+
 ## Headless
 
 ```sh
