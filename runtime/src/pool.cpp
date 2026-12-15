@@ -9,8 +9,14 @@ namespace {
 constexpr std::uint64_t MASK = (1u << 20) - 1;
 }  // namespace
 
+// Under Emscripten without pthreads (the page's other modules) everything runs on the calling thread; with them (the
+// mix worker's engine-mix.mjs) the pool is as natively, its threads Web Workers on shared memory.
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+#define RESONANT_NO_THREADS
+#endif
+
 unsigned Pool::hardware() {
-#ifdef __EMSCRIPTEN__
+#ifdef RESONANT_NO_THREADS
   return 1;
 #else
   const unsigned n = std::thread::hardware_concurrency();
@@ -19,7 +25,7 @@ unsigned Pool::hardware() {
 }
 
 Pool::Pool(unsigned threads) {
-#ifndef __EMSCRIPTEN__
+#ifndef RESONANT_NO_THREADS
   const unsigned n = threads ? threads : hardware();
   for (unsigned i = 1; i < n; i++) workers_.emplace_back([this] { work(); });
 #else

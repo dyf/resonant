@@ -204,3 +204,31 @@ if(EMSCRIPTEN)
     -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH "-sEXPORTED_FUNCTIONS=_malloc,_free"
     -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString,stringToNewUTF8)
 endif()
+
+# the mix on threads (runtime/engine/mix.cpp; docs/native.md, step 11): the page's mix worker runs the whole mix with
+# Emscripten's pthreads, the voices side by side as natively (Mixer::threads). Everything in it is built with -pthread
+# (shared memory wants atomics in every object). Its pthreads are started with the module (PTHREAD_POOL_SIZE:
+# Module.pool, given by who loads it), so the mix never waits on a new thread; a page served cross-origin isolated only.
+# mix_test.mjs: the same with a test entry point (an offline render on n threads) for Node.
+if(EMSCRIPTEN)
+  set(MT_FLAGS -pthread -fwasm-exceptions)
+  add_library(kit_mt OBJECT "${KIT_DIR}/kit.c")
+  target_compile_options(kit_mt PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math ${MT_FLAGS})
+  add_library(resonant_mt STATIC ${RESONANT_SOURCES})
+  target_include_directories(resonant_mt PUBLIC include PRIVATE "${KIT_DIR}")
+  target_compile_options(resonant_mt PUBLIC ${MT_FLAGS} PRIVATE -O3 -Wall -Wextra -Werror -ffp-contract=off)
+  set(MT_LINK -O3 ${MT_FLAGS} -sMODULARIZE -sEXPORT_ES6 -sSINGLE_FILE -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=64MB
+    -sMAXIMUM_MEMORY=2GB -sSTACK_SIZE=1MB -sDEFAULT_PTHREAD_STACK_SIZE=1MB "-sPTHREAD_POOL_SIZE=Module.pool"
+    -sPTHREAD_POOL_SIZE_STRICT=2 "-sEXPORTED_FUNCTIONS=_malloc,_free"
+    -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString,stringToNewUTF8)
+  add_executable(engine_mix engine/mix.cpp $<TARGET_OBJECTS:kit_mt>)
+  target_link_libraries(engine_mix PRIVATE resonant_mt)
+  target_compile_options(engine_mix PRIVATE -Wall -Wextra -Werror)
+  set_target_properties(engine_mix PROPERTIES OUTPUT_NAME "engine-mix" SUFFIX ".mjs" RUNTIME_OUTPUT_DIRECTORY "${KIT_DIR}/runtime")
+  target_link_options(engine_mix PRIVATE ${MT_LINK} -sENVIRONMENT=web,worker,node)
+  add_executable(mix_test engine/mix.cpp test/mix_api.cpp $<TARGET_OBJECTS:kit_mt>)
+  target_link_libraries(mix_test PRIVATE resonant_mt)
+  target_compile_options(mix_test PRIVATE -Wall -Wextra -Werror)
+  set_target_properties(mix_test PROPERTIES SUFFIX ".mjs" RUNTIME_OUTPUT_DIRECTORY "${KIT_DIR}/runtime")
+  target_link_options(mix_test PRIVATE ${MT_LINK} -sENVIRONMENT=node)
+endif()
