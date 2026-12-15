@@ -567,7 +567,7 @@ between steps.
    the build's own renderer (it now makes its stems folder, as `bin/render.js` does); `bin/render.js` stays
    as long as Node is a supported host: it runs the same engine's WebAssembly.
 
-9. **Fixes.** What the port turned up and left open:
+9. **Fixes.** *(Done.)* What the port turned up and left open:
    - *(Done.)* Offline on the GPU the groove rendered at 0.6 times real time (9.2 s), against 3.9 on the CPU.
      The kit's one fused shader was compiled again at every voice added and every voice released: 3.5 s
      building seven pieces, and 2.9 s releasing them at the end. Now adding or releasing only marks it, and
