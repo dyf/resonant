@@ -339,8 +339,9 @@ does it for them, so the page does no per-sample work.
   instruments use the CPU's cores side by side without more threads than cores. Each voice sends its samples
   over a MessagePort straight to a player in the worklet, which says after every block how far playback has got. The worker stays about
   10 ms ahead (more after a dropout, creeping back), and knows from that report which audio time each sample
-  is for, so timed hits land on time. On a 16-core machine drum, crash cymbal and hi-hat together went from
-  0.63× real time in one thread to 1.09× (the slowest, the hi-hat, alone is 1.24×). Where a frame refuses
+  is for, so timed hits land on time. On a Ryzen 9 9900X (24 logical cores) drum, crash cymbal and hi-hat
+  together go from 1.19× real time on one thread to 2.00× on a thread each (the slowest, the hi-hat, alone is
+  2.39×; the dev build's benchmark). Where a frame refuses
   workers (or with `#threads=0`) the voices simulate in the audio thread as before. (One shared-memory mix
   worker instead was no faster and dropped out more, and needed a specially served page: docs/native.md step
   11.) Natively (`resonant render`, the Python module) a grid voice too slow for one thread's share also has
