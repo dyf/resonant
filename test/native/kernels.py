@@ -73,6 +73,40 @@ def checkpoints(lib, id, t, data, n):
     return out
 
 
+def snapshot(t, data, i):
+    """checkpoint i's state, and the call it was taken before"""
+    size, base = t['size'], t['size'] + t['calls'] * (t['paramBytes'] + 4 * t['chunk'])
+    return data[base + i * size: base + (i + 1) * size], i * t['snap']
+
+
+def parts(lib, id, t, data, state, calls, nt):
+    """the calls from a state, each batch as nt parts (runPart, docs/native.md step 12), part 0 on this thread and
+    each other on a thread of its own, a Python barrier between their phases: (samples, the state after)"""
+    import threading
+    S, _run, tape, keep = _voice(lib, id, t, state)
+    SYNC = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
+    part = getattr(lib, f'{id}_runPart')
+    part.argtypes, part.restype = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint, SYNC, ctypes.c_void_p], ctypes.c_uint
+    out = []
+    for c in calls:
+        block = _call(t, data, c)[0]
+        ctypes.memmove(S, block, len(block))
+        barrier = threading.Barrier(nt)
+        sync = SYNC(lambda _ctx: barrier.wait() and None)
+
+        def other(i):
+            lib.kit_ftz()   # as this thread (load)
+            part(S, i, nt, sync, None)
+        threads = [threading.Thread(target=other, args=(i,)) for i in range(1, nt)]
+        for th in threads:
+            th.start()
+        n = part(S, 0, nt, sync, None)
+        for th in threads:
+            th.join()
+        out.append(np.ctypeslib.as_array((ctypes.c_float * n).from_address(tape)).copy())
+    return np.concatenate(out), bytes((ctypes.c_ubyte * t['size']).from_address(S))
+
+
 def expected(t, data):
     return np.concatenate([_call(t, data, c)[1] for c in range(t['calls'])])
 

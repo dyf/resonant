@@ -1,5 +1,7 @@
 #include "resonant/core.hpp"
 
+#include "resonant/crew.hpp"
+
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -56,7 +58,9 @@ std::span<const float> Core::run(unsigned k, const double *P, Excitation &ex, un
   return runBlock();
 }
 std::span<const float> Core::runBlock() {
-  const unsigned got = spec_.kernels.run(S_.get());
+  // with a crew (the mixer gave this thread's voice helpers for the block), as several parts at once: the same bits
+  Crew *crew = Crew::current();
+  const unsigned got = crew ? crew->run(spec_.kernels.runPart, S_.get()) : spec_.kernels.run(S_.get());
   return {at<const float>(A_TAPE), got};
 }
 
