@@ -1,5 +1,5 @@
-"""The C++ runtime built natively, rendering scores, against the same C++ built for WebAssembly (bin/render.js, the page's
-engine; docs/native.md, step 3, module 9), which plays as the JavaScript runtime did to the bit (test/fixtures);
+"""The C++ runtime built natively, rendering scores, against the same C++ built for WebAssembly (its test build in Node,
+test/native/wasm_render.mjs; docs/native.md, step 3, module 9), which plays as the JavaScript runtime did to the bit (test/fixtures);
 natively the kernels round differently (FMA, vectors of 8: test_kernels.py), so here the checks have tolerances:
 
     cmake --build build-native && uv run pytest test/native/test_render.py
@@ -25,7 +25,7 @@ import pytest
 import kernels as K
 import renders as R
 
-pytestmark = pytest.mark.skipif(not R.EXE.exists() or not (R.ROOT / 'dist' / 'runtime' / 'engine-page.mjs').exists(),
+pytestmark = pytest.mark.skipif(not R.EXE.exists() or not (R.ROOT / 'dist' / 'runtime' / 'runtime_test.mjs').exists(),
                                 reason='needs the native runtime and the engine: cmake --build build-native && npm run runtime')
 ONSET_LIMIT, CONTACT_LIMIT, LINEAR_LIMIT = -75, -50, -40
 CONTACT = {'kick', 'tom1', 'floor'}
@@ -71,7 +71,7 @@ def test_scores(rendered):
 
 
 def test_errors(tmp_path):
-    """What the WebAssembly build refuses, the native renderer refuses too, with the reason. (backend gpu without a GPU:
+    """What the engine refuses, the native renderer refuses too, with the reason. (backend gpu without a GPU:
     'no GPU', which test_gpu.py's renders skip on.)"""
     for score, why in [({'events': [R.hit(0, 'cowbell')]}, 'no piece cowbell'),
                        ({'kit': {'kick': {'kmic': 'top'}}, 'events': [R.hit(0, 'kick')]}, 'no top mic')]:
@@ -84,7 +84,7 @@ def test_errors(tmp_path):
 
 
 def test_wav(tmp_path):
-    """The WAV file as bin/render.js writes it: float32, and 16- and 24-bit PCM."""
+    """The WAV file as src/core/wav.js writes it: float32, and 16- and 24-bit PCM."""
     score = {'seconds': 0.05, 'kit': {'snare': {}}, 'events': [R.hit(0, 'snare')]}
     (tmp_path / 's.json').write_text(json.dumps(score), encoding='utf-8')
     for bits in [16, 24, 32]:

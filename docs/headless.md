@@ -2,11 +2,12 @@
 
 Resonant is a simulator first. The browser page is one way to run it: in real time, with controls and a
 picture. The same engine also runs headless, as fast as the machine allows: a scene and a score go in, a
-recording comes out, on the CPU or the GPU. It runs in Node (the WebAssembly the page runs) and natively (the
-same C++ built for the machine). This document says how the engine is divided so that all of these work, and
+recording comes out, on the CPU or the GPU. Headless, it runs natively (the C++ built for the machine): as a
+command, and from Python. This document says how the engine is divided so that all of these work, and
 what each part may depend on.
 
-There is one engine: the C++ in `runtime/` (`docs/native.md`). The page, Node and native builds all run it.
+There is one engine: the C++ in `runtime/` (`docs/native.md`). The page (built for WebAssembly) and the native
+build both run it; Node runs the WebAssembly only for the tests.
 Until step 4 of `docs/native.md` the page ran a JavaScript runtime of its own; the C++ was ported from it, and
 matched it to the bit before it was deleted (its outputs are frozen in `test/fixtures`).
 
@@ -23,7 +24,7 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
   voices       sim.cpp                a voice simulating on the CPU (wherever it runs), and sleep
                session.cpp (Voice)    a playing instrument: gestures to messages, grid and modes, the hands
                gpu.cpp, gpu_voices.cpp  the GPU host and its voices: kernels, batches, read-back (on WebGPU's
-                                      C API: Dawn natively and in Node, the browser's WebGPU in the page)
+                                      C API: Dawn natively and in Node's tests, the browser's WebGPU in the page)
      |
   band         session.cpp (Mixer)    the voices mixed: ring and port voices, levels, pans, the master bus
                session.cpp (Session)  the kit: pieces, settings, voices, gestures, control changes
@@ -34,7 +35,7 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
                python/resonant/cli.py natively: the resonant command (resonant render, resonant pieces)
                python/module.cpp      natively, for Python: resonant._resonant (python/resonant: Session)
                engine/page.cpp        the page's module (engine-page.mjs): the session and the GPU in the
-                                      page, and the offline renderer bin/render.js runs in Node
+                                      page
                engine/engine.cpp      engine.wasm: the mix in the audio worklet, CPU voices in threads, modes
                src/app/*              the page: realtime clock, Auto, threads, controls, input, picture
 ```
@@ -54,19 +55,19 @@ the session goes through a `Link`, so the offline renderer and the page run the 
 
 A GPU voice runs its batches through the GPU host and posts the samples to a ring voice in the mixer. In the
 page the batches keep a little ahead of the sound card; headless, the driver asks for each stretch, waits for
-the GPU to finish it, then mixes (`Offline::start`, `advance`, `again`, `mix`, `finish`: in Node and the page
-the wait is the event loop's, which is why the steps are separate).
+the GPU to finish it, then mixes (`Offline::start`, `advance`, `again`, `mix`, `finish`: in the Node tests on
+Dawn the wait is the event loop's, which is why the steps are separate).
 
 ### What differs between places
 
-| | page | Node (`bin/render.js`) | native (`resonant-render`) |
-|---|---|---|---|
-| the mix | the audio worklet (`engine.wasm`) | in-process | in-process |
-| CPU voices | voice threads, or the worklet | the mixer runs them in turn | side by side on a thread pool (`--threads`) |
-| the GPU | the browser's WebGPU | Dawn (the `webgpu` package), or none | Dawn linked in, or none |
-| modes | solved in the modes worker | solved in the same thread | solved in the same thread |
-| placing | Auto: CPU or GPU by measured load | the score's choice | the score's choice |
-| random | the session's generator, seeded from the clock | seeded | seeded |
+| | page | native (`resonant-render`, `resonant`, Python) |
+|---|---|---|
+| the mix | the audio worklet (`engine.wasm`) | in-process |
+| CPU voices | voice threads, or the worklet | side by side on a thread pool (`--threads`) |
+| the GPU | the browser's WebGPU | Dawn linked in, or none |
+| modes | solved in the modes worker | solved in the same thread |
+| placing | Auto: CPU or GPU by measured load | the score's choice |
+| random | the session's generator, seeded from the clock | seeded |
 
 ### Time
 
@@ -106,29 +107,19 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
   player usually hits, scattered a little (seeded). `set` changes a piece's settings at `t`, as its control
   would.
 
-In Node, on the WebAssembly the page runs:
-
-```
-npm run runtime
-node bin/render.js score.json -o out.wav [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds 4] [--seed n] [--pcm16]
-```
-
-Writes a 32-bit float stereo WAV of the mix after the master bus, and with `--stems` one mono WAV per piece
-before its level and pan. `--backend gpu` needs Dawn's WebGPU for Node (`npm install webgpu`, an optional
-dependency).
-
-Natively, without Node (`docs/native.md`, modules 9 and 10):
+Natively (`docs/native.md`, modules 9 and 10):
 
 ```
 npm run build && cmake --build build-native
 build-native/resonant-render score.json out.wav [--backend cpu|gpu] [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--threads n]
 ```
 
-`--threads`: how many threads render the voices, each block (default: one per hardware thread). The voices
-are mixed in their order after, so the output is the same for any count (`docs/native.md`, step 6).
+Writes a stereo WAV of the mix after the master bus (32-bit float unless `--bits`), and with `--stems` one
+mono WAV per piece before its level and pan. `--threads`: how many threads render the voices, each block
+(default: one per hardware thread). The voices are mixed in their order after, so the output is the same for
+any count (`docs/native.md`, step 6).
 
-With the Python package installed (below), the same as a command, with `bin/render.js`'s options and the
-same bytes as `resonant-render`:
+With the Python package installed (below), the same as a command, with the same bytes as `resonant-render`:
 
 ```
 resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s] [--seed n]
@@ -140,8 +131,7 @@ resonant pieces [--controls]
 ### MIDI files
 
 A Standard MIDI File plays as a score: `resonant-render`, `resonant render` and Python's `load_score` take one
-where they take a score, and `resonant midi` (or `resonant.midi_score`) writes the score it makes, for Node's
-`bin/render.js` or for editing. Its notes become gestures the way the page plays live MIDI (`src/app/midi.js`,
+where they take a score, and `resonant midi` (or `resonant.midi_score`) writes the score it makes, for editing. Its notes become gestures the way the page plays live MIDI (`src/app/midi.js`,
 with the pieces' `gm` notes and `cc` controllers in `src/core/kit.js`): channel 10 plays the drums by the
 General MIDI drum map (a strike lands where the piece's player hits, scattered, unless its note names a spot: a
 rim shot, the bell), channel 2 the guitar and every other channel the bass, by pitch; the pitch wheel bends two
@@ -205,7 +195,7 @@ the samples differ by rounding; an open run holds the process's GPU until it is 
   JavaScript's frozen outputs (`test/fixtures`) or the build's JavaScript; its GPU against its CPU on Dawn.
 - `test/unit`: the instruments' behaviour on the engine (pitch, decay, rates, the hands, the amps), the NumPy
   goldens, golden spectra and the reference renders (`test/reference`).
-- `test/native`: the native build against the WebAssembly one (`bin/render.js`), its GPU, its threads
+- `test/native`: the native build against the WebAssembly one (`wasm_render.mjs`, the test build), its GPU, its threads
   (the same bytes for any count), the Python module (the renderer's bytes; the session's scores;
   observation), the `resonant` command (the renderer's bytes, its options), and MIDI files (`test_midi.py`:
   files written byte by byte, the score each makes, and that they render as it).

@@ -1,4 +1,4 @@
-// Render a score (docs/headless.md) with the C++ runtime, as bin/render.js does with the JavaScript's:
+// Render a score (docs/headless.md) with the C++ runtime, natively:
 //
 //   resonant-render score.json|song.mid out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--backend cpu|gpu]
 //                                      [--threads n]
@@ -96,7 +96,7 @@ int main(int argc, char **argv) {
     const Offline::Result r = off.render(score, !stems.empty());
     if (r.unders) std::cerr << pos[1] << ": the GPU fell behind " << r.unders << " times\n";
     write(pos[1], wavBytes({&r.left, &r.right}, std::uint32_t(rate), bits));
-    if (!stems.empty()) std::filesystem::create_directories(stems);   // as bin/render.js
+    if (!stems.empty()) std::filesystem::create_directories(stems); 
     for (const auto &[p, x] : r.stems) write(stems + "/" + p + ".wav", wavBytes({&x}, std::uint32_t(rate), bits));
     std::cerr << pos[1] << ": " << r.left.size() / rate << " s at " << rate << " Hz, " << off.threads() << (off.threads() == 1 ? " thread\n" : " threads\n");
     return 0;

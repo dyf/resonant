@@ -1,5 +1,5 @@
 """The command line (docs/native.md, step 8): `resonant render`, the Python package's, writes the bytes resonant-render
-writes, with bin/render.js's options:
+writes, with its options:
 
     npm run runtime && uv run pytest test/native/test_cli.py
 """
@@ -46,7 +46,7 @@ def test_same_bytes_as_resonant_render(name, bits, tmp_path):
 
 
 def test_options(tmp_path):
-    """--seconds, --rate, --seed, --pcm16 and --backend as bin/render.js has them (the score's own, replaced); -o's
+    """--seconds, --rate, --seed, --pcm16 and --backend (the score's own, replaced); -o's
     default: the score's name"""
     score = dict(R.SCORES['groove'], seconds=1.5, rate=44100, seed=7)
     (tmp_path / 'set.json').write_text(json.dumps(score), encoding='utf-8')

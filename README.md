@@ -12,8 +12,8 @@ small checked language, and compiled to two backends:
 
 The page lets you switch engine, instrument, drum shape and grid size while it
 plays, and shows a load meter for whichever engine is running. The same engine
-also runs without a browser: `bin/render.js` renders a score to a WAV file in
-Node, on the CPU or the GPU (see "Headless" below and `docs/headless.md`).
+also runs without a browser: built natively, it renders a score to a WAV file,
+on the CPU or the GPU, as a command or from Python (see "Headless" below and `docs/headless.md`).
 
 The kit: kick, snare, three toms, hi-hat, crash and ride (and a drum of any
 shape to play with on its own), an electric bass and an electric guitar. The kick,
@@ -40,16 +40,17 @@ npm run golden:spectra  # regenerate test/spectra/golden.json (the modal instrum
 ## Headless
 
 ```sh
-npm run build
-node bin/render.js examples/groove.json -o groove.wav            # on the CPU
-node bin/render.js examples/groove.json -o groove.wav --stems stems --backend gpu
+npm run build && cmake --build build-native
+build-native/resonant-render examples/groove.json groove.wav            # on the CPU
+build-native/resonant-render examples/groove.json groove.wav --stems stems --backend gpu
+uv pip install ./python && resonant render examples/groove.json -o groove.wav   # the same, as a command
 ```
 
 A score is JSON: the pieces of the kit with their settings, then gestures (strokes, notes, chords, the
 pedal) and setting changes at times in seconds. It renders sample-timed and repeatable: the same score,
 backend and seed give the same samples. The output is a 32-bit float stereo WAV of the mix, and with
-`--stems` a mono WAV per piece. The GPU engine needs Dawn's WebGPU for Node: `npm install webgpu`. The
-design, and what is still to come, is in `docs/headless.md`.
+`--stems` a mono WAV per piece. The GPU engine uses Dawn, linked into the native build. Python can also
+render a while, look and change things, then go on (`resonant.Session`). The design, and what is still to come, is in `docs/headless.md`.
 
 `dist/resonant.html` is a single self-contained file. WebGPU only works on secure
 pages, so serve it (for example `python3 -m http.server`) and open it from
@@ -102,8 +103,7 @@ runtime/                the engine, in C++ (docs/native.md): src/ (the grid core
                         DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/
                         (resonant-render), python/ (the Python module's C++), test/ (the test build's API)
 python/                 the Python package: resonant.Session and the resonant command (docs/headless.md)
-bin/render.js           the headless renderer's command line: a score in, a WAV out (the engine, in Node)
-examples/               scores for it
+examples/               scores to render
 build/build.js          generate C; build the engine (runtime.js: Emscripten); esbuild bundles; inline into one HTML
 test/
   unit/                 node --test: language, grids and parameter layout, code generation, the engine

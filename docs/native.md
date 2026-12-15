@@ -661,6 +661,13 @@ between steps.
       as one thread, the groove 1.5x faster, the slowest voice the floor. Dropped with the Node
       renderer itself: the native build renders faster (`resonant render`), so Node no longer renders
       scores.
+    - *(Done.)* The Node renderer dropped (step 8 kept it "as long as Node is a supported host": it no
+      longer is one). `bin/render.js` and the page module's offline entry points (`pg_off_*`,
+      `pg_gpu_reading`) are gone; scores render natively, as a command or from Python. Node stays for the
+      build (the instrument compiler, the page's bundle) and the WebAssembly tests. The one check that went
+      through `bin/render.js`, the native build against the WebAssembly one on whole scores
+      (`test/native/test_render.py`), renders the WebAssembly side with the test build now
+      (`test/native/wasm_render.mjs`, `test/engine.js`), within the same tolerances.
     - *(Measured, saved for later.)* A grid split across threads by rows. Natively the groove (8 s) takes
       1.45 s on all threads against 2.04 on one, and the hi-hat alone 1.19 s: it is the floor. Its step costs
       about 3.4 µs a sample (the cymbals' too; the snare 1.7, the shaped drum 0.9). A bare barrier between two
@@ -706,6 +713,7 @@ between steps.
   in the instrument language (module 9: done); the compiler stays in JavaScript at build time; messages as the engine's
   interface; no wasm threads in the browser; Dawn natively; tolerance-based references (step 2: checkpoints);
   Dawn prebuilt and pinned, natively mmozeiko/build-dawn's DLL (Dawn's own Windows release is a static MSVC
-  library llvm-mingw can't link), and WGSL as templates the compiler writes (module 10).
+  library llvm-mingw can't link), and WGSL as templates the compiler writes (module 10). Node is not a host
+  for rendering scores (step 10): it builds, and runs the WebAssembly's tests.
 - Open: the Python API's details beyond
-  the sketch (step 7); whether Node stays a supported host after step 8.
+  the sketch (step 7).

@@ -1,4 +1,4 @@
-/** WAV files: what the offline renders are written as (bin/render.js) and the references are kept as (test/reference). */
+/** WAV files: the references are kept as (test/reference), and the WebAssembly's renders for the native tests (test/native/wasm_render.mjs); runtime/src/wav.cpp writes them byte for byte as here. */
 
 /** A WAV file of float32 channels (format 3, IEEE float), or 16- or 24-bit PCM (bits; pcm16 is bits: 16). */
 export function wavBytes(channels, rate, { pcm16 = false, bits = pcm16 ? 16 : 32 } = {}) {
