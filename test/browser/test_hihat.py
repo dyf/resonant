@@ -4,7 +4,7 @@ from test_kick import set_slider
 
 
 def test_hihat_plays(page, server):
-    page.goto(f'{server}/dist/resonant.html#engine=gpu')
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)

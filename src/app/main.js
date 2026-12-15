@@ -10,6 +10,7 @@ import { MidiIn } from './midi.js';
 import { PIECES, keyName, BASS_KEYS, GUITAR_KEYS } from '../core/kit.js';
 import { Clock, placeVoice } from './clock.js';
 import { startThread, refuseThreads, threadsAllowed } from './thread.js';
+import { KIT_PIECES, kitTiles, tileAt } from './kit-view.js';
 
 /* global __DEV__ */ // replaced at build time: true in the dev build, false in production
 const $ = (id) => document.getElementById(id);
@@ -20,7 +21,13 @@ const FINGER_DRAW_RADIUS = 0.059;   // in instrument radii
 // settings for the whole page; each piece's own (the session's settingsFor) fall back to these
 // the engine at start: Auto, unless the address says (#engine=gpu, cpu or auto)
 const startEngine = /[#?&]engine=(auto|gpu|cpu)/.exec(location.href)?.[1] ?? 'auto';
-const shared = { inst: 'drum', backend: startEngine, tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, room: 0.15, foot: false };
+// what the picture shows: the whole kit (the default), or one piece large (#view=piece; the benchmark's too)
+let layout = /[#?&]view=(kit|piece)/.exec(location.href)?.[1] ?? (/[#&]bench\b/.test(location.hash) ? 'piece' : 'kit');
+const HINTS = {
+  kit: 'Click a piece to play it and show its controls · double-click to see it alone · the keys play the kit',
+  piece: 'Bright = vibrating, dark lines = nodes · Space strikes at random · first click turns sound on',
+};
+const shared = { inst: layout === 'kit' ? 'snare' : 'drum', backend: startEngine, tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, room: 0.15, foot: false };
 // the voice on show
 let voice = null, paused = false;
 const isStrings = (v) => v?.spec.kind === 'strings';
@@ -30,7 +37,7 @@ const stringLook = (spec) => ({ n: spec.open.length, names: spec.stringNames, sc
 /** The picture for a voice: its grid, or (a string instrument) none: it draws its strings. */
 function showVoice(v) {
   if (v.grid) { renderer.setGrid(v.grid); const slider = $('gridsz'); slider.max = v.maxG; slider.value = v.grid.G; }
-  else renderer.grid = null;
+  else renderer.setGrid(null);
   $('gridsz').closest('label').style.display = v.grid ? '' : 'none';
 }
 
@@ -129,6 +136,25 @@ async function configure() {
   meter.reset();
   showPitch(); describe();
 }
+/** Show the whole kit, or one piece (inst) large. */
+async function setLayout(l, inst = shared.inst) {
+  layout = l;
+  pressSegment('layout', l);
+  $('hint').textContent = HINTS[l];
+  if (l === 'kit') {
+    await show(KIT_PIECES.includes(inst) ? inst : 'snare');
+    buildKit();
+  } else {
+    for (const p of pictures.values()) renderer.drop(p.pic);
+    pictures.clear();
+    await show(inst);
+  }
+}
+/** Every piece of the kit view built, one after another (once). */
+let kitBuilding = null;
+function buildKit() {
+  return (kitBuilding ??= (async () => { for (const p of KIT_PIECES) if (!voices.get(p)) await build(p); })().finally(() => { kitBuilding = null; }));
+}
 /** Rebuild every voice (engine or sample rate changed). */
 async function configureAll() {
   const others = [...voices.keys()].filter((i) => i !== shared.inst);
@@ -192,8 +218,9 @@ function onWorkletMessage(d) {
 
 /* --------------------------- hits, finger, mic -------------------------- */
 
-/** The instrument on show, struck at u (the pointer, space). */
-function strike(u, vel) { if (voice?.grid && voice.insideAt(u)) perform(shared.inst, { gesture: 'strike', u, vel }); }
+// a: what the pointer aims at (aim(), below): { piece, v (its voice, or null), u (a place on it) or at (a string) }
+/** A piece struck at u (the pointer, space). */
+function strike(a, u, vel) { if (a.v?.grid && a.v.insideAt(u)) perform(a.piece, { gesture: 'strike', u, vel }); }
 /** A piece struck where its player usually lands (keys, MIDI without a place), with a little scatter as real sticks have. */
 async function play(inst, vel, ms, where) {
   const v = await session.voiceFor(inst);
@@ -201,8 +228,11 @@ async function play(inst, vel, ms, where) {
   ensureAudio();
   return session.play(inst, vel, clock.at(ms), where);
 }
-function setFinger(on, u, rub = 0) { if (voice?.grid) perform(shared.inst, { gesture: 'press', on, u, rub }); }
-function setMic(u) { if (!voice?.grid || !voice.insideAt(u) || voice.spec.kind === 'kick') return; ui.mic = u; voice.setMic(u); }
+function setFinger(a, on, u, rub = 0) { if (a.v?.grid) perform(a.piece, { gesture: 'press', on, u, rub }); }
+function setMic(a, u) {
+  if (!a.v?.grid || !a.v.insideAt(u) || a.v.spec.kind === 'kick') return;
+  settingsFor(a.piece).mic = u; a.v.setMic(u);
+}
 
 /* --------------------------------- MIDI --------------------------------- */
 
@@ -236,7 +266,9 @@ function tick(now) {
     const c = { running: audio.ready, now: audio.ready ? audio.now : 0, rate: audio.sampleRate, ahead: clock.delay, maxBatch: TAPE_CAPACITY };
     session.tick(c);   // every GPU voice's batch in one submit
   }
+  if (layout === 'kit') { drawKit(now); return; }
   if (isStrings(voice)) {
+    renderer.clear();
     renderer.drawStrings(voice.strings, stringLook(voice.spec));
     meter.draw(now, voice.backend, voice.backend === 'gpu' && gpu.software, voice.asleep ? 'asleep' : voice.engine);
     return;
@@ -248,64 +280,133 @@ function tick(now) {
   meter.draw(now, voice.backend, voice.backend === 'gpu' && gpu.software, voice.asleep ? 'asleep' : voice.engine);
 }
 
+/* ------------------------------- the kit view ------------------------------ */
+
+const pictures = new Map();   // piece -> { grid, pic }: each piece's picture in the kit view
+let tiles = [];               // where each piece is drawn, this frame (kit-view.js)
+function pictureOf(v) {
+  let p = pictures.get(v.piece);
+  if (p?.grid !== v.grid) {   // first drawn, or rebuilt with another grid
+    renderer.drop(p?.pic);
+    p = { grid: v.grid, pic: renderer.picture(v.grid) };
+    pictures.set(v.piece, p);
+  }
+  return p.pic;
+}
+/** Every piece of the kit, each with its own picture, label and where it runs; the one selected ringed. */
+function drawKit(now) {
+  const { W, H } = renderer.view, ink = getComputedStyle(fig).color;
+  tiles = kitTiles(W, H, (p) => specOf(p).draw);
+  renderer.clear();
+  for (const t of tiles) {
+    const v = voices.get(t.piece), sel = t.piece === shared.inst, p = PIECES[t.piece];
+    const key = p.key ? ` · ${keyName(p.key)}` : '', where = !v ? 'loading…' : v.busy ? 'building…' : `${v.backend === 'gpu' ? 'GPU' : 'CPU'}${v.asleep ? ' · asleep' : ''}`;
+    if (t.kind === 'strip') {
+      const { x, y, w, h } = t.rect;
+      if (v) renderer.drawStrings(v.strings, stringLook(v.spec), t.rect);
+      else renderer.ring(x + w / 2, y + h / 2, w, { h, color: ink, dash: [4, 6], width: 1 });
+      renderer.label(`${p.name}${key}`, x + w / 2, y - 2, { color: ink, alpha: sel ? 1 : 0.8 });
+      renderer.label(where, x + w / 2, y + h + 8, { color: ink, size: 11, weight: 400, alpha: 0.7 });
+      if (sel) renderer.ring(x + w / 2, y + h / 2, w + 10, { h: h + 22 });
+      continue;
+    }
+    if (v?.grid) {
+      const pic = pictureOf(v);
+      if (v.surface) { renderer.surface(pic, v.surface); v.surface = null; }
+      renderer.drawPicture(pic, t.cx, t.cy, t.r, { look: v.spec.look, shape: v.spec.look ? 0 : SHAPE_NAMES.indexOf(settingsFor(t.piece).shape),
+        snapshot: shared.snapshot, mic: sel ? v.mic : null, finger: v.finger, fingerRadius: FINGER_DRAW_RADIUS, draw: v.spec.draw });
+    } else renderer.ring(t.cx, t.cy, t.hy, { color: ink, dash: [4, 6], width: 1 });
+    renderer.label(`${p.name}${key}`, t.cx, t.cy + t.hy + 13, { color: ink, alpha: sel ? 1 : 0.8 });
+    renderer.label(where, t.cx, t.cy + t.hy + 28, { color: ink, size: 11, weight: 400, alpha: 0.7 });
+    if (sel) {
+      if (t.hx > t.hy * 1.2) renderer.ring(t.cx, t.cy, 2 * t.hx + 16, { h: 2 * t.hy + 16 });
+      else renderer.ring(t.cx, t.cy, t.hy + 7);
+    }
+  }
+  if (voice) meter.draw(now, voice.backend, voice.backend === 'gpu' && gpu.software, voice.asleep ? 'asleep' : voice.engine);
+}
+// for tests: each piece's place in the kit view (CSS px in the figure)
+window.kitTiles = () => tiles.map((t) => ({ piece: t.piece, x: t.kind === 'disc' ? t.cx : t.rect.x + t.rect.w / 2, y: t.kind === 'disc' ? t.cy : t.rect.y + t.rect.h / 2 }));
+
 /* -------------------------------- input --------------------------------- */
 
 const fig = $('fig');
 new ResizeObserver(() => renderer.resize(fig.clientWidth, fig.clientHeight)).observe(fig);
-const pointer = (e) => { const r = fig.getBoundingClientRect(); return renderer.toUnit(e.clientX - r.left, e.clientY - r.top); };
+/**
+ * What the pointer is over: the piece on show (one piece), or the kit view's tile under it (or tile, the one a drag
+ * began on): { piece, v, tile, u: a place on a drum or cymbal, at: a string and fret }, or null (no piece there).
+ */
+function aim(e, tile) {
+  const r = fig.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (layout !== 'kit') return { piece: shared.inst, v: voice, u: renderer.toUnit(px, py), at: isStrings(voice) ? renderer.stringAt(px, py, stringLook(voice.spec)) : null };
+  const t = tile ?? tileAt(tiles, px, py);
+  if (!t) return null;
+  const v = voices.get(t.piece) ?? null;
+  if (t.kind === 'strip') return { piece: t.piece, v, tile: t, at: isStrings(v) ? renderer.stringAt(px, py, stringLook(v.spec), t.rect) : null };
+  return { piece: t.piece, v, tile: t, u: [(px - t.cx) / t.r, (py - t.cy) / t.r] };
+}
 let drag = null;
 
 fig.addEventListener('contextmenu', (e) => e.preventDefault());
 // a string instrument on show: a string at a fret (past the frets: open), held while the pointer is down
 let stringPointer = null, lastStrings = null;
 const arrows = { ArrowUp: false, ArrowDown: false };
-function stringNote(on, at) {
+function stringNote(a, on, at) {
   if (on) {
-    const spec = voice.spec, v = 0.65 + 0.2 * Math.random();
-    stringPointer = { piece: shared.inst, pitch: spec.open[at.s] + at.fret, ...at };
-    perform(shared.inst, { gesture: 'note', on: true, pitch: stringPointer.pitch, s: at.s, fret: at.fret, vel: v });
+    const spec = a.v.spec, v = 0.65 + 0.2 * Math.random();
+    stringPointer = { piece: a.piece, pitch: spec.open[at.s] + at.fret, ...at };
+    perform(a.piece, { gesture: 'note', on: true, pitch: stringPointer.pitch, s: at.s, fret: at.fret, vel: v });
   } else if (stringPointer) { perform(stringPointer.piece, { gesture: 'note', on: false, pitch: stringPointer.pitch }); stringPointer = null; }
 }
-const stringPoint = (e) => { const r = fig.getBoundingClientRect(); return renderer.stringAt(e.clientX - r.left, e.clientY - r.top, stringLook(voice.spec)); };
 fig.addEventListener('pointerdown', (e) => {
   fig.setPointerCapture(e.pointerId);
-  if (isStrings(voice)) { const at = stringPoint(e); if (at) { ensureAudio(); stringNote(true, at); drag = { tool: 'strings', at, y0: e.clientY }; } return; }
-  const u = pointer(e), tool = e.button === 2 || e.shiftKey ? 'finger' : ui.tool, t = performance.now();
-  drag = { tool, u, t };
-  if (tool === 'stick') strike(u, 1);
-  else if (tool === 'finger') { ensureAudio(); setFinger(true, u); }
-  else setMic(u);
+  const a = aim(e);
+  if (layout === 'kit') {
+    ensureAudio();   // a click anywhere on the kit turns the sound on
+    if (!a) return;
+    if (a.piece !== shared.inst) show(a.piece);   // its controls and readouts; the kit keeps drawing every piece
+  }
+  if (!a?.v) return;   // (not built yet: show builds it)
+  if (isStrings(a.v)) { if (a.at) { ensureAudio(); stringNote(a, true, a.at); drag = { tool: 'strings', a, at: a.at, y0: e.clientY }; } return; }
+  const u = a.u, tool = e.button === 2 || e.shiftKey ? 'finger' : shared.tool, t = performance.now();
+  drag = { tool, a, u, t };
+  if (tool === 'stick') strike(a, u, 1);
+  else if (tool === 'finger') { ensureAudio(); setFinger(a, true, u); }
+  else setMic(a, u);
 });
 fig.addEventListener('pointermove', (e) => {
   if (!drag) return;
+  const a = aim(e, drag.a.tile);   // on the piece the drag began on, wherever the pointer has gone
   if (drag.tool === 'strings') {
     // along the string: a slide to the fret under the pointer; across it, within its row: a bend (half a row up
     // or down: two semitones); onto another string: a new note there
-    const at = stringPoint(e);
+    const at = a.at, spec = drag.a.v.spec;
     if (at && at.s === drag.at.s && at.fret !== drag.at.fret && at.fret > 0) {
       const old = stringPointer;
-      stringPointer = { ...old, pitch: voice.spec.open[at.s] + at.fret, ...at };
+      stringPointer = { ...old, pitch: spec.open[at.s] + at.fret, ...at };
       perform(old.piece, { gesture: 'note', on: true, pitch: stringPointer.pitch, s: at.s, fret: at.fret, slide: true });
       perform(old.piece, { gesture: 'note', on: false, pitch: old.pitch });
       drag.at = at;
-    } else if (at && at.s !== drag.at.s) { stringNote(false); stringNote(true, at); drag.at = at; drag.y0 = e.clientY; }
+    } else if (at && at.s !== drag.at.s) { stringNote(drag.a, false); stringNote(drag.a, true, at); drag.at = at; drag.y0 = e.clientY; }
     if (at && at.s === drag.at.s && stringPointer) {
-      const gap = renderer.stringGeometry(voice.spec.open.length).gap, semis = Math.min(1, Math.abs(e.clientY - drag.y0) / (0.5 * gap)) * 2;
+      const gap = renderer.stringGeometry(spec.open.length, drag.a.tile?.rect).gap, semis = Math.min(1, Math.abs(e.clientY - drag.y0) / (0.5 * gap)) * 2;
       if (Math.abs(semis - (drag.bend ?? 0)) > 0.05) { drag.bend = semis; perform(stringPointer.piece, { gesture: 'bend', semis, vib: 0 }); }
     }
     return;
   }
-  const u = pointer(e), t = performance.now();
+  const u = a.u, t = performance.now();
   if (drag.tool === 'finger') {
     const speed = Math.hypot(u[0] - drag.u[0], u[1] - drag.u[1]) / Math.max(0.001, (t - drag.t) / 1000); // radii per second
     drag.u = u; drag.t = t;
-    setFinger(true, u, Math.min(1, speed / 1.8));
-  } else if (drag.tool === 'mic') setMic(u);
-  else if (t - drag.t > 90 && Math.hypot(u[0] - drag.u[0], u[1] - drag.u[1]) > 0.045) { strike(u, 0.75); drag.u = u; drag.t = t; } // drum roll
+    setFinger(drag.a, true, u, Math.min(1, speed / 1.8));
+  } else if (drag.tool === 'mic') setMic(drag.a, u);
+  else if (t - drag.t > 90 && Math.hypot(u[0] - drag.u[0], u[1] - drag.u[1]) > 0.045) { strike(drag.a, u, 0.75); drag.u = u; drag.t = t; } // drum roll
 });
+// the kit view: a double click shows that piece alone
+fig.addEventListener('dblclick', (e) => { if (layout !== 'kit') return; const a = aim(e); if (a) setLayout('piece', a.piece); });
 const lift = () => {
-  if (drag?.tool === 'finger') setFinger(false);
-  if (drag?.tool === 'strings') { if (drag.bend) perform(stringPointer.piece, { gesture: 'bend', semis: 0, vib: 0 }); stringNote(false); }
+  if (drag?.tool === 'finger') setFinger(drag.a, false);
+  if (drag?.tool === 'strings') { if (drag.bend) perform(stringPointer.piece, { gesture: 'bend', semis: 0, vib: 0 }); stringNote(drag.a, false); }
   drag = null;
 };
 fig.addEventListener('pointerup', lift);
@@ -317,7 +418,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Space') {
     if (e.target !== document.body) return;   // space presses a focused button
     e.preventDefault();
-    for (let n = 0; n < 50; n++) { const u = [Math.random() * 2 - 1, Math.random() * 2 - 1]; if (voice?.grid && voice.insideAt(u)) { strike(u, 1); break; } }
+    for (let n = 0; n < 50; n++) { const u = [Math.random() * 2 - 1, Math.random() * 2 - 1]; if (voice?.grid && voice.insideAt(u)) { strike({ piece: shared.inst, v: voice }, u, 1); break; } }
     return;
   }
   // the kit's keys play each instrument, on show or not
@@ -428,7 +529,8 @@ $('inst').replaceChildren(...Object.entries(PIECES).map(([id, p]) => {
     'with shift, softer. They play an instrument even while another is on show.',
   ].join('; ');
 }
-segmented('inst', (v) => { show(v); });
+segmented('inst', (v) => { if (layout === 'kit' && !KIT_PIECES.includes(v)) setLayout('piece', v); else show(v); });
+segmented('layout', (v) => { setLayout(v); });
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; session.postMaster(); });
 $('room').addEventListener('input', (e) => { shared.room = +e.target.value; session.postMaster(); });
 document.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !typing(e.target)) setFoot(true); });
@@ -439,6 +541,8 @@ gridSlider.addEventListener('change', () => { (ui.gridSize ??= {})[voice.backend
 $('clear').addEventListener('click', () => {
   voice?.clear();
   renderer.setSurface(null);
+  const p = pictures.get(shared.inst);
+  if (p) renderer.surface(p.pic, null);
 });
 
 /* -------------------------------- start --------------------------------- */
@@ -448,7 +552,10 @@ $('clear').addEventListener('click', () => {
   gpu = await openGpu();
   pressSegment('engine', shared.backend);
   if (!gpu) { shared.backend = 'cpu'; pressSegment('engine', 'cpu'); for (const v of ['gpu', 'auto']) $('engine').querySelector(`[data-v=${v}]`).disabled = true; }
+  pressSegment('layout', layout);
+  $('hint').textContent = HINTS[layout];
   await show(shared.inst);
+  if (layout === 'kit') buildKit();
   if (voice?.backend === 'gpu') session.perform(shared.inst, { gesture: 'strike', u: [0.4, -0.2], vel: 0.5 });   // a gentle first ripple so the page isn't static
   requestAnimationFrame(frame);
   // dev build: #bench, or the ` key (an artifact's address can't carry the #)

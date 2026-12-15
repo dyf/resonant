@@ -1,0 +1,43 @@
+/**
+ * The whole kit on one canvas, as the drummer sees it from the throne: the cymbals and toms at the back, the hi-hat,
+ * snare, kick and floor tom in front, the bass and guitar below. Each piece is a tile: a disc for a drum or cymbal
+ * (its picture, drawn by the renderer at the tile's centre and radius) or a strip for a string instrument.
+ *
+ * Places are in a box 1.6 wide and 1 high, fitted into the view: [x, y, radius] of what is drawn (a hi-hat: each
+ * of its two cymbals), and [x, y, w, h] of a strip.
+ */
+export const DISCS = {
+  crash: [0.22, 0.2, 0.16], tom1: [0.6, 0.16, 0.095], tom2: [0.86, 0.16, 0.11], ride: [1.31, 0.21, 0.175],
+  hihat: [0.28, 0.53, 0.1], snare: [0.63, 0.52, 0.11], kick: [0.95, 0.52, 0.16], floor: [1.31, 0.56, 0.14],
+};
+export const STRIPS = { bass: [0.04, 0.83, 0.74, 0.17], guitar: [0.82, 0.83, 0.74, 0.17] };
+/** The pieces the kit view shows, in drawing order. */
+export const KIT_PIECES = [...Object.keys(DISCS), ...Object.keys(STRIPS)];
+
+/**
+ * The tiles for a view W by H (CSS px): { piece, kind: 'disc', cx, cy, r (the instrument's radius, as the
+ * renderer draws it), hx, hy (half its footprint) } or { piece, kind: 'strip', rect: { x, y, w, h, fill } }.
+ * draw: a piece's spec.draw (the hi-hat's two discs: xc, rd in instrument radii), or undefined.
+ */
+export function kitTiles(W, H, drawOf = () => undefined) {
+  const s = Math.min(W / 1.6, H), ox = (W - 1.6 * s) / 2, oy = (H - s) / 2;
+  const tiles = [];
+  for (const [piece, [x, y, rad]] of Object.entries(DISCS)) {
+    const d = drawOf(piece), cx = ox + x * s, cy = oy + y * s;
+    if (d) {   // two discs side by side: rad is each one's, the instrument's radius is larger
+      const r = (rad * s) / d.rd;
+      tiles.push({ piece, kind: 'disc', cx, cy, r, hx: (d.xc + d.rd) * r, hy: d.rd * r });
+    } else tiles.push({ piece, kind: 'disc', cx, cy, r: rad * s, hx: rad * s, hy: rad * s });
+  }
+  for (const [piece, [x, y, w, h]] of Object.entries(STRIPS)) tiles.push({ piece, kind: 'strip', rect: { x: ox + x * s, y: oy + y * s, w: w * s, h: h * s, fill: 0.62 } });
+  return tiles;
+}
+
+/** The tile under (px, py), or null. */
+export function tileAt(tiles, px, py) {
+  for (const t of tiles) {
+    if (t.kind === 'disc' && Math.abs(px - t.cx) <= t.hx * 1.04 && Math.abs(py - t.cy) <= t.hy * 1.04) return t;
+    if (t.kind === 'strip' && px >= t.rect.x && px <= t.rect.x + t.rect.w && py >= t.rect.y && py <= t.rect.y + t.rect.h) return t;
+  }
+  return null;
+}

@@ -11,8 +11,9 @@ small checked language, and compiled to two backends:
   threads beside the AudioWorklet, so hits land on the exact sample and other GPU work (a
   training job) can't cause dropouts.
 
-The page lets you switch engine, instrument, drum shape and grid size while it
-plays, and shows a load meter for whichever engine is running. The same engine
+The page shows the whole kit at once, every piece vibrating live where a drummer sees it (or one piece large),
+lets you switch engine, instrument, drum shape and grid size while it plays, and shows a load meter for
+whichever engine is running. The same engine
 also runs without a browser: built natively, it renders a score to a WAV file,
 on the CPU or the GPU, as a command or from Python (see "Headless" below and `docs/headless.md`).
 
@@ -110,7 +111,8 @@ src/
   app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
                         and voices, as the page sees them), main.js (controls, input, the picture, Auto),
                         clock.js (one output delay; where a voice runs), audio.js, pool.js and thread.js
-                        (worker threads), midi.js, draw.js, meter.js, bench.js (dev build only), ui.html
+                        (worker threads), midi.js, draw.js, kit-view.js (the whole kit's layout), meter.js,
+                        bench.js (dev build only), ui.html
                         (markup and styles)
 runtime/                the engine, in C++ (docs/native.md): src/ (the grid core, modes, the kick, strings,
                         DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/
@@ -300,8 +302,10 @@ share one batching core (`GpuModal`): events at their samples, lowered into tabl
 batch cut short where two events would write the same tables.
 The kit's pieces are listed in `src/core/kit.js`: each is an instrument with a preset (the crash and ride are both
 the cymbal, at 17" thin and washy and 21" thick and dry), a mic, a level and pan, a key and its General MIDI
-notes; the picker, the key hint and the MIDI map all come from it. The instrument buttons choose which piece is
-on show (its picture, controls and readouts); the others keep sounding and keep their own settings. The audio
+notes; the picker, the key hint and the MIDI map all come from it. The page's view is the whole kit
+(`app/kit-view.js`: each piece's own picture, laid out as the drummer sees it, with where it runs; a click plays
+the piece under it and selects it) or one piece large (a double click, or `#view=piece` in the address). The
+selected piece's controls and readouts are in the panel; the others keep sounding and keep their own settings. The audio
 thread (`cpu/worklet.js`) mixes all voices, each at its level and pan as the drummer hears them, and the mix
 gets a small room (Freeverb's combs and allpasses; the Room control), a DC blocker and a look-ahead limiter
 (`dsp/`). Everything per sample after the simulations runs in WebAssembly: the CPU voices do their own pickup,
