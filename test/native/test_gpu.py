@@ -128,6 +128,55 @@ def test_render_matches_the_cpu(name):
     print(f'{name}: ' + '; '.join(report))
 
 
+# Calibrated on the RTX 5070 Ti, with every velocity changed by 1e-6 or 1e-5 (a rounding's worth, as another device
+# would round): the chaotic pieces moved by 0.30 dB at most in spectrum, 0.59 in envelope (the snare); the groove 0.16
+# and 0.28; the others (their contacts amplify it) stayed within -50 dB. A stroke 10% softer moved the crash, ride,
+# snare and hi-hat 0.90 to 1.46 dB in spectrum (their envelopes 0.41-0.72: no use) and a tom to -9 dB.
+GPU_LINEAR_DB = -40                               # the pieces that are not chaotic: their waveform
+GPU_CHAOS = {'spectrum': 0.6, 'envelope': 1.0}    # the snare, hi-hat, crash, ride
+GPU_MIX = {'spectrum': 0.5, 'envelope': 0.6}      # the groove
+CHAOTIC = {'snare', 'hihat', 'crash', 'ride'}
+
+
+def reference_errors(refs):
+    """each reference against the GPU now: { name: {waveform, spectrum, envelope} }"""
+    import gpu_references as GR
+    out = {}
+    for name in GR.names():
+        want = GR.load(name).mean(0)
+        got = refs[name].astype(np.float64).mean(0)
+        n = min(len(want), len(got))
+        out[name] = {'waveform': K.waveform_db(want[:n], got[:n]), **K.band_error(want[:n], got[:n])}
+    return out
+
+
+def reference_failures(errors):
+    bad = []
+    for name, e in errors.items():
+        if name == 'groove':
+            ok = e['spectrum'] <= GPU_MIX['spectrum'] and e['envelope'] <= GPU_MIX['envelope']
+        elif name in CHAOTIC:
+            ok = e['spectrum'] <= GPU_CHAOS['spectrum'] and e['envelope'] <= GPU_CHAOS['envelope']
+        else:
+            ok = e['waveform'] < GPU_LINEAR_DB
+        if not ok:
+            bad.append(f"{name} {e['waveform']:.1f} dB, {e['spectrum']:.2f}/{e['envelope']:.2f}")
+    return bad
+
+
+@pytest.mark.skipif(not R.EXE.exists(), reason='needs the native runtime: npm run runtime')
+def test_gpu_references():
+    """Each piece alone and the groove on the GPU, against the GPU's references (gpu_references.py: recorded on an
+    RTX 5070 Ti). Another GPU rounds differently: hence tolerances, calibrated above."""
+    import gpu_references as GR
+    refs = GR.render_all()
+    if refs is None:
+        pytest.skip('no GPU')
+    errors = reference_errors(refs)
+    print('; '.join(f"{n} {e['waveform']:.1f} dB, {e['spectrum']:.2f}/{e['envelope']:.2f}" for n, e in errors.items()))
+    assert not reference_failures(errors), reference_failures(errors)
+
+
 @pytest.mark.skipif(not R.EXE.exists(), reason='needs the native runtime: npm run runtime')
 @pytest.mark.parametrize('G', [40, 48, 56])
 def test_one_grid_size_one_plate(G):

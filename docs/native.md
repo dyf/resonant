@@ -600,7 +600,14 @@ between steps.
      changed (the offline renderer places from the settings, so its renders are the same). In
      `engine.test.js`: a slider gives new parameters, a shape rebuilds in place on the CPU though the setting
      says the GPU (placed from the settings, it asks for a GPU the test's session has none of, and fails);
-   - the GPU references (step 0) against the native GPU (step 5's leftover);
+   - *(Done.)* The GPU references (step 0's, for the GPU; step 5's leftover): each piece alone and the groove
+     on the GPU, by the native renderer, as 24-bit WAVs in `test/reference/renders/gpu` (3.3 MB;
+     `test/native/gpu_references.py` rewrites them), and `test_gpu.py` checks the GPU against them. Another
+     GPU rounds differently, so with tolerances, calibrated on the RTX 5070 Ti by changing every velocity by
+     a rounding's worth (1e-6, 1e-5): the chaotic pieces' spectra moved 0.30 dB at most, their envelopes
+     0.59, the groove 0.16 and 0.28, the rest stayed within -50 dB. Limits 0.6 and 1.0, 0.5 and 0.6, -40 dB.
+     A stroke 10% softer fails them for every piece tried (0.90 to 1.46 dB in spectrum; a tom -9 dB). The
+     envelope alone could not tell a softer stroke from a rounding;
    - wasi-sdk: the kernels in the engine's WebAssembly are still its build, so the fixtures stay bit for
      bit; with them re-recorded on Emscripten's clang, it can go.
 10. **Features.** MIDI files as scores; stepping a render from Python (render a while, look, change, go
