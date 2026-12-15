@@ -14,7 +14,6 @@
 namespace resonant {
 
 using Bytes = std::vector<std::uint8_t>;
-class MixEnd;
 
 /* toward the mix: what Audio's calls say */
 struct MixVoice {
@@ -76,31 +75,6 @@ class WireAudio : public Audio {
   double rate_;
   std::function<double()> now_;
   std::function<void(Bytes)> send_;
-};
-
-/**
- * Voices simulating elsewhere (docs/native.md, step 10: Node's worker threads). The session's messages cross the
- * wire as with loopback, but a CPU sim's setup and what it is told go to away(id, bytes) instead of to a sim here;
- * in its place the mix plays what feed() gives it: its samples, made elsewhere from those bytes (the bytes applied
- * to a sim when the mix is at the sample they were sent at, and the sim's clock where the mix's is). The rest (the
- * levels, the master, a GPU voice's ring) plays here.
- */
-class SplitAudio : public WireAudio {
- public:
-  using Away = std::function<void(const std::string &id, Bytes)>;
-  SplitAudio(Mixer &mixer, Away away);
-  ~SplitAudio() override;
-  void voice(const std::string &id, const VoiceSetup &d) override;
-  void to(const std::string &id, const VoiceMsg &m) override;
-  void drop(const std::string &id) override;
-  /** n more samples of a voice elsewhere (false: none of that id). */
-  bool feed(const std::string &id, const float *s, std::size_t n);
-
- private:
-  Mixer &mixer_;
-  Away away_;
-  std::vector<std::string> away_ids_;
-  std::unique_ptr<MixEnd> end_;
 };
 
 /** The mix's end: the session's bytes applied to a mix; its reports and dropouts sent back as bytes. */

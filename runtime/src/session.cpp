@@ -788,12 +788,6 @@ Offline::Offline(double rate, std::uint32_t seed, GpuHost *gpu, bool wire)
       mixer_(rate, [this] { return double(n_) / rate_; }),
       wire_(wire ? loopback(mixer_) : nullptr),
       session_(wire_ ? *wire_ : static_cast<Audio &>(mixer_), seed, gpu) {}
-Offline::Offline(double rate, std::uint32_t seed, GpuHost *gpu, const AudioFor &audio)
-    : gpu_(gpu),
-      rate_(rate),
-      mixer_(rate, [this] { return double(n_) / rate_; }),
-      wire_(audio(mixer_)),
-      session_(*wire_, seed, gpu) {}
 Offline::~Offline() = default;
 
 struct Offline::Run {
@@ -1154,14 +1148,6 @@ void Offline::mix() {
     collectInspections();
   }
 }
-
-void Offline::skip() {
-  Run &R = *run_;
-  const std::size_t end = std::min<std::size_t>(R.total, n_ + CHUNK);
-  while (n_ < end) n_ += BLOCK;
-}
-
-std::size_t Offline::total() const { return run_ ? run_->total : 0; }
 
 Offline::Result Offline::finish() {
   snap(true);   // times at or past the end: the pictures as the render ends

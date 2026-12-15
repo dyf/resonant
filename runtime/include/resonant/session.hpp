@@ -391,9 +391,6 @@ class Offline {
  public:
   /** wire: the session's messages cross the wire to the mix (loopback). */
   explicit Offline(double rate = 48000, std::uint32_t seed = 1, GpuHost *gpu = nullptr, bool wire = false);
-  /** The session's messages to audio(the mix) instead: SplitAudio (resonant/wire.hpp), voices simulating elsewhere. */
-  using AudioFor = std::function<std::unique_ptr<Audio>(Mixer &)>;
-  Offline(double rate, std::uint32_t seed, GpuHost *gpu, const AudioFor &audio);
   ~Offline();
   /** A piece's picture at a time (observe): what the page draws of its voice then. */
   struct Snapshot {
@@ -442,15 +439,7 @@ class Offline {
   /** With the batches delivered, every GPU voice's next batch again (a voice left behind by one cut short). */
   bool again();
   void mix();
-  /**
-   * In place of mix(): the chunk passes without a sound (and no pictures or states), its messages sent. With every
-   * voice elsewhere (SplitAudio), this is how the voices' bytes are had ahead of their samples.
-   */
-  void skip();
   Result finish();
-  /** The samples gone so far, and the render's (start: its seconds or tail; mix and skip go in whole blocks). */
-  std::uint64_t sample() const { return n_; }
-  std::size_t total() const;
 
   /**
    * Stepping (docs/native.md, step 10): open() starts the score with no end (its seconds and tail are ignored);
