@@ -67,6 +67,43 @@ nb::dict snapshot(Offline::Snapshot &&s) {
   return d;
 }
 
+nb::object vec(std::vector<float> &&x) {
+  if (x.empty()) return nb::none();
+  const std::size_t n = x.size();
+  return nb::cast(array(std::move(x), {n}));
+}
+
+nb::dict inspected(Offline::Inspected &&in) {
+  Inspection &s = in.state;
+  nb::dict d;
+  d["piece"] = in.piece;
+  d["t"] = s.t;
+  d["taken"] = s.taken;
+  d["sample"] = s.sample;
+  d["fs"] = s.fs;
+  d["engine"] = s.engine;
+  const std::size_t G = s.G;
+  const auto grid = [&](std::vector<float> &v) {
+    return G && v.size() == G * G ? nb::object(nb::cast(array(std::move(v), {G, G}))) : nb::none();
+  };
+  d["u"] = grid(s.u);
+  d["up"] = grid(s.up);
+  d["e"] = grid(s.e);
+  d["x"] = vec(std::move(s.x));
+  d["y"] = vec(std::move(s.y));
+  d["freqs"] = vec(std::move(s.freqs));
+  nb::dict arrays;
+  for (auto &[k, v] : s.arrays) arrays[k.c_str()] = vec(std::move(v));
+  d["arrays"] = arrays;
+  nb::dict values;
+  for (auto &[k, v] : s.values) values[k.c_str()] = v;
+  d["values"] = values;
+  nb::list strings;
+  for (auto &y : s.strings) strings.append(vec(std::move(y)));
+  d["strings"] = strings;
+  return d;
+}
+
 #ifdef RESONANT_GPU
 // The process's one GPU engine, opened at the first GPU render and kept: Dawn crashes compiling a shader on an
 // engine opened after another was closed (D3D12), and opening one costs most of a second. Never closed (at exit
@@ -83,7 +120,7 @@ SharedGpu &sharedGpu() {
 #endif
 
 nb::dict render(const std::string &text, double rate, long seed, unsigned threads, bool stems, std::vector<double> times,
-                std::vector<std::string> watch) {
+                std::vector<std::string> watch, std::vector<double> inspectTimes, std::vector<std::string> inspectPieces) {
   Json score = Json::parse(text);
   if (!score.isObject()) throw std::invalid_argument("a score is a JSON object");
   if (rate == 0) rate = score.num("rate").value_or(48000);
@@ -114,6 +151,7 @@ nb::dict render(const std::string &text, double rate, long seed, unsigned thread
     off.threads(threads);
     used = off.threads();
     off.observe(std::move(times), std::move(watch));
+    if (!inspectTimes.empty()) off.inspect(std::move(inspectTimes), std::move(inspectPieces));
     r = off.render(score, stems);
   }
   nb::dict out;
@@ -131,6 +169,9 @@ nb::dict render(const std::string &text, double rate, long seed, unsigned thread
   nb::list snaps;
   for (Offline::Snapshot &s : r.snapshots) snaps.append(snapshot(std::move(s)));
   out["snapshots"] = snaps;
+  nb::list ins;
+  for (Offline::Inspected &s : r.inspections) ins.append(inspected(std::move(s)));
+  out["inspections"] = ins;
   out["rate"] = r.rate;
   out["unders"] = r.unders;
   out["threads"] = used;
@@ -189,9 +230,13 @@ class Run {
     nb::list snaps;
     for (Offline::Snapshot &s : r.snapshots) snaps.append(snapshot(std::move(s)));
     out["snapshots"] = snaps;
+    nb::list ins;
+    for (Offline::Inspected &s : r.inspections) ins.append(inspected(std::move(s)));
+    out["inspections"] = ins;
     out["unders"] = r.unders;
     return out;
   }
+  void inspect(std::vector<double> times, std::vector<std::string> pieces) { off().inspectMore(std::move(times), std::move(pieces)); }
   void add(const std::string &event) {
     Json e = Json::parse(event);
     if (!e.isObject()) throw std::invalid_argument("an event is a JSON object");
@@ -244,6 +289,7 @@ NB_MODULE(_resonant, m) {
   m.doc() = "The resonant engine (docs/native.md, step 7): use resonant.Session.";
   m.def("render", &render, nb::arg("score"), nb::arg("rate") = 0, nb::arg("seed") = -1, nb::arg("threads") = 0,
         nb::arg("stems") = false, nb::arg("times") = std::vector<double>{}, nb::arg("pieces") = std::vector<std::string>{},
+        nb::arg("inspect_times") = std::vector<double>{}, nb::arg("inspect_pieces") = std::vector<std::string>{},
         "Render a score (JSON text, docs/headless.md): {mix: (2, n) float32, stems: {piece: (n,)}, snapshots: "
         "[{t, piece, engine, u, e, ...}] at the times asked for, rate, unders, threads}.");
   nb::class_<Run>(m, "Run", "A render stepped a stretch at a time: use resonant.Session.start().")
@@ -253,6 +299,7 @@ NB_MODULE(_resonant, m) {
       .def("add", &Run::add, nb::arg("event"), "An event (JSON text) at its t, not before now (none: now).")
       .def("look", &Run::look, nb::arg("piece"), "A piece's picture now, or None.")
       .def("observe", &Run::observe, nb::arg("times"), nb::arg("pieces") = std::vector<std::string>{})
+      .def("inspect", &Run::inspect, nb::arg("times"), nb::arg("pieces") = std::vector<std::string>{})
       .def_prop_ro("now", &Run::now)
       .def_prop_ro("horizon", &Run::horizon)
       .def_prop_ro("threads", &Run::threads)

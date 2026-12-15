@@ -400,13 +400,25 @@ class Offline {
     View view;           // the voice's latest picture: sims report one every VIS_BLOCKS blocks
     std::string backend;
   };
+  /** A piece's sim's own state at a time (inspect). */
+  struct Inspected {
+    std::string piece;
+    Inspection state;
+  };
   struct Result {
     std::vector<float> left, right;
     std::map<std::string, std::vector<float>> stems;
     double rate;
     unsigned unders = 0;
     std::vector<Snapshot> snapshots;   // in time order, then the pieces' order
+    std::vector<Inspected> inspections;   // in time order, then the pieces' order
   };
+  /**
+   * Before render or open: the times (s) to take pieces' own states at (resonant/sim.hpp Inspection: every cell,
+   * the modes' amplitudes, at the sample a stroke at that time would start on), of these pieces (empty: every
+   * piece). The CPU's voices only. Taken on copies: the sound is the same as without.
+   */
+  void inspect(std::vector<double> times, std::vector<std::string> pieces = {});
   /**
    * Before render or start: the times (s) to take pieces' pictures at (pieces: which; empty: every piece). For
    * this render only.
@@ -446,6 +458,9 @@ class Offline {
   std::optional<Snapshot> look(const std::string &piece);
   /** While stepping: more times (not before now) to take pictures at, of these pieces (empty: every piece). */
   void observeMore(std::vector<double> times, std::vector<std::string> pieces = {});
+  /** While stepping: more states to take (inspect). At the sample asked for if at or past horizon(); before it,
+   * the sim may have passed it already (Inspection::taken says when it was taken). */
+  void inspectMore(std::vector<double> times, std::vector<std::string> pieces = {});
   bool stepping() const;
 
   Session &session() { return session_; }
@@ -456,6 +471,9 @@ class Offline {
  private:
   void apply(const Json &e);
   void snap(bool end = false);
+  void sendInspections(double before);
+  void collectInspections();
+  std::vector<std::pair<double, std::vector<std::string>>> inspectTimes_;
   Clock clock() const;
   std::vector<double> watchTimes_;
   std::vector<std::string> watchPieces_;

@@ -119,6 +119,10 @@ struct Outside {
 
 class KickEngine {
  public:
+  KickEngine() = default;
+  /** A copy that runs on by itself (its own assembly), for looking ahead without touching this one. */
+  KickEngine(const KickEngine &o);
+  KickEngine &operator=(const KickEngine &) = delete;
   bool ready() const { return bool(model_); }
   unsigned count() const { return model_ ? model_->M : 0; }
 

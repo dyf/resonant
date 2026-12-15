@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
+#include <optional>
 #include <stdexcept>
 
 #include "resonant/grid.hpp"
@@ -123,6 +125,7 @@ void Sim::mixInto(float *mix, unsigned L) {
   if (!ready()) return;
   const double t0 = nowMs();
   if (asleep_ && fn_ == 0) {   // costs nothing
+    take(0, true, L);
     audioMs_ += (L / host_.rate) * 1000;
     if (++blocks_ % VIS_BLOCKS == 0) {
       report(L);
@@ -133,7 +136,9 @@ void Sim::mixInto(float *mix, unsigned L) {
   // asleep (now or within this block): nothing more is simulated; what is queued plays out, the rest is silence
   while (fn_ < L && !asleep_) {
     const unsigned n = unsigned(std::max(16.0, std::ceil(((L - fn_) * fs_) / host_.rate) + 4));
+    take(n, false, L);   // states wanted within this batch: taken on copies, before it runs
     const std::span<const float> x = produce(n);
+    produced_ += n;
     // silent for a while and nothing pushing it: stop simulating until a message wakes it
     quiet_ = quietAfter(quiet_, peakOf(x.first(n)), n / fs_, pushing());
     if (quiet_ > SLEEP_AFTER) asleep_ = true;
@@ -153,6 +158,43 @@ void Sim::mixInto(float *mix, unsigned L) {
     busyMs_ = audioMs_ = 0;
   }
 }
+
+// the states wanted within the batch of n about to be produced (asleep: none is; those due by this block's end)
+void Sim::take(unsigned n, bool asleep, unsigned L) {
+  for (auto it = wanted_.begin(); it != wanted_.end();) {
+    const double t = *it;
+    Inspection s;
+    if (asleep) {
+      if (t >= host_.now() + L / host_.rate) { ++it; continue; }
+      s = stateAt(0, 0);
+      s.engine = "asleep";
+      s.sample = produced_;
+      s.taken = std::max(t, host_.now());
+    } else {
+      const int d = delayFor(t);   // samples from this batch's start, as a stroke at t would start
+      if (d >= int(n)) { ++it; continue; }
+      s = stateAt(unsigned(d), n);
+      s.sample = produced_ + unsigned(d);
+      s.taken = host_.now() + fn_ / host_.rate + d / fs_;
+    }
+    s.t = t;
+    s.fs = fs_;
+    taken_.push_back(std::move(s));
+    it = wanted_.erase(it);
+  }
+}
+
+namespace {
+// an assembly's state, by name
+void assemblyState(Assembly &c, Inspection &s) {
+  for (const AsmArray &a : c.def().arrays)
+    if (a.kind == ArrayKind::state) {
+      const auto v = c.array(a.name);
+      s.arrays[a.name].assign(v.begin(), v.end());
+    }
+  for (const std::string &n : c.def().states) s.values[n] = c.get(n);
+}
+}  // namespace
 
 /* ------------------------------ GridSim ------------------------------ */
 
@@ -317,6 +359,49 @@ void GridSim::report(unsigned L) {
   post_(r);
 }
 
+Inspection GridSim::stateAt(unsigned a, unsigned n) {
+  Inspection s;
+  const Grid &g = core_.grid();
+  s.G = g.G;
+  ModalEngine *m = modal_ && modal_->ready() ? modal_.get() : nullptr;
+  // the engine this batch runs on: step()'s choice (asleep, n = 0: as it is)
+  const bool grid = engine_ == "grid" || (n && (!m || needsGrid(spec_, P_.data(), ex_, n)));
+  std::optional<ModalEngine> mc;
+  if (m) mc.emplace(*m);
+  Excitation ex = ex_;
+  if (grid) {
+    if (!scratch_) scratch_ = std::make_unique<Core>(spec_);
+    scratch_->copyFrom(core_);
+    if (engine_ == "modal" && mc) {   // this batch hands over to the grid first
+      const GridState st = mc->toGrid();
+      scratch_->setState(st.cur, st.prev, st.carries, st.e);
+    }
+    if (a) scratch_->run(a, P_.data(), ex, K_, fs_);
+    const auto u = scratch_->cur(), up = scratch_->prev(), e = scratch_->energy();
+    s.u.assign(u.begin(), u.end());
+    s.up.assign(up.begin(), up.end());
+    s.e.assign(e.begin(), e.end());
+    if (mc) mc->fromGrid(s.u.data(), s.up.data());   // the modes' share of the grid's motion
+    s.engine = "grid";
+  } else {
+    if (a) mc->run(a, ex);
+    const auto [u, e] = mc->field(1);
+    s.u.assign(u.begin(), u.end());
+    s.e.assign(e.begin(), e.end());
+    s.engine = "modal";
+  }
+  if (mc) {
+    const unsigned M = std::min<unsigned>(mc->count(), unsigned(mc->x().size()));   // the modes in use (audible)
+    s.x.assign(mc->x().begin(), mc->x().begin() + M);
+    s.y.assign(mc->y().begin(), mc->y().begin() + M);
+    const Bank &b = mc->bank();
+    s.freqs.resize(mc->count());
+    for (unsigned i = 0; i < s.freqs.size(); i++)
+      s.freqs[i] = float(std::acos(std::clamp(double(b.cos[i]), -1.0, 1.0)) * b.fs * b.K / (2 * std::numbers::pi));
+  }
+  return s;
+}
+
 /* ------------------------------ KickSim ------------------------------ */
 
 KickSim::KickSim(Post post, const KickModelMsg &d, Host host) : Sim(std::move(post), d.model->fs, std::move(host)) {
@@ -343,7 +428,7 @@ void KickSim::onMessage(const KickMsg &msg) {
                      due_.push_back({delayFor(d.at), d});
                      return;
                    }
-                   strike(d);
+                   strike(d, kick_);
                  },
                  [&](const KickRelease &) { kick_.release(); },
                  [&](const KickBeater &d) { kick_.setBeater(d.beater); },
@@ -357,10 +442,10 @@ void KickSim::onMessage(const KickMsg &msg) {
              msg);
 }
 
-void KickSim::strike(const KickStroke &s) {
-  if (s.kin) kick_.setKin(*s.kin);
-  if (s.top) kick_.setTop(*s.top);
-  kick_.stroke(s.v, s.hold);
+void KickSim::strike(const KickStroke &s, KickEngine &k) {
+  if (s.kin) k.setKin(*s.kin);
+  if (s.top) k.setTop(*s.top);
+  k.stroke(s.v, s.hold);
 }
 
 std::span<const float> KickSim::produce(unsigned n) {
@@ -372,7 +457,7 @@ std::span<const float> KickSim::produce(unsigned n) {
     if (!due_.empty() && due_.front().n <= int(done)) {
       const KickStroke s = due_.front().s;
       due_.erase(due_.begin());
-      strike(s);
+      strike(s, kick_);
       continue;
     }
     const unsigned until = due_.empty() ? n : unsigned(std::min<int>(int(n), due_.front().n));
@@ -416,6 +501,37 @@ void KickSim::report(unsigned L) {
   post_(r);
 }
 
+Inspection KickSim::stateAt(unsigned a, unsigned) {
+  KickEngine k(kick_);
+  // as produce() runs the batch: the strokes due on the way, up to sample a
+  std::vector<Due> due = due_;
+  std::stable_sort(due.begin(), due.end(), [](const Due &x, const Due &y) { return x.n < y.n; });
+  for (unsigned done = 0; done < a;) {
+    if (!due.empty() && due.front().n <= int(done)) {
+      strike(due.front().s, k);
+      due.erase(due.begin());
+      continue;
+    }
+    const unsigned until = due.empty() ? a : unsigned(std::min<int>(int(a), due.front().n));
+    k.run(until - done);
+    done = until;
+  }
+  Inspection s;
+  s.engine = "modes";
+  assemblyState(k.assembly(), s);
+  const auto [force, pos] = k.beaterState();
+  s.values["beater.force"] = force;
+  s.values["beater.position"] = pos;
+  // the batter on the drawing grid
+  const KickShow &D = display_;
+  std::vector<float> f(D.ix.size());
+  k.field(D.display, f);
+  s.G = unsigned(std::lround(std::sqrt(double(D.NN))));
+  s.u.assign(D.NN, 0.0f);
+  for (std::size_t i = 0; i < D.ix.size(); i++) s.u[D.ix[i]] = f[i];
+  return s;
+}
+
 /* ------------------------------ StringSim ------------------------------ */
 
 namespace {
@@ -449,8 +565,7 @@ void StringSim::onMessage(const StringMsg &msg) {
              msg);
 }
 
-void StringSim::apply(const Timed &msg, int at) {
-  StringEngine &e = e_;
+void StringSim::apply(const Timed &msg, int at, StringEngine &e) {
   std::visit(Visit{
                  [&](const StringNote &d) {
                    if (d.hold) e.damp(d.s, *d.hold, at);
@@ -474,12 +589,32 @@ std::span<const float> StringSim::produce(unsigned n) {
     std::stable_sort(now.begin(), now.end(), [](const Due &a, const Due &b) { return a.n < b.n; });
     for (Due &x : later) x.n -= int(n);
     due_ = std::move(later);
-    for (const Due &x : now) apply(x.d, x.n);
+    for (const Due &x : now) apply(x.d, x.n, e_);
   }
   const auto y = e_.run(n);
   buf_.assign(y.begin(), y.end());
   amp_.run(buf_.data(), n);   // the amp's out gain is the voice's
   return {buf_.data(), n};
+}
+
+Inspection StringSim::stateAt(unsigned a, unsigned n) {
+  StringEngine e(e_);
+  // as produce() starts the batch: the changes due within it, at their samples
+  std::vector<Due> now;
+  for (const Due &x : due_)
+    if (x.n < int(n)) now.push_back(x);
+  std::stable_sort(now.begin(), now.end(), [](const Due &x, const Due &y) { return x.n < y.n; });
+  for (const Due &x : now) apply(x.d, x.n, e);
+  if (a) e.run(a);
+  Inspection s;
+  s.engine = "modes";
+  assemblyState(e.assembly(), s);
+  for (unsigned k = 0; k < e.model().Ns.size(); k++) {
+    std::vector<float> y(48);
+    e.shape(k, y);
+    s.strings.push_back(std::move(y));
+  }
+  return s;
 }
 
 void StringSim::report(unsigned) {

@@ -642,6 +642,21 @@ between steps.
       references' tolerance. Planted errors (early events queued instead of handed out, the stems written at
       the render's offset instead of the step's, a step's observations given again by the next) each failed
       it.
+    - *(Done.)* Finer observation: a piece's own state at any sample (`Inspection`, `resonant/sim.hpp`):
+      every cell of a grid instrument (displacement now and a step before, energy) and its modes' amplitudes
+      and frequencies (on the grid, its motion projected on them); the kick's, toms' and strings' assembly
+      state arrays, the beater, the strings' shapes. Python: `render(inspect=...)` and `Session.inspect`,
+      `Running.inspect`. A sim asked for a time takes it when it simulates that sample, at the sample a
+      stroke at that time would start on: on a copy of itself (`Core::copyFrom`, and the kick's and strings'
+      engines copy their assemblies) run from the start of its batch, so the batches, the engines' choices
+      and the sound stay as they were; `Offline` sends the times a chunk ahead and collects the states after
+      each block. CPU voices only. `test/native/test_inspect.py`: the groove's bytes with states taken
+      (1 and all threads); on the snare and the shaped drum (one grid step a sample) each displacement is the
+      next sample's step before, to the bit, over 400 samples and several batches; a cymbal's modes follow
+      their recurrence from state to state (1e-5), at the frequencies reported (0.4%); a stroke due inside a
+      batch shows at its sample; a running render's states are a whole render's. Planted errors (the copy
+      run a sample short, the modal engine run in place instead of a copy, a due stroke left out, every state
+      a sample late) each failed it.
 
 ## Toolchain (Windows first, all per-user)
 

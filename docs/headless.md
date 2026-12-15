@@ -170,6 +170,15 @@ picture at a time, as the page draws it: its field `u` and glow `e` on the grid 
 modes, a string instrument's strings, the kick's beater. Sims send one every 12 blocks (32 ms at 48 kHz); an
 observation is the latest by the end of the block its time falls in.
 
+For analysis, a piece's own state at any sample: `render(inspect=[times])` (or `{piece: times}`), then
+`sim.inspect("snare")`, gives `Inspection`s: what the sim holds at the sample a stroke at that time would start
+on (`taken`, `sample`), not a picture of it. A grid instrument: its displacement `u` on every cell, a step
+before `up`, its energy `e`, and with modes their amplitudes `x` and `y` (on the grid, its motion projected on
+them) and frequencies `freqs`; the kick and toms: their assembly's state arrays (`arrays`: the modes `q`,
+`qp`, ...), the beater (`values`) and the batter on its drawing grid; the bass and guitar: their arrays and
+each string's shape. The CPU's voices only. Each is taken on a copy of the sim run up to that sample from its
+batch's start, so the sound is the same bytes as without.
+
 A render can also go a stretch at a time, with changes on the way (`docs/native.md`, step 10):
 
 ```python
@@ -179,6 +188,7 @@ with sim.start(stems=False) as run:              # the score so far, with no end
     run.set("snare", tension=0.9)                # at=None: now; set, strike, note, gesture as on the session
     run.strike("snare", at=run.now + 0.1)
     run.watch([1.0, 1.2])                        # pictures to take on the way, into run.observations
+    run.inspect([1.0, 1.0 + 1 / 48000])          # states to take on the way, into run.inspections
     b = run.render(1.0)
 ```
 
@@ -207,5 +217,3 @@ the samples differ by rounding; an open run holds the process's GPU until it is 
   on one thread. That stops at the slowest voice, the hi-hat; splitting a grid across threads by rows would
   go further. In Node the voices still take turns in one thread (about 1.8 times real time):
   `worker_threads` with the voice threads' protocol would put them side by side there too.
-- **Observation, finer.** Python has the page's pictures at chosen times (step 7). The sims' own state
-  (every cell, the modes' amplitudes) at any sample, not only every 12 blocks, would serve analysis better.

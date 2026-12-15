@@ -42,6 +42,8 @@ class Core {
   /** Load a grid: mask, row spans, fields; then zero the state. */
   void setup(Grid grid);
   void reset();
+  /** Become a copy of another core of the same instrument: its grid and its whole state. */
+  void copyFrom(const Core &o);
   /** The stress modes for the coupling (nullptr switches the von Karman coupling off; a stretching one needs none). */
   void setStress(const StressModes *modes);
 

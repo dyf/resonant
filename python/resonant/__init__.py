@@ -20,7 +20,7 @@ import numpy as np
 
 from . import _resonant
 
-__all__ = ['Session', 'Running', 'Observation', 'pieces', 'instruments', 'midi_score', 'has_gpu']
+__all__ = ['Session', 'Running', 'Observation', 'Inspection', 'pieces', 'instruments', 'midi_score', 'has_gpu']
 
 has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine without an adapter still has none
 
@@ -60,6 +60,38 @@ class Observation:
     e: Optional[np.ndarray] = None    # (G, G) energy (the picture's glow)
     strings: list = field(default_factory=list)   # [(fret, y)]: a string instrument's strings
     beater: Optional[tuple] = None    # the kick: (contact force, the beater's position)
+
+
+@dataclass
+class Inspection:
+    """A piece's own state at time t (docs/native.md, step 10): what its sim holds at the sample a stroke at t would
+    start on, not a picture of it. The CPU's voices only. Taken on a copy, so the sound is the same as without."""
+    t: float                # the time asked for (s)
+    piece: str
+    taken: float            # the time of the sample it was taken at: t to within a sample, unless asked too late
+    sample: int             # that sample, counted at the sim's rate fs since its voice was built
+    fs: float
+    engine: str             # grid, modal (a grid instrument's modes), modes (the kick, toms, strings), asleep
+    u: Optional[np.ndarray] = None      # (G, G): a grid instrument's displacement (the modes' field when modal); the
+                                        # kick's and toms' batter on their drawing grid
+    up: Optional[np.ndarray] = None     # (G, G): the grid's displacement one step before (the grid engine)
+    e: Optional[np.ndarray] = None      # (G, G): the grid's energy (modal: the drawn envelope)
+    x: Optional[np.ndarray] = None      # the modes' amplitudes now (a grid instrument with modes; on the grid: its
+    y: Optional[np.ndarray] = None      # motion projected on them) and one step before
+    freqs: Optional[np.ndarray] = None  # the modes' frequencies (Hz)
+    arrays: dict = field(default_factory=dict)    # an assembly's state arrays by name (kick, toms, strings)
+    values: dict = field(default_factory=dict)    # and its scalar states (the kick: beater.force, beater.position)
+    strings: list = field(default_factory=list)   # a string instrument: each string's shape, bridge to fret
+
+
+def _which(spec):
+    """times, or {piece: times} -> (times, pieces, {piece: set of times} or None)"""
+    if spec is None:
+        return [], [], None
+    if isinstance(spec, dict):
+        wanted = {p: sorted(float(t) for t in ts) for p, ts in spec.items()}
+        return sorted({t for ts in wanted.values() for t in ts}), list(wanted), wanted
+    return sorted(float(t) for t in spec), [], None
 
 
 class Session:
@@ -152,24 +184,39 @@ class Session:
     # ---- rendering ----
 
     def render(self, seconds: Optional[float] = None, stems: bool = False,
-               observe: Union[None, Sequence[float], dict] = None):
+               observe: Union[None, Sequence[float], dict] = None, inspect: Union[None, Sequence[float], dict] = None):
         """Play the score from the start: the mix, (2, n) float32, or (mix, {piece: (n,)}) with stems.
-        observe: times (s) to take every piece's picture at, or {piece: times}; then observe(piece) has them."""
-        times, which, wanted = [], [], None
-        if isinstance(observe, dict):
-            wanted = {p: sorted(float(t) for t in ts) for p, ts in observe.items()}
-            times = sorted({t for ts in wanted.values() for t in ts})
-            which = list(wanted)
-        elif observe is not None:
-            times = sorted(float(t) for t in observe)
+        observe: times (s) to take every piece's picture at, or {piece: times}; then observe(piece) has them.
+        inspect: times to take every piece's own state at (Inspection), or {piece: times}; then inspect(piece)."""
+        times, which, wanted = _which(observe)
+        itimes, iwhich, iwanted = _which(inspect)
         s = self.score(seconds)
-        r = _resonant.render(json.dumps(s), float(s['rate']), int(s['seed']), self.threads, bool(stems), times, which)
+        r = _resonant.render(json.dumps(s), float(s['rate']), int(s['seed']), self.threads, bool(stems), times, which,
+                             itimes, iwhich)
         obs = [Observation(**o) for o in r['snapshots']]
         if wanted is not None:
             obs = [o for o in obs if o.t in wanted[o.piece]]
         r['observations'] = obs
+        ins = [Inspection(**o) for o in r['inspections']]
+        if iwanted is not None:
+            ins = [o for o in ins if o.t in iwanted[o.piece]]
+        r['inspections'] = ins
         self.last = r
         return (r['mix'], r['stems']) if stems else r['mix']
+
+    def inspect(self, piece: str, at: Optional[Sequence[float]] = None) -> list:
+        """A piece's own states (Inspection): at these times (s), from a render of the score up to the last of them
+        (or the whole score, if longer), or with no times, those the last render took (render's inspect)."""
+        if at is None:
+            if self.last is None:
+                raise ValueError('nothing rendered yet: render(inspect=...) first, or give times')
+            return [o for o in self.last['inspections'] if o.piece == piece]
+        at = [float(t) for t in at]
+        seconds = self.score().get('seconds')
+        if seconds is None or seconds < max(at):
+            seconds = max(at) + 0.01
+        self.render(seconds=seconds, inspect={piece: at})
+        return self.last['inspections']
 
     def start(self, stems: bool = False) -> 'Running':
         """The score played a stretch at a time (docs/native.md, step 10): its pieces and events so far, with no end.
@@ -213,6 +260,7 @@ class Running:
         self.rate = float(s['rate'])
         self.stems = bool(stems)
         self.observations: list = []   # those taken at times asked for (watch), as the render passed them
+        self.inspections: list = []    # the states asked for (inspect), as the render passed them
         self._run = _resonant.Run(json.dumps(s), self.rate, int(s['seed']), session.threads, self.stems)
 
     # ---- time ----
@@ -237,6 +285,7 @@ class Running:
             raise ValueError('a stretch is 0 samples or more')
         r = self._run.step(n)
         self.observations += [Observation(**o) for o in r['snapshots']]
+        self.inspections += [Inspection(**o) for o in r['inspections']]
         return (r['mix'], r['stems']) if self.stems else r['mix']
 
     # ---- events ----
@@ -277,6 +326,12 @@ class Running:
     def watch(self, times: Sequence[float], pieces: Optional[Sequence[str]] = None) -> 'Running':
         """Pictures to take as the render passes these times (now or later), into observations."""
         self._run.observe([float(t) for t in times], list(pieces or []))
+        return self
+
+    def inspect(self, times: Sequence[float], pieces: Optional[Sequence[str]] = None) -> 'Running':
+        """States to take (Inspection) as the render passes these times (now or later), into inspections: at the
+        sample asked for when at or past the horizon; nearer, the sim may have passed it (their `taken` says)."""
+        self._run.inspect([float(t) for t in times], list(pieces or []))
         return self
 
     def close(self) -> None:

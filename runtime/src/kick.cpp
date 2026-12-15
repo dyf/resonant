@@ -501,6 +501,15 @@ AsmModel drum2Model(const KickModel &m) {
   return A;
 }
 
+KickEngine::KickEngine(const KickEngine &o)
+    : model_(o.model_),
+      c_(o.c_ ? std::make_unique<Assembly>(*o.c_) : nullptr),
+      events_(o.events_),
+      outside_(o.outside_),
+      beater_(o.beater_),
+      inside_(o.inside_),
+      front_(o.front_) {}
+
 void KickEngine::setModel(std::shared_ptr<const KickModel> m) {
   struct Old {
     std::vector<std::string> ids;

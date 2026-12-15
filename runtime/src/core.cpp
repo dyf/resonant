@@ -31,6 +31,12 @@ void Core::setup(Grid grid) {
 
 void Core::reset() { spec_.kernels.reset(S_.get()); }
 
+void Core::copyFrom(const Core &o) {
+  if (&o.spec_ != &spec_) throw std::invalid_argument("copyFrom: another instrument's core");
+  grid_ = o.grid_;
+  std::memcpy(S_.get(), o.S_.get(), spec_.kernels.size());   // the state holds no pointers
+}
+
 void Core::setStress(const StressModes *modes) {
   if (spec_.coupling == CouplingKind::none) return;
   if (spec_.coupling == CouplingKind::stretch) { spec_.kernels.vkInit(S_.get()); return; }
