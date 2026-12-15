@@ -1,20 +1,43 @@
 /**
- * The engine as the page's threads hold it (docs/native.md, step 4): the page's module (dist/runtime/engine-page.mjs:
- * the session) with the mix and the modes in another module (dist/runtime/engine.wasm, through src/engine/host.js),
- * every message crossing as bytes, as between the page, the audio worklet and the modes worker. It must play what
- * the page's module plays with the mix inside it, to the bit. Needs npm run runtime.
+ * The engine as the page's threads hold it (docs/native.md, steps 4 and 11): the page's module
+ * (dist/runtime/engine-page.mjs: the session) with the mix in the mix worker's threaded module (engine-mix.mjs, here
+ * its test build mix_test.mjs, on 4 threads) and the modes in the modes worker's (dist/runtime/engine.wasm, through
+ * src/engine/host.js), every message crossing as bytes, as between the page, the mix worker and the modes worker. It
+ * must play what the page's module plays with the mix inside it, to the bit. Needs npm run runtime.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Engine, head, MIX } from '../../src/engine/host.js';
+import { Engine } from '../../src/engine/host.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PAGE = join(ROOT, 'dist', 'runtime', 'engine-page.mjs'), WASM = join(ROOT, 'dist', 'runtime', 'engine.wasm');
-const skip = existsSync(PAGE) && existsSync(WASM) ? false : 'needs the engine built: npm run runtime';
-const RATE = 48000, L = 128;
+const MIX_MOD = join(ROOT, 'dist', 'runtime', 'mix_test.mjs');
+const skip = [PAGE, WASM, MIX_MOD].every(existsSync) ? false : 'needs the engine built: npm run runtime';
+const RATE = 48000, L = 128, THREADS = 4;
+const KIND = { voice: 0, to: 1, mix: 2, master: 4 };   // a ToMix message's first byte (wire.hpp)
+
+/** The mix worker's module, on THREADS threads: receive(bytes), render() -> [left, right], out() -> reports. */
+async function mixModule() {
+  const X = await (await import('file://' + MIX_MOD.replace(/\\/g, '/'))).default({ pool: THREADS - 1 });
+  const heap = () => X.wasmMemory.buffer, check = (ok) => { if (!ok) throw new Error(X.UTF8ToString(X._mx_error())); return ok; };
+  const m = check(X._mx_new(RATE));
+  X._mx_threads(m, THREADS);
+  assert.equal(X._mx_thread_count(m), THREADS);
+  return {
+    now: (t) => X._mx_now(m, t),
+    receive(b) { const q = X._malloc(b.length); new Uint8Array(heap(), q, b.length).set(b); try { check(X._mx_receive(m, q, b.length)); } finally { X._free(q); } },
+    render() { const q = check(X._mx_render(m, L)) / 4, f = new Float32Array(heap()); return [f.slice(q, q + L), f.slice(q + L, q + 2 * L)]; },
+    out() {
+      const list = [];
+      for (let i = 0; i < X._mx_out_count(); i++) { const q = X._mx_out_ptr(i); list.push(new Uint8Array(heap(), q, X._mx_out_len(i)).slice()); }
+      X._mx_out_clear();
+      return list;
+    },
+  };
+}
 
 /** The page's module, with C strings handled. */
 async function page() {
@@ -33,15 +56,15 @@ async function run({ local, pieces, gestures, blocks, seed = 1 }) {
   const en = new Engine(new WebAssembly.Module(readFileSync(WASM)));
   const p = call('pg_new', RATE, seed, local ? 1 : 0);
   assert.ok(p, str(M._pg_error()));
-  const mix = local ? null : en.check(en.x.en_mix_new(RATE));
+  const mix = local ? null : await mixModule();
   const seen = new Set();
   /** Deliver what the page said: to the mix (its bytes), modes requests (solved by the other module). */
   const deliver = () => {
     for (let i = 0; i < M._pg_out_count(p); i++) {
       const ptr = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(ptr, ptr + M._pg_out_len(p, i));
       if (M._pg_out_tag(p, i) === 0) {
-        seen.add(head(b).kind);
-        en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
+        seen.add(b[0]);
+        mix.receive(b);
       } else {
         const dv = new DataView(b.buffer), s = (o) => { const n = dv.getUint32(o, true); return [new TextDecoder().decode(b.subarray(o + 4, o + 4 + n)), o + 4 + n]; };
         const [key, o1] = s(0), [inst, o2] = s(o1), G = dv.getUint32(o2, true), R = dv.getFloat64(o2 + 4, true), [shape] = s(o2 + 12);
@@ -59,18 +82,18 @@ async function run({ local, pieces, gestures, blocks, seed = 1 }) {
   for (let k = 0; k < blocks; k++) {
     const t = (k * L) / RATE;
     M._pg_now(p, t);
-    if (!local) en.x.en_mix_now(mix, t);   // the worklet's clock as its messages arrive
+    if (!local) mix.now(t);   // the mix's clock as its messages arrive
     // each gesture a little before it is due, with its time (as the page schedules them)
     for (const [piece, g] of gestures) if (g.t <= t + 0.03 && g.t > t + 0.03 - L / RATE) assert.equal(call('pg_perform', p, piece, JSON.stringify(g)), 1, `${piece}: played`);
     deliver();
-    let lr;
-    if (local) { const q = M._pg_render(p, L); lr = M.HEAPF32.subarray(q / 4, q / 4 + 2 * L); }
-    else {
-      const q = en.check(en.x.en_mix_render(mix, L));
-      lr = en.f32.subarray(q / 4, q / 4 + 2 * L);
-      for (const b of en.out()) { const q2 = M._malloc(b.length); M.HEAPU8.set(b, q2); try { M._pg_receive(p, q2, b.length); } finally { M._free(q2); } }
+    if (local) {
+      const q = M._pg_render(p, L), lr = M.HEAPF32.subarray(q / 4, q / 4 + 2 * L);
+      left.set(lr.subarray(0, L), k * L); right.set(lr.subarray(L), k * L);
+    } else {
+      const [l, r] = mix.render();
+      left.set(l, k * L); right.set(r, k * L);
+      for (const b of mix.out()) { const q2 = M._malloc(b.length); M.HEAPU8.set(b, q2); try { M._pg_receive(p, q2, b.length); } finally { M._free(q2); } }
     }
-    left.set(lr.subarray(0, L), k * L); right.set(lr.subarray(L), k * L);
   }
   const views = Object.fromEntries(pieces.map((x) => [x, { engine: str(call('pg_engine', p, x)), modes: call('pg_modes', p, x), n: call('pg_surface_n', p, x) }]));
   return { left, right, views, seen };
@@ -101,7 +124,7 @@ test('engine: the page\'s controls through the session\'s set: new parameters, a
   assert.notEqual(rebuilt.cells, before.cells, 'its new shape');
 });
 
-test('engine: the mix and the modes in another module play the same, to the bit', { skip, timeout: 600000 }, async () => {
+test('engine: the mix on threads in its module and the modes in theirs play the same, to the bit', { skip, timeout: 600000 }, async () => {
   const pieces = ['kick', 'snare', 'hihat', 'tom1', 'crash', 'bass', 'guitar'];
   const gestures = [
     ['kick', { gesture: 'strike', u: [0.1, 0], vel: 1, t: 0.04 }], ['snare', { gesture: 'strike', u: [0.1, 0.05], vel: 0.9, t: 0.05 }],
@@ -118,5 +141,5 @@ test('engine: the mix and the modes in another module play the same, to the bit'
   assert.ok(peak(a.left) > 0.01, 'it plays');
   assert.deepEqual(b.views, a.views, 'what the voices draw');
   assert.ok(b.views.crash.modes > 0 && b.views.crash.engine === 'modal', 'the crash got its modes from the modes module');
-  for (const k of [MIX.voice, MIX.to, MIX.mix, MIX.master]) assert.ok(b.seen.has(k), `message kind ${k} crossed`);
+  for (const [name, k] of Object.entries(KIND)) assert.ok(b.seen.has(k), `message kind ${name} crossed`);
 });

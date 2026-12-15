@@ -19,7 +19,7 @@ import { tom } from '../instruments/tom.js';
 import { bass, guitar } from '../instruments/strings.js';
 import { defaultsFor } from '../instruments/controls.js';
 import { PIECES } from '../core/kit.js';
-import { Engine, head, MIX } from '../engine/host.js';
+import { Engine } from '../engine/host.js';
 
 export const ALL_INSTRUMENTS = { ...INSTRUMENTS, kick, tom, bass, guitar };
 export const specOf = (piece) => {

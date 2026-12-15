@@ -26,7 +26,7 @@ test('headless: nothing below the page names the page', () => {
   const dirs = ['core', 'cpu', 'modal', 'kick', 'strings', 'dsp', 'engine', 'parts', 'lang', 'instruments'];
   const files = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? files(join(d, f)) : f.endsWith('.js') ? [join(d, f)] : []));
   for (const d of dirs) for (const f of files(join(ROOT, 'src', d))) {
-    if (f.endsWith('worklet.js') || f.endsWith('voice-worker.js') || f.endsWith('worker.js')) continue;   // the thread entry points
+    if (f.endsWith('worklet.js') || f.endsWith('mix-worker.js') || f.endsWith('worker.js')) continue;   // the thread entry points
     const code = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');   // code, not comments
     assert.doesNotMatch(code, /\b(window|document|requestAnimationFrame|navigator\.gpu)\b|from '\.\.\/app\//, f);
   }

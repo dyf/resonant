@@ -158,23 +158,27 @@ def kit_on_cpu(page, url):
     return page.evaluate('kitPeaks()')
 
 
-def test_cpu_voices_in_threads(page, server):
-    """On the CPU engine each instrument simulates in a worker thread of its own, heard through the worklet."""
-    peaks = kit_on_cpu(page, f'{server}/dist/resonant.html#engine=gpu')
+def test_cpu_voices_in_the_mix(page, server):
+    """On the CPU engine every instrument simulates in the mix worker, side by side on its threads (four here), heard
+    through the worklet from the shared ring."""
+    peaks = kit_on_cpu(page, f'{server}/dist/resonant.html#engine=gpu&threads=4')
     assert set(peaks) == {'drum', 'kick', 'snare', 'tom1', 'tom2', 'floor', 'hihat', 'crash', 'ride'}, peaks
     for inst, p in peaks.items():
-        assert p['where'].startswith('WebAssembly in a thread'), (inst, p)
+        assert p['where'] == 'WebAssembly in the mix, on its 4 threads', (inst, p)
         assert inst == 'drum' or p['peak'] > 1e-4, (inst, p)   # the drum on show has no key
-    assert 'thread of its own' in page.inner_text('#stat')
+    assert 'in the mix, on its 4 threads' in page.inner_text('#stat')
+    usage = page.evaluate('cpuUsage()')
+    assert usage['threads'] == 4 and 0 < usage['load'] < 1, usage
     assert not page.errors, page.errors
 
 
-def test_cpu_voices_without_threads(page, server):
-    """With worker threads off (as in frames that refuse them) the voices simulate in the audio thread instead."""
-    peaks = kit_on_cpu(page, f'{server}/dist/resonant.html#engine=gpu&threads=0')
+def test_cpu_voices_in_the_mix_on_one_thread(page, server):
+    """#threads=1: the mix runs every voice on its own thread, and they all still play."""
+    peaks = kit_on_cpu(page, f'{server}/dist/resonant.html#engine=gpu&threads=1')
     for inst, p in peaks.items():
-        assert p['where'] == 'WebAssembly in the audio thread', (inst, p)
+        assert p['where'] == 'WebAssembly in the mix, on its one thread', (inst, p)
         assert inst == 'drum' or p['peak'] > 1e-4, (inst, p)
+    assert page.evaluate('cpuUsage()')['threads'] == 1
     assert not page.errors, page.errors
 
 
@@ -198,7 +202,7 @@ def test_snare_wires_throw_off(page, server):
 
 
 def test_auto_places_each_instrument(page, server):
-    """Auto (the default) runs the heads on CPU threads and the plates on the GPU; keys play each where it is.
+    """Auto (the default) runs the heads in the mix on the CPU and the plates on the GPU; keys play each where it is.
     (On a machine with cores to spare: Auto places by the CPU's budget, and this one has two.)"""
     page.add_init_script("Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => 8 })")
     page.goto(f'{server}/dist/resonant.html')
@@ -213,7 +217,7 @@ def test_auto_places_each_instrument(page, server):
     page.wait_for_timeout(1000)
     peaks = page.evaluate('kitPeaks()')
     for i in ['snare', 'kick']:
-        assert peaks[i]['where'].startswith('WebAssembly in a thread') and peaks[i]['peak'] > 1e-3, (i, peaks[i])
+        assert peaks[i]['where'].startswith('WebAssembly in the mix') and peaks[i]['peak'] > 1e-3, (i, peaks[i])
     # software WebGPU shares the CPU with the threads: the plate on the GPU is checked on its own
     page.click('#inst button[data-v=crash]')
     page.evaluate('() => { const w = document.getElementById("wash"); w.value = 0; w.dispatchEvent(new Event("input")); }')
@@ -253,15 +257,14 @@ def test_strings_play(page, server, engine, inst):
         if peaks[inst]['peak'] > 1e-3:
             break
     assert peaks[inst]['peak'] > 1e-3, peaks[inst]
-    assert peaks[inst]['where'] == 'gpu' if engine == 'gpu' else peaks[inst]['where'].startswith('WebAssembly in a thread'), peaks[inst]
+    assert peaks[inst]['where'] == 'gpu' if engine == 'gpu' else peaks[inst]['where'].startswith('WebAssembly in the mix'), peaks[inst]
     note = page.inner_text('#note') + page.inner_text('#hz')
     assert ('E1' in note or 'string' in note) if inst == 'bass' else 'E5' in note, note
     assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)
 
 
-def test_cpu_voices_share_threads(page, server):
-    """With fewer cores than voices (here: one thread to spare), CPU voices share the pool's threads, and each
-    still plays: a thread holds several voices, each in its own slot."""
+def test_mix_threads_follow_the_cores(page, server):
+    """The mix takes the cores less two (here three: one thread), and every voice still plays on it."""
     page.add_init_script("Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => 3 })")
     page.goto(f'{server}/dist/resonant.html#engine=cpu')
     wait_status(page, 'Drum on the CPU')
@@ -274,7 +277,7 @@ def test_cpu_voices_share_threads(page, server):
     page.wait_for_timeout(1500)
     peaks = page.evaluate('kitPeaks()')
     usage = page.evaluate('cpuUsage()')
-    assert usage['size'] == 1 and usage['threads'] == 1, usage
+    assert usage['threads'] == 1, usage
     for i in ['snare', 'kick']:
-        assert peaks[i]['where'].startswith('WebAssembly in a thread shared with') and peaks[i]['peak'] > 1e-3, (i, peaks[i])
+        assert peaks[i]['where'] == 'WebAssembly in the mix, on its one thread' and peaks[i]['peak'] > 1e-3, (i, peaks[i])
     assert not page.errors, page.errors

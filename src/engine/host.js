@@ -1,8 +1,7 @@
 /**
- * The engine's WebAssembly (runtime/engine/engine.cpp, dist/runtime/engine.wasm) as each of the page's threads holds
- * it: the audio worklet, a voice thread, the modes worker. Standalone: it asks only for a clock and to hear when
- * its memory grows, which works in an AudioWorklet too (no fetch, no Emscripten JavaScript). Bytes go in through
- * its memory; what it has to say comes out as messages (bytes) in its outbox.
+ * The engine's WebAssembly (runtime/engine/engine.cpp, dist/runtime/engine.wasm) as the modes worker holds it.
+ * Standalone: it asks only for a clock and to hear when its memory grows (no fetch, no Emscripten JavaScript). Bytes
+ * go in through its memory; what it has to say comes out as messages (bytes) in its outbox.
  */
 /**
  * UTF-8, by hand where the scope has no TextEncoder (an AudioWorklet's has none): ids and settings are short.
@@ -80,23 +79,4 @@ export class Engine {
     x.en_out_clear();
     return list;
   }
-}
-
-/* The head of a message to the mix (runtime/include/resonant/wire.hpp ToMix): its kind and voice, enough to route it. */
-export const MIX = { voice: 0, to: 1, mix: 2, drop: 3, master: 4 };
-export const SETUP = { ring: 0, grid: 1, kick: 2, strings: 3 };
-/** { kind, id, setup? (MixVoice: which setup), inst? (a grid's or string's instrument) } of a ToMix message. */
-export function head(b) {
-  const kind = b[0];
-  if (kind === MIX.master) return { kind };
-  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), n = dv.getUint32(1, true);
-  const id = dec.decode(b.subarray(5, 5 + n)), h = { kind, id };
-  if (kind === MIX.voice) {
-    h.setup = b[5 + n];
-    if (h.setup === SETUP.grid || h.setup === SETUP.strings) {   // their instrument comes first
-      const m = dv.getUint32(6 + n, true);
-      h.inst = dec.decode(b.subarray(10 + n, 10 + n + m));
-    }
-  }
-  return h;
 }
