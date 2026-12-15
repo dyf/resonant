@@ -99,7 +99,9 @@ export function genC(spec, cfg) {
     // (the crash and the ride) run on several threads at once
     [`${p}FG`, 'float', 'GM*GM'],
     // the rows in KIT_NB bands (reset), and each band's share of every sum a step takes across cells (runPart)
-    [`${p}BAND`, 'unsigned', '16'], [`${p}PART`, 'float', `KIT_NB*${cc ? cc.PW : 1}u`]];
+    [`${p}BAND`, 'unsigned', '16'], [`${p}PART`, 'float', `KIT_NB*${cc ? cc.PW : 1}u`],
+    // (with the contact) where each band's facing pairs start in PAIRS
+    ...(CT ? [[`${p}PBAND`, 'unsigned', '16']] : [])];
   /* an exported function p_name(S, ...extra) whose body runs in p_name_, with the struct's arrays as restrict
      parameters by their old names, and the parameters as a local copy Q */
   const kernel = (name, ret, body, extra = { params: '', args: '' }) => `
@@ -205,7 +207,14 @@ ${kernel('reset', 'void', `
       ${p}BAND[b] = (unsigned)j;
     }
     ${p}BAND[KIT_NB] = G > 4u ? (unsigned)(G - 2u) : 2u;
-  }`)}
+  }${CT ? `
+  { /* each band's facing pairs (the pairs go row by row, and a pair is in one row: the cymbals side by side) */
+    unsigned n = 0;
+    for (unsigned b = 0; b <= KIT_NB; b++) {
+      while (n < ${p}NPAIRS && ${p}PAIRS[n] / G < ${p}BAND[b]) n++;
+      ${p}PBAND[b] = n;
+    }
+  }` : ''}`)}
 /* One batch as part tid of nt (docs/native.md, step 12): this part simulates its bands of rows, and sync(ctx) waits
    for every part (a barrier) where a phase reads what other bands wrote. Any nt gives the same bits. The arrays stay
    restrict: between barriers each part writes only its own bands' cells (and its own bands' sums). */
@@ -247,14 +256,13 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
     } else if (fingerOn) {${sweep('finger')}` : ''}
     } else {${sweep(null)}
     }${CT ? `
-    SYNC();   /* the contact reads both cymbals' cells: any band's */
-    { /* contact: press the facing cells apart (see contactF); the pairs in KIT_NB fixed chunks, a part's chunks as its
-         bands, each chunk's sums its own */
+    { /* contact: press the facing cells apart (see contactF). A pair is two cells of one row, so this part's bands'
+         pairs are its own cells, swept just now: no barrier. Each band's sums its own. */
       const ix OFF = G / 2u;
       const float u = 1.0f / (1.0f + Q.s0);   /* both cymbals' force factor, as the GPU's split kernel (the finger's damping left out) */
       for (unsigned c = bA; c < bZ; c++) {${cc ? `
       ${cc.chunkStart}` : ''}
-      for (ix n = (ix)${p}NPAIRS*c/KIT_NB; n < (ix)${p}NPAIRS*(c + 1u)/KIT_NB; n++) {
+      for (ix n = ${p}PBAND[c]; n < ${p}PBAND[c + 1u]; n++) {
         const ix k = ${p}PAIRS[n], kb = k + OFF; const float gp = F_${CT.field}[k];
         { /* the air squeezed between them (see the WGSL) */
           const float hs = fmaxf(gp + actZ + A[V + k] - A[V + kb], Q.${CT.squeezeMin}), eta = fminf(0.5f, Q.${CT.squeeze} / (hs*hs*hs));
@@ -286,7 +294,7 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
   }
   /* flush values heading for subnormal floats (WebAssembly doesn't, and they are ~100x slower): a slice each */
   for (ix i = 2*NN*tid_/nt_; i < 2*NN*(tid_ + 1u)/nt_; i++) if (fabsf(A[i]) < 1e-25f) A[i] = 0;
-  if (tid_ == 0u) { ${p}cu = cu;${cc ? ` ${cc.store}` : ''} }
+  if (tid_ == 0u) { ${p}cu = cu;${cc ? ` ${cc.finish ?? ''} ${cc.store}` : ''} }
   #undef SYNC
   return oi;`, { params: ', const unsigned tid_, const unsigned nt_, void (*sync_)(void *), void *ctx_', args: ', tid_, nt_, sync_, ctx_' })}
 /* one batch on the calling thread alone */

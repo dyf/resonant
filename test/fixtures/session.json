@@ -23,12 +23,12 @@
   "sha": "68f9eee4a2007d756bc560f1fc2c56f1"
  },
  "all: left": {
-  "sha": "f8ce027cbf50fb4858527dded077c68c",
+  "sha": "32bd1bd8dd54abd0eac3b65192de4854",
   "n": 24000,
   "peak": 0.8755991458892822
  },
  "all: right": {
-  "sha": "34b25106a1870ffb7a052ed03e7c830e",
+  "sha": "b368256a046826ab5937a9f9299e3c1b",
   "n": 24000,
   "peak": 0.9339658617973328
  },
@@ -58,7 +58,7 @@
   "peak": 0.5099371075630188
  },
  "all: stem hihat": {
-  "sha": "7c10ccb92ea8f24faf5a64c68bef8230",
+  "sha": "a781e8b687d1fd51c7fea358c1a7f37e",
   "n": 24000,
   "peak": 0.2626931667327881
  },
@@ -86,14 +86,14 @@
   "sha": "f84cc431092c95af9feec201800ee3fb"
  },
  "cached: left": {
-  "sha": "a17f4582649fe34df39b7f0d25873c2c",
+  "sha": "05aa5550bed11ef4e62710b8a702ac73",
   "n": 115200,
   "peak": 0.9431633949279785
  },
  "cached: right": {
-  "sha": "95e23db86d62681b38c2d1bdfcd8566d",
+  "sha": "956fb08014b090457158e94536a2f14c",
   "n": 115200,
-  "peak": 0.8762058019638062
+  "peak": 0.8762056231498718
  },
  "cached: stem crash": {
   "sha": "1c13e7fdc32f7733a22db9522d1ce756",
@@ -111,7 +111,7 @@
   "peak": 0.12740492820739746
  },
  "cached: stem hihat": {
-  "sha": "722212c33f5c7eff254248121da4a83a",
+  "sha": "ad9d54c782b1a952bd0be19c9d162a12",
   "n": 115200,
   "peak": 0.5116899013519287
  },
@@ -139,12 +139,12 @@
   "sha": "7c63ddde3ce83272bd5e42a829ab2248"
  },
  "drums: left": {
-  "sha": "05aeda17410dc4022e55ebbf10e1e7ae",
+  "sha": "8bafe412c4af4a711acd93c2d16e41fb",
   "n": 76800,
   "peak": 0.9214099049568176
  },
  "drums: right": {
-  "sha": "19b2217035d88e4108ca14571192bd83",
+  "sha": "ec7e865bfaffc2909ecfcf96393a4da1",
   "n": 76800,
   "peak": 0.8922365307807922
  },
@@ -159,7 +159,7 @@
   "peak": 0.8114767074584961
  },
  "drums: stem hihat": {
-  "sha": "866fb15a4c0ba01e6566c8a7bd4cdbd8",
+  "sha": "9b4bc316c6b1d021c7481b52cc179ad9",
   "n": 76800,
   "peak": 0.28075605630874634
  },
@@ -177,12 +177,12 @@
   "sha": "ad6d48dea0e87fffecd5cba351be3805"
  },
  "groove: left": {
-  "sha": "306150d6a5e22115e6f8f7fe297f1c50",
+  "sha": "829066d3e465104a710ae1230604481c",
   "n": 120000,
   "peak": 0.895579993724823
  },
  "groove: right": {
-  "sha": "a1fa2f0b0fd85e23b825259e25fc23e1",
+  "sha": "e0a81d8ba7d25ef89aa828e12d7eb8d0",
   "n": 120000,
   "peak": 0.7795760631561279
  },
@@ -202,9 +202,9 @@
   "peak": 0.19758939743041992
  },
  "groove: stem hihat": {
-  "sha": "db82a8afbb2fd1a07ff6e4a8926cf43f",
+  "sha": "870c0368a723c0680f7acb88d3c924ad",
   "n": 120000,
-  "peak": 0.24008959531784058
+  "peak": 0.23836001753807068
  },
  "groove: stem kick": {
   "sha": "0a1ef59e56d50b3734607212bfe5ed69",

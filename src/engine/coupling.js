@@ -270,7 +270,12 @@ function cStretch(spec, p) {
   // an index computed per cell, which would stop the compiler vectorising the row loops
   const add = (arr, x) => (NP === 1 ? `${arr}[0] += ${x};` : `{ const float w_ = F_top[k], x_ = ${x}; ${arr}[0] += w_*x_; ${arr}[1] += (1 - w_)*x_; }`);
   const pick = (arr) => (NP === 1 ? `${arr}[0]` : `(F_top[k] > 0.5f ? ${arr}[0] : ${arr}[1])`);
-  const B = bandSums(spec, p, NP, 3 * NP, NP), { PW, PRE, band, mine } = B;
+  // the first pass's sums in two sets, by the step's parity: added up at the next step (as V of the previous state),
+  // while this step's are written
+  const B = bandSums(spec, p, NP, 3 * NP, 2 * NP), { PW, PRE, band, mine } = B;
+  const q2Sums = (set) => `for (int pl = 0; pl < ${NP}; pl++) { float a = 0; for (unsigned b = 0; b < KIT_NB; b++) a += ${p}PART[b*${PW}u + ${PRE}u + (${set})*${NP}u + pl]; VK[3*pl + 1] = a; }`;
+  // the slope term a row beyond band b (r: that row; jr: the band's row next to it, whose span it is wanted over)
+  const halo = (h, r, jr) => `for (ix i = ${p}LO[${jr}]; i < ${p}HI[${jr}]; i++) { const ix k = (${r})*G + i; const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = ${p}M[k]*0.5f*(gx*gx + gy*gy); ${h}[i] = q*gy; }`;
   // band b's slopes, and its share of each plate's sum of q^2 (Q2)
   const sumsBand = `
         float Q2[${NP}] = {${Array(NP).fill('0').join(', ')}};
@@ -291,10 +296,14 @@ function cStretch(spec, p) {
     fns: (kernel) => kernel('vkInit', 'void', vkInit(`${p}cu`)),
     addr: `case 31: return ${p}AT(${p}vk);`,
     reset: `for (ix i = 0; i < NN; i++) { ${p}QX[i] = ${p}QY[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl] = 1.4142136e-6f; ${p}vk[3*pl + 1] = 0; }`,
+    // no barrier: a part makes the slope term a row beyond its own edges itself (the same expression of the same cells
+    // as the part next to it: the same bits), and the sums of q^2 are wanted only at the next step
     pre: `
     const int vkOn = ${Q} > 0;
-    if (vkOn && VK[2] != ${Q}) { SYNC(); if (tid_ == 0u) ${vkInit('cu')} SYNC(); ${B.reload} }
+    int restarted = 0;
+    if (vkOn && VK[2] != ${Q}) { SYNC(); if (tid_ == 0u) ${vkInit('cu')} SYNC(); ${B.reload} restarted = 1; }
     if (vkOn) {
+      if (s > 0u && !restarted) ${q2Sums('(s - 1u) & 1u')}   /* the last step's, every band's (after its barrier) */
       float c[${NP}];
       for (int pl = 0; pl < ${NP}; pl++) {
         const float tgt = sqrtf(2*(0.5f*${Q}*VK[3*pl + 1] + ${VK_EPS}f));   /* V of the previous state */
@@ -303,12 +312,22 @@ function cStretch(spec, p) {
       }
       { const float *Au = A + U;
         for (unsigned b = bA; b < bZ; b++) {${sumsBand}
-          for (int pl = 0; pl < ${NP}; pl++) ${p}PART[b*${PW}u + ${PRE}u + pl] = Q2[pl];
+          for (int pl = 0; pl < ${NP}; pl++) ${p}PART[b*${PW}u + ${PRE}u + (s & 1u)*${NP}u + pl] = Q2[pl];
+        }
+        if (jZ > jA) {
+          float hl[GM], hh[GM];   /* QY of the rows just outside this part's */
+          const int edgeA = bA > 0u, edgeZ = bZ < KIT_NB;   /* (another part's rows beyond: not the grid's edge) */
+          if (edgeA) { ${halo('hl', 'jA - 1u', 'jA')} }
+          if (edgeZ) { ${halo('hh', 'jZ', 'jZ - 1u')} }
+          for (ix j = jA; j < jZ; j++) {
+            const float *up = edgeA && j == jA ? hl : ${p}QY + (j - 1u)*G, *dn = edgeZ && j + 1u == jZ ? hh : ${p}QY + (j + 1u)*G;
+            const ix lo = ${p}LO[j], hi = ${p}HI[j];
+            for (ix i = lo; i < hi; i++) { const ix k = j*G + i; const float m = ${p}M[k]; ${p}GV[k] = m*${pick('c')}*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(dn[i] - up[i])); }
+          }
         } }
-      SYNC();   /* GV reads QX and QY a cell into the next bands; Q2 sums every band */
-      for (int pl = 0; pl < ${NP}; pl++) { float a = 0; for (unsigned b = 0; b < KIT_NB; b++) a += ${p}PART[b*${PW}u + ${PRE}u + pl]; VK[3*pl + 1] = a; }
-      ${mine(`${p}GV[k] = m*${pick('c')}*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(${p}QY[k+G] - ${p}QY[k-G]));`)}
     }`,
+    // the batch's last step's sums of q^2, for the next batch (part 0, after the last barrier)
+    finish: `if (${Q} > 0 && Q.steps > 0u) ${q2Sums('(Q.steps - 1u) & 1u')}`,
     // unconditional, so the sweep vectorises (with the crash off the sums go unused)
     sweep: `{ const float gk = ${p}GV[k]; ${p}UD[k] = ud; ${add('vkP1', 'gk*(un - pv)')} ${add('vkP2', 'ud*gk*gk')} }`,
     // after the sweep (and the contact, and a barrier)
