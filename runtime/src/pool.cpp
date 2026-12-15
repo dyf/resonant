@@ -67,7 +67,7 @@ struct Domains {
     if (masks.size() >= 2 && was.Mask) SetThreadGroupAffinity(GetCurrentThread(), &was, nullptr);
   }
 #elif defined(__linux__)
-  std::vector<int> of;            // each CPU's domain
+  std::vector<int> domainOf;      // each CPU's domain
   std::vector<cpu_set_t> sets;    // each domain's CPUs
   Domains() {
     std::vector<std::string> seen;
@@ -75,7 +75,7 @@ struct Domains {
       std::ifstream f("/sys/devices/system/cpu/cpu" + std::to_string(c) + "/cache/index3/shared_cpu_list");
       if (!f) {
         if (c >= int(std::thread::hardware_concurrency())) break;
-        of.push_back(0);
+        domainOf.push_back(0);
         continue;
       }
       std::string list;
@@ -93,14 +93,14 @@ struct Domains {
         }
         sets.push_back(s);
       }
-      of.push_back(int(d));
+      domainOf.push_back(int(d));
     }
   }
   unsigned count() const { return sets.empty() ? 1 : unsigned(sets.size()); }
   unsigned here() const {
     if (sets.size() < 2) return 0;
     const int c = sched_getcpu();
-    return c >= 0 && c < int(of.size()) ? unsigned(of[c]) : 0;
+    return c >= 0 && c < int(domainOf.size()) ? unsigned(domainOf[c]) : 0;
   }
   unsigned width(unsigned d) const { return sets.size() < 2 ? 1 : unsigned(CPU_COUNT(&sets[d])); }
   struct Was {
