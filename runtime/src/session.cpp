@@ -727,7 +727,8 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
   Voice *v = voice(piece);
   if (!v) return;   // applied when it is built
   if (std::find(needs.begin(), needs.end(), "rebuild") != needs.end()) {
-    build(piece);
+    // where it runs stays (the page places by its own Auto), unless that is what changed
+    build(piece, values.get("backend") ? std::nullopt : std::optional<std::string>(v->backend));
     return;
   }
   for (const std::string &n : needs) {

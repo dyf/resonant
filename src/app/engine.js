@@ -191,6 +191,22 @@ export class Band {
     this.route();
     return r > 0 ? v : null;
   }
+  /**
+   * A change to a piece's settings, applied as its controls' declarations say (the session's set: new parameters,
+   * a rebuild where it runs, a call, a gesture for a rod at its time at). The piece's voice after it (new if it
+   * was rebuilt), or null.
+   */
+  async set(piece, values, at) {
+    await this.ready;
+    this.now();
+    if (!this.E.call('pg_set', this.p, piece, JSON.stringify(values), at ?? -1)) console.warn(`${piece}:`, this.E.str(this.E.M._pg_error()));
+    this.route();
+    let v = this.voices.get(piece);
+    if (!v) return null;
+    v.refresh();
+    if (v.info.id && v.info.id !== v.id) { v = new Voice(this, piece, v.info.id); this.voices.set(piece, v); v.refresh(); }
+    return v;
+  }
   /** A piece struck where its player lands (where: a place of the player's own), scattered a little. */
   async play(piece, vel, at, where) {
     const v = await this.voiceFor(piece);

@@ -593,8 +593,13 @@ between steps.
      on the page (natively 7x to 19x), and the whole kit as Auto places it 4.1x on its CPU threads, from 1.0x;
      the same floats in WebAssembly (the fixtures). The cymbals keep theirs until the fixtures are re-recorded
      (below): any change to their `run` moved their coupling's sums by a rounding under `-ffast-math`;
-   - the page applies its controls' changes itself (`apply()` in `src/app/main.js`); the session's `set`
-     does the same from the controls' declarations, and the page should call it;
+   - *(Done.)* The page applied its controls' changes itself (`apply()` in `src/app/main.js`), the same work
+     the session's `set` does from the controls' declarations. It now calls `set` (`pg_set`, the facade's
+     `set`) and only redraws. One difference came up: a rebuild in `set` (the shape) placed the voice from
+     its settings, where the page places by its own Auto; it now stays where it runs unless `backend` is what
+     changed (the offline renderer places from the settings, so its renders are the same). In
+     `engine.test.js`: a slider gives new parameters, a shape rebuilds in place on the CPU though the setting
+     says the GPU (placed from the settings, it asks for a GPU the test's session has none of, and fails);
    - the GPU references (step 0) against the native GPU (step 5's leftover);
    - wasi-sdk: the kernels in the engine's WebAssembly are still its build, so the fixtures stay bit for
      bit; with them re-recorded on Emscripten's clang, it can go.
