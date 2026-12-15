@@ -125,6 +125,37 @@ export function cStencils(a) {
   return { xx: one('xx'), yy: one('yy'), xy: one('xy') };
 }
 
+/*
+ * The C pieces run in a batch's parts (src/engine/c.js runPart: a part's bands of rows, SYNC() a barrier between
+ * them). A sum across cells is kept per band, in the state (PART, PW floats a band), and added up in band order by
+ * every part alike, so the bits never depend on how many parts ran. Per band: [0, NP) the sweep's sums of g (u' - u_),
+ * [NP, 2 NP) its sums of ud g^2, [2 NP, 3 NP) the contact's (by chunk of pairs), then the first pass's own (PRE).
+ * Every part keeps the coupling's words as a local copy (VK); part 0 stores them at the batch's end.
+ */
+/** Row loops over each row's inside span (m the 0/1 mask, so the compiler can vectorise): rows j0 .. j1. */
+const rowsFrom = (p, j0, j1) => (body) => `for (ix j = ${j0}; j < ${j1}; j++) { const ix lo = ${p}LO[j], hi = ${p}HI[j]; for (ix i = lo; i < hi; i++) { const ix k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
+/** The pieces every coupling kind shares: its sums per band (NP of each), its words (NVK), their local copy. */
+function bandSums(spec, p, NP, NVK, PRE_W) {
+  const PW = 3 * NP + PRE_W;
+  const zero = `{${Array(NP).fill('0').join(', ')}}`;
+  return {
+    PW, PRE: 3 * NP,
+    band: rowsFrom(p, `${p}BAND[b]`, `${p}BAND[b + 1u]`),   // band b's rows
+    mine: rowsFrom(p, 'jA', 'jZ'),                         // this part's
+    local: `float VK[${NVK}]; for (int i = 0; i < ${NVK}; i++) VK[i] = ${p}vk[i];`,
+    store: `for (int i = 0; i < ${NVK}; i++) ${p}vk[i] = VK[i];`,
+    reload: `for (int i = 0; i < ${NVK}; i++) VK[i] = ${p}vk[i];`,
+    bandStart: `float vkP1[${NP}] = ${zero}, vkP2[${NP}] = ${zero};`,
+    bandEnd: `for (int pl = 0; pl < ${NP}; pl++) { ${p}PART[b*${PW}u + pl] = vkP1[pl]; ${p}PART[b*${PW}u + ${NP} + pl] = vkP2[pl]; }`,
+    chunkStart: `float vkP1[${NP}] = ${zero};`,
+    chunkEnd: `for (int pl = 0; pl < ${NP}; pl++) ${p}PART[c*${PW}u + ${2 * NP} + pl] = vkP1[pl];`,
+    /** s1, s2: plate pl's sums over every band (and the contact's chunks), in order */
+    sums: (pl) => `float s1 = 0, s2 = 0;
+        for (unsigned b = 0; b < KIT_NB; b++) { s1 += ${p}PART[b*${PW}u + ${pl}]; s2 += ${p}PART[b*${PW}u + ${NP} + ${pl}]; }${spec.contact ? `
+        for (unsigned c = 0; c < KIT_NB; c++) s1 += ${p}PART[c*${PW}u + ${2 * NP} + ${pl}];` : ''}`,
+  };
+}
+
 /**
  * C pieces for genC (names use the instrument prefix p). Grid-indexed arrays:
  * PSI (stress modes / sqrt(mu)), P1..P3 (S times smoothed second differences), NV, GV (g), UD.
@@ -133,57 +164,68 @@ export function cCoupling(spec, p) {
   if (!spec.coupling) return null;
   if (spec.coupling.kind === 'stretch') return cStretch(spec, p);
   const NA = spec.coupling.airyModes + 2, Q = `Q.${spec.coupling.strength}`;
-  // row sweeps over each row's inside span; m is the 0/1 mask, so the compiler can vectorise
-  const rows = (body) => `for (ix j = 2; j < G - 2; j++) { const ix lo = ${p}LO[j], hi = ${p}HI[j]; for (ix i = lo; i < hi; i++) { const ix k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
+  const B = bandSums(spec, p, 1, 3, NA), { PW, PRE, band, mine } = B;
   const su = cStencils('Au'), sp = (a) => cStencils(a);
   const P1 = sp(`${p}P1`), P2 = sp(`${p}P2`), P3 = sp(`${p}P3`);
-  const stress = `
-      const float *Au = A + U; float *nv = ${p}NV;
-      ${rows(`const float xx = ${su.xx}, yy = ${su.yy}, xy = ${su.xy}; nv[k] = m*2*(xx*yy - xy*xy); ${p}P1[k] = m*xx; ${p}P2[k] = m*yy; ${p}P3[k] = m*xy;`)}
-      for (ix n = 0; n < na; n++) { const float *ps = ${p}PSI + n*NN; float a = 0; ${rows('a += ps[k]*nv[k]; (void)m;')} g[n] = a; }
-      float V = 0; for (ix n = 0; n < na; n++) V += g[n]*g[n];
-      V *= 0.5f*${Q};`;
-  // r = sqrt(2 (V + EPS)) for the current displacement, after a reset or a handover: vkInit, and inline in run
-  // (where a call would reach run's restrict arrays behind its back)
-  const vkInit = `{
-  const ix U = ${p}cu*NN, na = (unsigned)${p}vk[1];
-  float g[${NA}];
-  ${stress}
+  const stressCell = `const float xx = ${su.xx}, yy = ${su.yy}, xy = ${su.xy}; nv[k] = m*2*(xx*yy - xy*xy); ${p}P1[k] = m*xx; ${p}P2[k] = m*yy; ${p}P3[k] = m*xy;`;
+  // band b's in-plane stress, and its share of each g[n] (to: where each share goes)
+  const stressBand = (to) => `
+        ${band(stressCell)}
+        for (ix n = 0; n < na; n++) { const float *ps = ${p}PSI + n*NN; float a = 0; ${band('a += ps[k]*nv[k]; (void)m;')} ${to}; }`;
+  // r = sqrt(2 (V + EPS)) for the current displacement, after a reset or a handover: vkInit, and in a batch (part 0,
+  // alone) where a call would reach runPart's restrict arrays behind its back. Every band, its shares added in order
+  // as the parts add theirs.
+  const vkInit = (cu) => `{
+  const ix U = ${cu}*NN, na = (unsigned)${p}vk[1];
+  float g[${NA}] = {0};
+  const float *Au = A + U; float *nv = ${p}NV;
+  for (unsigned b = 0; b < KIT_NB; b++) {${stressBand('g[n] += a')}
+  }
+  float V = 0; for (ix n = 0; n < na; n++) V += g[n]*g[n];
+  V *= 0.5f*${Q};
   ${p}vk[0] = sqrtf(2*(V + ${VK_EPS}f)); ${p}vk[2] = ${Q};
 }`;
   return {
+    ...B,
     // the state's arrays (genC puts them in the instrument's struct); vk: [0] SAV variable r at the half step,
     // [1] number of stress modes, [2] strength r was set for
     arrays: [[`${p}PSI`, 'float', `${NA}*GM*GM`], ...['NV', 'P1', 'P2', 'P3', 'GV', 'UD'].map((n) => [`${p}${n}`, 'float', 'GM*GM']), [`${p}vk`, 'float', '3']],
     init: `${p}AT(${p}vk)[0] = 1.4142136e-6f; ${p}AT(${p}vk)[1] = 0; ${p}AT(${p}vk)[2] = 0;`,
-    fns: (kernel) => kernel('vkInit', 'void', vkInit),
+    fns: (kernel) => kernel('vkInit', 'void', vkInit(`${p}cu`)),
     addr: `case 30: return ${p}AT(${p}PSI); case 31: return ${p}AT(${p}vk);`,
     reset: `for (ix i = 0; i < NN; i++) { ${p}NV[i] = ${p}P1[i] = ${p}P2[i] = ${p}P3[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } ${p}vk[0] = 1.4142136e-6f;`,
     // before the sweep: in-plane stress from the displacement, then g on every cell
     pre: `
-    float vkP1 = 0, vkP2 = 0;
-    const int vkOn = ${Q} > 0 && ${p}vk[1] > 0;
-    /* a new strength (the wash control moved) changes V: restart r from it, or SAV loses track */
-    if (vkOn && ${p}vk[2] != ${Q}) ${vkInit}
+    const int vkOn = ${Q} > 0 && VK[1] > 0;
+    /* a new strength (the wash control moved) changes V: restart r from it, or SAV loses track (part 0, alone) */
+    if (vkOn && VK[2] != ${Q}) { SYNC(); if (tid_ == 0u) ${vkInit('cu')} SYNC(); ${B.reload} }
     if (vkOn) {
-      const unsigned na = (unsigned)${p}vk[1];
+      const unsigned na = (unsigned)VK[1];
+      { const float *Au = A + U; float *nv = ${p}NV;
+        for (unsigned b = bA; b < bZ; b++) {${stressBand(`${p}PART[b*${PW}u + ${PRE}u + n] = a`)}
+        } }
+      SYNC();   /* g sums every band */
       float g[${NA}];
-      ${stress}
+      for (ix n = 0; n < na; n++) { float a = 0; for (unsigned b = 0; b < KIT_NB; b++) a += ${p}PART[b*${PW}u + ${PRE}u + n]; g[n] = a; }
+      float V = 0; for (ix n = 0; n < na; n++) V += g[n]*g[n];
+      V *= 0.5f*${Q};
       const float tgt = sqrtf(2*(V + ${VK_EPS}f)), two_r = 2/tgt;
-      if (${p}vk[0] > ${RELAX.toFixed(1)}f*tgt) ${p}vk[0] = ${RELAX.toFixed(1)}f*tgt;   /* relaxation: r may not run far above sqrt(2V) */
+      if (VK[0] > ${RELAX.toFixed(1)}f*tgt) VK[0] = ${RELAX.toFixed(1)}f*tgt;   /* relaxation: r may not run far above sqrt(2V) */
       for (ix n = 0; n < na; n++) g[n] *= ${Q};
-      ${rows(`float S = 0; for (ix n = 0; n < na; n++) S += g[n]*${p}PSI[n*NN + k]; ${p}P1[k] *= S; ${p}P2[k] *= S; ${p}P3[k] *= S; (void)m;`)}
-      ${rows(`${p}GV[k] = m*two_r*(${P1.yy} + ${P2.xx} - 2*${P3.xy});`)}
+      ${mine(`float S = 0; for (ix n = 0; n < na; n++) S += g[n]*${p}PSI[n*NN + k]; ${p}P1[k] *= S; ${p}P2[k] *= S; ${p}P3[k] *= S; (void)m;`)}
+      SYNC();   /* GV's stencils reach two rows into the next bands */
+      ${mine(`${p}GV[k] = m*two_r*(${P1.yy} + ${P2.xx} - 2*${P3.xy});`)}
     }`,
     // inside the sweep, after the instrument's update (un, ud, pv = previous displacement)
     // unconditional, so the sweep vectorises (with the coupling off the sums go unused)
-    sweep: `{ const float gk = ${p}GV[k]; ${p}UD[k] = ud; vkP1 += gk*(un - pv); vkP2 += ud*gk*gk; }`,
-    // after the sweep: the Sherman-Morrison correction and the SAV update
+    sweep: `{ const float gk = ${p}GV[k]; ${p}UD[k] = ud; vkP1[0] += gk*(un - pv); vkP2[0] += ud*gk*gk; }`,
+    // after the sweep (and a barrier): the Sherman-Morrison correction and the SAV update
     post: `
     if (vkOn) {
-      const float r = ${p}vk[0], gy = vkP1 - r*vkP2, beta = gy/(4 + vkP2), f = r + beta;
-      ${rows(`A[V + k] -= ${p}UD[k]*${p}GV[k]*f; (void)m;`)}
-      ${p}vk[0] = fmaxf(0, r + 0.5f*(gy - beta*vkP2));   /* r >= 0: clamping only removes energy */
+      ${B.sums(0)}
+      const float r = VK[0], gy = s1 - r*s2, beta = gy/(4 + s2), f = r + beta;
+      ${mine(`A[V + k] -= ${p}UD[k]*${p}GV[k]*f; (void)m;`)}
+      VK[0] = fmaxf(0, r + 0.5f*(gy - beta*s2));   /* r >= 0: clamping only removes energy */
     }`,
   };
 }
@@ -228,49 +270,58 @@ function cStretch(spec, p) {
   // an index computed per cell, which would stop the compiler vectorising the row loops
   const add = (arr, x) => (NP === 1 ? `${arr}[0] += ${x};` : `{ const float w_ = F_top[k], x_ = ${x}; ${arr}[0] += w_*x_; ${arr}[1] += (1 - w_)*x_; }`);
   const pick = (arr) => (NP === 1 ? `${arr}[0]` : `(F_top[k] > 0.5f ? ${arr}[0] : ${arr}[1])`);
-  const rows = (body) => `for (ix j = 2; j < G - 2; j++) { const ix lo = ${p}LO[j], hi = ${p}HI[j]; for (ix i = lo; i < hi; i++) { const ix k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
-  const sums = `
-      const float *Au = A + U; float Q2[${NP}] = {0};
-      ${rows(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); ${add('Q2', 'q*q')} ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
-  // vkInit, and inline in run (see cCoupling)
-  const vkInit = `{
-  const ix U = ${p}cu*NN;
-  ${sums}
-  for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl + 1] = Q2[pl]; ${p}vk[3*pl] = sqrtf(2*(0.5f*${Q}*Q2[pl] + ${VK_EPS}f)); ${p}vk[3*pl + 2] = ${Q}; }
+  const B = bandSums(spec, p, NP, 3 * NP, NP), { PW, PRE, band, mine } = B;
+  // band b's slopes, and its share of each plate's sum of q^2 (Q2)
+  const sumsBand = `
+        float Q2[${NP}] = {${Array(NP).fill('0').join(', ')}};
+        ${band(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); ${add('Q2', 'q*q')} ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
+  // vkInit, and in a batch (part 0, alone; see cCoupling): every band, their shares added in order
+  const vkInit = (cu) => `{
+  const ix U = ${cu}*NN; const float *Au = A + U; float Q2t[${NP}] = {${Array(NP).fill('0').join(', ')}};
+  for (unsigned b = 0; b < KIT_NB; b++) {${sumsBand}
+    for (int pl = 0; pl < ${NP}; pl++) Q2t[pl] += Q2[pl];
+  }
+  for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl + 1] = Q2t[pl]; ${p}vk[3*pl] = sqrtf(2*(0.5f*${Q}*Q2t[pl] + ${VK_EPS}f)); ${p}vk[3*pl + 2] = ${Q}; }
 }`;
   return {
+    ...B,
     // per plate, vk: [0] SAV variable r, [1] sum q^2 of the latest state, [2] strength r was set for
     arrays: [...['QX', 'QY', 'GV', 'UD'].map((n) => [`${p}${n}`, 'float', 'GM*GM']), [`${p}vk`, 'float', `${3 * NP}`]],
     init: `for (int pl = 0; pl < ${NP}; pl++) { ${p}AT(${p}vk)[3*pl] = 1.4142136e-6f; ${p}AT(${p}vk)[3*pl + 1] = 0; ${p}AT(${p}vk)[3*pl + 2] = 0; }`,
-    fns: (kernel) => kernel('vkInit', 'void', vkInit),
+    fns: (kernel) => kernel('vkInit', 'void', vkInit(`${p}cu`)),
     addr: `case 31: return ${p}AT(${p}vk);`,
     reset: `for (ix i = 0; i < NN; i++) { ${p}QX[i] = ${p}QY[i] = ${p}GV[i] = 0; ${p}UD[i] = 1; } for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl] = 1.4142136e-6f; ${p}vk[3*pl + 1] = 0; }`,
     pre: `
-    float vkP1[${NP}] = {0}, vkP2[${NP}] = {0};
     const int vkOn = ${Q} > 0;
-    if (vkOn && ${p}vk[2] != ${Q}) ${vkInit}
+    if (vkOn && VK[2] != ${Q}) { SYNC(); if (tid_ == 0u) ${vkInit('cu')} SYNC(); ${B.reload} }
     if (vkOn) {
       float c[${NP}];
       for (int pl = 0; pl < ${NP}; pl++) {
-        const float tgt = sqrtf(2*(0.5f*${Q}*${p}vk[3*pl + 1] + ${VK_EPS}f));   /* V of the previous state */
+        const float tgt = sqrtf(2*(0.5f*${Q}*VK[3*pl + 1] + ${VK_EPS}f));   /* V of the previous state */
         c[pl] = -${Q}/tgt;
-        if (${p}vk[3*pl] > ${RELAX.toFixed(1)}f*tgt) ${p}vk[3*pl] = ${RELAX.toFixed(1)}f*tgt;
+        if (VK[3*pl] > ${RELAX.toFixed(1)}f*tgt) VK[3*pl] = ${RELAX.toFixed(1)}f*tgt;
       }
-      ${sums}
-      for (int pl = 0; pl < ${NP}; pl++) ${p}vk[3*pl + 1] = Q2[pl];
-      ${rows(`${p}GV[k] = m*${pick('c')}*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(${p}QY[k+G] - ${p}QY[k-G]));`)}
+      { const float *Au = A + U;
+        for (unsigned b = bA; b < bZ; b++) {${sumsBand}
+          for (int pl = 0; pl < ${NP}; pl++) ${p}PART[b*${PW}u + ${PRE}u + pl] = Q2[pl];
+        } }
+      SYNC();   /* GV reads QX and QY a cell into the next bands; Q2 sums every band */
+      for (int pl = 0; pl < ${NP}; pl++) { float a = 0; for (unsigned b = 0; b < KIT_NB; b++) a += ${p}PART[b*${PW}u + ${PRE}u + pl]; VK[3*pl + 1] = a; }
+      ${mine(`${p}GV[k] = m*${pick('c')}*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(${p}QY[k+G] - ${p}QY[k-G]));`)}
     }`,
     // unconditional, so the sweep vectorises (with the crash off the sums go unused)
     sweep: `{ const float gk = ${p}GV[k]; ${p}UD[k] = ud; ${add('vkP1', 'gk*(un - pv)')} ${add('vkP2', 'ud*gk*gk')} }`,
+    // after the sweep (and the contact, and a barrier)
     post: `
     if (vkOn) {
       float f[${NP}];
       for (int pl = 0; pl < ${NP}; pl++) {
-        const float r = ${p}vk[3*pl], gy = vkP1[pl] - r*vkP2[pl], beta = gy/(4 + vkP2[pl]);
+        ${B.sums('pl')}
+        const float r = VK[3*pl], gy = s1 - r*s2, beta = gy/(4 + s2);
         f[pl] = r + beta;
-        ${p}vk[3*pl] = fmaxf(0, r + 0.5f*(gy - beta*vkP2[pl]));
+        VK[3*pl] = fmaxf(0, r + 0.5f*(gy - beta*s2));
       }
-      ${rows(`A[V + k] -= ${p}UD[k]*${p}GV[k]*${pick('f')}; (void)m;`)}
+      ${mine(`A[V + k] -= ${p}UD[k]*${p}GV[k]*${pick('f')}; (void)m;`)}
     }`,
   };
 }

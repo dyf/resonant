@@ -74,7 +74,7 @@ export function assembliesInc(list = ASSEMBLIES) {
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PICKUP = { displacement: 0, velocity: 1, acceleration: 2 };
 const COUPLING = { none: 'CouplingKind::none', stretch: 'CouplingKind::stretch', vk: 'CouplingKind::vk' };
-const KERNELS = ['size', 'init', 'setG', 'gmax', 'addr', 'cur', 'reset', 'run'];
+const KERNELS = ['size', 'init', 'setG', 'gmax', 'addr', 'cur', 'reset', 'run', 'runPart'];
 
 /** The parameter (by index) that fn of the parameters returns, checked on two assignments; -1 without fn. */
 function paramOf(spec, fn, what) {

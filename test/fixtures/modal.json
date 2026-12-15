@@ -1,63 +1,63 @@
 {
  "after the hand-over, batch 0: samples": {
-  "sha": "0b1e972f8af1a04d9087ba1bb7ef94f9",
+  "sha": "18a606117f10fd301db9e281207178f0",
   "n": 1,
-  "peak": 0.05445198342204094
+  "peak": 0.054464444518089294
  },
  "after the hand-over, batch 10: samples": {
-  "sha": "f44c15a86f1bbb8e3c3232ec8a4f7cfc",
+  "sha": "b06c4f418f944af84e3b32b44c5c5d4c",
   "n": 333,
-  "peak": 0.11762972921133041
+  "peak": 0.11762181669473648
  },
  "after the hand-over, batch 11: samples": {
-  "sha": "ce2439df5e499c5d92730e8ce7a462d2",
+  "sha": "750ed60ce338c04f7a54df9ca7c1c824",
   "n": 128,
-  "peak": 0.11870191991329193
+  "peak": 0.11874347925186157
  },
  "after the hand-over, batch 1: samples": {
-  "sha": "4e2933288cf2eb08b8865125f25d8574",
+  "sha": "9ab364a3b615f2423856e7370c6898bd",
   "n": 90,
-  "peak": 0.06346674263477325
+  "peak": 0.06345581263303757
  },
  "after the hand-over, batch 2: samples": {
-  "sha": "d7a1061f0295471fa2cfb77097c60d8d",
+  "sha": "b2a896e77864017e90bf164044806ed0",
   "n": 5000,
-  "peak": 0.1496574729681015
+  "peak": 0.14964738488197327
  },
  "after the hand-over, batch 3: samples": {
-  "sha": "48b9e7f235f3f14f2f693dac04f4161b",
+  "sha": "1973242c4891dfefe54d382cd63aeffe",
   "n": 333,
-  "peak": 0.0995040237903595
+  "peak": 0.09956791996955872
  },
  "after the hand-over, batch 4: samples": {
-  "sha": "d9e12c8372b84f24bcaa20c3284cbc52",
+  "sha": "47632f4e13636de85025c42f543671ad",
   "n": 128,
-  "peak": 0.1475287526845932
+  "peak": 0.1474769562482834
  },
  "after the hand-over, batch 5: samples": {
-  "sha": "917553015a6a104b9cce55e37ec2ee4b",
+  "sha": "8488b3553ae9b013a3303198cf946b5c",
   "n": 37,
-  "peak": 0.13797658681869507
+  "peak": 0.13794536888599396
  },
  "after the hand-over, batch 6: samples": {
-  "sha": "113d1af4f84b79949266a2d4923c7b38",
+  "sha": "e930f3e95ceb1c7a7d4aa05706d22553",
   "n": 256,
-  "peak": 0.10756874829530716
+  "peak": 0.1076788380742073
  },
  "after the hand-over, batch 7: samples": {
-  "sha": "8367ca6da87d76343ef363cfe0d8e520",
+  "sha": "0f8074a2d1791e7509fb227968a63d05",
   "n": 1,
-  "peak": 0.013299399986863136
+  "peak": 0.013291873037815094
  },
  "after the hand-over, batch 8: samples": {
-  "sha": "4ffc040d4d450c59953eb44fc88458de",
+  "sha": "9a2d3686da9d515d73897f8d6894a79c",
   "n": 90,
-  "peak": 0.04622259736061096
+  "peak": 0.046124231070280075
  },
  "after the hand-over, batch 9: samples": {
-  "sha": "2c48f4b8243e9458e9621c47c04c65bf",
+  "sha": "424f722e3355f5db2dc5d00ab2f82a4e",
   "n": 5000,
-  "peak": 0.1224382147192955
+  "peak": 0.12248879671096802
  },
  "batch 0: field, glow": {
   "sha": "e2be10677076aacd2a84d691fcf80f36"
@@ -246,10 +246,10 @@
   "peak": 0.6487939357757568
  },
  "from the grid: field, glow": {
-  "sha": "a066cbf9c6fc1d5dd1370b7dee85675c"
+  "sha": "5613acb0585e563b0017421f88451467"
  },
  "from the grid: x, y": {
-  "sha": "0260e637862a7efe4b941a82049fda07"
+  "sha": "dc4987d867eb615ed747ba03a75525b6"
  },
  "modes in the bank": {
   "sha": "8bf6ac9b2a846f974872dd5a10ff527b",
@@ -262,13 +262,13 @@
   "peak": 421
  },
  "policy: needs the grid, crash levels, can use modes": {
-  "sha": "2e0ad0d02774ba5f6d105c0b33181055"
+  "sha": "6f05d44693646d4fd00d4e865214926c"
  },
  "reset: x, y": {
   "sha": "6184f62936b6f5af84e95013415c91de"
  },
  "the end: x, y": {
-  "sha": "6d42a209aff38fa26b91353a206fcba3"
+  "sha": "12910f061e53b0089346bf4fdbfca699"
  },
  "to the grid": {
   "sha": "586d73c122ce4de97e57aa831b8471c3"

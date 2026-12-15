@@ -35,6 +35,9 @@ struct Kernels {
   unsigned (*cur)(void *S);           // which of the two displacement buffers is now
   void (*reset)(void *S);
   unsigned (*run)(void *S);           // one batch, as the parameter block says; returns the samples made
+  // the same batch as part tid of nt, each on a thread of its own, sync(ctx) a barrier across them: the bits are the
+  // same for any nt (up to 12: src/engine/c.js KIT_NB); run is runPart(S, 0, 1, nullptr, nullptr)
+  unsigned (*runPart)(void *S, unsigned tid, unsigned nt, void (*sync)(void *), void *ctx);
   void (*vkInit)(void *S);            // the plate coupling's start (nullptr without one)
 };
 

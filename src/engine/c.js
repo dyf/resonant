@@ -15,9 +15,14 @@ import { cCoupling } from './coupling.js';
  *
  * An instrument's state is a struct (p_S): the host allocates one per voice (p_size() bytes, 64-byte aligned) and
  * calls p_init on it, so one module (or one native process) holds any number of voices. Every function takes it
- * first: p_init, p_setG, p_addr(S, slot), p_cur, p_reset, p_run, and p_vkInit with a plate coupling; p_size and
- * p_gmax take nothing. addr slots: 0 params, 1 state, 2 energy, 4 tape, 5 mask, 6 row starts, 7 row ends, 10+
+ * first: p_init, p_setG, p_addr(S, slot), p_cur, p_reset, p_run, p_runPart, and p_vkInit with a plate coupling; p_size
+ * and p_gmax take nothing. addr slots: 0 params, 1 state, 2 energy, 4 tape, 5 mask, 6 row starts, 7 row ends, 10+
  * fields, 20+ carries, 30-31 the coupling's.
+ *
+ * A batch can run as several parts at once (p_runPart(S, tid, nt, sync, ctx), docs/native.md step 12): reset cuts the
+ * inside rows into KIT_NB bands, part tid of nt takes whole bands, and sync(ctx) is a barrier between the phases that
+ * read other bands' cells. Every sum across cells (the coupling's) is kept per band and added up in band order, so
+ * the bits are the same for any nt; p_run is p_runPart with nt = 1.
  *
  * Inside, the struct's members go by their old names (p_A, p_M, ...): the working functions (run, reset, vkInit:
  * see kernel) take the arrays as restrict parameters of an inner function, so the compiler knows them apart as it
@@ -48,6 +53,7 @@ EXPORT void kit_ftz(void) {}
 #define UNUSED __attribute__((unused))
 typedef __SIZE_TYPE__ ix;   /* a grid index: pointer-wide, so a 64-bit vectoriser need not prove 32-bit sums never wrap */
 #define KIT_ALIGN __attribute__((aligned(64)))   /* a state array starts on a cache line (and an AVX-512 vector) */
+#define KIT_NB 12u   /* a grid's bands of rows (runPart): parts take whole bands; 12 splits evenly 1, 2, 3, 4 and 6 ways */
 static inline UNUSED float fabsf(float x) { return __builtin_fabsf(x); }
 static inline UNUSED float fmaxf(float a, float b) { return a > b ? a : b; }
 static inline UNUSED float fminf(float a, float b) { return a < b ? a : b; }
@@ -91,15 +97,17 @@ export function genC(spec, cfg) {
     ...(CT ? [[`${p}PAIRS`, 'unsigned', 'GM*GM/2']] : []), ...(cc ? cc.arrays : []),
     // the finger's weight per cell, made once a batch (run): scratch, but the voice's own, as voices of one instrument
     // (the crash and the ride) run on several threads at once
-    [`${p}FG`, 'float', 'GM*GM']];
-  /* an exported function p_name(S) whose body runs in p_name_, with the struct's arrays as restrict parameters by
-     their old names, and the parameters as a local copy Q */
-  const kernel = (name, ret, body) => `
-static __attribute__((noinline)) ${ret} ${p}${name}_(${p}S *S_, const ix Gv_, ${arrays.map(([n, t]) => `${t} *restrict ${n}`).join(', ')}) {
+    [`${p}FG`, 'float', 'GM*GM'],
+    // the rows in KIT_NB bands (reset), and each band's share of every sum a step takes across cells (runPart)
+    [`${p}BAND`, 'unsigned', '16'], [`${p}PART`, 'float', `KIT_NB*${cc ? cc.PW : 1}u`]];
+  /* an exported function p_name(S, ...extra) whose body runs in p_name_, with the struct's arrays as restrict
+     parameters by their old names, and the parameters as a local copy Q */
+  const kernel = (name, ret, body, extra = { params: '', args: '' }) => `
+static __attribute__((noinline)) ${ret} ${p}${name}_(${p}S *S_, const ix Gv_, ${arrays.map(([n, t]) => `${t} *restrict ${n}`).join(', ')}${extra.params}) {
   const ${p}Params Q = S_->Q; (void)Q; ${arrays.map(([n]) => `(void)${n};`).join(' ')}
   ${body}
 }
-EXPORT ${ret} ${p}${name}(${p}S *S_) { ${ret === 'void' ? '' : 'return '}${p}${name}_(S_, S_->G_, ${arrays.map(([n]) => `S_->${n}`).join(', ')}); }`;
+EXPORT ${ret} ${p}${name}(${p}S *S_${extra.params}) { ${ret === 'void' ? '' : 'return '}${p}${name}_(S_, S_->G_, ${arrays.map(([n]) => `S_->${n}`).join(', ')}${extra.args}); }`;
 
   // The finger's weight per cell is the same at every step of a batch (where it is and how wide), so the kernels
   // make it once a batch (FG) rather than an expf per cell per step, and sweep a held finger without a per-cell
@@ -108,8 +116,11 @@ EXPORT ${ret} ${p}${name}(${p}S *S_) { ${ret === 'void' ? '' : 'return '}${p}${n
   const fingerAt = fingerTable ? `const float fg = ${p}FG[k];`
     : 'float dx = qx - Q.fx, dy = qy - Q.fy; float fg = expf(-(dx*dx + dy*dy)/(2*Q.frad*Q.frad));';
   // touched: 'hit' (a stroke landing, maybe the finger too), 'finger' (the finger alone), or none
+  // this part's bands; with the coupling, each band keeps its own sums (bandStart, bandEnd)
   const sweep = (touched) => `
-      for (ix j = 2; j < G - 2; j++) {
+      for (unsigned b = bA; b < bZ; b++) {${cc ? `
+        ${cc.bandStart}` : ''}
+      for (ix j = ${p}BAND[b]; j < ${p}BAND[b + 1u]; j++) {
         const ix lo = ${p}LO[j], hi = ${p}HI[j];
         for (ix i = lo; i < hi; i++) {
           const ix k = j*G + i;
@@ -125,6 +136,8 @@ ${update}
           ${cc ? cc.sweep : ''}
           A[V + k] = un;
         }
+      }${cc ? `
+        ${cc.bandEnd}` : ''}
       }`;
 
   return `
@@ -179,14 +192,34 @@ ${kernel('reset', 'void', `
   for (ix j = 2; j < G - 2; j++) for (ix i = ${p}LO[j]; i < ${p}HI[j]; i++) {
     const ix k = j*G + i;
     if (F_${CT.field}[k] < 1e8f && ${p}M[k] != 0 && ${p}M[k + G/2u] != 0) ${p}PAIRS[${p}NPAIRS++] = k;
-  }` : ''}`)}
-${kernel('run', 'unsigned', `
-  unsigned oi = 0; float acc = 0;
+  }` : ''}
+  { /* the inside rows in KIT_NB bands of about as many inside cells each (from the row spans: loaded before every
+       reset). runPart's parts take whole bands, and every sum across cells goes by band, so the sums never depend on
+       how many parts ran */
+    ix total = 0, cum = 0, j = 2;
+    for (ix r = 2; r + 2 < G; r++) total += ${p}HI[r] > ${p}LO[r] ? ${p}HI[r] - ${p}LO[r] : 0;
+    ${p}BAND[0] = 2u;
+    for (unsigned b = 1; b < KIT_NB; b++) {
+      const ix want = total*b/KIT_NB;
+      while (j + 2 < G && cum + (${p}HI[j] > ${p}LO[j] ? ${p}HI[j] - ${p}LO[j] : 0) <= want) { cum += ${p}HI[j] > ${p}LO[j] ? ${p}HI[j] - ${p}LO[j] : 0; j++; }
+      ${p}BAND[b] = (unsigned)j;
+    }
+    ${p}BAND[KIT_NB] = G > 4u ? (unsigned)(G - 2u) : 2u;
+  }`)}
+/* One batch as part tid of nt (docs/native.md, step 12): this part simulates its bands of rows, and sync(ctx) waits
+   for every part (a barrier) where a phase reads what other bands wrote. Any nt gives the same bits. The arrays stay
+   restrict: between barriers each part writes only its own bands' cells (and its own bands' sums). */
+${kernel('runPart', 'unsigned', `
+  #define SYNC() do { if (nt_ > 1u) sync_(ctx_); } while (0)
+  const unsigned bA = tid_*KIT_NB/nt_, bZ = (tid_ + 1u)*KIT_NB/nt_;   /* this part's bands */
+  const ix jA = ${p}BAND[bA], jZ = ${p}BAND[bZ];
+  unsigned cu = ${p}cu, oi = 0; float acc = 0;   /* (cu and the coupling's words kept here: part 0 stores them at the end) */${cc ? `
+  ${cc.local}` : ''}
   const int fingerOn = Q.fdamp > 0 || Q.pl0 != 0 || Q.pl1 != 0 || Q.rb0 != 0 || Q.rb1 != 0;
   float edecG = 1; for (int g = 0; g < ${GLOW}; g++) edecG *= Q.edec;   /* the glow's decay over GLOW steps */
 ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hold for the batch) */
   if (fingerOn)
-    for (ix j = 2; j < G - 2; j++) for (ix i = ${p}LO[j]; i < ${p}HI[j]; i++) {
+    for (ix j = jA; j < jZ; j++) for (ix i = ${p}LO[j]; i < ${p}HI[j]; i++) {
       const float qx = (float)i + .5f, qy = (float)j + .5f, dx = qx - Q.fx, dy = qy - Q.fy;
       ${p}FG[j*G + i] = expf(-(dx*dx + dy*dy)/(2*Q.frad*Q.frad));
     }
@@ -202,9 +235,9 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
     (void)actZ; (void)actA;
     float fF = 0;
     if (fingerOn) fF = Q.pl0 + (Q.pl1 - Q.pl0)*fr + (Q.rb0 + (Q.rb1 - Q.rb0)*fr)*hsh(Q.seed + s);
-    const ix U = ${p}cu*NN, V = (1u - ${p}cu)*NN;
+    const ix U = cu*NN, V = (1u - cu)*NN;
     const int last = (s % Q.K) == Q.K - 1u;${cc ? cc.pre : ''}
-    { /* mic: 5-point average of the current displacement, averaged over the K steps of one sample */
+    if (tid_ == 0u) { /* mic: 5-point average of the current displacement, averaged over the K steps of one sample */
       /* kept off the grid's edge rows: its neighbours must be in the grid (a fresh excitation puts the mic at 0) */
       const ix k = Q.mk < G + 1u ? G + 1u : Q.mk > NN - G - 2u ? NN - G - 2u : Q.mk;
       acc += A[U + k] + .5f*(A[U + k - 1u] + A[U + k + 1u] + A[U + k - G] + A[U + k + G]);
@@ -214,10 +247,14 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
     } else if (fingerOn) {${sweep('finger')}` : ''}
     } else {${sweep(null)}
     }${CT ? `
-    { /* contact: press the facing cells apart (see contactF) */
+    SYNC();   /* the contact reads both cymbals' cells: any band's */
+    { /* contact: press the facing cells apart (see contactF); the pairs in KIT_NB fixed chunks, a part's chunks as its
+         bands, each chunk's sums its own */
       const ix OFF = G / 2u;
       const float u = 1.0f / (1.0f + Q.s0);   /* both cymbals' force factor, as the GPU's split kernel (the finger's damping left out) */
-      for (ix n = 0; n < ${p}NPAIRS; n++) {
+      for (unsigned c = bA; c < bZ; c++) {${cc ? `
+      ${cc.chunkStart}` : ''}
+      for (ix n = (ix)${p}NPAIRS*c/KIT_NB; n < (ix)${p}NPAIRS*(c + 1u)/KIT_NB; n++) {
         const ix k = ${p}PAIRS[n], kb = k + OFF; const float gp = F_${CT.field}[k];
         { /* the air squeezed between them (see the WGSL) */
           const float hs = fmaxf(gp + actZ + A[V + k] - A[V + kb], Q.${CT.squeezeMin}), eta = fminf(0.5f, Q.${CT.squeeze} / (hs*hs*hs));
@@ -232,19 +269,28 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
           ${cc ? `if (vkOn) { vkP1[0] += ${p}GV[k]*(nt - A[V + k]); vkP1[1] += ${p}GV[kb]*(nb - A[V + kb]); }` : ''}
           A[V + k] = nt; A[V + kb] = nb;
         }
+      }${cc ? `
+      ${cc.chunkEnd}` : ''}
       }
-    }` : ''}${cc ? cc.post : ''}
+    }
+    SYNC();` : cc ? `
+    if (vkOn) SYNC();   /* the coupling's correction wants every band's sums */` : ''}${cc ? cc.post : ''}
     /* the glow (each cell's recent peak, only for the picture): every GLOW steps, in a pass of its own; in the
        sweep it was a store per cell per step, a third of a drum's time */
     if ((s % ${GLOW}u) == ${GLOW - 1}u)
-      for (ix j = 2; j < G - 2; j++) for (ix i = ${p}LO[j], k = j*G + i; i < ${p}HI[j]; i++, k++)
+      for (ix j = jA; j < jZ; j++) for (ix i = ${p}LO[j], k = j*G + i; i < ${p}HI[j]; i++, k++)
         ${p}E[k] = fmaxf(fabsf(A[V + k]), ${p}E[k]*edecG);
     if (last) oi++;
-    ${p}cu = 1u - ${p}cu;
+    cu = 1u - cu;
+    SYNC();   /* the next step reads its neighbours' cells */
   }
-  /* flush values heading for subnormal floats (WebAssembly doesn't, and they are ~100x slower) */
-  for (ix i = 0; i < 2*NN; i++) if (fabsf(A[i]) < 1e-25f) A[i] = 0;
-  return oi;`)}
+  /* flush values heading for subnormal floats (WebAssembly doesn't, and they are ~100x slower): a slice each */
+  for (ix i = 2*NN*tid_/nt_; i < 2*NN*(tid_ + 1u)/nt_; i++) if (fabsf(A[i]) < 1e-25f) A[i] = 0;
+  if (tid_ == 0u) { ${p}cu = cu;${cc ? ` ${cc.store}` : ''} }
+  #undef SYNC
+  return oi;`, { params: ', const unsigned tid_, const unsigned nt_, void (*sync_)(void *), void *ctx_', args: ', tid_, nt_, sync_, ctx_' })}
+/* one batch on the calling thread alone */
+EXPORT unsigned ${p}run(${p}S *S_) { return ${p}runPart(S_, 0u, 1u, 0, 0); }
 ${CT ? '#undef contactF' : ''}
 #undef GM
 #undef G
