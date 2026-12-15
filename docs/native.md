@@ -657,6 +657,20 @@ between steps.
       batch shows at its sample; a running render's states are a whole render's. Planted errors (the copy
       run a sample short, the modal engine run in place instead of a copy, a due stroke left out, every state
       a sample late) each failed it.
+    - *(Done.)* The voices side by side in Node: `bin/render.js --threads n` (0: one per core). The session
+      runs twice. The first run has no sound: `SplitAudio` (`resonant/wire.hpp`) sends each CPU sim's setup
+      and messages away as bytes, with the sample the mix was at, and `Offline::skip` passes the chunks
+      unmixed. So every voice's bytes are known first. Each voice then simulates whole in a worker thread
+      (`src/cpu/offline-worker.js`: `engine.wasm`'s `en_sim_*`, as the page's voice threads use it), every
+      message applied when the sim has made that many samples, with its clock there. The second run mixes:
+      in each sim's place a feed plays the samples as they come. A voice set up again in its place keeps its
+      feed. The CPU's voices only. The groove: 2.2 s against 3.35 on one thread; "more": 0.62 against
+      1.07. The floor is the slowest voice: the groove's hi-hat takes about 1.8 s on its own. In
+      `test/unit/render-threads.test.js`, the groove, "more" and a score whose voices are set up again
+      mid-way give the same mix and stems at 2, 3 and all threads. Planted errors each failed it: a message
+      applied a block late, the sim's clock at 0 as a message comes, a run of blocks past the next message,
+      the feed replaced when a voice is set up again. (A clock a block ahead while blocks are made is
+      harmless: a sim reads its clock only as a message comes.)
 
 ## Toolchain (Windows first, all per-user)
 

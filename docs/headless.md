@@ -62,7 +62,7 @@ the wait is the event loop's, which is why the steps are separate).
 | | page | Node (`bin/render.js`) | native (`resonant-render`) |
 |---|---|---|---|
 | the mix | the audio worklet (`engine.wasm`) | in-process | in-process |
-| CPU voices | voice threads, or the worklet | the mixer runs them in turn | side by side on a thread pool (`--threads`) |
+| CPU voices | voice threads, or the worklet | the mixer runs them in turn, or side by side in worker threads (`--threads`) | side by side on a thread pool (`--threads`) |
 | the GPU | the browser's WebGPU | Dawn (the `webgpu` package), or none | Dawn linked in, or none |
 | modes | solved in the modes worker | solved in the same thread | solved in the same thread |
 | placing | Auto: CPU or GPU by measured load | the score's choice | the score's choice |
@@ -110,12 +110,13 @@ In Node, on the WebAssembly the page runs:
 
 ```
 npm run runtime
-node bin/render.js score.json -o out.wav [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds 4] [--seed n] [--pcm16]
+node bin/render.js score.json -o out.wav [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds 4] [--seed n] [--pcm16] [--threads n]
 ```
 
 Writes a 32-bit float stereo WAV of the mix after the master bus, and with `--stems` one mono WAV per piece
 before its level and pan. `--backend gpu` needs Dawn's WebGPU for Node (`npm install webgpu`, an optional
-dependency).
+dependency). `--threads n` (0: one per core) simulates the CPU's voices side by side in worker threads, with
+the same bytes as one thread (the CPU's voices only).
 
 Natively, without Node (`docs/native.md`, modules 9 and 10):
 
@@ -204,7 +205,8 @@ the samples differ by rounding; an open run holds the process's GPU until it is 
 - `test/runtime`: the engine's test build (`dist/runtime/runtime_test.mjs`) in Node: every part against the
   JavaScript's frozen outputs (`test/fixtures`) or the build's JavaScript; its GPU against its CPU on Dawn.
 - `test/unit`: the instruments' behaviour on the engine (pitch, decay, rates, the hands, the amps), the NumPy
-  goldens, golden spectra and the reference renders (`test/reference`).
+  goldens, golden spectra and the reference renders (`test/reference`), and `bin/render.js --threads` (the
+  same bytes as one thread).
 - `test/native`: the native build against the WebAssembly one (`bin/render.js`), its GPU, its threads
   (the same bytes for any count), the Python module (the renderer's bytes; the session's scores;
   observation), the `resonant` command (the renderer's bytes, its options), and MIDI files (`test_midi.py`:
@@ -214,6 +216,5 @@ the samples differ by rounding; an open run holds the process's GPU until it is 
 ## Still to do
 
 - **Speed.** Natively the voices run side by side (step 6): the groove at 3.9 times real time, against 2.7
-  on one thread. That stops at the slowest voice, the hi-hat; splitting a grid across threads by rows would
-  go further. In Node the voices still take turns in one thread (about 1.8 times real time):
-  `worker_threads` with the voice threads' protocol would put them side by side there too.
+  on one thread; in Node with `--threads`, 3.6 against 2.4. Both stop at the slowest voice, the hi-hat;
+  splitting a grid across threads by rows would go further.

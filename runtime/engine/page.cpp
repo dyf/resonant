@@ -434,12 +434,56 @@ API int pg_tick(Page *p, int running, double now, double rate, double ahead, uns
 // pg_off_again (0: done); then pg_off_mix. Then pg_off_finish and read the result. -1 from any: pg_error says why.
 namespace {
 struct OffRender {
+  // with its CPU voices elsewhere (pg_off_split): what went to them, and where the mix was when it went (before
+  // off: its session, ending, drops its voices)
+  struct Away {
+    std::string id;
+    double at;   // the sample
+    Bytes b;
+  };
+  SplitAudio *split = nullptr;
+  std::vector<Away> away;
   Json score;
   std::unique_ptr<Offline> off;
   Offline::Result r;
   std::vector<std::string> stems;
 };
 }  // namespace
+/**
+ * The same with every CPU voice simulating elsewhere (bin/render.js --threads: Node's worker threads, docs/native.md
+ * step 10): what is sent to them waits in pg_off_away_*, each with the sample the mix was at; what they make comes
+ * back with pg_off_feed, ahead of each pg_off_mix. pg_off_skip in place of pg_off_mix passes a chunk without a
+ * sound: run so, it gives a whole score's bytes for the voices first (a second, the same, then mixes).
+ */
+API OffRender *pg_off_split(const char *score, double rate, unsigned seed, int stems) {
+  auto *o = new OffRender();
+  const bool ok = guard([&] {
+    o->score = Json::parse(score);
+    o->off = std::make_unique<Offline>(rate, seed, nullptr, [o](Mixer &m) {
+      auto a = std::make_unique<SplitAudio>(m, [o, &m](const std::string &id, Bytes b) {
+        o->away.push_back({id, std::round(m.now() * m.rate()), std::move(b)});
+      });
+      o->split = a.get();
+      return a;
+    });
+    o->off->start(o->score, stems != 0);
+  });
+  if (!ok) { delete o; return nullptr; }
+  return o;
+}
+API int pg_off_skip(OffRender *o) { return guard([&] { o->off->skip(); }) ? 1 : -1; }
+API double pg_off_total(OffRender *o) { return double(o->off->total()); }
+API double pg_off_sample(OffRender *o) { return double(o->off->sample()); }
+API unsigned pg_off_away_count(OffRender *o) { return unsigned(o->away.size()); }
+API const char *pg_off_away_id(OffRender *o, unsigned i) { return o->away[i].id.c_str(); }
+API double pg_off_away_at(OffRender *o, unsigned i) { return o->away[i].at; }
+API const std::uint8_t *pg_off_away_ptr(OffRender *o, unsigned i) { return o->away[i].b.data(); }
+API unsigned pg_off_away_len(OffRender *o, unsigned i) { return unsigned(o->away[i].b.size()); }
+API void pg_off_away_clear(OffRender *o) { o->away.clear(); }
+/** n samples more of the voice id (UTF-8, ni bytes) elsewhere. 0: no such voice. */
+API int pg_off_feed(OffRender *o, const char *id, std::size_t ni, const float *s, unsigned n) {
+  return o->split && o->split->feed(std::string(id, ni), s, n) ? 1 : 0;
+}
 API OffRender *pg_off_new(Page *p, const char *score, double rate, unsigned seed, int stems) {
   auto *o = new OffRender();
   const bool ok = guard([&] {

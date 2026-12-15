@@ -1,5 +1,6 @@
 #include "resonant/wire.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <map>
@@ -284,5 +285,64 @@ class Loopback : public WireAudio {
 }  // namespace
 
 std::unique_ptr<Audio> loopback(Mixer &mixer) { return std::make_unique<Loopback>(mixer); }
+
+namespace {
+/** A voice elsewhere, as the mix plays it: its samples as they were fed, a block at a time. */
+class Feed : public Source {
+ public:
+  void samples(const float *s, std::size_t n) {
+    if (r_ >= 65536) {
+      buf_.erase(buf_.begin(), buf_.begin() + std::ptrdiff_t(r_));
+      r_ = 0;
+    }
+    buf_.insert(buf_.end(), s, s + n);
+  }
+  void mixInto(float *mix, unsigned L) override {
+    if (buf_.size() - r_ < L) throw std::runtime_error("a voice elsewhere ran dry: its samples were not fed in time");
+    for (unsigned i = 0; i < L; i++) mix[i] = float(double(mix[i]) + buf_[r_ + i]);
+    r_ += L;
+  }
+
+ private:
+  std::vector<float> buf_;
+  std::size_t r_ = 0;
+};
+bool simulates(const VoiceSetup &d) { return !std::holds_alternative<RingSetup>(d); }
+}  // namespace
+
+SplitAudio::SplitAudio(Mixer &mixer, Away away)
+    : WireAudio(mixer.rate(), [&mixer] { return mixer.now(); }, [this](Bytes b) { end_->receive(b); }),
+      mixer_(mixer),
+      away_(std::move(away)),
+      end_(std::make_unique<MixEnd>(mixer, [this](Bytes b) { receive(b); })) {}
+SplitAudio::~SplitAudio() = default;
+
+void SplitAudio::voice(const std::string &id, const VoiceSetup &d) {
+  if (!simulates(d)) return WireAudio::voice(id, d);
+  // a voice set up again (in its place) keeps its feed: its samples, fed ahead, are the new sim's from here
+  if (std::find(away_ids_.begin(), away_ids_.end(), id) == away_ids_.end()) {
+    mixer_.add(id, std::make_unique<Feed>());
+    away_ids_.push_back(id);
+  }
+  away_(id, encode(ToMix{MixVoice{id, d}}));
+}
+void SplitAudio::to(const std::string &id, const VoiceMsg &m) {
+  if (std::find(away_ids_.begin(), away_ids_.end(), id) == away_ids_.end()) return WireAudio::to(id, m);
+  away_(id, encode(ToMix{MixTo{id, m}}));
+}
+void SplitAudio::drop(const std::string &id) {
+  const auto it = std::find(away_ids_.begin(), away_ids_.end(), id);
+  if (it != away_ids_.end()) {
+    away_ids_.erase(it);
+    away_(id, encode(ToMix{MixDrop{id}}));
+  }
+  WireAudio::drop(id);
+}
+bool SplitAudio::feed(const std::string &id, const float *s, std::size_t n) {
+  auto *f = dynamic_cast<Feed *>(mixer_.source(id));
+  if (!f) return false;
+  f->samples(s, n);
+  return true;
+}
 
 }  // namespace resonant
