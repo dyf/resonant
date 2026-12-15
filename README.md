@@ -341,7 +341,11 @@ does it for them, so the page does no per-sample work.
   10 ms ahead (more after a dropout, creeping back), and knows from that report which audio time each sample
   is for, so timed hits land on time. On a 16-core machine drum, crash cymbal and hi-hat together went from
   0.63× real time in one thread to 1.09× (the slowest, the hi-hat, alone is 1.24×). Where a frame refuses
-  workers (or with `#threads=0`) the voices simulate in the audio thread as before.
+  workers (or with `#threads=0`) the voices simulate in the audio thread as before. (One shared-memory mix
+  worker instead was no faster and dropped out more, and needed a specially served page: docs/native.md step
+  11.) Natively (`resonant render`, the Python module) a grid voice too slow for one thread's share also has
+  its rows split across up to six threads on one die, with the same bytes (docs/native.md step 12): the 8 s
+  groove renders in 1.01 s on all threads, against 1.50 s with a thread a voice.
 - **Kick and toms in the kit's kernel:** the two-head modal kernel (`kick/wgsl.js`) is one of the kit's
   workgroups too: on the RTX 2080 Ti the whole kit, eight instruments (drum, cymbal, hi-hat, snare, kick and
   three toms), runs at about 1× real time with every one of them ringing at once, no slower than the four grid

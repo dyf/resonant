@@ -668,7 +668,7 @@ between steps.
       through `bin/render.js`, the native build against the WebAssembly one on whole scores
       (`test/native/test_render.py`), renders the WebAssembly side with the test build now
       (`test/native/wasm_render.mjs`, `test/engine.js`), within the same tolerances.
-    - *(Measured, saved for later.)* A grid split across threads by rows. Natively the groove (8 s) takes
+    - *(Measured, then done natively in step 12.)* A grid split across threads by rows. Natively the groove (8 s) takes
       1.45 s on all threads against 2.04 on one, and the hi-hat alone 1.19 s: it is the floor. Its step costs
       about 3.4 µs a sample (the cymbals' too; the snare 1.7, the shaped drum 0.9). A bare barrier between two
       threads costs 43 ns here, but with real sweeps about 107 ns each (the boundary rows move between
@@ -680,6 +680,69 @@ between steps.
       memory, and the page's threads are separate WebAssembly copies talking by `postMessage` (shared-memory
       WebAssembly needs a cross-origin isolated page, served with COOP and COEP headers, which a page opened
       from disk cannot be).
+11. **The page's mix on shared-memory threads.** *(Built, measured, set aside: the page keeps a worker a
+    voice.)* The whole mix in one worker, on Emscripten's pthreads (`Mixer::threads`, as natively), writing a
+    little ahead into a ring in shared memory that the worklet plays. It needed the page cross-origin
+    isolated: COOP and COEP headers from its own server, and a service worker adding them on hosts that
+    can't, with nothing playing from disk. What it gave and cost, against the worker a voice:
+    - *Speed: the same.* The dev benchmark (Ryzen 9 9900X), two runs each: the kit's CPU voices together
+      2.07 and 1.97× real time with a worker a voice, 2.19 and 2.15× in the mix worker; on one thread 1.1×
+      both; the whole kit on Auto 4.10–4.31× against 4.13–4.23×. Both run the slowest voice on a thread of
+      its own, and it sets the pace.
+    - *Steadiness: worse.* The kit on the CPU, every piece hit in turn every 125 ms for 30 s, counting the
+      worklet's blocks that played short: a worker a voice 0 to 7; the mix worker about 2,400 (one in five,
+      idle too), keeping 512 frames (11 ms) ahead. Its lead was meant to grow after a shortfall but never
+      did (each shortfall restarted the 250 ms it waited for). Kept 2,048 frames ahead it played none
+      short, but every hit then sounds about 30 ms later.
+    - Built on the branch `native-browser-threads` (PR 27), not merged. Its one fix that stays: the finger's
+      table in each voice's state (it was a static, shared between the crash and the ride on threads).
+12. **One grid across threads.** *(Done natively; the page keeps a worker a voice.)* The slowest voice, the
+    hi-hat, set the pace of every thread count. Now a grid voice that costs more than its share of the
+    threads runs its rows on several at once, with the same bytes as on one.
+    - *Fixed bands.* `reset` cuts a grid's inside rows into `KIT_NB` = 12 bands of about equal cell counts
+      (`p_BAND`; the hi-hat's contact pairs by band too, `p_PBAND`). A batch runs as part t of n
+      (`p_runPart(S, t, n, sync, ctx)`; `p_run` is part 0 of 1), each part its bands, 12 / n of them, a barrier
+      (`sync`) where a phase reads what other bands wrote. Every sum across cells (the coupling's, the
+      contact's) is kept by band in the state (`p_PART`) and added up in band order, so n never changes a
+      bit. That changed the cymbal's and hi-hat's output once, by rounding (the fixtures re-recorded: only
+      they and the mixes holding them moved). The language reads only a cell's own previous value and the
+      current step's neighbours, so the sweep splits exactly.
+    - *Two barriers a step* for the coupled pieces, one for the others. The hi-hat's stretch sums are
+      wanted only at the next step, so they are added up there (two sets by the step's parity), and its
+      stress field's slope a row beyond a part's edge is made by that part itself (the same expression of
+      the same cells as its neighbour's). The contact presses cells of one row, so a part's pairs are its
+      own cells: no barrier before it.
+    - *The crew* (`runtime/include/resonant/crew.hpp`): the thread rendering the voice (the owner) and helpers
+      the mixer gives it for the block. A batch takes the owner and the helpers already there (the block's
+      first waits a few microseconds for them); one that comes late takes the next batch or none, so the
+      crew never waits on a thread the pool has not handed out. `Core::runBlock` runs through the calling
+      thread's crew when it has one.
+    - *Which voices, which threads.* `Mixer::render` splits a grid voice whose cost is above its share
+      (total / threads) into up to 6 parts (`SPLIT_MOST`; 3 and 4 were slower), its helpers' places right
+      after it. Its cost is then wall time by the threads it took, so it stays split. The barriers rule
+      where the helpers run: on this Ryzen two parts on one die (CCD) take the hi-hat's block 399 µs against
+      573 on one thread, but on two dies 880. So the pool's threads stay on one cache domain each, filling
+      the first first (the caller's thread too while it runs the pool), and a helper joins only an owner on
+      its own domain (`Pool::here`, from Windows' and Linux's cache topology; one domain elsewhere). Its
+      places are repeated for each domain, and the others move straight on. The pool's threads spin about
+      50 µs before they sleep, so the helpers are awake when a block starts.
+    - *Not in the page*: its WebAssembly has no threads (step 11). Tried there in step 11's threaded build,
+      it was slower: WebAssembly has no pause instruction, so a spinning helper takes its core from the
+      thread beside it (the hi-hat alone about 1.5x slower on 4 threads than on one).
+    - *Checked.* `test_kernels.py` runs the four grid pieces from two checkpoints as 1, 2, 3, 4 and 6 parts
+      on real threads: the same samples and whole state. `test_threads.py` renders the hi-hat alone on 1, 2,
+      4, 8 and all threads to the same bytes, and on 4 threads in under 0.8 of its time on 1. Planted errors
+      (no end-of-step barrier, the sums in part order, no row beyond a part's edge, parts overlapping a band)
+      each failed the kernel test. A helper running a batch it joined after (an id beyond the batch's count)
+      is guarded against but not caught: a helper skips the batch running when it joins, so that takes a
+      race of a few instructions no render reaches.
+    - *Speed* (best of 3, `resonant render`, Ryzen 9 9900X, 24 threads; before → after):
+
+      | Score (8 s) | 1 thread | 4 threads | all |
+      |---|---|---|---|
+      | groove | 2.14 → 2.11 s | 1.61 → 1.33 s | 1.50 → 1.01 s (1.49×) |
+      | hi-hat alone | 1.19 → 1.22 s | 1.22 → 0.79 s | 1.21 → 0.73 s (1.66×) |
+      | crash and ride | 0.92 → 0.89 s | 0.91 → 0.74 s | 0.92 → 0.68 s (1.35×) |
 
 ## Toolchain (Windows first, all per-user)
 
