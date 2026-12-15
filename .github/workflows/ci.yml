@@ -1,0 +1,83 @@
+# Build everything and run every suite; on main, keep the built page (dist/resonant.html) as an artifact.
+#
+# Linux, without a GPU: the native build has no Dawn here (build/dawn.js has Windows's only), so its GPU tests skip;
+# the page's WebGPU tests run on Chromium's software WebGPU (SwiftShader), as they do locally.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: astral-sh/setup-uv@v6
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 7.0.4
+          actions-cache-folder: emsdk-cache
+
+      - name: Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      # Dawn's Emscripten port, fetched and checked by hash (build/dawn.js)
+      - uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-${{ runner.os }}-${{ hashFiles('build/dawn.js') }}
+
+      - name: Dependencies
+        run: |
+          npm ci
+          uv sync
+          uv run playwright install --with-deps chromium
+
+      - name: Build the page and the engine's WebAssembly
+        run: npm run build
+
+      - name: Build the native kernels, their traces and the native engine
+        run: |
+          npm run native
+          node build/runtime.js native
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Engine tests
+        run: npm run test:runtime
+
+      - name: Native tests
+        run: uv run pytest -q test/native
+
+      - name: Browser tests
+        run: uv run pytest -q test/browser
+
+      - name: Keep the page
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: resonant-page-${{ github.sha }}
+          path: |
+            dist/resonant.html
+            dist/resonant-dev.html
+          if-no-files-found: error
+          retention-days: 90
