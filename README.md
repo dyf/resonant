@@ -311,7 +311,7 @@ does it for them, so the page does no per-sample work.
 - **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
   softer. They play their piece wherever it is (building it the first time), whatever control has focus.
 - **Gestures** (`instruments/gestures.js`): what a performer does to an instrument, as against its controls:
-  strike, press (the finger), and for the hi-hat pedal and foot (strings will add pluck, fret, bend, mute).
+  strike, press (the finger), for the hi-hat pedal and foot, and for the bass and guitar note and chord.
   An instrument lists the gestures it takes. Keys, the pointer, MIDI and the controls that are really gestures
   (the pedal slider, the foot button) all become timed gesture events for a piece, and a voice takes them through
   one method. The pieces' MIDI notes and controllers map to gestures (`kit.js`: the hi-hat's pedal note is the

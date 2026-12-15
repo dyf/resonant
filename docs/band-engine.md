@@ -1,5 +1,8 @@
 # Toward a rock band engine
 
+*A plan from the JavaScript engine's time, kept as a record: its stages and steps are done except where it says
+so below. The engine is C++ now (`docs/native.md`); the README describes the instruments as they are.*
+
 The drum kit grew instrument by instrument. A band (drums, bass, guitar) needs a few things the kit never did:
 strings, continuous gestures, notes that end, voices that line up in time, and more compute than one engine
 gives. This plan reshapes the engine for that, in stages. After each stage the kit sounds the same and every
@@ -51,9 +54,10 @@ much); its WGSL replaced the hand-written kernel, in the kit kernel too. Events 
 landing) now happen at their sample on both engines. The generated C is about 6% slower than the hand-written
 one on the CPU; the GPU's is unchanged in shape.
 
-Still to do: point couplings between parts (a bridge), constraints (a fret), 1-D grid parts or modal strings,
-and the kit kernel built without text rewriting. The bass brings the first three; they get built as it needs
-them.
+Still to do then: point couplings between parts (a bridge), constraints (a fret), 1-D grid parts or modal
+strings, and the kit kernel built without text rewriting. Since done: modal strings (step 7), the frets as a
+one-sided constraint (step 8's fret buzz) and the kit kernel rewritten as tokens, not text (below). Still open:
+point couplings between parts, which an acoustic body would need first.
 
 ## Step 7: the bass
 
@@ -63,8 +67,7 @@ the pointer, keys and MIDI. What it added to the assembly machinery: an event qu
 sample order, several of a kind), per-part events, `next` arrays the host fills, an implicit per-mode `post`
 hook, per-assembly mode caps, and the K1/K2 form of the modal step (float32 pitch).
 
-Not yet: bends and vibrato (the tables would need to ramp through a batch), slides, fret buzz and slap (the
-string meeting the frets: a contact on many points), the neck's and body's own modes at the bridge (dead
+Not yet then: bends and vibrato, slides, fret buzz and slap (all came with the guitar, step 8, below), the neck's and body's own modes at the bridge (dead
 spots), and choosing between the two pickups' tones by hand.
 
 ## Step 8: the guitar

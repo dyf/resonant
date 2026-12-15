@@ -27,6 +27,7 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
                                       C API: Dawn natively and in Node's tests, the browser's WebGPU in the page)
      |
   band         session.cpp (Mixer)    the voices mixed: ring and port voices, levels, pans, the master bus
+               crew.cpp               natively, a slow grid's rows split across threads (docs/native.md, step 12)
                session.cpp (Session)  the kit: pieces, settings, voices, gestures, control changes
                instruments.cpp        the pieces of the kit and their defaults (from src/core/kit.js, built)
      |
@@ -63,7 +64,7 @@ Dawn the wait is the event loop's, which is why the steps are separate).
 | | page | native (`resonant-render`, `resonant`, Python) |
 |---|---|---|
 | the mix | the audio worklet (`engine.wasm`) | in-process |
-| CPU voices | voice threads, or the worklet | side by side on a thread pool (`--threads`) |
+| CPU voices | voice threads, or the worklet | side by side on a thread pool (`--threads`); a slow grid's rows across up to six |
 | the GPU | the browser's WebGPU | Dawn linked in, or none |
 | modes | solved in the modes worker | solved in the same thread |
 | placing | Auto: CPU or GPU by measured load | the score's choice |
@@ -110,14 +111,15 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
 Natively (`docs/native.md`, modules 9 and 10):
 
 ```
-npm run build && cmake --build build-native
+npm run build && node build/runtime.js native
 build-native/resonant-render score.json out.wav [--backend cpu|gpu] [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--threads n]
 ```
 
 Writes a stereo WAV of the mix after the master bus (32-bit float unless `--bits`), and with `--stems` one
 mono WAV per piece before its level and pan. `--threads`: how many threads render the voices, each block
-(default: one per hardware thread). The voices are mixed in their order after, so the output is the same for
-any count (`docs/native.md`, step 6).
+(default: one per hardware thread), and a grid voice too slow for its share has its rows split across up to six of
+them. The voices are mixed in their order after, and a split grid adds up its sums in a fixed order, so the output
+is the same for any count (`docs/native.md`, steps 6 and 12).
 
 With the Python package installed (below), the same as a command, with the same bytes as `resonant-render`:
 
@@ -142,8 +144,9 @@ plays, with their defaults: add settings to the written score to change them.
 ### From Python
 
 The same renderer as a module (`docs/native.md`, step 7). `npm run runtime` builds it into
-`build-native/python` when the project's `.venv` has nanobind (`uv sync`); `uv pip install ./python` installs it
-as the package `resonant` (`python/pyproject.toml`; `--config-settings=cmake.define.DAWN_DIR=...` for the GPU).
+`build-native/python` when the project's `.venv` has nanobind (`uv sync`), for the tests. `uv pip install --python
+<env> ./python` installs it as the package `resonant` into an environment of its own (`python/pyproject.toml`;
+`--config-settings=cmake.define.DAWN_DIR=...` for the GPU): not the tests' `.venv`, where it would shadow that build.
 
 ```python
 import resonant
@@ -203,14 +206,14 @@ the samples differ by rounding; an open run holds the process's GPU until it is 
 - `test/unit`: the instruments' behaviour on the engine (pitch, decay, rates, the hands, the amps), the NumPy
   goldens, golden spectra and the reference renders (`test/reference`).
 - `test/native`: the native build against the WebAssembly one (`wasm_render.mjs`, the test build), its GPU, its threads
-  (the same bytes for any count), the Python module (the renderer's bytes; the session's scores;
+  (the same bytes for any count, a grid split by rows included; the crew's late helper, `runtime/test/crew.cpp`),
+  the Python module (the renderer's bytes; the session's scores;
   observation), the `resonant` command (the renderer's bytes, its options), and MIDI files (`test_midi.py`:
   files written byte by byte, the score each makes, and that they render as it).
 - `test/browser`: the page.
 
-## Still to do
+## Speed
 
-- **Speed.** The groove (8 s, step 10's measurements): natively at 5.5 times real time on all threads (1.45 s),
-  against 3.9 on one (2.04 s). It stops at the slowest voice, the hi-hat (1.19 s alone); splitting a grid
-  across threads by rows would go further (measured, about 1.4x on the groove, saved for later:
-  `docs/native.md`, step 10).
+The groove (8 s) renders natively in 1.01 s on all threads (about 8 times real time), against 1.50 s with a
+thread a voice: step 12 splits the slowest voice, the hi-hat, by rows (`docs/native.md`, step 12, measured on a
+Ryzen 9 9900X). Nothing is open here.

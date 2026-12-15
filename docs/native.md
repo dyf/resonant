@@ -22,7 +22,7 @@ schedules events at their samples, and holds the voices, the session and the mix
 this in JavaScript still needs a JavaScript engine to run. A second copy of it in another language would drift
 from the first.
 
-Since step 4 the runtime is C++ only (`runtime/`: about 9,600 lines), and the page, Node and native builds all
+Since step 4 the runtime is C++ only (`runtime/`: about 9,600 lines then, 12,900 now), and the page, Node and native builds all
 run it. The JavaScript runtime is deleted (about 3,300 lines). What stays in JavaScript is the compiler and
 what it needs at build time (the instruments, the kick's and strings' models, the modal solver), the page (`src/app`) and the thin hosts that load the engine into the audio worklet and the workers.
 
@@ -505,7 +505,8 @@ between steps.
    (25.4 times real time). The other lines don't compare: the old benchmark timed kernels directly, the new one whole voices through the
    session.
 5. **The GPU, natively.** *(Done early, as module 10, so step 4 could delete the whole runtime.)* Left for
-   here: the GPU references (step 0), and the page's own GPU checks (`test/browser`) against the engine.
+   here: the GPU references (step 0), and the page's own GPU checks (`test/browser`) against the engine; both
+   done in step 9.
 6. **Threads.** *(Done.)* Natively the mixer renders its voices side by side, each block (128 samples): a
    small pool (`runtime/src/pool.cpp`) hands them out, the slowest of the last block first, each voice into
    its own buffer, and the calling thread takes some too. When all are done, the calling thread mixes them in
@@ -790,15 +791,17 @@ between steps.
 
 ## Risks
 
+As written before the port; how each turned out is in italics.
+
 - **The port is ~4,500 lines of careful numerics.** Model design, `eigh` and the grid-to-modes hand-over are
   where differences would hide. The differential tests per module are the defence, and they are why the
-  JavaScript stays until step 4.
+  JavaScript stays until step 4. *(They held: the C++ matched the JavaScript to the bit before it went.)*
 - **Emscripten's AudioWorklet and threads.** The browser build avoids wasm threads on purpose, as above. If
   that changes (served pages, cross-origin isolation), the native threading can be reused.
 - **The page's size.** *(Step 4: 2.2 MB, from 1.2 MB.)* The engine's two modules are inlined; the page's
   is the larger, with the GPU voices and emdawnwebgpu.
 - **The GPU on Emscripten.** `emdawnwebgpu` is the newer of Emscripten's two WebGPU ports. Module 10 checked
-  it in Node, on Dawn, against the JavaScript host to the bit; in a browser it is first checked in step 4.
+  it in Node, on Dawn, against the JavaScript host to the bit; in a browser it is first checked in step 4. *(It was, and the page plays on it.)*
 
 ## Decided, and open
 
