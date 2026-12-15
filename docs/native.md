@@ -536,7 +536,7 @@ between steps.
    sim.load_score("examples/groove.json")          # or sim.add(piece, **settings) and events
    sim.set("snare", tension=0.85, at=2.5)
    sim.strike("snare", velocity=0.9, at=3.0)
-   audio = sim.render(seconds=6)                    # numpy (2, n) float32; stems=True for per piece
+   audio = sim.render(seconds=6).mix                # numpy (2, n) float32; stems=True for per piece (step 13)
    obs = sim.observe("snare", at=[3.0, 3.1])        # field u, energy e, engine, mode count
    ```
 
@@ -646,7 +646,7 @@ between steps.
       every cell of a grid instrument (displacement now and a step before, energy) and its modes' amplitudes
       and frequencies (on the grid, its motion projected on them); the kick's, toms' and strings' assembly
       state arrays, the beater, the strings' shapes. Python: `render(inspect=...)` and `Session.inspect`,
-      `Running.inspect`. A sim asked for a time takes it when it simulates that sample, at the sample a
+      `Running.watch(..., states=True)` (step 13). A sim asked for a time takes it when it simulates that sample, at the sample a
       stroke at that time would start on: on a copy of itself (`Core::copyFrom`, and the kick's and strings'
       engines copy their assemblies) run from the start of its batch, so the batches, the engines' choices
       and the sound stay as they were; `Offline` sends the times a chunk ahead and collects the states after
@@ -745,6 +745,26 @@ between steps.
       | groove | 2.14 → 2.11 s | 1.61 → 1.33 s | 1.50 → 1.01 s (1.49×) |
       | hi-hat alone | 1.19 → 1.22 s | 1.22 → 0.79 s | 1.21 → 0.73 s (1.66×) |
       | crash and ride | 0.92 → 0.89 s | 0.91 → 0.74 s | 0.92 → 0.68 s (1.35×) |
+13. **The Python API settled.** *(Done.)* Step 7's sketch, made consistent before anyone depends on it (a
+    breaking change: `python/resonant/__init__.py`):
+    - *One result.* `Session.render` and `Running.render` give a `Render`: `mix` (2, n), `stems` (with
+      `stems=True`; else `None`), the `observations` and `inspections` taken in it, `rate`, `threads`,
+      `unders`, `seconds`. Before, the mix or a `(mix, stems)` pair by a flag, and the rest in a dict
+      (`sim.last`, now the last `Render`).
+    - *One meaning a name.* `Running.inspect(times)` only scheduled, where `Session.inspect` renders and gives
+      states: it is `Running.watch(times, pieces, states=True)` now, beside `watch` for pictures.
+    - *Names checked where they are named.* A piece or setting the kit doesn't have is a `ValueError` from
+      `add`, `set`, `strike`, `note`, `gesture`, `load_score` and the running render's methods, naming what is
+      wrong and what there is. A piece's settings are its instrument's controls and `backend`, `mic`,
+      `gridSize`, `simRate` (what `Session::set` reads); a `set` event may name the master's `vol` and `room`.
+      Before, an unknown piece failed at the render and an unknown setting was kept and ignored.
+    - `Session.master_` is `master_settings`; `resonant.write_wav(path, audio, rate, bits)` writes the
+      command's bytes (it uses it now); `resonant.__version__` (`python/pyproject.toml` reads it from there;
+      `resonant --version`), and `py.typed` for type checkers.
+    - *Checked.* `test_python.py`, `test_stepping.py`, `test_inspect.py` and `test_cli.py` on the new API, with
+      tests of the `Render`, the names, `write_wav` and the version. Planted errors (`add` unchecked,
+      `write_wav`'s channels swapped, a stretch's `Render` given every observation so far, `watch` ignoring
+      `states`) each failed them.
 
 ## Toolchain (Windows first, all per-user)
 
@@ -780,5 +800,4 @@ between steps.
   Dawn prebuilt and pinned, natively mmozeiko/build-dawn's DLL (Dawn's own Windows release is a static MSVC
   library llvm-mingw can't link), and WGSL as templates the compiler writes (module 10). Node is not a host
   for rendering scores (step 10): it builds, and runs the WebAssembly's tests.
-- Open: the Python API's details beyond
-  the sketch (step 7).
+- Decided: the Python API (step 13): one `Render` from every render, names checked where they are named.

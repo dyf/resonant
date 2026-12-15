@@ -36,7 +36,8 @@ def stepped(resonant, score, sizes, cut=1.0, backend=None, threads=0):
                 assert t >= run.horizon
                 run._add(e, t)
                 i += 1
-            mix, st = run.render(samples=L)
+            r = run.render(samples=L)
+            mix, st = r.mix, r.stems
             assert mix.shape == (2, (L + 127) // 128 * 128)
             out.append(mix)
             for p, x in st.items():
@@ -51,7 +52,8 @@ def test_steps_join_into_the_whole(name, sizes):
     bytes in the mix and every stem, the events from 1 s on added while stepping"""
     import resonant
     score = dict(R.SCORES[name], seconds=5 if name == 'groove' else 3)
-    whole, wstems = resonant.Session().load_score(score).render(stems=True)
+    w = resonant.Session().load_score(score).render(stems=True)
+    whole, wstems = w.mix, w.stems
     mix, stems = stepped(resonant, score, sizes)
     assert mix.shape == whole.shape
     assert np.array_equal(mix, whole), f'{name}: the mix differs from {np.flatnonzero((mix != whole).any(0))[0]}'
@@ -66,21 +68,21 @@ def test_now_and_the_horizon():
     s = resonant.Session().add('snare')
     with s.start() as run:
         assert run.now == 0 and 0 < run.horizon - run.now <= (1024 + 512) / RATE
-        quiet = run.render(0.1)
+        quiet = run.render(0.1).mix
         assert np.abs(quiet).max() < 1e-3   # (an unstruck snare settles at about 1e-4)
         t = run.now + 0.005   # before the horizon
         assert t < run.horizon
         run.strike('snare', at=t)
-        x = run.render(0.1)
+        x = run.render(0.1).mix
         # at its time: a stroke scheduled by its time plays as in a whole render, even before the horizon
-        whole = resonant.Session().add('snare').strike('snare', at=t).render(seconds=(quiet.shape[1] + x.shape[1]) / RATE)
+        whole = resonant.Session().add('snare').strike('snare', at=t).render(seconds=(quiet.shape[1] + x.shape[1]) / RATE).mix
         assert np.array_equal(np.concatenate([quiet, x], axis=1), whole)
         with pytest.raises(ValueError, match='in the past'):
             run.strike('snare', at=run.now - 0.01)
         with pytest.raises(ValueError, match='no piece kick'):
             run.strike('kick')
         run.strike('snare')   # now
-        y = run.render(0.05)
+        y = run.render(0.05).mix
         assert np.abs(y[:, :512]).max() > 1e-2
     with pytest.raises(RuntimeError, match='closed'):
         run.render(0.1)
@@ -99,8 +101,13 @@ def test_look_and_change():
         assert [ob.t for ob in run.observations] == [0.1]
         run.set('snare', tension=0.95, at=run.horizon)
         run.strike('snare', at=run.horizon + 0.01)
-        run.render(0.2)
+        r = run.render(0.2)
         assert [ob.t for ob in run.observations] == [0.1, 0.3]
+        assert isinstance(r, resonant.Render) and [ob.t for ob in r.observations] == [0.3] and r.stems is None
+        with pytest.raises(ValueError, match='no piece'):
+            run.strike('snaer')
+        with pytest.raises(ValueError, match='no setting'):
+            run.set('snare', tensoin=0.5)
 
 
 def test_gpu():
@@ -112,7 +119,7 @@ def test_gpu():
         pytest.skip('a build without the GPU')
     score = dict(R.SCORES['groove'], seconds=3)
     try:
-        whole = resonant.Session(backend='gpu').load_score(score).render()
+        whole = resonant.Session(backend='gpu').load_score(score).render().mix
     except RuntimeError as e:
         if 'no GPU' in str(e):
             pytest.skip('no GPU')

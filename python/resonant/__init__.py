@@ -5,12 +5,15 @@
     sim.load_score("examples/groove.json")          # or add pieces and send events
     sim.set("snare", tension=0.85, at=2.5)
     sim.strike("snare", velocity=0.9, at=3.0)
-    audio = sim.render(seconds=6)                    # numpy (2, n) float32; stems=True for each piece's too
+    r = sim.render(seconds=6)                        # a Render: r.mix, numpy (2, n) float32; stems=True for r.stems
+    resonant.write_wav("out.wav", r.mix, r.rate)
     obs = sim.observe("snare", at=[3.0, 3.1])        # its field u, glow e, engine, mode count at those times
 
 A session is a score (docs/headless.md): its pieces with their settings, the master, and timed events. Each render
-plays it from the start, so the same score and seed give the same samples, whatever the thread count.
+plays it from the start, so the same score and seed give the same samples, whatever the thread count. A piece or a
+setting the kit doesn't have is a ValueError where it is named (add, set, strike, ..., load_score), not at the render.
 """
+import functools
 import json
 from dataclasses import dataclass, field
 from os import PathLike
@@ -20,7 +23,10 @@ import numpy as np
 
 from . import _resonant
 
-__all__ = ['Session', 'Running', 'Observation', 'Inspection', 'pieces', 'instruments', 'midi_score', 'has_gpu']
+__version__ = '0.1.0'   # (python/pyproject.toml reads it from here)
+
+__all__ = ['Session', 'Running', 'Render', 'Observation', 'Inspection', 'pieces', 'instruments', 'midi_score',
+           'write_wav', 'has_gpu', '__version__']
 
 has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine without an adapter still has none
 
@@ -28,6 +34,61 @@ has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine witho
 def pieces() -> list:
     """The kit's pieces: [{id, instrument, name}]."""
     return _resonant.pieces()
+
+
+def write_wav(path: Union[str, PathLike], audio: np.ndarray, rate: float, bits: int = 32) -> None:
+    """A WAV file, byte for byte as `resonant render` and resonant-render write it. audio: (channels, n), or (n,) for
+    one channel (a stem); bits 32 (float), 24 or 16 (PCM)."""
+    if bits not in (16, 24, 32):
+        raise ValueError(f'bits is 16, 24 or 32, not {bits!r}')
+    a = np.asarray(audio, dtype=np.float32)
+    if a.ndim == 1:
+        a = a[None, :]
+    if a.ndim != 2 or a.shape[0] < 1:
+        raise ValueError(f'audio is (channels, n) or (n,), not {a.shape}')
+    data = _resonant.wav_bytes([np.ascontiguousarray(c) for c in a], int(rate), bits)
+    with open(path, 'wb') as f:
+        f.write(data)
+
+
+# what a piece's settings may name beside its instrument's controls (runtime/src/session.cpp, Session::set), and what
+# a set event may name besides: the master's volume and room
+_ANY_PIECE = frozenset({'backend', 'mic', 'gridSize', 'simRate'})
+_MASTER = frozenset({'vol', 'room'})
+
+
+@functools.cache
+def _kit() -> dict:
+    """{piece: its instrument's control ids}"""
+    controls = {i['id']: frozenset(c['id'] for c in i['controls']) for i in _resonant.instruments()}
+    return {p['id']: controls.get(p['instrument'], frozenset()) for p in _resonant.pieces()}
+
+
+def _check_piece(piece) -> None:
+    if piece not in _kit():
+        raise ValueError(f'no piece {piece!r} in the kit (resonant.pieces(): {", ".join(_kit())})')
+
+
+def _check_settings(piece, keys, event: bool = False) -> None:
+    _check_piece(piece)
+    bad = sorted(set(keys) - _kit()[piece] - _ANY_PIECE - (_MASTER if event else frozenset()))
+    if bad:
+        raise ValueError(f'{piece} has no setting {", ".join(map(repr, bad))}: its controls are '
+                         f'{", ".join(sorted(_kit()[piece]))}, and any piece has {", ".join(sorted(_ANY_PIECE))}')
+
+
+def _check_event(e: dict) -> None:
+    if 'set' in e:
+        _check_settings(e.get('piece'), e['set'] or {}, event=True)
+    else:
+        _check_piece(e.get('piece'))
+
+
+def _check_score(kit: dict, events: list) -> None:
+    for p, settings in kit.items():
+        _check_settings(p, settings or {})
+    for e in events:
+        _check_event(e)
 
 
 def midi_score(data: Union[bytes, str, PathLike]) -> dict:
@@ -84,6 +145,22 @@ class Inspection:
     strings: list = field(default_factory=list)   # a string instrument: each string's shape, bridge to fret
 
 
+@dataclass
+class Render:
+    """What a render made: Session.render's whole score, or Running.render's next stretch."""
+    mix: np.ndarray                  # (2, n) float32: the mix after the master bus
+    rate: float                      # its samples a second
+    stems: Optional[dict] = None     # {piece: (n,) float32}, before each piece's level and pan; None unless asked for
+    observations: list = field(default_factory=list)   # the pictures (Observation) asked for, taken on the way
+    inspections: list = field(default_factory=list)    # the states (Inspection) asked for, taken on the way
+    threads: int = 0                 # the threads that simulated the voices
+    unders: int = 0                  # GPU batches that came late (should be 0 offline)
+
+    @property
+    def seconds(self) -> float:
+        return self.mix.shape[1] / self.rate
+
+
 def _which(spec):
     """times, or {piece: times} -> (times, pieces, {piece: set of times} or None)"""
     if spec is None:
@@ -104,11 +181,11 @@ class Session:
         self.rate, self.backend, self.seed, self.threads = rate, backend, seed, int(threads)
         self.kit: dict = {}
         self.events: list = []
-        self.master_: dict = {}
+        self.master_settings: dict = {}   # the master's (volume, room)
         self.seconds: Optional[float] = None
         self.tail: Optional[float] = None
         self._score_meta: dict = {}
-        self.last: Optional[dict] = None   # the last render's result
+        self.last: Optional[Render] = None   # the last render
 
     # ---- the score ----
 
@@ -119,33 +196,38 @@ class Session:
             with open(score, 'rb') as f:
                 data = f.read()
             score = midi_score(data) if data[:4] == b'MThd' else json.loads(data.decode('utf-8'))
-        self.kit = {p: dict(v) for p, v in (score.get('kit') or {}).items()}
-        self.events = [dict(e) for e in score.get('events') or []]
-        self.master_ = dict(score.get('master') or {})
+        kit = {p: dict(v or {}) for p, v in (score.get('kit') or {}).items()}
+        events = [dict(e) for e in score.get('events') or []]
+        _check_score(kit, events)
+        self.kit, self.events = kit, events
+        self.master_settings = dict(score.get('master') or {})
         self.seconds, self.tail = score.get('seconds'), score.get('tail')
         self._score_meta = {k: score[k] for k in ('rate', 'seed', 'backend') if k in score}
         return self
 
     def add(self, piece: str, **settings) -> 'Session':
         """A piece in the kit, with settings (its controls' ids: tension=0.8, ...; mic=[x, y]; gridSize={...})."""
+        _check_settings(piece, settings)
         self.kit.setdefault(piece, {}).update(settings)
         return self
 
     def master(self, volume: Optional[float] = None, room: Optional[float] = None) -> 'Session':
         if volume is not None:
-            self.master_['volume'] = volume
+            self.master_settings['volume'] = volume
         if room is not None:
-            self.master_['room'] = room
+            self.master_settings['room'] = room
         return self
 
     def set(self, piece: str, at: float = 0, **values) -> 'Session':
         """Change a piece's settings at a time (s)."""
+        _check_settings(piece, values, event=True)
         self.events.append({'t': at, 'piece': piece, 'set': values})
         return self
 
     def strike(self, piece: str, velocity: float = 1.0, at: float = 0, where: Optional[Sequence[float]] = None,
                **more) -> 'Session':
         """Strike a piece (where: the spot, in instrument units; else the piece's own)."""
+        _check_piece(piece)
         e = {'t': at, 'piece': piece, 'gesture': 'strike', 'vel': velocity, **more}
         if where is not None:
             e['where'] = list(where)
@@ -155,6 +237,7 @@ class Session:
     def note(self, piece: str, pitch: int, at: float = 0, velocity: Optional[float] = None, on: bool = True,
              **more) -> 'Session':
         """A note on (or off) for a string instrument, by MIDI pitch (velocity: the instrument's own if not given)."""
+        _check_piece(piece)
         e = {'t': at, 'piece': piece, 'gesture': 'note', 'on': on, 'pitch': pitch, **more}
         if velocity is not None:
             e['vel'] = velocity
@@ -163,14 +246,15 @@ class Session:
 
     def gesture(self, piece: str, gesture: str, at: float = 0, **fields) -> 'Session':
         """Any gesture (docs/headless.md: chord, bend, press, ...), with its fields as a score has them."""
+        _check_piece(piece)
         self.events.append({'t': at, 'piece': piece, 'gesture': gesture, **fields})
         return self
 
     def score(self, seconds: Optional[float] = None) -> dict:
         """The score a render plays."""
         s = {'kit': self.kit, 'events': self.events}
-        if self.master_:
-            s['master'] = self.master_
+        if self.master_settings:
+            s['master'] = self.master_settings
         seconds = seconds if seconds is not None else self.seconds
         if seconds is not None:
             s['seconds'] = seconds
@@ -184,8 +268,9 @@ class Session:
     # ---- rendering ----
 
     def render(self, seconds: Optional[float] = None, stems: bool = False,
-               observe: Union[None, Sequence[float], dict] = None, inspect: Union[None, Sequence[float], dict] = None):
-        """Play the score from the start: the mix, (2, n) float32, or (mix, {piece: (n,)}) with stems.
+               observe: Union[None, Sequence[float], dict] = None,
+               inspect: Union[None, Sequence[float], dict] = None) -> Render:
+        """Play the score from the start (a Render: its mix, (2, n) float32; with stems, each piece's too).
         observe: times (s) to take every piece's picture at, or {piece: times}; then observe(piece) has them.
         inspect: times to take every piece's own state at (Inspection), or {piece: times}; then inspect(piece)."""
         times, which, wanted = _which(observe)
@@ -196,13 +281,12 @@ class Session:
         obs = [Observation(**o) for o in r['snapshots']]
         if wanted is not None:
             obs = [o for o in obs if o.t in wanted[o.piece]]
-        r['observations'] = obs
         ins = [Inspection(**o) for o in r['inspections']]
         if iwanted is not None:
             ins = [o for o in ins if o.t in iwanted[o.piece]]
-        r['inspections'] = ins
-        self.last = r
-        return (r['mix'], r['stems']) if stems else r['mix']
+        self.last = Render(mix=r['mix'], rate=float(r['rate']), stems=r['stems'] if stems else None,
+                           observations=obs, inspections=ins, threads=int(r['threads']), unders=int(r['unders']))
+        return self.last
 
     def inspect(self, piece: str, at: Optional[Sequence[float]] = None) -> list:
         """A piece's own states (Inspection): at these times (s), from a render of the score up to the last of them
@@ -210,20 +294,19 @@ class Session:
         if at is None:
             if self.last is None:
                 raise ValueError('nothing rendered yet: render(inspect=...) first, or give times')
-            return [o for o in self.last['inspections'] if o.piece == piece]
+            return [o for o in self.last.inspections if o.piece == piece]
         at = [float(t) for t in at]
         seconds = self.score().get('seconds')
         if seconds is None or seconds < max(at):
             seconds = max(at) + 0.01
-        self.render(seconds=seconds, inspect={piece: at})
-        return self.last['inspections']
+        return self.render(seconds=seconds, inspect={piece: at}).inspections
 
     def start(self, stems: bool = False) -> 'Running':
         """The score played a stretch at a time (docs/native.md, step 10): its pieces and events so far, with no end.
         Render a while, look, change, go on:
 
             with sim.start() as run:
-                a = run.render(0.5)                  # the next 0.5 s
+                a = run.render(0.5).mix              # the next 0.5 s
                 run.strike("snare", at=run.now + 0.1)
                 run.observe("snare")                 # its picture now
                 b = run.render(1.0)
@@ -236,7 +319,7 @@ class Session:
         if at is None:
             if self.last is None:
                 raise ValueError('nothing rendered yet: render(observe=...) first, or give times')
-            return [o for o in self.last['observations'] if o.piece == piece]
+            return [o for o in self.last.observations if o.piece == piece]
         if piece not in self.kit and not any(e.get('piece') == piece for e in self.events):
             raise ValueError(f'{piece} is not in the score')
         at = [float(t) for t in at]
@@ -244,8 +327,8 @@ class Session:
         seconds = whole.get('seconds')
         if seconds is None or seconds < max(at):
             seconds = max(at) + 0.01
-        self.render(seconds=seconds, observe={piece: at})
-        return self.last['observations']
+        return self.render(seconds=seconds, observe={piece: at}).observations
+
 
 class Running:
     """A session's score rendered a stretch at a time (Session.start). Events go in on the way, at now or later
@@ -259,8 +342,8 @@ class Running:
         s.pop('tail', None)
         self.rate = float(s['rate'])
         self.stems = bool(stems)
-        self.observations: list = []   # those taken at times asked for (watch), as the render passed them
-        self.inspections: list = []    # the states asked for (inspect), as the render passed them
+        self.observations: list = []   # every picture asked for (watch), as the render passed them
+        self.inspections: list = []    # every state asked for (watch, states=True), as the render passed them
         self._run = _resonant.Run(json.dumps(s), self.rate, int(s['seed']), session.threads, self.stems)
 
     # ---- time ----
@@ -275,22 +358,26 @@ class Running:
         """The time from which an event added now plays as if it had been in the score (now plus up to 27 ms)."""
         return self._run.horizon
 
-    def render(self, seconds: Optional[float] = None, samples: Optional[int] = None):
-        """The next stretch (whole blocks of 128 samples): the mix, (2, n) float32, or (mix, {piece: (n,)}) with
-        stems."""
+    def render(self, seconds: Optional[float] = None, samples: Optional[int] = None) -> Render:
+        """The next stretch (whole blocks of 128 samples), as a Render: its mix, (2, n) float32, its stems if the run
+        was started with them, and the pictures and states taken in it (also added to observations, inspections)."""
         if (seconds is None) == (samples is None):
             raise ValueError('give seconds or samples')
         n = int(samples) if samples is not None else round(float(seconds) * self.rate)
         if n < 0:
             raise ValueError('a stretch is 0 samples or more')
         r = self._run.step(n)
-        self.observations += [Observation(**o) for o in r['snapshots']]
-        self.inspections += [Inspection(**o) for o in r['inspections']]
-        return (r['mix'], r['stems']) if self.stems else r['mix']
+        obs = [Observation(**o) for o in r['snapshots']]
+        ins = [Inspection(**o) for o in r['inspections']]
+        self.observations += obs
+        self.inspections += ins
+        return Render(mix=r['mix'], rate=self.rate, stems=r['stems'] if self.stems else None, observations=obs,
+                      inspections=ins, threads=int(self._run.threads), unders=int(r['unders']))
 
     # ---- events ----
 
     def _add(self, e: dict, at: Optional[float]) -> 'Running':
+        _check_event(e)
         if at is not None:
             e = {'t': float(at), **e}
         self._run.add(json.dumps(e))
@@ -323,15 +410,15 @@ class Running:
         o = self._run.look(piece)
         return Observation(**o) if o is not None else None
 
-    def watch(self, times: Sequence[float], pieces: Optional[Sequence[str]] = None) -> 'Running':
-        """Pictures to take as the render passes these times (now or later), into observations."""
-        self._run.observe([float(t) for t in times], list(pieces or []))
-        return self
-
-    def inspect(self, times: Sequence[float], pieces: Optional[Sequence[str]] = None) -> 'Running':
-        """States to take (Inspection) as the render passes these times (now or later), into inspections: at the
-        sample asked for when at or past the horizon; nearer, the sim may have passed it (their `taken` says)."""
-        self._run.inspect([float(t) for t in times], list(pieces or []))
+    def watch(self, times: Sequence[float], pieces: Optional[Sequence[str]] = None, states: bool = False) -> 'Running':
+        """What to take as the render passes these times (now or later): every piece's picture (Observation), or
+        those named; with states=True their own states (Inspection) instead, at the sample asked for when at or past
+        the horizon (nearer, the sim may have passed it: their `taken` says). They come in the Render of the stretch
+        that passes each time, and in observations or inspections."""
+        for p in pieces or []:
+            _check_piece(p)
+        times, pieces = [float(t) for t in times], list(pieces or [])
+        (self._run.inspect if states else self._run.observe)(times, pieces)
         return self
 
     def close(self) -> None:

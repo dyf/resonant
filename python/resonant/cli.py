@@ -14,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import Session, _resonant, instruments, midi_score, pieces
+from . import Session, __version__, instruments, midi_score, pieces, write_wav
 
 
 def _load(path) -> dict:
@@ -31,26 +31,23 @@ def _render(a) -> int:
     bits = 16 if a.pcm16 else a.bits
     t0 = time.perf_counter()
     try:
-        res = s.render(stems=a.stems is not None)
-        mix, stems = res if a.stems is not None else (res, {})
+        r = s.render(stems=a.stems is not None)
     except RuntimeError as e:   # no GPU, the engine failed
         print(f'resonant: {e}', file=sys.stderr)
         return 1
     wall = time.perf_counter() - t0
-    rate = int(s.last['rate'])
     out = Path(a.out) if a.out else Path(a.score).with_suffix('.wav')
-    out.write_bytes(_resonant.wav_bytes([mix[0], mix[1]], rate, bits))
-    secs = mix.shape[1] / rate
-    print(f'{out}: {secs:.2f} s rendered in {wall:.2f} s ({secs / wall:.1f}x real time, '
-          f'{s.last["threads"]} thread{"s" if s.last["threads"] != 1 else ""})', file=sys.stderr)
+    write_wav(out, r.mix, r.rate, bits)
+    print(f'{out}: {r.seconds:.2f} s rendered in {wall:.2f} s ({r.seconds / wall:.1f}x real time, '
+          f'{r.threads} thread{"s" if r.threads != 1 else ""})', file=sys.stderr)
     if a.stems is not None:
         d = Path(a.stems)
         d.mkdir(parents=True, exist_ok=True)
-        for p, x in stems.items():
-            (d / f'{p}.wav').write_bytes(_resonant.wav_bytes([x], rate, bits))
-        print(f'stems in {d}: {", ".join(stems)}', file=sys.stderr)
-    if s.last['unders']:
-        print(f'warning: {s.last["unders"]} GPU batches came late', file=sys.stderr)
+        for p, x in r.stems.items():
+            write_wav(d / f'{p}.wav', x, r.rate, bits)
+        print(f'stems in {d}: {", ".join(r.stems)}', file=sys.stderr)
+    if r.unders:
+        print(f'warning: {r.unders} GPU batches came late', file=sys.stderr)
     return 0
 
 
@@ -78,6 +75,7 @@ def _pieces(a) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog='resonant', description='The resonant engine, natively (docs/headless.md).')
+    ap.add_argument('--version', action='version', version=f'resonant {__version__}')
     sub = ap.add_subparsers(dest='command', required=True)
     r = sub.add_parser('render', help='render a score to a WAV file')
     r.add_argument('score', help='the score (JSON, docs/headless.md), or a MIDI file')

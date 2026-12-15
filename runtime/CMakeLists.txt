@@ -141,7 +141,7 @@ if(NOT EMSCRIPTEN)
       find_package(nanobind CONFIG REQUIRED)
       set(PY_OUT "${CMAKE_BINARY_DIR}/python/resonant")
       set(PY_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__init__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/cli.py"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py")
+        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/py.typed")
       nanobind_add_module(_resonant NB_STATIC python/module.cpp)
       target_link_libraries(_resonant PRIVATE resonant)
       set_target_properties(_resonant PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${PY_OUT}" RUNTIME_OUTPUT_DIRECTORY "${PY_OUT}")

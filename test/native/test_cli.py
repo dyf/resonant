@@ -78,6 +78,6 @@ def test_errors(tmp_path):
     assert r.returncode == 1 and r.stderr.startswith('resonant: ')
     (tmp_path / 'bad.json').write_text(json.dumps({'events': [R.hit(0, 'nothing')]}), encoding='utf-8')
     r = resonant('render', tmp_path / 'bad.json')
-    assert r.returncode == 1 and 'no piece nothing' in r.stderr
+    assert r.returncode == 1 and "no piece 'nothing'" in r.stderr
     r = resonant('render', tmp_path / 'bad.json', '--bits', 8)
     assert r.returncode == 2   # argparse: not one of 16, 24, 32

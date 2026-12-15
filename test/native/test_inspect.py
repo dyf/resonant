@@ -32,12 +32,14 @@ def test_the_sound_is_the_same(threads):
     import resonant
     score = dict(R.SCORES['groove'], seconds=3)
     s = resonant.Session(threads=threads).load_score(score)
-    a, astems = s.render(stems=True)
+    ra = s.render(stems=True)
+    a, astems = ra.mix, ra.stems
     times = samples(0.5, 40) + [0.0, 1.0, 1.7, 2.999]
-    b, bstems = s.render(stems=True, inspect=times)
+    rb = s.render(stems=True, inspect=times)
+    b, bstems = rb.mix, rb.stems
     assert np.array_equal(a, b)
     assert all(np.array_equal(astems[p], bstems[p]) for p in astems)
-    ins = s.last['inspections']
+    ins = s.last.inspections
     assert len(ins) == len(times) * len(score['kit'])
     assert [o.t for o in ins] == sorted(o.t for o in ins)
     for o in ins:
@@ -51,7 +53,7 @@ def test_every_sample_on_the_grid(piece):
     import resonant
     s = resonant.Session().add(piece).strike(piece, at=0.0)
     s.render(seconds=0.05, inspect=samples(0.02, 400))
-    ins = s.last['inspections']
+    ins = s.last.inspections
     assert len(ins) == 400 and {o.engine for o in ins} == {'grid'}
     assert [o.sample for o in ins] == list(range(ins[0].sample, ins[0].sample + 400))
     for k, (a, b) in enumerate(zip(ins, ins[1:])):
@@ -67,7 +69,7 @@ def test_every_sample_on_the_modes(piece):
     import resonant
     s = resonant.Session().add(piece).strike(piece, at=0.0, velocity=0.3)
     s.render(seconds=1.02, inspect=samples(1.0, 400))
-    ins = s.last['inspections']
+    ins = s.last.inspections
     assert {o.engine for o in ins} == {'modal'}
     X = np.array([o.x for o in ins], dtype=np.float64)
     Y = np.array([o.y for o in ins], dtype=np.float64)
@@ -92,7 +94,7 @@ def test_on_the_grid_the_modes_too():
     import resonant
     s = resonant.Session().add('crash').strike('crash', at=0.0)
     s.render(seconds=0.05, inspect=[0.02])
-    o = s.last['inspections'][0]
+    o = s.last.inspections[0]
     assert o.engine == 'grid' and o.x is not None and np.abs(o.x).max() > 0 and o.up is not None
 
 
@@ -104,7 +106,7 @@ def test_a_stroke_inside_a_batch():
         t0 = 0.1 + 37 / RATE
         s = resonant.Session().add(piece).strike(piece, at=t0)
         s.render(seconds=0.15, inspect=samples(0.1, 300))
-        ins = s.last['inspections']
+        ins = s.last.inspections
         pos = np.array([o.values['beater.position'] for o in ins])
         moved = int(np.argmax(np.abs(pos - pos[0]) > 1e-9))
         assert moved > 0 and abs(ins[moved].taken - t0) * RATE <= 2, (piece, moved, ins[moved].taken, t0)
@@ -112,7 +114,7 @@ def test_a_stroke_inside_a_batch():
         assert ins[-1].u is not None
     s = resonant.Session().add('bass').note('bass', 40, at=0.1 + 37 / RATE, velocity=0.9)
     s.render(seconds=0.15, inspect=[0.1, 0.12])
-    before, after = s.last['inspections']
+    before, after = s.last.inspections
     assert len(after.strings) == 4 and max(np.abs(y).max() for y in after.strings) > 0
     assert max(np.abs(y).max() for y in before.strings) == 0
 
@@ -124,13 +126,13 @@ def test_while_stepping():
     s = resonant.Session().load_score(score)
     times = [0.7, 1.21, 1.5 + 3 / RATE]
     s.render(inspect=times)
-    whole = s.last['inspections']
+    whole = s.last.inspections
     got = []
     with s.start() as run:
         run.render(0.5)
         t = [x for x in times if x >= run.horizon]
         assert t == times
-        run.inspect(times)
+        run.watch(times, states=True)
         for _ in range(4):
             run.render(0.4)
         got = run.inspections
@@ -146,7 +148,7 @@ def test_asleep_and_errors():
     import resonant
     s = resonant.Session().add('snare').strike('snare', at=0.0)
     s.render(seconds=3, inspect=[2.5])
-    (o,) = s.last['inspections']
+    (o,) = s.last.inspections
     assert o.engine == 'asleep' and o.u is not None
     with pytest.raises(ValueError, match='not in the score'):
         s.render(seconds=1, inspect={'kick': [0.5]})

@@ -151,11 +151,17 @@ sim = resonant.Session(threads=8)                # rate, backend, seed: the scor
 sim.load_score("examples/groove.json")           # or sim.add("snare", tension=0.8) and events:
 sim.set("snare", tension=0.85, at=2.5)           # set, strike, note, gesture (any of a score's)
 sim.strike("snare", velocity=0.9, at=3.0)
-mix, stems = sim.render(seconds=6, stems=True, observe=[3.0, 3.1])   # (2, n) float32; {piece: (n,)}
-sim.observe("snare")                             # [Observation(t, engine, modes, u, e, strings, ...)]
+r = sim.render(seconds=6, stems=True, observe=[3.0, 3.1])   # a Render: r.mix (2, n) float32, r.stems {piece: (n,)}
+sim.observe("snare")                             # [Observation(t, engine, modes, u, e, strings, ...)]: r.observations
+resonant.write_wav("out.wav", r.mix, r.rate)     # resonant render's bytes (bits=32, 24 or 16)
 ```
 
-Each render plays the score from the start: the same bytes as `resonant-render`'s. An observation is a piece's
+Each render plays the score from the start: the same bytes as `resonant-render`'s. A `Render` holds the mix, the
+stems (with `stems=True`), the observations and inspections asked for, the rate, the threads used and `unders`
+(GPU batches that came late). A piece or setting the kit doesn't have is a `ValueError` where it is named (`add`,
+`set`, `strike`, ..., `load_score`), not at the render: a piece's settings are its instrument's controls
+(`resonant pieces --controls`) and `backend`, `mic`, `gridSize`, `simRate`; a `set` event may name the
+master's `vol` and `room` too. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
 modes, a string instrument's strings, the kick's beater. Sims send one every 12 blocks (32 ms at 48 kHz); an
 observation is the latest by the end of the block its time falls in.
@@ -173,12 +179,13 @@ A render can also go a stretch at a time, with changes on the way (`docs/native.
 
 ```python
 with sim.start(stems=False) as run:              # the score so far, with no end
-    a = run.render(0.5)                          # the next 0.5 s (whole blocks of 128 samples)
+    a = run.render(0.5)                          # a Render of the next 0.5 s (whole blocks of 128 samples)
     run.observe("snare")                         # its picture now
     run.set("snare", tension=0.9)                # at=None: now; set, strike, note, gesture as on the session
     run.strike("snare", at=run.now + 0.1)
-    run.watch([1.0, 1.2])                        # pictures to take on the way, into run.observations
-    run.inspect([1.0, 1.0 + 1 / 48000])          # states to take on the way, into run.inspections
+    run.watch([1.0, 1.2])                        # pictures to take on the way: in the Render that passes them
+    run.watch([1.0, 1.0 + 1 / 48000], states=True)   # states (Inspection) instead; all also in run.observations,
+                                                 # run.inspections
     b = run.render(1.0)
 ```
 
