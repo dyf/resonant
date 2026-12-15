@@ -37,6 +37,14 @@ class Crew {
 
   /** The most parts a batch ran as since open (the owner, after its block: the threads its voice took). */
   unsigned most() const { return most_; }
+  /** Helpers arrived since open (those beyond the room included). */
+  unsigned joined() const { return joined_.load(std::memory_order_acquire); }
+
+#ifdef RESONANT_CREW_TEST
+  /** runtime/test/crew.cpp only: called by run() after it has counted a batch's parts and before it offers the batch,
+   * to hold the window a late helper must join in open as long as a test needs. */
+  static inline void (*beforeOffer)(Crew &, unsigned nt) = nullptr;
+#endif
 
  private:
   static void sync(void *crew);   // the barrier between a batch's phases

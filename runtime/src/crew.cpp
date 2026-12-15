@@ -61,6 +61,9 @@ unsigned Crew::run(unsigned (*runPart)(void *, unsigned, unsigned, void (*)(void
   // the helpers here now: they take part in this batch, whoever comes later in the next
   const unsigned nt = 1 + std::min(want_, joined_.load(std::memory_order_acquire));
   if (nt == 1) return runPart(S, 0, 1, nullptr, nullptr);
+#ifdef RESONANT_CREW_TEST
+  if (beforeOffer) beforeOffer(*this, nt);
+#endif
   const std::uint32_t s = seq_.load(std::memory_order_relaxed);
   seq_.store(s + 1, std::memory_order_relaxed);   // odd: being written
   std::atomic_thread_fence(std::memory_order_release);

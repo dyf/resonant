@@ -91,3 +91,15 @@ def test_same_for_any_threads_gpu():
     out, _ = render_bytes(score, THREADS[-1], 'gpu')
     differ = [p for p in sorted(ref) if out.get(p) != ref[p]]
     assert not differ, f'GPU: with {THREADS[-1]} threads {differ} differ from one thread\'s'
+
+
+CREW_TEST = R.ROOT / 'build-native' / ('crew_test.exe' if os.name == 'nt' else 'crew_test')
+
+
+@pytest.mark.skipif(not CREW_TEST.exists(), reason='needs build-native/crew_test')
+@pytest.mark.parametrize('run', range(5))
+def test_late_helper_sits_the_batch_out(run):
+    """a helper that joins after the owner has counted a batch's parts, before it is offered, takes no part in it and
+    takes part in the next (runtime/test/crew.cpp holds that window open; without the check the barrier hangs)"""
+    r = subprocess.run([str(CREW_TEST)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and r.stdout.rstrip().endswith(('ok', 'fewer than 3 CPUs')), r.stdout + r.stderr

@@ -734,8 +734,10 @@ between steps.
       4, 8 and all threads to the same bytes, and on 4 threads in under 0.8 of its time on 1. Planted errors
       (no end-of-step barrier, the sums in part order, no row beyond a part's edge, parts overlapping a band)
       each failed the kernel test. A helper running a batch it joined after (an id beyond the batch's count)
-      is guarded against but not caught: a helper skips the batch running when it joins, so that takes a
-      race of a few instructions no render reaches.
+      takes a race of a few instructions no render reaches, so `runtime/test/crew.cpp` (`crew_test`, run by
+      `test_threads.py`) holds that window open with a hook built only into it (`Crew::beforeOffer`) and sends
+      a helper in while it is: it must sit that batch out and take part in the next. Without the check the
+      barrier hung, three runs of three.
     - *Speed* (best of 3, `resonant render`, Ryzen 9 9900X, 24 threads; before → after):
 
       | Score (8 s) | 1 thread | 4 threads | all |

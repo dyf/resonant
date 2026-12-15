@@ -52,6 +52,18 @@ if(NOT EMSCRIPTEN)
   endif()
 endif()
 
+# the crew's late helper (runtime/test/crew.cpp, run by test/native/test_threads.py): native only. Its own build of
+# the crew, with the hook that holds a batch before it is offered (RESONANT_CREW_TEST).
+if(NOT EMSCRIPTEN)
+  add_executable(crew_test test/crew.cpp src/crew.cpp src/pool.cpp)
+  target_include_directories(crew_test PRIVATE include)
+  target_compile_definitions(crew_test PRIVATE RESONANT_CREW_TEST)
+  target_compile_options(crew_test PRIVATE -Wall -Wextra -Werror)
+  if(MINGW)
+    target_link_options(crew_test PRIVATE -static)
+  endif()
+endif()
+
 # a score to a WAV file with the C++ runtime (runtime/tools/render.cpp): native only
 if(NOT EMSCRIPTEN)
   add_executable(resonant-render tools/render.cpp)
