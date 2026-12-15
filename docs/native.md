@@ -55,10 +55,11 @@ What decides it:
 - **The engine's interface is messages.** This is already how a voice's two halves talk
   (`docs/headless.md`). The engine takes commands in (strike, set, place a voice, render n samples) and gives
   audio and observations out. Natively, the commands cross between threads through queues. In the browser,
-  they cross as `postMessage` between the page, the worklet and the voice workers, each running its own copy
-  of the engine's WebAssembly. That is the arrangement the page has today. The browser build has **no wasm
-  threads**: those need `SharedArrayBuffer`, so the page would have to be served with COOP/COEP headers, and
-  it could no longer be a single file opened from disk.
+  they cross as `postMessage` between the page, the mix worker and the modes worker, each running its own
+  copy of the engine's WebAssembly. Until step 11 the browser build had **no wasm threads**: those need
+  `SharedArrayBuffer`, so a page served with COOP/COEP headers. Step 11 took that on: the mix worker runs the
+  native threading on Emscripten's pthreads, and the page must be served (it no longer plays opened from
+  disk).
 - **The GPU host is written against `webgpu.h`**, the C API that Dawn implements natively and Emscripten
   implements over the browser's WebGPU. The same WGSL runs on both, compiled by the same compiler (Tint) as
   in Chrome, so a shader that works in the page works natively. Read-back is asynchronous on both: the host
@@ -486,7 +487,8 @@ between steps.
      JavaScript, so the audio worklet can load it: the mix there, CPU voices in the voice threads, modes in
      the modes worker. `engine-page.mjs` (1.2 MB, its WebAssembly inside) is the page's module: the session
      and the GPU voices on emdawnwebgpu. Both are inlined, so the page is still one file opened from disk:
-     2.2 MB, against 1.2 MB before. Each thread runs its own copy, and they talk by `postMessage`.
+     2.2 MB, against 1.2 MB before. Each thread runs its own copy, and they talk by `postMessage`. (Step 11
+     moved the mix and the CPU voices to a threaded module of their own; `engine.wasm` now only solves modes.)
    - *The page on the engine* (`src/app/engine.js`). What the page saw of the JavaScript session and its
      voices, over `engine-page`: settings, gestures, each voice's picture, strings and readouts. The
      benchmark (`#bench`) runs the engine too.
@@ -514,8 +516,8 @@ between steps.
    the bit for any thread count: `test/native/test_threads.py` renders both of `renders.py`'s scores with
    1, 2 and all threads, CPU and GPU, and requires the same bytes in the mix and every stem. A summing order
    that changes with threads, or a pool that returns before its threads finish, each failed it.
-   `resonant-render --threads n` (default: one per hardware thread). Under Emscripten the voices run on the
-   calling thread, as before: the page has its own voice threads.
+   `resonant-render --threads n` (default: one per hardware thread). Under Emscripten the voices ran on the
+   calling thread: the page had its own voice threads. Since step 11 the page's mix runs this pool on pthreads.
 
    Speed on the Ryzen 9 9900X (12 cores, 24 threads), median of seven, setup included:
 
@@ -676,10 +678,43 @@ between steps.
       pairs). So two threads might take the hi-hat to about 0.75 s and the groove to about 1.05 s (1.4x).
       What it would take: the kernel generator emitting row ranges with a barrier between sweeps; the
       coupling's sums over a fixed split (so the bytes stay the same at any thread count, which changes the
-      native output once); a helper thread spinning inside the pool. Native only: a split needs shared
-      memory, and the page's threads are separate WebAssembly copies talking by `postMessage` (shared-memory
-      WebAssembly needs a cross-origin isolated page, served with COOP and COEP headers, which a page opened
-      from disk cannot be).
+      native output once); a helper thread spinning inside the pool. A split needs shared memory, which the
+      page has had since step 11, so it would speed the page's mix too (whose floor is also the hi-hat).
+11. **Threads in the browser.** *(Done.)* The page's mix runs as natively: every CPU voice side by side on a
+    shared-memory pool, the same `Mixer::threads` and `Pool`, compiled with Emscripten's pthreads.
+    - *The threaded module.* `engine-mix.mjs` (`runtime/engine/mix.cpp`, 560 KB, its WebAssembly inside): the
+      mix's entry points (`mx_*`), everything in it built with `-pthread`. Its pthreads start with it (a pool
+      the size the page asks for), so the mix never waits on a new thread. `src/pool.cpp` keeps everything
+      on the calling thread only in a build without pthreads. `mix_test.mjs` adds an offline render on n
+      threads: `test/runtime/mix-threads.test.js` requires the same bytes on 1, 2 and 4 threads and as the
+      single-threaded test build, and `test/runtime/engine.test.js` runs the page's module against it on 4
+      threads, to the bit against the mix inside the page's module.
+    - *The mix worker* (`src/cpu/mix-worker.js`) holds the module and the band's whole mix: the CPU voices and
+      the GPU voices' rings. It writes the mix ahead of playback into a ring in shared memory
+      (`src/cpu/ring.js`), waits on the worklet's read count between blocks (`Atomics.waitAsync`), and tells
+      the page its load. The audio worklet (`src/cpu/worklet.js`) only copies from the ring. A block's audio
+      time is the ring's: frame k plays at t0 + k / rate, the worklet's read count moving a block whether or
+      not it was written, so a mix that falls behind skips ahead rather than drifting. The lead starts at 512
+      frames, grows after an underrun and creeps back, as the voice threads' did; the output delay is the
+      lead plus 5 ms, with the GPU's look-ahead on top when GPU voices play. Auto weighs the CPU voices
+      against 70% of the mix's threads, and moves the busiest to the GPU when the mix runs over 85% of real
+      time for three seconds.
+    - *Gone:* the voice threads (`src/app/pool.js`, `src/cpu/voice-worker.js`, `src/app/thread.js`), the
+      worklet's port voices, and in `engine.wasm` the mix and the voice slots: it keeps only the modes
+      worker's solver.
+    - *Serving.* Shared memory needs a cross-origin isolated page. `npm run serve` (`build/serve.js`) serves
+      `dist/` with the headers. On a host that cannot send them, the page registers `dist/coi-sw.js`, a
+      service worker that adds them, and reloads once under it (`src/app/isolate.js`). Opened from disk, or
+      with service workers refused, it says why and plays nothing. `test/browser/test_isolation.py` covers
+      the three cases.
+    - *Checked.* Node 237, native 71, browser 23. Planted errors (the pool on one thread under pthreads, the
+      worklet's read count never stored, the service worker without COEP) each failed a test; a block clock a
+      block off would not (2.7 ms: no test tells). Emscripten's ES module build ignores
+      `mainScriptUrlOrBlob`, so `build.js` points the pthreads' workers at the module's own `blob:` URL.
+    - *Speed* (the dev benchmark, Ryzen 9 9900X, in a background tab): the kit's grids (drum, cymbal,
+      hi-hat) in the mix at 1.61 times real time on one thread and 3.21 on twelve, which is the hi-hat's
+      alone (3.21): the slowest voice is the floor, as natively. The five heads in the mix while the plates
+      run on the GPU: 6.74 times real time.
 
 ## Toolchain (Windows first, all per-user)
 
@@ -700,8 +735,8 @@ between steps.
 - **The port is ~4,500 lines of careful numerics.** Model design, `eigh` and the grid-to-modes hand-over are
   where differences would hide. The differential tests per module are the defence, and they are why the
   JavaScript stays until step 4.
-- **Emscripten's AudioWorklet and threads.** The browser build avoids wasm threads on purpose, as above. If
-  that changes (served pages, cross-origin isolation), the native threading can be reused.
+- **Emscripten's AudioWorklet and threads.** *(Step 11.)* The worklet stays plain JavaScript; the threads
+  are pthreads in a worker, which needs a cross-origin isolated page: served, or through the service worker.
 - **The page's size.** *(Step 4: 2.2 MB, from 1.2 MB.)* The engine's two modules are inlined; the page's
   is the larger, with the GPU voices and emdawnwebgpu.
 - **The GPU on Emscripten.** `emdawnwebgpu` is the newer of Emscripten's two WebGPU ports. Module 10 checked
@@ -711,7 +746,7 @@ between steps.
 
 - Decided: C++ for the runtime; the instruments as generated data (`kit.json`, `kit_specs.inc`); `setParams`
   in the instrument language (module 9: done); the compiler stays in JavaScript at build time; messages as the engine's
-  interface; no wasm threads in the browser; Dawn natively; tolerance-based references (step 2: checkpoints);
+  interface; wasm threads in the browser, the page served cross-origin isolated (step 11); Dawn natively; tolerance-based references (step 2: checkpoints);
   Dawn prebuilt and pinned, natively mmozeiko/build-dawn's DLL (Dawn's own Windows release is a static MSVC
   library llvm-mingw can't link), and WGSL as templates the compiler writes (module 10). Node is not a host
   for rendering scores (step 10): it builds, and runs the WebAssembly's tests.

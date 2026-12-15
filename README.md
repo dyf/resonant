@@ -52,9 +52,11 @@ backend and seed give the same samples. The output is a 32-bit float stereo WAV 
 `--stems` a mono WAV per piece. The GPU engine uses Dawn, linked into the native build. Python can also
 render a while, look and change things, then go on (`resonant.Session`). The design, and what is still to come, is in `docs/headless.md`.
 
-`dist/resonant.html` is a single self-contained file. WebGPU only works on secure
-pages, so serve it (for example `python3 -m http.server`) and open it from
-`localhost` rather than as a file. Open `dist/resonant-dev.html#bench` to
+`dist/resonant.html` is a single self-contained page. Its sound runs on threads in shared memory, which a
+browser gives only to a cross-origin isolated page: serve it with `npm run serve` and open
+`http://127.0.0.1:8080/resonant.html`. On a static host that cannot send the headers, put `dist/coi-sw.js`
+beside it: the page registers that service worker, which adds them, and reloads once. Opened from disk it
+cannot play. Open `dist/resonant-dev.html#bench` to
 benchmark every instrument on both engines.
 
 ## Layout
@@ -76,11 +78,13 @@ src/
     coupling.js         the cymbal crash (stretching, or von Kármán stress modes): JS, C and WGSL
     contact.js          the contact force solve between facing cells, for C and WGSL
     c.js                C generator (compiled into the engine by the build)
-    host.js             the engine's WebAssembly in a thread of the page: load it, move bytes in and out
+    host.js             engine.wasm in the modes worker: load it, move bytes in and out
   core/                 kit.js (the kit's pieces), wav.js (WAV files)
   cpu/
-    worklet.js          AudioWorklet: the engine's mix as the page's sound
-    voice-worker.js     a worker thread for CPU voices (a slot each, in the engine), sending their samples straight to the worklet
+    mix-worker.js       the mix worker: the band's mix in the threaded engine (engine-mix.mjs), every CPU voice
+                        side by side on its pthreads, written ahead into a shared ring
+    ring.js             that ring: the mix worker writes it, the worklet plays it
+    worklet.js          AudioWorklet: plays the ring
   dsp/                  dsp.c: the signal processing after the simulation, per sample (pickups, the string
                         amps, the sample-rate converter, the limiter, the master bus: room, DC blocker,
                         gain), built into the engine with the kernels
@@ -96,8 +100,8 @@ src/
                         (C), worker.js (the modes worker: the engine solves)
   app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
                         and voices, as the page sees them), main.js (controls, input, the picture, Auto),
-                        clock.js (one output delay; where a voice runs), audio.js, pool.js and thread.js
-                        (worker threads), midi.js, draw.js, meter.js, bench.js (dev build only), ui.html
+                        clock.js (one output delay; where a voice runs), audio.js (the sound card, the mix
+                        worker, the ring), isolate.js and coi-sw.js (cross-origin isolation), midi.js, draw.js, meter.js, bench.js (dev build only), ui.html
                         (markup and styles)
 runtime/                the engine, in C++ (docs/native.md): src/ (the grid core, modes, the kick, strings,
                         DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/
@@ -279,17 +283,17 @@ its stretching crash; what is new is in the engine:
 Every instrument that has been played stays alive as a **voice** (in the engine's session), whichever engine runs it:
 the grid on the GPU with modes on the page, the grid and modes on the CPU, or a modal assembly (the two-head
 drums, the strings) on either. Every kind has a CPU and a GPU voice (`runtime/src/session.cpp`,
-`gpu_voices.cpp`); the CPU side (`runtime/src/sim.cpp`) runs in a worker or the worklet. The modal GPU voices
+`gpu_voices.cpp`); the CPU side (`runtime/src/sim.cpp`) runs in the mix worker. The modal GPU voices
 share one batching core (`GpuModal`): events at their samples, lowered into table writes and kernel events, a
 batch cut short where two events would write the same tables.
 The kit's pieces are listed in `src/core/kit.js`: each is an instrument with a preset (the crash and ride are both
 the cymbal, at 17" thin and washy and 21" thick and dry), a mic, a level and pan, a key and its General MIDI
 notes; the picker, the key hint and the MIDI map all come from it. The instrument buttons choose which piece is
-on show (its picture, controls and readouts); the others keep sounding and keep their own settings. The audio
-thread (`cpu/worklet.js`) mixes all voices, each at its level and pan as the drummer hears them, and the mix
+on show (its picture, controls and readouts); the others keep sounding and keep their own settings. The mix
+worker (`cpu/mix-worker.js`) mixes all voices, each at its level and pan as the drummer hears them, and the mix
 gets a small room (Freeverb's combs and allpasses; the Room control), a DC blocker and a look-ahead limiter
 (`dsp/`). Everything per sample after the simulations runs in WebAssembly: the CPU voices do their own pickup,
-amp and rate conversion in their thread; the GPU voices send the page their raw samples and the audio thread
+amp and rate conversion on the mix's threads; the GPU voices send the page their raw samples and the mix
 does it for them, so the page does no per-sample work.
 
 - **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
@@ -307,17 +311,15 @@ does it for them, so the page does no per-sample work.
   CPU, batching differently, follow the same line (every batch starts on it). Strings will bend and slide this way.
 - **One clock** (`app/clock.js`): every gesture (a key, a click, a MIDI note) is placed on the audio clock at its
   time plus one output delay that every voice keeps, whichever engine runs it, so a voice on the CPU and one on
-  the GPU sound together. The delay is the GPU's look-ahead (40 ms, more after a dropout) while any voice runs
-  there, else 15 ms (the CPU threads keep ~11 ms ahead). A new CPU thread holds timed strokes until its player
-  first says where playback is.
+  the GPU sound together. The delay is the mix worker's lead (512 samples, more after a dropout) plus 5 ms, or plus
+  the GPU's look-ahead (40 ms, more after a dropout) while any voice runs there.
 - **Placement:** the engine switch is Auto, GPU or CPU. Auto (the default; `#engine=gpu` or `cpu` in the
   address picks another) puts each instrument where it runs best (`prefer` in its spec): the cymbals and hi-hat
-  on the GPU, where they get big grids, the drums (snare, kick, toms, the shaped drum) on CPU threads, which play
+  on the GPU, where they get big grids, the drums (snare, kick, toms, the shaped drum) on the CPU, in the mix's threads, which play
   them at several times real time. With the whole kit ringing the two engines share the work. Auto keeps to the
   CPU's budget: a CPU-preferring instrument goes there only if the CPU voices (what they use, measured, or
-  `cpuCost` in their specs until they have run) leave room for it within 70% of the threads the pool has, else to
-  the GPU; and if the CPU is overloaded all the same for three seconds (the busiest thread above 90%, or all of
-  them above 85%), the busiest CPU voice moves to the GPU until the engine choice changes (`app/main.js`).
+  `cpuCost` in their specs until they have run) leave room for it within 70% of the mix's threads, else to
+  the GPU; and if the mix is overloaded all the same for three seconds (above 85% of real time), the busiest CPU voice moves to the GPU until the engine choice changes (`app/main.js`).
 - **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
   map: kick, snare and side stick and rim shot, the six tom notes (two to each tom), hi-hat closed, open and
   pedal, crash, china and splash, ride and bell. Controller 4 moves the hi-hat pedal. Each stroke is placed on the audio
@@ -333,15 +335,13 @@ does it for them, so the page does no per-sample work.
   regions of four shared buffers; adding or removing a voice recompiles the kit and copies the others' state
   across, so they keep ringing. A voice with nothing to do runs 0 steps. Two-plate voices go first, since their
   workgroups wait for each other and must run at the same time. The meter shows the whole kit's GPU time.
-- **A pool of threads for the CPU voices** (`app/pool.js`, `cpu/voice-worker.js`): as many threads as the
-  machine has cores to spare (less the page's and the audio thread's; at most twelve). Each CPU voice opens a slot
-  in one: a thread of its own while there are threads to spare, then the one with the most room, so the kit's
-  instruments use the CPU's cores side by side without more threads than cores. Each voice sends its samples
-  over a MessagePort straight to a player in the worklet, which says after every block how far playback has got. The worker stays about
-  10 ms ahead (more after a dropout, creeping back), and knows from that report which audio time each sample
-  is for, so timed hits land on time. On a 16-core machine drum, crash cymbal and hi-hat together went from
-  0.63× real time in one thread to 1.09× (the slowest, the hi-hat, alone is 1.24×). Where a frame refuses
-  workers (or with `#threads=0`) the voices simulate in the audio thread as before.
+- **The mix on threads** (`cpu/mix-worker.js`, `cpu/ring.js`; docs/native.md step 11): the mix worker runs
+  the engine's threaded module, the CPU voices side by side each block on as many threads as the machine has
+  cores to spare (less the page's and the audio thread's; at most twelve; `#threads=n` says otherwise), the
+  same thread pool as the native build, on Emscripten's pthreads. It writes the mix about 10 ms ahead (more
+  after a dropout, creeping back) into a ring in shared memory, which the worklet plays; frame k of the ring
+  plays at a fixed audio time, so timed hits land on time. On a Ryzen 9 9900X drum, crash cymbal and hi-hat
+  together go from 1.61× real time on one thread to 3.21× on twelve (the slowest, the hi-hat, alone is 3.21×).
 - **Kick and toms in the kit's kernel:** the two-head modal kernel (`kick/wgsl.js`) is one of the kit's
   workgroups too: on the RTX 2080 Ti the whole kit, eight instruments (drum, cymbal, hi-hat, snare, kick and
   three toms), runs at about 1× real time with every one of them ringing at once, no slower than the four grid
@@ -404,8 +404,8 @@ About 540 modes in all, up to 5 kHz.
   two octaves; MIDI notes on any channel but 10 (the drums').
 - **Pickups and amp:** two magnetic pickups (neck at 20 cm, bridge at 9 cm from the bridge) read the strings'
   velocity over their poles, blended; then the pickups' resonance with the cable (the tone knob), a preamp
-  that saturates smoothly, and a cabinet. The amp is C (`dsp/dsp.c`): in a CPU voice's thread, or the audio thread for the GPU.
-- **Engines:** the `bass` assembly (`parts/strings.js`) on the CPU (about 20× real time in a thread) and on
+  that saturates smoothly, and a cabinet. The amp is C (`dsp/dsp.c`): in the mix worker, for both engines.
+- **Engines:** the `bass` assembly (`parts/strings.js`) on the CPU (about 20× real time on one thread) and on
   the GPU (in the kit's kernel). The host computes a string's tables for each fret in double precision and
   writes them to the engine's next arrays before the batch whose event switches to them.
 - **Pitch in float32:** every mode advances as u' = 2u − u_prev − K1 u + K2 u_prev, K1 = 2 − 2R cos ωh and
@@ -477,7 +477,7 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   frequency and decay; the air modes take the plain central-difference stiffness,
   which keeps the coupled quadratic form non-negative (the exact-frequency
   version made a port or a slack head grow).
-- **Cost**: ~4× real time on one CPU core at the slackest tuning (its own worker thread), 1.5× on the GPU
+- **Cost**: ~4× real time on one CPU core at the slackest tuning, 1.5× on the GPU
   alone (part of the kit's kernel there, see above). On the GPU the inside mic matches the CPU to 0.2% of the
   peak; the front mic, a second difference of sums over every mode, to a float32 noise floor about 30 dB down.
 - **Checked against** a NumPy prototype (same coupled frequencies to 0.15 Hz;

@@ -36,11 +36,12 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
                python/module.cpp      natively, for Python: resonant._resonant (python/resonant: Session)
                engine/page.cpp        the page's module (engine-page.mjs): the session and the GPU in the
                                       page
-               engine/engine.cpp      engine.wasm: the mix in the audio worklet, CPU voices in threads, modes
-               src/app/*              the page: realtime clock, Auto, threads, controls, input, picture
+               engine/mix.cpp         engine-mix.mjs: the page's mix and CPU voices, on pthreads (mix worker)
+               engine/engine.cpp      engine.wasm: the modes worker's solver
+               src/app/*              the page: realtime clock, Auto, controls, input, picture
 ```
 
-The page's JavaScript (`src/app`, and the thin hosts `src/cpu/worklet.js`, `src/cpu/voice-worker.js`,
+The page's JavaScript (`src/app`, and the thin hosts `src/cpu/mix-worker.js`, `src/cpu/worklet.js`,
 `src/modal/worker.js`) only routes bytes between the engine's copies on each thread, draws, and listens. The
 JavaScript under `src/engine`, `src/modal`, `src/kick`, `src/strings`, `src/parts`, `src/lang` and
 `src/instruments` is the build's: it generates the kernels, the WGSL and the instruments' data the engine is
@@ -49,8 +50,8 @@ compiled with, and the tests use it as a reference.
 ### The voices talk in messages
 
 A CPU voice has two halves: the playing half (in the session) turns gestures and controls into messages, and
-the simulating half (`sim.cpp`) acts on them. In the page the messages cross to the audio worklet or a voice
-thread as bytes (`wire.cpp`); headless they are function calls into the mixer in the same thread. Either way
+the simulating half (`sim.cpp`) acts on them. In the page the messages cross to the mix worker as
+bytes (`wire.cpp`); headless they are function calls into the mixer in the same thread. Either way
 the session goes through a `Link`, so the offline renderer and the page run the same voices.
 
 A GPU voice runs its batches through the GPU host and posts the samples to a ring voice in the mixer. In the
@@ -62,8 +63,8 @@ Dawn the wait is the event loop's, which is why the steps are separate).
 
 | | page | native (`resonant-render`, `resonant`, Python) |
 |---|---|---|
-| the mix | the audio worklet (`engine.wasm`) | in-process |
-| CPU voices | voice threads, or the worklet | side by side on a thread pool (`--threads`) |
+| the mix | the mix worker (`engine-mix.mjs`), a little ahead of the worklet | in-process |
+| CPU voices | side by side on the mix's pthreads (`#threads=n`) | side by side on a thread pool (`--threads`) |
 | the GPU | the browser's WebGPU | Dawn linked in, or none |
 | modes | solved in the modes worker | solved in the same thread |
 | placing | Auto: CPU or GPU by measured load | the score's choice |
@@ -71,7 +72,7 @@ Dawn the wait is the event loop's, which is why the steps are separate).
 
 ### Time
 
-A score's times are seconds of output. The offline renderer renders in blocks of 128 samples (as the worklet
+A score's times are seconds of output. The offline renderer renders in blocks of 128 samples (as the mix worker
 does, so the CPU voices take the same steps); before each stretch it hands the session the events due in it,
 each with its time, and the voices place them at their sample exactly as they do live. Realtime, the page
 gives a gesture the audio clock's time plus the one output delay (`src/app/clock.js`).
@@ -79,7 +80,7 @@ gives a gesture the audio clock's time plus the one output delay (`src/app/clock
 ### What only realtime has
 
 Auto (moving a voice to the GPU when the CPU is overloaded), the output delay that grows after a dropout,
-voice threads, the meters and the picture belong to the page. Headless, every piece keeps the backend the
+the mix's lead, the meters and the picture belong to the page. Headless, every piece keeps the backend the
 score gives it for the whole render, so a render is repeatable: the same score, backend and seed give the
 same samples on the same machine. (CPU and GPU differ from each other by rounding, and natively the kernels
 round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, so their differences grow.)
