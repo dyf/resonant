@@ -107,6 +107,11 @@ AsmEventAt stringBend(const StringModel &m, unsigned s, double semis, double vib
 /** src/strings/engine.js StringEngine: changes at samples from the next run's start (past it: a later run's). */
 class StringEngine {
  public:
+  StringEngine() = default;
+  /** A copy that runs on by itself (its own assembly), for looking ahead without touching this one. */
+  StringEngine(const StringEngine &o)
+      : m_(o.m_), a_(o.a_), c_(o.c_ ? std::make_unique<Assembly>(*o.c_) : nullptr), changes_(o.changes_), tape_(o.tape_) {}
+  StringEngine &operator=(const StringEngine &) = delete;
   bool ready() const { return bool(c_); }
   void setModel(StringModel m);
   StringModel &model() { return m_; }

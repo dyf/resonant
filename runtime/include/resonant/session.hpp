@@ -19,6 +19,7 @@
 #include "resonant/grid.hpp"
 #include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
+#include "resonant/crew.hpp"
 #include "resonant/pool.hpp"
 #include "resonant/sim.hpp"
 
@@ -118,11 +119,17 @@ class Mixer : public Audio {
   /**
    * How many threads simulate the voices (docs/native.md, step 6; 0: one per hardware thread). Each block they
    * render side by side, each into its own buffer; then they are mixed in their order on the calling thread, and
-   * what they reported meanwhile is passed on. The output is the same for any count. Natively only: under
-   * Emscripten the voices run on the calling thread.
+   * what they reported meanwhile is passed on. A grid voice that costs more than its share of the threads (all the
+   * voices' cost over the thread count) gets helpers for the block, and its batches run as parts across them (step
+   * 12, resonant/crew.hpp). The output is the same for any count. Natively only: in WebAssembly (the page's
+   * modules have no threads) the voices run on the calling thread.
    */
   void threads(unsigned n);
   unsigned threads() const;
+  /** The most threads one grid voice's batches run on (its own and helpers: step 12). */
+  static constexpr unsigned SPLIT_MOST = 6;
+  /** A voice's block that costs less (s of thread time) is not split: the wait for helpers would cost more. */
+  static constexpr double SPLIT_LEAST = 50e-6;
 
  private:
   struct Level {
@@ -135,7 +142,9 @@ class Mixer : public Audio {
     std::vector<float> out;
     std::vector<Report> reports;
     unsigned unders = 0;
-    double cost = 0;   // its last block's time (s): the slowest are started first
+    double cost = 0;   // its last block's thread time (s: wall time times its parts): the costliest start first
+    unsigned parts = 1;            // this block: its own thread and parts - 1 helpers (a grid voice over its share)
+    std::unique_ptr<Crew> crew;    // (a grid voice's, made when it is first split)
   };
   Entry &entry(const std::string &id);
   double rate_;
@@ -144,6 +153,8 @@ class Mixer : public Audio {
   std::unique_ptr<Pool> pool_;
   bool running_ = false;   // the voices are rendering: reports and under-runs wait in their entries
   std::vector<unsigned> order_;
+  // the block's work for the pool: (voice, 0) renders voice, (voice, h > 0) is its helper h
+  std::vector<std::pair<unsigned, unsigned>> work_;
   std::map<std::string, Level> levels_;
   double gain_ = 1, send_ = 0.15;
   Bus bus_;
@@ -282,6 +293,12 @@ class GpuHost {
   virtual const std::vector<std::string> &errors() const = 0;
 };
 
+/** What any piece's settings may name beside its instrument's controls (Session::set reads them; the Python module
+ * checks names against them). */
+inline constexpr std::array<const char *, 4> ANY_PIECE_SETTINGS{"backend", "mic", "gridSize", "simRate"};
+/** What a set event may name besides: the master's. */
+inline constexpr std::array<const char *, 2> MASTER_SETTINGS{"vol", "room"};
+
 /**
  * The session (src/core/session.js): the kit's pieces, each one's settings (over the shared ones) and voice. Voices
  * run on the CPU (the GPU's are module 10).
@@ -400,13 +417,25 @@ class Offline {
     View view;           // the voice's latest picture: sims report one every VIS_BLOCKS blocks
     std::string backend;
   };
+  /** A piece's sim's own state at a time (inspect). */
+  struct Inspected {
+    std::string piece;
+    Inspection state;
+  };
   struct Result {
     std::vector<float> left, right;
     std::map<std::string, std::vector<float>> stems;
     double rate;
     unsigned unders = 0;
     std::vector<Snapshot> snapshots;   // in time order, then the pieces' order
+    std::vector<Inspected> inspections;   // in time order, then the pieces' order
   };
+  /**
+   * Before render or open: the times (s) to take pieces' own states at (resonant/sim.hpp Inspection: every cell,
+   * the modes' amplitudes, at the sample a stroke at that time would start on), of these pieces (empty: every
+   * piece). The CPU's voices only. Taken on copies: the sound is the same as without.
+   */
+  void inspect(std::vector<double> times, std::vector<std::string> pieces = {});
   /**
    * Before render or start: the times (s) to take pieces' pictures at (pieces: which; empty: every piece). For
    * this render only.
@@ -428,6 +457,29 @@ class Offline {
   bool again();
   void mix();
   Result finish();
+
+  /**
+   * Stepping (docs/native.md, step 10): open() starts the score with no end (its seconds and tail are ignored);
+   * step() renders the next samples (whole blocks of 128) and gives them back; add() puts in an event on the way.
+   * An event at or past horizon() plays as it would have in the score from the start, so stepping gives the
+   * bytes a whole render of the same events gives (on the CPU). One before the horizon goes to its voice at once,
+   * with its time; one before now() is refused. Observations (observe()) are taken as the render passes them.
+   */
+  void open(const Json &score, bool stems = false);
+  Result step(std::size_t samples);
+  void add(Json event);
+  double now() const { return double(n_) / rate_; }
+  /** The time from which an event added now plays as if it had been in the score: past what was handed out. */
+  double horizon() const;
+  /** A piece's picture now (what observe takes): nullopt if it has no voice. */
+  std::optional<Snapshot> look(const std::string &piece);
+  /** While stepping: more times (not before now) to take pictures at, of these pieces (empty: every piece). */
+  void observeMore(std::vector<double> times, std::vector<std::string> pieces = {});
+  /** While stepping: more states to take (inspect). At the sample asked for if at or past horizon(); before it,
+   * the sim may have passed it already (Inspection::taken says when it was taken). */
+  void inspectMore(std::vector<double> times, std::vector<std::string> pieces = {});
+  bool stepping() const;
+
   Session &session() { return session_; }
   /** How many threads simulate the voices (Mixer::threads; 0: one per hardware thread). Any count, the same output. */
   void threads(unsigned n) { mixer_.threads(n); }
@@ -436,6 +488,9 @@ class Offline {
  private:
   void apply(const Json &e);
   void snap(bool end = false);
+  void sendInspections(double before);
+  void collectInspections();
+  std::vector<std::pair<double, std::vector<std::string>>> inspectTimes_;
   Clock clock() const;
   std::vector<double> watchTimes_;
   std::vector<std::string> watchPieces_;

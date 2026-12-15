@@ -6,10 +6,12 @@
 #include <array>
 #include <chrono>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -59,6 +61,25 @@ struct Report {
   std::vector<String> strings;
 };
 using Post = std::function<void(const Report &)>;
+
+/**
+ * A sim's own state at a sample (docs/native.md, step 10): what it holds, not a picture of it. Taken on a copy run
+ * up to that sample from the start of the batch it falls in, so the sound goes on exactly as without it.
+ */
+struct Inspection {
+  double t = 0;              // the time asked for (s of output)
+  double taken = 0;          // the time of the sample it was taken at: t to within a sample, unless asked too late
+  std::uint64_t sample = 0;  // that sample, counted at the sim's rate since it was built
+  double fs = 0;             // the sim's rate
+  std::string engine;        // grid, modal, modes, asleep
+  unsigned G = 0;            // u, up, e: G x G, row by row (a grid instrument's grid; the kick's drawing grid)
+  std::vector<float> u, up, e;          // displacement now and a step before, and the energy (a grid instrument)
+  std::vector<float> x, y;              // the modes' amplitudes now and a step before (grid: projected from it)
+  std::vector<float> freqs;             // the modes' frequencies (Hz)
+  std::map<std::string, std::vector<float>> arrays;   // an assembly's state arrays by name (kick, toms, strings)
+  std::map<std::string, double> values;               // and its scalar states
+  std::vector<std::vector<float>> strings;            // a string instrument: each string's shape, bridge to fret
+};
 
 /** Something the mix plays: a voice that simulates in it (Sim), or one that is sent its samples (Ring). */
 class Source {
@@ -115,11 +136,17 @@ class Sim : public Source {
   unsigned queued() const { return fn_; }
   double fs() const { return fs_; }
   void mixInto(float *mix, unsigned L) override;
+  /** Its state at output time t (as a stroke at t would start), taken when it simulates that sample. */
+  void inspect(double t) { wanted_.push_back(t); }
+  /** The states taken since the last call. */
+  std::vector<Inspection> taken() { return std::exchange(taken_, {}); }
 
  protected:
   Sim(Post post, double fs, Host host);
   virtual bool pushing() const = 0;
   virtual std::span<const float> produce(unsigned n) = 0;
+  /** The state a samples into the batch of n about to be produced, taken on a copy (engine, arrays, ...). */
+  virtual Inspection stateAt(unsigned a, unsigned n) = 0;
   virtual void report(unsigned L) = 0;
   virtual void rated(double) {}
   void setRate(double fs);
@@ -137,6 +164,10 @@ class Sim : public Source {
   bool asleep_ = false;
 
  private:
+  void take(unsigned n, bool asleep, unsigned L);
+  std::vector<double> wanted_;
+  std::vector<Inspection> taken_;
+  std::uint64_t produced_ = 0;
   static constexpr unsigned FIFO = 16384;
   Resampler rs_;
   std::vector<float> fifo_, y_;
@@ -202,12 +233,14 @@ class GridSim : public Sim {
   bool pushing() const override;
   std::span<const float> produce(unsigned n) override;
   void report(unsigned L) override;
+  Inspection stateAt(unsigned a, unsigned n) override;
   void rated(double fs) override;
 
  private:
   std::span<const float> step(unsigned L);
   const Spec &spec_;
   Core core_;
+  std::unique_ptr<Core> scratch_;   // inspections run a copy of core_ here
   StressModes stretch_;
   unsigned K_;
   Excitation ex_;
@@ -263,13 +296,14 @@ class KickSim : public Sim {
   bool pushing() const override;
   std::span<const float> produce(unsigned n) override;
   void report(unsigned L) override;
+  Inspection stateAt(unsigned a, unsigned n) override;
 
  private:
   struct Due {
     int n;
     KickStroke s;
   };
-  void strike(const KickStroke &s);
+  void strike(const KickStroke &s, KickEngine &k);
   KickEngine kick_;
   std::string mic_ = "inside";
   double gain_ = 1;
@@ -325,6 +359,7 @@ class StringSim : public Sim {
   bool pushing() const override { return !due_.empty(); }
   std::span<const float> produce(unsigned n) override;
   void report(unsigned L) override;
+  Inspection stateAt(unsigned a, unsigned n) override;
 
  private:
   using Timed = std::variant<StringNote, StringOff, StringTablesMsg, StringBendMsg>;
@@ -332,7 +367,7 @@ class StringSim : public Sim {
     int n;
     Timed d;
   };
-  void apply(const Timed &d, int at);
+  void apply(const Timed &d, int at, StringEngine &e);
   StringParams P_;
   StringEngine e_;
   double gain_;

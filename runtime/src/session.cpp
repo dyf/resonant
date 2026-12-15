@@ -4,6 +4,8 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <deque>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 
@@ -142,22 +144,60 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
   l_.assign(L, 0.0f);
   r_.assign(L, 0.0f);
   wet_.assign(L, 0.0f);
-  // the voices, side by side, each into its own block: the slowest (last block) started first
+  // the voices, side by side, each into its own block: the costliest (last block) started first
   order_.resize(voices_.size());
   for (unsigned i = 0; i < order_.size(); i++) order_[i] = i;
   std::stable_sort(order_.begin(), order_.end(), [&](unsigned a, unsigned b) { return voices_[a]->cost > voices_[b]->cost; });
+  // a grid voice that costs more than its share of the threads gets helpers: its parts take their places right after
+  // it, so the pool hands them out while it runs (the bits are the same however many join: resonant/crew.hpp)
+  const unsigned T = threads();
+  double total = 0;
+  for (const auto &e : voices_) total += e->cost;
+  const double share = total / T;
+  work_.clear();
+  for (unsigned v : order_) {
+    Entry &e = *voices_[v];
+    e.parts = 1;
+    if (T > 1 && share > 0 && e.cost > share && e.cost > SPLIT_LEAST && dynamic_cast<GridSim *>(e.src.get()))
+      e.parts = std::min({SPLIT_MOST, T, unsigned(std::ceil(e.cost / share))});
+    // its helpers' places: parts - 1 for each cache domain, since only threads on the owner's join it (the others
+    // move straight on)
+    unsigned places = 1;
+    if (e.parts > 1) {
+      if (!e.crew) e.crew = std::make_unique<Crew>();
+      e.crew->open(e.parts - 1);
+      places += (e.parts - 1) * Pool::domains();
+    }
+    for (unsigned h = 0; h < places; h++) work_.push_back({v, h});
+  }
   running_ = true;
   try {
     const std::function<void(unsigned)> one = [&](unsigned k) {
-      Entry &e = *voices_[order_[k]];
+      const auto [v, h] = work_[k];
+      Entry &e = *voices_[v];
+      if (h) { e.crew->help(); return; }
       e.out.assign(L, 0.0f);
-      if (!e.src) return;
+      if (!e.src) {
+        if (e.parts > 1) e.crew->close();
+        return;
+      }
+      if (e.parts > 1) e.crew->home(Pool::here());
+      Crew *const was = Crew::own(e.parts > 1 ? e.crew.get() : nullptr);
       const auto t0 = std::chrono::steady_clock::now();
-      e.src->mixInto(e.out.data(), L);
-      e.cost = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      try {
+        e.src->mixInto(e.out.data(), L);
+      } catch (...) {
+        Crew::own(was);
+        if (e.parts > 1) e.crew->close();
+        throw;
+      }
+      // its threads' time: the wall time by the threads it took (so it stays split, rather than flipping each block)
+      e.cost = (e.parts > 1 ? e.crew->most() : 1) * std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      Crew::own(was);
+      if (e.parts > 1) e.crew->close();   // its helpers go on to the other voices
     };
-    if (pool_) pool_->run(unsigned(order_.size()), one);
-    else for (unsigned k = 0; k < order_.size(); k++) one(k);
+    if (pool_) pool_->run(unsigned(work_.size()), one);
+    else for (unsigned k = 0; k < work_.size(); k++) one(k);
   } catch (...) {
     running_ = false;
     throw;
@@ -700,7 +740,7 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
     if (std::find(needs.begin(), needs.end(), n) == needs.end()) needs.push_back(std::move(n));
   };
   for (const auto &[key, value] : values.object()) {
-    if (key == "vol" || key == "room") {
+    if (std::find(MASTER_SETTINGS.begin(), MASTER_SETTINGS.end(), key) != MASTER_SETTINGS.end()) {
       shared_->set(key, valueOf(value));
       if (act) postMaster();
       continue;
@@ -727,7 +767,8 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
   Voice *v = voice(piece);
   if (!v) return;   // applied when it is built
   if (std::find(needs.begin(), needs.end(), "rebuild") != needs.end()) {
-    build(piece);
+    // where it runs stays (the page places by its own Auto), unless that is what changed
+    build(piece, values.get("backend") ? std::nullopt : std::optional<std::string>(v->backend));
     return;
   }
   for (const std::string &n : needs) {
@@ -788,14 +829,25 @@ Offline::Offline(double rate, std::uint32_t seed, GpuHost *gpu, bool wire)
 Offline::~Offline() = default;
 
 struct Offline::Run {
+  Json score;                  // kept: events points into it
+  std::deque<Json> added;      // events put in while stepping
   std::vector<const Json *> events;
   std::vector<std::string> pieces;
   std::size_t total = 0, next = 0;
+  std::size_t chunkEnd = 0;    // where the chunk advance() last handed out events for ends
+  std::size_t base = 0;        // the output's first sample (a step's: where it began)
+  bool open = false;           // stepping: no end
   unsigned pass = 0;   // GPU ticks this chunk, less one
   Result out;
   std::vector<double> watch;   // observe's times (s), sorted, and the next to take
   std::size_t watched = 0;
   std::vector<std::string> watchPieces;
+  struct Wanted {
+    double t;
+    std::string piece;
+  };
+  std::vector<Wanted> inspect;        // inspect's, not yet sent to their sims (in time order)
+  std::vector<std::string> inspecting;   // the pieces whose sims have some
 };
 
 void Offline::observe(std::vector<double> times, std::vector<std::string> pieces) {
@@ -804,6 +856,54 @@ void Offline::observe(std::vector<double> times, std::vector<std::string> pieces
   std::sort(times.begin(), times.end());
   watchTimes_ = std::move(times);
   watchPieces_ = std::move(pieces);
+}
+
+void Offline::inspect(std::vector<double> times, std::vector<std::string> pieces) {
+  for (double t : times)
+    if (!(t >= 0)) throw std::invalid_argument("inspect: a time is a number of seconds, 0 or more");
+  for (double t : times) inspectTimes_.emplace_back(t, pieces);
+}
+
+// the states wanted before `before` (s) to their pieces' sims (a chunk ahead: a sim works at most a few blocks ahead)
+void Offline::sendInspections(double before) {
+  Run &R = *run_;
+  while (!R.inspect.empty() && R.inspect.front().t < before) {
+    const Run::Wanted w = R.inspect.front();
+    R.inspect.erase(R.inspect.begin());
+    Voice *v = session_.voice(w.piece);
+    if (!v) continue;
+    auto *sim = dynamic_cast<Sim *>(mixer_.source(v->id));
+    if (!sim) continue;   // on the GPU now (rebuilt there): none to take
+    sim->inspect(w.t);
+    if (std::find(R.inspecting.begin(), R.inspecting.end(), w.piece) == R.inspecting.end()) R.inspecting.push_back(w.piece);
+  }
+}
+
+void Offline::collectInspections() {
+  Run &R = *run_;
+  for (const std::string &p : R.inspecting) {
+    Voice *v = session_.voice(p);
+    auto *sim = v ? dynamic_cast<Sim *>(mixer_.source(v->id)) : nullptr;
+    if (!sim) continue;
+    for (Inspection &s : sim->taken()) R.out.inspections.push_back({p, std::move(s)});
+  }
+}
+
+void Offline::inspectMore(std::vector<double> times, std::vector<std::string> pieces) {
+  if (!stepping()) throw std::logic_error("not stepping: open() first");
+  Run &R = *run_;
+  for (const std::string &p : pieces)
+    if (std::find(R.pieces.begin(), R.pieces.end(), p) == R.pieces.end()) throw std::invalid_argument("inspect: " + p + " is not in the score");
+  for (double t : times)
+    if (!(t >= now())) throw std::invalid_argument("inspect: a time is now or later");
+  for (const std::string &p : pieces.empty() ? R.pieces : pieces) {
+    Voice *v = session_.voice(p);
+    if (!v || !dynamic_cast<Sim *>(mixer_.source(v->id)))
+      throw std::invalid_argument("inspect: " + p + " is not simulating on the CPU here (its own state is the CPU's voices')");
+    for (double t : times) R.inspect.push_back({t, p});
+  }
+  std::stable_sort(R.inspect.begin(), R.inspect.end(), [](const Run::Wanted &a, const Run::Wanted &b) { return a.t < b.t; });
+  sendInspections(double(std::max(R.chunkEnd, std::size_t(n_)) + CHUNK + LEAD) / rate_);
 }
 
 // the pictures due by the end of the block just mixed (a time in a block: taken at its end), or all left (end)
@@ -869,10 +969,12 @@ Offline::Result Offline::render(const Json &score, bool stems) {
   return finish();
 }
 
-void Offline::start(const Json &score, bool stems) {
+void Offline::start(const Json &scoreIn, bool stems) {
   Session &s = session_;
   run_ = std::make_unique<Run>();
   Run &R = *run_;
+  R.score = scoreIn;
+  const Json &score = R.score;
   if (auto b = score.str("backend")) s.shared().set("backend", *b);
   if (const Json *m = score.get("master")) {
     if (auto v = m->num("volume")) s.shared().set("vol", *v);
@@ -919,17 +1021,29 @@ void Offline::start(const Json &score, bool stems) {
     if (std::find(pieces.begin(), pieces.end(), p) == pieces.end()) throw std::invalid_argument("observe: " + p + " is not in the score");
   R.watch = std::exchange(watchTimes_, {});
   R.watchPieces = std::exchange(watchPieces_, {});
-  R.out = Result{std::vector<float>(total), std::vector<float>(total), {}, rate_, 0, {}};
+  for (auto &[t, which] : std::exchange(inspectTimes_, {}))
+    for (const std::string &p : which.empty() ? pieces : which) {
+      if (std::find(pieces.begin(), pieces.end(), p) == pieces.end()) throw std::invalid_argument("inspect: " + p + " is not in the score");
+      Voice *v = s.voice(p);
+      if (!v || !dynamic_cast<Sim *>(mixer_.source(v->id)))
+        throw std::invalid_argument("inspect: " + p + " is not simulating on the CPU here (its own state is the CPU's voices')");
+      R.inspect.push_back({t, p});
+    }
+  std::stable_sort(R.inspect.begin(), R.inspect.end(), [](const Run::Wanted &a, const Run::Wanted &b) { return a.t < b.t; });
+  R.out = Result{std::vector<float>(total), std::vector<float>(total), {}, rate_, 0, {}, {}};
   Result &out = R.out;
+  R.base = n_;
   if (stems) {
     for (const std::string &p : pieces) out.stems[p].assign(total, 0.0f);
-    mixer_.tap = [this, &s, &out, total](const std::string &id, const float *x, unsigned L) {
+    // each voice's samples into its piece's stem, where the output's block is (n_, from the output's start)
+    mixer_.tap = [this, &s, &R](const std::string &id, const float *x, unsigned L) {
       for (const std::string &p : s.pieces())
         if (Voice *v = s.voice(p); v && v->id == id) {
-          auto it = out.stems.find(p);
-          if (it == out.stems.end()) return;
-          const std::size_t m = std::min<std::size_t>(L, total - n_);
-          std::copy_n(x, m, it->second.begin() + std::ptrdiff_t(n_));
+          auto it = R.out.stems.find(p);
+          const std::size_t at = n_ - R.base;
+          if (it == R.out.stems.end() || at >= it->second.size()) return;
+          const std::size_t m = std::min<std::size_t>(L, it->second.size() - at);
+          std::copy_n(x, m, it->second.begin() + std::ptrdiff_t(at));
           return;
         }
     };
@@ -940,10 +1054,111 @@ bool Offline::advance() {
   Run &R = *run_;
   if (n_ >= R.total) return false;
   // the events due by the end of this chunk (and a little beyond), with their times; then every GPU voice's batch
+  R.chunkEnd = n_ + CHUNK;
+  sendInspections(double(n_ + 2 * CHUNK + LEAD) / rate_);   // a chunk ahead of the sims
   while (R.next < R.events.size() && R.events[R.next]->num("t").value_or(0) * rate_ < double(n_ + CHUNK + LEAD)) apply(*R.events[R.next++]);
   R.pass = 0;
   if (gpu_) session_.tick(clock());
   return true;
+}
+
+void Offline::open(const Json &score, bool stems) {
+  start(score, stems);
+  Run &R = *run_;
+  R.open = true;
+  R.total = std::numeric_limits<std::size_t>::max();
+  R.out.left.clear();
+  R.out.right.clear();
+  for (auto &[p, x] : R.out.stems) x.clear();
+}
+
+bool Offline::stepping() const { return run_ && run_->open; }
+
+double Offline::horizon() const {
+  if (!stepping()) throw std::logic_error("not stepping: open() first");
+  // past the chunk handed out (its events were due before its end and a lead beyond)
+  return double(std::max<std::size_t>(run_->chunkEnd, n_) + LEAD) / rate_;
+}
+
+Offline::Result Offline::step(std::size_t samples) {
+  if (!stepping()) throw std::logic_error("not stepping: open() first");
+  Run &R = *run_;
+  const std::size_t L = (samples + BLOCK - 1) / BLOCK * BLOCK;
+  R.base = n_;
+  R.out.left.assign(L, 0.0f);
+  R.out.right.assign(L, 0.0f);
+  for (auto &[p, x] : R.out.stems) x.assign(L, 0.0f);
+  const std::size_t end = n_ + L;
+  while (n_ < end) {
+    if (n_ >= R.chunkEnd) {   // a chunk starts: its events, the GPU's batches (as render)
+      advance();
+      while (gpu_ && gpu_->reading()) {
+        if (!gpu_->settle()) throw std::runtime_error("the GPU did not finish a batch");
+        if (!again()) break;
+      }
+    }
+    if (gpu_ && !gpu_->errors().empty()) throw std::runtime_error("the engine failed: " + gpu_->errors().front());
+    const std::size_t stop = std::min(end, R.chunkEnd);
+    while (n_ < stop) {
+      const auto [l, r] = mixer_.render(BLOCK);
+      std::copy_n(l, BLOCK, R.out.left.begin() + std::ptrdiff_t(n_ - R.base));
+      std::copy_n(r, BLOCK, R.out.right.begin() + std::ptrdiff_t(n_ - R.base));
+      n_ += BLOCK;
+      snap();
+      collectInspections();
+    }
+  }
+  const auto order = [&](const std::string &p) { return std::find(R.pieces.begin(), R.pieces.end(), p) - R.pieces.begin(); };
+  std::stable_sort(R.out.inspections.begin(), R.out.inspections.end(), [&](const Inspected &a, const Inspected &b) {
+    return a.state.t != b.state.t ? a.state.t < b.state.t : order(a.piece) < order(b.piece);
+  });
+  Result out = R.out;   // the step's samples, the pictures and states it passed; the stems' buffers stay
+  R.out.snapshots.clear();
+  R.out.inspections.clear();
+  out.unders = mixer_.unders;
+  return out;
+}
+
+void Offline::add(Json e) {
+  if (!stepping()) throw std::logic_error("not stepping: open() first");
+  Run &R = *run_;
+  const std::string piece = e.str("piece").value_or("");
+  if (std::find(R.pieces.begin(), R.pieces.end(), piece) == R.pieces.end())
+    throw std::invalid_argument("no piece " + piece + " in this render (pieces come from the score it opened with)");
+  const double t = e.num("t").value_or(now());
+  if (t < now()) throw std::invalid_argument("an event at " + std::to_string(t) + " s is in the past (now " + std::to_string(now()) + " s)");
+  if (!e.num("t")) {   // no time: now
+    Json::Object o = e.object();
+    o.emplace_back("t", t);
+    e = Json(std::move(o));
+  }
+  R.added.push_back(std::move(e));
+  const Json *p = &R.added.back();
+  // handed out already for its chunk: to its voice now, with its time; else in its place among those to come
+  if (t * rate_ < double(R.chunkEnd + LEAD)) return apply(*p);
+  const auto at = std::upper_bound(R.events.begin() + std::ptrdiff_t(R.next), R.events.end(), t,
+                                   [](double x, const Json *ev) { return x < ev->num("t").value_or(0); });
+  R.events.insert(at, p);
+}
+
+void Offline::observeMore(std::vector<double> times, std::vector<std::string> pieces) {
+  if (!stepping()) throw std::logic_error("not stepping: open() first");
+  Run &R = *run_;
+  for (const std::string &p : pieces)
+    if (std::find(R.pieces.begin(), R.pieces.end(), p) == R.pieces.end()) throw std::invalid_argument("observe: " + p + " is not in the score");
+  for (double t : times)
+    if (!(t >= now())) throw std::invalid_argument("observe: a time is now or later");
+  if (R.watched < R.watch.size() && R.watchPieces != pieces)
+    throw std::invalid_argument("observe: other pieces while earlier times are still to come");
+  R.watchPieces = std::move(pieces);
+  R.watch.insert(R.watch.end(), times.begin(), times.end());
+  std::sort(R.watch.begin() + std::ptrdiff_t(R.watched), R.watch.end());
+}
+
+std::optional<Offline::Snapshot> Offline::look(const std::string &piece) {
+  Voice *v = session_.voice(piece);
+  if (!v) return std::nullopt;
+  return Snapshot{now(), piece, v->grid().NN ? v->grid().G : 0u, v->view, v->backend};
 }
 
 Clock Offline::clock() const { return {true, double(n_) / rate_, rate_, (CHUNK + MARGIN) / rate_, 4096}; }
@@ -968,11 +1183,20 @@ void Offline::mix() {
     std::copy_n(r, m, R.out.right.begin() + std::ptrdiff_t(n_));
     n_ += BLOCK;
     snap();
+    collectInspections();
   }
 }
 
 Offline::Result Offline::finish() {
   snap(true);   // times at or past the end: the pictures as the render ends
+  collectInspections();
+  {   // in time order, then the pieces' order
+    Run &R = *run_;
+    const auto order = [&](const std::string &p) { return std::find(R.pieces.begin(), R.pieces.end(), p) - R.pieces.begin(); };
+    std::stable_sort(R.out.inspections.begin(), R.out.inspections.end(), [&](const Inspected &a, const Inspected &b) {
+      return a.state.t != b.state.t ? a.state.t < b.state.t : order(a.piece) < order(b.piece);
+    });
+  }
   mixer_.tap = nullptr;
   Result out = std::move(run_->out);
   out.unders = mixer_.unders;

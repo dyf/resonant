@@ -1,6 +1,7 @@
 #include "resonant/json.hpp"
 
 #include <charconv>
+#include <cstdio>
 
 namespace resonant {
 
@@ -123,6 +124,57 @@ Json Json::parse(std::string_view text) {
   r.ws();
   if (r.i != text.size()) r.fail("trailing characters");
   return v;
+}
+
+namespace {
+void quote(std::string &o, const std::string &s) {
+  o += '"';
+  for (const char c : s) {
+    switch (c) {
+      case '"': o += "\\\""; break;
+      case '\\': o += "\\\\"; break;
+      case '\n': o += "\\n"; break;
+      case '\r': o += "\\r"; break;
+      case '\t': o += "\\t"; break;
+      default:
+        if (static_cast<unsigned char>(c) < 0x20) {
+          char b[8];
+          std::snprintf(b, sizeof b, "\\u%04x", unsigned(static_cast<unsigned char>(c)));
+          o += b;
+        } else o += c;
+    }
+  }
+  o += '"';
+}
+}  // namespace
+
+std::string Json::dump() const {
+  std::string o;
+  if (isNull()) o = "null";
+  else if (isBool()) o = boolean() ? "true" : "false";
+  else if (isNumber()) {
+    const double d = number();
+    if (!(d == d) || d - d != 0) return "null";
+    char b[32];
+    const auto r = std::to_chars(b, b + sizeof b, d);
+    o.assign(b, r.ptr);
+  } else if (isString()) quote(o, string());
+  else if (isArray()) {
+    o += '[';
+    for (std::size_t i = 0; i < array().size(); i++) o += (i ? "," : "") + array()[i].dump();
+    o += ']';
+  } else {
+    o += '{';
+    bool first = true;
+    for (const auto &[k, v] : object()) {
+      if (!first) o += ',';
+      first = false;
+      quote(o, k);
+      o += ':' + v.dump();
+    }
+    o += '}';
+  }
+  return o;
 }
 
 const Json *Json::get(std::string_view key) const {

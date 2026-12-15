@@ -39,13 +39,18 @@ export async function runBench({ band, output, threads }) {
     for (const p of pieces) Object.assign(band.settingsFor(p), values);
     try { return await f(); } finally { pieces.forEach((p, i) => Object.assign(band.settingsFor(p), was[i])); }
   };
-  const withRate = (pieces, fs, f) => withSettings(pieces, { simRate: fs }, f);
+  /** f() at a simulation rate: the session's, for every piece (a piece's own would be overwritten at its build). */
+  const withRate = async (fs, f) => {
+    const was = band.shared.simRate;
+    band.shared.simRate = fs;
+    try { return await f(); } finally { band.shared.simRate = was; }
+  };
 
   /** GPU: the pieces built on the GPU and struck, the clock driven on until each has n batches timed. */
   async function onGpu(pieces, n = software ? 2 : 15, hold = false) {
     for (const p of pieces) {
       await band.build(p, 'gpu'); await strike(p);
-      if (hold) band.perform(p, { gesture: 'press', on: true, u: [0.5, -0.2], rub: 0 });   // a finger: on the grid
+      if (hold) await band.perform(p, { gesture: 'press', on: true, u: [0.5, -0.2], rub: 0 });   // a finger: on the grid
     }
     const vs = pieces.map((p) => band.voices.get(p));
     if (vs.some((v) => !v || v.backend !== 'gpu')) return null;
@@ -89,7 +94,8 @@ export async function runBench({ band, output, threads }) {
       const t0 = performance.now();
       while (band.solving && performance.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 50));
       await strike(p);
-      band.perform(p, { gesture: 'press', on: true, u: [0.5, -0.2], rub: 0 });   // a finger on it: it keeps simulating
+      // a finger on it: it keeps simulating, on the grid (awaited: the message must be among those the thread is given)
+      await band.perform(p, { gesture: 'press', on: true, u: [0.5, -0.2], rub: 0 });
       const port = new MessageChannel().port1, w = ws[i];
       w.postMessage({ t: 'init', bytes: band.env.wasm, rate: 48000, port }, [port]);
       for (const b of band.capture) w.postMessage({ t: 'b', b });
@@ -114,7 +120,7 @@ export async function runBench({ band, output, threads }) {
         // its modes, off the GPU, so a finger holds it on the grid); the rest at 48 kHz
         const runs = grid ? [...RATES.map((fs) => [fs, spec.coupling ? 'crash' : 'full', {}]), ...(spec.coupling ? [[48000, 'no wash', { wash: 0 }, true]] : [])] : [[48000, '', {}]];
         for (const [fs, label, values, hold] of runs) {
-          const r = await withSettings([piece], { simRate: fs, ...values }, () => onGpu([piece], undefined, hold));
+          const r = await withRate(fs, () => withSettings([piece], values, () => onGpu([piece], undefined, hold)));
           const v = r?.vs[0], head = `${name} GPU${label ? ' ' + label : ''} at ${fs / 1000} kHz`;
           if (!r) { log(`${head}: not built`); continue; }
           const what = grid ? `${v.info.K} steps/sample (${v.info.G}×${v.info.G})` : `${v.info.modes.toLocaleString()} modes`;
@@ -123,12 +129,14 @@ export async function runBench({ band, output, threads }) {
         }
       }
       for (const fs of [48000, 40000]) {
-        const t = await withRate([piece], fs, () => onThreads([piece]));
+        const t = await withRate(fs, () => onThreads([piece]));
         if (!t) { log('CPU threads: none (the page may not start workers)'); break; }
         await t.bench(t.ws[0], 50);
         const ms = await t.bench(t.ws[0], blocks), v = band.voices.get(piece);
         const what = grid ? `${v.info.K} steps/sample (${v.info.G}×${v.info.G}, max ${v.info.maxG})` : `${(v.info.modes ?? 0).toLocaleString()} modes`;
-        log(`${name} CPU at ${fs / 1000} kHz, ${what}: ${x(audioMs / ms)} real time`);
+        // a grid held by the finger stays on it; if it went to its modes, this timed the modes, not the grid
+        const off = grid && v.info.engine === 'modal' ? ' (ended on its modes: not the grid\'s cost)' : '';
+        log(`${name} CPU at ${fs / 1000} kHz, ${what}: ${x(audioMs / ms)} real time${off}`);
         t.close(); band.drop(piece);
       }
     }

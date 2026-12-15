@@ -51,6 +51,39 @@ def test_same_for_any_threads(name):
         assert not differ, f'{name}: with {n} threads {differ} differ from one thread\'s'
 
 
+def hihat_alone(seconds):
+    """the groove's hi-hat alone: one grid voice costing more than any thread's share, so the mix splits its rows
+    across threads (docs/native.md, step 12)"""
+    g = R.SCORES['groove']
+    return dict(g, seconds=seconds, kit={'hihat': g['kit']['hihat']}, events=[e for e in g['events'] if e['piece'] == 'hihat'])
+
+
+def test_one_voice_split_the_same():
+    """the hi-hat alone, its rows on as many threads as the mix gives it: the same bytes as one thread's"""
+    score = hihat_alone(2)
+    ref, _ = render_bytes(score, 1)
+    for n in sorted({2, 4, 8, *THREADS[1:]}):
+        out, _ = render_bytes(score, n)
+        assert out == ref, f'the hi-hat alone on {n} threads differs from one thread\'s'
+
+
+@pytest.mark.skipif((os.cpu_count() or 1) < 4, reason='needs 4 hardware threads')
+def test_one_voice_split_faster():
+    """the hi-hat alone takes clearly less time on 4 threads than on 1: its rows were split (measured: 0.63x)"""
+    import time
+    score = hihat_alone(4)
+
+    def best(n):
+        times = []
+        for _ in range(2):
+            t = time.perf_counter()
+            render_bytes(score, n)
+            times.append(time.perf_counter() - t)
+        return min(times)
+    t1, t4 = best(1), best(4)
+    assert t4 < 0.8 * t1, f'4 threads {t4:.2f} s vs 1 thread {t1:.2f} s'
+
+
 def test_same_for_any_threads_gpu():
     """the GPU's pieces (their rings, read back) mixed with the CPU's: the threads change nothing there either"""
     score = R.SCORES['groove']
@@ -58,3 +91,15 @@ def test_same_for_any_threads_gpu():
     out, _ = render_bytes(score, THREADS[-1], 'gpu')
     differ = [p for p in sorted(ref) if out.get(p) != ref[p]]
     assert not differ, f'GPU: with {THREADS[-1]} threads {differ} differ from one thread\'s'
+
+
+CREW_TEST = R.ROOT / 'build-native' / ('crew_test.exe' if os.name == 'nt' else 'crew_test')
+
+
+@pytest.mark.skipif(not CREW_TEST.exists(), reason='needs build-native/crew_test')
+@pytest.mark.parametrize('run', range(5))
+def test_late_helper_sits_the_batch_out(run):
+    """a helper that joins after the owner has counted a batch's parts, before it is offered, takes no part in it and
+    takes part in the next (runtime/test/crew.cpp holds that window open; without the check the barrier hangs)"""
+    r = subprocess.run([str(CREW_TEST)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and r.stdout.rstrip().endswith(('ok', 'fewer than 3 CPUs')), r.stdout + r.stderr

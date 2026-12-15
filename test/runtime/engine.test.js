@@ -80,6 +80,27 @@ const bits = (x) => new Uint32Array(x.buffer, x.byteOffset, x.length);
 function firstDiff(a, b) { const x = bits(a), y = bits(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return i; return -1; }
 const peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 
+test('engine: the page\'s controls through the session\'s set: new parameters, a rebuild where the page placed it', { skip, timeout: 120000 }, async () => {
+  const { M, call, str } = await page();
+  const p = call('pg_new', RATE, 1, 1);
+  const info = () => JSON.parse(str(call('pg_info', p, 'drum')));
+  // the page's Auto put the drum on the CPU, though the setting says the GPU (and this session has none)
+  assert.ok(call('pg_put_shared', p, JSON.stringify({ backend: 'gpu' })), str(M._pg_error()));
+  assert.ok(str(call('pg_build', p, 'drum', 'cpu')), str(M._pg_error()));
+  const before = info();
+  // a slider (on: params): the voice's parameters change, the voice stays
+  assert.equal(call('pg_set', p, 'drum', JSON.stringify({ tension: 0.9 }), -1), 1, str(M._pg_error()));
+  const tuned = info();
+  assert.equal(tuned.id, before.id, 'the same voice');
+  assert.notDeepEqual(tuned.P, before.P, 'new parameters');
+  // a choice that rebuilds (the shape): a new voice, still on the CPU
+  assert.equal(call('pg_set', p, 'drum', JSON.stringify({ shape: 'star' }), -1), 1, str(M._pg_error()));
+  const rebuilt = info();
+  assert.ok(rebuilt.cfg > tuned.cfg, 'rebuilt (in place: the same engine)');
+  assert.equal(rebuilt.backend, 'cpu', 'where the page placed it');
+  assert.notEqual(rebuilt.cells, before.cells, 'its new shape');
+});
+
 test('engine: the mix and the modes in another module play the same, to the bit', { skip, timeout: 600000 }, async () => {
   const pieces = ['kick', 'snare', 'hihat', 'tom1', 'crash', 'bass', 'guitar'];
   const gestures = [

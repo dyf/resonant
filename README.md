@@ -7,13 +7,14 @@ small checked language, and compiled to two backends:
 
 - **GPU** — WebGPU compute. The whole grid lives in one workgroup's memory; one
   dispatch per animation frame runs every step for that frame's audio.
-- **CPU** — C compiled to WebAssembly, running inside the AudioWorklet, so hits
-  land on the exact sample and other GPU work (a training job) can't cause dropouts.
+- **CPU** — C, compiled into the C++ engine (`runtime/`) as WebAssembly and run in worker
+  threads beside the AudioWorklet, so hits land on the exact sample and other GPU work (a
+  training job) can't cause dropouts.
 
 The page lets you switch engine, instrument, drum shape and grid size while it
 plays, and shows a load meter for whichever engine is running. The same engine
-also runs without a browser: `bin/render.js` renders a score to a WAV file in
-Node, on the CPU or the GPU (see "Headless" below and `docs/headless.md`).
+also runs without a browser: built natively, it renders a score to a WAV file,
+on the CPU or the GPU, as a command or from Python (see "Headless" below and `docs/headless.md`).
 
 The kit: kick, snare, three toms, hi-hat, crash and ride (and a drum of any
 shape to play with on its own), an electric bass and an electric guitar. The kick,
@@ -23,16 +24,19 @@ compiled to a GPU kernel and to C, like the grid instruments.
 
 ## Build and test
 
-Requirements: Node 20+, clang 18+ with the `wasm32` target and `wasm-ld`, and
-[uv](https://docs.astral.sh/uv/) for the Python tests (it installs NumPy, pytest, Playwright and nanobind, for the Python module, from
-`pyproject.toml`). On Windows without admin rights: Node through fnm, and clang from
-[wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) (unpack it and put its `bin` on PATH).
+Requirements: Node 20+, [emsdk](https://emscripten.org/docs/getting_started/downloads.html) (Emscripten, with
+`$EMSDK` set) for the engine's WebAssembly, CMake and Ninja, and [uv](https://docs.astral.sh/uv/) for the Python
+tests (it installs NumPy, pytest, Playwright and nanobind, for the Python module, from `pyproject.toml`). On
+Windows without admin rights: Node through fnm, and llvm-mingw for the native build (`docs/native.md`, Toolchain).
 
 ```sh
 npm install
 uv run playwright install chromium   # once
 npm run build        # dist/resonant.html (production), dist/resonant-dev.html (+ benchmark)
 npm test             # build, unit tests (node), browser tests (pytest + headless Chromium)
+npm run runtime      # the C++ engine both ways: build-wasm (the engine's tests) and build-native
+npm run test:runtime # the engine against frozen outputs, its GPU against its CPU (node)
+npm run test:native  # the native build, its threads, the Python module and the command (pytest)
 npm run golden       # regenerate test/golden/ from the NumPy reference
 npm run golden:spectra  # regenerate test/spectra/golden.json (the modal instruments' fingerprints)
 ```
@@ -40,16 +44,26 @@ npm run golden:spectra  # regenerate test/spectra/golden.json (the modal instrum
 ## Headless
 
 ```sh
-npm run build
-node bin/render.js examples/groove.json -o groove.wav            # on the CPU
-node bin/render.js examples/groove.json -o groove.wav --stems stems --backend gpu
+npm run build && node build/runtime.js native
+build-native/resonant-render examples/groove.json groove.wav            # on the CPU
+build-native/resonant-render examples/groove.json groove.wav --stems stems --backend gpu
+```
+
+Or as a Python package with the `resonant` command (after `npm run build`), in an environment of its own,
+not the tests' `.venv` (they import the build in `build-native/python`):
+
+```sh
+uv venv ../resonant-env
+uv pip install --python ../resonant-env ./python    # then activate ../resonant-env
+resonant render examples/groove.json -o groove.wav
+python -c "import resonant; print(resonant.Session().add('snare').strike('snare', at=0.1).render(seconds=1).mix.shape)"
 ```
 
 A score is JSON: the pieces of the kit with their settings, then gestures (strokes, notes, chords, the
 pedal) and setting changes at times in seconds. It renders sample-timed and repeatable: the same score,
-backend and seed give the same samples. The output is a 32-bit float stereo WAV of the mix, and with
-`--stems` a mono WAV per piece. The GPU engine needs Dawn's WebGPU for Node: `npm install webgpu`. The
-design, and what is still to come, is in `docs/headless.md`.
+backend and seed give the same samples. The output is a 32-bit float stereo WAV of the mix (16- or 24-bit
+PCM with `--bits`), and with `--stems` a mono WAV per piece. The GPU engine uses Dawn, linked into the native build. Python can also
+render a while, look and change things, then go on (`resonant.Session`). The design, and what is still to come, is in `docs/headless.md`.
 
 `dist/resonant.html` is a single self-contained file. WebGPU only works on secure
 pages, so serve it (for example `python3 -m http.server`) and open it from
@@ -89,7 +103,7 @@ src/
   kick/                 the two-head drums (kick, toms): bessel.js, model.js (physics → modes and
                         couplings), wgsl.js (GPU): the drum2 assembly
   strings/              the bass and the guitar: model.js (strings → modes, frets, plucks, pickups; each
-                        instrument's strings), assembly.js (a model as its assembly), wgsl.js (GPU kinds)
+                        instrument's strings), wgsl.js (GPU kinds)
   modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
                         symmetry-split eigen-solve), eigh.js, bank.js (per-mode tables), kernel.js
                         (C), worker.js (the modes worker: the engine solves)
@@ -100,16 +114,18 @@ src/
                         (markup and styles)
 runtime/                the engine, in C++ (docs/native.md): src/ (the grid core, modes, the kick, strings,
                         DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/
-                        (resonant-render), python/ (the Python module's C++), test/ (the test build's API)
+                        (resonant-render), python/ (the Python module's C++), test/ (the test build's API,
+                        the crew's test)
 python/                 the Python package: resonant.Session and the resonant command (docs/headless.md)
-bin/render.js           the headless renderer's command line: a score in, a WAV out (the engine, in Node)
-examples/               scores for it
-build/build.js          generate C; build the engine (runtime.js: Emscripten); esbuild bundles; inline into one HTML
+examples/               scores to render
+build/build.js          generate C; build the engine (runtime.js: Emscripten, and natively); esbuild bundles;
+                        inline into one HTML
 test/
   unit/                 node --test: language, grids and parameter layout, code generation, the engine
                         against golden recordings, stability, finger muting, the instruments' behaviour
   runtime/              node --test: the engine's parts against the JavaScript's frozen outputs (fixtures/),
                         its GPU against its CPU
+  fixtures/             those frozen outputs
   native/               pytest: the native build against the WebAssembly one; its threads; the Python module
                         and the resonant command
   browser/              pytest + Playwright: the page on both engines, threads, Auto, benchmark
@@ -160,7 +176,7 @@ method of the voice); the page draws them for the instrument on show and keeps
 each instrument's values, with no page code of its own. The build generates both backends; the unit
 tests check that it parses, generates and compiles; add a scenario to
 `test/reference/make_golden.py` (and the matching equations to `reference.py`)
-for a reference check, and to `test/browser/test_gpu_matches_cpu.py` for GPU/CPU
+for a reference check, and to `test/runtime/gpu.test.js` for GPU/CPU
 equivalence.
 
 ## The cymbal's crash
@@ -308,7 +324,7 @@ does it for them, so the page does no per-sample work.
 - **One clock** (`app/clock.js`): every gesture (a key, a click, a MIDI note) is placed on the audio clock at its
   time plus one output delay that every voice keeps, whichever engine runs it, so a voice on the CPU and one on
   the GPU sound together. The delay is the GPU's look-ahead (40 ms, more after a dropout) while any voice runs
-  there, else 15 ms (the CPU threads keep ~11 ms ahead). A new CPU thread holds timed strokes until its player
+  there, else 15 ms (the CPU threads keep about 11 ms ahead). A new CPU thread holds timed strokes until its player
   first says where playback is.
 - **Placement:** the engine switch is Auto, GPU or CPU. Auto (the default; `#engine=gpu` or `cpu` in the
   address picks another) puts each instrument where it runs best (`prefer` in its spec): the cymbals and hi-hat
@@ -338,10 +354,15 @@ does it for them, so the page does no per-sample work.
   in one: a thread of its own while there are threads to spare, then the one with the most room, so the kit's
   instruments use the CPU's cores side by side without more threads than cores. Each voice sends its samples
   over a MessagePort straight to a player in the worklet, which says after every block how far playback has got. The worker stays about
-  10 ms ahead (more after a dropout, creeping back), and knows from that report which audio time each sample
-  is for, so timed hits land on time. On a 16-core machine drum, crash cymbal and hi-hat together went from
-  0.63× real time in one thread to 1.09× (the slowest, the hi-hat, alone is 1.24×). Where a frame refuses
-  workers (or with `#threads=0`) the voices simulate in the audio thread as before.
+  11 ms ahead (more after a dropout, creeping back), and knows from that report which audio time each sample
+  is for, so timed hits land on time. On a Ryzen 9 9900X (24 logical cores) drum, crash cymbal and hi-hat
+  together go from 1.19× real time on one thread to 2.00× on a thread each (the slowest, the hi-hat, alone is
+  2.39×; the dev build's benchmark). Where a frame refuses
+  workers (or with `#threads=0`) the voices simulate in the audio thread as before. (One shared-memory mix
+  worker instead was no faster and dropped out more, and needed a specially served page: docs/native.md step
+  11.) Natively (`resonant render`, the Python module) a grid voice too slow for one thread's share also has
+  its rows split across up to six threads on one die, with the same bytes (docs/native.md step 12): the 8 s
+  groove renders in 1.01 s on all threads, against 1.50 s with a thread a voice.
 - **Kick and toms in the kit's kernel:** the two-head modal kernel (`kick/wgsl.js`) is one of the kit's
   workgroups too: on the RTX 2080 Ti the whole kit, eight instruments (drum, cymbal, hi-hat, snare, kick and
   three toms), runs at about 1× real time with every one of them ringing at once, no slower than the four grid
@@ -349,8 +370,8 @@ does it for them, so the page does no per-sample work.
   heads in workgroup memory; the air's coupling goes out in 32-entry chunks, a subgroup each. Alone, a kick
   runs at 1.5× real time on that card (a CPU core: 3.8×), a floor tom 1.55×, a 10" tom 1.9×. Its time goes on
   the seven workgroup barriers each sample needs, not on arithmetic.
-- **One WebAssembly instance per voice:** the modal and kick engines keep their arrays in one heap per
-  instance, so voices sharing an instance would overwrite each other.
+- **Voices share a thread's WebAssembly:** each voice keeps its state in its own slot of the engine
+  (`runtime/engine/engine.cpp`), so one instance per thread holds as many voices as the pool gives it.
 
 ## The snare
 
@@ -386,7 +407,7 @@ wooden tip or a soft felt mallet).
 
 ## The bass
 
-A 34-inch-scale electric bass (`src/bass`, `instruments/bass.js`): four roundwound strings, E A D G, as modes.
+A 34-inch-scale electric bass (`src/strings`, `instruments/strings.js`): four roundwound strings, E A D G, as modes.
 Each string is pinned at the bridge and at the fret that stops it: a stiff string (inharmonicity B 6e-5 on the
 E to 2.2e-4 on the G, open), in two polarizations (vertical, towards the frets and the pickups, a little more
 damped; horizontal, a hair higher, so the two beat slowly), losses s0 + s2 f² per mode (s2 grows with the
@@ -491,7 +512,7 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
 - **Physics:** the CPU engine reproduces an independent NumPy implementation of
   the membrane and plate equations (stored golden recordings) to 10⁻⁴ of peak;
   the chaotic crash scenario to 10⁻³.
-- **Backends agree:** in headless WebGPU, the GPU kernel matches the CPU engine
+- **Backends agree:** in headless WebGPU (Dawn, under Node), the GPU kernel matches the CPU engine
   for three drum shapes and the cymbal with and without the crash, with hits and
   the finger active — to 10⁻⁴ of peak for linear cases; chaotic cases tightly
   for the first 40 samples and to 10⁻² over 120. The crash cases also run with

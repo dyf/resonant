@@ -269,13 +269,6 @@ API void rs_core_set_state(Core *c, const float *cur, const float *prev, const f
   if (carry && !c->spec().carries.empty()) carries[c->spec().carries[0]] = std::vector<float>(carry, carry + NN);
   c->setState({cur, NN}, {prev, NN}, carries, e ? std::span<const float>(e, NN) : std::span<const float>());
 }
-// the kernels alone: block (layout size bytes) as the host wrote it
-API unsigned rs_core_run_block(Core *c, const void *block, unsigned bytes, float *out) {
-  std::memcpy(c->params(), block, bytes);
-  const auto got = c->runBlock();
-  std::copy(got.begin(), got.end(), out);
-  return unsigned(got.size());
-}
 
 // ---- module 5: mode shapes, the bank, the policy, the modal engine
 #include <cstdlib>
@@ -645,7 +638,6 @@ API unsigned rs_stre_pending(StringEngine *e) { return unsigned(e->pending()); }
 API float *rs_stre_array(StringEngine *e, const char *name, unsigned *n) { auto a = e->assembly().array(name); *n = unsigned(a.size()); return a.data(); }
 API void rs_stre_set(StringEngine *e, const char *name, double v) { e->assembly().set(name, v); }
 API double rs_stre_get(StringEngine *e, const char *name) { return e->assembly().get(name); }
-API int rs_stre_fret_count(StringEngine *e) { return int(e->model().frets.size()); }
 
 // --- module 8: the simulating voices ---
 #include "resonant/sim.hpp"
@@ -677,7 +669,6 @@ API void rs_sim_now(SimBox *b, double t) { b->now = t; }
 API void rs_sim_mix(SimBox *b, float *mix, unsigned L) { b->sim->mixInto(mix, L); }
 API int rs_sim_asleep(SimBox *b) { return b->sim->asleep(); }
 API unsigned rs_sim_queued(SimBox *b) { return b->sim->queued(); }
-API int rs_sim_ready(SimBox *b) { return b->sim->ready(); }
 API void rs_sim_clear(SimBox *b) {
   if (b->g) b->g->onMessage(Clear{});
   if (b->k) b->k->onMessage(Clear{});
@@ -1124,8 +1115,6 @@ API const char *rs_gpu_info() {
   out = gpu ? gpu->name + "|" + std::to_string(gpu->WG) + "|" + std::to_string(gpu->subgroups) + "|" + std::to_string(gpu->timestamps) : gpuWhy;
   return out.c_str();
 }
-API void rs_gpu_close() { gpu.reset(); handles.clear(); batches.clear(); }
-API unsigned rs_gpu_max_grid(int s) { return gpu->maxGrid(specs()[std::size_t(s)]); }
 API int rs_gpu_add_voice(int s, unsigned G, double R, const char *shape) {
   const Spec &sp = specs()[std::size_t(s)];
   const Grid g = buildGrid(sp, G, R, shape);
@@ -1133,22 +1122,12 @@ API int rs_gpu_add_voice(int s, unsigned G, double R, const char *shape) {
   batches.emplace_back();
   return int(handles.size() - 1);
 }
-API int rs_gpu_add_modal(const char *name, const char *kind) {
-  handles.push_back(gpu->addModalVoice(name, kind));
-  batches.emplace_back();
-  return int(handles.size() - 1);
-}
 API void rs_gpu_release(int h) { gpu->release(handles[std::size_t(h)]); }
 API void rs_gpu_set_airy(int h) { gpu->setAiry(handles[std::size_t(h)]); }
-API void rs_gpu_clear(int h) { gpu->clear(handles[std::size_t(h)]); }
 API void rs_gpu_write_state(int h, const float *cur, const float *prev, const float *e, float r, float vk) {
   gpu->writeState(handles[std::size_t(h)], cur, prev, {}, e, r, vk);
 }
 API void rs_gpu_retime(int h, double ratio) { gpu->retime(ratio, handles[std::size_t(h)]); }
-API void rs_gpu_load_modal(int h, const float *f, unsigned nf, const std::uint32_t *ix, unsigned ni, const float *st, unsigned ns) {
-  gpu->loadModal(handles[std::size_t(h)], std::vector<float>(f, f + nf), std::vector<std::uint32_t>(ix, ix + ni), std::vector<float>(st, st + ns));
-}
-API void rs_gpu_write_modal(int h, unsigned at, const float *d, unsigned n) { gpu->writeModal(handles[std::size_t(h)], at, d, n); }
 API void rs_gpu_begin() { gpu->beginFrame(); }
 API void rs_gpu_end() { gpu->endFrame(); }
 API int rs_gpu_dispatch(int h, unsigned k, const void *block, unsigned bytes, double fs) {

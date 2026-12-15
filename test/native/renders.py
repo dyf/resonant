@@ -1,5 +1,5 @@
-"""Scores rendered by the C++ runtime built natively (build-native/resonant-render) and built by Emscripten (bin/render.js:
-the page's engine, in Node), and how far apart each piece's stem is (docs/native.md, step 3).
+"""Scores rendered by the C++ runtime built natively (build-native/resonant-render) and built by Emscripten (its test
+build in Node: test/native/wasm_render.mjs), and how far apart each piece's stem is (docs/native.md, step 3).
 
     uv run python test/native/renders.py    # prints each stem's errors
 """
@@ -62,7 +62,7 @@ def render(score, native):
         if native:
             cmd = [str(EXE), str(d / 'score.json'), str(d / 'out.wav'), '--stems', str(d / 'stems')]
         else:
-            cmd = ['node', str(ROOT / 'bin' / 'render.js'), str(d / 'score.json'), '-o', str(d / 'out.wav'), '--stems', str(d / 'stems')]
+            cmd = ['node', str(ROOT / 'test' / 'native' / 'wasm_render.mjs'), str(d / 'score.json'), str(d / 'out.wav'), str(d / 'stems')]
         subprocess.run(cmd, check=True, capture_output=True, cwd=ROOT)
         out = {'mix': read_wav(d / 'out.wav')}
         for f in (d / 'stems').glob('*.wav'):

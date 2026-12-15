@@ -253,7 +253,7 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   k->rtParams = buffer(16, WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
   GpuKernel *raw = k.get();
   slots_.push_back(std::move(k));
-  rebuildKit();
+  dirty_ = true;   // placed at the next frame (its writes wait till then)
   // its constant data: fields, the inside cells in the kernel's order, the coupling's r at rest
   if (!spec.fields.empty()) {
     std::vector<float> f(spec.fields.size() * NN);
@@ -283,7 +283,7 @@ GpuKernel *GpuEngine::addModalVoice(std::string vname, std::string_view kind) {
   k->params = buffer(std::size_t(info->words) * 4, WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
   GpuKernel *raw = k.get();
   slots_.push_back(std::move(k));
-  rebuildKit();
+  dirty_ = true;
   return raw;
 }
 
@@ -291,6 +291,14 @@ void GpuEngine::release(GpuKernel *k) {
   if (!k || k->dropped) return;
   k->dropped = true;
   slots_.erase(std::remove_if(slots_.begin(), slots_.end(), [&](const std::shared_ptr<GpuKernel> &s) { return s.get() == k; }), slots_.end());
+  dirty_ = true;
+}
+
+// the kit rebuilt if voices came or went since: once for many (a kit compiles in a second or so, more as it grows;
+// rebuilt at every add, building seven pieces took 3.5 s, and releasing them at the end as long again)
+void GpuEngine::ensureKit() {
+  if (!dirty_) return;
+  dirty_ = false;
   rebuildKit();
 }
 
@@ -382,6 +390,10 @@ void GpuEngine::rebuildKit() {
     GpuKernel &k = *order[i];
     k.bases = bases[i];
     k.placed = true;
+    // what was written to it before it was placed (after the copies above, in the queue's order)
+    for (const GpuKernel::Write &w : k.unplaced)
+      wgpuQueueWriteBuffer(queue_, arena_[wgsl::ARENA_OF[w.region]], std::uint64_t(k.bases[w.region]) * 4 + w.off, w.data.data(), w.data.size());
+    k.unplaced.clear();
     if (k.kind) continue;
     // the step-length change pass, on the shared buffers
     if (k.rtBind) wgpuBindGroupRelease(k.rtBind);
@@ -426,7 +438,12 @@ void GpuEngine::rebuildKit() {
 /* ------------------------------ data ------------------------------ */
 
 void GpuEngine::put(GpuKernel *k, int region, std::size_t off, const void *data, std::size_t bytes) {
-  if (!k || !k->placed || !bytes) return;
+  if (!k || k->dropped || !bytes) return;
+  if (!k->placed) {   // not in the arena yet: written when it is
+    const auto *p = static_cast<const std::uint8_t *>(data);
+    k->unplaced.push_back({region, off, std::vector<std::uint8_t>(p, p + bytes)});
+    return;
+  }
   wgpuQueueWriteBuffer(queue_, arena_[wgsl::ARENA_OF[region]], std::uint64_t(k->bases[region]) * 4 + off, data, bytes);
 }
 
@@ -479,6 +496,7 @@ void GpuEngine::writeState(GpuKernel *k, const float *cur, const float *prev, co
 }
 
 void GpuEngine::retime(double ratio, GpuKernel *k) {
+  ensureKit();
   if (!k || k->kind || ratio == 1 || !k->rtPipeline) return;
   const float v[4] = {float(ratio), 0, 0, 0};
   wgpuQueueWriteBuffer(queue_, k->rtParams, 0, v, sizeof v);
@@ -508,11 +526,13 @@ void GpuEngine::writeModal(GpuKernel *k, std::size_t at, const float *data, std:
 /* ------------------------------ frames and batches ------------------------------ */
 
 void GpuEngine::beginFrame() {
+  ensureKit();
   frame_ = std::make_unique<Frame>();
   frame_->enc = wgpuDeviceCreateCommandEncoder(device_, nullptr);
 }
 
 bool GpuEngine::dispatch(GpuKernel *k, unsigned samples, const void *block, std::size_t bytes, double fs, GpuOn on) {
+  ensureKit();   // (a frame encodes its jobs at its end, with the kit as it is then)
   if (!k || k->dropped || k->inFlight >= MAX_IN_FLIGHT || !k->placed || !pipeline_) return false;
   if (frame_)
     for (const auto &j : frame_->jobs) if (j->K.get() == k) return false;   // one batch per kit voice per frame

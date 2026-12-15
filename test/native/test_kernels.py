@@ -43,6 +43,23 @@ def test_checkpoints(lib, traces, id):
     assert max(errors) < CHECKPOINT_LIMIT, [round(e, 1) for e in errors]
 
 
+@pytest.mark.parametrize('id', ['drum', 'snare', 'cymbal', 'hihat'])
+def test_parts_same_bits(lib, traces, id):
+    """a batch as 2, 3, 4 or 6 parts at once (runPart, each on a thread of its own: step 12) gives the bits one part
+    gives: the samples and the whole state after, from two checkpoints, two calls each (the first hit ringing, the
+    second about to land)"""
+    t, data = traces[id]
+    for i in (1, 6):
+        state, c0 = K.snapshot(t, data, i)
+        calls = range(c0, c0 + 2)
+        one, s1 = K.parts(lib, id, t, data, state, calls, 1)
+        assert np.abs(one).max() > 1e-4, 'it sounds'
+        for nt in (2, 3, 4, 6):
+            got, sn = K.parts(lib, id, t, data, state, calls, nt)
+            assert got.tobytes() == one.tobytes(), f'{id} from checkpoint {i}: {nt} parts, the samples'
+            assert sn == s1, f'{id} from checkpoint {i}: {nt} parts, the state'
+
+
 def test_drum_second(lib, traces):
     t, data = traces['drum']
     got, _ = K.replay(lib, 'drum', t, data)

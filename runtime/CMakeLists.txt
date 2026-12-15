@@ -19,25 +19,19 @@ if(NOT EXISTS "${KIT_DIR}/kit_specs.inc")
   message(FATAL_ERROR "${KIT_DIR}/kit_specs.inc is missing: run npm run build first")
 endif()
 
-# the kernels: the same C, built as each target's own build does it. In WebAssembly, the page's compiler's object
-# (KIT_OBJECT, which build/runtime.js makes as build/build.js does: the very same kernels as the page); natively,
-# as build/native.js does.
-set(KIT_OBJECT "" CACHE FILEPATH "the kernels compiled already (WebAssembly)")
-if(KIT_OBJECT)
-  set(KIT_SOURCES "${KIT_OBJECT}")
+# the kernels: the same C, built by each target's own compiler (in WebAssembly Emscripten's clang: the fixtures,
+# test/fixtures, were recorded from that build; until step 9 it was wasi-sdk's).
+add_library(kit OBJECT "${KIT_DIR}/kit.c")
+if(EMSCRIPTEN)
+  target_compile_options(kit PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math)
 else()
-  add_library(kit OBJECT "${KIT_DIR}/kit.c")
-  if(EMSCRIPTEN)
-    target_compile_options(kit PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math)
-  else()
-    set(KIT_ARCH "x86-64-v3" CACHE STRING "the kernels' -march")
-    target_compile_options(kit PRIVATE -O3 -march=${KIT_ARCH} -ffast-math)
-  endif()
-  set(KIT_SOURCES $<TARGET_OBJECTS:kit>)
+  set(KIT_ARCH "x86-64-v3" CACHE STRING "the kernels' -march")
+  target_compile_options(kit PRIVATE -O3 -march=${KIT_ARCH} -ffast-math)
 endif()
+set(KIT_SOURCES $<TARGET_OBJECTS:kit>)
 
 set(RESONANT_SOURCES src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/modes.cpp src/coupling.cpp
-  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp src/wire.cpp src/wgsl.cpp src/gpu_layout.cpp src/pool.cpp src/wav.cpp)
+  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp src/wire.cpp src/wgsl.cpp src/gpu_layout.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp)
 add_library(resonant STATIC ${RESONANT_SOURCES} ${KIT_SOURCES})
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
 if(NOT EMSCRIPTEN)   # the mix's voice threads (src/pool.cpp; under Emscripten the voices run on the calling thread)
@@ -55,6 +49,18 @@ if(NOT EMSCRIPTEN)
   target_compile_options(runtime_bench PRIVATE -Wall -Wextra -Werror)
   if(MINGW)
     target_link_options(runtime_bench PRIVATE -static)   # runs without the toolchain's DLLs on PATH
+  endif()
+endif()
+
+# the crew's late helper (runtime/test/crew.cpp, run by test/native/test_threads.py): native only. Its own build of
+# the crew, with the hook that holds a batch before it is offered (RESONANT_CREW_TEST).
+if(NOT EMSCRIPTEN)
+  add_executable(crew_test test/crew.cpp src/crew.cpp src/pool.cpp)
+  target_include_directories(crew_test PRIVATE include)
+  target_compile_definitions(crew_test PRIVATE RESONANT_CREW_TEST)
+  target_compile_options(crew_test PRIVATE -Wall -Wextra -Werror)
+  if(MINGW)
+    target_link_options(crew_test PRIVATE -static)
   endif()
 endif()
 
@@ -135,15 +141,22 @@ if(NOT EMSCRIPTEN)
       find_package(nanobind CONFIG REQUIRED)
       set(PY_OUT "${CMAKE_BINARY_DIR}/python/resonant")
       set(PY_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__init__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/cli.py"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py")
+        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/py.typed")
       nanobind_add_module(_resonant NB_STATIC python/module.cpp)
       target_link_libraries(_resonant PRIVATE resonant)
       set_target_properties(_resonant PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${PY_OUT}" RUNTIME_OUTPUT_DIRECTORY "${PY_OUT}")
       if(MINGW)
         target_link_options(_resonant PRIVATE -static)   # only Python's DLL, the C runtime's and Dawn's
       endif()
-      add_custom_command(TARGET _resonant POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${PY_SOURCES} "${PY_OUT}")
+      # the package's Python files beside it, copied again whenever one changes (not only when the module relinks)
+      set(PY_COPIED "")
+      foreach(src ${PY_SOURCES})
+        get_filename_component(name "${src}" NAME)
+        add_custom_command(OUTPUT "${PY_OUT}/${name}" COMMAND ${CMAKE_COMMAND} -E copy_if_different "${src}" "${PY_OUT}/${name}"
+          DEPENDS "${src}")
+        list(APPEND PY_COPIED "${PY_OUT}/${name}")
+      endforeach()
+      add_custom_target(resonant_py ALL DEPENDS ${PY_COPIED})
       if(RESONANT_GPU)
         target_link_libraries(_resonant PRIVATE resonant_gpu)
         target_compile_definitions(_resonant PRIVATE RESONANT_GPU)

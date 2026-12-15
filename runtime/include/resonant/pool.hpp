@@ -29,6 +29,13 @@ class Pool {
   void run(unsigned n, const std::function<void(unsigned)> &f);
   /** The machine's hardware threads (at least 1). */
   static unsigned hardware();
+  /** The cache domain (the cores sharing a last-level cache: one of a Ryzen's dies) the calling thread runs on, from
+   * 0; 0 where the platform does not say. The pool's own threads each stay on one domain, spread across them, so a
+   * voice split across threads (resonant/crew.hpp) can take helpers only from its own: across two dies its barriers
+   * cost more than the split saves (docs/native.md, step 12). */
+  static unsigned here();
+  /** How many cache domains the machine has (at least 1). */
+  static unsigned domains();
 
  private:
   void work();

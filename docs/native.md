@@ -235,8 +235,8 @@ between steps.
      cores; with `VK_KIND=vk` too, through the von Karman stress modes. Bit for bit needs the very same
      kernels: Emscripten's clang is another LLVM (24, against WASI SDK's 23), and under `-ffast-math` the two
      order some sums differently (a last-bit difference in the first samples; the cymbal, chaotic, drifts).
-     So the WebAssembly build of the runtime links the kernels compiled as the page's are (`build/runtime.js`,
-     `WASM_CFLAGS` in `build/build.js`), and step 4 should keep that. A 0.1% change to the mask, a row span one
+     So the WebAssembly build of the runtime linked the kernels compiled as the page's were (wasi-sdk), until
+     step 9 re-recorded the fixtures on Emscripten's clang. A 0.1% change to the mask, a row span one
      short, one cell of a loaded state, the energy not loaded, or the stress modes 0.1% off each fail it.
 
      Computing the von Karman stress modes needs the eigensolver, so it moved to module 5; the core loads
@@ -536,7 +536,7 @@ between steps.
    sim.load_score("examples/groove.json")          # or sim.add(piece, **settings) and events
    sim.set("snare", tension=0.85, at=2.5)
    sim.strike("snare", velocity=0.9, at=3.0)
-   audio = sim.render(seconds=6)                    # numpy (2, n) float32; stems=True for per piece
+   audio = sim.render(seconds=6).mix                # numpy (2, n) float32; stems=True for per piece (step 13)
    obs = sim.observe("snare", at=[3.0, 3.1])        # field u, energy e, engine, mode count
    ```
 
@@ -567,16 +567,222 @@ between steps.
    the build's own renderer (it now makes its stems folder, as `bin/render.js` does); `bin/render.js` stays
    as long as Node is a supported host: it runs the same engine's WebAssembly.
 
+9. **Fixes.** *(Done.)* What the port turned up and left open:
+   - *(Done.)* Offline on the GPU the groove rendered at 0.6 times real time (9.2 s), against 3.9 on the CPU.
+     The kit's one fused shader was compiled again at every voice added and every voice released: 3.5 s
+     building seven pieces, and 2.9 s releasing them at the end. Now adding or releasing only marks it, and
+     it is rebuilt once, at the next frame or batch; what is written to a voice before it is placed waits for
+     it. The same bytes; 4.5 s. The rest is real: 0.8 s opening the GPU, a second compiling the kit, and the
+     GPU's steps, which a chunk runs one after another (about 7 ms a chunk for one voice, 10 for the kit: so
+     longer batches, tried, barely help);
+   - *(Done.)* The ride at wash 0 was 15-37% louder on the GPU than on the CPU (older than the port). Not the
+     GPU: the comparisons gave both backends one grid size, but the cymbal's two grids put its plate at a
+     different R / G (12 of 28 on the CPU, 25.6 of 64 on the GPU), so the same size was another plate there,
+     with the mic and the strokes elsewhere on it. Struck once and linear, a plate's level at a point swings
+     with that: each backend alone went 37, 33, 36 (×10^-3) at grids 52, 56, 60. The GPU's R is now 64·12/28,
+     as the other instruments have theirs alike, and the ride is the same to 0.1% at any grid both run
+     (`test_gpu.py`). The GPU's cymbals sound a little different by default (a finer plate); the CPU's not;
+   - *(Done.)* The engine page's benchmark: its CPU-thread numbers were too high (the crash 45x against 4.7x
+     on the JavaScript page), and the crash's GPU time the same at every rate. Two of its own bugs: the finger
+     meant to hold a plate on its grid was sent after the thread had its messages (`perform` became async), so
+     the cymbal timed its modes; and it set the rate on a piece, which the session keeps for all of them and
+     the next build overwrote, so every rate ran at 48 kHz. Now the cymbal on a CPU thread is 1.8x held (4.7x
+     struck, unheld) and the rates take. Timed truly, a held drum ran at 1.3x: the kernels worked out the
+     finger's weight with an `expf` per cell per step, though it holds for the batch. The kernels without
+     coupling (drum, snare) now make it once a batch and sweep a held finger without a branch per cell: 12.5x
+     on the page (natively 7x to 19x), and the whole kit as Auto places it 4.1x on its CPU threads, from 1.0x;
+     the same floats in WebAssembly (the fixtures). The cymbals waited for the fixtures to be re-recorded
+     (below): any change to their `run` moved their coupling's sums by a rounding under `-ffast-math`;
+   - *(Done.)* The page applied its controls' changes itself (`apply()` in `src/app/main.js`), the same work
+     the session's `set` does from the controls' declarations. It now calls `set` (`pg_set`, the facade's
+     `set`) and only redraws. One difference came up: a rebuild in `set` (the shape) placed the voice from
+     its settings, where the page places by its own Auto; it now stays where it runs unless `backend` is what
+     changed (the offline renderer places from the settings, so its renders are the same). In
+     `engine.test.js`: a slider gives new parameters, a shape rebuilds in place on the CPU though the setting
+     says the GPU (placed from the settings, it asks for a GPU the test's session has none of, and fails);
+   - *(Done.)* The GPU references (step 0's, for the GPU; step 5's leftover): each piece alone and the groove
+     on the GPU, by the native renderer, as 24-bit WAVs in `test/reference/renders/gpu` (3.3 MB;
+     `test/native/gpu_references.py` rewrites them), and `test_gpu.py` checks the GPU against them. Another
+     GPU rounds differently, so with tolerances, calibrated on the RTX 5070 Ti by changing every velocity by
+     a rounding's worth (1e-6, 1e-5): the chaotic pieces' spectra moved 0.30 dB at most, their envelopes
+     0.59, the groove 0.16 and 0.28, the rest stayed within -50 dB. Limits 0.6 and 1.0, 0.5 and 0.6, -40 dB.
+     A stroke 10% softer fails them for every piece tried (0.90 to 1.46 dB in spectrum; a tom -9 dB). The
+     envelope alone could not tell a softer stroke from a rounding;
+   - *(Done.)* wasi-sdk is gone: the engine's WebAssembly build compiles the kernels itself, on Emscripten's
+     clang (`runtime/CMakeLists.txt`), and the fixtures were re-recorded from it (`core`, `modal`, `sim`,
+     `session`: the pieces whose sums it orders differently; the others stayed bit for bit). With that, the
+     coupled kernels (cymbal, hi-hat) take fix 3's finger table too. One test's wait was too tight: after
+     the glide the cymbal hands back to its modes after 218 blocks (under 200 before), a chaotic plate's
+     roundings; its cap is 400. `test/unit/codegen.test.js` compiles generated C with emsdk's clang. All
+     suites pass from a clean build with no wasi-sdk on PATH.
+10. **Features.** MIDI files as scores; stepping a render from Python (render a while, look, change, go
+    on); finer observation (every cell, the modes' amplitudes, at any sample); a grid split across threads by
+    rows (the slowest voice sets the floor for step 6's threads); the voices side by side in Node
+    (`worker_threads`).
+    - *(Done.)* MIDI files as scores (`runtime/src/midi.cpp`): a Standard MIDI File's notes, controllers and
+      pitch wheel become the gestures the page makes of live MIDI (`src/app/midi.js`), by the kit's own map,
+      which the build now gives the C++ pieces too (`gm`, `cc`, `melodic` from `src/core/kit.js`). Times by the
+      file's tempo map, or SMPTE frames; running status, system exclusive messages and other chunks are read
+      past. `resonant-render`, `resonant render` and Python's `load_score` take a MIDI file where they take a
+      score; `resonant midi` and `resonant.midi_score` write the score (JSON: `Json::dump`, new). In
+      `test/native/test_midi.py`: files written byte by byte (two tempos, both kinds of channel, the pedal's
+      note and controller, the wheels, a note no piece plays), the exact score each makes, errors, and the
+      same bytes as rendering that score. Planted errors (the tempo map ignored, the drums on the wrong
+      channel, a note's velocity scale dropped) each failed it.
+    - *(Done.)* Stepping a render from Python: `Session.start()` gives a `Running` render with no end:
+      `render(seconds)` the next stretch, `set`, `strike`, `note` and `gesture` on the way (at now or later),
+      `observe(piece)` its picture now, `watch(times)` pictures to take as it passes. Underneath, `Offline`
+      gained `open`, `step`, `add`, `horizon`, `look` and `observeMore`: a step mixes whole blocks and stops
+      between them, mid-chunk if it must, and the next chunk hands out its events as a whole render's would.
+      An event added at or past the horizon (the end of what was handed out, plus the lead) goes in its place
+      among those to come; one before it goes to its voice at once, with its time. So on the CPU the steps
+      join into a whole render's bytes: `test/native/test_stepping.py` renders both scores whole and in steps
+      (uneven sizes, whole seconds, single blocks), the events from 1 s on added on the way, and requires the
+      same mix and stems; a stroke added before the horizon gives them too. On the GPU within the GPU
+      references' tolerance. Planted errors (early events queued instead of handed out, the stems written at
+      the render's offset instead of the step's, a step's observations given again by the next) each failed
+      it.
+    - *(Done.)* Finer observation: a piece's own state at any sample (`Inspection`, `resonant/sim.hpp`):
+      every cell of a grid instrument (displacement now and a step before, energy) and its modes' amplitudes
+      and frequencies (on the grid, its motion projected on them); the kick's, toms' and strings' assembly
+      state arrays, the beater, the strings' shapes. Python: `render(inspect=...)` and `Session.inspect`,
+      `Running.watch(..., states=True)` (step 13). A sim asked for a time takes it when it simulates that sample, at the sample a
+      stroke at that time would start on: on a copy of itself (`Core::copyFrom`, and the kick's and strings'
+      engines copy their assemblies) run from the start of its batch, so the batches, the engines' choices
+      and the sound stay as they were; `Offline` sends the times a chunk ahead and collects the states after
+      each block. CPU voices only. `test/native/test_inspect.py`: the groove's bytes with states taken
+      (1 and all threads); on the snare and the shaped drum (one grid step a sample) each displacement is the
+      next sample's step before, to the bit, over 400 samples and several batches; a cymbal's modes follow
+      their recurrence from state to state (1e-5), at the frequencies reported (0.4%); a stroke due inside a
+      batch shows at its sample; a running render's states are a whole render's. Planted errors (the copy
+      run a sample short, the modal engine run in place instead of a copy, a due stroke left out, every state
+      a sample late) each failed it.
+    - *(Built, then dropped.)* The voices side by side in Node (`bin/render.js --threads`): the same bytes
+      as one thread, the groove 1.5x faster, the slowest voice the floor. Dropped with the Node
+      renderer itself: the native build renders faster (`resonant render`), so Node no longer renders
+      scores.
+    - *(Done.)* The Node renderer dropped (step 8 kept it "as long as Node is a supported host": it no
+      longer is one). `bin/render.js` and the page module's offline entry points (`pg_off_*`,
+      `pg_gpu_reading`) are gone; scores render natively, as a command or from Python. Node stays for the
+      build (the instrument compiler, the page's bundle) and the WebAssembly tests. The one check that went
+      through `bin/render.js`, the native build against the WebAssembly one on whole scores
+      (`test/native/test_render.py`), renders the WebAssembly side with the test build now
+      (`test/native/wasm_render.mjs`, `test/engine.js`), within the same tolerances.
+    - *(Measured, then done natively in step 12.)* A grid split across threads by rows. Natively the groove (8 s) takes
+      1.45 s on all threads against 2.04 on one, and the hi-hat alone 1.19 s: it is the floor. Its step costs
+      about 3.4 µs a sample (the cymbals' too; the snare 1.7, the shaped drum 0.9). A bare barrier between two
+      threads costs 43 ns here, but with real sweeps about 107 ns each (the boundary rows move between
+      cores), against several sweeps a step (the coupling's sums, the stress field, the stencil, the contact
+      pairs). So two threads might take the hi-hat to about 0.75 s and the groove to about 1.05 s (1.4x).
+      What it would take: the kernel generator emitting row ranges with a barrier between sweeps; the
+      coupling's sums over a fixed split (so the bytes stay the same at any thread count, which changes the
+      native output once); a helper thread spinning inside the pool. Native only: a split needs shared
+      memory, and the page's threads are separate WebAssembly copies talking by `postMessage` (shared-memory
+      WebAssembly needs a cross-origin isolated page, served with COOP and COEP headers, which a page opened
+      from disk cannot be).
+11. **The page's mix on shared-memory threads.** *(Built, measured, set aside: the page keeps a worker a
+    voice.)* The whole mix in one worker, on Emscripten's pthreads (`Mixer::threads`, as natively), writing a
+    little ahead into a ring in shared memory that the worklet plays. It needed the page cross-origin
+    isolated: COOP and COEP headers from its own server, and a service worker adding them on hosts that
+    can't, with nothing playing from disk. What it gave and cost, against the worker a voice:
+    - *Speed: the same.* The dev benchmark (Ryzen 9 9900X), two runs each: the kit's CPU voices together
+      2.07 and 1.97× real time with a worker a voice, 2.19 and 2.15× in the mix worker; on one thread 1.1×
+      both; the whole kit on Auto 4.10–4.31× against 4.13–4.23×. Both run the slowest voice on a thread of
+      its own, and it sets the pace.
+    - *Steadiness: worse.* The kit on the CPU, every piece hit in turn every 125 ms for 30 s, counting the
+      worklet's blocks that played short: a worker a voice 0 to 7; the mix worker about 2,400 (one in five,
+      idle too), keeping 512 frames (11 ms) ahead. Its lead was meant to grow after a shortfall but never
+      did (each shortfall restarted the 250 ms it waited for). Kept 2,048 frames ahead it played none
+      short, but every hit then sounds about 30 ms later.
+    - Built on the branch `native-browser-threads` (PR 27), not merged. Its one fix that stays: the finger's
+      table in each voice's state (it was a static, shared between the crash and the ride on threads).
+12. **One grid across threads.** *(Done natively; the page keeps a worker a voice.)* The slowest voice, the
+    hi-hat, set the pace of every thread count. Now a grid voice that costs more than its share of the
+    threads runs its rows on several at once, with the same bytes as on one.
+    - *Fixed bands.* `reset` cuts a grid's inside rows into `KIT_NB` = 12 bands of about equal cell counts
+      (`p_BAND`; the hi-hat's contact pairs by band too, `p_PBAND`). A batch runs as part t of n
+      (`p_runPart(S, t, n, sync, ctx)`; `p_run` is part 0 of 1), each part its bands, 12 / n of them, a barrier
+      (`sync`) where a phase reads what other bands wrote. Every sum across cells (the coupling's, the
+      contact's) is kept by band in the state (`p_PART`) and added up in band order, so n never changes a
+      bit. That changed the cymbal's and hi-hat's output once, by rounding (the fixtures re-recorded: only
+      they and the mixes holding them moved). The language reads only a cell's own previous value and the
+      current step's neighbours, so the sweep splits exactly.
+    - *Two barriers a step* for the coupled pieces, one for the others. The hi-hat's stretch sums are
+      wanted only at the next step, so they are added up there (two sets by the step's parity), and its
+      stress field's slope a row beyond a part's edge is made by that part itself (the same expression of
+      the same cells as its neighbour's). The contact presses cells of one row, so a part's pairs are its
+      own cells: no barrier before it.
+    - *The crew* (`runtime/include/resonant/crew.hpp`): the thread rendering the voice (the owner) and helpers
+      the mixer gives it for the block. A batch takes the owner and the helpers already there (the block's
+      first waits a few microseconds for them); one that comes late takes the next batch or none, so the
+      crew never waits on a thread the pool has not handed out. `Core::runBlock` runs through the calling
+      thread's crew when it has one.
+    - *Which voices, which threads.* `Mixer::render` splits a grid voice whose cost is above its share
+      (total / threads) into up to 6 parts (`SPLIT_MOST`; 3 and 4 were slower), its helpers' places right
+      after it. Its cost is then wall time by the threads it took, so it stays split. The barriers rule
+      where the helpers run: on this Ryzen two parts on one die (CCD) take the hi-hat's block 399 µs against
+      573 on one thread, but on two dies 880. So the pool's threads stay on one cache domain each, filling
+      the first first (the caller's thread too while it runs the pool), and a helper joins only an owner on
+      its own domain (`Pool::here`, from Windows' and Linux's cache topology; one domain elsewhere). Its
+      places are repeated for each domain, and the others move straight on. The pool's threads spin about
+      50 µs before they sleep, so the helpers are awake when a block starts.
+    - *Not in the page*: its WebAssembly has no threads (step 11). Tried there in step 11's threaded build,
+      it was slower: WebAssembly has no pause instruction, so a spinning helper takes its core from the
+      thread beside it (the hi-hat alone about 1.5x slower on 4 threads than on one).
+    - *Checked.* `test_kernels.py` runs the four grid pieces from two checkpoints as 1, 2, 3, 4 and 6 parts
+      on real threads: the same samples and whole state. `test_threads.py` renders the hi-hat alone on 1, 2,
+      4, 8 and all threads to the same bytes, and on 4 threads in under 0.8 of its time on 1. Planted errors
+      (no end-of-step barrier, the sums in part order, no row beyond a part's edge, parts overlapping a band)
+      each failed the kernel test. A helper running a batch it joined after (an id beyond the batch's count)
+      takes a race of a few instructions no render reaches, so `runtime/test/crew.cpp` (`crew_test`, run by
+      `test_threads.py`) holds that window open with a hook built only into it (`Crew::beforeOffer`) and sends
+      a helper in while it is: it must sit that batch out and take part in the next. Without the check the
+      barrier hung, three runs of three.
+    - *Speed* (best of 3, `resonant render`, Ryzen 9 9900X, 24 threads; before → after):
+
+      | Score (8 s) | 1 thread | 4 threads | all |
+      |---|---|---|---|
+      | groove | 2.14 → 2.11 s | 1.61 → 1.33 s | 1.50 → 1.01 s (1.49×) |
+      | hi-hat alone | 1.19 → 1.22 s | 1.22 → 0.79 s | 1.21 → 0.73 s (1.66×) |
+      | crash and ride | 0.92 → 0.89 s | 0.91 → 0.74 s | 0.92 → 0.68 s (1.35×) |
+13. **The Python API settled.** *(Done.)* Step 7's sketch, made consistent before anyone depends on it (a
+    breaking change: `python/resonant/__init__.py`):
+    - *One result.* `Session.render` and `Running.render` give a `Render`: `mix` (2, n), `stems` (with
+      `stems=True`; else `None`), the `observations` and `inspections` taken in it, `rate`, `threads`,
+      `unders`, `seconds`. Before, the mix or a `(mix, stems)` pair by a flag, and the rest in a dict
+      (`sim.last`, now the last `Render`).
+    - *One meaning a name.* `Running.inspect(times)` only scheduled, where `Session.inspect` renders and gives
+      states: it is `Running.watch(times, pieces, states=True)` now, beside `watch` for pictures.
+    - *Names checked where they are named.* A piece or setting the kit doesn't have is a `ValueError` from
+      `add`, `set`, `strike`, `note`, `gesture`, `load_score` and the running render's methods, naming what is
+      wrong and what there is. A piece's settings are its instrument's controls and `backend`, `mic`,
+      `gridSize`, `simRate` (what `Session::set` reads); a `set` event may name the master's `vol` and `room`.
+      Before, an unknown piece failed at the render and an unknown setting was kept and ignored.
+    - `Session.master_` is `master_settings`; `resonant.write_wav(path, audio, rate, bits)` writes the
+      command's bytes (it uses it now); `resonant.__version__` (`python/pyproject.toml` reads it from there;
+      `resonant --version`), and `py.typed` for type checkers.
+    - *Checked.* `test_python.py`, `test_stepping.py`, `test_inspect.py` and `test_cli.py` on the new API, with
+      tests of the `Render`, the names, `write_wav` and the version. Planted errors (`add` unchecked,
+      `write_wav`'s channels swapped, a stretch's `Render` given every observation so far, `watch` ignoring
+      `states`) each failed them.
+    - *Cleaned up after* (an audit of the package and its binding): the binding lost what nothing used (`Run`'s
+      kept stems flag, `hardware_threads`, its arguments' defaults and the score-reading fallbacks Python never
+      reaches) and builds a result in one place for both a render and a step; the names any piece takes and the
+      master's come from the engine (`ANY_PIECE_SETTINGS`, `MASTER_SETTINGS` in `resonant/session.hpp`, which
+      `Session::set` uses too) instead of a copy in Python. `--pcm16` is gone (`--bits 16`: it mirrored the Node
+      renderer's option). The command loads a score through `load_score`. `Session.score()` gives a copy;
+      `observe` and `inspect` with no times say so; the types are spelled out for `py.typed`. CMake copies the
+      package's Python files whenever one changes, not only when the module relinks (the tests could import a
+      stale copy).
 ## Toolchain (Windows first, all per-user)
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
   `%LOCALAPPDATA%\Programs`; no Visual Studio). CMake and Ninja from step 3.
-- emsdk (Emscripten) builds the engine's WebAssembly. wasi-sdk still compiles the kernels in it
-  (`dist/kit-wasm.o`), so they stay bit for bit the kernels the fixtures were recorded with (module 4); it
-  can go once the fixtures are re-recorded on Emscripten's clang.
-  On Windows without a `python` on PATH, install it with `uv run --no-project python emsdk.py install latest`;
-  `build/runtime.js` finds emsdk's own Python through `$EMSDK`. With llvm-mingw on PATH too, set
-  `$WASI_SDK_PATH`: the two clangs share a name, and only wasi-sdk's targets WebAssembly.
+- emsdk (Emscripten) builds the engine's WebAssembly, kernels included (step 9: wasi-sdk is no longer
+  needed). On Windows without a `python` on PATH, install it with `uv run --no-project python emsdk.py
+  install latest`; `build/runtime.js` finds emsdk's own Python through `$EMSDK`, and
+  `test/unit/codegen.test.js` its clang (`$EMSDK/upstream/bin`: llvm-mingw's clang, also on PATH, lacks
+  the WebAssembly target).
 - Dawn, fetched by `build/dawn.js` into `.deps/`, pinned by hash (module 10): natively mmozeiko/build-dawn's
   DLL, which llvm-mingw links through `webgpu.h`; under Emscripten Dawn's `emdawnwebgpu` port. Node's tests
   use the `webgpu` package.
@@ -600,6 +806,6 @@ between steps.
   in the instrument language (module 9: done); the compiler stays in JavaScript at build time; messages as the engine's
   interface; no wasm threads in the browser; Dawn natively; tolerance-based references (step 2: checkpoints);
   Dawn prebuilt and pinned, natively mmozeiko/build-dawn's DLL (Dawn's own Windows release is a static MSVC
-  library llvm-mingw can't link), and WGSL as templates the compiler writes (module 10).
-- Open: the Python API's details beyond
-  the sketch (step 7); whether Node stays a supported host after step 8.
+  library llvm-mingw can't link), and WGSL as templates the compiler writes (module 10). Node is not a host
+  for rendering scores (step 10): it builds, and runs the WebAssembly's tests.
+- Decided: the Python API (step 13): one `Render` from every render, names checked where they are named.

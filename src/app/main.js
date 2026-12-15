@@ -158,8 +158,6 @@ function setFoot(down) {
   $('foot')?.setAttribute('aria-pressed', String(down));
 }
 
-function updateParams() { if (!voice || voice.busy) return; voice.update(ui); showPitch(); describe(); }
-
 function showPitch() { const p = voice.pitch(); $('hz').textContent = p.hz; $('note').textContent = p.text; }
 
 function describe() {
@@ -397,12 +395,17 @@ function control(c) {
   }
   throw new Error(`unknown control kind ${c.kind}`);
 }
-/** Apply a control's change to the instrument on show, as its declaration says. */
-function apply(c) {
-  if (c.on === 'params') updateParams();
-  else if (c.on === 'rebuild') configure();
-  else if (c.on === 'rod') perform(shared.inst, { gesture: 'pedal', value: ui[c.id] });   // a control that is a gesture
-  else if (c.on !== 'next') voice?.[c.on]?.(ui);
+/**
+ * A control's change to the instrument on show: the session applies it as the control's declaration says (new
+ * parameters, a rebuild, a call to the voice, the rod moved now); the page shows what came of it.
+ */
+async function apply(c) {
+  const inst = shared.inst, token = showToken, cfg = voice?.info.cfg;
+  if (c.on === 'rod') ensureAudio();   // a control that is a gesture plays, as any gesture does
+  const v = await session.set(inst, { [c.id]: ui[c.id] }, c.on === 'rod' ? clock.at() : undefined);
+  if (!v || inst !== shared.inst || token !== showToken) return;
+  if (v !== voice || v.info.cfg !== cfg) { voice = v; showVoice(v); meter.reset(); }   // rebuilt (a new voice, or in place)
+  showPitch(); describe();
 }
 
 segmented('engine', (v) => { shared.backend = v; moved.clear(); configureAll(); });

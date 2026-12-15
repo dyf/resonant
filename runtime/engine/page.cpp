@@ -76,7 +76,6 @@ std::string jnum(double x) {
   std::snprintf(b, sizeof b, "%.17g", x);
   return b;
 }
-std::string jvalue(const Value &v) { return std::holds_alternative<double>(v) ? jnum(std::get<double>(v)) : jstr(std::get<std::string>(v)); }
 
 /**
  * A drum's boom and punch (src/instruments/kick.js tones): the lowest coupled mode in which the heads move together
@@ -183,7 +182,6 @@ API Page *pg_new(double rate, unsigned seed, int local) {
   guard([&] { p = new Page(rate, seed, local != 0, nullptr); });
   return p;
 }
-API void pg_free(Page *p) { delete p; }
 API const char *pg_error() { return error.c_str(); }
 /** The sound card's rate, once the page knows it. */
 API void pg_rate(Page *p, double rate) { p->audio.setRate(rate); }
@@ -242,20 +240,10 @@ API void pg_master(Page *p) { guard([&] { p->session.postMaster(); }); }
 API void pg_drop(Page *p, const char *piece) { guard([&] { p->session.drop(piece); }); }
 
 /* what a voice draws: valid until the next call that may change it */
-API int pg_has(Page *p, const char *piece) { return p->session.voice(piece) ? 1 : 0; }
-API const char *pg_voice_id(Page *p, const char *piece) {
-  Voice *v = p->session.voice(piece);
-  p->text = v ? v->id : "";
-  return p->text.c_str();
-}
 API const char *pg_engine(Page *p, const char *piece) {
   Voice *v = p->session.voice(piece);
   p->text = v ? v->view.engine : "";
   return p->text.c_str();
-}
-API int pg_asleep(Page *p, const char *piece) {
-  Voice *v = p->session.voice(piece);
-  return v && v->view.asleep;
 }
 API unsigned pg_modes(Page *p, const char *piece) {
   Voice *v = p->session.voice(piece);
@@ -270,21 +258,6 @@ API const float *pg_surface_e(Page *p, const char *piece) { return p->session.vo
 
 /* ---------------------------------- settings ---------------------------------- */
 
-/** A piece's settings as JSON: the shared ones, its own over them, its mic. */
-API const char *pg_settings(Page *p, const char *piece) {
-  p->text.clear();
-  guard([&] {
-    std::map<std::string, Value> all;
-    for (const auto &[k, v] : p->session.shared().own()) all[k] = v;
-    for (const auto &[k, v] : p->session.settingsFor(piece).own()) all[k] = v;
-    std::string o = "{";
-    for (const auto &[k, v] : all) o += (o.size() > 1 ? "," : "") + jstr(k) + ":" + jvalue(v);
-    const auto mic = p->session.micOf(piece);
-    o += std::string(o.size() > 1 ? "," : "") + "\"mic\":[" + jnum(mic[0]) + "," + jnum(mic[1]) + "]}";
-    p->text = o;
-  });
-  return p->text.c_str();
-}
 /** Store a piece's settings (a JSON object; mic [x, y], gridSize { cpu, gpu }), nothing applied yet. */
 API int pg_put(Page *p, const char *piece, const char *json) {
   return guard([&] { p->session.put(piece, Json::parse(json)); });
@@ -427,61 +400,6 @@ API int pg_tick(Page *p, int running, double now, double rate, double ahead, uns
   return guard([&] { p->session.tick(Clock{running != 0, now, rate, ahead, maxBatch}); });
 }
 
-/* ---------------------------------- offline ---------------------------------- */
-
-// A score rendered as fast as it goes (docs/headless.md; bin/render.js), on the CPU and, once pg_gpu_open has opened
-// it, the page's GPU: pg_off_new, then while pg_off_advance is 1: while pg_gpu_reading, let the event loop run, then
-// pg_off_again (0: done); then pg_off_mix. Then pg_off_finish and read the result. -1 from any: pg_error says why.
-namespace {
-struct OffRender {
-  Json score;
-  std::unique_ptr<Offline> off;
-  Offline::Result r;
-  std::vector<std::string> stems;
-};
-}  // namespace
-API OffRender *pg_off_new(Page *p, const char *score, double rate, unsigned seed, int stems) {
-  auto *o = new OffRender();
-  const bool ok = guard([&] {
-    o->score = Json::parse(score);
-    GpuHost *gpu = nullptr;
-#ifdef RESONANT_GPU
-    gpu = p->gpuVoices.get();
-#else
-    (void)p;
-#endif
-    o->off = std::make_unique<Offline>(rate, seed, gpu);
-    o->off->start(o->score, stems != 0);
-  });
-  if (!ok) { delete o; return nullptr; }
-  return o;
-}
-API int pg_off_advance(OffRender *o) { int more = 0; return guard([&] { more = o->off->advance(); }) ? more : -1; }
-API int pg_off_again(OffRender *o) { int more = 0; return guard([&] { more = o->off->again(); }) ? more : -1; }
-API int pg_off_mix(OffRender *o) { return guard([&] { o->off->mix(); }) ? 1 : -1; }
-API int pg_off_finish(OffRender *o) {
-  return guard([&] {
-    o->r = o->off->finish();
-    for (const auto &[name, x] : o->r.stems) o->stems.push_back(name);
-  }) ? 1 : -1;
-}
-API unsigned pg_off_length(OffRender *o) { return unsigned(o->r.left.size()); }
-API const float *pg_off_left(OffRender *o) { return o->r.left.data(); }
-API const float *pg_off_right(OffRender *o) { return o->r.right.data(); }
-API unsigned pg_off_stems(OffRender *o) { return unsigned(o->stems.size()); }
-API const char *pg_off_stem_name(OffRender *o, unsigned i) { return o->stems[i].c_str(); }
-API const float *pg_off_stem(OffRender *o, unsigned i) { return o->r.stems.at(o->stems[i]).data(); }
-API unsigned pg_off_unders(OffRender *o) { return o->r.unders; }
-API void pg_off_free(OffRender *o) { delete o; }
-/** GPU batches being read back (0 without a GPU). */
-API unsigned pg_gpu_reading(Page *p) {
-#ifdef RESONANT_GPU
-  return p->gpuVoices ? unsigned(p->gpuVoices->reading()) : 0;
-#else
-  (void)p;
-  return 0;
-#endif
-}
 /* ---------------------------------- local ---------------------------------- */
 
 /** The next L samples of the local mix: left then right (2 L floats); now moves on by L samples. */
