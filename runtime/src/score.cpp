@@ -20,10 +20,10 @@ std::string text(double v) {
   std::snprintf(s, sizeof s, "%g", v);
   return s;
 }
-std::string quoted(std::string_view s) { return "'" + std::string(s) + "'"; }
+std::string inQuotes(std::string_view s) { return "'" + std::string(s) + "'"; }
 std::string text(const Value &v) {
   if (const double *d = std::get_if<double>(&v)) return text(*d);
-  return quoted(std::get<std::string>(v));
+  return inQuotes(std::get<std::string>(v));
 }
 std::string joined(const std::vector<std::string> &names) {
   std::string out;
@@ -57,7 +57,7 @@ const Piece &pieceOf(const std::string &id) {
   if (const Piece *p = piece(id)) return *p;
   std::vector<std::string> ids;
   for (const Piece &p : pieces()) ids.push_back(p.id);
-  bad("no piece " + quoted(id) + " in the kit: its pieces are " + joined(ids));
+  bad("no piece " + inQuotes(id) + " in the kit: its pieces are " + joined(ids));
 }
 
 void checkSetting(const std::string &id, const InstrumentDef &def, const std::string &key, const Json &v) {
@@ -83,14 +83,14 @@ void checkSetting(const std::string &id, const InstrumentDef &def, const std::st
   } else if (key == "gridSize") {
     if (!v.isObject()) bad(what + " must be an object such as {\"cpu\": 48}, not " + v.dump());
     for (const auto &[k, n] : v.object()) {
-      if (k != "cpu" && k != "gpu") bad(what + " has no " + quoted(k) + ": it takes cpu and gpu");
+      if (k != "cpu" && k != "gpu") bad(what + " has no " + inQuotes(k) + ": it takes cpu and gpu");
       if (!n.isNull()) whole(n, what + "." + k, 1, 4096);
     }
   } else {
     std::vector<std::string> names;
     for (const ControlDef &c : def.controls)
       if (c.kind != "hold") names.push_back(c.id);
-    bad(id + " has no setting " + quoted(key) + ": its controls are " + joined(names) + ", and any piece has " +
+    bad(id + " has no setting " + inQuotes(key) + ": its controls are " + joined(names) + ", and any piece has " +
         joined({ANY_PIECE_SETTINGS.begin(), ANY_PIECE_SETTINGS.end()}));
   }
 }
@@ -111,14 +111,14 @@ void checkGesture(const Json &e, const Piece &p, const InstrumentDef &def) {
   const Json *name = e.get("gesture");
   if (!name || !name->isString()) bad("an event for " + p.id + " needs a gesture (" + joined(def.gestures) + ") or a set");
   const std::string &g = name->string();
-  if (!has(def.gestures, g)) bad(p.id + " has no gesture " + quoted(g) + ": it takes " + joined(def.gestures));
+  if (!has(def.gestures, g)) bad(p.id + " has no gesture " + inQuotes(g) + ": it takes " + joined(def.gestures));
   const std::vector<std::string> fields = fieldsOf(g);
   const std::string on = p.id + " " + g + ": ";
   const StringsDef *strings = def.kind == "strings" ? &stringsDef(def.id) : nullptr;
   const double frets = strings ? strings->P->frets : 0, count = strings ? double(strings->open.size()) : 0;
   for (const auto &[k, v] : e.object()) {
     if (k == "t" || k == "piece" || k == "gesture") continue;
-    if (!has(fields, k)) bad(p.id + " " + g + " has no field " + quoted(k) + ": it takes " + joined(fields));
+    if (!has(fields, k)) bad(p.id + " " + g + " has no field " + inQuotes(k) + ": it takes " + joined(fields));
     if (k == "vel" || k == "rub" || k == "value") number(v, on + k, 0, 1);
     else if (k == "where" || k == "u") spot(v, on + k);
     else if (k == "on" || k == "down" || k == "fast" || k == "follow" || k == "slide" || k == "up") flag(v, on + k);
@@ -173,7 +173,7 @@ void checkEvent(const Json &e) {
   const Json *set = e.get("set");
   if (!set) return checkGesture(e, p, def);
   for (const auto &[k, v] : e.object())
-    if (k != "t" && k != "piece" && k != "set") bad("a set event has no field " + quoted(k) + ": it takes t, piece and set");
+    if (k != "t" && k != "piece" && k != "set") bad("a set event has no field " + inQuotes(k) + ": it takes t, piece and set");
   if (!set->isObject()) bad(p.id + ": set must be an object, not " + set->dump());
   for (const auto &[k, v] : set->object()) {
     if (std::find(MASTER_SETTINGS.begin(), MASTER_SETTINGS.end(), k) != MASTER_SETTINGS.end()) number(v, "the master's " + k, 0, 1);
@@ -191,7 +191,7 @@ void checkScore(const Json &score) {
     } else if (k == "master") {
       if (!v.isObject()) bad("master must be an object, not " + v.dump());
       for (const auto &[m, x] : v.object()) {
-        if (m != "volume" && m != "room") bad("the master has no setting " + quoted(m) + ": it has volume and room");
+        if (m != "volume" && m != "room") bad("the master has no setting " + inQuotes(m) + ": it has volume and room");
         number(x, "the master's " + m, 0, 1);
       }
     } else if (k == "kit") {
@@ -209,7 +209,7 @@ void checkScore(const Json &score) {
         }
       }
     } else {
-      bad("a score has no field " + quoted(k) + ": it takes rate, seconds, tail, backend, seed, master, kit and events");
+      bad("a score has no field " + inQuotes(k) + ": it takes rate, seconds, tail, backend, seed, master, kit and events");
     }
   }
 }
