@@ -24,20 +24,20 @@ export const PIECES = {
     },
   },
   hihat: {
-    inst: 'hihat', name: 'Hi-hat', mic: [-0.86, -0.1], gain: 0.8, pan: -0.45, key: 'KeyL', at: [-0.72, 0.05],
+    inst: 'hihat', name: 'Hi-hat', mic: [-0.86, -0.1], gain: 0.65, pan: -0.45, key: 'KeyL', at: [-0.72, 0.05],
     gm: { 42: [null, 1], 46: [null, 1], 22: [null, 1], 26: [null, 1], 44: [null, 1, 'foot'] },   // closed, open, Roland's edge notes; the pedal
     cc: { 4: 'pedal' },                                    // the foot controller: the pedal's position
   },
   tom1: {
-    inst: 'tom', name: 'Tom 1', preset: { size: 10, tension: 0.5 }, gain: 0.85, pan: -0.2, key: 'KeyU',
+    inst: 'tom', name: 'Tom 1', preset: { size: 10, tension: 0.35 }, gain: 0.85, pan: -0.2, key: 'KeyU',
     gm: { 50: [null, 1], 48: [null, 1] },                    // high tom, hi-mid tom
   },
   tom2: {
-    inst: 'tom', name: 'Tom 2', preset: { size: 12, tension: 0.45 }, gain: 0.85, pan: 0.1, key: 'KeyI',
+    inst: 'tom', name: 'Tom 2', preset: { size: 12, tension: 0.35 }, gain: 0.85, pan: 0.1, key: 'KeyI',
     gm: { 47: [null, 1], 45: [null, 1] },                    // low-mid tom, low tom
   },
   floor: {
-    inst: 'tom', name: 'Floor', preset: { size: 16, tension: 0.4 }, gain: 0.9, pan: 0.35, key: 'KeyO',
+    inst: 'tom', name: 'Floor', preset: { size: 16, tension: 0.25 }, gain: 0.9, pan: 0.35, key: 'KeyO',
     gm: { 43: [null, 1], 41: [null, 1] },                    // high floor tom, low floor tom
   },
   crash: {
@@ -46,7 +46,7 @@ export const PIECES = {
     gm: { 49: [null, 1], 57: [null, 1], 52: [null, 1], 55: [[0.7, 0.1], 0.8] },   // crash 1 and 2, china, splash
   },
   ride: {
-    inst: 'cymbal', name: 'Ride', preset: { size: 21, tension: 0.7, wash: 0.05, damp: 0.12, hard: 1 },   // heavy: it rings ~15 s; the mic near the stick: the ping over the wash
+    inst: 'cymbal', name: 'Ride', preset: { size: 21, tension: 0.7, wash: 0.05, damp: 0.08, hard: 1 },   // heavy: it rings ~15 s; the mic near the stick: the ping over the wash
     mic: [0.55, 0.1], gain: 0.12, pan: 0.5, key: 'Quote', at: [0.5, 0.1],
     gm: { 51: [[0.5, 0.1], 0.85], 59: [[0.5, 0.1], 0.85], 53: [[0.12, 0.05], 0.9] },   // ride, ride 2, bell
   },

@@ -89,6 +89,7 @@ double ampGain(AmpKind kind, const AmpKnobs &p) {
 }
 
 double pickupGain(int kind, double gain, double ref, double fs) { return gain * std::pow(fs / ref, kind); }
+float pickupNear(double nearHz, double fs) { return float((2 * PI * nearHz) / fs); }
 
 std::vector<float> resampleTable(double inRate, double outRate) {
   const double cut = 0.95 * std::min(1.0, outRate / inRate), i0b = bessel0(8);
@@ -120,8 +121,8 @@ DspBlock::DspBlock(std::size_t bytes) : p_(::operator new(std::max<std::size_t>(
   std::memset(p_.get(), 0, std::max<std::size_t>(bytes, 16));
 }
 
-Pickup::Pickup(int kind, float g) : b_(dsp_pickup_size()) { set(kind, g); }
-void Pickup::set(int kind, float g) { dsp_pickup_init(b_.get(), kind, g); }
+Pickup::Pickup(int kind, float g, float lows) : b_(dsp_pickup_size()) { set(kind, g, lows); }
+void Pickup::set(int kind, float g, float lows) { dsp_pickup_init(b_.get(), kind, g, lows); }
 void Pickup::run(float *x, unsigned n) { dsp_pickup_run(b_.get(), x, n); }
 
 StringAmp::StringAmp(double fs, AmpKind kind) : b_(dsp_amp_size()), fs_(fs), kind_(kind) {

@@ -44,7 +44,7 @@ export const hihat = {
   look: 2,
   prefer: 'gpu', cpuCost: 0.8,   // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
-  output: { pickup: 'acceleration', gain: 16 },
+  output: { pickup: 'acceleration', gain: 16, near: 1800 },   // a mic a few cm off hears the long waves more (dsp.c)
   // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
   grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 32, R: 15.5 } },
   draw: { xc: XC, rd: RD },
@@ -85,13 +85,13 @@ export const hihat = {
     params: `
       let r = (K * fs) / 48000.0;
       let mu = (0.5 + 0.45 * tension) / r;
-      let T60 = 0.4 + 14.0 * pow(1.0 - damp, 2.5);
-      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((2e-6 + 1.2e-5 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);
+      let T60 = 0.4 + 20.0 * pow(1.0 - damp, 2.5);
+      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((1e-6 + 5e-6 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);
       // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth
       // per step), viscosity, rub (a fraction per 48 kHz sample, per step), the felt
       $ck = 400.0 / (r * r); $cl = 0.0 * r; $cv = 0.05 / r; $cf = 1.0 - pow(1.0 - 0.01, 1.0 / r); $sf = 0.0003 / r;
-      // squeeze film: relative damping rate ~80/s at a 0.5 mm gap over a ~2 cm band (12 mu L^2 / h^3 / (rho H)), per step
-      $sq = (1.0 * 80.0 * pow(0.5 * ${lit(MM)}, 3.0)) / (fs * K); $sm = 0.05 * ${lit(MM)}; $cx = 1.0;`,
+      // squeeze film: relative damping rate ~320/s at a 0.5 mm gap over a ~4 cm band (12 mu L^2 / h^3 / (rho H)), per step
+      $sq = (1.0 * 320.0 * pow(0.5 * ${lit(MM)}, 3.0)) / (fs * K); $sm = 0.05 * ${lit(MM)}; $cx = 1.0;`,
   },
   steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
   setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },

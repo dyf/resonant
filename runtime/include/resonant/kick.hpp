@@ -40,13 +40,13 @@ struct KickParams {
   double fmaxB = 5000, fmaxR = 1500, fmaxCav = 1200;
   double beatX = 0.03, beatRad = 0.03;
   double t60 = 0.8, hfDb = 120;
-  double cavQ = 200, portQ = 4;
+  double cavQ = 1000, portQ = 4;
   std::vector<double> strikeAt;   // where strokes may land (fractions of the radius); empty: none
   double keep = 3e-3;
   double maxModes = 1200;
   double beaterMass = 0.06;
   std::array<double, 3> mic = {0.05, 0, 0.12};
-  double topFrom = 0;   // the close mic hears the modes above this (Hz)
+  double radOff = 9;    // 1/s: the modes off the axis radiate at most this (src/kick/model.js)
   std::optional<std::array<double, 3>> topMic;   // [distance from the axis / a, height, angle]
   double frontDist = 1.0;
 };

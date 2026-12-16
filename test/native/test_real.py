@@ -64,7 +64,7 @@ def ring(x, f0):
 # the drums' notes: where drummers tune them (slack to tight), the default in the middle of it
 @pytest.mark.parametrize('piece,default,slack,tight', [
     ('kick', (42, 70), (30, 50), (60, 90)), ('snare', (180, 270), (120, 190), (270, 480)),
-    ('tom2', (95, 145), (70, 115), (140, 210)), ('floor', (50, 85), (42, 65), (80, 125))])
+    ('tom2', (90, 135), (70, 115), (140, 210)), ('floor', (45, 75), (42, 65), (80, 125))])
 def test_tuning(piece, default, slack, tight):
     for rng, ui in ((default, {}), (slack, {'tension': 0}), (tight, {'tension': 1})):
         f = main_pitch(played(piece, **ui))
@@ -74,7 +74,7 @@ def test_tuning(piece, default, slack, tight):
 # seconds to fall 60 dB, by octave band
 @pytest.mark.parametrize('piece,band,lo,hi', [
     ('kick', 63, 0.3, 1.2), ('snare', 250, 0.2, 1.1),
-    ('tom1', 125, 0.8, 3.5), ('tom2', 125, 0.8, 3.5), ('floor', 63, 0.9, 5.5),
+    ('tom1', 125, 1.3, 3.5), ('tom2', 125, 1.5, 3.5), ('floor', 63, 1.5, 5.5),
     ('crash', 1000, 2.5, 6), ('crash', 4000, 2, 5), ('crash', 8000, 1.5, 4),
     ('ride', 1000, 6, 25), ('ride', 4000, 3, 9), ('ride', 8000, 1.5, 4.5),
     ('bass', 500, 3, 9), ('bass', 1000, 1.2, 5), ('guitar', 1000, 2, 6), ('guitar', 2000, 1, 5), ('guitar', 4000, 0.6, 2.5)])
@@ -86,9 +86,47 @@ def test_ring(piece, band, lo, hi):
 def test_hihat_pedal():
     """open, the hats ring for seconds; half-open they sizzle for one or two; closed they stop"""
     t = {p: ring(played('hihat', 5, pedal=p), 4000) for p in (0, 0.15, 0.6, 0.85, 1)}
-    assert 2.2 <= t[0] <= 6 and 2.2 <= t[0.15] <= 6 and 1 <= t[0.6] <= 2.5 and t[0.85] < 0.4 and t[1] < 0.4, t
+    assert 3.5 <= t[0] <= 6 and 3.5 <= t[0.15] <= 6 and 1 <= t[0.6] <= 2.5 and t[0.85] < 0.4 and t[1] < 0.4, t
     coarse = ring(played('hihat', 5, pedal=0.85, gridSize=COARSE), 4000)
     assert coarse < 0.4, coarse
+
+
+def attack(x, f0):
+    """dB: the octave round f0 against the strongest one, in the stroke's first 30 ms"""
+    e = [np.sum(octave(x, c)[:int(0.03 * FS)]**2) for c in (f0, 63, 125, 250, 500)]
+    return 10 * np.log10(e[0] / max(e))
+
+
+@pytest.mark.parametrize('piece', ['kick', 'tom1', 'tom2', 'floor'])
+def test_attack(piece):
+    """the beater's click and the stick's: recorded ones are 15 to 25 dB under the note at 4 and 8 kHz"""
+    for f in (4000, 8000):
+        a = attack(played(piece), f)
+        assert -29 <= a <= -11, f'{piece} at {f} Hz: {a:.0f} dB'
+
+
+def strokes(piece, at, vel=1, **controls):
+    import resonant
+    s = resonant.Session()
+    s.add(piece, **controls)
+    for t in at:
+        s.strike(piece, vel, at=t)
+    return np.abs(np.asarray(s.render(seconds=1, stems=True).stems[piece], float)).max()
+
+
+@pytest.mark.parametrize('piece', ['kick', 'tom1', 'tom2', 'floor'])
+def test_strokes_on_a_ringing_head(piece):
+    """a stroke while the head still swings is about as loud as one at rest (the beater used to start inside the head,
+    which threw it out up to 37 dB louder)"""
+    one = strokes(piece, [0.05])
+    for gap in (0.05, 0.08, 0.1, 0.134, 0.2, 0.3):
+        assert strokes(piece, [0.05, 0.05 + gap]) < 2 * one, f'{piece}, {gap} s apart'
+
+
+@pytest.mark.parametrize('piece', ['kick', 'tom1', 'tom2', 'floor'])
+def test_a_slack_head_struck_hard(piece):
+    """the stretch must not push the highest modes past what the step can follow (a slack floor tom rang 14 dB louder)"""
+    assert strokes(piece, [0.05], tension=0) < 1.6 * strokes(piece, [0.05], tension=0.45)
 
 
 def test_ride_is_a_ping_over_a_wash():

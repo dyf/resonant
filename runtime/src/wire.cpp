@@ -156,7 +156,7 @@ template <class A> void io(A &a, GridAct &x) { a(x.z, x.v, x.T, x.w); }
 
 template <class A> void io(A &a, KickParams &x) {
   a(x.a, x.L, x.sigB, x.sigR, x.HB, x.HR, x.E, x.nu, x.fB, x.fR, x.portR, x.portX, x.fmaxB, x.fmaxR, x.fmaxCav, x.beatX,
-    x.beatRad, x.t60, x.hfDb, x.cavQ, x.portQ, x.strikeAt, x.keep, x.maxModes, x.beaterMass, x.mic, x.topFrom, x.topMic,
+    x.beatRad, x.t60, x.hfDb, x.cavQ, x.portQ, x.strikeAt, x.keep, x.maxModes, x.beaterMass, x.mic, x.radOff, x.topMic,
     x.frontDist);
 }
 template <class A> void io(A &a, HeadMode &x) { a(x.head, x.m, x.j, x.w, x.norm, x.Jm1, x.kin, x.reach, x.lam, x.vol); }

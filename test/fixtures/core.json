@@ -6015,2009 +6015,2009 @@
   "sha": "ebfffd44428c9efea68e71986a313677"
  },
  "hihat after setState, call 0": {
-  "sha": "543ad96bf557a5fefe53f1fff6c33d94",
+  "sha": "2a8d37a961cead5dd433829050c981d4",
   "n": 128,
-  "peak": 0.023628022521734238
+  "peak": 0.025168024003505707
  },
  "hihat after setState, call 1": {
-  "sha": "7c528ccb5618abbd1d82b769abd95d6c",
+  "sha": "b9ca8c573f9d40c8dd71bae5c064df22",
   "n": 128,
-  "peak": 0.042085763067007065
+  "peak": 0.03941057622432709
  },
  "hihat after setState, call 10": {
-  "sha": "62dac30ae648c07c024c894527fb4d84",
+  "sha": "72127aa132ecd9f2527353767bcceaa1",
   "n": 128,
-  "peak": 0.03856632485985756
+  "peak": 0.036060139536857605
  },
  "hihat after setState, call 11": {
-  "sha": "a8137779b3c3f1565a31743b6b3ff02a",
+  "sha": "59ea3d0b2cf71074214030cb3aac42be",
   "n": 128,
-  "peak": 0.0354028046131134
+  "peak": 0.03364218771457672
  },
  "hihat after setState, call 12": {
-  "sha": "b7493783f8f01a26d43808bb5c403e9c",
+  "sha": "7be6af0d64ac3168e092c0a2c28326b5",
   "n": 128,
-  "peak": 0.027595151215791702
+  "peak": 0.031484514474868774
  },
  "hihat after setState, call 13": {
-  "sha": "9ccf329ca4a40e58281d1f9720d1933b",
+  "sha": "8673b87f985f07ac4ff9e4df648e5c08",
   "n": 128,
-  "peak": 0.01519150473177433
+  "peak": 0.015795059502124786
  },
  "hihat after setState, call 14": {
-  "sha": "056e61f9d9b49724430c898de91288fd",
+  "sha": "381d9bcf3598afa644bdd37a00ff71c3",
   "n": 128,
-  "peak": 0.0318099781870842
+  "peak": 0.027694297954440117
  },
  "hihat after setState, call 15": {
-  "sha": "5f3f201c5f192bf4ff13d21ab433232f",
+  "sha": "361f17d3240e1dee7e663bccff3513d2",
   "n": 128,
-  "peak": 0.036739952862262726
+  "peak": 0.033035922795534134
  },
  "hihat after setState, call 16": {
-  "sha": "4bf48c1b49c389ed95703a21d8fc94ed",
+  "sha": "40170936a83768ea02a10be131ee22c0",
   "n": 128,
-  "peak": 0.028386592864990234
+  "peak": 0.034852057695388794
  },
  "hihat after setState, call 17": {
-  "sha": "a9ef93f6e3ef96e0e14f8c6f3a17dd02",
+  "sha": "38a08259a846d202e14005560e121005",
   "n": 128,
-  "peak": 0.024382075294852257
+  "peak": 0.02539905160665512
  },
  "hihat after setState, call 18": {
-  "sha": "9dcdc2bf5b55abd94d36cfa66f3ad8f7",
+  "sha": "2b5a39fc823bc03205a6c163769122d4",
   "n": 128,
-  "peak": 0.013723294250667095
+  "peak": 0.014872278086841106
  },
  "hihat after setState, call 19": {
-  "sha": "e59b5ddcad5aace107d971fdfb611831",
+  "sha": "f7ef117e8b0a2544d8ce03ba0fe4476e",
   "n": 128,
-  "peak": 0.022704143077135086
+  "peak": 0.02081083133816719
  },
  "hihat after setState, call 2": {
-  "sha": "cdb8bfda13465586e36581bc8081762b",
+  "sha": "81f990761d532956948054828b920264",
   "n": 128,
-  "peak": 0.04028864949941635
+  "peak": 0.03718924522399902
  },
  "hihat after setState, call 20": {
-  "sha": "a496ed2e5dc94079f303fba95ac38b72",
+  "sha": "9d7a711a7895145312f70c2c967dc350",
   "n": 128,
-  "peak": 0.02213442325592041
+  "peak": 0.0223261546343565
  },
  "hihat after setState, call 21": {
-  "sha": "79abf21ada62fc4aeb51e9d301b983b5",
+  "sha": "3bf49384e15716b97e032e39f0a37430",
   "n": 128,
-  "peak": 0.02087486907839775
+  "peak": 0.013163803145289421
  },
  "hihat after setState, call 22": {
-  "sha": "5466191ece4a5c8ada35f95c0ba05581",
+  "sha": "e9306a8b56fdb7e2ce5f99b5a825e921",
   "n": 128,
-  "peak": 0.016666805371642113
+  "peak": 0.011511271819472313
  },
  "hihat after setState, call 23": {
-  "sha": "b2c2385a35c17ef6ffb1513987fbe707",
+  "sha": "68b06bdff007f74200c8ade2bfeb15c4",
   "n": 128,
-  "peak": 0.02281663939356804
+  "peak": 0.02281320095062256
  },
  "hihat after setState, call 24": {
-  "sha": "0af3506c7232fa385ae8a7f7a16b9f2a",
+  "sha": "538af95b3aabef1e0605d58dad1bd947",
   "n": 128,
-  "peak": 0.029671376571059227
+  "peak": 0.028487570583820343
  },
  "hihat after setState, call 25": {
-  "sha": "1fd68af394829ba2aa09dde3620edf9e",
+  "sha": "85679ff53f85beaa680b5de850c68e95",
   "n": 128,
-  "peak": 0.025296641513705254
+  "peak": 0.030912285670638084
  },
  "hihat after setState, call 26": {
-  "sha": "e58f306a78979668d357ac764128081e",
+  "sha": "c8fb047fe9c34119041b9e84d4dd24b3",
   "n": 128,
-  "peak": 0.021052971482276917
+  "peak": 0.029227402061223984
  },
  "hihat after setState, call 27": {
-  "sha": "05298d2ce5ace2e958b841095d1ac921",
+  "sha": "419320d90c8e674dc0f725c617067c16",
   "n": 128,
-  "peak": 0.019069936126470566
+  "peak": 0.02133091352880001
  },
  "hihat after setState, call 28": {
-  "sha": "596c90e04010b7bd040a74800b2798e8",
+  "sha": "4e741144fbbfcb2b31f4ad46a035c80b",
   "n": 128,
-  "peak": 0.025248665362596512
+  "peak": 0.01800798624753952
  },
  "hihat after setState, call 29": {
-  "sha": "3e09982b85fa4049e24e306e74ad4cd8",
+  "sha": "be6cefc22a25b5efcfd658de56dac892",
   "n": 128,
-  "peak": 0.033675335347652435
+  "peak": 0.02437993697822094
  },
  "hihat after setState, call 3": {
-  "sha": "448e267ef292fc051b0f00c0205d02a7",
+  "sha": "67639310f9a1375150ec4697eab47010",
   "n": 128,
-  "peak": 0.03382103890180588
+  "peak": 0.032750748097896576
  },
  "hihat after setState, call 30": {
-  "sha": "2e259b35fd2f8048b5bcdbc53473e3a1",
+  "sha": "4cac5bb593520296d913f3fe889d42da",
   "n": 128,
-  "peak": 0.031237110495567322
+  "peak": 0.029045388102531433
  },
  "hihat after setState, call 31": {
-  "sha": "2269cb73e3bffe1a9e65ae9bd5530101",
+  "sha": "4faa1438aea203c63f94727e4d0e6811",
   "n": 128,
-  "peak": 0.023486565798521042
+  "peak": 0.028286635875701904
  },
  "hihat after setState, call 32": {
-  "sha": "aa432535411907457039a789813c4b1e",
+  "sha": "d8f539ca3753db07e7cb98bbeabde59c",
   "n": 128,
-  "peak": 0.014930842444300652
+  "peak": 0.022962747141718864
  },
  "hihat after setState, call 33": {
-  "sha": "ce416e432973394bea9a49e98bf07d8b",
+  "sha": "25f7c30205d416194048b8a13d9b21c5",
   "n": 128,
-  "peak": 0.015222182497382164
+  "peak": 0.01624777540564537
  },
  "hihat after setState, call 34": {
-  "sha": "1435c03f4416d6d221d7accce6314de8",
+  "sha": "1e823d75b72881549fa829d7b552467b",
   "n": 128,
-  "peak": 0.017194179818034172
+  "peak": 0.012332146987318993
  },
  "hihat after setState, call 35": {
-  "sha": "e1bfc9203757c4b544ae3ce69ff9fbc8",
+  "sha": "5f383f03ca928f179402a9b630b51f70",
   "n": 128,
-  "peak": 0.025515463203191757
+  "peak": 0.02107420563697815
  },
  "hihat after setState, call 36": {
-  "sha": "04d3f353687bdd171b265ff950f2e3f9",
+  "sha": "55b16b04f484e7a59c0aaa9d8cd78fe1",
   "n": 128,
-  "peak": 0.022495392709970474
+  "peak": 0.021593540906906128
  },
  "hihat after setState, call 37": {
-  "sha": "0c0cf449f99c37f751f5727d322aaf9a",
+  "sha": "c7992f5d000360a464e7d34806bcf43d",
   "n": 128,
-  "peak": 0.023038869723677635
+  "peak": 0.02073403261601925
  },
  "hihat after setState, call 38": {
-  "sha": "a135e331e2bd4f54b15d22932492c698",
+  "sha": "c2d93362de5e83b9c54efd68b352cccc",
   "n": 128,
-  "peak": 0.01794452778995037
+  "peak": 0.017442086711525917
  },
  "hihat after setState, call 39": {
-  "sha": "c7c8357535100d9e82d6b5bfd64409a3",
+  "sha": "13f3de656ea5d88344f1cd66a842755f",
   "n": 128,
-  "peak": 0.009473704732954502
+  "peak": 0.01455741561949253
  },
  "hihat after setState, call 4": {
-  "sha": "1ba766a2a954713407145f20e026cbda",
+  "sha": "c8135f05eaf1d2595fe7e2335b47789f",
   "n": 128,
-  "peak": 0.022504454478621483
+  "peak": 0.023929676041007042
  },
  "hihat after setState, call 5": {
-  "sha": "ac1f2437235e79c92e87021d31ca0ef6",
+  "sha": "5c1739dea157b77e9150a995b7939fb3",
   "n": 128,
-  "peak": 0.025216570124030113
+  "peak": 0.024407073855400085
  },
  "hihat after setState, call 6": {
-  "sha": "653b4952112b560eb15fbdec6de6b8d8",
+  "sha": "2961458f559134c4add774a8d1383211",
   "n": 128,
-  "peak": 0.03177784010767937
+  "peak": 0.025854628533124924
  },
  "hihat after setState, call 7": {
-  "sha": "b0851614722e9e1f5cda1d195be6dbbe",
+  "sha": "666af6f877adcf0ad722e2fdaa47cf31",
   "n": 128,
-  "peak": 0.02353978157043457
+  "peak": 0.02022184431552887
  },
  "hihat after setState, call 8": {
-  "sha": "93cad39a22dca39e4027f859ae09a6af",
+  "sha": "ebbed0dd510bd34144417fe0dd95c91f",
   "n": 128,
-  "peak": 0.025588450953364372
+  "peak": 0.025865264236927032
  },
  "hihat after setState, call 9": {
-  "sha": "39d73684586e8ea5cd7e11df1cf4ed78",
+  "sha": "3e2904d2aab4609a8e263c3b9eb539d4",
   "n": 128,
-  "peak": 0.035839229822158813
+  "peak": 0.03629131615161896
  },
  "hihat after setState: state": {
-  "sha": "f96d24ee85f865f6994f5185182fd013"
+  "sha": "a08b997f14b97862778badf1ef341b79"
  },
  "hihat batch 0 (sample 0): samples": {
-  "sha": "408c670c82ebb7120caa7789bd3ce4c5",
+  "sha": "d053078fc24e242cd7439fe3513b3ecc",
   "n": 128,
-  "peak": 0.003304257756099105
+  "peak": 0.004260707646608353
  },
  "hihat batch 0 (sample 0): state": {
-  "sha": "ab99b003b159f96ef8705470f251868c"
+  "sha": "c168a0cd29a96393e16f0fe7ce592957"
  },
  "hihat batch 1 (sample 128): samples": {
-  "sha": "dd14381903db2a7679a9a42daf6b39e5",
+  "sha": "2da7476d1350f7428842a6cbfac55836",
   "n": 37,
-  "peak": 0.005189604125916958
+  "peak": 0.005559798330068588
  },
  "hihat batch 10 (sample 1394): samples": {
-  "sha": "ff50c928cea6eccad052c73381fa1ca3",
+  "sha": "b3d7309f5d9069f3371be647348a5f6e",
   "n": 1,
-  "peak": 0.001946252305060625
+  "peak": 0.00265295198187232
  },
  "hihat batch 100 (sample 13787): samples": {
-  "sha": "b44ff03c1d90b677e44a3493f13022fc",
+  "sha": "7bd65585a166515272e15c01ca8c9d76",
   "n": 256,
-  "peak": 0.014091657474637032
+  "peak": 0.01514737494289875
  },
  "hihat batch 101 (sample 14043): samples": {
-  "sha": "ae829ba4252934a4427d491da5218d44",
+  "sha": "1ed9bd5ffe08af97d257267958cb4f93",
   "n": 1,
-  "peak": 0.003917655907571316
+  "peak": 0.0036560033913701773
  },
  "hihat batch 102 (sample 14044): samples": {
-  "sha": "2299ca112afed153d36bd89a37947ed9",
+  "sha": "79d5154d3c8479272289af3989f75899",
   "n": 90,
-  "peak": 0.015584389679133892
+  "peak": 0.01722225546836853
  },
  "hihat batch 103 (sample 14134): samples": {
-  "sha": "12bf12dd9186950ad2305f40e421d6d8",
+  "sha": "929d4d134d139017667373cd7715f296",
   "n": 128,
-  "peak": 0.0159432552754879
+  "peak": 0.01728074625134468
  },
  "hihat batch 104 (sample 14262): samples": {
-  "sha": "52fa7c856b9019af4ea3533f377bcbf0",
+  "sha": "b57f0bf1fdf399620d9f3d94350d8312",
   "n": 333,
-  "peak": 0.012591363862156868
+  "peak": 0.013657620176672935
  },
  "hihat batch 105 (sample 14595): samples": {
-  "sha": "bcc695ddc6ca8974f780466720e3224b",
+  "sha": "152f8e7179336c1ff7b80c21bab23d36",
   "n": 128,
-  "peak": 0.011693443171679974
+  "peak": 0.012402191758155823
  },
  "hihat batch 106 (sample 14723): samples": {
-  "sha": "1f622c22c1e965df3f23114701e2635d",
+  "sha": "a2adaa34a298bdbd4e85e2034957e488",
   "n": 37,
-  "peak": 0.008687390014529228
+  "peak": 0.009050889872014523
  },
  "hihat batch 107 (sample 14760): samples": {
-  "sha": "00971b4ef8c6e152addb82948c475175",
+  "sha": "af7f855fa684881c5dbe6acc74ae4996",
   "n": 256,
-  "peak": 0.013018997386097908
+  "peak": 0.014523280784487724
  },
  "hihat batch 108 (sample 15016): samples": {
-  "sha": "c292f629f785393871f54906c1aac81f",
+  "sha": "4c27bf80f96adf7f63743439a613d03d",
   "n": 1,
-  "peak": 0.00266029080376029
+  "peak": 0.0034140031784772873
  },
  "hihat batch 109 (sample 15017): samples": {
-  "sha": "c35c14bc0f3b5f1355849a795b8fa228",
+  "sha": "335e429cd2fff52d70f4350a3ab02ac8",
   "n": 90,
-  "peak": 0.011229547671973705
+  "peak": 0.011718003079295158
  },
  "hihat batch 11 (sample 1395): samples": {
-  "sha": "373f5eab25d21bf951ed11967894d040",
+  "sha": "66d1aa9cd7c33ea5f431a8bcca4e6127",
   "n": 90,
-  "peak": 0.004995339550077915
+  "peak": 0.004810073878616095
  },
  "hihat batch 110 (sample 15107): samples": {
-  "sha": "dc5968f5989bf58204ed37c8e4dc97fb",
+  "sha": "0b1f1b5b729955d221b85b0887e3ea83",
   "n": 128,
-  "peak": 0.010483953170478344
+  "peak": 0.010840289294719696
  },
  "hihat batch 111 (sample 15235): samples": {
-  "sha": "21249a2d0edd193735e5d05fddd1a1a1",
+  "sha": "310ee6b2457ac3ee5ed7bb26b90a5dbf",
   "n": 333,
-  "peak": 0.01300092227756977
+  "peak": 0.013095073401927948
  },
  "hihat batch 112 (sample 15568): samples": {
-  "sha": "c1d4d58e2d01ce3b34503285340ddf2d",
+  "sha": "779c4ff2482fc985d57910625f2b8428",
   "n": 128,
-  "peak": 0.013444851152598858
+  "peak": 0.013705125078558922
  },
  "hihat batch 112 (sample 15568): state": {
-  "sha": "50dba64543a901457611efad26326fb2"
+  "sha": "6305bbac3925252884a938799507871b"
  },
  "hihat batch 113 (sample 15696): samples": {
-  "sha": "3336b9b0dbad37d888f0c863ab58372c",
+  "sha": "b08b1c0b252501944168c7768299b07b",
   "n": 37,
-  "peak": 0.012461034581065178
+  "peak": 0.012922699563205242
  },
  "hihat batch 114 (sample 15733): samples": {
-  "sha": "218dda93d5f545c82393da8c7dec9feb",
+  "sha": "3d5d2cd605c84cffedf9c5d7e981cf98",
   "n": 256,
-  "peak": 0.014344988390803337
+  "peak": 0.014018896035850048
  },
  "hihat batch 115 (sample 15989): samples": {
-  "sha": "29be3350e70aa1af9c977d04f3b10102",
+  "sha": "958944bd9f768ac462829fe2dbb76bac",
   "n": 1,
-  "peak": 0.0008450750610791147
+  "peak": 0.00007071260188240558
  },
  "hihat batch 116 (sample 15990): samples": {
-  "sha": "b42fad7fc5e368356ac01f792556189f",
+  "sha": "e20214c2b700262b1b618c2fb2c40bbc",
   "n": 90,
-  "peak": 0.011889713816344738
+  "peak": 0.012105785310268402
  },
  "hihat batch 117 (sample 16080): samples": {
-  "sha": "571bfb633ff03bd256a035e407dd9984",
+  "sha": "712b229738e8457d68944f5d45fc504d",
   "n": 128,
-  "peak": 0.012168037705123425
+  "peak": 0.011705290526151657
  },
  "hihat batch 118 (sample 16208): samples": {
-  "sha": "962107a0ea65f1656bc7820204cd0a85",
+  "sha": "fca103c0ad6b4a6ca33e526aa2055acd",
   "n": 333,
-  "peak": 0.012458011507987976
+  "peak": 0.012181589379906654
  },
  "hihat batch 119 (sample 16541): samples": {
-  "sha": "7b02916b66bd051b50cd5c5d771b3c51",
+  "sha": "b324f0985ec401f97ecc8c06b072cfc5",
   "n": 128,
-  "peak": 0.011749107390642166
+  "peak": 0.011423975229263306
  },
  "hihat batch 12 (sample 1485): samples": {
-  "sha": "2fd5665698b8a7dd09044ea4858ba33a",
+  "sha": "31fae57de17c27e5bb7729d59bd693a6",
   "n": 128,
-  "peak": 0.007447678130120039
+  "peak": 0.006217825226485729
  },
  "hihat batch 120 (sample 16669): samples": {
-  "sha": "e4ed7819098c93a2988541952d6a9c98",
+  "sha": "d0c7244312bfbbfbe73f3570a01ac4f8",
   "n": 37,
-  "peak": 0.010187937878072262
+  "peak": 0.010049622505903244
  },
  "hihat batch 121 (sample 16706): samples": {
-  "sha": "3da1a8fe55a37b262eeaa89922393a6f",
+  "sha": "094bfbee82721b47d1276e37d6ce0a00",
   "n": 256,
-  "peak": 0.010982135310769081
+  "peak": 0.010238425806164742
  },
  "hihat batch 122 (sample 16962): samples": {
-  "sha": "17e763f7f0bb7f21c2b65de590cb8bcc",
+  "sha": "19e155ee51202b182c9331cdd856a181",
   "n": 1,
-  "peak": 0.0004998433869332075
+  "peak": 0.0018271086737513542
  },
  "hihat batch 123 (sample 16963): samples": {
-  "sha": "9658769b07f0fc1593b2b59276798717",
+  "sha": "8e9fa3481c92a65ab9c243d731093223",
   "n": 90,
-  "peak": 0.010827700607478619
+  "peak": 0.009935080073773861
  },
  "hihat batch 124 (sample 17053): samples": {
-  "sha": "67e2511fe6f9938a104471a83134988c",
+  "sha": "5f743afd7899372f8bd214b28387b11b",
   "n": 128,
-  "peak": 0.008537763729691505
+  "peak": 0.00784321315586567
  },
  "hihat batch 125 (sample 17181): samples": {
-  "sha": "0eeaabc255f72069ea8d99b2ad015697",
+  "sha": "3b4acad845a84d2b24358b7bdd8562c7",
   "n": 333,
-  "peak": 0.012867987155914307
+  "peak": 0.009978819638490677
  },
  "hihat batch 126 (sample 17514): samples": {
-  "sha": "e175826207c9b51f9dfc9e5c715c7536",
+  "sha": "968eff3f40c8ff95e5e95018bbc3d692",
   "n": 128,
-  "peak": 0.011270454153418541
+  "peak": 0.00926071498543024
  },
  "hihat batch 127 (sample 17642): samples": {
-  "sha": "8504c3b2a8cd9c4ce7def8502c65424b",
+  "sha": "f67e8f35bacf59eeaa4ce2a73ef3d2b2",
   "n": 37,
-  "peak": 0.010916179977357388
+  "peak": 0.007611495908349752
  },
  "hihat batch 128 (sample 17679): samples": {
-  "sha": "8cf273d8abc6e1d0179cbd9408f2d864",
+  "sha": "7a577568f43eab78220e51aeacacc759",
   "n": 256,
-  "peak": 0.009269798174500465
+  "peak": 0.008843514136970043
  },
  "hihat batch 128 (sample 17679): state": {
-  "sha": "507baf8dab76520d287ddcc08b9da1a2"
+  "sha": "6405c7f8d36665a715324ef7b6db1753"
  },
  "hihat batch 129 (sample 17935): samples": {
-  "sha": "2b436444e8aab7255ac5a44df1472e7a",
+  "sha": "d01bac042adcaa80225dcb6041889270",
   "n": 1,
-  "peak": 0.0042760916985571384
+  "peak": 0.004495907574892044
  },
  "hihat batch 13 (sample 1613): samples": {
-  "sha": "1707be23ea9b83ee69bd4df621183997",
+  "sha": "6ff7146b8e437ef2d668213144238e54",
   "n": 333,
-  "peak": 0.006875052582472563
+  "peak": 0.006727804895490408
  },
  "hihat batch 130 (sample 17936): samples": {
-  "sha": "206aa715efd22f961e06d96fe421496c",
+  "sha": "49e8bf20a034945620aab54c1f0fa95e",
   "n": 90,
-  "peak": 0.012349068187177181
+  "peak": 0.010566096752882004
  },
  "hihat batch 131 (sample 18026): samples": {
-  "sha": "a6b5722746dff873dd49401d6267d706",
+  "sha": "5e59242b25e6cfaf1c174aa465ba4f8a",
   "n": 128,
-  "peak": 0.013874596916139126
+  "peak": 0.013128828257322311
  },
  "hihat batch 132 (sample 18154): samples": {
-  "sha": "383c0039a9ea611993b4d0263358c060",
+  "sha": "fc34dbb997632daeff69458303d1c807",
   "n": 333,
-  "peak": 0.015849502757191658
+  "peak": 0.013991105370223522
  },
  "hihat batch 133 (sample 18487): samples": {
-  "sha": "01294d8b15a594274cb6c6f4f6f53f10",
+  "sha": "d061e02b772d93443aeb921dbf7bf94d",
   "n": 128,
-  "peak": 0.018029898405075073
+  "peak": 0.01939159259200096
  },
  "hihat batch 134 (sample 18615): samples": {
-  "sha": "6d1856d2a5101703d9714ff32a2146ce",
+  "sha": "5f0a29af17cc1209a0166f910e0ca97a",
   "n": 37,
-  "peak": 0.020505104213953018
+  "peak": 0.020696943625807762
  },
  "hihat batch 135 (sample 18652): samples": {
-  "sha": "2ca7aac5d44a275eaf258e60a46b870b",
+  "sha": "1f24a3314dd895843ae81077bc0ae6cd",
   "n": 256,
-  "peak": 0.02408573031425476
+  "peak": 0.023751115426421165
  },
  "hihat batch 136 (sample 18908): samples": {
-  "sha": "7bc1cf850ec928cec065ede10bc2caaa",
+  "sha": "74cbb80b6052974f5d2a92dc97453960",
   "n": 1,
-  "peak": 0.012263069860637188
+  "peak": 0.013535849750041962
  },
  "hihat batch 137 (sample 18909): samples": {
-  "sha": "56b6612c2d55a2e0a46fa384f61884c9",
+  "sha": "c8b30b064689270a28d64319af45a4da",
   "n": 90,
-  "peak": 0.016576100140810013
+  "peak": 0.014076519757509232
  },
  "hihat batch 138 (sample 18999): samples": {
-  "sha": "6b4c3df2b18f9b8202334a24e99532f2",
+  "sha": "54d45a29e86c897ad9d6ffa3a87ce3cd",
   "n": 128,
-  "peak": 0.017492100596427917
+  "peak": 0.014552239328622818
  },
  "hihat batch 139 (sample 19127): samples": {
-  "sha": "8f0552c20885973df31c7445f28defb8",
+  "sha": "dd248025e8477f0b36ca1d5cc78af94a",
   "n": 333,
-  "peak": 0.020603831857442856
+  "peak": 0.018386108800768852
  },
  "hihat batch 14 (sample 1946): samples": {
-  "sha": "258571f7fbdd975d1835f312c699e3ba",
+  "sha": "b274a124ded88c9d23214f475726b27f",
   "n": 128,
-  "peak": 0.004443636629730463
+  "peak": 0.005423843860626221
  },
  "hihat batch 140 (sample 19460): samples": {
-  "sha": "7aa25531941e765c007d23fb7b17f178",
+  "sha": "7a59476a40a29923bd38c21f3a921cca",
   "n": 128,
-  "peak": 0.019671428948640823
+  "peak": 0.016105055809020996
  },
  "hihat batch 141 (sample 19588): samples": {
-  "sha": "783006e60d59b6afce52f77554a0199a",
+  "sha": "896bd8fbc0368d7b89ca644ac3fa35f2",
   "n": 37,
-  "peak": 0.009880474768579006
+  "peak": 0.010085875168442726
  },
  "hihat batch 142 (sample 19625): samples": {
-  "sha": "133a20b74a1c18f55b94abbd21b1093d",
+  "sha": "ba744d462ce5f8baa289f1f97231b28d",
   "n": 256,
-  "peak": 0.014243047684431076
+  "peak": 0.010630743578076363
  },
  "hihat batch 143 (sample 19881): samples": {
-  "sha": "a1788bb156bd9c3b2df51d1e212060c6",
+  "sha": "9f9855f7a3bcea7d088b9e4ec0785a8f",
   "n": 1,
-  "peak": 0.0035017661284655333
+  "peak": 0.00864897295832634
  },
  "hihat batch 144 (sample 19882): samples": {
-  "sha": "5c24fad39a3a0f44f198c17ff8d7c729",
+  "sha": "c4af43ea991e6eb4bc8b89a20b7ce59f",
   "n": 90,
-  "peak": 0.014498619362711906
+  "peak": 0.014842357486486435
  },
  "hihat batch 144 (sample 19882): state": {
-  "sha": "65ef694719a6fd56fdde7994cad14ff6"
+  "sha": "69e69c814651fab9e176a335b177a75d"
  },
  "hihat batch 145 (sample 19972): samples": {
-  "sha": "353afb6b73d1df7737577512ce63ebf8",
+  "sha": "120eb70d9c1502069b3879c3d6818eb5",
   "n": 128,
-  "peak": 0.018894756212830544
+  "peak": 0.01624751091003418
  },
  "hihat batch 146 (sample 20100): samples": {
-  "sha": "f8e93e179e61b645916c55af082910f6",
+  "sha": "9f9bcda87dd865e66852e208366e9068",
   "n": 333,
-  "peak": 0.016139796003699303
+  "peak": 0.01579001173377037
  },
  "hihat batch 147 (sample 20433): samples": {
-  "sha": "71c6c5834da624c8cee11c7912a41b7f",
+  "sha": "f085897d0e200cb539c6e22d99d2ded3",
   "n": 128,
-  "peak": 0.007002745755016804
+  "peak": 0.006127647124230862
  },
  "hihat batch 148 (sample 20561): samples": {
-  "sha": "c2b7df489afda0508336fbce4bcafd46",
+  "sha": "900ba4d38ff797e1c68f09dc02dc4650",
   "n": 37,
-  "peak": 0.009581740945577621
+  "peak": 0.007262520492076874
  },
  "hihat batch 149 (sample 20598): samples": {
-  "sha": "b3a6b1ce7cdcd1e5122a500f2efb4024",
+  "sha": "b0ee8d8329bb0aa3ed694b70ca1e5db7",
   "n": 256,
-  "peak": 0.014254648238420486
+  "peak": 0.012547462247312069
  },
  "hihat batch 15 (sample 2074): samples": {
-  "sha": "8379d415dedeefc5d35212fda028f41e",
+  "sha": "c451534ad865b1dc9fef7561ae4f72d4",
   "n": 37,
-  "peak": 0.004084181971848011
+  "peak": 0.004914399236440659
  },
  "hihat batch 150 (sample 20854): samples": {
-  "sha": "29b414efcaf91a79094782b5bd2d2b4f",
+  "sha": "a5eb1e7d83477e94be6a8169a5155f27",
   "n": 1,
-  "peak": 0.002351472619920969
+  "peak": 0.010654850862920284
  },
  "hihat batch 151 (sample 20855): samples": {
-  "sha": "7648140d8cb18022e2d6df7486a40b69",
+  "sha": "3913f5be834bc05ce4cfd3a7a8171475",
   "n": 90,
-  "peak": 0.015594258904457092
+  "peak": 0.011357626877725124
  },
  "hihat batch 152 (sample 20945): samples": {
-  "sha": "2975693c038f2b0ff713a43a388a2474",
+  "sha": "5a4aecf20fd73529cfd3892061a658a5",
   "n": 128,
-  "peak": 0.012513447552919388
+  "peak": 0.009333744645118713
  },
  "hihat batch 153 (sample 21073): samples": {
-  "sha": "6c9c475328b5743838c9f8616c347d47",
+  "sha": "ecf238b3d1320f09d47d2be176e2de3b",
   "n": 333,
-  "peak": 0.013391442596912384
+  "peak": 0.013285961002111435
  },
  "hihat batch 154 (sample 21406): samples": {
-  "sha": "211f3b3627d46687c4eca5aa58841bf8",
+  "sha": "d131cf0faca2237d225685359db73d3b",
   "n": 128,
-  "peak": 0.015404820442199707
+  "peak": 0.014307079836726189
  },
  "hihat batch 155 (sample 21534): samples": {
-  "sha": "89074704167b406e1adaf620b76c8b59",
+  "sha": "b18b5f0e4e3efada52dfe5752874bb98",
   "n": 37,
-  "peak": 0.01579204760491848
+  "peak": 0.013834993354976177
  },
  "hihat batch 156 (sample 21571): samples": {
-  "sha": "6bb46b7c13eeada0e8d1634ed876b716",
+  "sha": "7a2100bbb80f821a69f040fc166ab78b",
   "n": 256,
-  "peak": 0.013090640306472778
+  "peak": 0.012565544806420803
  },
  "hihat batch 157 (sample 21827): samples": {
-  "sha": "06d4bc1dabce1901969a76a6b9bba23e",
+  "sha": "cdf94882291d739fdf16ce90cf78fdcf",
   "n": 1,
-  "peak": 0.005268832203000784
+  "peak": 0.0037935120053589344
  },
  "hihat batch 158 (sample 21828): samples": {
-  "sha": "367490012fcf693b3a7c4b957248d1bb",
+  "sha": "b399b75e57a611fdf5509652b4c9173e",
   "n": 90,
-  "peak": 0.006009089760482311
+  "peak": 0.005939583759754896
  },
  "hihat batch 159 (sample 21918): samples": {
-  "sha": "ea82f0b8cf4be713e682feae7a90b148",
+  "sha": "d7d61eaf8731d5e552065d3931cf97a5",
   "n": 128,
-  "peak": 0.012423381209373474
+  "peak": 0.009803324937820435
  },
  "hihat batch 16 (sample 2111): samples": {
-  "sha": "2973c421058f50753e57a8bda28c8392",
+  "sha": "8023c2ed9ae7607b697f44e8607b9036",
   "n": 256,
-  "peak": 0.007130254991352558
+  "peak": 0.006110026501119137
  },
  "hihat batch 16 (sample 2111): state": {
-  "sha": "5fbac78c8aa9782255b2b9c65b70eab5"
+  "sha": "c25bb6eb0e9dc7b25207d59e8f61c09e"
  },
  "hihat batch 160 (sample 22046): samples": {
-  "sha": "edcca60a54fcceba16d8815912370e15",
+  "sha": "ef5fbd458e1cdde00c2f032b32e656da",
   "n": 333,
-  "peak": 0.01835814118385315
+  "peak": 0.011353801004588604
  },
  "hihat batch 160 (sample 22046): state": {
-  "sha": "f8e1cf6508eb6d9847150cdcedec87c6"
+  "sha": "4131a0758aa38c8f4f6432cadd3e20b7"
  },
  "hihat batch 161 (sample 22379): samples": {
-  "sha": "d2fd2766b5c9feb6dc1228b12cd9c52e",
+  "sha": "4cb2f1c436b7968365188dc36114834d",
   "n": 128,
-  "peak": 0.010493980720639229
+  "peak": 0.00507596880197525
  },
  "hihat batch 162 (sample 22507): samples": {
-  "sha": "820fcc3a51c00be99ca47d6fa44af40f",
+  "sha": "4e78cf46130dc7242bfa60a035883f0e",
   "n": 37,
-  "peak": 0.004830867052078247
+  "peak": 0.0030331332236528397
  },
  "hihat batch 163 (sample 22544): samples": {
-  "sha": "476d79d24abe20b370d6b3413e88377f",
+  "sha": "6261798b038ff6570bf7708859cbc30e",
   "n": 256,
-  "peak": 0.015951424837112427
+  "peak": 0.010229254141449928
  },
  "hihat batch 164 (sample 22800): samples": {
-  "sha": "fcc10856a3316883e83b3c3f81991e71",
+  "sha": "2fc2e452b184016b256a4a6aee294fa7",
   "n": 1,
-  "peak": 0.006906719412654638
+  "peak": 0.009944051504135132
  },
  "hihat batch 165 (sample 22801): samples": {
-  "sha": "fbb9049dd079391cb125f30f850c748c",
+  "sha": "4058feb309213986c4c07b8a34617dc0",
   "n": 90,
-  "peak": 0.017992038279771805
+  "peak": 0.010348644107580185
  },
  "hihat batch 166 (sample 22891): samples": {
-  "sha": "faea0ff284843a50ae84be7513fbab40",
+  "sha": "6fd014fb54b29a7b00283f567f8698f9",
   "n": 128,
-  "peak": 0.0161361712962389
+  "peak": 0.010710462927818298
  },
  "hihat batch 167 (sample 23019): samples": {
-  "sha": "770f4f917bc930e612a4f9b4293ef9a0",
+  "sha": "191feccabf2dd082eba72865bdee5c95",
   "n": 333,
-  "peak": 0.013369794003665447
+  "peak": 0.007152734324336052
  },
  "hihat batch 168 (sample 23352): samples": {
-  "sha": "90c36196ea061845468236094b8d7f3f",
+  "sha": "3a5b0911134acf05fc01f725eed4efb0",
   "n": 128,
-  "peak": 0.013259852305054665
+  "peak": 0.010221405886113644
  },
  "hihat batch 169 (sample 23480): samples": {
-  "sha": "cb57dbfdf43c67701316a8bcfeec5cf5",
+  "sha": "154b8c39545585761d0247910612067f",
   "n": 37,
-  "peak": 0.011778412386775017
+  "peak": 0.010291054844856262
  },
  "hihat batch 17 (sample 2367): samples": {
-  "sha": "80dd8ff71a0617f4a6900c8201b8e2f9",
+  "sha": "5f83b912540fafb63418e73629f9295d",
   "n": 1,
-  "peak": 0.004127902910113335
+  "peak": 0.003687857184559107
  },
  "hihat batch 170 (sample 23517): samples": {
-  "sha": "1d7a598da5d045fb03d823fe96636efb",
+  "sha": "d73846c499922f4c5c7c321c2a89e616",
   "n": 256,
-  "peak": 0.016140859574079514
+  "peak": 0.010201703757047653
  },
  "hihat batch 171 (sample 23773): samples": {
-  "sha": "c2ab1629572beb0fe916d2adf4a47d45",
+  "sha": "1074eac6309959f1692f12f228ec2098",
   "n": 1,
-  "peak": 0.008133165538311005
+  "peak": 0.0000020382383354444755
  },
  "hihat batch 172 (sample 23774): samples": {
-  "sha": "687bab1071ef4230258d04ed1918fb93",
+  "sha": "624a8a9acce97c08883435bb12df9c36",
   "n": 90,
-  "peak": 0.009734010323882103
+  "peak": 0.00590641051530838
  },
  "hihat batch 173 (sample 23864): samples": {
-  "sha": "6865b9f97cbb14a13d123145d702aae9",
+  "sha": "0e71bb806fbd8596c5b17e7cd9d5fc80",
   "n": 128,
-  "peak": 0.007141535636037588
+  "peak": 0.0044662305153906345
  },
  "hihat batch 174 (sample 23992): samples": {
-  "sha": "058af0576d69714b7c9e2f026975906f",
+  "sha": "a49f782735cc79d55c88b7ac5e2332aa",
   "n": 333,
-  "peak": 0.014192817732691765
+  "peak": 0.010230468586087227
  },
  "hihat batch 175 (sample 24325): samples": {
-  "sha": "aae07f4b08e1fe3a95644748df301f90",
+  "sha": "caec3b6d857b5bb3526f92733b524f34",
   "n": 128,
-  "peak": 0.013569451868534088
+  "peak": 0.00852670893073082
  },
  "hihat batch 176 (sample 24453): samples": {
-  "sha": "2c30d30cc051bda2702707f41317a68c",
+  "sha": "fb587c20fe37c4564783186ea8a6b82b",
   "n": 37,
-  "peak": 0.008320186287164688
+  "peak": 0.00518731027841568
  },
  "hihat batch 176 (sample 24453): state": {
-  "sha": "0ad4cf79c026b26c65dfaccc9a2d820b"
+  "sha": "c4c74eba76b762c3f1482d87ac6b1ced"
  },
  "hihat batch 177 (sample 24490): samples": {
-  "sha": "97f63c043ddb392d3cba6c5e81d89759",
+  "sha": "545a19129cbd80228b54ad402f02dd41",
   "n": 256,
-  "peak": 0.008977219462394714
+  "peak": 0.007414619904011488
  },
  "hihat batch 178 (sample 24746): samples": {
-  "sha": "e0edc351e510c89e9d60255c7f128a40",
+  "sha": "34dbfc2308203714515f54ebeb78ffbd",
   "n": 1,
-  "peak": 0.0012331402394920588
+  "peak": 0.001938945148140192
  },
  "hihat batch 179 (sample 24747): samples": {
-  "sha": "bc046e0ad2063a0ef185f03cbf938540",
+  "sha": "f85d3b533a9a6ccb4c06570928e7a5be",
   "n": 90,
-  "peak": 0.010331381112337112
+  "peak": 0.009625357575714588
  },
  "hihat batch 18 (sample 2368): samples": {
-  "sha": "80173c58e3261341aa66dfd2fe57db55",
+  "sha": "69cd0910d3814d0ed9274080d3623c2b",
   "n": 90,
-  "peak": 0.006139722652733326
+  "peak": 0.006366826128214598
  },
  "hihat batch 180 (sample 24837): samples": {
-  "sha": "63e8e9829a32d310f116d4038ab7a76d",
+  "sha": "ef836f3c49a5be6369b8ffd696fb7ddd",
   "n": 128,
-  "peak": 0.012271138839423656
+  "peak": 0.009233050048351288
  },
  "hihat batch 181 (sample 24965): samples": {
-  "sha": "3155379b29cb4244ee8cd0fc96fe4581",
+  "sha": "ca42626475eb76cd755b05618a1fdbd7",
   "n": 333,
-  "peak": 0.011028166860342026
+  "peak": 0.009831342846155167
  },
  "hihat batch 182 (sample 25298): samples": {
-  "sha": "b4ee55de4bcfc11494e716524810a327",
+  "sha": "942813600027e71d60adeae76d7e018f",
   "n": 128,
-  "peak": 0.007698203437030315
+  "peak": 0.006803532596677542
  },
  "hihat batch 183 (sample 25426): samples": {
-  "sha": "3b0934f7fbb44a228478bfab09904b48",
+  "sha": "b91ea0cf8670028346134c6f367d8741",
   "n": 37,
-  "peak": 0.008664379827678204
+  "peak": 0.006991298403590918
  },
  "hihat batch 184 (sample 25463): samples": {
-  "sha": "dd997142d3816368f6eba652ad49bd91",
+  "sha": "895b73553b0f86cd66ba1133a7d79fa6",
   "n": 256,
-  "peak": 0.010026068426668644
+  "peak": 0.009077697992324829
  },
  "hihat batch 185 (sample 25719): samples": {
-  "sha": "39a5700d6dafd954dd3450c31cf608a0",
+  "sha": "d288b4a567c748d073e3cc33420a2f49",
   "n": 1,
-  "peak": 0.0067199720069766045
+  "peak": 0.005718117579817772
  },
  "hihat batch 186 (sample 25720): samples": {
-  "sha": "0de721c5df7c4156a17db5c2eddcd7c0",
+  "sha": "b008b8f0afdb3be611f767a0e5aa33c8",
   "n": 90,
-  "peak": 0.009819477796554565
+  "peak": 0.006678740959614515
  },
  "hihat batch 187 (sample 25810): samples": {
-  "sha": "c15ba47ffa96a74cd0cafd386fca84a5",
+  "sha": "7eea3f0fe00d00ecbf46c30120e915b5",
   "n": 128,
-  "peak": 0.008955029770731926
+  "peak": 0.005101949907839298
  },
  "hihat batch 188 (sample 25938): samples": {
-  "sha": "b35045d7f8a513f0ba0684180625a8c9",
+  "sha": "3664374c78b8983509450f515eeca139",
   "n": 333,
-  "peak": 0.008759726770222187
+  "peak": 0.007827387191355228
  },
  "hihat batch 189 (sample 26271): samples": {
-  "sha": "7b3781ba5a77661b6b4161c5009c5474",
+  "sha": "a79688bc2b61eb44d53882c8c725aa76",
   "n": 128,
-  "peak": 0.00833943672478199
+  "peak": 0.007471701130270958
  },
  "hihat batch 19 (sample 2458): samples": {
-  "sha": "ff91ab0216321a6ad71414cac5faf5d5",
+  "sha": "316b0e8ae3a1f35f173eaef6db0d5601",
   "n": 128,
-  "peak": 0.006449516862630844
+  "peak": 0.005902498494833708
  },
  "hihat batch 190 (sample 26399): samples": {
-  "sha": "df6fdf462ae54165e20256e5b40b1b0f",
+  "sha": "e1a70fe5f4c5114e1e794564814936da",
   "n": 37,
-  "peak": 0.009244553744792938
+  "peak": 0.0058379448018968105
  },
  "hihat batch 191 (sample 26436): samples": {
-  "sha": "f968bc048718666f691945a75f6622d9",
+  "sha": "de4808392d77507db63fd86335675135",
   "n": 256,
-  "peak": 0.010607486590743065
+  "peak": 0.006299854721873999
  },
  "hihat batch 192 (sample 26692): samples": {
-  "sha": "1c8565b5e951368fa89202b281278ffd",
+  "sha": "d44cd6405c78d179f87b7145960d81e5",
   "n": 1,
-  "peak": 0.008668741211295128
+  "peak": 0.0034029479138553143
  },
  "hihat batch 192 (sample 26692): state": {
-  "sha": "1b5f00a465cb373e51608ddc548ebf14"
+  "sha": "9129592bf638aac73dfe7de438cd7c1a"
  },
  "hihat batch 193 (sample 26693): samples": {
-  "sha": "9b24545b59f377f0ad580caffec37201",
+  "sha": "9dd983e73432a0401876acfcd9a80d97",
   "n": 90,
-  "peak": 0.00835186056792736
+  "peak": 0.006460315547883511
  },
  "hihat batch 194 (sample 26783): samples": {
-  "sha": "b3d8c1dae8d673f9ce363f96b177c232",
+  "sha": "085a78cb3f9a727c5c0c030874762baa",
   "n": 128,
-  "peak": 0.008481482975184917
+  "peak": 0.007038855459541082
  },
  "hihat batch 195 (sample 26911): samples": {
-  "sha": "a71bf1c0744f6a0750fb07084ef7651b",
+  "sha": "4fb9a9eb5ac83a5c0ae4a3e1cf91c58b",
   "n": 333,
-  "peak": 0.010575724765658379
+  "peak": 0.006660671439021826
  },
  "hihat batch 196 (sample 27244): samples": {
-  "sha": "8f4126b8a447ee5f53b7cc2c9d5018ef",
+  "sha": "515a6390298a5a17e960ccc960a761e7",
   "n": 128,
-  "peak": 0.010997235774993896
+  "peak": 0.00648999959230423
  },
  "hihat batch 197 (sample 27372): samples": {
-  "sha": "ef247d2f8040b214ab16d38985b20342",
+  "sha": "262fa83820bd229030c3115201f00fa6",
   "n": 37,
-  "peak": 0.010061852633953094
+  "peak": 0.005632893182337284
  },
  "hihat batch 198 (sample 27409): samples": {
-  "sha": "0ec356c5f35237c63c24abcaf571c044",
+  "sha": "8a55701cd05a8aa41d78b997738b8c10",
   "n": 256,
-  "peak": 0.008546866476535797
+  "peak": 0.006853679195046425
  },
  "hihat batch 199 (sample 27665): samples": {
-  "sha": "7cb97f4694b147518558fc8c362589a9",
+  "sha": "7222517623ddc37eeaf549a5e99a5a1f",
   "n": 1,
-  "peak": 0.0034584857057780027
+  "peak": 0.0021990870591253042
  },
  "hihat batch 2 (sample 165): samples": {
-  "sha": "e9cd341d0025b58dbe15a9048afa6680",
+  "sha": "bb5920bbd801f43c5b22f8fa427f5eb9",
   "n": 256,
-  "peak": 0.009482603520154953
+  "peak": 0.009599616751074791
  },
  "hihat batch 20 (sample 2586): samples": {
-  "sha": "a553533e4555e0785d1c9d9a41855cd9",
+  "sha": "b4b3df6f681a1c095c4fd33d2759e46c",
   "n": 333,
-  "peak": 0.005120317917317152
+  "peak": 0.005573084112256765
  },
  "hihat batch 200 (sample 27666): samples": {
-  "sha": "3cf7718d1160285a344d3f55f39849c8",
+  "sha": "94b731a50925c81922c1ab03c15df57c",
   "n": 90,
-  "peak": 0.006975406780838966
+  "peak": 0.0062334719114005566
  },
  "hihat batch 201 (sample 27756): samples": {
-  "sha": "502fef9ee9e0abf0ed2e804a44f47322",
+  "sha": "65fb1a003e9454128ac4c5ea0295da03",
   "n": 128,
-  "peak": 0.010430017486214638
+  "peak": 0.006824284326285124
  },
  "hihat batch 202 (sample 27884): samples": {
-  "sha": "96e4312a8a3dd2d854926b8a9236da5e",
+  "sha": "974c49dd52c2181efaa7f2c7723b289a",
   "n": 333,
-  "peak": 0.011856690049171448
+  "peak": 0.007086613681167364
  },
  "hihat batch 203 (sample 28217): samples": {
-  "sha": "3d97ec0523a81692379944ab5d10bd1f",
+  "sha": "ef5ab5e69196c97540eed4a80603f38a",
   "n": 128,
-  "peak": 0.005119012668728828
+  "peak": 0.005630109459161758
  },
  "hihat batch 204 (sample 28345): samples": {
-  "sha": "2732a4dd23aa0b9ec373fca3e5b8ac63",
+  "sha": "89fac6c80484d724eca7d846a0973c80",
   "n": 37,
-  "peak": 0.003551583271473646
+  "peak": 0.004529393743723631
  },
  "hihat batch 205 (sample 28382): samples": {
-  "sha": "3a7a3412f24e78483c550da2b16657e1",
+  "sha": "d1759cf1969e4857cf407c786431329b",
   "n": 256,
-  "peak": 0.01106414757668972
+  "peak": 0.007673715706914663
  },
  "hihat batch 206 (sample 28638): samples": {
-  "sha": "2dcd2ad114455ceb5464c7e899658035",
+  "sha": "131b273ad813c6d01e454e063a745cbc",
   "n": 1,
-  "peak": 0.006308892276138067
+  "peak": 0.007174452301114798
  },
  "hihat batch 207 (sample 28639): samples": {
-  "sha": "85aab1f71899adee2ce66c63760c1ca0",
+  "sha": "07be5e3677c5230cd042ffb2f2db7dd5",
   "n": 90,
-  "peak": 0.011693615466356277
+  "peak": 0.008088535629212856
  },
  "hihat batch 208 (sample 28729): samples": {
-  "sha": "8c2b60cc58b3ec3c8640cc861583b835",
+  "sha": "a47bc71e7757c5e15520ec2c4a4966f1",
   "n": 128,
-  "peak": 0.01028065849095583
+  "peak": 0.0072417473420500755
  },
  "hihat batch 208 (sample 28729): state": {
-  "sha": "9938c558aeec8da37d79f654d37f325b"
+  "sha": "abc8c1e655c3ae48b55b77b92f6ac59e"
  },
  "hihat batch 209 (sample 28857): samples": {
-  "sha": "a1e03df9efab3c68bb74552906c8104d",
+  "sha": "e7fff598c6f5800574220a76be4958b1",
   "n": 333,
-  "peak": 0.007649398408830166
+  "peak": 0.005979807581752539
  },
  "hihat batch 21 (sample 2919): samples": {
-  "sha": "84217a48fa4094fbaf25f61ba635d774",
+  "sha": "51733b6ad094a17c7ef922c6a52c1efa",
   "n": 128,
-  "peak": 0.007115613669157028
+  "peak": 0.005592718254774809
  },
  "hihat batch 210 (sample 29190): samples": {
-  "sha": "b5684575eb4d048922292c2b1a408934",
+  "sha": "f210bd2f3811c70a6edb820b8deed385",
   "n": 128,
-  "peak": 0.010487391613423824
+  "peak": 0.007994813844561577
  },
  "hihat batch 211 (sample 29318): samples": {
-  "sha": "fd82574457affd47f3b06e3f28b0faf0",
+  "sha": "e8b0fd72a713d74a5c6726638d39911b",
   "n": 37,
-  "peak": 0.009454991668462753
+  "peak": 0.008123205974698067
  },
  "hihat batch 212 (sample 29355): samples": {
-  "sha": "a47281041041d9b5def741b0740325ab",
+  "sha": "d2958a0ddad3c649e8b786f78021405a",
   "n": 256,
-  "peak": 0.01196151040494442
+  "peak": 0.008644737303256989
  },
  "hihat batch 213 (sample 29611): samples": {
-  "sha": "4aaf21100dc0f28439cc0a926e27d806",
+  "sha": "6c400378e2145712870bf8d9f6571b81",
   "n": 1,
-  "peak": 0.004216332919895649
+  "peak": 0.00006810047489125282
  },
  "hihat batch 214 (sample 29612): samples": {
-  "sha": "7c602d59878571a77fa7679dfb38ee6d",
+  "sha": "857eedd0ee43063018e3e9d0ec744d91",
   "n": 90,
-  "peak": 0.005327384918928146
+  "peak": 0.004314677324146032
  },
  "hihat batch 215 (sample 29702): samples": {
-  "sha": "dff3481fe448a4bafc983a6c86655a35",
+  "sha": "0e828b7fc0509518aeb4d288b009bd6f",
   "n": 128,
-  "peak": 0.005388667806982994
+  "peak": 0.005393461789935827
  },
  "hihat batch 216 (sample 29830): samples": {
-  "sha": "d940cdca106b94cdb69766b186d8d431",
+  "sha": "fe4ae7e87f71df69bf41c4a969649c97",
   "n": 333,
-  "peak": 0.012504633516073227
+  "peak": 0.009509707801043987
  },
  "hihat batch 217 (sample 30163): samples": {
-  "sha": "9921edc791aa6c647c8adc5856988891",
+  "sha": "2971b4c67725859165bfcf8b04cd9d61",
   "n": 128,
-  "peak": 0.010334658436477184
+  "peak": 0.008184096775949001
  },
  "hihat batch 218 (sample 30291): samples": {
-  "sha": "3780e37ced4ff06e64c7252e7d04330c",
+  "sha": "fe5e18b70b66acbb965cf7adf22b3f2d",
   "n": 37,
-  "peak": 0.008707108907401562
+  "peak": 0.005194569006562233
  },
  "hihat batch 219 (sample 30328): samples": {
-  "sha": "72b639dc1668a1b8cb9986b35f812f19",
+  "sha": "488ad2bd805482033f42ff125e6b465f",
   "n": 256,
-  "peak": 0.006213046610355377
+  "peak": 0.005205563269555569
  },
  "hihat batch 22 (sample 3047): samples": {
-  "sha": "f96179bf14cadf9d5be7e7beb8ec2b1a",
+  "sha": "6bf8548ac0cd7683cd712700f9d7cdcd",
   "n": 37,
-  "peak": 0.005500976927578449
+  "peak": 0.005575039889663458
  },
  "hihat batch 220 (sample 30584): samples": {
-  "sha": "1ecbc4862b46a52495f8687271016ef3",
+  "sha": "6bd8dc03ed7cf722df7ad0387dfe5d7d",
   "n": 1,
-  "peak": 0.005190008319914341
+  "peak": 0.003886646358296275
  },
  "hihat batch 221 (sample 30585): samples": {
-  "sha": "f9b3c2d2ae9e089e0d714886ea0ea491",
+  "sha": "3e7d0450bab1a44dc6cc9576643349c6",
   "n": 90,
-  "peak": 0.006274042185395956
+  "peak": 0.007385125383734703
  },
  "hihat batch 222 (sample 30675): samples": {
-  "sha": "4d6fa459ec82657c5e8ec9f2d3cfeecf",
+  "sha": "e30f643cff779ba54a787b828ff7dd60",
   "n": 128,
-  "peak": 0.009499965235590935
+  "peak": 0.008524920791387558
  },
  "hihat batch 223 (sample 30803): samples": {
-  "sha": "21f682f5aa9181558ef032167fe14146",
+  "sha": "dc9ed6933093623b1fb7ac339f1458fe",
   "n": 333,
-  "peak": 0.010593201033771038
+  "peak": 0.009167168289422989
  },
  "hihat batch 224 (sample 31136): samples": {
-  "sha": "6647423ed0a06467c10106aa463a7581",
+  "sha": "08a13449d34340c24de1c041cdf7cb4e",
   "n": 128,
-  "peak": 0.006549249868839979
+  "peak": 0.0035687037743628025
  },
  "hihat batch 224 (sample 31136): state": {
-  "sha": "ac7e488a7b05bf4fcc3e1fb4046ab659"
+  "sha": "9fdd3bcdc08afe44a3eb54e0dc56dbea"
  },
  "hihat batch 225 (sample 31264): samples": {
-  "sha": "ca2381bc22560591678ddc444b382fa1",
+  "sha": "03f73934081b865d5d01fbc8290c3ad2",
   "n": 37,
-  "peak": 0.003963738214224577
+  "peak": 0.0037004793994128704
  },
  "hihat batch 226 (sample 31301): samples": {
-  "sha": "7f9042e781ff37707f876c0258964671",
+  "sha": "8727f13c470207983a1976c1f399c2a4",
   "n": 256,
-  "peak": 0.00894065573811531
+  "peak": 0.008020173758268356
  },
  "hihat batch 227 (sample 31557): samples": {
-  "sha": "0449859607ca335ce9a1aeab959966c4",
+  "sha": "87e57bba1892a106f5bd0ceaed424a69",
   "n": 1,
-  "peak": 0.001726828864775598
+  "peak": 0.004033764358609915
  },
  "hihat batch 228 (sample 31558): samples": {
-  "sha": "ba710fb26ab46292fd2fcd107456b998",
+  "sha": "4542b10ff252cb0188defa36b9395a18",
   "n": 90,
-  "peak": 0.008752990514039993
+  "peak": 0.008909113705158234
  },
  "hihat batch 229 (sample 31648): samples": {
-  "sha": "d8f67b8ce8cf4d4e99867a926d4abe12",
+  "sha": "c561e0861cb56535686597d52f79f149",
   "n": 128,
-  "peak": 0.009824162349104881
+  "peak": 0.00849929265677929
  },
  "hihat batch 23 (sample 3084): samples": {
-  "sha": "fbde95f0a16b81bef07661b66d29c685",
+  "sha": "899dae93d806dcc7db69a2158f125dff",
   "n": 256,
-  "peak": 0.004957181867212057
+  "peak": 0.005163439549505711
  },
  "hihat batch 230 (sample 31776): samples": {
-  "sha": "75ae4571369c1558492c11c868404180",
+  "sha": "2f30eb419cfb724aacb41a326fb0bd67",
   "n": 333,
-  "peak": 0.007819068618118763
+  "peak": 0.006499945651739836
  },
  "hihat batch 231 (sample 32109): samples": {
-  "sha": "ae65ca6484012fbde2b1e29d336a07da",
+  "sha": "c4fc8e51b8e63b2fb1b4e0410052938c",
   "n": 128,
-  "peak": 0.00649116700515151
+  "peak": 0.007254117634147406
  },
  "hihat batch 232 (sample 32237): samples": {
-  "sha": "a093f8befbaa1d3da23adb6a663a8b1b",
+  "sha": "518ca76edffa388d22a38929e92da90b",
   "n": 37,
-  "peak": 0.007393155246973038
+  "peak": 0.007646139245480299
  },
  "hihat batch 233 (sample 32274): samples": {
-  "sha": "49dd0dba4b8d7ab5ef8181f2ecebcdab",
+  "sha": "cfb1408e36e2bf5910513c4867096b2a",
   "n": 256,
-  "peak": 0.00797547958791256
+  "peak": 0.009101776406168938
  },
  "hihat batch 234 (sample 32530): samples": {
-  "sha": "42448f78f93dbd66fa636ca5d8d546f3",
+  "sha": "18de1a11acc5afea32236d62e41b312f",
   "n": 1,
-  "peak": 0.004762894473969936
+  "peak": 0.0002655264106579125
  },
  "hihat batch 235 (sample 32531): samples": {
-  "sha": "e8387e6f279a26fa47a3e77233e9fe0b",
+  "sha": "ca2b4528c0d7368a2d680557c74df269",
   "n": 90,
-  "peak": 0.007691582664847374
+  "peak": 0.006752281449735165
  },
  "hihat batch 236 (sample 32621): samples": {
-  "sha": "0527a89a31fcd4c9c5e7512f8ac3d913",
+  "sha": "46fe689f986a103c1a3d2dfc9b241e9d",
   "n": 128,
-  "peak": 0.006692520342767239
+  "peak": 0.005188235081732273
  },
  "hihat batch 237 (sample 32749): samples": {
-  "sha": "33521f03f6490c3bf1bca197bbbb425a",
+  "sha": "56788eeece8848c09c934ecf456e1c34",
   "n": 333,
-  "peak": 0.006914840545505285
+  "peak": 0.007549242582172155
  },
  "hihat batch 238 (sample 33082): samples": {
-  "sha": "086909839a785bb560a5128c0df42601",
+  "sha": "09657aa42808c921d7d62371afe5cd77",
   "n": 128,
-  "peak": 0.006560957990586758
+  "peak": 0.008602356538176537
  },
  "hihat batch 239 (sample 33210): samples": {
-  "sha": "ee4c50f8f1e867c81e381ab25e17b397",
+  "sha": "b26581f7783024357060f34be71eab51",
   "n": 37,
-  "peak": 0.004319885745644569
+  "peak": 0.007042811717838049
  },
  "hihat batch 24 (sample 3340): samples": {
-  "sha": "a4639188d4fd860527673fc11c87fd70",
+  "sha": "ce2129eb0086ac5969f4c55e0323e3d8",
   "n": 1,
-  "peak": 0.001641028095036745
+  "peak": 0.0019077996257692575
  },
  "hihat batch 240 (sample 33247): samples": {
-  "sha": "a691f328d7603b617bdbacbc09a51a09",
+  "sha": "d55d94ac82490f20a7002175466fa3cc",
   "n": 256,
-  "peak": 0.007504815235733986
+  "peak": 0.007637237664312124
  },
  "hihat batch 240 (sample 33247): state": {
-  "sha": "a047f1f9abeeda9ef4cc23f654023083"
+  "sha": "7947773af26d8d3ed4f0b7ec1cc8e0a8"
  },
  "hihat batch 241 (sample 33503): samples": {
-  "sha": "31e834448dd502507f25bca658731baf",
+  "sha": "ef36bc541ded56d07302882592de36c3",
   "n": 1,
-  "peak": 0.005431595258414745
+  "peak": 0.0015053612878546119
  },
  "hihat batch 242 (sample 33504): samples": {
-  "sha": "7cfd14a1ffa7b25dec57c0a45cdfceb0",
+  "sha": "895ef66411736774b2c6b4a3ea57bbe2",
   "n": 90,
-  "peak": 0.0066630104556679726
+  "peak": 0.0035924266558140516
  },
  "hihat batch 243 (sample 33594): samples": {
-  "sha": "c6cec4caee75f785bc5a9564c8295639",
+  "sha": "0f09f28d443340ff01193771446a5f68",
   "n": 128,
-  "peak": 0.007427373435348272
+  "peak": 0.0058522592298686504
  },
  "hihat batch 244 (sample 33722): samples": {
-  "sha": "b6e3fbbf78aea992d898997cba2002af",
+  "sha": "f2950e20c03992a17f192d245ea96f5e",
   "n": 333,
-  "peak": 0.0067296018823981285
+  "peak": 0.007878657430410385
  },
  "hihat batch 245 (sample 34055): samples": {
-  "sha": "5875e6e53a9170510ec51f59903c7e69",
+  "sha": "b475ad16cdd6b12fd7b17a0d8fba5d7f",
   "n": 128,
-  "peak": 0.006121044047176838
+  "peak": 0.005746200680732727
  },
  "hihat batch 246 (sample 34183): samples": {
-  "sha": "3249e583730756606b52db3196591944",
+  "sha": "4d801d599193d8887ce3f2d24ce5db18",
   "n": 37,
-  "peak": 0.008000077679753304
+  "peak": 0.004232413601130247
  },
  "hihat batch 247 (sample 34220): samples": {
-  "sha": "8ee6776a440548d3549c51fc2ba17eb8",
+  "sha": "1e98db45709a7e91e059cf471d20ef91",
   "n": 256,
-  "peak": 0.0083116190508008
+  "peak": 0.00492127425968647
  },
  "hihat batch 248 (sample 34476): samples": {
-  "sha": "3136f6cdee7db06479119dd796995c04",
+  "sha": "58a7f86a85c45c8b19d7f3e5f6b11ffe",
   "n": 1,
-  "peak": 0.0022467360831797123
+  "peak": 0.0029978929087519646
  },
  "hihat batch 249 (sample 34477): samples": {
-  "sha": "d028ad70928bf5c998fb76e13b97e12e",
+  "sha": "c442a61bed7e7b5d5454659b30f3b1a2",
   "n": 90,
-  "peak": 0.006776716560125351
+  "peak": 0.0063037266954779625
  },
  "hihat batch 25 (sample 3341): samples": {
-  "sha": "2a44ac5334658544f85d175a50d5f094",
+  "sha": "7d2c3ceb4985071d2c985f5d7a6dda6d",
   "n": 90,
-  "peak": 0.005049876403063536
+  "peak": 0.0042549241334199905
  },
  "hihat batch 250 (sample 34567): samples": {
-  "sha": "16131358eeeef86ea43d7c0b1d55dd6c",
+  "sha": "383d8b6ebe8ed7addfdb12da6f58ad6a",
   "n": 128,
-  "peak": 0.0046778274700045586
+  "peak": 0.007305738981813192
  },
  "hihat batch 251 (sample 34695): samples": {
-  "sha": "bb83632ec2abe84b2bcc0ded157e7baf",
+  "sha": "558bd939391ad3278c10ab771a23884e",
   "n": 333,
-  "peak": 0.008781936950981617
+  "peak": 0.006772669963538647
  },
  "hihat batch 252 (sample 35028): samples": {
-  "sha": "24bac36167f8c507f4a6a2c5ad104f01",
+  "sha": "cefb41ef3631c3920aae785de262a503",
   "n": 128,
-  "peak": 0.0092113446444273
+  "peak": 0.004517118912190199
  },
  "hihat batch 253 (sample 35156): samples": {
-  "sha": "3f4b1e1797d50efe59d4199298d79407",
+  "sha": "cafa581f58aec6f06f5161a84293fbbd",
   "n": 37,
-  "peak": 0.007554384879767895
+  "peak": 0.004526613280177116
  },
  "hihat batch 254 (sample 35193): samples": {
-  "sha": "f2d2a1a8271306e32b6686d909dbe4e0",
+  "sha": "4bab349d678e33f409a156dadd750451",
   "n": 256,
-  "peak": 0.006805431097745895
+  "peak": 0.0064095137640833855
  },
  "hihat batch 255 (sample 35449): samples": {
-  "sha": "a2de0e2de67f54152026339475f1c1eb",
+  "sha": "8ebe3d9d925c7f9b43c8e1ec2f1a5149",
   "n": 1,
-  "peak": 0.003155282698571682
+  "peak": 0.00020363208022899926
  },
  "hihat batch 256 (sample 35450): samples": {
-  "sha": "b0f99f086690114c292a7f87954360e5",
+  "sha": "06e7d7828bad0b65fee7eb05311375e5",
   "n": 90,
-  "peak": 0.00342457159422338
+  "peak": 0.0055108084343373775
  },
  "hihat batch 256 (sample 35450): state": {
-  "sha": "2712de31bf48c396647e077e3fc64ba9"
+  "sha": "66c6aa169e89fb2303d3b29b98c66175"
  },
  "hihat batch 257 (sample 35540): samples": {
-  "sha": "56a62a72b4f4ce91f66f2ba7e7d75dea",
+  "sha": "7034ab41ea6cacff274792af9585edc6",
   "n": 128,
-  "peak": 0.006279735825955868
+  "peak": 0.0057800463400781155
  },
  "hihat batch 258 (sample 35668): samples": {
-  "sha": "f02bc051ced7f3b1c80c6e618b37a391",
+  "sha": "7139dd7ebf555be6cc5069fd31460ea8",
   "n": 333,
-  "peak": 0.009216616861522198
+  "peak": 0.00528585072606802
  },
  "hihat batch 259 (sample 36001): samples": {
-  "sha": "07024e0a2a6595121d200c3b1858edd2",
+  "sha": "cbf4542a266785be50da422e02f51119",
   "n": 128,
-  "peak": 0.006933778058737516
+  "peak": 0.005620014853775501
  },
  "hihat batch 26 (sample 3431): samples": {
-  "sha": "8f55ec36e82ec22653477b591a470757",
+  "sha": "6acd07afc0b7cbc5ab677514ddea49db",
   "n": 128,
-  "peak": 0.005118296481668949
+  "peak": 0.004940342158079147
  },
  "hihat batch 260 (sample 36129): samples": {
-  "sha": "72c44640c196cc9739d3660725912193",
+  "sha": "7aebcfabbe76b970457baf9a279293dc",
   "n": 37,
-  "peak": 0.0036360006779432297
+  "peak": 0.004591010510921478
  },
  "hihat batch 261 (sample 36166): samples": {
-  "sha": "48a17a06337a578fc3b4f66740ce7b40",
+  "sha": "390b95a0f8ac2255f7e72186cd92c5f8",
   "n": 256,
-  "peak": 0.0059697809629142284
+  "peak": 0.005247121211141348
  },
  "hihat batch 262 (sample 36422): samples": {
-  "sha": "0b04e4964d54f5644cc54040bde52bc7",
+  "sha": "b65018dbb38f0de82126698e74a1bd18",
   "n": 1,
-  "peak": 0.0015750487800687551
+  "peak": 0.0027266815304756165
  },
  "hihat batch 263 (sample 36423): samples": {
-  "sha": "82defb5642a22c2d970eba8f71d1fe0a",
+  "sha": "d990d4e18e0dfb480397c9f5f19eb217",
   "n": 90,
-  "peak": 0.008297117426991463
+  "peak": 0.005493625532835722
  },
  "hihat batch 264 (sample 36513): samples": {
-  "sha": "2a6e43f07d2b7f1255522bd248468225",
+  "sha": "93952b8b9a5790482d7051615aeaf1be",
   "n": 128,
-  "peak": 0.008359446190297604
+  "peak": 0.005602522753179073
  },
  "hihat batch 265 (sample 36641): samples": {
-  "sha": "93b784329fc3050071dc9b0b6ed0dad2",
+  "sha": "bbdea2e81e0d27a4227b6faf91484f03",
   "n": 333,
-  "peak": 0.009321274235844612
+  "peak": 0.005642161704599857
  },
  "hihat batch 266 (sample 36974): samples": {
-  "sha": "f1e515721438c0f774beb72352ba1570",
+  "sha": "5302a03a4d27b17f856503c43c2d92d4",
   "n": 128,
-  "peak": 0.003935637418180704
+  "peak": 0.004624702036380768
  },
  "hihat batch 267 (sample 37102): samples": {
-  "sha": "be5fbe3433e42ef1ae90fa3fc199bfdf",
+  "sha": "79a2ae1384f69a736a3ab3b1ae441055",
   "n": 37,
-  "peak": 0.004884500987827778
+  "peak": 0.004798907786607742
  },
  "hihat batch 268 (sample 37139): samples": {
-  "sha": "807c85142c1444e49c9442e98a998495",
+  "sha": "e1e8b09908aec38b2dd8b3478db0ab01",
   "n": 256,
-  "peak": 0.008311687968671322
+  "peak": 0.006237327586859465
  },
  "hihat batch 269 (sample 37395): samples": {
-  "sha": "b14102390ae11b0281d21759c2efe3f2",
+  "sha": "cfb8585bf8249a556c015f695171afec",
   "n": 1,
-  "peak": 0.0006167336832731962
+  "peak": 0.006275004707276821
  },
  "hihat batch 27 (sample 3559): samples": {
-  "sha": "80816eec286cd66b02aab411eb2ef255",
+  "sha": "f7b36f505e846ddd50338dbeb8113af1",
   "n": 333,
-  "peak": 0.006448955740779638
+  "peak": 0.005613256245851517
  },
  "hihat batch 270 (sample 37396): samples": {
-  "sha": "26bc84d47da7cc0cdbb167baebf8de95",
+  "sha": "52ffa324a3d05c8d39e781f991545fc7",
   "n": 90,
-  "peak": 0.008891817182302475
+  "peak": 0.00617860397323966
  },
  "hihat batch 271 (sample 37486): samples": {
-  "sha": "436b7280a4254019b939b60a19e544bf",
+  "sha": "c7d3439b9206371e8bd63b0916f682af",
   "n": 128,
-  "peak": 0.007029842119663954
+  "peak": 0.005537982098758221
  },
  "hihat batch 272 (sample 37614): samples": {
-  "sha": "38f0afbd2f5201e22ecdc48a49c611e8",
+  "sha": "0cd28c569eb4fd3c16e1eebbba6bf205",
   "n": 333,
-  "peak": 0.005578998010605574
+  "peak": 0.004715695045888424
  },
  "hihat batch 272 (sample 37614): state": {
-  "sha": "e575edc459034e60137acf82418fbf4c"
+  "sha": "2145ac72a99d5ea36a2417765e110a53"
  },
  "hihat batch 273 (sample 37947): samples": {
-  "sha": "d7c03c5fb03efc302b5d76fa2d17825d",
+  "sha": "6e3e55def0e8efe65af698fc6adf2e10",
   "n": 128,
-  "peak": 0.007756553590297699
+  "peak": 0.00629117526113987
  },
  "hihat batch 274 (sample 38075): samples": {
-  "sha": "6d44dc31a7a8ff25a53ed3517fa85b61",
+  "sha": "982b9c0c7015c4dfd38f0f94147c4d8f",
   "n": 37,
-  "peak": 0.006905832793563604
+  "peak": 0.005933094769716263
  },
  "hihat batch 275 (sample 38112): samples": {
-  "sha": "f336e2e0d7c41f0128d0c3e58a6ebebf",
+  "sha": "7261546cb4e65f1ec7325034c422bc50",
   "n": 256,
-  "peak": 0.009028516709804535
+  "peak": 0.006591083016246557
  },
  "hihat batch 276 (sample 38368): samples": {
-  "sha": "5dd490792d9b3a2945165a274d490921",
+  "sha": "b02ff805bf9b40f62a87dcf53f06d44c",
   "n": 1,
-  "peak": 0.0024367377627640963
+  "peak": 0.003173647215589881
  },
  "hihat batch 277 (sample 38369): samples": {
-  "sha": "edaf9705b4ba5dcd28953b2a9efaf030",
+  "sha": "dc03251ded3dcf9d4a4a49f2e5dfe6ed",
   "n": 90,
-  "peak": 0.00422560703009367
+  "peak": 0.0032533518970012665
  },
  "hihat batch 278 (sample 38459): samples": {
-  "sha": "a60c9dd1ee62176198d1cfbe01927c60",
+  "sha": "365108ad427d04da5172544e850f90fb",
   "n": 128,
-  "peak": 0.0036059326957911253
+  "peak": 0.0029909617733210325
  },
  "hihat batch 279 (sample 38587): samples": {
-  "sha": "ffec95c4638ee0a888c4338ff0b1a8f0",
+  "sha": "832e776081758bb72ee7f5f0369d5029",
   "n": 333,
-  "peak": 0.007550710346549749
+  "peak": 0.0066639119759202
  },
  "hihat batch 28 (sample 3892): samples": {
-  "sha": "131edb4b3b5b9f956919d8c4a74b83db",
+  "sha": "e54682f6e4251eb3a4b2ef27781b0c5b",
   "n": 128,
-  "peak": 0.0037512737326323986
+  "peak": 0.0036961305886507034
  },
  "hihat batch 280 (sample 38920): samples": {
-  "sha": "b3c3da1d930731fa86994cf698618054",
+  "sha": "1c0697caa43fddf61d9d4dbea2d60356",
   "n": 128,
-  "peak": 0.008449815213680267
+  "peak": 0.0067461105063557625
  },
  "hihat batch 281 (sample 39048): samples": {
-  "sha": "cfae5f16123211237837e57cf3bea106",
+  "sha": "0d45eaac065a90c2dea82f3bbab9e0c7",
   "n": 37,
-  "peak": 0.006245249416679144
+  "peak": 0.004993852227926254
  },
  "hihat batch 282 (sample 39085): samples": {
-  "sha": "dda650c3bbacdbe5d4af262b7f0ed83b",
+  "sha": "33b49ac468ba526acacd5f94be3a97ee",
   "n": 256,
-  "peak": 0.006432599853724241
+  "peak": 0.0043378653936088085
  },
  "hihat batch 283 (sample 39341): samples": {
-  "sha": "5971e067d216dd8c6eb1e127fcde8dc1",
+  "sha": "9f80d6554c8e7c5801c819c4fbb87fd1",
   "n": 1,
-  "peak": 0.0008131354115903378
+  "peak": 0.0014092068886384368
  },
  "hihat batch 284 (sample 39342): samples": {
-  "sha": "06d21a10e2228d65d0bfedd552e04701",
+  "sha": "69c3578c979a71fa5a212b85c1936d77",
   "n": 90,
-  "peak": 0.004395865835249424
+  "peak": 0.0049293022602796555
  },
  "hihat batch 285 (sample 39432): samples": {
-  "sha": "465daa1cb4466366a2b4796b54b2a8f6",
+  "sha": "00fd568e7cf2ddaeb10ec362ab4c4bcc",
   "n": 128,
-  "peak": 0.00658227875828743
+  "peak": 0.006897103041410446
  },
  "hihat batch 286 (sample 39560): samples": {
-  "sha": "e6c0a7b5b4bb333df37322fe8762f7af",
+  "sha": "030e895a43c0316bd1f8947ee24247ab",
   "n": 333,
-  "peak": 0.007281036581844091
+  "peak": 0.00709511898458004
  },
  "hihat batch 287 (sample 39893): samples": {
-  "sha": "79a7d9afb125f37f45570dcf6abeae34",
+  "sha": "e58136e44093990dc6a2237435dff0a4",
   "n": 128,
-  "peak": 0.004180993419140577
+  "peak": 0.0029656263068318367
  },
  "hihat batch 288 (sample 40021): samples": {
-  "sha": "4bb003613c0baf0eb2c78f4ed0886928",
+  "sha": "d7df706095617af72393fbf67986ce47",
   "n": 37,
-  "peak": 0.0038916259072721004
+  "peak": 0.0019026239169761539
  },
  "hihat batch 288 (sample 40021): state": {
-  "sha": "e3e906f45dfcc86c59d9f10bc3c1aa67"
+  "sha": "b64902286acacbb8b0d0e7a0c81e0377"
  },
  "hihat batch 289 (sample 40058): samples": {
-  "sha": "cee06f2be0ed87dd1908b2a4f77129bd",
+  "sha": "3704763fc7e3cd9c6348ba7065f20112",
   "n": 256,
-  "peak": 0.005957774817943573
+  "peak": 0.0060560088604688644
  },
  "hihat batch 29 (sample 4020): samples": {
-  "sha": "ac749e271a8a6d96371931a180ae90d9",
+  "sha": "4431726a4c70f5673228d814cda30fb0",
   "n": 37,
-  "peak": 0.0037177118938416243
+  "peak": 0.003613132983446121
  },
  "hihat batch 290 (sample 40314): samples": {
-  "sha": "5cb5459317408b96c9d34cc0fd5a1d33",
+  "sha": "3afbd05bb6e8d5fc4f3deaa5ddc321fa",
   "n": 1,
-  "peak": 0.0011338373878970742
+  "peak": 0.006174344103783369
  },
  "hihat batch 291 (sample 40315): samples": {
-  "sha": "0afb30c4cec9e9e84304e056c9eb5846",
+  "sha": "1c0b6c49d2a32c04e51adeef98ce3499",
   "n": 90,
-  "peak": 0.006206400692462921
+  "peak": 0.007045328617095947
  },
  "hihat batch 292 (sample 40405): samples": {
-  "sha": "e5532a1956f14fbf1f5893faaf30c951",
+  "sha": "b0271e734fedbc1677a2a616ef7be0f5",
   "n": 128,
-  "peak": 0.006559326313436031
+  "peak": 0.006887772586196661
  },
  "hihat batch 293 (sample 40533): samples": {
-  "sha": "ae4f4d4fcc87a6fec9e58871a526a792",
+  "sha": "3159a84107054214222205e506f09f44",
   "n": 333,
-  "peak": 0.005556419491767883
+  "peak": 0.00572498282417655
  },
  "hihat batch 294 (sample 40866): samples": {
-  "sha": "760e0aec77ec2abc9b6389e7489667c1",
+  "sha": "aaa28d3527f0c81da273683618f62a28",
   "n": 128,
-  "peak": 0.0044446419924497604
+  "peak": 0.0049937511794269085
  },
  "hihat batch 295 (sample 40994): samples": {
-  "sha": "26fa9cb5134c73192b6268ba778fb064",
+  "sha": "5f141b5fa528648bbdaac687a256d1d0",
   "n": 37,
-  "peak": 0.003745180554687977
+  "peak": 0.005929312668740749
  },
  "hihat batch 296 (sample 41031): samples": {
-  "sha": "7369302ae9fe122f8c8e24594caf071b",
+  "sha": "6be70f68a106a1124dd3c72bbfa8d6dd",
   "n": 256,
-  "peak": 0.005819149315357208
+  "peak": 0.006997087504714727
  },
  "hihat batch 297 (sample 41287): samples": {
-  "sha": "fd32bedde37bfca22a21c26a9a23dd10",
+  "sha": "d18e9e3c274c1180a3e31baa1461686c",
   "n": 1,
-  "peak": 0.0018273245077580214
+  "peak": 0.004943532403558493
  },
  "hihat batch 298 (sample 41288): samples": {
-  "sha": "a649fcbe9bd71089600022c990cab09d",
+  "sha": "018fcce0f04ff931f67d90b289daacf2",
   "n": 90,
-  "peak": 0.005137139465659857
+  "peak": 0.005627174861729145
  },
  "hihat batch 299 (sample 41378): samples": {
-  "sha": "c38c0fd3796ad0a140e82e9fb1bded0b",
+  "sha": "f349b1e8971191cd8d30b80eab8c1f47",
   "n": 128,
-  "peak": 0.005175331607460976
+  "peak": 0.004404930397868156
  },
  "hihat batch 3 (sample 421): samples": {
-  "sha": "8ad32b93c73fa43a641c7fe18026d682",
+  "sha": "82b4cfe589f05ae5c40ac489a77c4594",
   "n": 1,
-  "peak": 0.0027219359762966633
+  "peak": 0.0009126601507887244
  },
  "hihat batch 30 (sample 4057): samples": {
-  "sha": "df60970e7fbab314945055a3745206f3",
+  "sha": "4970a41946128f463c2176366dfe585f",
   "n": 256,
-  "peak": 0.005859318654984236
+  "peak": 0.004863404668867588
  },
  "hihat batch 300 (sample 41506): samples": {
-  "sha": "1b405e6604375f30d39b02908537c40a",
+  "sha": "3636e0ebb37387d6730a578cfd700ec9",
   "n": 333,
-  "peak": 0.0049283429980278015
+  "peak": 0.005901905708014965
  },
  "hihat batch 301 (sample 41839): samples": {
-  "sha": "37755fd62ed35c1d22bb335ea5bd0d3f",
+  "sha": "9b3530b8262a4c62f1b3e0dc7533de98",
   "n": 128,
-  "peak": 0.004993395879864693
+  "peak": 0.006770075764507055
  },
  "hihat batch 302 (sample 41967): samples": {
-  "sha": "5a8826958c16c8abe751ecf72748c371",
+  "sha": "d3eeb02c24d3f9a0433a36b9c9826717",
   "n": 37,
-  "peak": 0.004717858508229256
+  "peak": 0.0064690811559557915
  },
  "hihat batch 303 (sample 42004): samples": {
-  "sha": "f7b1b23eb497d8b66423f34216416215",
+  "sha": "2b5c1a6813bc89bd25e63324e9647bb3",
   "n": 256,
-  "peak": 0.004976700060069561
+  "peak": 0.0053495015017688274
  },
  "hihat batch 304 (sample 42260): samples": {
-  "sha": "98142d3903caae42c8510edb9ba181dd",
+  "sha": "2cb557e49f41d4de93e14ddda6964339",
   "n": 1,
-  "peak": 0.002957633463665843
+  "peak": 0.002585655078291893
  },
  "hihat batch 304 (sample 42260): state": {
-  "sha": "eab4b14cfc27bcc626cc3a64fb8138cf"
+  "sha": "c2beb328644e675f75cfef8ec86a64e8"
  },
  "hihat batch 305 (sample 42261): samples": {
-  "sha": "508ed31cd8b6d2b289c8500c01968252",
+  "sha": "7f1e5b0b9de8fe7b5a4de1b4e70d1b97",
   "n": 90,
-  "peak": 0.005330837797373533
+  "peak": 0.0024955314584076405
  },
  "hihat batch 306 (sample 42351): samples": {
-  "sha": "f61cbcadac5fbbaae3eba428b1df96be",
+  "sha": "2a2180989d7511ef6571a63f177dcbcb",
   "n": 128,
-  "peak": 0.004930305294692516
+  "peak": 0.004619268700480461
  },
  "hihat batch 307 (sample 42479): samples": {
-  "sha": "44d48c23b65025a4d871474b152530d9",
+  "sha": "198f78f35d8511b4aade82400cd09df3",
   "n": 333,
-  "peak": 0.004740157164633274
+  "peak": 0.006505496334284544
  },
  "hihat batch 308 (sample 42812): samples": {
-  "sha": "7ec0199a2d1907b1cc24f92dba67c035",
+  "sha": "6fa8cbfd0bcda2a77130977370b2cd66",
   "n": 128,
-  "peak": 0.0052193584851920605
+  "peak": 0.0050904336385428905
  },
  "hihat batch 309 (sample 42940): samples": {
-  "sha": "c41f4be67ddac0abe51dfaabba576ade",
+  "sha": "ac4876f1e93bf01a2e87ca4a8385b126",
   "n": 37,
-  "peak": 0.0050892094150185585
+  "peak": 0.002632085233926773
  },
  "hihat batch 31 (sample 4313): samples": {
-  "sha": "54cb421129656961b7849c19107539f1",
+  "sha": "e08d5bc7eb74c8c2fdb34a65bae6ee4b",
   "n": 1,
-  "peak": 0.0003839886630885303
+  "peak": 0.00207021227106452
  },
  "hihat batch 310 (sample 42977): samples": {
-  "sha": "15ac597b3f97905d6a075cf6099e5de7",
+  "sha": "ea549d5d9e65ce2f197db90812c0b9cd",
   "n": 256,
-  "peak": 0.005717362277209759
+  "peak": 0.003981603309512138
  },
  "hihat batch 311 (sample 43233): samples": {
-  "sha": "9ef952f63b0da3da4510ae66612fe87f",
+  "sha": "8c50b1580d2c7374ffe85dac6f84513a",
   "n": 1,
-  "peak": 0.005447219125926495
+  "peak": 0.000626320659648627
  },
  "hihat batch 312 (sample 43234): samples": {
-  "sha": "7bb20b215d54cc36d43baad411e25270",
+  "sha": "9ebfa5bb446314cabf5902f0e18b60a0",
   "n": 90,
-  "peak": 0.005361815448850393
+  "peak": 0.004466556012630463
  },
  "hihat batch 313 (sample 43324): samples": {
-  "sha": "63b3471a8b58e80bc9637f8a057d44e1",
+  "sha": "2b3c9e94d2d856b52dd1fae24b0d652f",
   "n": 128,
-  "peak": 0.0036891154013574123
+  "peak": 0.005772878881543875
  },
  "hihat batch 314 (sample 43452): samples": {
-  "sha": "b2cbfbcfd477770a92ff890315020d09",
+  "sha": "107b0059374fc4c5c8652727cb1abadb",
   "n": 333,
-  "peak": 0.005382852628827095
+  "peak": 0.006131740286946297
  },
  "hihat batch 315 (sample 43785): samples": {
-  "sha": "b39d3008504ca2f8cd10e5917ab95664",
+  "sha": "1e4584429e35ba3721039009780a66a8",
   "n": 128,
-  "peak": 0.006050124764442444
+  "peak": 0.0027401200495660305
  },
  "hihat batch 316 (sample 43913): samples": {
-  "sha": "0430ebf2affd27d99039f6721c135188",
+  "sha": "309bc54f692a897ff008961b473f85f7",
   "n": 37,
-  "peak": 0.004610204137861729
+  "peak": 0.003070659004151821
  },
  "hihat batch 317 (sample 43950): samples": {
-  "sha": "c069b56434c2774c885fd3bce2637c5c",
+  "sha": "c5c9e9b32bf5c66a55714a59c7c6d1d2",
   "n": 256,
-  "peak": 0.005478697828948498
+  "peak": 0.005333845503628254
  },
  "hihat batch 318 (sample 44206): samples": {
-  "sha": "823640e1561275307a12cb279907f76b",
+  "sha": "e892869f97315b4deee0cb71869503d3",
   "n": 1,
-  "peak": 0.000694846676196903
+  "peak": 0.0012210994027554989
  },
  "hihat batch 319 (sample 44207): samples": {
-  "sha": "f7c9c782fe1260777753b30ba055bc85",
+  "sha": "3cb1c80e2186132b519c40584841582b",
   "n": 90,
-  "peak": 0.002954453229904175
+  "peak": 0.005289716646075249
  },
  "hihat batch 32 (sample 4314): samples": {
-  "sha": "decd2913d8fdd782fc50c5a240270fc3",
+  "sha": "79e9d39c9ea03256dfee5ad5efe7edc2",
   "n": 90,
-  "peak": 0.004985945299267769
+  "peak": 0.005215344950556755
  },
  "hihat batch 32 (sample 4314): state": {
-  "sha": "ed92f8243377f9908c2f276c4affd10f"
+  "sha": "11ee7a1fdebab4726662bedb1d98ce7f"
  },
  "hihat batch 320 (sample 44297): samples": {
-  "sha": "dfdcce37ffd1c3bb2d228eb1bdf2ba3f",
+  "sha": "9c95ce847828c3534cf79585e0d367d0",
   "n": 128,
-  "peak": 0.0039772409945726395
+  "peak": 0.004745069891214371
  },
  "hihat batch 320 (sample 44297): state": {
-  "sha": "42640688c33bc82bafdd479dbc2e8dde"
+  "sha": "b497abfdbe374e51b3928bc31fa6bb2e"
  },
  "hihat batch 321 (sample 44425): samples": {
-  "sha": "1885d2edd21ea9317e2aedabd333cb42",
+  "sha": "70432d7e71dc663616dd9547e77ef878",
   "n": 333,
-  "peak": 0.006104057189077139
+  "peak": 0.0038338499143719673
  },
  "hihat batch 322 (sample 44758): samples": {
-  "sha": "ab0d226c5a4b41eeca428ea823e0158e",
+  "sha": "4d63dbf62f20243d98c034bca02e6d69",
   "n": 128,
-  "peak": 0.005349453072994947
+  "peak": 0.0048715523444116116
  },
  "hihat batch 323 (sample 44886): samples": {
-  "sha": "08557a242df0efc8ff83c4763c5c4651",
+  "sha": "82edf111d31e0b2a03fc46e7825d6d9c",
   "n": 37,
-  "peak": 0.0030856195371598005
+  "peak": 0.004608249757438898
  },
  "hihat batch 324 (sample 44923): samples": {
-  "sha": "be6398dd11f69c84f99555e74a451bd6",
+  "sha": "8cb65cf1837462b02ac20c96e2fb631e",
   "n": 256,
-  "peak": 0.003743734210729599
+  "peak": 0.004597469698637724
  },
  "hihat batch 325 (sample 45179): samples": {
-  "sha": "b2dcffc27fa15544f144e9ad0f5b093f",
+  "sha": "7e726f0228fc129e2a4d0c75fa535b91",
   "n": 1,
-  "peak": 0.0008283802308142185
+  "peak": 0.0023614438250660896
  },
  "hihat batch 326 (sample 45180): samples": {
-  "sha": "350bbd7e8b06bce3ace09de13ebfe187",
+  "sha": "401d51c25ad39a97569ccba6e6d58489",
   "n": 90,
-  "peak": 0.005592869129031897
+  "peak": 0.003752870252355933
  },
  "hihat batch 327 (sample 45270): samples": {
-  "sha": "bdad96e28b9d35bb80e143d4462b0c6a",
+  "sha": "dc6da0a8660136538caa40a10e4b5359",
   "n": 128,
-  "peak": 0.006613330449908972
+  "peak": 0.003527670167386532
  },
  "hihat batch 328 (sample 45398): samples": {
-  "sha": "2c06c6cf63bb3ff2928a450bb990b83b",
+  "sha": "5d45a684e359e0882b04045bec24e961",
   "n": 333,
-  "peak": 0.005687526892870665
+  "peak": 0.004565390758216381
  },
  "hihat batch 329 (sample 45731): samples": {
-  "sha": "bfa3668a503f45e82dbbbf6841b15fae",
+  "sha": "5521d091d64259d341cd96db1d8c124f",
   "n": 128,
-  "peak": 0.003578317817300558
+  "peak": 0.004274884704500437
  },
  "hihat batch 33 (sample 4404): samples": {
-  "sha": "832838562857b3724483b3c6798e125d",
+  "sha": "df9833d799690f5cd7ec5d7d3a337bb0",
   "n": 128,
-  "peak": 0.004632533527910709
+  "peak": 0.004609924741089344
  },
  "hihat batch 330 (sample 45859): samples": {
-  "sha": "c3f55ef479c2bbcc66f37123b46f5ec0",
+  "sha": "624bd8eb86264ccfd681abb0dd58e820",
   "n": 37,
-  "peak": 0.0035215604584664106
+  "peak": 0.0032354737631976604
  },
  "hihat batch 331 (sample 45896): samples": {
-  "sha": "9c288270989719950b7edd9d0dae5819",
+  "sha": "dc5abe1712849b797be524cf80bef7e0",
   "n": 256,
-  "peak": 0.0063264695927500725
+  "peak": 0.004082517232745886
  },
  "hihat batch 332 (sample 46152): samples": {
-  "sha": "290cc708460d259dc885a10ddf2dfc87",
+  "sha": "0789ed38f5479fe589b2ea17cc8d32db",
   "n": 1,
-  "peak": 0.0025099823251366615
+  "peak": 0.003377532586455345
  },
  "hihat batch 333 (sample 46153): samples": {
-  "sha": "07479aa0b5c35b0c3d6ca4fd60554aa7",
+  "sha": "5968c22947ec4e344a703dc16ce4a003",
   "n": 90,
-  "peak": 0.0064727989956736565
+  "peak": 0.003939077723771334
  },
  "hihat batch 334 (sample 46243): samples": {
-  "sha": "87aa690879ae7a919ea584197ff9607e",
+  "sha": "f38b58c02ee9401877823bb6e6f3542d",
   "n": 128,
-  "peak": 0.005341717973351479
+  "peak": 0.0038160677067935467
  },
  "hihat batch 335 (sample 46371): samples": {
-  "sha": "56cc94fc2b24d223ee08090f7492fbcf",
+  "sha": "677e2561a6f6e93052a0def890553777",
   "n": 333,
-  "peak": 0.0034982520155608654
+  "peak": 0.0039071738719940186
  },
  "hihat batch 336 (sample 46704): samples": {
-  "sha": "7321093b3ec5f7a5d882dd155b82b6fb",
+  "sha": "611b083fd30887ac6f334cdb79fc6de1",
   "n": 128,
-  "peak": 0.005618806928396225
+  "peak": 0.004133997485041618
  },
  "hihat batch 336 (sample 46704): state": {
-  "sha": "8550a14a6c6fe9609bb8faf1fe11ad14"
+  "sha": "4b74fbc51176fc63341951fd4fbe9cbc"
  },
  "hihat batch 337 (sample 46832): samples": {
-  "sha": "c18676f18db06bc1d01d505ae5fd53e8",
+  "sha": "24b7867be6596af2edf50e32b1be67e0",
   "n": 37,
-  "peak": 0.005708801560103893
+  "peak": 0.004445159342139959
  },
  "hihat batch 338 (sample 46869): samples": {
-  "sha": "e1fdd4ef82a0164eb0f899c8bcf9cd02",
+  "sha": "74e08f08db22363d6ed27005ea52c709",
   "n": 256,
-  "peak": 0.006261821370571852
+  "peak": 0.004294496029615402
  },
  "hihat batch 339 (sample 47125): samples": {
-  "sha": "86e43f7ad53b5160c731e5ff4e7e470c",
+  "sha": "7ba06875ca6f1f99677837ddd331e928",
   "n": 1,
-  "peak": 0.0007928730337880552
+  "peak": 0.002815860789269209
  },
  "hihat batch 34 (sample 4532): samples": {
-  "sha": "667564833f6bdeb6cea0d0669d60408a",
+  "sha": "99e0afc404686e5f330b69ec3e2d0368",
   "n": 333,
-  "peak": 0.005293214228004217
+  "peak": 0.003829004941508174
  },
  "hihat batch 340 (sample 47126): samples": {
-  "sha": "0f5a6510d07bf675b2e0cf5e43f18153",
+  "sha": "7e8a360e0ee20956b55989b77da7869b",
   "n": 90,
-  "peak": 0.0030846595764160156
+  "peak": 0.0033538606949150562
  },
  "hihat batch 341 (sample 47216): samples": {
-  "sha": "fa0ca261dd9a7316073199deaf694c07",
+  "sha": "4b6aec22e25c13b27a6fa92ecaa6719d",
   "n": 128,
-  "peak": 0.0021141585893929005
+  "peak": 0.0031277253292500973
  },
  "hihat batch 342 (sample 47344): samples": {
-  "sha": "c4f198d2cd581768b5ef4fa1728c3488",
+  "sha": "138d67a9b3da0720087e173e0d982399",
   "n": 333,
-  "peak": 0.006022576242685318
+  "peak": 0.004860986955463886
  },
  "hihat batch 343 (sample 47677): samples": {
-  "sha": "01a3c1ce48ebc870314036d6506977a8",
+  "sha": "a0aeec1695a52a30bcc6324dadcd4497",
   "n": 128,
-  "peak": 0.006143410690128803
+  "peak": 0.004289824515581131
  },
  "hihat batch 344 (sample 47805): samples": {
-  "sha": "81ed565cbd791e9388f00a87a81ad37f",
+  "sha": "f2d57d09cee9cae5dfb3dbd965f6f315",
   "n": 37,
-  "peak": 0.004309735260903835
+  "peak": 0.0036492981016635895
  },
  "hihat batch 345 (sample 47842): samples": {
-  "sha": "1eb3d9c07708501dae34d270874351b5",
+  "sha": "d47a23a97ffc8c821bf928b1ae5cbb3b",
   "n": 158,
-  "peak": 0.004141602665185928
+  "peak": 0.0029774485155940056
  },
  "hihat batch 35 (sample 4865): samples": {
-  "sha": "971ccdf4631da6850dc5d37b8e3d2562",
+  "sha": "6031ae5ab203d8eaaf1b87a8c115455c",
   "n": 128,
-  "peak": 0.0062742047011852264
+  "peak": 0.004230862483382225
  },
  "hihat batch 36 (sample 4993): samples": {
-  "sha": "2d7a9083f18694320bb9c0d811f623f2",
+  "sha": "91fc6fd911db427882c209dd5df4cad8",
   "n": 37,
-  "peak": 0.004804148804396391
+  "peak": 0.003784303553402424
  },
  "hihat batch 37 (sample 5030): samples": {
-  "sha": "a1879f7eef9d8c58c0f9021d718764ef",
+  "sha": "f7fe8918b729f09fb149e2172079cee3",
   "n": 256,
-  "peak": 0.0051200068555772305
+  "peak": 0.00386699172668159
  },
  "hihat batch 38 (sample 5286): samples": {
-  "sha": "1aa6cc35f6f7e62711a732152e714b7e",
+  "sha": "6f4371dc19f35c6fd35ea2eb61df4cee",
   "n": 1,
-  "peak": 0.00009147876698989421
+  "peak": 0.0012610054109245539
  },
  "hihat batch 39 (sample 5287): samples": {
-  "sha": "a8f2d00474382368a49c56dbf089e59d",
+  "sha": "29e811f5fbb5b309c30fd8fca2c4c089",
   "n": 90,
-  "peak": 0.004585231654345989
+  "peak": 0.003494653385132551
  },
  "hihat batch 4 (sample 422): samples": {
-  "sha": "656f4fb46b43b63fdb877c0170ab32be",
+  "sha": "06986c7a4383c3437691321a7b252677",
   "n": 90,
-  "peak": 0.008649925701320171
+  "peak": 0.0072437068447470665
  },
  "hihat batch 40 (sample 5377): samples": {
-  "sha": "3cf887abafeabce08121c30ddc5b9bf3",
+  "sha": "ebb51e8d45a44d6fc6d902ee391a73d8",
   "n": 128,
-  "peak": 0.004958770703524351
+  "peak": 0.0038540284149348736
  },
  "hihat batch 41 (sample 5505): samples": {
-  "sha": "aeace20363af1b50a6d33702b99c2ea4",
+  "sha": "264ac67222e18bdb4902add1552ed210",
   "n": 333,
-  "peak": 0.0062447115778923035
+  "peak": 0.004194121807813644
  },
  "hihat batch 42 (sample 5838): samples": {
-  "sha": "314a8c512118a486bd136ac41b20079f",
+  "sha": "146ca755869294750caa04cd41fa3996",
   "n": 128,
-  "peak": 0.0035338762681931257
+  "peak": 0.0037462112959474325
  },
  "hihat batch 43 (sample 5966): samples": {
-  "sha": "65d4d06e5655dbd83e9ded3d30e2d74a",
+  "sha": "b59037ae8ef0b7ed7822f1eb9d2e7be9",
   "n": 37,
-  "peak": 0.0031045805662870407
+  "peak": 0.002746598795056343
  },
  "hihat batch 44 (sample 6003): samples": {
-  "sha": "84b392f4d8d3feea35a8f8a1aefd8de6",
+  "sha": "e4fe53b12a4d11f9252b85052b8f885e",
   "n": 256,
-  "peak": 0.005895734764635563
+  "peak": 0.0038208365440368652
  },
  "hihat batch 45 (sample 6259): samples": {
-  "sha": "29b54fda184c867f9b6eb19cf9f8ed06",
+  "sha": "dea21537e7f73a61e9ca757f58840003",
   "n": 1,
-  "peak": 0.0023620696738362312
+  "peak": 0.0009671117877587676
  },
  "hihat batch 46 (sample 6260): samples": {
-  "sha": "f745b5fbf70150bd0f78b962ec9c25b0",
+  "sha": "84e2e24d3e004bb0be561cb828e69555",
   "n": 90,
-  "peak": 0.0047423639334738255
+  "peak": 0.004323109984397888
  },
  "hihat batch 47 (sample 6350): samples": {
-  "sha": "cda75765e8c089b8a3107be1d0931602",
+  "sha": "4a9989d7be13af923aa97c51094da141",
   "n": 128,
-  "peak": 0.004012134857475758
+  "peak": 0.0033274551387876272
  },
  "hihat batch 48 (sample 6478): samples": {
-  "sha": "3be49f17b610dbd905e67a64e4a6f388",
+  "sha": "2cdac27f8aa634a8824b440aa2e5e6ae",
   "n": 333,
-  "peak": 0.0054811881855130196
+  "peak": 0.0032258848659694195
  },
  "hihat batch 48 (sample 6478): state": {
-  "sha": "67de9406ba9196c4ae44215dbc4f29de"
+  "sha": "50425b237f01f9acff7058d8b82d92ce"
  },
  "hihat batch 49 (sample 6811): samples": {
-  "sha": "1f8d42b19436796976c2ded38a48610e",
+  "sha": "740275ba916c8cfc39b1d7670b3c100a",
   "n": 128,
-  "peak": 0.004960088990628719
+  "peak": 0.0032388251274824142
  },
  "hihat batch 5 (sample 512): samples": {
-  "sha": "1053764f6975bcb83a94e24a713650a3",
+  "sha": "2c9b0c372965bb00af29e53f673ba65a",
   "n": 128,
-  "peak": 0.006829430814832449
+  "peak": 0.006418762728571892
  },
  "hihat batch 50 (sample 6939): samples": {
-  "sha": "510355e36d825dbd8ed7bc2b130fa5ee",
+  "sha": "8431d89002f78bf51354f6d12cc1e980",
   "n": 37,
-  "peak": 0.004005096852779388
+  "peak": 0.00377427670173347
  },
  "hihat batch 51 (sample 6976): samples": {
-  "sha": "3efe2ee86685f9688783be5a3756505f",
+  "sha": "37fe11bc2b521aff3ec219ba09351f1f",
   "n": 256,
-  "peak": 0.003663044422864914
+  "peak": 0.0029788361862301826
  },
  "hihat batch 52 (sample 7232): samples": {
-  "sha": "73aa5402f6229beaaeae75def88cf27c",
+  "sha": "ed183fb3201f4c836c81f785730ad96f",
   "n": 1,
-  "peak": 0.0002402287645963952
+  "peak": 0.00025690108304843307
  },
  "hihat batch 53 (sample 7233): samples": {
-  "sha": "bb078d8accf4959441bc4aa2339fda7c",
+  "sha": "bbc2e44c7de5bb9c7161ea9c7492fdfa",
   "n": 90,
-  "peak": 0.003413132857531309
+  "peak": 0.002974209375679493
  },
  "hihat batch 54 (sample 7323): samples": {
-  "sha": "61fa25f6feb26cafe8219e93776db944",
+  "sha": "1f5f442981f7c9c6661bd87a36102a3a",
   "n": 128,
-  "peak": 0.0037841685116291046
+  "peak": 0.00349172274582088
  },
  "hihat batch 55 (sample 7451): samples": {
-  "sha": "0f86f90c10683700cac54eb48eeef44b",
+  "sha": "606301ae28459e0b948ab3faed34bce3",
   "n": 333,
-  "peak": 0.00581756979227066
+  "peak": 0.005698215216398239
  },
  "hihat batch 56 (sample 7784): samples": {
-  "sha": "e8f611f897a1c471c5546b47c0c39a2d",
+  "sha": "df00a705c0e05a0a667cb07648a1e7ad",
   "n": 128,
-  "peak": 0.0058898963034152985
+  "peak": 0.005668362136930227
  },
  "hihat batch 57 (sample 7912): samples": {
-  "sha": "63f1bf33ae599b49f9b8b5cef547efe2",
+  "sha": "3b21841664014b26159130c3aa217560",
   "n": 37,
-  "peak": 0.004680727608501911
+  "peak": 0.005280572921037674
  },
  "hihat batch 58 (sample 7949): samples": {
-  "sha": "5a4568cab91a0a9b92969a8ec7b7cd40",
+  "sha": "4edb1897de246508550f3d51e21a1737",
   "n": 256,
-  "peak": 0.0059652808122336864
+  "peak": 0.005802791099995375
  },
  "hihat batch 59 (sample 8205): samples": {
-  "sha": "6ff7f43231981b3d5236e3441b42ab17",
+  "sha": "65a20a73ca13b030e245825c90c26fa3",
   "n": 1,
-  "peak": 0.0043228864669799805
+  "peak": 0.005483368411660194
  },
  "hihat batch 6 (sample 640): samples": {
-  "sha": "898ccd2b93267e55e4fa0b233ee15610",
+  "sha": "a7d2d04e756daa2c834b1812eff5915a",
   "n": 333,
-  "peak": 0.007026786915957928
+  "peak": 0.0077180336229503155
  },
  "hihat batch 60 (sample 8206): samples": {
-  "sha": "f861239d281db27214984364ca1702d6",
+  "sha": "73d0ea53f74f6a53e9b9c9caec2d0b2c",
   "n": 90,
-  "peak": 0.005880875047296286
+  "peak": 0.0058468482457101345
  },
  "hihat batch 61 (sample 8296): samples": {
-  "sha": "472c7e94b9be6b3939958b87acdda1d2",
+  "sha": "eaee33fc6c67d43a82a67fa040a17a82",
   "n": 128,
-  "peak": 0.005742556415498257
+  "peak": 0.005672487895935774
  },
  "hihat batch 62 (sample 8424): samples": {
-  "sha": "9c53642bde11c7455ca9e8196cedd6f0",
+  "sha": "4bcbdda68b87b1807c8798d0802d16bf",
   "n": 333,
-  "peak": 0.006116043776273727
+  "peak": 0.005879449658095837
  },
  "hihat batch 63 (sample 8757): samples": {
-  "sha": "119b243159fe0314aac62593764779c5",
+  "sha": "4bfe5d3fa4587996baea67021db92374",
   "n": 128,
-  "peak": 0.006066787056624889
+  "peak": 0.0058901067823171616
  },
  "hihat batch 64 (sample 8885): samples": {
-  "sha": "78d09ee1d05d4cf888c4c564c69fbb18",
+  "sha": "ed7157d24453ddce11f0b486d2ab5225",
   "n": 37,
-  "peak": 0.005633780267089605
+  "peak": 0.005721775349229574
  },
  "hihat batch 64 (sample 8885): state": {
-  "sha": "31371b5ae543361e4cdb7e93ecee3cf3"
+  "sha": "f4b721cab73062ddde470bb4665a7115"
  },
  "hihat batch 65 (sample 8922): samples": {
-  "sha": "6fe1ca15ec0c221bb175ceef4095bcee",
+  "sha": "4cd343716f1cebaa41595a72f2abb455",
   "n": 256,
-  "peak": 0.0058557926677167416
+  "peak": 0.005913182627409697
  },
  "hihat batch 66 (sample 9178): samples": {
-  "sha": "e246f2dd2d90aab1d2ad006645b1f5d0",
+  "sha": "3ddca223d4677b8117f87a873364633c",
   "n": 1,
-  "peak": 0.005707261618226767
+  "peak": 0.003619600785896182
  },
  "hihat batch 67 (sample 9179): samples": {
-  "sha": "271396b2b2c1638d278a3e21b18095ee",
+  "sha": "084da5d525a776f94ddfffff62c03680",
   "n": 90,
-  "peak": 0.005796487908810377
+  "peak": 0.005897793918848038
  },
  "hihat batch 68 (sample 9269): samples": {
-  "sha": "bd47ff5d7e9785d986e6e7388f0a3dbd",
+  "sha": "51c3efbc85f0822d02ea37e1a624bc63",
   "n": 128,
-  "peak": 0.005610491614788771
+  "peak": 0.005813627503812313
  },
  "hihat batch 69 (sample 9397): samples": {
-  "sha": "54df8890312e68a706217bd7c5feedf7",
+  "sha": "140dd215ecc1042d4a13c1d4f1a1cfc1",
   "n": 333,
-  "peak": 0.005404753144830465
+  "peak": 0.0054489984177052975
  },
  "hihat batch 7 (sample 973): samples": {
-  "sha": "31df99d5981b015ed7423db626d3d02c",
+  "sha": "5de046970242e2714246879f35cd27be",
   "n": 128,
-  "peak": 0.007389759179204702
+  "peak": 0.008472323417663574
  },
  "hihat batch 70 (sample 9730): samples": {
-  "sha": "2df80cab5106a51796e1347f766cc484",
+  "sha": "984117a3369133d13b71edb98d13c074",
   "n": 128,
-  "peak": 0.005284980870783329
+  "peak": 0.005352971144020557
  },
  "hihat batch 71 (sample 9858): samples": {
-  "sha": "be6aadf070198850828fe1e962a9a594",
+  "sha": "768df9249d7ed1624b853028be57b76e",
   "n": 37,
-  "peak": 0.005065068602561951
+  "peak": 0.005113341845571995
  },
  "hihat batch 72 (sample 9895): samples": {
-  "sha": "c3d7bab4919aea2a64af75b6aefb726f",
+  "sha": "860b3e251103a665178b2f4a6af95208",
   "n": 256,
-  "peak": 0.0053147803992033005
+  "peak": 0.005146558862179518
  },
  "hihat batch 73 (sample 10151): samples": {
-  "sha": "0aa219ce10ace87d9ac6e2acfe4e7a7f",
+  "sha": "fe71f3aef584dd2abd1d40d649aa02dc",
   "n": 1,
-  "peak": 0.004549445118755102
+  "peak": 0.0038702148012816906
  },
  "hihat batch 74 (sample 10152): samples": {
-  "sha": "b9b1f50edb259abda7882eb06c8397f5",
+  "sha": "2b003ba659c45197463759783a4d5693",
   "n": 90,
-  "peak": 0.005306493490934372
+  "peak": 0.005165739916265011
  },
  "hihat batch 75 (sample 10242): samples": {
-  "sha": "5c968a91b28eaf2cbc112ffefe2d0627",
+  "sha": "8a58ff0616c2a611735918bba66c8ee3",
   "n": 128,
-  "peak": 0.005257593002170324
+  "peak": 0.0051238276064395905
  },
  "hihat batch 76 (sample 10370): samples": {
-  "sha": "9d1443c2e6a0bfb38c6a83687db267e5",
+  "sha": "430c85c9121d2f18de5fd98d7a024b9d",
   "n": 333,
-  "peak": 0.005424067378044128
+  "peak": 0.005288939457386732
  },
  "hihat batch 77 (sample 10703): samples": {
-  "sha": "9bef34184eccd16189d258fe58303524",
+  "sha": "c246330827d7a2bc35c4e1c1c4f34d0f",
   "n": 128,
-  "peak": 0.005318682175129652
+  "peak": 0.005290807690471411
  },
  "hihat batch 78 (sample 10831): samples": {
-  "sha": "17bbe8d3bd94febd6d5df7b0045c7d41",
+  "sha": "91d24ecc318a6e8d1a7b5415cd969237",
   "n": 37,
-  "peak": 0.005254748743027449
+  "peak": 0.005238756071776152
  },
  "hihat batch 79 (sample 10868): samples": {
-  "sha": "cc1c7c722edd40698d3e95c56f45218b",
+  "sha": "693848d90b1c89a3000abcdf3bd16d2b",
   "n": 256,
-  "peak": 0.005241383798420429
+  "peak": 0.0052999649196863174
  },
  "hihat batch 8 (sample 1101): samples": {
-  "sha": "7de6cccb6a08ac1c45e287167700e383",
+  "sha": "1631450d70985d14d9a4014253d98c9e",
   "n": 37,
-  "peak": 0.006501251365989447
+  "peak": 0.006268130615353584
  },
  "hihat batch 80 (sample 11124): samples": {
-  "sha": "d847208caa424038a1e459a049ab369a",
+  "sha": "daa1ac6da359eba9a6a8c6ba96f86e08",
   "n": 1,
-  "peak": 0.003795137396082282
+  "peak": 0.004959405399858952
  },
  "hihat batch 80 (sample 11124): state": {
-  "sha": "108bdf3f7e8162e7bb357a2ffc164108"
+  "sha": "c2f68848c97eb249c672768cbc20ba0f"
  },
  "hihat batch 81 (sample 11125): samples": {
-  "sha": "e492d334710144ef6638f33588db2eab",
+  "sha": "7bfea48c98a55f57b9aa8a64c3469622",
   "n": 90,
-  "peak": 0.00524536520242691
+  "peak": 0.005291837267577648
  },
  "hihat batch 82 (sample 11215): samples": {
-  "sha": "9e920f197e8ad8eae2cca86ce1c7262d",
+  "sha": "8fb05031a218651196a79fe05f1af84f",
   "n": 128,
-  "peak": 0.005187127273529768
+  "peak": 0.005238398443907499
  },
  "hihat batch 83 (sample 11343): samples": {
-  "sha": "23c164e2bdad7ff3874dd17ba5c62076",
+  "sha": "453e572ee7b79967aaa7f1c1ce1e35dd",
   "n": 333,
-  "peak": 0.004997018724679947
+  "peak": 0.005155553109943867
  },
  "hihat batch 84 (sample 11676): samples": {
-  "sha": "d415125a530b1fc3cbd0d7a8bcea3a10",
+  "sha": "f0680e9efc19061adee95838db7e9435",
   "n": 128,
-  "peak": 0.004916278179734945
+  "peak": 0.005065790843218565
  },
  "hihat batch 85 (sample 11804): samples": {
-  "sha": "5b034f1d3c3f5347fde51c02345416d2",
+  "sha": "6476df8b204d92f09e691330fb1193d9",
   "n": 37,
-  "peak": 0.004812908358871937
+  "peak": 0.004941565450280905
  },
  "hihat batch 86 (sample 11841): samples": {
-  "sha": "c90a0589e326044ea030489ed02612d2",
+  "sha": "1ee6c831f75f1ba6845e548f8f27d483",
   "n": 256,
-  "peak": 0.004828483797609806
+  "peak": 0.004914389457553625
  },
  "hihat batch 87 (sample 12097): samples": {
-  "sha": "dbf219318af38279194faba8954eb6cb",
+  "sha": "1a7410ddf4a6ab59126e8d00471bb8bb",
   "n": 1,
-  "peak": 0.004513428546488285
+  "peak": 0.004693709313869476
  },
  "hihat batch 88 (sample 12098): samples": {
-  "sha": "9fe24100283820e6de50926e2bf5a8cd",
+  "sha": "a39452f70466e25b362b75d3497eef01",
   "n": 90,
-  "peak": 0.010294696316123009
+  "peak": 0.010829055681824684
  },
  "hihat batch 89 (sample 12188): samples": {
-  "sha": "dbb132659125542f4d53d3e7d15c4fd9",
+  "sha": "26e11c3de880590acf569bbcbc268ce4",
   "n": 128,
-  "peak": 0.014413702301681042
+  "peak": 0.014726199209690094
  },
  "hihat batch 9 (sample 1138): samples": {
-  "sha": "ea6fa299afee8acd53c6efb4661a691d",
+  "sha": "7d64f00eedde489febdb217cc13793cc",
   "n": 256,
-  "peak": 0.007134740706533194
+  "peak": 0.005438629072159529
  },
  "hihat batch 90 (sample 12316): samples": {
-  "sha": "48fff041af50ceef8a7d7af386ddd556",
+  "sha": "2a36df9947d09e6a197729c1a564670f",
   "n": 333,
-  "peak": 0.014735592529177666
+  "peak": 0.014470155350863934
  },
  "hihat batch 91 (sample 12649): samples": {
-  "sha": "73d9cfe6efd19111a48c5ad2ae169c9b",
+  "sha": "33e5bf9267e1d0197990f66c38aa2215",
   "n": 128,
-  "peak": 0.017595674842596054
+  "peak": 0.018133051693439484
  },
  "hihat batch 92 (sample 12777): samples": {
-  "sha": "b38fb4529102d9cbb12ad3c3d9b72b0b",
+  "sha": "a474c2cbaf72f055f1eb975174730fec",
   "n": 37,
-  "peak": 0.014986797235906124
+  "peak": 0.014521759003400803
  },
  "hihat batch 93 (sample 12814): samples": {
-  "sha": "6a7de01450abc20383ad5d308c37721e",
+  "sha": "6ffff0695ba945389acac71b01466897",
   "n": 256,
-  "peak": 0.01750212348997593
+  "peak": 0.015190383419394493
  },
  "hihat batch 94 (sample 13070): samples": {
-  "sha": "d974f2ce3c739a4a38ec0a3236d97c95",
+  "sha": "39684785f271735492de210d1dd79f33",
   "n": 1,
-  "peak": 0.004150142893195152
+  "peak": 0.003620126750320196
  },
  "hihat batch 95 (sample 13071): samples": {
-  "sha": "292f25374731c26fe236091ef7e06a8e",
+  "sha": "e86487347862180f666e299f03eca4ba",
   "n": 90,
-  "peak": 0.015778161585330963
+  "peak": 0.01675228774547577
  },
  "hihat batch 96 (sample 13161): samples": {
-  "sha": "ff51eebbce6c66e4777d8c9356505578",
+  "sha": "0f6a53661cf729a3057110e6352ddb63",
   "n": 128,
-  "peak": 0.014710567891597748
+  "peak": 0.016017910093069077
  },
  "hihat batch 96 (sample 13161): state": {
-  "sha": "bdee1a00c2942c699c41f197f383b3c1"
+  "sha": "48862cb73a6b9eb168ee547eccf1d8fd"
  },
  "hihat batch 97 (sample 13289): samples": {
-  "sha": "20f5ffad7426c38674205b9ef346814c",
+  "sha": "cecc661b8c076937d8aa497a00bdcda7",
   "n": 333,
-  "peak": 0.015575027093291283
+  "peak": 0.016773739829659462
  },
  "hihat batch 98 (sample 13622): samples": {
-  "sha": "573c03ce1ded10b293b6b838c46297f0",
+  "sha": "aef14c25cdd86476fe3c2dfee98eef0e",
   "n": 128,
-  "peak": 0.017849985510110855
+  "peak": 0.019563525915145874
  },
  "hihat batch 99 (sample 13750): samples": {
-  "sha": "528d08b7d25dbd77013cc7fe86774561",
+  "sha": "edca5e58a8f1c7aee61d6158cf60e03f",
   "n": 37,
-  "peak": 0.018925044685602188
+  "peak": 0.019820120185613632
  },
  "hihat just after setState: state": {
-  "sha": "c2d2ad027e84db0b383f578f68b60a81"
+  "sha": "18f03eac0ef0cef944bdba1db2fef3e2"
  },
  "hihat the end: state": {
-  "sha": "c2d2ad027e84db0b383f578f68b60a81"
+  "sha": "18f03eac0ef0cef944bdba1db2fef3e2"
  },
  "snare after setState, call 0": {
   "sha": "16377d4c0f02a0b809b6696ce10ec56e",

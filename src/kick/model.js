@@ -35,13 +35,13 @@ export const KICK_DEFAULTS = {
   fmaxB: 5000, fmaxR: 1500, fmaxCav: 1200,
   beatX: 0.03, beatRad: 0.03,               // beater offset from the axis and face radius
   t60: 0.8, hfDb: 120,                      // decay of the lowest modes; extra dB/s at 1 kHz (~f^2)
-  cavQ: 200, portQ: 4,                      // the air in the shell: friction at the walls alone would leave ~500; a pillow, far less
+  cavQ: 1000, portQ: 4,                     // the air in the shell: friction and heat at the walls (a / the 0.1 mm boundary layer); a pillow, far less
   strikeAt: null,                           // where strokes may land (fractions of the radius): modes are kept if any excites them
   keep: 3e-3,                               // batter modes the beater excites less than this (relative) are left out
   maxModes: 1200,                           // and at most this many modes in all (the CPU budget)
   beaterMass: 0.06,                         // kg: the beater (a drumstick's tip acts like ~0.025)
   mic: [0.05, 0, 0.12],                     // inside mic: x, y, distance from the batter
-  topFrom: 0,                               // the close mic hears the modes above this (Hz): for an inside mic, those the air modes leave out
+  radOff: 9,                                // 1/s: what the modes off the axis lose to the room at most (from recorded toms)
   topMic: null,                             // close mic over the batter: [distance from the axis (fraction of a), height (m), angle (rad)]
   frontDist: 1.0,                           // front mic: distance in front of the resonant head
 };
@@ -123,7 +123,7 @@ export function strikeWeights(model, f) {
  * angular integral of cos(m theta') / R is done once per order m and radius, then each mode needs one sum over r.
  * Fills TOP0 (batter modes; the resonant head is far from the mic).
  */
-function closeMic(kept, a, [fm, hm], TOP0, from) {
+function closeMic(kept, a, [fm, hm], TOP0) {
   const NR = 48, NT = 96, rm = fm * a, T = J();
   const mmax = kept.reduce((x, md) => Math.max(x, md.m), 0);
   const ang = new Float64Array((mmax + 1) * NR);   // int cos(m t) / R dt at each radius
@@ -136,7 +136,7 @@ function closeMic(kept, a, [fm, hm], TOP0, from) {
   }
   const dA = (a / NR) * ((2 * Math.PI) / NT);
   kept.forEach((md, i) => {
-    if (md.head !== 0 || md.w < from) return;
+    if (md.head !== 0) return;
     let s = 0;
     for (let ir = 0; ir < NR; ir++) { const r = ((ir + 0.5) / NR) * a; s += r * T.at(md.m, (md.j * r) / a) * ang[md.m * NR + ir]; }
     TOP0[i] = (RHO / (2 * Math.PI)) * md.norm * s * dA;
@@ -223,9 +223,11 @@ export function kickModel(p = {}, fs = 48000) {
   // keep batter modes the beater reaches, and any head mode the air reaches
   const airM = new Set(cav.map((c) => c.m));
   const reach = (md) => airM.has(md.m) && md.w < 2 * Math.PI * 2 * P.fmaxCav;
-  // the air-reached modes, then batter modes by how strongly the beater drives them, up to maxModes in all
-  const byAir = sys.modes.filter(reach), rest = sys.modes.filter((md) => !reach(md) && md.head === 0 && md.reach > P.keep * sys.kinMax);
-  rest.sort((x, y) => y.reach - x.reach);
+  // the air-reached modes, then batter modes by how strongly the beater drives them, up to maxModes in all; those
+  // with few nodal diameters count eightfold: they push the most air at the mics, so the click is in them
+  const rank = (md) => md.reach * (md.m < 3 ? 8 : 1);
+  const byAir = sys.modes.filter(reach), rest = sys.modes.filter((md) => !reach(md) && md.head === 0 && rank(md) > P.keep * sys.kinMax);
+  rest.sort((x, y) => rank(y) - rank(x));
   const kept = byAir.concat(rest.slice(0, Math.max(0, P.maxModes - byAir.length)));
   kept.sort((x, y) => x.head - y.head);
   const Mb = kept.filter((m) => m.head === 0).length, Mr = kept.length - Mb, port = P.portR > 0;
@@ -259,16 +261,23 @@ export function kickModel(p = {}, fs = 48000) {
     const s0 = (1 - R * R) / (1 + R * R);
     return { s0, Kt: 2 - 2 * R * cos(wd * h) * (1 + s0) };
   };
-  const decay = (w) => { const f = w / (2 * Math.PI); return 6.9 / P.t60 + ((P.hfDb / 8.686) * (f / 1000) ** 2) / (1 + f / 500); };
+  // a mode's own loss; those off the axis (m > 0: no net volume, so the room's networks miss them) radiate too, once
+  // the head is no longer small beside the wavelength: ~(ka)^4, then level
+  const decay = (w, m) => {
+    const f = w / (2 * Math.PI), ka = (w * a) / C_AIR, r = (ka * ka) * (ka * ka);
+    return 6.9 / P.t60 + ((P.hfDb / 8.686) * (f / 1000) ** 2) / (1 + f / 500) + (m > 0 ? (P.radOff * r) / (1 + r) : 0);
+  };
   const A1 = new Float32Array(M), A2 = new Float32Array(M), UD = new Float32Array(M), UDH = new Float32Array(M);
   const K1 = new Float32Array(M), K2 = new Float32Array(M);   // 2 - A1, 1 - A2 from the doubles: small, so float32 keeps the pitch
   const LAM = new Float32Array(M), KIN = new Float32Array(M), VOL = new Float32Array(M), W = new Float32Array(M), TOP0 = new Float32Array(M);
   kept.forEach((md, i) => {
-    const { s0, Kt } = coefs(md.w, decay(md.w));
+    const { s0, Kt } = coefs(md.w, decay(md.w, md.m));
     A1[i] = (2 - Kt) / (1 + s0); A2[i] = (1 - s0) / (1 + s0); K1[i] = (2 * s0 + Kt) / (1 + s0); K2[i] = (2 * s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
-    LAM[i] = md.lam; KIN[i] = md.head === 0 ? md.kin : 0; VOL[i] = md.vol; W[i] = md.w;
+    // the head's stretch raises the modes' pitch (LAM), but not those above fs/12 (4 kHz): nobody hears them glide, and a
+    // hard stroke on a slack head would raise them past what the step can follow (they rang at half the rate)
+    LAM[i] = md.w < (2 * Math.PI * fs) / 12 ? md.lam : 0; KIN[i] = md.head === 0 ? md.kin : 0; VOL[i] = md.vol; W[i] = md.w;
   });
-  if (P.topMic) closeMic(kept, a, P.topMic, TOP0, 2 * Math.PI * P.topFrom);
+  if (P.topMic) closeMic(kept, a, P.topMic, TOP0);
   if (port) {
     const i = M - 1, wP = 2 * Math.PI * 60, dec = wP / (2 * P.portQ), { s0 } = coefs(0, dec);
     A1[i] = 2 / (1 + s0); A2[i] = (1 - s0) / (1 + s0); K1[i] = (2 * s0) / (1 + s0); K2[i] = (2 * s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
@@ -280,7 +289,7 @@ export function kickModel(p = {}, fs = 48000) {
     // the air modes take the plain central-difference stiffness h^2 w^2 (not the exact-frequency one): with it the
     // coupled quadratic form is h^2 |w q + C a|^2 + sum Kt a^2, never negative, so the explicit coupling is stable
     // (exact-frequency air modes made a zero-stiffness port or a slack head grow); the frequency error is < 0.2%
-    const { s0 } = coefs(cm.w, cm.w / (2 * P.cavQ) + 1), Kt = h * h * cm.w * cm.w;
+    const { s0 } = coefs(cm.w, cm.w / (2 * P.cavQ) + 0.3), Kt = h * h * cm.w * cm.w;
     CW[k] = cm.w; B1[k] = (2 - Kt) / (1 + s0); B2[k] = (1 - s0) / (1 + s0); CUDH[k] = (h * h) / (1 + s0);
     const psi = (cm.s === 0 ? 1 : besselJAll((cm.s * mr) / a, cm.m + 1)[cm.m]) * cos(cm.m * mth) * cos((cm.p * Math.PI * mz) / P.L);
     OUT[k] = psi * Math.sqrt(cm.sk);

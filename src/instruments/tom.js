@@ -27,15 +27,15 @@ export const tom = {
   name: 'Tom',
   controls: [
     choice('size', 'Size', [[10, '10″'], [12, '12″'], [14, '14″'], [16, '16″ floor']], 12),
-    slider('tension', 'Tuning', ['low, slack', 'high, tight'], 0.45),
+    slider('tension', 'Tuning', ['low, slack', 'high, tight'], 0.35),
     slider('reso', 'Bottom head', ['lower than the top', 'higher'], 0.1, { min: -1 }),
-    slider('damp', 'Damping', ['open, singing', 'muffled'], 0.2),
+    slider('damp', 'Damping', ['open, singing', 'muffled'], 0.1),
     slider('hard', 'Stick', ['felt mallet', 'wood tip'], 0.8, { on: 'setBeater' }),
     choice('kmic', 'Microphone', [['top', 'Close, over the head'], ['front', '1 m in front']], 'top', { on: 'setKickMic' }),
   ],
   kind: 'kick',                 // the two-head modal engine, as the kick (src/kick)
   geometry: { mask: SHAPES.round, fields: {} },
-  outGain: { inside: 1 / 400, front: 1 / 14, top: 1 / 190 },   // about the kick's level for a full stroke
+  outGain: { inside: 1 / 400, front: 1 / 20, top: 1 / 440 },   // about the kick's level for a full stroke
   verb: 'hit',
   mic: 'top',
 
@@ -45,9 +45,10 @@ export const tom = {
       a, L: s.L * IN,
       sigB: 0.35, sigR: 0.26, HB: 0.254e-3, HR: 0.19e-3,   // single-ply 10 mil coated batter, 7.5 mil clear resonant head
       fB, fR: fB * pow(2, 0.5 * (ui.reso ?? 0)),
-      t60: 6 * pow(0.04, ui.damp), hfDb: 100 * pow(10, ui.damp),
+      t60: 6 * pow(0.04, ui.damp), radOff: 14, hfDb: 100 * pow(10, ui.damp),
       portR: 0,
-      beatX: a / 3, beatRad: 0.004, beaterMass: 0.025,
+      beatX: a / 3, beatRad: 0.02, beaterMass: 0.025,
+      // (beatRad: the stick comes in at an angle and lands along its shoulder, not on a point)
       strikeAt: [0.05, 0.3, 0.55, 0.8, 0.92],           // the stick may land anywhere: keep the modes any of these reach
       fmaxB: 8000, fmaxR: 2500, fmaxCav: 2000,
       maxModes: 900,

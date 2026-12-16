@@ -38,16 +38,17 @@ static inline double dsp_bq_run(const dsp_bq *f, double *z, double v) {
   return y;
 }
 
-/* ---- a pickup: displacement, velocity or acceleration (differences), times a gain ---- */
-typedef struct { int kind; float g, a1, a2; } dsp_pickup;
+/* ---- a pickup: displacement, velocity or acceleration (differences), times a gain; to an acceleration, lows times the
+   velocity: a mic close to a plate hears its long, low waves more (the short ones cancel before they reach it) ---- */
+typedef struct { int kind; float g, a1, a2, lows; } dsp_pickup;
 EXPORT unsigned dsp_pickup_size(void) { return sizeof(dsp_pickup); }
-EXPORT void dsp_pickup_init(dsp_pickup *p, int kind, float g) { p->kind = kind; p->g = g; p->a1 = 0; p->a2 = 0; }
+EXPORT void dsp_pickup_init(dsp_pickup *p, int kind, float g, float lows) { p->kind = kind; p->g = g; p->lows = lows; p->a1 = 0; p->a2 = 0; }
 EXPORT void dsp_pickup_run(dsp_pickup *p, float *x, unsigned n) {
   float a1 = p->a1, a2 = p->a2;
-  const float g = p->g;
+  const float g = p->g, lows = p->lows;
   for (unsigned i = 0; i < n; i++) {
     const float v = x[i];
-    x[i] = (p->kind == 2 ? v - 2 * a1 + a2 : p->kind == 1 ? v - a1 : v) * g;
+    x[i] = (p->kind == 2 ? v - 2 * a1 + a2 + lows * (v - a1) : p->kind == 1 ? v - a1 : v) * g;
     a2 = a1; a1 = v;
   }
   p->a1 = a1; p->a2 = a2;
