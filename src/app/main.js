@@ -24,7 +24,7 @@ const startEngine = /[#?&]engine=(auto|gpu|cpu)/.exec(location.href)?.[1] ?? 'au
 // what the picture shows: the whole kit (the default), or one piece large (#view=piece; the benchmark's too)
 let layout = /[#?&]view=(kit|piece)/.exec(location.href)?.[1] ?? (/[#&]bench\b/.test(location.hash) ? 'piece' : 'kit');
 const HINTS = {
-  kit: 'Click a piece to play it and show its controls · double-click to see it alone · the keys play the kit',
+  kit: 'Click a piece to play it and show its controls · click its name to see it alone · the keys play the kit',
   piece: 'Bright = vibrating, dark lines = nodes · Space strikes at random · first click turns sound on',
 };
 const shared = { inst: layout === 'kit' ? 'snare' : 'drum', backend: startEngine, tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, room: 0.15, foot: false };
@@ -305,7 +305,7 @@ function drawKit(now) {
       const { x, y, w, h } = t.rect;
       if (v) renderer.drawStrings(v.strings, stringLook(v.spec), t.rect);
       else renderer.ring(x + w / 2, y + h / 2, w, { h, color: ink, dash: [4, 6], width: 1 });
-      renderer.label(`${p.name}${key}`, x + w / 2, y - 2, { color: ink, alpha: sel ? 1 : 0.8 });
+      t.name = renderer.label(`${p.name}${key}`, x + w / 2, y - 2, { color: ink, alpha: sel ? 1 : 0.8, underline: t.piece === hoverName });
       renderer.label(where, x + w / 2, y + h + 8, { color: ink, size: 11, weight: 400, alpha: 0.7 });
       if (sel) renderer.ring(x + w / 2, y + h / 2, w + 10, { h: h + 22 });
       continue;
@@ -316,7 +316,7 @@ function drawKit(now) {
       renderer.drawPicture(pic, t.pcx, t.cy, t.r, { clip: t.clip, look: v.spec.look, shape: v.spec.look ? 0 : SHAPE_NAMES.indexOf(settingsFor(t.piece).shape),
         snapshot: shared.snapshot, mic: sel ? v.mic : null, finger: v.finger, fingerRadius: FINGER_DRAW_RADIUS, draw: v.spec.draw });
     } else renderer.ring(t.cx, t.cy, t.hy, { color: ink, dash: [4, 6], width: 1 });
-    renderer.label(`${p.name}${key}`, t.cx, t.cy + t.hy + 13, { color: ink, alpha: sel ? 1 : 0.8 });
+    t.name = renderer.label(`${p.name}${key}`, t.cx, t.cy + t.hy + 13, { color: ink, alpha: sel ? 1 : 0.8, underline: t.piece === hoverName });
     renderer.label(where, t.cx, t.cy + t.hy + 28, { color: ink, size: 11, weight: 400, alpha: 0.7 });
     if (sel) {
       if (t.hx > t.hy * 1.2) renderer.ring(t.cx, t.cy, 2 * t.hx + 16, { h: 2 * t.hy + 16 });
@@ -325,8 +325,19 @@ function drawKit(now) {
   }
   if (voice) meter.draw(now, voice.backend, voice.backend === 'gpu' && gpu.software, voice.asleep ? 'asleep' : voice.engine);
 }
-// for tests: each piece's place in the kit view (CSS px in the figure)
-window.kitTiles = () => tiles.map((t) => ({ piece: t.piece, x: t.kind === 'disc' ? t.cx : t.rect.x + t.rect.w / 2, y: t.kind === 'disc' ? t.cy : t.rect.y + t.rect.h / 2 }));
+// for tests: each piece's place in the kit view, and its name's (CSS px in the figure)
+window.kitTiles = () => tiles.map((t) => ({ piece: t.piece, x: t.kind === 'disc' ? t.cx : t.rect.x + t.rect.w / 2, y: t.kind === 'disc' ? t.cy : t.rect.y + t.rect.h / 2,
+  name: t.name ? { x: t.name.x + t.name.w / 2, y: t.name.y + t.name.h / 2 } : null }));
+// the kit view: the piece whose name is under (px, py), a little past the text so it is easy to hit; or null
+let hoverName = null;
+function nameAt(px, py) {
+  if (layout !== 'kit') return null;
+  for (const t of tiles) {
+    const b = t.name;
+    if (b && px >= b.x - 6 && px <= b.x + b.w + 6 && py >= b.y - 3 && py <= b.y + b.h + 3) return t.piece;
+  }
+  return null;
+}
 
 /* -------------------------------- input --------------------------------- */
 
@@ -348,6 +359,7 @@ function aim(e, tile) {
 let drag = null;
 
 fig.addEventListener('contextmenu', (e) => e.preventDefault());
+fig.addEventListener('pointerleave', () => { if (hoverName) { hoverName = null; fig.style.cursor = ''; } });
 // a string instrument on show: a string at a fret (past the frets: open), held while the pointer is down
 let stringPointer = null, lastStrings = null;
 const arrows = { ArrowUp: false, ArrowDown: false };
@@ -359,6 +371,8 @@ function stringNote(a, on, at) {
   } else if (stringPointer) { perform(stringPointer.piece, { gesture: 'note', on: false, pitch: stringPointer.pitch }); stringPointer = null; }
 }
 fig.addEventListener('pointerdown', (e) => {
+  const r = fig.getBoundingClientRect(), named = nameAt(e.clientX - r.left, e.clientY - r.top);
+  if (named) { ensureAudio(); hoverName = null; fig.style.cursor = ''; setLayout('piece', named); return; }   // a piece's name: that piece alone
   fig.setPointerCapture(e.pointerId);
   const a = aim(e);
   if (layout === 'kit') {
@@ -375,7 +389,12 @@ fig.addEventListener('pointerdown', (e) => {
   else setMic(a, u);
 });
 fig.addEventListener('pointermove', (e) => {
-  if (!drag) return;
+  if (!drag) {   // the kit view: a name under the pointer is a link
+    const r = fig.getBoundingClientRect(), n = nameAt(e.clientX - r.left, e.clientY - r.top);
+    if (n !== hoverName) { hoverName = n; fig.style.cursor = n ? 'pointer' : ''; }
+    return;
+  }
+  if (hoverName) { hoverName = null; fig.style.cursor = ''; }
   const a = aim(e, drag.a.tile);   // on the piece the drag began on, wherever the pointer has gone
   if (drag.tool === 'strings') {
     // along the string: a slide to the fret under the pointer; across it, within its row: a bend (half a row up
@@ -402,8 +421,6 @@ fig.addEventListener('pointermove', (e) => {
   } else if (drag.tool === 'mic') setMic(drag.a, u);
   else if (t - drag.t > 90 && Math.hypot(u[0] - drag.u[0], u[1] - drag.u[1]) > 0.045) { strike(drag.a, u, 0.75); drag.u = u; drag.t = t; } // drum roll
 });
-// the kit view: a double click shows that piece alone
-fig.addEventListener('dblclick', (e) => { if (layout !== 'kit') return; const a = aim(e); if (a) setLayout('piece', a.piece); });
 const lift = () => {
   if (drag?.tool === 'finger') setFinger(drag.a, false);
   if (drag?.tool === 'strings') { if (drag.bend) perform(stringPointer.piece, { gesture: 'bend', semis: 0, vib: 0 }); stringNote(drag.a, false); }

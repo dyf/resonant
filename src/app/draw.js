@@ -253,11 +253,15 @@ export class Renderer {
   }
 
   /** A line of text on the overlay, centred on (x, y). */
-  label(text, x, y, { size = 13, color = '#f2ebe2', alpha = 1, weight = 600 } = {}) {
+  /** Text centred on (x, y), underlined if asked; returns its box { x, y, w, h } (CSS px). */
+  label(text, x, y, { size = 13, color = '#f2ebe2', alpha = 1, weight = 600, underline = false } = {}) {
     const c = this.octx;
     c.globalAlpha = alpha; c.fillStyle = color; c.font = `${weight} ${size}px "Instrument Sans", system-ui, sans-serif`;
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y);
+    const w = c.measureText(text).width;
+    if (underline) c.fillRect(x - w / 2, y + size * 0.6, w, 1);
     c.globalAlpha = 1; c.textBaseline = 'alphabetic';
+    return { x: x - w / 2, y: y - size * 0.7, w, h: size * 1.4 };
   }
   /** An outline: a circle (r) or, with h, a rounded box w by h, centred on (x, y). */
   ring(x, y, r, { h, color = '#c9973a', width = 2, dash = null } = {}) {
