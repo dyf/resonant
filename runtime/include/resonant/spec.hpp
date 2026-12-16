@@ -91,6 +91,7 @@ struct Spec {
   std::vector<Outline> outlines;     // the first is the default
   std::vector<GeometryFn> fieldFns;  // one per field
   GridSize cpu, gpu;                 // default grids
+  unsigned fine;                     // cells across on the CPU in an offline render (Session::fine)
   std::vector<std::string> carries;  // per-cell values carried from step to step
   CouplingKind coupling;
   unsigned airyModes;                // the stress modes the von Karman coupling wants

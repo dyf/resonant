@@ -1,0 +1,124 @@
+"""The kit against real ones: pitches, rings, brightness and levels within what recordings of real drums, cymbals and
+strings measure (docs/headless.md, "Against real instruments"), so that a change to the physics or a default can't
+quietly leave them.
+
+    npm run runtime && uv run pytest test/native/test_real.py
+"""
+import functools
+import sys
+
+import numpy as np
+import pytest
+
+import renders as R
+
+PY = R.ROOT / 'build-native' / 'python'
+pytestmark = pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(), reason='needs the Python module: uv sync && npm run runtime')
+if str(PY) not in sys.path:
+    sys.path.insert(0, str(PY))
+FS = 48000
+
+
+class Grid(dict):   # a setting lru_cache can hold
+    __hash__ = object.__hash__
+
+
+COARSE = Grid(cpu=32)   # what a CPU plays live
+
+
+@functools.lru_cache(None)
+def played(piece, seconds=3, vel=0.7, **controls):
+    """the piece alone, from its stroke (or its open E, plucked)"""
+    import resonant
+    s = resonant.Session()
+    s.add(piece, **controls)
+    if piece in ('bass', 'guitar'):
+        s.note(piece, 28 if piece == 'bass' else 40, at=0.05)
+    else:
+        s.strike(piece, vel, at=0.05)
+    x = np.asarray(s.render(seconds=seconds, stems=True).stems[piece], float)
+    return x[max(0, int(np.argmax(np.abs(x) > 0.03 * np.abs(x).max())) - 48):]
+
+
+def main_pitch(x, lo=25, hi=1000):
+    s = x[int(0.02 * FS):int(0.62 * FS)]
+    p = np.abs(np.fft.rfft(s * np.hanning(len(s)), 1 << 18))
+    f = np.fft.rfftfreq(1 << 18, 1 / FS)
+    p[(f < lo) | (f > hi)] = 0
+    return f[p.argmax()]
+
+
+def octave(x, f0):
+    X, f = np.fft.rfft(x, 2 * len(x)), np.fft.rfftfreq(2 * len(x), 1 / FS)
+    X[(f < f0 / 2**0.5) | (f >= f0 * 2**0.5)] = 0
+    return np.fft.irfft(X)[:len(x)]
+
+
+def ring(x, f0):
+    """seconds to fall 60 dB in the octave round f0, from its first 20 dB (Schroeder's integral)"""
+    e = np.cumsum((octave(x, f0)**2)[::-1])[::-1]
+    d = 10 * np.log10(e / e[0] + 1e-15)
+    return 3 * (np.argmax(d < -25) - np.argmax(d < -5)) / FS
+
+
+# the drums' notes: where drummers tune them (slack to tight), the default in the middle of it
+@pytest.mark.parametrize('piece,default,slack,tight', [
+    ('kick', (42, 70), (30, 50), (60, 90)), ('snare', (180, 270), (120, 190), (270, 480)),
+    ('tom2', (95, 145), (70, 115), (140, 210)), ('floor', (50, 85), (42, 65), (80, 125))])
+def test_tuning(piece, default, slack, tight):
+    for rng, ui in ((default, {}), (slack, {'tension': 0}), (tight, {'tension': 1})):
+        f = main_pitch(played(piece, **ui))
+        assert rng[0] <= f <= rng[1], f'{piece} {ui}: {f:.0f} Hz'
+
+
+# seconds to fall 60 dB, by octave band
+@pytest.mark.parametrize('piece,band,lo,hi', [
+    ('kick', 63, 0.3, 1.2), ('snare', 250, 0.2, 1.1),
+    ('tom1', 125, 0.8, 3.5), ('tom2', 125, 0.8, 3.5), ('floor', 63, 0.9, 5.5),
+    ('crash', 1000, 2.5, 6), ('crash', 4000, 2, 5), ('crash', 8000, 1.5, 4),
+    ('ride', 1000, 6, 25), ('ride', 4000, 3, 9), ('ride', 8000, 1.5, 4.5),
+    ('bass', 500, 3, 9), ('bass', 1000, 1.2, 5), ('guitar', 1000, 2, 6), ('guitar', 2000, 1, 5), ('guitar', 4000, 0.6, 2.5)])
+def test_ring(piece, band, lo, hi):
+    t = ring(played(piece, 5, **({'drive': 0} if piece == 'guitar' else {})), band)
+    assert lo <= t <= hi, f'{piece} at {band} Hz: {t:.2f} s'
+
+
+def test_hihat_pedal():
+    """open, the hats ring for seconds; half-open they sizzle for one or two; closed they stop"""
+    t = {p: ring(played('hihat', 5, pedal=p), 4000) for p in (0, 0.15, 0.6, 0.85, 1)}
+    assert 2.2 <= t[0] <= 6 and 2.2 <= t[0.15] <= 6 and 1 <= t[0.6] <= 2.5 and t[0.85] < 0.4 and t[1] < 0.4, t
+    coarse = ring(played('hihat', 5, pedal=0.85, gridSize=COARSE), 4000)
+    assert coarse < 0.4, coarse
+
+
+def test_ride_is_a_ping_over_a_wash():
+    """a ride's stroke stands well out of its ring; a crash's hardly does"""
+    crest = {}
+    for p in ('ride', 'crash'):
+        x = played(p, 5)[:int(0.4 * FS)]
+        crest[p] = 20 * np.log10(np.abs(x).max()) - 10 * np.log10(np.mean(x**2))
+    assert crest['ride'] > 19 and crest['ride'] > crest['crash'] + 5, crest
+
+
+def test_balance():
+    """a backbeat about as loud as the kick, the hats and the ride under them, nothing buried"""
+    import resonant
+    gain, loud = {p['id']: p['gain'] for p in resonant.pieces()}, {}
+    for p in gain:
+        if p == 'drum':
+            continue
+        x = played(p, 5) * gain[p]
+        w = int(0.4 * FS)
+        loud[p] = 10 * np.log10(max(np.mean(x[i:i + w]**2) for i in range(0, len(x) - w, w // 4)))
+    assert abs(loud['snare'] - loud['kick']) < 6, loud
+    for p in ('tom1', 'tom2', 'floor'):
+        assert abs(loud[p] - loud['kick']) < 8, (p, loud)
+    for p in ('hihat', 'ride'):
+        assert 4 < loud['kick'] - loud[p] < 22, (p, loud)
+
+
+def test_pieces_say_their_own_defaults(capsys):
+    from resonant.cli import main
+    assert main(['pieces', '--controls']) == 0
+    floor = capsys.readouterr().out.split('floor ')[1].split('\ncrash')[0]
+    assert '(default 16.0)' in floor

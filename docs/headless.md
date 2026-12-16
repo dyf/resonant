@@ -229,7 +229,9 @@ stems (with `stems=True`), the observations and inspections asked for, the rate,
 (GPU batches that came late). A mistake in the score (above) is a `ValueError` where it is made (`add`,
 `set`, `strike`, ..., `load_score`), not at the render, but for a stroke off its instrument: a piece's settings are its instrument's controls
 (`resonant pieces --controls`) and `backend`, `mic`, `gridSize`, `simRate`; a `set` event may name the
-master's `vol` and `room` too. An observation is a piece's
+master's `vol` and `room` too. On the CPU an offline render gives the snare and the cymbals finer grids than the
+page plays live (`grid.fine` in `src/instruments`, else the GPU's grid: snare 88, hi-hat 88, crash and ride 64);
+`gridSize={"cpu": 32}` chooses another. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
 modes, a string instrument's strings, the kick's beater. Sims send one every 12 blocks (32 ms at 48 kHz); an
 observation is the latest by the end of the block its time falls in.
@@ -275,10 +277,34 @@ the samples differ by rounding; an open run holds the process's GPU until it is 
   the Python module (the renderer's bytes; the session's scores;
   observation), the `resonant` command (the renderer's bytes, its options), and MIDI files (`test_midi.py`:
   files written byte by byte, the score each makes, and that they render as it).
+  `test_real.py` holds the kit to what real instruments measure (below).
 - `test/browser`: the page.
+
+### Against real instruments
+
+The defaults and the controls' ranges were set against recordings of real kits, basses and guitars, from
+https://github.com/sfzinstruments: Naked Drums (Wilkinson Audio, CC-BY 4.0), Virtuosity Drums (Versilian Studios and
+Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Green Guitars (CC0). The recordings are not in this repository; these are the numbers read from them, with what the kit does now
+(one stroke at 0.7, an offline render):
+
+| | real | here |
+| --- | --- | --- |
+| Kick, its note | 40–83 Hz | 50 Hz (37–72 over the tuning) |
+| Snare, its note | 218–268 Hz | 233 Hz (163–466) |
+| Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 153, 117, 65 Hz |
+| Toms, 60 dB down at the note | 1.5–5 s | 0.9–1.5 s |
+| Hi-hat closed, half, open (4 kHz) | 0.2–0.3, 1.6–1.9, ~5 s | 0.2, 2.3, 3.0 s |
+| Crash at 1, 4, 8 kHz | 4.7–5, 2.5–3.4, 1.7–2.5 s | 4.9, 3.3, 2.5 s |
+| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 9, 5.3, 3.5 s |
+| Guitar at 1, 4 kHz | 2.8–5.8, 1.2–2.4 s | 3.0, 0.9 s |
+
+Still short of the real ones: the toms' ring, the click of a kick miked close to the beater (the kit's is as dull as
+a jazz kick's), the toms' stick attack above 2 kHz, and the open hats' ring.
+`examples/song.json` plays every piece: `resonant render examples/song.json --spectrogram song.png`.
 
 ## Speed
 
 The groove (8 s) renders natively in 1.01 s on all threads (about 8 times real time), against 1.50 s with a
 thread a voice: step 12 splits the slowest voice, the hi-hat, by rows (`docs/native.md`, step 12, measured on a
-Ryzen 9 9900X). Nothing is open here.
+Ryzen 9 9900X). Those are at the grids the page plays live. An offline render now takes the finer ones (above),
+at about a third of the speed: `examples/groove.json` (6 s) in 2.9 s, against 1.0 s; `gridSize` has the old ones back.

@@ -144,7 +144,7 @@ double discWeight(const BesselTable &T, unsigned m, double j, double a, double n
 }
 
 /** The close mic over the batter: Rayleigh's integral without the travel time (src/kick/model.js closeMic). */
-void closeMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0) {
+void closeMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0, double from) {
   constexpr unsigned NR = 48, NT = 96;
   const double rm = fm * a;
   const BesselTable &T = table();
@@ -161,7 +161,7 @@ void closeMic(const std::vector<HeadMode> &kept, double a, double fm, double hm,
   const double dA = (a / NR) * ((2 * PI) / NT);
   for (std::size_t i = 0; i < kept.size(); i++) {
     const HeadMode &md = kept[i];
-    if (md.head != 0) continue;
+    if (md.head != 0 || md.w < from) continue;
     double s = 0;
     for (unsigned ir = 0; ir < NR; ir++) {
       const double r = ((ir + 0.5) / NR) * a;
@@ -345,7 +345,7 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
 
   auto decay = [&](double w) {
     const double f = w / (2 * PI), x = f / 1000;
-    return 6.9 / P.t60 + ((P.hfDb / 8.686) * (x * x)) / (1 + f / 4000);
+    return 6.9 / P.t60 + ((P.hfDb / 8.686) * (x * x)) / (1 + f / 500);
   };
   for (auto *v : {&K.A1, &K.A2, &K.UD, &K.UDH, &K.K1, &K.K2, &K.LAM, &K.KIN, &K.VOL, &K.W, &K.TOP0}) v->assign(M, 0);
   for (std::size_t i = 0; i < kept.size(); i++) {
@@ -362,7 +362,7 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
     K.VOL[i] = float(md.vol);
     K.W[i] = float(md.w);
   }
-  if (P.topMic) closeMic(kept, a, (*P.topMic)[0], (*P.topMic)[1], K.TOP0);
+  if (P.topMic) closeMic(kept, a, (*P.topMic)[0], (*P.topMic)[1], K.TOP0, 2 * PI * P.topFrom);
   if (port) {
     const unsigned i = M - 1;
     const double wP = 2 * PI * 60, dec = wP / (2 * P.portQ), s0 = coefs(0, dec, h).s0;
@@ -379,7 +379,7 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   for (unsigned k = 0; k < NC; k++) {
     const AirMode &cm = sys.cav[k];
     // the air modes take the plain central-difference stiffness h^2 w^2: the explicit coupling stays stable
-    const double s0 = coefs(cm.w, cm.w / (2 * P.cavQ) + 3, h).s0, Kt = h * h * cm.w * cm.w;
+    const double s0 = coefs(cm.w, cm.w / (2 * P.cavQ) + 1, h).s0, Kt = h * h * cm.w * cm.w;
     K.CW[k] = float(cm.w);
     K.B1[k] = float((2 - Kt) / (1 + s0));
     K.B2[k] = float((1 - s0) / (1 + s0));

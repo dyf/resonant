@@ -295,7 +295,8 @@ its stretching crash; what is new is in the engine:
 - **Controls:** Pedal (open … pressed), the Foot (button or hold F) for a fast
   close: the chick. Thickness, Wash, Damping as for the cymbal.
 - **Units:** displacement 0.14 per mm, set so a full stick hit moves the edge
-  about 1.5 mm; the open gap is 9 mm and full pedal presses 1.5 mm past touching.
+  about 1.5 mm; the open gap is 9 mm and full pedal presses 1.5 mm past touching. The gap
+  closes fast at first (as (1 − pedal)²): half-open, where they sizzle, is about 0.6, and from 0.75 they are shut.
 
 ## Playing a kit
 
@@ -419,8 +420,8 @@ wooden tip or a soft felt mallet).
 A 34-inch-scale electric bass (`src/strings`, `instruments/strings.js`): four roundwound strings, E A D G, as modes.
 Each string is pinned at the bridge and at the fret that stops it: a stiff string (inharmonicity B 6e-5 on the
 E to 2.2e-4 on the G, open), in two polarizations (vertical, towards the frets and the pickups, a little more
-damped; horizontal, a hair higher, so the two beat slowly), losses s0 + s2 f² per mode (s2 grows with the
-strings' age), and Kirchhoff–Carrier tension modulation (a hard pluck starts a few cents sharp and settles).
+damped; horizontal, a hair higher, so the two beat slowly), losses s0 + s1 f + s2 f² per mode (s1 and s2 grow with
+the strings' age; fitted to recorded strings), and Kirchhoff–Carrier tension modulation (a hard pluck starts a few cents sharp and settles).
 About 540 modes in all, up to 5 kHz.
 
 - **Hands:** a pluck pulls the string with a force that rises smoothly over a few milliseconds (a pick) to a
@@ -496,7 +497,8 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   loading and damping: the compressing modes radiate well and die in tens of
   milliseconds; the boom radiates as a dipole, weakly, and lasts. Without this
   the model rang at ~190 Hz. The front mic is the far field of both heads
-  (the batter delayed by the shell); the inside mic is the pressure in the shell.
+  (the batter delayed by the shell); the inside mic is the pressure in the shell,
+  and above the air's 1.2 kHz the batter itself (Rayleigh's integral, as the toms' close mic): the beater's click.
 - **Pitch glide**: each head's tension rises with its stretch
   (Kirchhoff–Carrier), entered by a scalar auxiliary variable so the energy can
   only fall; a hard stroke starts up to a few semitones sharp.

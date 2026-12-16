@@ -4,6 +4,7 @@
 
 - a score renders to the same bytes as resonant-render's (mix and stems), on the CPU and the GPU, any thread count;
 - the Session's methods make the score they say (a session built by hand plays as the score loaded);
+- a caller whose thread flushes subnormal floats to zero gets those bytes too, and keeps its mode;
 - observation: a piece's picture at chosen times, still before its stroke and moving after, as the page draws it.
 """
 import json
@@ -14,6 +15,7 @@ import sys
 import numpy as np
 import pytest
 
+import kernels as K
 import renders as R
 
 PY = R.ROOT / 'build-native' / 'python'
@@ -321,3 +323,18 @@ def test_off_the_instrument(resonant):
     s.set('drum', at=0.1, shape='star').strike('drum', at=0.2, where=between)
     with pytest.raises(ValueError, match='at 0.2 s lands off the drum'):
         s.render(seconds=0.3)
+
+
+def test_whatever_the_callers_float_mode(resonant, tmp_path):
+    """the engine computes in its own mode (runtime/include/resonant/floatmode.hpp) and gives the thread's back"""
+    lib = K.load()
+    lib.kit_ftz()   # this thread flushes subnormals to zero from here on
+    tiny = np.full(4, 1e-39, np.float32)
+    flushes = bool((tiny * np.float32(0.5) == 0).all())
+    score = R.SCORES['groove']
+    ref = native(score, tmp_path)
+    for threads in (1, 4):
+        r = resonant.Session(threads=threads).load_score(score).render(stems=True)
+        for p, x in r.stems.items():
+            assert np.array_equal(x, ref[p]), f'{p}: not resonant-render\'s bytes ({threads} threads)'
+    assert bool((tiny * np.float32(0.5) == 0).all()) == flushes

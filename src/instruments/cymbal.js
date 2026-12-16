@@ -18,7 +18,7 @@ export const cymbal = {
   controls: [slider('size', 'Size', ['14″', '22″'], 18, { min: 14, max: 22, step: 1 }), THICKNESS, WASH, DAMPING, MALLET],
   look: 1,
   prefer: 'gpu', cpuCost: 0.8,   // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
-  output: { pickup: 'acceleration', gain: 40 },
+  output: { pickup: 'acceleration', gain: 70 },
   // the same plate for its grid on either backend (R / G alike), as the other instruments: with the GPU's R 25.6 a
   // grid size given to both put the mic and the strokes elsewhere on the plate, the ride 20% louder on the GPU
   grid: { gpu: { G: 64, R: (64 * 12) / 28 }, cpu: { G: 28, R: 12 } },
@@ -51,9 +51,9 @@ export const cymbal = {
     params: `
       let r = (K * fs) / 48000.0;                       // steps per 48 kHz sample: keeps tones and decay rate-independent
       let mu = ((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0)) / r;   // per-step stiffness
-      let T60 = 0.6 + 9.0 * pow(1.0 - damp, 1.5);
+      let T60 = 0.6 + 26.0 * pow(1.0 - damp, 4.5);         // ~27 s untouched; a thin crash 5 s, a ride 15 s
       // s1 was tuned at 4 steps per 48 kHz sample; coupling strength per step^2: 300 per (48 kHz sample)^2 at full wash
-      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((3e-6 + 1e-5 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);`,
+      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((5e-6 + 6e-6 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);`,
   },
   steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
   setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },

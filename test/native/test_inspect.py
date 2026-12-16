@@ -64,8 +64,8 @@ def test_every_sample_on_the_grid(piece):
 
 @pytest.mark.parametrize('piece', ['crash', 'ride'])
 def test_every_sample_on_the_modes(piece):
-    """a cymbal ringing on its modes: from any three states in a row each mode's per-sample recurrence is fitted,
-    and it predicts every later state (to float rounding); its angle is the mode's frequency as reported"""
+    """a cymbal ringing on its modes: each mode's per-sample recurrence, fitted over the states (least squares: three
+    in a row are too few for a 50 Hz mode in float32), predicts every next state (to float rounding); its angle is the mode's frequency as reported"""
     import resonant
     s = resonant.Session().add(piece).strike(piece, at=0.0, velocity=0.3)
     s.render(seconds=1.02, inspect=samples(1.0, 400))
@@ -77,10 +77,9 @@ def test_every_sample_on_the_modes(piece):
     assert M == len(ins[0].freqs) > 100
     A = np.zeros((M, 2, 2))
     for m in range(M):
-        S = np.array([[X[0, m], Y[0, m]], [X[1, m], Y[1, m]]])
-        if abs(np.linalg.det(S)) > 1e-30:
-            A[m, 0] = np.linalg.solve(S, [X[1, m], X[2, m]])
-            A[m, 1] = np.linalg.solve(S, [Y[1, m], Y[2, m]])
+        S = np.stack([X[:-1, m], Y[:-1, m]], -1)
+        if np.abs(S).max() > 1e-15:
+            A[m] = np.linalg.lstsq(S / np.abs(S).max(), np.stack([X[1:, m], Y[1:, m]], -1) / np.abs(S).max(), rcond=None)[0].T
     P = np.einsum('mij,smj->smi', A, np.stack([X[:-1], Y[:-1]], -1))[:, :, 0]
     err = np.linalg.norm(P - X[1:], axis=1) / np.linalg.norm(X[1:], axis=1)
     assert err[2:].max() < 1e-4, f'{piece}: a state off its modes\' recurrence by {err[2:].max():.2e} at {2 + err[2:].argmax()}'

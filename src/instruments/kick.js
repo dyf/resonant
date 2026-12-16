@@ -15,12 +15,12 @@ export const kick = {
   id: 'kick',
   name: 'Kick',
   controls: [
-    slider('tension', 'Batter tuning', ['slack, low', 'tight, high'], 0.4),
+    slider('tension', 'Batter tuning', ['slack, low', 'tight, high'], 0.45),
     slider('reso', 'Front head', ['lower than the batter', 'higher'], 0.2, { min: -1 }),
     choice('port', 'Port in the front head', [[0, 'None'], [4, '4″'], [6, '6″']], 0),
     choice('kmic', 'Microphone', [['inside', 'Inside'], ['front', '1 m in front']], 'inside', { on: 'setKickMic' }),
-    slider('damp', 'Muffling', ['ringing', 'muffled'], 0.3),
-    slider('hard', 'Beater', ['felt', 'plastic'], 0.55, { on: 'setBeater' }),
+    slider('damp', 'Muffling', ['ringing', 'muffled'], 0.45),
+    slider('hard', 'Beater', ['felt', 'plastic'], 0.7),
   ],
   kind: 'kick',
   prefer: 'cpu', cpuCost: 0.3,   // where Auto runs it: its modes run at ~4× real time on a CPU thread, 1.5× on the GPU
@@ -30,15 +30,19 @@ export const kick = {
   geometry: { mask: SHAPES.round, fields: {} },
   steps: () => 1,
   noPitch: ['', ''],
-  outGain: { inside: 1 / 800, front: 1 / 24 },          // Pa -> output units, about the drum's level for a full stroke
+  outGain: { inside: 1 / 350, front: 1 / 24 },          // Pa -> output units, about the drum's level for a full stroke
 
   /** Physical parameters from the page's controls. */
   modelParams(ui) {
-    const fB = 32 * pow(2, 1.4 * ui.tension);           // batter in vacuo 32–85 Hz
+    const fB = 46 * pow(2, ui.tension);                 // batter in vacuo 46–92 Hz: 37–72 Hz on the drum
     return {
       fB, fR: fB * pow(2, 0.5 * (ui.reso ?? 0.2)),       // resonant head up to half an octave either way
       t60: 2.5 * pow(0.05, ui.damp),                     // ringing 2.5 s ... muffled 0.13 s
-      hfDb: 60 * pow(10, ui.damp),
+      hfDb: 140 * pow(10, ui.damp),
+      cavQ: 200 * pow(0.05, ui.damp),                   // the pillow muffles the air too
+      mic: [0.05, 0, 0.05], topMic: [0.18, 0.05, 0], topFrom: 1200,           // the inside mic's click: the batter's modes above the air's
+      beatRad: 0.03 * pow(0.2, ui.hard),                // what touches the head: a flat felt 6 cm across, a round plastic one 1 cm
+      fmaxB: 8000,
       portR: PORTS[ui.port ?? 0] ?? 0,
       strikeAt: [0.05, 0.35, 0.65],                     // the beater may be set anywhere from the centre out
     };

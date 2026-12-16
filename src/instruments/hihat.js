@@ -44,7 +44,7 @@ export const hihat = {
   look: 2,
   prefer: 'gpu', cpuCost: 0.8,   // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
-  output: { pickup: 'acceleration', gain: 40 },
+  output: { pickup: 'acceleration', gain: 16 },
   // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
   grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 32, R: 15.5 } },
   draw: { xc: XC, rd: RD },
@@ -76,7 +76,7 @@ export const hihat = {
 
   /** The pedal: rod position (displacement units) for pedal 0 (up, open) ... 1 (down, pressed). */
   OPEN: 9 * MM, PRESS: 1.5 * MM,
-  rodTarget(pedal) { return this.OPEN - pedal * (this.OPEN + this.PRESS); },
+  rodTarget(pedal) { return this.OPEN * (1 - pedal) * (1 - pedal) - pedal * this.PRESS; },   // half-open (they sizzle) about 0.6; closed from 0.75
 
   // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
   control: {
@@ -85,11 +85,11 @@ export const hihat = {
     params: `
       let r = (K * fs) / 48000.0;
       let mu = (0.5 + 0.45 * tension) / r;
-      let T60 = 0.4 + 6.0 * pow(1.0 - damp, 1.5);
-      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((4e-6 + 1.2e-5 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);
+      let T60 = 0.4 + 14.0 * pow(1.0 - damp, 2.5);
+      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((2e-6 + 1.2e-5 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);
       // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth
       // per step), viscosity, rub (a fraction per 48 kHz sample, per step), the felt
-      $ck = 400.0 / (r * r); $cl = 0.0 * r; $cv = 0.05 / r; $cf = 1.0 - pow(1.0 - 0.01, 1.0 / r); $sf = 0.0005 / r;
+      $ck = 400.0 / (r * r); $cl = 0.0 * r; $cv = 0.05 / r; $cf = 1.0 - pow(1.0 - 0.01, 1.0 / r); $sf = 0.0003 / r;
       // squeeze film: relative damping rate ~80/s at a 0.5 mm gap over a ~2 cm band (12 mu L^2 / h^3 / (rho H)), per step
       $sq = (1.0 * 80.0 * pow(0.5 * ${lit(MM)}, 3.0)) / (fs * K); $sm = 0.05 * ${lit(MM)}; $cx = 1.0;`,
   },

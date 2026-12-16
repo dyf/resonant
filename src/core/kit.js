@@ -46,8 +46,8 @@ export const PIECES = {
     gm: { 49: [null, 1], 57: [null, 1], 52: [null, 1], 55: [[0.7, 0.1], 0.8] },   // crash 1 and 2, china, splash
   },
   ride: {
-    inst: 'cymbal', name: 'Ride', preset: { size: 21, tension: 0.7, wash: 0.25, damp: 0.25, hard: 0.8 },
-    mic: [0.5, 0.35], gain: 0.75, pan: 0.5, key: 'Quote', at: [0.5, 0.1],
+    inst: 'cymbal', name: 'Ride', preset: { size: 21, tension: 0.7, wash: 0.05, damp: 0.12, hard: 1 },   // heavy: it rings ~15 s; the mic near the stick: the ping over the wash
+    mic: [0.55, 0.1], gain: 0.12, pan: 0.5, key: 'Quote', at: [0.5, 0.1],
     gm: { 51: [[0.5, 0.1], 0.85], 59: [[0.5, 0.1], 0.85], 53: [[0.12, 0.05], 0.9] },   // ride, ride 2, bell
   },
   drum: {   // the shaped drum: no key, no notes: for playing with on its own
@@ -57,7 +57,7 @@ export const PIECES = {
     inst: 'bass', name: 'Bass', gain: 0.9, pan: 0, melodic: 'rest',
   },
   guitar: {   // notes on MIDI channel 2, and chords from GUITAR_KEYS
-    inst: 'guitar', name: 'Guitar', gain: 0.75, pan: 0.3, melodic: 1,
+    inst: 'guitar', name: 'Guitar', gain: 0.45, pan: 0.3, melodic: 1,
   },
 };
 /** The number row strums the guitar: power chords, then open chords. */

@@ -1,3 +1,4 @@
+#include "resonant/floatmode.hpp"
 #include "resonant/session.hpp"
 
 #include <algorithm>
@@ -299,7 +300,7 @@ std::optional<std::pair<double, double>> Voice::rodAt(double rate) const {
   if (!def.rod) return std::nullopt;
   const double p = foot_.value_or(false) ? 1 : pedal_ ? *pedal_ : ui_ ? ui_->num("pedal", 0) : 0;
   const auto [open, press] = *def.rod;
-  return std::pair{open - p * (open + press), rate};
+  return std::pair{open * (1 - p) * (1 - p) - p * press, rate};
 }
 void Voice::moveRod(double rate) {
   const auto r = rodAt(rate);
@@ -405,7 +406,7 @@ class GridVoice : public Voice {
     // the grid: the piece's own size, if it chose one, within what the engine holds
     const unsigned max = spec_.kernels.gmax();
     const auto chosen = session_.gridSizeOf(pieceOf());
-    const unsigned G = std::max(16u, std::min(max, chosen.value_or(spec_.cpu.G)));
+    const unsigned G = std::max(16u, std::min(max, chosen.value_or(session_.fine ? spec_.fine : spec_.cpu.G)));
     const double R = (spec_.cpu.R * G) / spec_.cpu.G;
     grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""));
     fs_ = ui_->num("simRate", NAN);
@@ -477,7 +478,7 @@ class KickVoice : public Voice {
  private:
   void send(KickMsg m) { audio().to(id, VoiceMsg{std::move(m)}); }
   std::string micName() const { return ui_->word("kmic", kickMicDefault(def.id)); }
-  Outside outside() const { return micName() == "top" ? Outside{0, 1} : Outside{1, 0}; }
+  Outside outside() const { return micName() == "front" ? Outside{1, 0} : Outside{0, 1}; }
   void sendMic() {
     const std::string mic = micName();
     send(KickMic{mic, kickOutGain(def.id, mic), outside()});
@@ -825,7 +826,9 @@ Offline::Offline(double rate, std::uint32_t seed, GpuHost *gpu, bool wire)
       rate_(rate),
       mixer_(rate, [this] { return double(n_) / rate_; }),
       wire_(wire ? loopback(mixer_) : nullptr),
-      session_(wire_ ? *wire_ : static_cast<Audio &>(mixer_), seed, gpu) {}
+      session_(wire_ ? *wire_ : static_cast<Audio &>(mixer_), seed, gpu) {
+  session_.fine = true;
+}
 Offline::~Offline() = default;
 
 struct Offline::Run {
@@ -971,6 +974,7 @@ void Offline::apply(const Json &e) {
 }
 
 Offline::Result Offline::render(const Json &score, bool stems) {
+  const FloatMode mode;
   start(score, stems);
   while (advance()) {
     while (gpu_ && gpu_->reading()) {
@@ -983,6 +987,7 @@ Offline::Result Offline::render(const Json &score, bool stems) {
 }
 
 void Offline::start(const Json &scoreIn, bool stems) {
+  const FloatMode mode;
   Session &s = session_;
   run_ = std::make_unique<Run>();
   Run &R = *run_;
@@ -1064,6 +1069,7 @@ void Offline::start(const Json &scoreIn, bool stems) {
 }
 
 bool Offline::advance() {
+  const FloatMode mode;
   Run &R = *run_;
   if (n_ >= R.total) return false;
   // the events due by the end of this chunk (and a little beyond), with their times; then every GPU voice's batch
@@ -1076,6 +1082,7 @@ bool Offline::advance() {
 }
 
 void Offline::open(const Json &score, bool stems) {
+  const FloatMode mode;
   start(score, stems);
   Run &R = *run_;
   R.open = true;
@@ -1094,6 +1101,7 @@ double Offline::horizon() const {
 }
 
 Offline::Result Offline::step(std::size_t samples) {
+  const FloatMode mode;
   if (!stepping()) throw std::logic_error("not stepping: open() first");
   Run &R = *run_;
   const std::size_t L = (samples + BLOCK - 1) / BLOCK * BLOCK;
@@ -1133,6 +1141,7 @@ Offline::Result Offline::step(std::size_t samples) {
 }
 
 void Offline::add(Json e) {
+  const FloatMode mode;
   if (!stepping()) throw std::logic_error("not stepping: open() first");
   Run &R = *run_;
   const std::string piece = e.str("piece").value_or("");
@@ -1177,6 +1186,7 @@ std::optional<Offline::Snapshot> Offline::look(const std::string &piece) {
 Clock Offline::clock() const { return {true, double(n_) / rate_, rate_, (CHUNK + MARGIN) / rate_, 4096}; }
 
 bool Offline::again() {
+  const FloatMode mode;
   // a batch cut short (at an event that must wait for the next) leaves its voice behind: tick again (a voice as
   // far ahead as it wants sends nothing), as src/core/offline.js does
   Run &R = *run_;
@@ -1186,6 +1196,7 @@ bool Offline::again() {
 }
 
 void Offline::mix() {
+  const FloatMode mode;
   Run &R = *run_;
   if (gpu_ && !gpu_->errors().empty()) throw std::runtime_error("the engine failed: " + gpu_->errors().front());
   const std::size_t end = std::min<std::size_t>(R.total, n_ + CHUNK);
@@ -1201,6 +1212,7 @@ void Offline::mix() {
 }
 
 Offline::Result Offline::finish() {
+  const FloatMode mode;
   snap(true);   // times at or past the end: the pictures as the render ends
   collectInspections();
   {   // in time order, then the pieces' order
