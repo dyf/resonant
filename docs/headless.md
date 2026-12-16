@@ -108,6 +108,24 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
   player usually hits, scattered a little (seeded). `set` changes a piece's settings at `t`, as its control
   would.
 
+| gesture | played on | fields |
+|---|---|---|
+| `strike` | drums, cymbals | `vel` 0 to 1 (1 if not given); `where` [x, y]: near that spot, scattered; or `u` [x, y]: exactly there (the centre is [0, 0], the rim 1 from it) |
+| `press` | drums, cymbals | `on`: a finger rests at `u`, or lifts; `rub` 0 to 1: how fast it moves |
+| `pedal` | hi-hat | `value` 0 (open) to 1 (closed); `fast`, `follow`: how quickly the rod goes there |
+| `foot` | hi-hat | `down`: the foot stamps the pedal (the chick), or lets it go |
+| `note` | bass, guitar | `on`; `pitch` (a MIDI note: bass 28 to 63, guitar 40 to 86), or string `s` and `fret`; `vel`; `slide` |
+| `chord` | bass, guitar | `on`; `frets`: one a string from the lowest, `null` for a string not played; `vel`; `up`: an upstroke |
+| `bend` | bass, guitar | `semis`, `vib`: semitones bent, and the vibrato's depth |
+
+A score with a mistake in it doesn't play: a piece, setting, gesture or field that isn't there, a value out of its
+range, a pitch no string has or a stroke that lands off its instrument is an error that says which event, and what
+would be right (`runtime/src/score.cpp`):
+
+```
+event 3 (at 1.5 s): snare strike has no field 'velocty': it takes vel, where, u
+```
+
 Natively (`docs/native.md`, modules 9 and 10):
 
 ```
@@ -137,7 +155,7 @@ where they take a score, and `resonant midi` (or `resonant.midi_score`) writes t
 with the pieces' `gm` notes and `cc` controllers in `src/core/kit.js`): channel 10 plays the drums by the
 General MIDI drum map (a strike lands where the piece's player hits, scattered, unless its note names a spot: a
 rim shot, the bell), channel 2 the guitar and every other channel the bass, by pitch; the pitch wheel bends two
-semitones either way and the mod wheel adds vibrato; the foot controller (4) moves the hi-hat's pedal, and the
+semitones either way and the mod wheel adds vibrato; a note no string can play is left out; the foot controller (4) moves the hi-hat's pedal, and the
 pedal note (44) is a quick chick. Times follow the file's tempo map (or SMPTE frames). The kit is the pieces it
 plays, with their defaults: add settings to the written score to change them.
 
@@ -161,8 +179,8 @@ resonant.write_wav("out.wav", r.mix, r.rate)     # resonant render's bytes (bits
 
 Each render plays the score from the start: the same bytes as `resonant-render`'s. A `Render` holds the mix, the
 stems (with `stems=True`), the observations and inspections asked for, the rate, the threads used and `unders`
-(GPU batches that came late). A piece or setting the kit doesn't have is a `ValueError` where it is named (`add`,
-`set`, `strike`, ..., `load_score`), not at the render: a piece's settings are its instrument's controls
+(GPU batches that came late). A mistake in the score (above) is a `ValueError` where it is made (`add`,
+`set`, `strike`, ..., `load_score`), not at the render, but for a stroke off its instrument: a piece's settings are its instrument's controls
 (`resonant pieces --controls`) and `backend`, `mic`, `gridSize`, `simRate`; a `set` event may name the
 master's `vol` and `room` too. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its

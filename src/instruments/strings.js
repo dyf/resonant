@@ -30,7 +30,7 @@ function stringSpec({ id, name, def, open, prefer, cpuCost, controls, outGain, i
   return {
     id, name, kind: 'strings', prefer, cpuCost, def, open, ampKind, outGain,
     maxFret: def.frets, scale: def.scale, stringNames: def.strings.map((s) => s.name),
-    gestures: ['note', 'chord'],
+    gestures: ['note', 'chord', 'bend'],
     controls,
     /** The string tables' options from the controls: the pickup blend, the strings' age (more high loss). */
     tables: (ui) => ({ pickup: ui.pickup ?? 0.4, age: 1 + 7 * pow(ui.age ?? 0.25, 1.5), action: ACTION(ui.action ?? 0.45) }),
