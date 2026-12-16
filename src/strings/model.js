@@ -6,7 +6,8 @@
  * two polarizations: vertical (towards the frets and the pickups' poles) and horizontal (along the body). The
  * modes are normalised to unit modal mass: displacement u(x) = sum a_n psi_n(x), psi_n = sqrt(2/(mu L)) sin k_n x.
  *
- * Losses per mode: sigma(f) = s0 + s1 f + s2 f^2 (air and the bridge, internal friction; s1 and s2 grow as strings age), the
+ * Losses per mode: sigma(f) = s0 + s1 f + sn f / f_open + s2 f^2 (air and the bridge, internal friction; all but s0 grow
+ * as strings age; sn: by overtone, the same on every string, which is how a guitar's measure), the
  * vertical polarization a little more damped (the bridge gives that way). Tension modulation (Kirchhoff-Carrier):
  * V = EA/(8 L) (int u_x^2)^2 = beta G^2, G = sum LAM_n a_n^2, LAM_n = k_n^2 / mu, beta = EA / (8 L).
  *
@@ -35,7 +36,7 @@ export const BASS_DEFAULTS = {
     { name: 'G', f: 97.999, T: 175, B: 2.2e-4, core: 0.36e-3 },
   ],
   s0: 0.6,                // 1/s: the fundamental rings ~10 s
-  s1: 2e-4, s2: 1.7e-6,   // 1/s per Hz and Hz^2: ~2.5 s at 1 kHz on new strings
+  s1: 2e-4, sn: 0, s2: 1.7e-6,   // 1/s per Hz and Hz^2: ~2.5 s at 1 kHz on new strings
   vertical: 1.3,          // the vertical polarization's losses relative to the horizontal's
   split: 4e-4,            // the horizontal polarization's frequencies, a little higher (the bridge's stiffness)
   fmax: 5000,             // modes kept up to (Hz, open string)
@@ -54,10 +55,10 @@ export const GUITAR_DEFAULTS = {
     { name: 'B', f: 246.94, T: 68, B: 3.9e-5, core: 0.33e-3 },
     { name: 'e', f: 329.63, T: 72, B: 1.3e-5, core: 0.254e-3 },
   ],
-  s0: 0.6,
-  s1: 8e-4, s2: 8e-8,     // ~4.5 s at 1 kHz, ~1.4 s at 4 kHz on new strings (measured on two guitars: nearly linear)
+  s0: 0.53,
+  s1: 0, sn: 0.074, s2: 0,   // ~4 s at the 10th overtone of any string (measured on two guitars, all six strings)
   vertical: 1.3,
-  split: 3e-4,
+  split: 1.5e-4,          // (measured by how unevenly two guitars' notes fade)
   fmax: 7000,
   pickups: { neck: 0.165, bridge: 0.045, aperture: 0.014, horizontal: 0.15 },   // a two-humbucker guitar's poles
   E_steel: 2e11,
@@ -128,7 +129,7 @@ export function stringTables(P, si, N, fret, fs, out, o, { age = 1, pickup = 0.5
       // the frets meet the vertical swing only
       out.BZ1[i] = pol === 0 && frets[0].x ? norm * sin(k * frets[0].x) : 0;
       out.BZ2[i] = pol === 0 && frets[1].x ? norm * sin(k * frets[1].x) : 0;
-      const dec = (P.s0 + age * (P.s1 * f + P.s2 * f * f)) * (pol === 0 ? P.vertical : 1);
+      const dec = (P.s0 + age * (P.s1 * f + P.sn * (f / s.f) + P.s2 * f * f)) * (pol === 0 ? P.vertical : 1);
       // the exact frequency and decay (as the drum's modes), K1 = 2 - A1 and K2 = 1 - A2 from the doubles
       const R = exp(-dec * h), wd = Math.sqrt(Math.max(w * w - dec * dec, 0));
       const s0 = (1 - R * R) / (1 + R * R), Kt = 2 - 2 * R * cos(wd * h) * (1 + s0);

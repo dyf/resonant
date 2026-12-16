@@ -456,11 +456,13 @@ strings, which move fastest, don't drown the wound ones, as staggered poles bala
   from the low strings, or up with shift; the strings a few milliseconds apart (closer the harder the strum);
   strings outside the shape are damped by the fretting hand. A click plays one string at a fret; MIDI notes on
   channel 2 (several at once land on different strings).
+- **Overtones:** they fade by their number, at the same rate on every string (measured on two guitars), so the thin
+  strings stay bright. The pick pushes mostly along the body: an ordinary note clears the frets, one dug in growls on them.
 - **Palm mute:** a damping on every played string while it rings, from open to chugging.
 - **Amp:** the pickups' resonance; a high-passed, mid-pushed input (as a drive pedal tightens one); two gain
   stages, soft then harder and a little lopsided, at twice the sample rate so their harmonics don't fold back;
   bass, mid and treble; a 4×12 cabinet (the speakers' low resonance, their presence peak, a steep roll-off).
-  Gain goes from clean to high gain, the level roughly even.
+  Gain goes evenly from clean (0) through a light crunch (0.25, the default) to high gain, the level kept about even.
 - **Techniques** (both instruments):
   - *Bends and vibrato:* extra tension on a string, through the same term tension modulation uses (every
     mode's ω² rises by ΔT k²/μ: a whole-step bend lands within a cent), gliding over ~40 ms; vibrato from one

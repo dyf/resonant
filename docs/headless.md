@@ -304,10 +304,11 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Hi-hat closed, half, open (4 kHz) | 0.2–0.3, 1.6–1.9, ~5 s | 0.1, 1.8, 4.2 s |
 | Crash at 1, 4, 8 kHz | 4.7–5, 2.5–3.4, 1.7–2.5 s | 4.9, 3.3, 2.5 s |
 | Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 10, 5.8, 3.9 s |
-| Guitar at 1, 4 kHz | 2.8–5.8, 1.2–2.4 s | 3.0, 0.9 s |
+| Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 3.2, 1.0 s |
+| Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 15–24 |
 
 Still short of the real ones: the toms' stick is about 5 dB soft, a closed hi-hat keeps a hum round 250 Hz that real ones lose sooner, the ride's highs ring
-about twice as long, and the guitar's die a little early.
+about twice as long, and the guitar's low strings lose their highest overtones a little early.
 `examples/song.json` plays every piece, exactly on the grid: `resonant render examples/song.json --spectrogram song.png`.
 `examples/funk.json` does too, swung and with `feel` 0.5.
 

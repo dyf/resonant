@@ -83,6 +83,47 @@ def test_ring(piece, band, lo, hi):
     assert lo <= t <= hi, f'{piece} at {band} Hz: {t:.2f} s'
 
 
+def guitar(event, seconds=2.2, **controls):
+    import resonant
+    s = resonant.Session().add('guitar', **controls).gesture('guitar', at=0.05, on=True, **event)
+    return np.asarray(s.render(seconds=seconds, stems=True).stems['guitar'], float)[int(0.05 * FS):]
+
+
+def overtones(x, f0, at, n=9):
+    """dB: each of a note's first n overtones, in 0.15 s from a time"""
+    s = x[int(at * FS):int((at + 0.15) * FS)]
+    p, f = np.abs(np.fft.rfft(s * np.hanning(len(s)), 1 << 17)), np.fft.rfftfreq(1 << 17, 1 / FS)
+    return np.array([20 * np.log10(p[np.abs(f - k * f0) < 0.2 * f0].max()) for k in range(1, n + 1)])
+
+
+STRINGS = [(40, 82.41), (45, 110), (50, 146.83), (55, 196), (59, 246.94), (64, 329.63)]
+
+
+def test_guitar_overtones():
+    """a guitar's overtones fade by their number, about as fast on every string (two real ones: 8.5 to 28.5 dB a second for
+    the 5th to 9th), so the thin strings stay bright; and at an ordinary strength the pick doesn't rattle them on the frets"""
+    for pitch, f0 in STRINGS:
+        note = {'gesture': 'note', 'pitch': pitch}
+        x = guitar({**note, 'vel': 0.7}, drive=0)
+        fall = (overtones(x, f0, 0.1) - overtones(x, f0, 1.1))[4:].mean()
+        assert 8 < fall < 29, f'{pitch}: {fall:.0f} dB a second'
+        loud, soft = overtones(x, f0, 0.02), overtones(guitar({**note, 'vel': 0.15}, drive=0), f0, 0.02)
+        off = np.abs((loud - loud.max()) - (soft - soft.max())).mean()
+        assert off < 2, f'{pitch}: {off:.1f} dB from its own soft note'
+
+
+def test_guitar_gain():
+    """the gain goes evenly from clean to heavy: a chord about as loud all the way, and held up longer step by step"""
+    level = lambda x, t: 20 * np.log10(x[int(t * FS):int((t + 0.4) * FS)].std())
+    loud, fall = [], []
+    for drive in (0, 0.25, 0.5, 1):
+        x = guitar({'gesture': 'chord', 'frets': [None, 0, 2, 2, 1, 0], 'vel': 0.8}, drive=drive)
+        loud.append(level(x, 0.05))
+        fall.append(level(x, 0.05) - level(x, 1.35))
+    assert max(loud) - min(loud) < 4, loud
+    assert fall[0] > 11 and fall[0] - fall[1] < 4 and 3 < fall[2] < 9 and fall[3] < 2, fall
+
+
 def test_hihat_pedal():
     """open, the hats ring for seconds; half-open they sizzle for one or two; closed they stop"""
     t = {p: ring(played('hihat', 5, pedal=p), 4000) for p in (0, 0.15, 0.6, 0.85, 1)}

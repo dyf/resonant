@@ -4,7 +4,7 @@
   "seed": 4,
   "kit": {
     "hihat": { "pedal": 0.85 },
-    "guitar": { "palm": 0.1, "drive": 0.45 }
+    "guitar": { "palm": 0.1, "drive": 0.3 }
   },
   "patterns": [
     {

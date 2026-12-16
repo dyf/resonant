@@ -1,6 +1,6 @@
 {
   "tempo": 100,
-  "kit": { "hihat": { "pedal": 0.8 }, "guitar": { "palm": 0.3, "drive": 0.3 } },
+  "kit": { "hihat": { "pedal": 0.8 }, "guitar": { "palm": 0.3, "drive": 0.25 } },
   "patterns": [
     {
       "repeat": 2,

@@ -23,20 +23,19 @@ export class StringAmp {
         post: [hp(fs, 40, 0.7), lp(fs, 4000, 0.7)],
       };
     } else {
-      const { tone = 0.55, drive = 0.6, mid = 0.5 } = this.p, F = 2 * fs;
+      const { tone = 0.55, drive = 0.25, mid = 0.5 } = this.p, F = 2 * fs;
       this.chain = {
         pre: [lp(fs, 2500 + 3500 * tone, 1.6), hp(fs, 90 + 60 * drive, 0.7), peak(fs, 750, 0.8, 9 * drive)],
         os: [lp(F, 0.22 * F, 0.6), lp(F, 0.22 * F, 1.3)],   // around the clipping, at twice the rate
-        g: 0.8 + 400 * drive ** 2.5, bias: 0.12, stages: 2,
+        g: 2.5 * 160 ** drive, bias: 0.12, stages: 2,
         post: [shelfLo(fs, 120, 3 - 6 * mid), peak(fs, 650, 0.7, 10 * (mid - 0.5)), shelfHi(fs, 3000, -6 + 12 * tone),
           hp(fs, 75, 0.7), peak(fs, 110, 1.2, 4), peak(fs, 2600, 1.5, 3), lp(fs, 5200, 0.9), lp(fs, 6500, 0.6)],
       };
     }
     this.inGain = this.p.inGain ?? 1;
     const { g, bias, stages } = this.chain;
-    // about the same level whatever the drive: a clipped stage's level grows like tanh of its gain
-    // about the same level whatever the drive (a clean amp is quieter than a clipping one: made up, in part)
-    this.post = stages === 1 ? 0.6 / Math.tanh(g * 0.6) : 0.4 * (1 + 3 * (1 - (this.p.drive ?? 0.6)) ** 2);
+    // about the same level whatever the drive
+    this.post = stages === 1 ? 0.6 / Math.tanh(g * 0.6) : 0.64 * (1 + (14 / g) ** 1.5) ** (2 / 3);
     this.b0 = Math.tanh(bias);
   }
 

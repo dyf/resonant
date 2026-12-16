@@ -17,7 +17,7 @@ const hz = (p) => 440 * 2 ** ((p - 69) / 12);
 /** How each plucking style holds the string: width (m), angle from the vertical, how long it pulls (s), force cap (N). */
 export const HANDS = {
   finger: { width: 0.012, angle: 1.25, time: 0.012, cap: 12 },
-  pick: { width: 0.002, angle: 0.8, time: 0.003, cap: 14 },
+  pick: { width: 0.002, angle: 1.25, time: 0.003, cap: 14 },   // mostly along the body: pushed at the frets, every note rattles
   thumb: { width: 0.02, angle: 0.45, time: 0.02, cap: 12, palm: 7 },   // the palm resting on the strings at the bridge
   // slap: the thumb strikes the low strings down onto the frets over the end of the neck; pop: a finger hooks a
   // high string up and lets it snap back onto them. Both hard and short, so the string rattles on the frets.
@@ -91,7 +91,7 @@ export const bass = stringSpec({
 
 export const guitar = stringSpec({
   id: 'guitar', name: 'Guitar', def: GUITAR_DEFAULTS, open: [40, 45, 50, 55, 59, 64], prefer: 'cpu', cpuCost: 0.1, ampKind: 'guitar',
-  outGain: 0.35, inGain: 0.06, hand: 'pick', spot: 0.5,
+  outGain: 0.35, inGain: 0.1, hand: 'pick', spot: 0.5,
   where: (w) => 0.16 - 0.13 * w,                   // 16 cm (over the neck pickup) .. 3 cm from the bridge
   disp: [2e-4, 2e-3],
   controls: [
@@ -100,8 +100,8 @@ export const guitar = stringSpec({
     slider('palm', 'Palm mute', ['open', 'chugging'], 0, { on: 'next' }),
     slider('action', 'Action', ['low, buzzy', 'high, clean'], 0.45, { on: 'setStrings' }),
     slider('where', 'Picking spot', ['over the neck', 'by the bridge'], 0.5, { on: 'next' }),
-    slider('pickup', 'Pickups', ['neck', 'bridge'], 0.75, { on: 'setStrings' }),
-    slider('drive', 'Gain', ['clean', 'high gain'], 0.55, { on: 'setAmp' }),
+    slider('pickup', 'Pickups', ['neck', 'bridge'], 0.95, { on: 'setStrings' }),
+    slider('drive', 'Gain', ['clean', 'high gain'], 0.25, { on: 'setAmp' }),
     slider('mid', 'Mids', ['scooped', 'pushed'], 0.5, { on: 'setAmp' }),
     slider('tone', 'Treble', ['dark', 'bright'], 0.55, { on: 'setAmp' }),
     slider('age', 'Strings', ['new, bright', 'old, dull'], 0.2, { on: 'setStrings' }),

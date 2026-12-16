@@ -555,7 +555,7 @@ API StringParams *rs_strp_new(int guitar) { return new StringParams(guitar ? gui
 API void rs_strp_free(StringParams *p) { delete p; }
 API int rs_strp_set(StringParams *p, const char *name, double v) {
   const std::string_view n = name;
-  double *x = n == "scale" ? &p->scale : n == "muRef" ? &p->muRef : n == "s0" ? &p->s0 : n == "s1" ? &p->s1 : n == "s2" ? &p->s2
+  double *x = n == "scale" ? &p->scale : n == "muRef" ? &p->muRef : n == "s0" ? &p->s0 : n == "s1" ? &p->s1 : n == "sn" ? &p->sn : n == "s2" ? &p->s2
             : n == "vertical" ? &p->vertical : n == "split" ? &p->split : n == "fmax" ? &p->fmax
             : n == "E_steel" ? &p->E_steel : n == "neck" ? &p->pickups.neck : n == "bridge" ? &p->pickups.bridge
             : n == "aperture" ? &p->pickups.aperture : n == "horizontal" ? &p->pickups.horizontal : nullptr;
