@@ -29,7 +29,10 @@ def play_cymbal(page, backend, crash):
         page.mouse.click(cx - 40, cy + 30)
     else:                                                    # finger press
         page.mouse.move(cx - 40, cy + 30); page.keyboard.down('Shift'); page.mouse.down()
-    page.wait_for_function('document.getElementById("mTitle").textContent.includes("grid")', timeout=20000)
+    try:   # (60 s: a 2-core CI runner on software WebGPU is slow to hand over)
+        page.wait_for_function('document.getElementById("mTitle").textContent.includes("grid")', timeout=60000)
+    except Exception as e:
+        raise AssertionError(f"no grid: {page.inner_text('#mTitle')!r}; {page.inner_text('#stat')!r}") from e
     if not crash:
         page.mouse.up(); page.keyboard.up('Shift')
     page.wait_for_function('document.getElementById("mTitle").textContent.includes("modes")', timeout=120000)

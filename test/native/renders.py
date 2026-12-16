@@ -3,7 +3,9 @@ build in Node: test/native/wasm_render.mjs), and how far apart each piece's stem
 
     uv run python test/native/renders.py    # prints each stem's errors
 """
+import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -67,6 +69,10 @@ def render(score, native):
         out = {'mix': read_wav(d / 'out.wav')}
         for f in (d / 'stems').glob('*.wav'):
             out[f.stem] = read_wav(f)[0]
+        if os.environ.get('RESONANT_KEEP_RENDERS'):   # CI keeps them when a test fails, to compare across platforms
+            tag = hashlib.sha1(json.dumps(score, sort_keys=True).encode()).hexdigest()[:8]
+            shutil.copytree(d, Path(os.environ['RESONANT_KEEP_RENDERS']) / f"{tag}-{'native' if native else 'wasm'}",
+                            dirs_exist_ok=True)
         return out
     finally:
         shutil.rmtree(d, ignore_errors=True)

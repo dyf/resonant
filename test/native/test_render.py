@@ -10,10 +10,12 @@ natively the kernels round differently (FMA, vectors of 8: test_kernels.py), so 
   2e-4 by the contact's end, steady after), -59 measured;
 - the pieces that are not chaotic (the shaped drum, kick, toms, bass, guitar): every stem of whole scores within -40
   dB (-46 measured: the floor tom, its contact as above);
-- the chaotic ones (snare, hi-hat, crash, ride): each stem's band spectrum within 1.5 dB and its envelope within 1.2
-  dB, the step 0 metric. Calibrated: a 1e-7 nudge of the strokes moved the JavaScript against itself by up to 0.73
-  (the crash's spectrum) and 0.80 (the hi-hat's envelope); native against the JavaScript measured 1.22 and 0.97 over
-  four nudges of the groove;
+- the chaotic ones (snare, hi-hat, crash, ride): each stem's band spectrum and its envelope within 1.5 dB, the step
+  0 metric. Calibrated: a 1e-7 nudge of the strokes moved the JavaScript against itself by up to 0.73 (the crash's
+  spectrum) and 0.80 (the hi-hat's envelope); native against the JavaScript measured 1.22 and 0.97 over four nudges
+  of the groove. Tiny nudges understate the spread, though: another compiler perturbs more. In 'more' the ride's
+  envelope reached 1.25 natively on Linux (0.57 on Windows), and WebAssembly against itself, its strokes' velocity
+  nudged by up to 0.8% (inaudible), reached 1.24, with the tail 0.4 to 2.1 dB quieter;
 - the mix: within the step 0 limits (test/reference/renders.js BAND_LIMIT: 1.2 and 0.6; 0.23 and 0.28 measured).
 """
 import json
@@ -30,7 +32,7 @@ pytestmark = pytest.mark.skipif(not R.EXE.exists() or not (R.ROOT / 'dist' / 'ru
 ONSET_LIMIT, CONTACT_LIMIT, LINEAR_LIMIT = -75, -50, -40
 CONTACT = {'kick', 'tom1', 'floor'}
 CHAOTIC = {'snare', 'hihat', 'crash', 'ride'}
-CHAOS_LIMIT, MIX_LIMIT = {'spectrum': 1.5, 'envelope': 1.2}, {'spectrum': 1.2, 'envelope': 0.6}
+CHAOS_LIMIT, MIX_LIMIT = {'spectrum': 1.5, 'envelope': 1.5}, {'spectrum': 1.2, 'envelope': 0.6}
 
 
 @pytest.mark.parametrize('piece', ['kick', 'snare', 'hihat', 'tom1', 'floor', 'crash', 'ride', 'drum', 'bass', 'guitar'])

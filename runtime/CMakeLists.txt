@@ -144,6 +144,11 @@ if(NOT EMSCRIPTEN)
         "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/py.typed")
       nanobind_add_module(_resonant NB_STATIC python/module.cpp)
       target_link_libraries(_resonant PRIVATE resonant)
+      # on Linux and macOS a shared module takes only position-independent code: the engine's libraries it links in too
+      set_target_properties(resonant kit PROPERTIES POSITION_INDEPENDENT_CODE ON)
+      if(TARGET resonant_gpu)
+        set_target_properties(resonant_gpu PROPERTIES POSITION_INDEPENDENT_CODE ON)
+      endif()
       set_target_properties(_resonant PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${PY_OUT}" RUNTIME_OUTPUT_DIRECTORY "${PY_OUT}")
       if(MINGW)
         target_link_options(_resonant PRIVATE -static)   # only Python's DLL, the C runtime's and Dawn's
