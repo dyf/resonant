@@ -308,7 +308,7 @@ The kit's pieces are listed in `src/core/kit.js`: each is an instrument with a p
 the cymbal, at 17" thin and washy and 21" thick and dry), a mic, a level and pan, a key and its General MIDI
 notes; the picker, the key hint and the MIDI map all come from it. The page's view is the whole kit
 (`app/kit-view.js`: each piece's own picture, laid out as the drummer sees it, with where it runs; a click plays
-the piece under it and selects it) or one piece large (a double click, or `#view=piece` in the address). The
+the piece under it and selects it) or one piece large (a click on its name, or `#view=piece` in the address). The
 selected piece's controls and readouts are in the panel; the others keep sounding and keep their own settings. The audio
 thread (`cpu/worklet.js`) mixes all voices, each at its level and pan as the drummer hears them, and the mix
 gets a small room (Freeverb's combs and allpasses; the Room control), a DC blocker and a look-ahead limiter

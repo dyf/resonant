@@ -283,7 +283,8 @@ def test_cpu_voices_share_threads(page, server):
 
 def test_kit_view(page, server):
     """The whole kit at once (the default view): every piece drawn and built; a click plays the piece under it and
-    shows its controls; a double click shows that piece alone, and the view switch comes back."""
+    shows its controls and stays in the kit, even clicked twice; a click on its name shows that piece alone, and the
+    view switch comes back."""
     page.goto(f'{server}/dist/resonant.html#engine=cpu')
     assert page.get_attribute('#layout button[data-v=kit]', 'aria-pressed') == 'true'
     page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
@@ -303,8 +304,14 @@ def test_kit_view(page, server):
     for p in ['snare', 'tom1', 'bass']:
         assert peaks[p]['peak'] > 1e-3, (p, peaks[p])
     assert page.get_attribute('#inst button[data-v=bass]', 'aria-pressed') == 'true'
-    page.mouse.dblclick(*tiles['floor'])
+    page.mouse.dblclick(*tiles['floor'])                  # playing it fast is playing, not opening it
     wait_status(page, 'Floor on the CPU')
+    page.wait_for_timeout(300)
+    assert page.get_attribute('#layout button[data-v=kit]', 'aria-pressed') == 'true'
+    name = next(t['name'] for t in page.evaluate('kitTiles()') if t['piece'] == 'floor')
+    page.mouse.move(box['x'] + name['x'], box['y'] + name['y'])
+    page.wait_for_function('document.getElementById("fig").style.cursor === "pointer"')
+    page.mouse.click(box['x'] + name['x'], box['y'] + name['y'])
     assert page.get_attribute('#layout button[data-v=piece]', 'aria-pressed') == 'true'
     page.evaluate('scrollTo(0, 0)')
     page.click('#layout button[data-v=kit]')
