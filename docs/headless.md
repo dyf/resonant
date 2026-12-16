@@ -126,6 +126,39 @@ would be right (`runtime/src/score.cpp`):
 event 3 (at 1.5 s): snare strike has no field 'velocty': it takes vel, where, u
 ```
 
+### Patterns
+
+A score can also say what each piece plays as a pattern, at a tempo, beside its events or instead of them
+(`examples/patterns.json`):
+
+```json
+{
+  "tempo": 100,
+  "patterns": [
+    { "repeat": 4, "play": {
+      "hihat": "x-x-x-x-x-x-x-x-",
+      "snare": "----X--g-g--X---",
+      "kick":  "X-----x-X-------",
+      "bass":  "E1! - . E1 G1 - . .  A1 - - . B1 - D2 ." } },
+    { "play": { "crash": "X---", "kick": "X---" } }
+  ]
+}
+```
+
+- `patterns`: a list of sections, played one after another from 0 s, or for one section just its patterns
+  (`{"snare": "----X---"}`). A section: `play`, and if wanted `repeat` (1), `steps` to a beat (4: sixteenths; 3:
+  triplets), `swing` (0 to 1: how late every second step comes, at 1 as the last of a triplet) and its own `tempo`.
+- `tempo`: beats a minute, 120 if not given.
+- A drum's or cymbal's pattern is a character a step: `x` a stroke (velocity 0.7), `X` an accent (1), `g` a ghost note
+  (0.3), `1` to `9` a velocity in tenths, `-` or `.` nothing. Each lands where the piece's player hits.
+- The bass's and the guitar's is a word a step: a note (`E1`, `F#2`, `Bb1`; C4 is middle C), or on the guitar a chord
+  (`(Em)`, `(G)`, `(A5)`: the shapes in `src/instruments/strings.js`), with `!` for an accent; `-` holds it on, `.`
+  lets it go.
+- Spaces and `|` are only for reading. A shorter pattern repeats to fill the section's longest, and must fit it a
+  whole number of times (so a miscounted bar is an error).
+
+They become events (`runtime/src/patterns.cpp`) before anything plays.
+
 Natively (`docs/native.md`, modules 9 and 10):
 
 ```
@@ -143,7 +176,7 @@ With the Python package installed (below), the same as a command, with the same 
 
 ```
 resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s] [--seed n]
-                [--bits 16|24|32] [--threads n]
+                [--bits 16|24|32] [--threads n] [--spectrogram out.png]
 resonant midi song.mid [-o score.json]
 resonant pieces [--controls]
 ```
@@ -155,9 +188,21 @@ where they take a score, and `resonant midi` (or `resonant.midi_score`) writes t
 with the pieces' `gm` notes and `cc` controllers in `src/core/kit.js`): channel 10 plays the drums by the
 General MIDI drum map (a strike lands where the piece's player hits, scattered, unless its note names a spot: a
 rim shot, the bell), channel 2 the guitar and every other channel the bass, by pitch; the pitch wheel bends two
-semitones either way and the mod wheel adds vibrato; a note no string can play is left out; the foot controller (4) moves the hi-hat's pedal, and the
+semitones either way and the mod wheel adds vibrato; a note no string or piece plays is left out, and how many is said; the foot controller (4) moves the hi-hat's pedal, and the
 pedal note (44) is a quick chick. Times follow the file's tempo map (or SMPTE frames). The kit is the pieces it
 plays, with their defaults: add settings to the written score to change them.
+
+### Seeing the sound
+
+`resonant render --spectrogram out.png` (from Python, `r.spectrogram("out.png")` on a render with `stems=True`) draws
+what was rendered: the mix, then a strip a piece, in the kit's order, on one time axis; frequency goes up, in octaves
+from 30 Hz to 16 kHz, and louder is darker. Each strip is drawn against its own loudest (70 dB from dark to nothing),
+so a quiet piece still shows; how loud it is is written beside it. The ticks over a piece's strip are its strokes and
+notes, taller for a harder one. `python/resonant/picture.py` needs only NumPy.
+
+The command also prints each piece's level in dB (`r.levels()`): `loud`, the RMS of its loudest 0.4 s, and `peak`, both
+at its level in the mix and before the master, so the pieces compare with each other; and the hits and notes that made
+no sound (under -70 dB for the 0.1 s after them: one that comes while the piece still rings is not caught).
 
 ### From Python
 
@@ -172,9 +217,11 @@ sim = resonant.Session(threads=8)                # rate, backend, seed: the scor
 sim.load_score("examples/groove.json")           # or sim.add("snare", tension=0.8) and events:
 sim.set("snare", tension=0.85, at=2.5)           # set, strike, note, gesture (any of a score's)
 sim.strike("snare", velocity=0.9, at=3.0)
+sim.pattern({"hihat": "x-x-x-x-"}, tempo=100, repeat=2, at=3.5)   # at: else where the last pattern ended
 r = sim.render(seconds=6, stems=True, observe=[3.0, 3.1])   # a Render: r.mix (2, n) float32, r.stems {piece: (n,)}
 sim.observe("snare")                             # [Observation(t, engine, modes, u, e, strings, ...)]: r.observations
 resonant.write_wav("out.wav", r.mix, r.rate)     # resonant render's bytes (bits=32, 24 or 16)
+r.spectrogram("out.png")                         # the sound as a picture; r.levels(): how loud each piece is
 ```
 
 Each render plays the score from the start: the same bytes as `resonant-render`'s. A `Render` holds the mix, the

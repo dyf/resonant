@@ -16,4 +16,13 @@ void checkEvent(const Json &event);
 /** A piece's settings, as the score's kit has them. */
 void checkSettings(const std::string &piece, const Json &settings);
 
+/** Patterns as timed events, in time order, and when the last section ends (s). tempo: beats a minute (none: 120). */
+struct PatternEvents {
+  Json::Array events;
+  double seconds = 0;
+};
+PatternEvents patternEvents(const Json &patterns, const Json *tempo);
+/** A score checked (checkScore), its patterns and tempo turned into events: what Offline plays. */
+Json expandScore(const Json &score);
+
 }  // namespace resonant

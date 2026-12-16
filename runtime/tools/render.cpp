@@ -73,7 +73,9 @@ int main(int argc, char **argv) {
     ss << f.rdbuf();
     const std::string text = ss.str();
     const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t *>(text.data()), text.size());
-    Json score = isMidi(bytes) ? midiScore(bytes) : Json::parse(text);   // a MIDI file plays as its score
+    unsigned leftOut = 0;
+    Json score = isMidi(bytes) ? midiScore(bytes, &leftOut) : Json::parse(text);   // a MIDI file plays as its score
+    if (leftOut) std::cerr << pos[0] << ": " << leftOut << " notes left out: nothing in the kit plays them\n";
     if (!backend.empty()) {   // the score's backend, replaced
       checkScore(score);
       Json::Object o;
@@ -81,7 +83,7 @@ int main(int argc, char **argv) {
       o.emplace_back("backend", Json(backend));
       score = Json(std::move(o));
     }
-    checkScore(score);
+    score = expandScore(score);
     if (rate == 0) rate = score.num("rate").value_or(48000);
     if (seed < 0) seed = long(score.num("seed").value_or(1));
     GpuHost *host = nullptr;
