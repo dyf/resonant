@@ -60,6 +60,62 @@ def test_notes_and_chords():
                       (0.375, 'note', False, 64, None)]
 
 
+@pytest.mark.parametrize('score', sorted((R.ROOT / 'examples').glob('*.json')), ids=lambda p: p.stem)
+def test_examples_load(score):
+    import resonant
+    assert resonant.Session().load_score(score).events
+
+
+def test_feel():
+    """feel moves strokes off the grid and varies their strength, by as much as it says; none leaves them exactly"""
+    play = {'hihat': 'x-x-x-x-', 'snare': '----x---'}
+    grid = [{'play': play, 'repeat': 100}]
+    exact, half, full = (hits(events(grid, **f), 'hihat') for f in ({}, {'feel': 0.5}, {'feel': 1}))
+    assert exact == hits(events(grid, feel=0), 'hihat') == [(i / 4, 0.7) for i in range(400)]
+    late, hard = np.array([np.subtract(h, exact) for h in (half, full)]).transpose(2, 0, 1)
+    assert 0.010 < late[1].std() < 0.016 and abs(late[1].mean()) < 0.003 and abs(late[1]).max() < 0.3 * 0.125 + 1e-9
+    free = abs(late[1]) < 0.3 * 0.125 - 1e-6   # (not stopped at 0.3 of a step)
+    assert free.sum() > 390 and late[0][free] == pytest.approx(late[1][free] / 2, abs=1e-6), 'half the feel is half as far'
+    assert 0.07 < (hard[1] / 0.7).std() < 0.17 and 0.48 < hard[0].std() / hard[1].std() < 0.55
+    on, off = hard[1][::2].mean(), hard[1][1::2].mean()
+    assert on - off > 0.06, 'harder on the beat than between'
+    # the band wanders together: what two pieces play at once is closer than each is to the grid
+    e = events([{'play': {'kick': 'x---', 'snare': 'x---'}, 'repeat': 400}], feel=1)
+    k, s = (np.array([t for t, _ in hits(e, p)]) - np.arange(400) / 2 for p in ('kick', 'snare'))
+    assert np.corrcoef(k, s)[0, 1] > 0.2 and not np.array_equal(k, s)
+
+
+def test_feel_is_repeatable():
+    """the same for a seed, another for another; what else plays changes nothing, nor does a section before it"""
+    import resonant
+    play = {'hihat': 'x-x-x-x-'}
+    a = events([{'play': play, 'repeat': 8}], feel=0.7)
+    assert a == events([{'play': play, 'repeat': 8}], feel=0.7) == events([{'play': play, 'repeat': 8}], feel=0.7, seed=1)
+    assert a != events([{'play': play, 'repeat': 8}], feel=0.7, seed=2)
+    assert a == resonant.Session(seed=1).load_score({'patterns': [{'play': play, 'repeat': 8, 'feel': 0.7}], 'seed': 2}).events
+    both = events([{'play': {**play, 'kick': 'x-------'}, 'repeat': 8}], feel=0.7)
+    assert a == [e for e in both if e['piece'] == 'hihat']
+    s = resonant.Session().pattern(play, feel=0.7).pattern(play, feel=0.7)
+    t = [h for h, _ in hits(s.events, 'hihat')]
+    assert not np.allclose(np.array(t[4:]) - 0.5, t[:4], atol=1e-4), 'a repeat is not a copy'
+
+
+def test_feel_keeps_the_order():
+    """however loose and fast, swung or not, steps stay in order and each note ends by when the next begins, across
+    sections of different feel too; nothing comes before the start"""
+    secs = [{'play': {'bass': 'E1 E1 - E1', 'hihat': 'xxxx'}, 'repeat': 40, 'swing': i % 2, 'feel': f, 'tempo': b}
+            for i, (f, b) in enumerate([(1, 200), (0, 400), (1, 60), (0.2, 900), (1, 120)] * 3)]
+    e = events(secs)
+    assert min(x['t'] for x in e) >= 0
+    hat = [t for t, _ in hits(e, 'hihat')]
+    assert len(hat) == 160 * 15 and (np.diff(hat) > 0).all()
+    ringing = False
+    for x in (x for x in e if x['piece'] == 'bass'):   # in the order they play
+        assert x['on'] != ringing, f"two {'on' if x['on'] else 'off'} in a row at {x['t']} s"
+        ringing = x['on']
+    assert not ringing
+
+
 @pytest.mark.parametrize('score, why', [
     ({'patterns': {'snaer': 'x'}}, "no piece 'snaer'"),
     ({'patterns': {'snare': 'x-y-'}}, "snare's pattern, step 3, is 'y': a step is x"),
@@ -77,6 +133,9 @@ def test_notes_and_chords():
     ({'patterns': [{'play': {'snare': 'x'}, 'steps': 2.5}]}, 'steps .* must be a whole number from 1 to 64'),
     ({'patterns': {'snare': 'x'}, 'tempo': 0}, 'tempo must be a number from 10'),
     ({'tempo': 100, 'events': []}, "tempo is the patterns'"),
+    ({'feel': 0.5, 'events': []}, "feel is the patterns'"),
+    ({'patterns': {'snare': 'x'}, 'feel': 1.5}, 'feel must be a number from 0 to 1'),
+    ({'patterns': [{'play': {'snare': 'x'}, 'feel': 'loose'}]}, 'section 1: feel must be a number'),
 ])
 def test_mistakes(score, why, tmp_path):
     import resonant
@@ -93,16 +152,19 @@ def test_the_same_in_every_way_in(tmp_path):
     import resonant
     play = {'snare': '--x-', 'bass': 'E1 - . .'}
     score = {'tempo': 90, 'kit': {'snare': {}, 'bass': {}}, 'events': [R.hit(0.1, 'snare', 0.5)],
-             'patterns': [{'play': play, 'repeat': 2, 'swing': 0.5}, {'snare': 'X'}], 'seconds': 2}
+             'patterns': [{'play': play, 'repeat': 2, 'swing': 0.5, 'feel': 0.6}, {'snare': 'X'}], 'seconds': 2, 'seed': 7}
     s = resonant.Session().load_score(score)
     a = s.render().mix
     assert np.array_equal(a, resonant.Session().load_score(s.score()).render().mix)
-    b = (resonant.Session().add('snare').add('bass').strike('snare', 0.5, at=0.1)
-         .pattern(play, tempo=90, repeat=2, swing=0.5).pattern({'snare': 'X'}, tempo=90))
+    b = (resonant.Session(seed=7).add('snare').add('bass').strike('snare', 0.5, at=0.1)
+         .pattern(play, tempo=90, repeat=2, swing=0.5, feel=0.6).pattern({'snare': 'X'}, tempo=90))
     assert np.array_equal(a, b.render(seconds=2).mix)
     (tmp_path / 's.json').write_text(json.dumps(score), encoding='utf-8')
     subprocess.run([str(R.EXE), str(tmp_path / 's.json'), str(tmp_path / 'o.wav')], check=True, capture_output=True)
     assert np.array_equal(a, R.read_wav(tmp_path / 'o.wav'))
+    subprocess.run([str(R.EXE), str(tmp_path / 's.json'), str(tmp_path / 'o.wav'), '--seed', '3'], check=True, capture_output=True)
+    other = resonant.Session(seed=3).load_score(score).render().mix
+    assert np.array_equal(other, R.read_wav(tmp_path / 'o.wav')) and not np.array_equal(other, a), '--seed is the feel\'s too'
     c = resonant.Session().pattern({'snare': 'x'}, at=1.5).pattern({'snare': 'x'})
     assert [e['t'] for e in c.events] == [1.5, 1.625], 'at, and the next where it ended'
 

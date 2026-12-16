@@ -147,8 +147,14 @@ A score can also say what each piece plays as a pattern, at a tempo, beside its 
 
 - `patterns`: a list of sections, played one after another from 0 s, or for one section just its patterns
   (`{"snare": "----X---"}`). A section: `play`, and if wanted `repeat` (1), `steps` to a beat (4: sixteenths; 3:
-  triplets), `swing` (0 to 1: how late every second step comes, at 1 as the last of a triplet) and its own `tempo`.
+  triplets), `swing` (0 to 1: how late every second step comes, at 1 as the last of a triplet) and its own `tempo` and `feel`.
 - `tempo`: beats a minute, 120 if not given.
+- `feel`: how far from exact a person plays it, 0 (the default: exactly as written) to 1; 0.5 is a good player, 1 a
+  loose one. At 1 a piece is off the grid by about 13 ms (one standard deviation): 10 of its own, and 8 of a slow
+  wander the whole band shares. Never by more than 0.3 of a step, so steps stay in order. Strokes and notes vary in
+  strength by about 13%, and are 8% harder on the beat and 8% softer between. At 0.5, half of all that. The score's
+  `seed` (or `--seed`) decides it, so a render repeats; another seed is another take. Where a stroke lands is
+  scattered with or without it. (The amounts are chosen by judgement, not measured from players.)
 - A drum's or cymbal's pattern is a character a step: `x` a stroke (velocity 0.7), `X` an accent (1), `g` a ghost note
   (0.3), `1` to `9` a velocity in tenths, `-` or `.` nothing. Each lands where the piece's player hits.
 - The bass's and the guitar's is a word a step: a note (`E1`, `F#2`, `Bb1`; C4 is middle C), or on the guitar a chord
@@ -217,7 +223,7 @@ sim = resonant.Session(threads=8)                # rate, backend, seed: the scor
 sim.load_score("examples/groove.json")           # or sim.add("snare", tension=0.8) and events:
 sim.set("snare", tension=0.85, at=2.5)           # set, strike, note, gesture (any of a score's)
 sim.strike("snare", velocity=0.9, at=3.0)
-sim.pattern({"hihat": "x-x-x-x-"}, tempo=100, repeat=2, at=3.5)   # at: else where the last pattern ended
+sim.pattern({"hihat": "x-x-x-x-"}, tempo=100, repeat=2, at=3.5, feel=0.5)   # at: else where the last ended
 r = sim.render(seconds=6, stems=True, observe=[3.0, 3.1])   # a Render: r.mix (2, n) float32, r.stems {piece: (n,)}
 sim.observe("snare")                             # [Observation(t, engine, modes, u, e, strings, ...)]: r.observations
 resonant.write_wav("out.wav", r.mix, r.rate)     # resonant render's bytes (bits=32, 24 or 16)
@@ -302,7 +308,8 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 
 Still short of the real ones: the toms' stick is about 5 dB soft, a closed hi-hat keeps a hum round 250 Hz that real ones lose sooner, the ride's highs ring
 about twice as long, and the guitar's die a little early.
-`examples/song.json` plays every piece: `resonant render examples/song.json --spectrogram song.png`.
+`examples/song.json` plays every piece, exactly on the grid: `resonant render examples/song.json --spectrogram song.png`.
+`examples/funk.json` does too, swung and with `feel` 0.5.
 
 ## Speed
 

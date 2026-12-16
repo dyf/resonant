@@ -337,11 +337,12 @@ NB_MODULE(_resonant, m) {
     return nb::make_tuple(score, leftOut);
   }, nb::arg("data"), "A MIDI file's bytes as (a score, JSON text, docs/headless.md, as the page plays live MIDI; how "
                       "many of its notes nothing in the kit plays).");
-  m.def("pattern_events", [](const std::string &patterns, double tempo) {
-    const Json bpm(tempo);
-    PatternEvents p = patternEvents(Json::parse(patterns), &bpm);
+  m.def("pattern_events", [](const std::string &patterns, double tempo, double feel, long seed, double start) {
+    const Json bpm(tempo), loose(feel);
+    PatternEvents p = patternEvents(Json::parse(patterns), &bpm, &loose, std::uint32_t(seed), start);
     return nb::make_tuple(Json(std::move(p.events)).dump(), p.seconds);
-  }, nb::arg("patterns"), nb::arg("tempo"), "Patterns (JSON text) as (their events, JSON text, and when they end, s).");
+  }, nb::arg("patterns"), nb::arg("tempo"), nb::arg("feel"), nb::arg("seed"), nb::arg("start"),
+        "Patterns (JSON text) as (their events, JSON text, and when they end, s).");
   m.def("check_score", [](const std::string &s) { checkScore(Json::parse(s)); }, nb::arg("score"),
         "ValueError if a score (JSON text) has a mistake: what is wrong, and what would be right (resonant/score.hpp).");
   m.def("check_event", [](const std::string &e) { checkEvent(Json::parse(e)); }, nb::arg("event"), "The same for one event.");
