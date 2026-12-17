@@ -261,6 +261,46 @@ def test_strings_play(page, server, engine, inst):
     assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)
 
 
+def test_guitar_chords_and_scratch(page, server):
+    """The guitar's number keys: another set of chords, moved up the neck; S scratches the last chord's strings, a
+    click that is over while the chord still rings; a chord let go doesn't stop the one that replaced it."""
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=cpu')
+    wait_status(page, 'Drum on the')
+    page.click('#inst button[data-v=guitar]')
+    wait_status(page, 'Guitar on the CPU', timeout=120000)
+    page.keyboard.press('1')                               # starts audio
+    page.wait_for_function('() => { const v = kitVoices.get("guitar"); return v && !v.busy; }', timeout=120000)
+    page.wait_for_timeout(1500)
+
+    def after(keys_down, keys_up=()):
+        """the guitar's loudest sample from 0.5 to 0.8 s after the keys go down"""
+        for k in keys_down:
+            page.keyboard.down(k)
+        for k in keys_up:
+            page.keyboard.up(k)
+        page.wait_for_timeout(500)
+        page.evaluate('kitPeaks()')
+        page.wait_for_timeout(300)
+        return page.evaluate('kitPeaks()')['guitar']['peak']
+
+    page.click('#chordSet button[data-v=funk]')
+    page.locator('#neck').fill('2')
+    assert 'guitar chords (Bm7 B7 E9 F♯9 B9 Bm G D A F♯m;' in page.inner_text('#keys')
+    ring = after(['3'])
+    assert page.inner_text('#hz') == 'E9' and page.inner_text('#note') == 'chord, x 7 6 7 7 7'
+    scratch = after(['s'])                                 # the chord's key still down: its strings are stopped
+    assert page.inner_text('#note') == 'scratch, x 7 6 7 7 7'
+    page.keyboard.up('3'); page.keyboard.up('s')
+    assert ring > 1e-3 and scratch < ring / 10, (ring, scratch)
+    page.evaluate('kitPeaks()')
+    page.keyboard.press('s')
+    page.wait_for_timeout(400)
+    assert page.evaluate('kitPeaks()')['guitar']['peak'] > 1e-3, 'the scratch is heard'
+    assert after(['1', '2'], ['1']) > ring / 10, 'the second chord rings on'
+    page.keyboard.up('2')
+    assert not page.errors, page.errors
+
+
 def test_cpu_voices_share_threads(page, server):
     """With fewer cores than voices (here: one thread to spare), CPU voices share the pool's threads, and each
     still plays: a thread holds several voices, each in its own slot."""
