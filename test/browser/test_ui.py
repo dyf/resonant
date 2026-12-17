@@ -321,6 +321,20 @@ def test_cpu_voices_share_threads(page, server):
         assert peaks[i]['where'].startswith('WebAssembly in a thread shared with') and peaks[i]['peak'] > 1e-3, (i, peaks[i])
     assert not page.errors, page.errors
 
+
+def heard(page, pieces, timeout=60):
+    """Wait until each piece has sounded since kitPeaks() was last asked: on a machine too slow for real time (CI: ten
+    pieces on one thread) a stroke can come seconds late."""
+    peaks = {}
+    for _ in range(timeout * 5):
+        for p, v in page.evaluate('kitPeaks()').items():
+            peaks[p] = max(peaks.get(p, 0), v['peak'])
+        if all(peaks.get(p, 0) > 1e-3 for p in pieces):
+            return
+        page.wait_for_timeout(200)
+    raise AssertionError(f'not heard in {timeout} s: {[p for p in pieces if peaks.get(p, 0) <= 1e-3]} of {peaks}')
+
+
 def test_kit_view(page, server):
     """The whole kit at once (the default view): every piece drawn and built; a click plays the piece under it and
     shows its controls and stays in the kit, even clicked twice; a click on its name shows that piece alone, and the
@@ -339,10 +353,7 @@ def test_kit_view(page, server):
     for p in ['snare', 'tom1', 'bass']:
         page.mouse.click(*tiles[p])
         page.wait_for_timeout(150)
-    page.wait_for_timeout(800)
-    peaks = page.evaluate('kitPeaks()')
-    for p in ['snare', 'tom1', 'bass']:
-        assert peaks[p]['peak'] > 1e-3, (p, peaks[p])
+    heard(page, ['snare', 'tom1', 'bass'])
     assert page.get_attribute('#inst button[data-v=bass]', 'aria-pressed') == 'true'
     page.mouse.dblclick(*tiles['floor'])                  # playing it fast is playing, not opening it
     wait_status(page, 'Floor on the CPU')
