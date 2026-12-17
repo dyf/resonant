@@ -143,7 +143,7 @@ struct Hand {
 const Hand &handOf(std::string_view style) {
   static const std::map<std::string, Hand, std::less<>> HANDS = {
       {"finger", {0.012, 1.25, 0.012, 12, {}, {}, {}}},
-      {"pick", {0.002, 0.8, 0.003, 14, {}, {}, {}}},
+      {"pick", {0.002, 1.25, 0.003, 14, {}, {}, {}}},
       {"thumb", {0.02, 0.45, 0.02, 12, 7, {}, {}}},
       {"slap", {0.018, std::numbers::pi, 0.0012, 40, {}, 0.27, 6e-3}},
       {"pop", {0.01, 0, 0.004, 30, {}, 0.22, 5e-3}},
@@ -160,7 +160,7 @@ const Hand *handOrNull(std::string_view style) {
 const StringsDef &stringsDef(std::string_view inst) {
   static const StringParams BASS = bassDefaults(), GUITAR = guitarDefaults();
   static const StringsDef bass{&BASS, {28, 33, 38, 43}, AmpKind::bass, 0.5, 1, "finger", 0.45, {0.2, 0.16}, {3e-4, 3e-3}};
-  static const StringsDef guitar{&GUITAR, {40, 45, 50, 55, 59, 64}, AmpKind::guitar, 0.35, 0.06, "pick", 0.5, {0.16, 0.13},
+  static const StringsDef guitar{&GUITAR, {40, 45, 50, 55, 59, 64}, AmpKind::guitar, 0.35, 0.1, "pick", 0.5, {0.16, 0.13},
                                  {2e-4, 2e-3}};
   if (inst == "bass") return bass;
   if (inst == "guitar") return guitar;

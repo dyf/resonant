@@ -26,7 +26,7 @@ struct StringParams {
   int frets = 0;
   double muRef = 0;
   std::vector<StringSpec> strings;
-  double s0 = 0, s1 = 0, s2 = 0, vertical = 0, split = 0, fmax = 0;
+  double s0 = 0, s1 = 0, sn = 0, s2 = 0, vertical = 0, split = 0, fmax = 0;
   Pickups pickups{};
   double E_steel = 2e11;
 };

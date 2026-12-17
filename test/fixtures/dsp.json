@@ -72,76 +72,76 @@
   "sha": "34d3265f465367040594ce2c003b7b37"
  },
  "amp design: guitar {\"tone\":0,\"drive\":0,\"mid\":0} at 192000": {
-  "sha": "2ffbe35a24fdb14422724d002eb55c4d"
+  "sha": "b5479b0d9c6c0f79a7c453b6dfbfa643"
  },
  "amp design: guitar {\"tone\":0,\"drive\":0,\"mid\":0} at 44100": {
-  "sha": "8084f817408665a0fa335fe66522729d"
+  "sha": "55d49ad02f234e74ebb4c955c967171a"
  },
  "amp design: guitar {\"tone\":0,\"drive\":0,\"mid\":0} at 48000": {
-  "sha": "6a9b23ca415d8a1300cd87d2317f4209"
+  "sha": "3d76343307bd7de215de4766897ccb08"
  },
  "amp design: guitar {\"tone\":0,\"drive\":0,\"mid\":0} at 64000": {
-  "sha": "e4b7fb0f50277e12ec870063ed99b23d"
+  "sha": "0e3687c81f2b32882df4e6f65b147442"
  },
  "amp design: guitar {\"tone\":0,\"drive\":0,\"mid\":0} at 88200": {
-  "sha": "062d6433d85a6faaf86c648af21aecb9"
+  "sha": "2253f2430ccd7ed348d9b30032355908"
  },
  "amp design: guitar {\"tone\":0,\"drive\":0,\"mid\":0} at 96000": {
-  "sha": "d02a7f1931ac680d2f9d8d938362f00c"
+  "sha": "336dd1329f94ab1cb189c92302205f58"
  },
  "amp design: guitar {\"tone\":0.2,\"drive\":0.93,\"mid\":0.66} at 192000": {
-  "sha": "3bb8de58144d79535c8fe607b315882d"
+  "sha": "09d1fbb0dc4dbc84e2dc7925652f1e3b"
  },
  "amp design: guitar {\"tone\":0.2,\"drive\":0.93,\"mid\":0.66} at 44100": {
-  "sha": "62b83a79020292f83ebd45468ec6b042"
+  "sha": "6c4204a25de6833253ea2c87c6597c24"
  },
  "amp design: guitar {\"tone\":0.2,\"drive\":0.93,\"mid\":0.66} at 48000": {
-  "sha": "065c877c76bd53a587d541aa16ff8798"
+  "sha": "9a716788ef73711efaa0cec7c166299a"
  },
  "amp design: guitar {\"tone\":0.2,\"drive\":0.93,\"mid\":0.66} at 64000": {
-  "sha": "3064f76a1e3afa93a66f6f76a94c8d0d"
+  "sha": "4e7c9883b3c5abe2f0044070fd6020a0"
  },
  "amp design: guitar {\"tone\":0.2,\"drive\":0.93,\"mid\":0.66} at 88200": {
-  "sha": "3fb3cc1b6981b9802a776ec6a932698c"
+  "sha": "fda16fdf3a19cb52d61d47bd07d5da74"
  },
  "amp design: guitar {\"tone\":0.2,\"drive\":0.93,\"mid\":0.66} at 96000": {
-  "sha": "b9cf393ea5e9f0ec09fcb0402ce9a849"
+  "sha": "a53f66f57d85dcc97f0c24a79576a998"
  },
  "amp design: guitar {\"tone\":1,\"drive\":1,\"mid\":1,\"inGain\":0.4} at 192000": {
-  "sha": "30721b9d94c1598974c2b70912bd2ac5"
+  "sha": "91f58fbdeb87d693f428498b4b3e05eb"
  },
  "amp design: guitar {\"tone\":1,\"drive\":1,\"mid\":1,\"inGain\":0.4} at 44100": {
-  "sha": "8208667397846a2281ecd9f7945b3445"
+  "sha": "0a253b5c3b18778dfb914f1505902a10"
  },
  "amp design: guitar {\"tone\":1,\"drive\":1,\"mid\":1,\"inGain\":0.4} at 48000": {
-  "sha": "f389cb191fdab2b2350261ee0f6c7839"
+  "sha": "e57b7b149802044d00107cd67a96d7fd"
  },
  "amp design: guitar {\"tone\":1,\"drive\":1,\"mid\":1,\"inGain\":0.4} at 64000": {
-  "sha": "5599c6b605a5122964d76137781fe10f"
+  "sha": "3009b547e149e25bb07309854eee88f7"
  },
  "amp design: guitar {\"tone\":1,\"drive\":1,\"mid\":1,\"inGain\":0.4} at 88200": {
-  "sha": "997548a013c0c314ff8c03c6a2faee5d"
+  "sha": "f4dd5c5c2dc0d8b0cafd5d9cef28e7af"
  },
  "amp design: guitar {\"tone\":1,\"drive\":1,\"mid\":1,\"inGain\":0.4} at 96000": {
-  "sha": "dd637869dcb1d81e177b7eb9f4158bbd"
+  "sha": "bf89605b363429ca1e7cbda57efa0e4a"
  },
  "amp design: guitar {} at 192000": {
-  "sha": "6f3e287ac3ab264c78652a079456d8f6"
+  "sha": "867cfc195d5c8b9769bb3909bf76d46f"
  },
  "amp design: guitar {} at 44100": {
-  "sha": "5562582dabdc6d6fe66bb1bd13ed9bd6"
+  "sha": "c07b52397163e1fd465089aeaee5604d"
  },
  "amp design: guitar {} at 48000": {
-  "sha": "c5abe3024b3dcc73b0a5b1613ffbf111"
+  "sha": "fb8681328af6bb6b03d89a601e603dda"
  },
  "amp design: guitar {} at 64000": {
-  "sha": "1c8c864be595f21a5ee054d279f11268"
+  "sha": "dbf0b6fddbd7f2824180869ab8c0e950"
  },
  "amp design: guitar {} at 88200": {
-  "sha": "fd5ad06b10e772604555e487fff2e2ab"
+  "sha": "37da2f59e33bca3b48bb9529d94906d2"
  },
  "amp design: guitar {} at 96000": {
-  "sha": "9d0a996a8ed2ee3d14f85b6146080e6a"
+  "sha": "68128b09569c52aabaf8c97b874156ee"
  },
  "amp: bass {\"tone\":0,\"drive\":0} at 48000": {
   "sha": "664af629e98ccbcdfbcba785694fb117",
@@ -184,44 +184,44 @@
   "peak": 0.3906356990337372
  },
  "amp: guitar {\"tone\":0,\"drive\":0,\"mid\":0} at 48000": {
-  "sha": "ae4769e8d709b2bc3c05819b82b7c2f4",
+  "sha": "d410d084c2bb7482c1d1528814102ba5",
   "n": 12000,
-  "peak": 0.7650309801101685
+  "peak": 3.9260034561157227
  },
  "amp: guitar {\"tone\":0,\"drive\":0,\"mid\":0} at 96000": {
-  "sha": "cc682e9a0efade7924dc6a4663bb84eb",
+  "sha": "b5f0c10ce7e05ce29497b2501c739e92",
   "n": 24000,
-  "peak": 0.7663009166717529
+  "peak": 3.9239983558654785
  },
  "amp: guitar {\"tone\":0.2,\"drive\":0.93,\"mid\":0.66} at 48000": {
-  "sha": "4a61765fd2d0911bf0a3bf69747f38fd",
+  "sha": "d5d340de938e76fd6adab257426ff4e3",
   "n": 12000,
-  "peak": 0.5167070627212524
+  "peak": 0.8207396268844604
  },
  "amp: guitar {\"tone\":0.2,\"drive\":0.93,\"mid\":0.66} at 96000": {
-  "sha": "4f394480f12d47a045095d990e30ec29",
+  "sha": "be5fb5708e96d8a760dbd657ea463d4a",
   "n": 24000,
-  "peak": 0.5139085054397583
+  "peak": 0.8162508010864258
  },
  "amp: guitar {\"tone\":1,\"drive\":1,\"mid\":1,\"inGain\":0.4} at 48000": {
-  "sha": "1469960aa3233793bba92f4f0b6934d1",
+  "sha": "41fd38815af9bef635fa59ceb896fa18",
   "n": 12000,
-  "peak": 0.8002356886863708
+  "peak": 1.2859524488449097
  },
  "amp: guitar {\"tone\":1,\"drive\":1,\"mid\":1,\"inGain\":0.4} at 96000": {
-  "sha": "7bebfa37803f005cc728f1f2f7442aeb",
+  "sha": "b0d0044fc1ee2736b3082124c33daaab",
   "n": 24000,
-  "peak": 0.7791386246681213
+  "peak": 1.2520498037338257
  },
  "amp: guitar {} at 48000": {
-  "sha": "e0253e02b45155c18a4b8b1e00b6a5aa",
+  "sha": "feaf3f3102b74a589ff7cde02ec64d9b",
   "n": 12000,
-  "peak": 0.9424479603767395
+  "peak": 2.2286314964294434
  },
  "amp: guitar {} at 96000": {
-  "sha": "127e5c09e94db58254cf4790f852ee1f",
+  "sha": "22043b72a52e0781e6bff14afc28bf27",
   "n": 24000,
-  "peak": 0.9349208474159241
+  "peak": 2.2103657722473145
  },
  "bus": {
   "sha": "93791ab4cf2057bf852d315693eccaa3"

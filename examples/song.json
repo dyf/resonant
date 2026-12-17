@@ -2,7 +2,7 @@
   "tempo": 112,
   "kit": {
     "hihat": { "pedal": 0.85 },
-    "guitar": { "palm": 0.15, "drive": 0.35 }
+    "guitar": { "palm": 0.15, "drive": 0.25 }
   },
   "patterns": [
     {
