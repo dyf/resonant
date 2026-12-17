@@ -1,5 +1,6 @@
 """Smoke test of the built page: engines, instruments, shapes, grid size, and the dev benchmark."""
 import re
+import time
 
 import pytest
 
@@ -247,14 +248,16 @@ def test_strings_play(page, server, engine, inst):
     page.evaluate('kitPeaks()')
     key = 'z' if inst == 'bass' else '1'
     page.keyboard.down(key); page.wait_for_timeout(400); page.keyboard.up(key)
-    # software WebGPU runs the kit's kernel far slower than real time (a guitar's chord about 1% of it): the note
-    # arrives late there
-    for _ in range(100):
+    # software WebGPU runs the kit's kernel far slower than real time (a guitar's chord under 1% of it): the note comes
+    # some batches late, each many seconds long there (17 s in all on a fast desktop, over 80 s on a slow CI machine)
+    late = time.monotonic() + (300 if engine == 'gpu' else 60)
+    while True:
         page.wait_for_timeout(800)
         peaks = page.evaluate('kitPeaks()')
-        if peaks[inst]['peak'] > 1e-3:
+        if peaks[inst]['peak'] > 1e-3 or time.monotonic() > late:
             break
-    assert peaks[inst]['peak'] > 1e-3, peaks[inst]
+    did = page.evaluate('i => { const { timings, load, asleep } = kitVoices.get(i).refresh().info; return { timings, load, asleep }; }', inst)
+    assert peaks[inst]['peak'] > 1e-3, (peaks[inst], did)   # (timings: the batches done)
     assert peaks[inst]['where'] == 'gpu' if engine == 'gpu' else peaks[inst]['where'].startswith('WebAssembly in a thread'), peaks[inst]
     note = page.inner_text('#note') + page.inner_text('#hz')
     assert ('E1' in note or 'string' in note) if inst == 'bass' else 'E5' in note, note
