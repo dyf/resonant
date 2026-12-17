@@ -100,10 +100,10 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
   P.fR = P.fB * pm::pow(2, 0.5 * ui.num("reso", 0));
   P.t60 = 6 * pm::pow(0.04, damp);
   P.radOff = 14;
-  P.hfDb = 100 * pm::pow(10, damp);
+  P.hfDb = 60 * pm::pow(10, damp);
   P.portR = 0;
   P.beatX = a / 3;
-  P.beatRad = 0.02;
+  P.beatRad = 0.025;
   P.beaterMass = 0.025;
   P.strikeAt = {0.05, 0.3, 0.55, 0.8, 0.92};
   P.fmaxB = 8000;
@@ -126,7 +126,7 @@ double kickHold(std::string_view inst) { return isTom(inst) ? 15 : 40; }
 double kickOutGain(std::string_view inst, std::string_view mic) {
   const bool tom = isTom(inst);
   if (mic == "inside") return tom ? 1.0 / 400 : 1.0 / 700;
-  if (mic == "front") return tom ? 1.0 / 20 : 1.0 / 24;
+  if (mic == "front") return 1.0 / 24;
   if (mic == "top" && tom) return 1.0 / 440;
   throw std::invalid_argument("no " + std::string(mic) + " mic on the " + std::string(inst));
 }
