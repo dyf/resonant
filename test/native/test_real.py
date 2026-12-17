@@ -41,11 +41,14 @@ def played(piece, seconds=3, vel=0.7, **controls):
 
 
 def main_pitch(x, lo=25, hi=1000):
+    """Hz: the lowest of the loudest tones (within 6 dB: a slack snare's overtone is as loud as its note)"""
     s = x[int(0.02 * FS):int(0.62 * FS)]
     p = np.abs(np.fft.rfft(s * np.hanning(len(s)), 1 << 18))
     f = np.fft.rfftfreq(1 << 18, 1 / FS)
     p[(f < lo) | (f > hi)] = 0
-    return f[p.argmax()]
+    first = np.argmax(p > 0.5 * p.max())
+    near = (f >= f[first]) & (f < 1.1 * f[first])
+    return f[near][p[near].argmax()]
 
 
 def octave(x, f0):
@@ -73,7 +76,7 @@ def test_tuning(piece, default, slack, tight):
 
 # seconds to fall 60 dB, by octave band
 @pytest.mark.parametrize('piece,band,lo,hi', [
-    ('kick', 63, 0.3, 1.2), ('snare', 250, 0.2, 1.1),
+    ('kick', 63, 0.3, 1.2), ('snare', 250, 0.5, 1.5), ('snare', 500, 0.3, 1.2), ('snare', 1000, 0.3, 0.9), ('snare', 4000, 0.4, 0.8),
     ('tom1', 125, 1.3, 3.5), ('tom2', 125, 1.5, 3.5), ('floor', 63, 1.5, 5.5),
     ('crash', 1000, 2.5, 6), ('crash', 4000, 2, 5), ('crash', 8000, 1.5, 4),
     ('ride', 1000, 6, 25), ('ride', 4000, 3, 9), ('ride', 8000, 1.5, 2.8),
@@ -202,6 +205,21 @@ def test_attack(piece):
     for f, lo, hi in ((4000, -24, -14), (8000, -28, -17)) if piece != 'kick' else ((4000, -29, -11), (8000, -29, -11)):
         a = attack(played(piece), f)
         assert lo <= a <= hi, f'{piece} at {f} Hz: {a:.0f} dB'
+
+
+def test_snare_buzz_under_its_tone():
+    """a tenth of a second on, the buzz lies under the head's ringing tone (by the struck head, recorded ones: 7 to 19 dB)"""
+    x = played('snare')[int(0.1 * FS):int(0.3 * FS)]
+    under = 10 * np.log10(np.mean(octave(x, 250)**2) / np.mean(octave(x, 4000)**2))
+    assert 6.5 < under < 20, under
+
+
+def test_kick_click_rings():
+    """the beater's click goes on ringing in the head: from 30 to 100 ms real ones are 15 to 30 dB under the blow's
+    first 30 ms at 8 kHz, not gone (it was 39 under)"""
+    x = octave(played('kick'), 8000)
+    fall = 10 * np.log10(np.mean(x[:int(0.03 * FS)]**2) / np.mean(x[int(0.03 * FS):int(0.1 * FS)]**2))
+    assert 18 < fall < 34, fall
 
 
 def strokes(piece, at, vel=1, **controls):

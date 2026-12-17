@@ -38,7 +38,7 @@ export const kick = {
     return {
       fB, fR: fB * pow(2, 0.5 * (ui.reso ?? 0.2)),       // resonant head up to half an octave either way
       t60: 2.5 * pow(0.05, ui.damp),                     // ringing 2.5 s ... muffled 0.13 s
-      hfDb: 140 * pow(10, ui.damp),
+      hfDb: 40 * pow(10, ui.damp),                     // the click rings on in the head, ~0.2 s, not just the blow
       cavQ: 1000 * pow(0.01, ui.damp),                   // the pillow muffles the air too
       mic: [0.05, 0, 0.05], topMic: [0.18, 0.05, 0],           // the inside mic, 5 cm off the batter: the air's modes, and the head itself (the click)
       beatRad: 0.03,                                    // the face that touches, 6 cm across: its size, as much as its stiffness, makes the click
