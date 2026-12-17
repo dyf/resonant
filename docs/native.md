@@ -775,6 +775,10 @@ between steps.
       `observe` and `inspect` with no times say so; the types are spelled out for `py.typed`. CMake copies the
       package's Python files whenever one changes, not only when the module relinks (the tests could import a
       stale copy).
+    - *Mistakes are errors* (later): a gesture, field or pitch the engine doesn't have, or a value out of its range,
+      used to render as silence, or at full velocity. `runtime/src/score.cpp` now checks a score where it comes in
+      (`resonant-render`, the Python module), against the controls, gestures and strings the engine is built with; the
+      package's own name checks are gone. The engine's tests still hand it odd scores directly (a ride with a shape).
 ## Toolchain (Windows first, all per-user)
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in

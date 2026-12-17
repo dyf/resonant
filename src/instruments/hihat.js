@@ -44,12 +44,12 @@ export const hihat = {
   look: 2,
   prefer: 'gpu', cpuCost: 0.8,   // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
-  output: { pickup: 'acceleration', gain: 40 },
+  output: { pickup: 'acceleration', gain: 16, near: 1800 },   // a mic a few cm off hears the long waves more (dsp.c)
   // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
   grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 32, R: 15.5 } },
   draw: { xc: XC, rd: RD },
   stepsPerSample: { gpu: 4, cpu: 4 },   // the tests' fixed step count (the page uses steps())
-  params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx'],
+  params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx', 'sc'],
   ramps: ['mu2'],                   // glides through a batch when the control moves (engine/params.js)
   fields: ['dk', 'top', 'clamp', 'gap', 'felt'],
   carries: ['lp'],
@@ -76,7 +76,7 @@ export const hihat = {
 
   /** The pedal: rod position (displacement units) for pedal 0 (up, open) ... 1 (down, pressed). */
   OPEN: 9 * MM, PRESS: 1.5 * MM,
-  rodTarget(pedal) { return this.OPEN - pedal * (this.OPEN + this.PRESS); },
+  rodTarget(pedal) { return this.OPEN * (1 - pedal) * (1 - pedal) - pedal * this.PRESS; },   // half-open (they sizzle) about 0.6; closed from 0.75
 
   // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
   control: {
@@ -85,13 +85,17 @@ export const hihat = {
     params: `
       let r = (K * fs) / 48000.0;
       let mu = (0.5 + 0.45 * tension) / r;
-      let T60 = 0.4 + 6.0 * pow(1.0 - damp, 1.5);
-      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((4e-6 + 1.2e-5 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);
+      let T60 = 0.4 + 20.0 * pow(1.0 - damp, 2.5);
+      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((1e-6 + 5e-6 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);
       // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth
       // per step), viscosity, rub (a fraction per 48 kHz sample, per step), the felt
-      $ck = 400.0 / (r * r); $cl = 0.0 * r; $cv = 0.05 / r; $cf = 1.0 - pow(1.0 - 0.01, 1.0 / r); $sf = 0.0005 / r;
-      // squeeze film: relative damping rate ~80/s at a 0.5 mm gap over a ~2 cm band (12 mu L^2 / h^3 / (rho H)), per step
-      $sq = (1.0 * 80.0 * pow(0.5 * ${lit(MM)}, 3.0)) / (fs * K); $sm = 0.05 * ${lit(MM)}; $cx = 1.0;`,
+      $ck = 400.0 / (r * r); $cl = 0.0 * r; $cv = 0.05 / r; $cf = 1.0 - pow(1.0 - 0.01, 1.0 / r); $sf = 0.0003 / r;
+      // squeeze film: relative damping rate ~320/s at a 0.5 mm gap over a ~4 cm band (12 mu L^2 / h^3 / (rho H)), per step;
+      // no narrower than 0.8 mm: the rims aren't true, so the air always has a way out (any less and a closed hat's highs are gone in 0.1 s; real ones ring 0.3)
+      $sq = (1.0 * 320.0 * pow(0.5 * ${lit(MM)}, 3.0)) / (fs * K); $sm = 0.8 * ${lit(MM)}; $cx = 1.0;
+      // the cymbals shut: the air trapped between them leaks out at the rim and the clutch's felts squash, which
+      // stops the whole face, its low tones too: 60 dB in 0.35 s
+      $sc = 6.9 / (0.35 * fs * K);`,
   },
   steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
   setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },
@@ -144,7 +148,9 @@ export const hihat = {
     let bi = F_dk(-1,0)*(L2 + c + LU + LD - 4.0*l) + F_dk(1,0)*(R2 + c + RU + RD - 4.0*r)
            + F_dk(0,-1)*(D2 + c + LD + RD - 4.0*d) + F_dk(0,1)*(T2 + c + LU + RU - 4.0*t)
            - 4.0*F_dk(0,0)*lap;
-    let sd = $s0 + fingerDamp + $sf*F_felt(0,0);
+    // shut: 0 until the rod is down to where the edges touch, 1 from a millimetre below it
+    let shut = min(1.0, max(0.0, -actZ / ${lit(MM)}));
+    let sd = $s0 + fingerDamp + $sf*F_felt(0,0) + $sc*shut;
     let inv = 1.0 / (1.0 + sd);
     ud = inv;
     // the top cymbal rides on the rod: in the rod's frame it feels the rod's acceleration

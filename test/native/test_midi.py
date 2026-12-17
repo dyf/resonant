@@ -69,6 +69,8 @@ SONG = smf([
         (480, [0xe0, 0, 0x60]),            # the pitch wheel, up a semitone at 2.0 s
         (0, [0xb0, 1, 127]),               # the mod wheel: vibrato
         (0, [0x80, 40, 0]),
+        (0, [0x90, 100, 127]),             # higher than the bass goes: left out
+        (0, [0x80, 100, 0]),
     ]),
 ])
 

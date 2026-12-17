@@ -136,11 +136,11 @@ export function addHit(ex, h, startS) {
 export function makeOutput(spec, fs = REF_RATE) {   // (the engine's Pickup does this; tests use this one)
   let a1 = 0, a2 = 0, buf = new Float32Array(1024);
   const kind = { displacement: 0, velocity: 1, acceleration: 2 }[spec.output.pickup];
-  const g = spec.output.gain * (fs / REF_RATE) ** kind;
+  const g = spec.output.gain * (fs / REF_RATE) ** kind, near = (2 * Math.PI * (spec.output.near ?? 0)) / fs;   // near: src/dsp/dsp.c
   return (x) => {
     if (x.length > buf.length) buf = new Float32Array(2 * x.length);
     const o = buf.subarray(0, x.length);
-    for (let i = 0; i < x.length; i++) { const v = x[i]; o[i] = (kind === 2 ? v - 2 * a1 + a2 : kind === 1 ? v - a1 : v) * g; a2 = a1; a1 = v; }
+    for (let i = 0; i < x.length; i++) { const v = x[i]; o[i] = (kind === 2 ? v - 2 * a1 + a2 + near * (v - a1) : kind === 1 ? v - a1 : v) * g; a2 = a1; a1 = v; }
     return o;
   };
 }

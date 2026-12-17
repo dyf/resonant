@@ -61,11 +61,14 @@ not the tests' `.venv` (they import the build in `build-native/python`):
 uv venv ../resonant-env
 uv pip install --python ../resonant-env ./python    # then activate ../resonant-env
 resonant render examples/groove.json -o groove.wav
+resonant render examples/patterns.json --spectrogram patterns.png   # and a picture of the sound
+resonant render examples/funk.json -o funk.wav   # a song on the whole kit, played as a person would ("feel")
 python -c "import resonant; print(resonant.Session().add('snare').strike('snare', at=0.1).render(seconds=1).mix.shape)"
 ```
 
 A score is JSON: the pieces of the kit with their settings, then gestures (strokes, notes, chords, the
-pedal) and setting changes at times in seconds. It renders sample-timed and repeatable: the same score,
+pedal) and setting changes at times in seconds, or patterns at a tempo (`"snare": "----X---"`), played exactly or with
+a person's small misses (`"feel": 0.5`). It renders sample-timed and repeatable: the same score,
 backend and seed give the same samples. The output is a 32-bit float stereo WAV of the mix (16- or 24-bit
 PCM with `--bits`), and with `--stems` a mono WAV per piece. The GPU engine uses Dawn, linked into the native build. Python can also
 render a while, look and change things, then go on (`resonant.Session`). The design, and what is still to come, is in `docs/headless.md`.
@@ -114,7 +117,7 @@ src/
                         (C), worker.js (the modes worker: the engine solves)
   app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
                         and voices, as the page sees them), main.js (controls, input, the picture, Auto),
-                        clock.js (one output delay; where a voice runs), audio.js, pool.js and thread.js
+                        clock.js (one output delay; where a voice runs), chords.js (the guitar's keys), player.js and songs.js (songs), audio.js, pool.js and thread.js
                         (worker threads), midi.js, draw.js, kit-view.js (the whole kit's layout), meter.js,
                         bench.js (dev build only), ui.html
                         (markup and styles)
@@ -267,8 +270,12 @@ its stretching crash; what is new is in the engine:
   pressed, at any stiffness that still sounded right.
 - **Losses where they meet:** a rubbing loss on touching cells, and the air
   squeezed between the cymbals (squeeze film), which damps their relative
-  motion roughly as 1/gap³ — negligible when open, strong when half-open.
-  Felt washers damp the plates near the clamp.
+  motion roughly as 1/gap³ — negligible when open, strong when half-open. It
+  counts no gap as narrower than 0.8 mm: the rims aren't true, so the air always
+  has a way out. Felt washers damp the plates near the clamp.
+- **Shut**, from where the edges touch to a millimetre below, the trapped air
+  leaking out and the squashed felts stop the whole face, low tones too: 60 dB
+  in 0.35 s at the most, about what closed hats measure.
 - **Pedal.** The top cymbal is clamped at its centre to the rod; the bottom
   one sits on the stand. The rod is an actuator in the parameter block
   (critically damped towards the pedal's target, evaluated per step in both
@@ -294,7 +301,8 @@ its stretching crash; what is new is in the engine:
 - **Controls:** Pedal (open … pressed), the Foot (button or hold F) for a fast
   close: the chick. Thickness, Wash, Damping as for the cymbal.
 - **Units:** displacement 0.14 per mm, set so a full stick hit moves the edge
-  about 1.5 mm; the open gap is 9 mm and full pedal presses 1.5 mm past touching.
+  about 1.5 mm; the open gap is 9 mm and full pedal presses 1.5 mm past touching. The gap
+  closes fast at first (as (1 − pedal)²): half-open, where they sizzle, is about 0.6, and from 0.75 they are shut.
 
 ## Playing a kit
 
@@ -318,6 +326,10 @@ does it for them, so the page does no per-sample work.
 
 - **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
   softer. They play their piece wherever it is (building it the first time), whatever control has focus.
+- **Songs** (`app/player.js`): the page plays a score live on the kit, three of `examples/` or one you open (its
+  format: [docs/headless.md](docs/headless.md)), and you can play along. The engine reads it as the native renderers do,
+  mistakes included; each event goes to its voice about a tenth of a second early, with its time. What the song sets
+  (the hi-hat's pedal, say) goes back when it is over.
 - **Gestures** (`instruments/gestures.js`): what a performer does to an instrument, as against its controls:
   strike, press (the finger), for the hi-hat pedal and foot, and for the bass and guitar note and chord.
   An instrument lists the gestures it takes. Keys, the pointer, MIDI and the controls that are really gestures
@@ -418,8 +430,8 @@ wooden tip or a soft felt mallet).
 A 34-inch-scale electric bass (`src/strings`, `instruments/strings.js`): four roundwound strings, E A D G, as modes.
 Each string is pinned at the bridge and at the fret that stops it: a stiff string (inharmonicity B 6e-5 on the
 E to 2.2e-4 on the G, open), in two polarizations (vertical, towards the frets and the pickups, a little more
-damped; horizontal, a hair higher, so the two beat slowly), losses s0 + s2 f² per mode (s2 grows with the
-strings' age), and Kirchhoff–Carrier tension modulation (a hard pluck starts a few cents sharp and settles).
+damped; horizontal, a hair higher, so the two beat slowly), losses s0 + s1 f + s2 f² per mode (s1 and s2 grow with
+the strings' age; fitted to recorded strings), and Kirchhoff–Carrier tension modulation (a hard pluck starts a few cents sharp and settles).
 About 540 modes in all, up to 5 kHz.
 
 - **Hands:** a pluck pulls the string with a force that rises smoothly over a few milliseconds (a pick) to a
@@ -448,15 +460,25 @@ bass): six strings of a light set, three wound and three plain (the plain G is t
 to 7 kHz. Each string's pickup signal is weighted by its steel (about its mass per length), so the thin plain
 strings, which move fastest, don't drown the wound ones, as staggered poles balance a real guitar.
 
-- **Chords:** the number row strums chords (1–5 power chords E5 G5 A5 C5 D5, 6–0 open chords Em G C D Am), down
-  from the low strings, or up with shift; the strings a few milliseconds apart (closer the harder the strum);
-  strings outside the shape are damped by the fretting hand. A click plays one string at a fret; MIDI notes on
-  channel 2 (several at once land on different strings).
+- **Chords:** the number row strums chords (at first 1–5 power chords E5 G5 A5 C5 D5, 6–0 open chords Em G C D Am), down
+  from the low strings, or up with shift: string by string, 6 to 20 ms apart (closer the harder the strum), never
+  quite evenly, each a little lighter than the one before. Strings outside the shape are damped by the fretting hand.
+  Muted (S, `mute` in a score, `x` in a pattern), a strum is a scratch, on the strings of the chord before: a click
+  of about 50 ms. A click on the picture plays one string at a fret; MIDI notes on channel 2 (several at once land on
+  different strings).
+- **More chords on the keys** (`app/chords.js`): the guitar's "Chords on keys 1 to 0" control swaps the number row for funk's (Am7 A7
+  D9 E9 A9, then Am F C G Em on the four thin strings, frets 7 to 12), and "Up the neck" moves either ten up to 10 frets
+  higher, as behind a capo.
+- **Overtones:** they fade by their number, at the same rate on every string (measured on two guitars), so the thin
+  strings stay bright. Each fades fast, then lingers, as theirs do: the up-and-down swing, which the pickups hear best,
+  gives its energy to the bridge 2.5 times faster than the swing along the body, which they hear a little. The pick pushes mostly along the body: an ordinary note clears the frets, one dug in growls on them.
+- **The bridge** gives a little (1 µm a newton), so the strings ring each other: a note stopped leaves the open strings
+  it shares overtones with sounding, 30 to 45 dB down. (How much is judged, not measured.)
 - **Palm mute:** a damping on every played string while it rings, from open to chugging.
 - **Amp:** the pickups' resonance; a high-passed, mid-pushed input (as a drive pedal tightens one); two gain
   stages, soft then harder and a little lopsided, at twice the sample rate so their harmonics don't fold back;
   bass, mid and treble; a 4×12 cabinet (the speakers' low resonance, their presence peak, a steep roll-off).
-  Gain goes from clean to high gain, the level roughly even.
+  Gain goes evenly from clean (0) through a light crunch (0.25, the default) to high gain, the level kept about even.
 - **Techniques** (both instruments):
   - *Bends and vibrato:* extra tension on a string, through the same term tension modulation uses (every
     mode's ω² rises by ΔT k²/μ: a whole-step bend lands within a cent), gliding over ~40 ms; vibrato from one
@@ -495,12 +517,15 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   loading and damping: the compressing modes radiate well and die in tens of
   milliseconds; the boom radiates as a dipole, weakly, and lasts. Without this
   the model rang at ~190 Hz. The front mic is the far field of both heads
-  (the batter delayed by the shell); the inside mic is the pressure in the shell.
+  (the batter delayed by the shell); the inside mic is the pressure in the shell,
+  and the batter itself at 5 cm (Rayleigh's integral, as the toms' close mic): the beater's click.
+- **Radiation off the axis**: the modes with nodal diameters move no net air, so the room's networks miss them; they lose
+  up to 9 per second (the toms 14) once the head is no longer small beside the wavelength, as recorded toms do.
 - **Pitch glide**: each head's tension rises with its stretch
   (Kirchhoff–Carrier), entered by a scalar auxiliary variable so the energy can
   only fall; a hard stroke starts up to a few semitones sharp.
 - **Beater**: a nonlinear felt or plastic contact (Hunt–Crossley) on a 60 g
-  beater, solved implicitly each step. The finger buries the beater: the foot
+  beater, solved implicitly each step. A new stroke starts from the head's surface wherever its ringing has it. The finger buries the beater: the foot
   keeps it on the head and the leg soaks up the motion.
 - **Scheme**: one explicit step per sample; each head mode has its exact
   frequency and decay; the air modes take the plain central-difference stiffness,
@@ -573,9 +598,8 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   them in agreement.
 - Nothing above half the simulation rate is heard (16 kHz at 32 kHz).
 - The hi-hat's cymbals are flat plates (no bell, no cone), so only the outer
-  rim band ever meets; closed, the pair still rings faintly near 1.5 kHz,
-  longer than a real closed hi-hat (the pressed pair's modes that keep the rim
-  still lose little). No friction along the surfaces. The CPU runs it at
+  rim band ever meets, and what stops the rest of the face when they are shut is
+  one loss, the same everywhere. No friction along the surfaces. The CPU runs it at
   32×32 (the GPU at 88×88), and there is no modal hand-off: contact is always
   possible.
 - The kick's click above ~2 kHz is weak: the felt stays on the head 10–15 ms and

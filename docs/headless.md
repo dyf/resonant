@@ -77,6 +77,15 @@ does, so the CPU voices take the same steps); before each stretch it hands the s
 each with its time, and the voices place them at their sample exactly as they do live. Realtime, the page
 gives a gesture the audio clock's time plus the one output delay (`src/app/clock.js`).
 
+### A score in the page
+
+The page's Song control plays a score live (`src/app/player.js`), read by the same code (`runtime/src/score.cpp`,
+`patterns.cpp`), so the same events at the same times. It doesn't sound the same to the sample: the page chooses where
+each piece runs and how fine its grid is (a score's `backend`, `gridSize`, `simRate` and `rate` are passed over), its
+random numbers are seeded from the clock, and the pedal, the foot, the finger and settings land to within about 20 ms
+rather than on their sample. A voice holds four strokes at a time, so on the GPU, which is given them up to about 0.2 s
+early, a roll faster than about 20 a second on one piece would lose some.
+
 ### What only realtime has
 
 Auto (moving a voice to the GPU when the CPU is overloaded), the output delay that grows after a dropout,
@@ -108,6 +117,67 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
   player usually hits, scattered a little (seeded). `set` changes a piece's settings at `t`, as its control
   would.
 
+| gesture | played on | fields |
+|---|---|---|
+| `strike` | drums, cymbals | `vel` 0 to 1 (1 if not given); `where` [x, y]: near that spot, scattered; or `u` [x, y]: exactly there (the centre is [0, 0], the rim 1 from it) |
+| `press` | drums, cymbals | `on`: a finger rests at `u`, or lifts; `rub` 0 to 1: how fast it moves |
+| `pedal` | hi-hat | `value` 0 (open) to 1 (closed); `fast`, `follow`: how quickly the rod goes there |
+| `foot` | hi-hat | `down`: the foot stamps the pedal (the chick), or lets it go |
+| `note` | bass, guitar | `on`; `pitch` (a MIDI note: bass 28 to 63, guitar 40 to 86), or string `s` and `fret`; `vel`; `slide` |
+| `chord` | bass, guitar | `on`; `frets`: one a string from the lowest, `null` for a string not played; `vel`; `up`: an upstroke; `mute`: a scratch, the strings held still under the fretting hand |
+| `bend` | bass, guitar | `semis`, `vib`: semitones bent, and the vibrato's depth |
+
+A score with a mistake in it doesn't play: a piece, setting, gesture or field that isn't there, a value out of its
+range, a pitch no string has or a stroke that lands off its instrument is an error that says which event, and what
+would be right (`runtime/src/score.cpp`):
+
+```
+event 3 (at 1.5 s): snare strike has no field 'velocty': it takes vel, where, u
+```
+
+### Patterns
+
+A score can also say what each piece plays as a pattern, at a tempo, beside its events or instead of them
+(`examples/patterns.json`):
+
+```json
+{
+  "tempo": 100,
+  "patterns": [
+    { "repeat": 4, "play": {
+      "hihat": "x-x-x-x-x-x-x-x-",
+      "snare": "----X--g-g--X---",
+      "kick":  "X-----x-X-------",
+      "bass":  "E1! - . E1 G1 - . .  A1 - - . B1 - D2 ." } },
+    { "play": { "crash": "X---", "kick": "X---" } }
+  ]
+}
+```
+
+- `patterns`: a list of sections, played one after another from 0 s, or for one section just its patterns
+  (`{"snare": "----X---"}`). A section: `play`, and if wanted `repeat` (1), `steps` to a beat (4: sixteenths; 3:
+  triplets), `swing` (0 to 1: how late every second step comes, at 1 as the last of a triplet) and its own `tempo` and `feel`.
+- `tempo`: beats a minute, 120 if not given.
+- `feel`: how far from exact a person plays it, 0 (the default: exactly as written) to 1; 0.5 is a good player, 1 a
+  loose one. At 1 a piece is off the grid by about 13 ms (one standard deviation): 10 of its own, and 8 of a slow
+  wander the whole band shares. Never by more than 0.3 of a step, so steps stay in order. Strokes and notes vary in
+  strength by about 13%, and are 8% harder on the beat and 8% softer between. At 0.5, half of all that. The score's
+  `seed` (or `--seed`) decides it, so a render repeats; another seed is another take. Where a stroke lands is
+  scattered with or without it. (The amounts are chosen by judgement, not measured from players.)
+- A drum's or cymbal's pattern is a character a step: `x` a stroke (velocity 0.7), `X` an accent (1), `g` a ghost note
+  (0.3), `1` to `9` a velocity in tenths, `-` or `.` nothing. Each lands where the piece's player hits.
+- The bass's and the guitar's is a word a step: a note (`E1`, `F#2`, `Bb1`; C4 is middle C), or on the guitar a chord
+  (`(Em)`, `(G)`, `(A5)`, `(Am7)`, `(D9)`: the shapes in `src/instruments/strings.js`), with `!` for an accent; `-`
+  holds it on, `.` lets it go. A chord can also be its frets, one a string from the lowest, `x` for a string not
+  played: `(x-x-7-9-10-8)` is an A minor on the guitar's thin strings. Any frets on the neck are taken, also ones no
+  hand could reach (a hand spans about four or five); on the bass it is four strings.
+- `x` is a scratch: the strings of the chord or note before it, strummed muted (`x!`: harder). The strumming hand swings
+  down on the beat and up between, so chords and scratches on odd steps of a beat are upstrokes.
+- Spaces and `|` are only for reading. A shorter pattern repeats to fill the section's longest, and must fit it a
+  whole number of times (so a miscounted bar is an error).
+
+They become events (`runtime/src/patterns.cpp`) before anything plays.
+
 Natively (`docs/native.md`, modules 9 and 10):
 
 ```
@@ -125,7 +195,7 @@ With the Python package installed (below), the same as a command, with the same 
 
 ```
 resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s] [--seed n]
-                [--bits 16|24|32] [--threads n]
+                [--bits 16|24|32] [--threads n] [--spectrogram out.png]
 resonant midi song.mid [-o score.json]
 resonant pieces [--controls]
 ```
@@ -137,9 +207,21 @@ where they take a score, and `resonant midi` (or `resonant.midi_score`) writes t
 with the pieces' `gm` notes and `cc` controllers in `src/core/kit.js`): channel 10 plays the drums by the
 General MIDI drum map (a strike lands where the piece's player hits, scattered, unless its note names a spot: a
 rim shot, the bell), channel 2 the guitar and every other channel the bass, by pitch; the pitch wheel bends two
-semitones either way and the mod wheel adds vibrato; the foot controller (4) moves the hi-hat's pedal, and the
+semitones either way and the mod wheel adds vibrato; a note no string or piece plays is left out, and how many is said; the foot controller (4) moves the hi-hat's pedal, and the
 pedal note (44) is a quick chick. Times follow the file's tempo map (or SMPTE frames). The kit is the pieces it
 plays, with their defaults: add settings to the written score to change them.
+
+### Seeing the sound
+
+`resonant render --spectrogram out.png` (from Python, `r.spectrogram("out.png")` on a render with `stems=True`) draws
+what was rendered: the mix, then a strip a piece, in the kit's order, on one time axis; frequency goes up, in octaves
+from 30 Hz to 16 kHz, and louder is darker. Each strip is drawn against its own loudest (70 dB from dark to nothing),
+so a quiet piece still shows; how loud it is is written beside it. The ticks over a piece's strip are its strokes and
+notes, taller for a harder one. `python/resonant/picture.py` needs only NumPy.
+
+The command also prints each piece's level in dB (`r.levels()`): `loud`, the RMS of its loudest 0.4 s, and `peak`, both
+at its level in the mix and before the master, so the pieces compare with each other; and the hits and notes that made
+no sound (under -70 dB for the 0.1 s after them: one that comes while the piece still rings is not caught).
 
 ### From Python
 
@@ -154,17 +236,21 @@ sim = resonant.Session(threads=8)                # rate, backend, seed: the scor
 sim.load_score("examples/groove.json")           # or sim.add("snare", tension=0.8) and events:
 sim.set("snare", tension=0.85, at=2.5)           # set, strike, note, gesture (any of a score's)
 sim.strike("snare", velocity=0.9, at=3.0)
+sim.pattern({"hihat": "x-x-x-x-"}, tempo=100, repeat=2, at=3.5, feel=0.5)   # at: else where the last ended
 r = sim.render(seconds=6, stems=True, observe=[3.0, 3.1])   # a Render: r.mix (2, n) float32, r.stems {piece: (n,)}
 sim.observe("snare")                             # [Observation(t, engine, modes, u, e, strings, ...)]: r.observations
 resonant.write_wav("out.wav", r.mix, r.rate)     # resonant render's bytes (bits=32, 24 or 16)
+r.spectrogram("out.png")                         # the sound as a picture; r.levels(): how loud each piece is
 ```
 
 Each render plays the score from the start: the same bytes as `resonant-render`'s. A `Render` holds the mix, the
 stems (with `stems=True`), the observations and inspections asked for, the rate, the threads used and `unders`
-(GPU batches that came late). A piece or setting the kit doesn't have is a `ValueError` where it is named (`add`,
-`set`, `strike`, ..., `load_score`), not at the render: a piece's settings are its instrument's controls
+(GPU batches that came late). A mistake in the score (above) is a `ValueError` where it is made (`add`,
+`set`, `strike`, ..., `load_score`), not at the render, but for a stroke off its instrument: a piece's settings are its instrument's controls
 (`resonant pieces --controls`) and `backend`, `mic`, `gridSize`, `simRate`; a `set` event may name the
-master's `vol` and `room` too. An observation is a piece's
+master's `vol` and `room` too. On the CPU an offline render gives the snare and the cymbals finer grids than the
+page plays live (`grid.fine` in `src/instruments`, else the GPU's grid: snare 88, hi-hat 88, crash and ride 64);
+`gridSize={"cpu": 32}` chooses another. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
 modes, a string instrument's strings, the kick's beater. Sims send one every 12 blocks (32 ms at 48 kHz); an
 observation is the latest by the end of the block its time falls in.
@@ -210,10 +296,44 @@ the samples differ by rounding; an open run holds the process's GPU until it is 
   the Python module (the renderer's bytes; the session's scores;
   observation), the `resonant` command (the renderer's bytes, its options), and MIDI files (`test_midi.py`:
   files written byte by byte, the score each makes, and that they render as it).
+  `test_real.py` holds the kit to what real instruments measure (below).
 - `test/browser`: the page.
+
+### Against real instruments
+
+The defaults and the controls' ranges were set against recordings of real kits, basses and guitars, from
+https://github.com/sfzinstruments: Naked Drums (Wilkinson Audio, CC-BY 4.0), Virtuosity Drums (Versilian Studios and
+Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Green Guitars (CC0). The recordings are not in this repository; these are the numbers read from them, with what the kit does now
+(one stroke at 0.7, an offline render):
+
+| | real | here |
+| --- | --- | --- |
+| Kick, its note | 40–83 Hz | 50 Hz (37–72 over the tuning) |
+| Snare, its note | 218–268 Hz | 231 Hz (144–303) |
+| Snare, 60 dB down at 250, 500 Hz, 1, 4 kHz | 0.2–2.4, 0.2–2.7, 0.4–0.9, 0.2–0.7 s | 0.7, 0.6, 0.4, 0.5 s |
+| Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 140, 111, 62 Hz |
+| Toms, 60 dB down at the note | 1.5–5 s | 1.6, 2.0, 3.5 s |
+| Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 18, 22 dB |
+| Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 22 |
+| Toms' stick at 4, 8 kHz, under the note (close mics) | 14–24, 18–28 dB | 18–21, 20–24 dB |
+| Toms' highs, 60 dB down at 4, 8 kHz (close mics) | 0.2–0.3, 0.1–0.2 s | 0.25, 0.07–0.09 s |
+| Hi-hat closed, half, open (4 kHz) | 0.2–0.4, 1.6–1.9, ~5 s | 0.3, 1.9, 4.8 s |
+| Hi-hat closed, at 250 Hz | 0.3–0.7 s (one 1.9) | 0.5 s |
+| Crash at 1, 4, 8 kHz | 4.7–5, 2.5–3.4, 1.7–2.5 s | 4.9, 3.3, 2.5 s |
+| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 9, 3.7, 2.2 s |
+| Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 4.6, 1.3 s |
+| Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
+| Guitar's notes, the six strings' average | fall 8.9 dB in the first second, 11.2 in the next two | 8.5, 12.1 |
+
+Still short of the real ones: the kick's click rings on about 8 dB too faintly at 2 to 4 kHz, the snare
+is too quiet round 1 kHz after the stroke, the ride's ring stands closer to its click (at 8 kHz it falls 16 dB from the stroke to the
+ring, real ones 25–30), and the guitar's low strings lose their highest overtones a little early.
+`examples/song.json` plays every piece, exactly on the grid: `resonant render examples/song.json --spectrogram song.png`.
+`examples/funk.json` does too, swung and with `feel` 0.5.
 
 ## Speed
 
 The groove (8 s) renders natively in 1.01 s on all threads (about 8 times real time), against 1.50 s with a
 thread a voice: step 12 splits the slowest voice, the hi-hat, by rows (`docs/native.md`, step 12, measured on a
-Ryzen 9 9900X). Nothing is open here.
+Ryzen 9 9900X). Those are at the grids the page plays live. An offline render now takes the finer ones (above),
+at about a third of the speed: `examples/groove.json` (6 s) in 2.9 s, against 1.0 s; `gridSize` has the old ones back.

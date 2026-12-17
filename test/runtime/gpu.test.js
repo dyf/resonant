@@ -45,7 +45,7 @@ CASES['drum-retuned'] = { ...scenario('drum', 64, 28, UI, 1e-4), batches: [{ k: 
 CASES['cymbal-retuned'] = { ...scenario('cymbal', 28, 12, UI, 1e-3), batches: [{ k: 200 }, { k: 900, ui: { tension: 0.2 } }, { k: 600 }] };
 // the hi-hat: two plates, contact between facing cells, the rod carrying the top one
 function hihat(G, R, ui, from, to, tol, hit = true) {
-  const OPEN = 9 * 0.14, PRESS = 1.5 * 0.14, z = (p) => OPEN - p * (OPEN + PRESS), c = G / 2;
+  const OPEN = 9 * 0.14, PRESS = 1.5 * 0.14, z = (p) => OPEN * (1 - p) ** 2 - p * PRESS, c = G / 2;
   return { instrument: 'hihat', G, R, ui, mic: 0.05, tol, early: null, act: { z: z(from), v: 0, T: z(from), w: 0 },
     hits: hit ? [{ x: G * 0.08, y: c + 0.5, w: 1.2, amp: 0.8, durS: 6, startS: 0 }] : [],
     batches: [{ k: 40 }, { k: 40, act: { T: z(to), w: 1256.6 } }, { k: 40 }] };

@@ -55,6 +55,7 @@ class StringHands : public Voice {
     unsigned s;
     int fret;
   };
+  static constexpr double MUTED = 160;   // 1/s: a string under a resting hand
   static Key pitchKey(int p) { return "p" + std::to_string(p); }
 
   /** Stop string s at a fret and pluck it (how), or (no how) just move the fretting finger there. */
@@ -135,7 +136,11 @@ class StringHands : public Voice {
     bent_[s] = bendSemis_ + 1e3 * bendVib_;
     sendBend(at, s, bendSemis_, bendVib_);
   }
-  /** A chord: frets per string (none: not played, damped), strummed over a spread, down or up. */
+  /**
+   * A chord: frets per string (none: not played, damped), strummed down or up as a hand does it: string by string,
+   * never quite evenly, gathering speed, each string a little lighter than the one before, an upstroke lighter still.
+   * Muted: a scratch, the fretting hand resting on the strings, so they click and don't ring.
+   */
   void chordStrum(const Gesture &e) {
     const std::size_t n = e.frets.size();
     const double vel = e.vel.value_or(0.85);
@@ -145,24 +150,31 @@ class StringHands : public Voice {
     std::vector<unsigned> played;
     for (unsigned s : order)
       if (e.frets[s]) played.push_back(s);
-    const double spread = 0.004 + 0.012 * (1 - vel);   // seconds between strings
-    // strings not in the chord are damped by the fretting hand (as a player mutes them)
+    const double spread = (0.010 + 0.012 * (1 - vel)) * (e.up ? 0.85 : 1) * (e.mute ? 0.6 : 1);   // seconds between strings
+    // strings not in the chord are damped by the fretting hand (as a player mutes them); a scratch's are all held still
     for (unsigned s = 0; s < n && s < playing_.size(); s++)
-      if (!e.frets[s] && playing_[s]) {
-        sendOff(e.at, s, 40);
+      if (!e.frets[s] || e.mute) {
+        sendOff(e.at, s, e.mute ? MUTED : 40);
         playing_[s].reset();
       }
+    double later = 0;
     for (std::size_t k = 0; k < played.size(); k++) {
       const unsigned s = played[k];
       const int fret = *e.frets[s];
-      const Key key = "chord:" + std::to_string(s);
-      held_[key] = Held{s, fret};
-      playing_[s] = key;
-      stack_[s] = {key};
-      const double v = vel * (0.92 + 0.08 * rand());
-      play(e.at, s, fret, pluckHow(def.id, *ui_, s, fret, v), holdDamp(def.id, *ui_), double(k) * spread);
+      if (!e.mute) {
+        const Key key = "chord:" + std::to_string(s);
+        held_[key] = Held{s, fret};
+        playing_[s] = key;
+        stack_[s] = {key};
+      }
+      // (one draw for both: a drum's next stroke lands where it did, whatever the strum)
+      const double r = rand(), q = 1021 * r, uneven = q - std::floor(q);
+      const double v = vel * (0.8 + 0.2 * r) * (1 - 0.06 * double(k)) * (e.up ? 0.85 : 1);
+      play(e.at, s, fret, pluckHow(def.id, *ui_, s, fret, v), e.mute ? MUTED : holdDamp(def.id, *ui_), later);
+      later += spread * (0.75 + 0.5 * uneven) * (1 - 0.06 * double(k));
     }
-    chordOn_ = e.frets;
+    if (e.mute) chordOn_.reset();
+    else chordOn_ = e.frets;
     double m = -INFINITY;
     for (unsigned s : played) m = std::max(m, double(*e.frets[s]));
     if (m != 0) hand_ = m;   // the highest fret, as Math.max(...) || hand

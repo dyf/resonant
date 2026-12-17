@@ -286,7 +286,9 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   K.P = P;
   K.fs = fs;
   K.h = h;
-  // keep the head modes the air reaches, then batter modes by how strongly the beater drives them, up to maxModes
+  // keep the head modes the air reaches, then batter modes by how strongly the beater drives them, up to maxModes;
+  // those with few nodal diameters count eightfold: they push the most air at the mics
+  auto rank = [](const HeadMode &md) { return md.reach * (md.m < 3 ? 8 : 1); };
   std::set<unsigned> airM;
   for (const AirMode &c : sys.cav) airM.insert(c.m);
   auto reach = [&](const HeadMode &md) { return airM.count(md.m) && md.w < 2 * PI * 2 * P.fmaxCav; };
@@ -294,8 +296,8 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   for (const HeadMode &md : sys.modes)
     if (reach(md)) byAir.push_back(md);
   for (const HeadMode &md : sys.modes)
-    if (!reach(md) && md.head == 0 && md.reach > P.keep * sys.kinMax) rest.push_back(md);
-  std::stable_sort(rest.begin(), rest.end(), [](const HeadMode &x, const HeadMode &y) { return y.reach < x.reach; });
+    if (!reach(md) && md.head == 0 && rank(md) > P.keep * sys.kinMax) rest.push_back(md);
+  std::stable_sort(rest.begin(), rest.end(), [&](const HeadMode &x, const HeadMode &y) { return rank(y) < rank(x); });
   std::vector<HeadMode> kept = byAir;
   const double room = std::max(0.0, P.maxModes - double(byAir.size()));
   for (std::size_t i = 0; i < rest.size() && double(i) < room; i++) kept.push_back(rest[i]);
@@ -343,21 +345,21 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   }
   K.rowPtr[NC] = std::int32_t(K.col.size());
 
-  auto decay = [&](double w) {
-    const double f = w / (2 * PI), x = f / 1000;
-    return 6.9 / P.t60 + ((P.hfDb / 8.686) * (x * x)) / (1 + f / 4000);
+  auto decay = [&](double w, unsigned m) {
+    const double f = w / (2 * PI), x = f / 1000, ka = (w * a) / C_AIR, r = (ka * ka) * (ka * ka);
+    return 6.9 / P.t60 + ((P.hfDb / 8.686) * (x * x)) / (1 + f / 500) + (m > 0 ? (P.radOff * r) / (1 + r) : 0);
   };
   for (auto *v : {&K.A1, &K.A2, &K.UD, &K.UDH, &K.K1, &K.K2, &K.LAM, &K.KIN, &K.VOL, &K.W, &K.TOP0}) v->assign(M, 0);
   for (std::size_t i = 0; i < kept.size(); i++) {
     const HeadMode &md = kept[i];
-    const auto [s0, Kt] = coefs(md.w, decay(md.w), h);
+    const auto [s0, Kt] = coefs(md.w, decay(md.w, md.m), h);
     K.A1[i] = float((2 - Kt) / (1 + s0));
     K.A2[i] = float((1 - s0) / (1 + s0));
     K.K1[i] = float((2 * s0 + Kt) / (1 + s0));
     K.K2[i] = float((2 * s0) / (1 + s0));
     K.UD[i] = float(1 / (1 + s0));
     K.UDH[i] = float((h * h) / (1 + s0));
-    K.LAM[i] = float(md.lam);
+    K.LAM[i] = md.w < (2 * PI * fs) / 12 ? float(md.lam) : 0.0f;   // (the highest do not glide: src/kick/model.js)
     K.KIN[i] = float(md.head == 0 ? md.kin : 0);
     K.VOL[i] = float(md.vol);
     K.W[i] = float(md.w);
@@ -379,7 +381,7 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   for (unsigned k = 0; k < NC; k++) {
     const AirMode &cm = sys.cav[k];
     // the air modes take the plain central-difference stiffness h^2 w^2: the explicit coupling stays stable
-    const double s0 = coefs(cm.w, cm.w / (2 * P.cavQ) + 3, h).s0, Kt = h * h * cm.w * cm.w;
+    const double s0 = coefs(cm.w, cm.w / (2 * P.cavQ) + 0.3, h).s0, Kt = h * h * cm.w * cm.w;
     K.CW[k] = float(cm.w);
     K.B1[k] = float((2 - Kt) / (1 + s0));
     K.B2[k] = float((1 - s0) / (1 + s0));

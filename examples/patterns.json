@@ -1,0 +1,26 @@
+{
+  "tempo": 100,
+  "kit": { "hihat": { "pedal": 0.8 }, "guitar": { "palm": 0.3, "drive": 0.25 } },
+  "patterns": [
+    {
+      "repeat": 2,
+      "play": {
+        "hihat":  "X-x-x-x- X-x-x-x-",
+        "snare":  "----X--g -g--X---",
+        "kick":   "X-----x- X-x-----",
+        "bass":   "E1! - . E1 G1 - . .  A1 - - . B1 - D2 .",
+        "guitar": "(Em) - - - - - . .  (G)! - - - (D) - - ."
+      }
+    },
+    {
+      "steps": 3,
+      "play": {
+        "ride":  "X-x",
+        "kick":  "X-- --- --- ---",
+        "tom1":  "--- xxx --- ---",
+        "floor": "--- --- xxx 89X"
+      }
+    },
+    { "play": { "crash": "X---", "kick": "X---", "bass": "E1! - - -" } }
+  ]
+}

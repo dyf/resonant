@@ -65,7 +65,7 @@ void Ring::amp(const AmpKnobs &k) {
 
 void Ring::gain(double g) {
   gain_ = g;
-  if (pick_) pick_->set(d_.pickup->pickup, float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs_) * gain_));
+  if (pick_) pick_->set(d_.pickup->pickup, float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs_) * gain_), pickupNear(d_.pickup->nearHz, fs_));
   if (amp_) amp_->set({}, gain_);
 }
 
@@ -78,9 +78,9 @@ void Ring::samples(std::span<const float> s, double fs) {
     if (rs_) rs_->setRates(fs, rate);
     else rs_ = std::make_unique<Resampler>(fs, rate);
     if (d_.pickup) {
-      const float g = float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs) * gain_);
-      if (pick_) pick_->set(d_.pickup->pickup, g);
-      else pick_ = std::make_unique<Pickup>(d_.pickup->pickup, g);
+      const float g = float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs) * gain_), lows = pickupNear(d_.pickup->nearHz, fs);
+      if (pick_) pick_->set(d_.pickup->pickup, g, lows);
+      else pick_ = std::make_unique<Pickup>(d_.pickup->pickup, g, lows);
     }
     if (d_.amp) {
       if (!amp_ || ampFs_ != fs) {
@@ -212,7 +212,7 @@ GridSim::GridSim(Post post, const GridSetup &d, Host host)
       spec_(specOf(d.inst)),
       core_(spec_),
       K_(d.K),
-      pickup_(spec_.pickup, gainAt(spec_, d.fs)),
+      pickup_(spec_.pickup, gainAt(spec_, d.fs), pickupNear(spec_.nearHz, d.fs)),
       obuf_(1024),
       cfg_(d.cfg) {
   core_.setup(buildGrid(spec_, d.G, d.R, d.shape));
@@ -226,7 +226,7 @@ GridSim::GridSim(Post post, const GridSetup &d, Host host)
   if (d.actW) ex_.act.w = *d.actW;
 }
 
-void GridSim::rated(double fs) { pickup_.set(spec_.pickup, gainAt(spec_, fs)); }
+void GridSim::rated(double fs) { pickup_.set(spec_.pickup, gainAt(spec_, fs), pickupNear(spec_.nearHz, fs)); }
 
 bool GridSim::pushing() const {
   const Actuator &a = ex_.act;
@@ -559,6 +559,12 @@ void StringSim::onMessage(const StringMsg &msg) {
                  },
                  [&](const auto &d) {
                    const int n = delayFor(d.at) + int(jsRound(d.later.value_or(0) * fs_));
+                   // a string let go before the strum reaches it isn't played
+                   if constexpr (std::is_same_v<std::decay_t<decltype(d)>, StringOff>)
+                     std::erase_if(due_, [&](const Due &x) {
+                       const auto *note = std::get_if<StringNote>(&x.d);
+                       return note && note->how && note->s == d.s && x.n > n;
+                     });
                    due_.push_back({n, Timed{d}});
                  },
              },

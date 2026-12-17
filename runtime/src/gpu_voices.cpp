@@ -627,7 +627,7 @@ class GpuKickVoice : public GpuModal<Voice> {
   /** A buried stroke: the foot keeps the beater on the head while the finger is down. */
   void setFinger(bool on, std::array<double, 2> u, double rub) override {
     ModalEvent e;
-    e.at = samp_ + 1;
+    e.at = samp_;   // the next batch's first sample, as the CPU's
     if (on && !rub) {
       e.kind = "stroke";
       e.sV = kickSpeed(def.id, 0.8);
@@ -710,7 +710,7 @@ class GpuKickVoice : public GpuModal<Voice> {
 
  private:
   std::string micName() const { return ui_->word("kmic", kickMicDefault(def.id)); }
-  Outside outside() const { return micName() == "top" ? Outside{0, 1} : Outside{1, 0}; }
+  Outside outside() const { return micName() == "front" ? Outside{1, 0} : Outside{0, 1}; }
   void landing(std::array<double, 2> u, ModalEvent &e) {
     view.turn = std::atan2(u[1], u[0]);
     e.kin = strikeWeights(*model_, hypot(u[0], u[1]));
@@ -799,6 +799,8 @@ class GpuStringVoice : public GpuModal<StringHands> {
     e.kind = "off";
     e.s = s;
     e.damp = damp;
+    // a string let go before the strum reaches it isn't played (as StringSim)
+    std::erase_if(events_, [&](const ModalEvent &x) { return x.kind == "note" && x.how && x.s == s && x.at > e.at; });
     queue(std::move(e));
   }
   void sendBend(std::optional<double> at, unsigned s, double semis, double vib) override {

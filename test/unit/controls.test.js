@@ -28,7 +28,7 @@ test('the defaults are the settings the instruments were tuned with', () => {
   assert.deepEqual(defaultsFor(INSTRUMENTS.drum), { shape: 'round', tension: 0.4, damp: 0.3, hard: 0.55 });
   assert.deepEqual(defaultsFor(INSTRUMENTS.cymbal), { shape: 'round', size: 18, tension: 0.4, wash: 0.6, damp: 0.3, hard: 0.55 });
   assert.deepEqual(defaultsFor(INSTRUMENTS.hihat), { shape: 'round', tension: 0.4, wash: 0.6, pedal: 0.15, damp: 0.3, hard: 0.55 });
-  assert.deepEqual(defaultsFor(kick), { shape: 'round', tension: 0.4, reso: 0.2, port: 0, kmic: 'inside', damp: 0.3, hard: 0.55 });
+  assert.deepEqual(defaultsFor(kick), { shape: 'round', tension: 0.45, reso: 0.2, port: 0, kmic: 'inside', damp: 0.45, hard: 0.7 });
 });
 
 test("each instrument's physics runs on its defaults alone", () => {
@@ -51,13 +51,31 @@ test("the kit's pieces: each is an instrument with settings its controls have", 
     for (const k of Object.keys(p.preset ?? {})) assert.ok(ids.has(k), `${id}: preset ${k} is one of its controls`);
     if (p.key) { assert.ok(!keys.has(p.key), `${id}: key ${p.key} is its own`); keys.add(p.key); }
   }
-  const { BASS_KEYS, GUITAR_KEYS } = await import('../../src/core/kit.js');
-  for (const k of [...Object.keys(BASS_KEYS), ...Object.keys(GUITAR_KEYS)]) assert.ok(!keys.has(k), `the bass's key ${k} plays nothing else`);
+  const { BASS_KEYS } = await import('../../src/core/kit.js'), { CHORD_KEYS, SCRATCH_KEY } = await import('../../src/app/chords.js');
+  for (const k of [...Object.keys(BASS_KEYS), ...CHORD_KEYS, SCRATCH_KEY, 'KeyF']) { assert.ok(!keys.has(k), `the key ${k} plays one thing`); keys.add(k); }
   const notes = Object.values(PIECES).flatMap((p) => Object.keys(p.gm ?? {}));
   assert.equal(new Set(notes).size, notes.length, 'a note plays one piece');
   const map = midiMap();
   for (const { piece, gesture } of [...map.notes.values(), ...map.cc.values()]) {
     assert.ok((ALL[PIECES[piece].inst].gestures ?? ['strike', 'press']).includes(gesture), `${piece} takes ${gesture}`);
+  }
+});
+
+test("the guitar's keys: ten chords a set, each the notes its name says, wherever they are moved on the neck", async () => {
+  const { CHORD_SETS, CHORD_KEYS, MOST_UP, chordsOn } = await import('../../src/app/chords.js');
+  const ROOTS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  const KINDS = { 5: [0, 7], '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], 9: [0, 2, 4, 7, 10] };
+  assert.equal(MOST_UP, 10);
+  for (const chordSet of Object.keys(CHORD_SETS)) for (let neck = 0; neck <= MOST_UP; neck++) {
+    const chords = chordsOn({ chordSet, neck });
+    assert.equal(chords.length, CHORD_KEYS.length, chordSet);
+    for (const { name, frets } of chords) {
+      const [, root, kind] = /^([A-G]♯?)(.*)$/.exec(name), tones = KINDS[kind].map((i) => (ROOTS.indexOf(root) + i) % 12);
+      const played = frets.flatMap((f, s) => (f == null ? [] : [(guitar.open[s] + f) % 12]));
+      assert.ok(frets.length === 6 && frets.every((f) => f == null || (f >= 0 && f <= guitar.maxFret)), `${name}: ${frets}`);
+      assert.ok(played.every((p) => tones.includes(p)), `${name} has only its own notes: ${frets}`);
+      assert.ok(played.includes(tones[1]) && (kind === '9' || played.includes(tones[0])), `${name}: ${frets}`);
+    }
   }
 });
 

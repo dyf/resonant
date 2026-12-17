@@ -1,7 +1,7 @@
 """The command line (docs/native.md, step 8): rendering scores on the native build.
 
     resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s]
-                               [--seed n] [--bits 16|24|32] [--threads n]
+                               [--seed n] [--bits 16|24|32] [--threads n] [--spectrogram out.png]
     resonant midi song.mid [-o score.json]   the score a MIDI file plays (the page's MIDI mapping)
     resonant pieces            the kit's pieces, their instruments, gestures and controls
 
@@ -21,9 +21,11 @@ def _render(a) -> int:
     s = Session(rate=a.rate, backend=a.backend, seed=a.seed, threads=a.threads).load_score(a.score)
     if a.seconds is not None:
         s.seconds = a.seconds
+    if s.left_out:
+        print(f'warning: {s.left_out} notes left out: nothing in the kit plays them', file=sys.stderr)
     t0 = time.perf_counter()
     try:
-        r = s.render(stems=a.stems is not None)
+        r = s.render(stems=a.stems is not None or a.spectrogram is not None)
     except RuntimeError as e:   # no GPU, the engine failed
         print(f'resonant: {e}', file=sys.stderr)
         return 1
@@ -38,6 +40,13 @@ def _render(a) -> int:
         for p, x in r.stems.items():
             write_wav(d / f'{p}.wav', x, r.rate, a.bits)
         print(f'stems in {d}: {", ".join(r.stems)}', file=sys.stderr)
+    if a.spectrogram is not None:
+        r.spectrogram(a.spectrogram)
+        print(f'spectrogram in {a.spectrogram}; levels (dB, 0 is full scale):', file=sys.stderr)
+        for p, v in r.levels().items():
+            silent = v.get('silent')
+            print(f"  {p:8s} loud {v['loud']:6.1f}  peak {v['peak']:6.1f}"
+                  + (f'  no sound at {", ".join(f"{t:g}" for t in silent)} s' if silent else ''), file=sys.stderr)
     if r.unders:
         print(f'warning: {r.unders} GPU batches came late', file=sys.stderr)
     return 0
@@ -61,7 +70,7 @@ def _pieces(a) -> int:
         if a.controls:
             for c in i.get('controls', []):
                 rng = f"{c['min']:g}..{c['max']:g}" if c['kind'] != 'choice' else ' | '.join(map(str, c['options']))
-                print(f"    {c['id']:12s} {c['kind']:8s} {rng}  (default {c['default']})")
+                print(f"    {c['id']:12s} {c['kind']:8s} {rng}  (default {p['preset'].get(c['id'], c['default'])})")
     return 0
 
 
@@ -74,6 +83,7 @@ def main(argv=None) -> int:
     r.add_argument('-o', '--out', help='the WAV file (default: the score\'s name, .wav)')
     r.add_argument('--backend', choices=['cpu', 'gpu'], help='every piece\'s backend (default: the score\'s)')
     r.add_argument('--stems', metavar='DIR', help='also one mono WAV per piece, before its level and pan')
+    r.add_argument('--spectrogram', metavar='PNG', help='also a picture of the sound, a strip a piece, and their levels')
     r.add_argument('--rate', type=float, help='samples a second (default: the score\'s, else 48000)')
     r.add_argument('--seconds', type=float, help='the length (default: the score\'s, else its last event and a tail)')
     r.add_argument('--seed', type=int, help='the random seed (default: the score\'s, else 1)')

@@ -3,124 +3,124 @@
   "sha": "bbab47f0f579f5c7cdd0a1005ea8860d"
  },
  "cymbal 10: soft (60 blocks)": {
-  "sha": "65e2eaa93d6e220f4a30600376a6554e"
+  "sha": "5324bdb3fdb1798ad1b04914413efcf2"
  },
  "cymbal 11: cleared (260 blocks)": {
-  "sha": "ec95c6c6985fbf47efccbce2edc88491"
+  "sha": "8d8bbd70b3c8e6822db17ce8bb504534"
  },
  "cymbal 12: woken by the mic (30 blocks)": {
-  "sha": "d32da05628df219c4ccf66f6a40906c3"
+  "sha": "63b1370feadb534c1fbf1548ccf2fdd5"
  },
  "cymbal 13: asleep again (200 blocks)": {
-  "sha": "936a632dc004bdbcefd652663f3c783a"
+  "sha": "f1b441d94b061c19231da601062572df"
  },
  "cymbal 14: a hit later (300 blocks)": {
-  "sha": "e625545369c3416b6ab998809d223fda"
+  "sha": "1d2895711cab68b616b1acb6c98fa5f5"
  },
  "cymbal 15: woken (120 blocks)": {
-  "sha": "a9e179eb1f60a0cd7c1232ecb97c372f"
+  "sha": "37af975919fa349fb4fc403d0c3ed845"
  },
  "cymbal 1: struck, no modes (30 blocks)": {
-  "sha": "9efadad55f8047f937a4b1752ccdd150"
+  "sha": "b34b12f9f41f52d4a4ed00ec752f8d7e"
  },
  "cymbal 2: ringing (300 blocks)": {
-  "sha": "0366ceb9ee3a96b983009e23688d5881"
+  "sha": "f40a2b631d721fd5008ecdc1b62c92b1"
  },
  "cymbal 3: finger (40 blocks)": {
-  "sha": "786a595f2ab1f4a49efd7084e84d27c5"
+  "sha": "28acff9be741d39d84c3fd75e1e50a6a"
  },
  "cymbal 4: finger off (20 blocks)": {
-  "sha": "0f58bd5b7ccf9d08b78aaf47600390a0"
+  "sha": "df4cc2ce92992488b239a2ac13ccf18c"
  },
  "cymbal 5: new mic (60 blocks)": {
-  "sha": "c5a9444d556507eb7f942242f12e59cc"
+  "sha": "c397a68bc25894aeacbeaa46ef31f287"
  },
  "cymbal 6: more steps (80 blocks)": {
-  "sha": "5b80056232492154ad7952160fac348c"
+  "sha": "c87c87875fa21868b7c0ed861b833d7c"
  },
  "cymbal 7: steps back (200 blocks)": {
-  "sha": "0e1dea889546c7c0af7bf1dc6f4b3710"
+  "sha": "e0863a0d8c36854a659e319565e13ced"
  },
  "cymbal 8: glide (40 blocks)": {
-  "sha": "7f1816264c05d41dd40acab1bc52f55d"
+  "sha": "6f819dacbe8bbe9becddf38e457309b1"
  },
- "cymbal 9: settling (53 blocks)": {
-  "sha": "f9d862a792f7c0e812cb3e263c91d457"
+ "cymbal 9: settling (50 blocks)": {
+  "sha": "2596f907c96bc4c80e45aa3890746bd1"
  },
  "guitar 0: strum (60 blocks)": {
-  "sha": "dc0173098f9fcfa2480d0ccc535432d9"
+  "sha": "f8d780073cb864c051498fa0d19313c9"
  },
  "guitar 1: hammer-on, pull-off (40 blocks)": {
-  "sha": "087a661a87b0340b6e34e2db729a15ef"
+  "sha": "0d38d5ec19dd47b12daa245a8b8af790"
  },
  "guitar 2: bend (40 blocks)": {
-  "sha": "2e982dec84ea63d210b85062a723888d"
+  "sha": "0d1572cf2ca5eadb744c41160f783955"
  },
  "guitar 3: damped (30 blocks)": {
-  "sha": "673e0f1bb4fd89338e6a00f0cc9e018d"
+  "sha": "84b426547448cb35fdb97c991a710992"
  },
  "guitar 4: new tables (60 blocks)": {
-  "sha": "fbd926e5465dac1cdef3752c46b4c4f2"
+  "sha": "fdb4b49e80839709419b7bd6d764f1fc"
  },
  "guitar 5: cleared (300 blocks)": {
-  "sha": "15181b29eab470689e600689244e727d"
+  "sha": "a0eb467b905ce11ff338033cef1806f7"
  },
  "guitar 6: woken (60 blocks)": {
-  "sha": "9cb2afc35314f06c0d6be02723a57d81"
+  "sha": "8cdc81018b31658b117eadda83996ef2"
  },
  "guitar: frets kept": {
   "sha": "d612a74fb261ae3993ed68d1b1f87386"
  },
  "hihat 0: open (60 blocks)": {
-  "sha": "a7401fafd5645e25c0716eca7e7f2587"
+  "sha": "b8b81b3291ba2af2ba5ad3a2118acf8a"
  },
  "hihat 1: closing (80 blocks)": {
-  "sha": "1489276c6d9aca4e3800cc313e9bd766"
+  "sha": "2f18a5e19809b99b0996aad232f65ea1"
  },
  "hihat 2: closed (80 blocks)": {
-  "sha": "59e0cfdbec9fea44808b026cae570b93"
+  "sha": "649854d38047ba80349042795e217c26"
  },
- "hihat 3: settling (558 blocks)": {
-  "sha": "104250843de4c265251c9f482a534c8d"
+ "hihat 3: settling (319 blocks)": {
+  "sha": "cd2b05e65315169f405e22d81f84da78"
  },
  "hihat 4: the rod creeps (1255 blocks)": {
-  "sha": "65ddecf9eb002a64122a128ff87f9277"
+  "sha": "1c4ed1aa3a7dc1f99836a902aaaf6a8a"
  },
  "hihat 5: asleep (20 blocks)": {
-  "sha": "88bbc4d45f3914c88495cc27d050c56e"
+  "sha": "edfe266c7a30e637e6ebcbe9c7c610de"
  },
  "hihat 6: the rod barely moves (400 blocks)": {
-  "sha": "7cc8b0a351d402e4177dce57ac280a49"
+  "sha": "191462e23c95f83756287563faae96dd"
  },
  "hihat 7: the rod arrives (600 blocks)": {
-  "sha": "2a5f8929407bb3532692ebe2877bd556"
+  "sha": "f500cc4ec3b26e272aaf5bb0588a072e"
  },
  "kick 0: stroke (60 blocks)": {
-  "sha": "e35ede97e0dd5ec983498e41d046b1d6"
+  "sha": "25a01c2f08fa5b5af86f2ee25b74095e"
  },
  "kick 1: strokes later (80 blocks)": {
-  "sha": "cfb73ed2b727903fdbc5af8f89be34ee"
+  "sha": "6f028ec8a86986884d89cf57223f6012"
  },
  "kick 2: held (40 blocks)": {
-  "sha": "c33f81b81a5e6a790eeafabda7a8669e"
+  "sha": "a15cc894bc2e91600389b5dbaf6eba0e"
  },
  "kick 3: released (30 blocks)": {
-  "sha": "626dea3c17e058da430d420d5c95e286"
+  "sha": "4f210ce54e148f877bc676794a927a41"
  },
  "kick 4: front mic (60 blocks)": {
-  "sha": "7ac7f5809fc645cce097f4c548451fdc"
+  "sha": "ff89e592df34beed26a3152dd9fca7af"
  },
  "kick 5: retuned (40 blocks)": {
-  "sha": "ee34feb1aec03572557d3cae0990ddcd"
+  "sha": "84371bc969d0128afb3295f9d19aa259"
  },
  "kick 6: cleared (260 blocks)": {
-  "sha": "cd44235f0cee27e77e862e7051233cf4"
+  "sha": "3725cd0beadc98f6a8e5f2d71955f1a6"
  },
  "kick 7: a stroke later (300 blocks)": {
-  "sha": "718c2251e2d6a7561d8f4430d20f3a61"
+  "sha": "843570c988ac6c38ed0e2e667cd749c4"
  },
  "kick 8: woken (60 blocks)": {
-  "sha": "777246cf03cbcd73acd92552cc723d41"
+  "sha": "daa9ec6aa5dbe34d2e144a1e1a83617b"
  },
  "peaks": {
   "sha": "101e00e14af4012bddbef0d296b05568"

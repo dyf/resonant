@@ -1,5 +1,6 @@
 """Smoke test of the built page: engines, instruments, shapes, grid size, and the dev benchmark."""
 import re
+import time
 
 import pytest
 
@@ -119,7 +120,7 @@ def test_kit_plays_together(page, server):
     assert 'Drum on the CPU' in page.inner_text('#stat')   # the keys don't change what's on show
     page.click('#inst button[data-v=kick]')
     wait_status(page, 'Kick on the CPU')
-    assert page.input_value('#tension') == '0.4'           # the kick's own tuning, not the drum's
+    assert page.input_value('#tension') == '0.45'          # the kick's own tuning, not the drum's
     page.click('#inst button[data-v=drum]')
     wait_status(page, 'Drum on the CPU')
     assert page.input_value('#tension') == '0.8'
@@ -247,18 +248,98 @@ def test_strings_play(page, server, engine, inst):
     page.evaluate('kitPeaks()')
     key = 'z' if inst == 'bass' else '1'
     page.keyboard.down(key); page.wait_for_timeout(400); page.keyboard.up(key)
-    # software WebGPU runs the kit's kernel far slower than real time (a guitar's chord about 1% of it): the note
-    # arrives late there
-    for _ in range(100):
+    # software WebGPU runs the kit's kernel far slower than real time (a guitar's chord under 1% of it): the note comes
+    # some batches late, each many seconds long there (17 s in all on a fast desktop, over 80 s on a slow CI machine)
+    late = time.monotonic() + (300 if engine == 'gpu' else 60)
+    while True:
         page.wait_for_timeout(800)
         peaks = page.evaluate('kitPeaks()')
-        if peaks[inst]['peak'] > 1e-3:
+        if peaks[inst]['peak'] > 1e-3 or time.monotonic() > late:
             break
-    assert peaks[inst]['peak'] > 1e-3, peaks[inst]
+    did = page.evaluate('i => { const { timings, load, asleep } = kitVoices.get(i).refresh().info; return { timings, load, asleep }; }', inst)
+    assert peaks[inst]['peak'] > 1e-3, (peaks[inst], did)   # (timings: the batches done)
     assert peaks[inst]['where'] == 'gpu' if engine == 'gpu' else peaks[inst]['where'].startswith('WebAssembly in a thread'), peaks[inst]
     note = page.inner_text('#note') + page.inner_text('#hz')
     assert ('E1' in note or 'string' in note) if inst == 'bass' else 'E5' in note, note
     assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)
+
+
+def test_guitar_chords_and_scratch(page, server):
+    """The guitar's number keys: another set of chords, moved up the neck; S scratches the last chord's strings, a
+    click that is over while the chord still rings; a chord let go doesn't stop the one that replaced it."""
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=cpu')
+    wait_status(page, 'Drum on the')
+    page.click('#inst button[data-v=guitar]')
+    wait_status(page, 'Guitar on the CPU', timeout=120000)
+    page.keyboard.press('1')                               # starts audio
+    page.wait_for_function('() => { const v = kitVoices.get("guitar"); return v && !v.busy; }', timeout=120000)
+    page.wait_for_timeout(1500)
+
+    def after(keys_down, keys_up=()):
+        """the guitar's loudest sample from 0.5 to 0.8 s after the keys go down"""
+        for k in keys_down:
+            page.keyboard.down(k)
+        for k in keys_up:
+            page.keyboard.up(k)
+        page.wait_for_timeout(500)
+        page.evaluate('kitPeaks()')
+        page.wait_for_timeout(300)
+        return page.evaluate('kitPeaks()')['guitar']['peak']
+
+    page.click('#chordSet button[data-v=funk]')
+    page.locator('#neck').fill('2')
+    assert 'guitar chords (Bm7 B7 E9 F♯9 B9 Bm G D A F♯m;' in page.inner_text('#keys')
+    ring = after(['3'])
+    assert page.inner_text('#hz') == 'E9' and page.inner_text('#note') == 'chord, x 7 6 7 7 7'
+    scratch = after(['s'])                                 # the chord's key still down: its strings are stopped
+    assert page.inner_text('#note') == 'scratch, x 7 6 7 7 7'
+    page.keyboard.up('3'); page.keyboard.up('s')
+    assert ring > 1e-3 and scratch < ring / 10, (ring, scratch)
+    page.evaluate('kitPeaks()')
+    page.keyboard.press('s')
+    page.wait_for_timeout(400)
+    assert page.evaluate('kitPeaks()')['guitar']['peak'] > 1e-3, 'the scratch is heard'
+    assert after(['1', '2'], ['1']) > ring / 10, 'the second chord rings on'
+    page.keyboard.up('2')
+    assert not page.errors, page.errors
+
+
+def test_songs(page, server):
+    """A song played live: every piece it uses sounds, its settings show while it plays and go back after; Stop stops
+    it; a score of one's own opens, and one with a mistake says what is wrong."""
+    page.goto(f'{server}/dist/resonant.html#engine=cpu')
+    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    stat, play = (lambda: page.inner_text('#songStat')), page.locator('#play')
+    pedal = "kitVoices.get('hihat').ui.pedal"
+    was = page.evaluate(pedal)
+    page.select_option('#song', 'rock')
+    play.click()                                           # starts the sound too
+    page.wait_for_function('songPlayer.playing', timeout=60000)
+    assert play.inner_text() == 'Stop' and page.evaluate(pedal) == 0.85
+    page.evaluate('kitPeaks()')
+    heard(page, ['hihat', 'guitar', 'snare', 'kick', 'bass'])
+    assert ' of 0:' in stat(), stat()
+    play.click()
+    assert play.inner_text() == 'Play' and page.evaluate(pedal) == was
+    for _ in range(60):                                    # let go: the strings fall silent
+        page.evaluate('kitPeaks()')
+        page.wait_for_timeout(500)
+        peaks = page.evaluate('kitPeaks()')
+        if peaks['bass']['peak'] < 0.02 and peaks['guitar']['peak'] < 0.02:
+            break
+    else:
+        raise AssertionError(peaks)
+
+    def open_score(text):
+        page.set_input_files('#songFile', {'name': 'mine.json', 'mimeType': 'application/json', 'buffer': text.encode()})
+    open_score('{"patterns": {"snare": "X-x-", "bass": "E1! - . E9"}}')
+    page.wait_for_function('document.querySelector("#songStat").classList.contains("bad")')
+    assert 'bass' in stat() and play.inner_text() == 'Play', stat()
+    open_score('{"tail": 0.5, "patterns": {"snare": "X-x-", "bass": "E1! - . E1"}}')
+    page.wait_for_function('songPlayer.playing', timeout=60000)
+    page.wait_for_function('!songPlayer.playing', timeout=20000)      # to its end by itself
+    assert play.inner_text() == 'Play' and page.input_value('#song') == 'file'
+    assert not page.errors, page.errors
 
 
 def test_cpu_voices_share_threads(page, server):
@@ -281,6 +362,20 @@ def test_cpu_voices_share_threads(page, server):
         assert peaks[i]['where'].startswith('WebAssembly in a thread shared with') and peaks[i]['peak'] > 1e-3, (i, peaks[i])
     assert not page.errors, page.errors
 
+
+def heard(page, pieces, timeout=60):
+    """Wait until each piece has sounded since kitPeaks() was last asked: on a machine too slow for real time (CI: ten
+    pieces on one thread) a stroke can come seconds late."""
+    peaks = {}
+    for _ in range(timeout * 5):
+        for p, v in page.evaluate('kitPeaks()').items():
+            peaks[p] = max(peaks.get(p, 0), v['peak'])
+        if all(peaks.get(p, 0) > 1e-3 for p in pieces):
+            return
+        page.wait_for_timeout(200)
+    raise AssertionError(f'not heard in {timeout} s: {[p for p in pieces if peaks.get(p, 0) <= 1e-3]} of {peaks}')
+
+
 def test_kit_view(page, server):
     """The whole kit at once (the default view): every piece drawn and built; a click plays the piece under it and
     shows its controls and stays in the kit, even clicked twice; a click on its name shows that piece alone, and the
@@ -299,10 +394,7 @@ def test_kit_view(page, server):
     for p in ['snare', 'tom1', 'bass']:
         page.mouse.click(*tiles[p])
         page.wait_for_timeout(150)
-    page.wait_for_timeout(800)
-    peaks = page.evaluate('kitPeaks()')
-    for p in ['snare', 'tom1', 'bass']:
-        assert peaks[p]['peak'] > 1e-3, (p, peaks[p])
+    heard(page, ['snare', 'tom1', 'bass'])
     assert page.get_attribute('#inst button[data-v=bass]', 'aria-pressed') == 'true'
     page.mouse.dblclick(*tiles['floor'])                  # playing it fast is playing, not opening it
     wait_status(page, 'Floor on the CPU')

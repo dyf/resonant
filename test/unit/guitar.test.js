@@ -35,9 +35,9 @@ test('guitar: a strummed chord rings on every string; strings out of the shape s
   assert.equal(e.events.length, 3 + 2);
   const x = Float32Array.from(e.run(fs).pickup);
   assert.ok(x.every(Number.isFinite) && rms(x, 2400, 4800) > 0.1);
-  // the strings left alone have not moved
-  const u = e.c.array('u'), m = e.model;
-  for (const s of [0, 4, 5]) assert.ok(u.subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).every((v) => v === 0), `string ${s} untouched`);
+  // the strings left alone move only as the bridge moves them
+  const u = e.c.array('u'), m = e.model, most = (s) => u.subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+  for (const s of [0, 4, 5]) assert.ok(most(s) > 0 && most(s) < 0.1 * most(2), `string ${s} untouched: ${most(s)} of ${most(2)}`);
 });
 
 test('guitar: palm muting shortens the note; more events than a run takes still all happen', { skip }, () => {

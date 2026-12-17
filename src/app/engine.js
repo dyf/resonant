@@ -216,6 +216,18 @@ export class Band {
     this.route();
     return r > 0 ? v : null;
   }
+  /**
+   * A score (an object, or its JSON text) as the native renderers read it: checked (throws what is wrong), its patterns
+   * turned into events. A note given by string and fret gets its pitch, which letting it go needs.
+   */
+  async readScore(score) {
+    await this.ready;
+    const text = this.E.str(this.E.call('pg_score', this.p, typeof score === 'string' ? score : JSON.stringify(score)));
+    if (!text) throw new Error(this.E.str(this.E.M._pg_error()));
+    const s = JSON.parse(text);
+    for (const e of s.events ?? []) if (e.gesture === 'note' && e.pitch == null && e.s != null) e.pitch = specOf(e.piece).open[e.s] + (e.fret ?? 0);
+    return s;
+  }
   /** The audio clock, to the session: a gesture is placed from it (the page may not have ticked for a while). */
   now() {
     const a = this.env.audio;
@@ -388,7 +400,7 @@ class Voice {
     if (e.gesture === 'chord') {
       if (!e.on) { this.chordOn = null; return; }   // (the page keeps showing the chord until something else plays)
       const s0 = e.frets.findIndex((f) => f != null);
-      this.chordOn = { name: e.name, frets: e.frets };
+      this.chordOn = { name: e.name, frets: e.frets, mute: e.mute };
       if (s0 >= 0) this.notePlayed = this.spec.open[s0] + e.frets[s0];
       this.band.env.changed?.(this);
     }
@@ -432,7 +444,7 @@ class Voice {
     if (s.kind === 'strings') {
       const n = this.notePlayed, names = s.stringNames;
       if (n == null && !this.chordOn) return { hz: '—', text: 'play a note' };
-      if (this.chordOn?.name) return { hz: this.chordOn.name, text: `chord, ${this.chordOn.frets.map((f) => f ?? 'x').join(' ')}` };
+      if (this.chordOn?.name) return { hz: this.chordOn.name, text: `${this.chordOn.mute ? 'scratch' : 'chord'}, ${this.chordOn.frets.map((f) => f ?? 'x').join(' ')}` };
       return { hz: `${s.hz(n).toFixed(1)} Hz`, text: `${s.noteName(n)}, ${names[i.string] ?? names[0]} string` };
     }
     // by name, with what only the host derives (_c): the engine's P is just the kernel's block
@@ -451,7 +463,7 @@ class Voice {
     if (s.kind === 'strings') {
       const n = s.open.length, guitar = s.id === 'guitar';
       return `${name} on the ${this.where()}: ${n} strings, both ways they swing, as ${modes}, ${i.fs.toLocaleString()} steps a second, ` +
-        `through two pickups and an amp. Click a string at a fret to play it; ${guitar ? 'keys 1 to 0 strum chords (shift: an upstroke)' : 'keys Z to / play a riff'}; ` +
+        `through two pickups and an amp. Click a string at a fret to play it; ${guitar ? 'keys 1 to 0 strum chords, S scratches (shift: an upstroke)' : 'keys Z to / play a riff'}; ` +
         `MIDI notes on ${guitar ? 'channel 2' : 'any channel but 2 and 10'}.`;
     }
     const crash = s.coupling && modes === 'computing modes…' ? ' The crash (wash) starts once the modes are ready.' : '';

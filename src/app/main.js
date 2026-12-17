@@ -1,4 +1,3 @@
-import { CHORDS } from '../instruments/strings.js';
 import { SHAPE_NAMES } from '../instruments/shapes.js';
 import { AudioOut } from './audio.js';
 import { Renderer } from './draw.js';
@@ -7,7 +6,10 @@ import { runBench } from './bench.js';
 import { Band, specOf, cpuCost, TAPE_CAPACITY, openGpu, modesWorker } from './engine.js';
 import { ThreadPool } from './pool.js';
 import { MidiIn } from './midi.js';
-import { PIECES, keyName, BASS_KEYS, GUITAR_KEYS } from '../core/kit.js';
+import { PIECES, keyName, BASS_KEYS } from '../core/kit.js';
+import { CHORD_CONTROLS, CHORD_KEYS, SCRATCH_KEY, chordName, chordsOn } from './chords.js';
+import { Player } from './player.js';
+import { SONGS } from './songs.js';
 import { Clock, placeVoice } from './clock.js';
 import { startThread, refuseThreads, threadsAllowed } from './thread.js';
 import { KIT_PIECES, kitTiles, tileAt } from './kit-view.js';
@@ -35,7 +37,9 @@ const drawable = (v) => !!v && (!!v.grid || isStrings(v));
 /** How a string instrument is drawn and pointed at: its strings' count and names, scale, frets, pickups. */
 const stringLook = (spec) => ({ n: spec.open.length, names: spec.stringNames, scale: spec.scale, frets: spec.maxFret, pickups: [spec.def.pickups.neck, spec.def.pickups.bridge] });
 /** The picture for a voice: its grid, or (a string instrument) none: it draws its strings. */
+let shownGrid = null;
 function showVoice(v) {
+  shownGrid = v.grid;
   if (v.grid) { renderer.setGrid(v.grid); const slider = $('gridsz'); slider.max = v.maxG; slider.value = v.grid.G; }
   else renderer.setGrid(null);
   $('gridsz').closest('label').style.display = v.grid ? '' : 'none';
@@ -195,9 +199,10 @@ function describe() {
 
 /* -------------------------------- audio -------------------------------- */
 
+let soundOn = null;   // the sound started and every voice made for it
 function ensureAudio() {
-  if (audio.ctx) return audio.start();
-  return audio.start().then(() => {
+  if (audio.ctx) { audio.start(); return soundOn; }
+  return soundOn = audio.start().then(() => {
     session.setRate(audio.sampleRate);
     session.postMaster();
     return configureAll();   // the worklet sides of the voices are made now
@@ -252,7 +257,135 @@ $('midi').addEventListener('click', async () => {
   midi.connect();
 });
 
+/* --------------------------------- songs -------------------------------- */
+
+const player = new Player({
+  now: () => audio.now, delay: () => clock.delay,
+  gesture: ({ t, piece, ...e }, at) => {
+    if (e.gesture === 'strike' && !e.u) return session.play(piece, e.vel ?? 1, at, e.where);
+    if (e.gesture === 'strike') e.vel ??= 1;
+    if (e.gesture === 'press') e.u ??= [0, 0];
+    if (e.gesture === 'chord' && e.on) e.name ??= chordName(e.frets);
+    if (e.gesture === 'pedal') pedalled.add(piece);
+    if (e.gesture === 'foot') { shared.foot = e.down; $('foot')?.setAttribute('aria-pressed', String(e.down)); }
+    return session.perform(piece, { ...e, at });
+  },
+  set: (piece, values, at) => songSets(piece, values, at),
+  changed: () => { if (!player.playing) songOver(); showSong(); },
+});
+window.songPlayer = player;   // for tests
+let songNow = null;           // the song starting or playing: { name }
+let songTimer = 0, opened = null;
+/** What a song has changed, to put back after it: piece -> { setting: [was, the song's] } ('': the page's own). */
+const changedBySong = new Map(), pedalled = new Set();
+const PAGES_OWN = ['backend', 'gridSize', 'simRate'];   // where and how finely a piece runs is the page's choice
+function remember(piece, k, was, now) {
+  if (!changedBySong.has(piece)) changedBySong.set(piece, {});
+  const c = changedBySong.get(piece);
+  c[k] = [c[k] ? c[k][0] : was, now];
+}
+function setMaster(k, v) { shared[k] = v; $(k).value = v; session.postMaster(); }
+/** Change a piece's settings and what the page shows of them, as its controls would. */
+async function setPiece(inst, values, at) {
+  Object.assign(settingsFor(inst), values);
+  const v = await session.set(inst, values, at);
+  if (inst !== shared.inst) return;
+  syncControls();
+  if (v && voice) { if (v !== voice || v.grid !== shownGrid) { voice = v; showVoice(v); meter.reset(); } showPitch(); describe(); }
+}
+function songSets(piece, values, at) {
+  const own = {}, s = settingsFor(piece);
+  for (const [k, v] of Object.entries(values)) {
+    if (PAGES_OWN.includes(k)) continue;
+    if (k === 'vol' || k === 'room') { remember('', k, shared[k], v); setMaster(k, v); } else { remember(piece, k, s[k], v); own[k] = v; }
+  }
+  return Object.keys(own).length ? setPiece(piece, own, at) : null;
+}
+/** The song is over: what it set goes back, but for what was changed by hand since. */
+function songOver() {
+  songNow = null;
+  clock.song(false);
+  clearInterval(songTimer);
+  for (const [piece, c] of changedBySong) {
+    const s = piece ? settingsFor(piece) : shared, back = Object.fromEntries(Object.entries(c).filter(([k, [, its]]) => s[k] === its).map(([k, [was]]) => [k, was]));
+    if (!piece) for (const [k, v] of Object.entries(back)) setMaster(k, v);
+    else if (Object.keys(back).length) setPiece(piece, back);
+  }
+  changedBySong.clear();
+  for (const p of pedalled) session.perform(p, { gesture: 'pedal', value: settingsFor(p).pedal });
+  pedalled.clear();
+}
+const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function showSong(problem = '') {
+  const text = problem || (player.playing ? `${minutes(player.position)} of ${minutes(player.length)}` : songNow ? 'Getting the kit ready…' : 'The kit plays it live; play along if you like.');
+  if ($('songStat').textContent !== text) $('songStat').textContent = text;
+  $('songStat').classList.toggle('bad', !!problem);
+  $('play').textContent = songNow ? 'Stop' : 'Play';
+  $('play').setAttribute('aria-pressed', String(!!songNow));
+}
+async function startSong({ name, score }) {
+  const mine = songNow = { name };
+  showSong();
+  const left = () => songNow !== mine;   // stopped meanwhile
+  try {
+    const on = ensureAudio(), s = await session.readScore(score);
+    await on;
+    if (left()) return;
+    if (!audio.ready) throw new Error('The sound could not start in this browser.');
+    const pieces = [...new Set([...Object.keys(s.kit ?? {}), ...(s.events ?? []).map((e) => e.piece)])];
+    if (s.master?.volume != null) { remember('', 'vol', shared.vol, s.master.volume); setMaster('vol', s.master.volume); }
+    if (s.master?.room != null) { remember('', 'room', shared.room, s.master.room); setMaster('room', s.master.room); }
+    for (const [p, values] of Object.entries(s.kit ?? {})) { await songSets(p, values); if (left()) return; }
+    for (const p of pieces) { await session.voiceFor(p); if (left()) return; }
+    // every voice in place, and the modes that were being worked out when there were any
+    for (const t = performance.now(); performance.now() - t < 15000 && (session.solving || pieces.some((p) => voices.get(p)?.refresh().busy ?? true));) await new Promise((r) => setTimeout(r, 50));
+    if (left()) return;
+    clock.song(true);
+    songTimer = setInterval(() => {
+      player.tick();
+      if (performance.now() - lastAhead > 20) keepAhead(performance.now());   // few frames or none (the page covered, another tab in front): the song goes on
+      if (player.playing) showSong();
+    }, 20);
+    player.play(s, audio.now + clock.delay + 0.2);
+  } catch (e) {
+    if (left()) return;
+    songOver();
+    showSong(e.message);
+  }
+}
+$('song').replaceChildren(...Object.entries(SONGS).map(([id, s]) => new Option(s.name, id)), new Option('Open a score…', 'open'));
+let songPicked = $('song').value;
+$('song').addEventListener('change', () => {
+  const pick = $('song').value;
+  $('song').blur();   // the letter keys play the kit again
+  if (pick === 'open') { $('song').value = songPicked; $('songFile').click(); return; }
+  songPicked = pick;
+  stopSong();
+});
+$('songFile').addEventListener('change', async () => {
+  const f = $('songFile').files[0];
+  if (!f) return;
+  stopSong();
+  opened = { name: f.name, score: await f.text() };
+  $('songFile').value = '';
+  $('song').querySelector('[value=file]')?.remove();
+  $('song').insertBefore(new Option(f.name, 'file'), $('song').lastChild);
+  $('song').value = songPicked = 'file';
+  startSong(opened);
+});
+function stopSong() { if (player.playing) player.stop(); else if (songNow) { songOver(); } showSong(); }
+$('play').addEventListener('click', () => { if (songNow) stopSong(); else startSong(songPicked === 'file' ? opened : SONGS[songPicked]); });
+
 /* ------------------------------ main loop ------------------------------- */
+
+/** The output delay kept up to date, and the GPU voices' audio computed that far ahead of the audio clock. */
+let lastAhead = 0;
+function keepAhead(now) {
+  if (paused) return;
+  lastAhead = performance.now();
+  clock.frame(now, voices.values());
+  session.tick({ running: audio.ready, now: audio.ready ? audio.now : 0, rate: audio.sampleRate, ahead: clock.delay, maxBatch: TAPE_CAPACITY });   // every GPU voice's batch in one submit
+}
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -260,12 +393,7 @@ function frame(now) {
 }
 
 function tick(now) {
-  if (!paused) {
-    clock.frame(now, voices.values());
-    // GPU voices keep the output delay's worth of audio computed ahead of the audio clock
-    const c = { running: audio.ready, now: audio.ready ? audio.now : 0, rate: audio.sampleRate, ahead: clock.delay, maxBatch: TAPE_CAPACITY };
-    session.tick(c);   // every GPU voice's batch in one submit
-  }
+  keepAhead(now);
   if (layout === 'kit') { drawKit(now); return; }
   if (isStrings(voice)) {
     renderer.clear();
@@ -363,6 +491,9 @@ fig.addEventListener('pointerleave', () => { if (hoverName) { hoverName = null; 
 // a string instrument on show: a string at a fret (past the frets: open), held while the pointer is down
 let stringPointer = null, lastStrings = null;
 const arrows = { ArrowUp: false, ArrowDown: false };
+// the guitar's keys (chords.js): which chords they strum, the key whose chord rings, the chord played last
+const chordKeys = Object.fromEntries(CHORD_CONTROLS.map((c) => [c.id, c.def]));
+let chordHeld = null, lastChord = null;
 function stringNote(a, on, at) {
   if (on) {
     const spec = a.v.spec, v = 0.65 + 0.2 * Math.random();
@@ -429,9 +560,9 @@ const lift = () => {
 fig.addEventListener('pointerup', lift);
 fig.addEventListener('pointercancel', lift);
 // the kit's keys work wherever the focus is (a control just clicked, say), except where typing goes
-const typing = (t) => t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'range');
+const typing = (t) => t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'range');
 document.addEventListener('keydown', (e) => {
-  if (e.repeat || typing(e.target)) return;
+  if (e.repeat || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;   // (the browser's own shortcuts)
   if (e.code === 'Space') {
     if (e.target !== document.body) return;   // space presses a focused button
     e.preventDefault();
@@ -441,19 +572,23 @@ document.addEventListener('keydown', (e) => {
   // the kit's keys play each instrument, on show or not
   for (const [inst, k] of Object.entries(PIECES)) if (e.code === k.key) { e.preventDefault(); play(inst, e.shiftKey ? 0.5 : 1); }
   if (BASS_KEYS[e.code] != null) { e.preventDefault(); perform('bass', { gesture: 'note', on: true, pitch: BASS_KEYS[e.code], vel: e.shiftKey ? 0.45 : 0.85 }); }
-  // the number row strums the guitar's chords: down, or up with shift
   // the arrows bend (up: a whole step) and shake (down: vibrato) whichever strings were played last
   if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && !e.repeat && lastStrings) {
     e.preventDefault();
     arrows[e.code] = true;
     perform(lastStrings, { gesture: 'bend', semis: arrows.ArrowUp ? 2 : 0, vib: arrows.ArrowDown ? 0.35 : 0 });
   }
-  const ch = GUITAR_KEYS[e.code];
-  if (ch) { e.preventDefault(); perform('guitar', { gesture: 'chord', on: true, frets: CHORDS[ch], name: ch, up: e.shiftKey, vel: e.shiftKey ? 0.7 : 0.9 }); }
+  // the number row strums the guitar's chords, and S scratches the last one's strings: down, or up with shift
+  const chord = chordsOn(chordKeys)[CHORD_KEYS.indexOf(e.code)], scratch = e.code === SCRATCH_KEY;
+  if (chord || scratch) {
+    e.preventDefault();
+    if (chord) { lastChord = chord; chordHeld = e.code; }
+    perform('guitar', { gesture: 'chord', on: true, ...(lastChord ?? chordsOn(chordKeys)[0]), mute: scratch, up: e.shiftKey, vel: e.shiftKey ? 0.7 : 0.9 });
+  }
 });
 document.addEventListener('keyup', (e) => {
   if (BASS_KEYS[e.code] != null) perform('bass', { gesture: 'note', on: false, pitch: BASS_KEYS[e.code] });
-  if (GUITAR_KEYS[e.code]) perform('guitar', { gesture: 'chord', on: false });
+  if (e.code === chordHeld) { chordHeld = null; perform('guitar', { gesture: 'chord', on: false }); }   // (not a chord another has replaced)
   if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && lastStrings && arrows[e.code]) {
     arrows[e.code] = false;
     perform(lastStrings, { gesture: 'bend', semis: arrows.ArrowUp ? 2 : 0, vib: arrows.ArrowDown ? 0.35 : 0 });
@@ -478,28 +613,29 @@ const pressSegment = (id, v) => { for (const b of $(id).children) b.setAttribute
 function syncControls() {
   pressSegment('inst', shared.inst);
   const box = $('instControls'), spec = specOf(shared.inst);
-  box.replaceChildren(...(spec.controls ?? []).map((c) => control(c)));
+  box.replaceChildren(...(spec.controls ?? []).map((c) => control(c)), ...(shared.inst === 'guitar' ? CHORD_CONTROLS.map((c) => control(c, chordKeys, keyHelp)) : []));
 }
 const HOLDS = { foot: setFoot };   // the page actions a held button can drive
-function control(c) {
+/** One control, drawn: its value kept in values, changed called after each change. */
+function control(c, values = ui, changed = apply) {
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   if (c.kind === 'slider') {
-    const input = el('input', { id: c.id, type: 'range', min: c.min, max: c.max, step: c.step, value: ui[c.id] });
-    input.addEventListener('input', () => { ui[c.id] = +input.value; apply(c); });
+    const input = el('input', { id: c.id, type: 'range', min: c.min, max: c.max, step: c.step, value: values[c.id] });
+    input.addEventListener('input', () => { values[c.id] = +input.value; changed(c); });
     return el('label', { className: 'sl', id: `${c.id}Grp` }, el('span', { textContent: c.label }), input,
       el('small', {}, el('span', { textContent: c.lo }), el('span', { textContent: c.hi })));
   }
   if (c.kind === 'choice') {
     const seg = el('div', { className: 'seg', id: c.id }, ...c.options.map(([v, label]) => {
       const b = el('button', { type: 'button', textContent: label });
-      b.dataset.v = String(v); b.setAttribute('aria-pressed', String(v === ui[c.id]));
+      b.dataset.v = String(v); b.setAttribute('aria-pressed', String(v === values[c.id]));
       return b;
     }));
     seg.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       const v = c.options.find(([x]) => String(x) === b.dataset.v)[0];
       for (const x of seg.children) x.setAttribute('aria-pressed', String(x === b));
-      ui[c.id] = v; apply(c);
+      values[c.id] = v; changed(c);
     });
     return el('div', { className: 'grp', id: `${c.id}Grp` }, el('span', { textContent: c.label }), seg);
   }
@@ -534,18 +670,20 @@ segmented('view', (v) => { shared.snapshot = v === '1'; });
 $('inst').replaceChildren(...Object.entries(PIECES).map(([id, p]) => {
   const b = document.createElement('button'); b.dataset.v = id; b.textContent = p.name; b.setAttribute('aria-pressed', String(id === shared.inst)); return b;
 }));
-{  // the keyboard's help: each piece's key, then the foot, the bass and the guitar
+/** The keyboard's help: each piece's key, then the foot, the bass and the guitar. */
+function keyHelp() {
   const kbd = (k) => `<kbd>${k}</kbd>`;
   const drums = Object.values(PIECES).filter((p) => p.key).map((p) => `${kbd(keyName(p.key))} ${p.name.toLowerCase()}`);
   $('keys').innerHTML = [
     `Keys: ${[...drums, `${kbd('F')} hi-hat foot`].join(', ')}`,
     `${kbd('Z')}…${kbd('/')} bass notes (E minor pentatonic)`,
-    `${kbd('1')}…${kbd('0')} guitar chords (${Object.values(GUITAR_KEYS).join(' ')}; shift: an upstroke)`,
+    `${kbd('1')}…${kbd('0')} guitar chords (${chordsOn(chordKeys).map((c) => c.name).join(' ')}; shift: an upstroke), ${kbd(keyName(SCRATCH_KEY))} a muted scratch on the last one's strings`,
     `${kbd('↑')} bends, ${kbd('↓')} vibrato`,
     'hold a bass key and press another: legato',
     'with shift, softer. They play an instrument even while another is on show.',
   ].join('; ');
 }
+keyHelp();
 segmented('inst', (v) => { if (layout === 'kit' && !KIT_PIECES.includes(v)) setLayout('piece', v); else show(v); });
 segmented('layout', (v) => { setLayout(v); });
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; session.postMaster(); });

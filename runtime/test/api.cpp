@@ -231,7 +231,7 @@ API void *rs_dsp_bus_lim(void *b) { return dsp_bus_lim(b); }
 API void rs_dsp_bus_set(void *b, float gain, float send) { dsp_bus_set(b, gain, send); }
 API void rs_dsp_bus_run(void *b, float *l, float *r, const float *wet, unsigned n) { dsp_bus_run(b, l, r, wet, n); }
 API void rs_dsp_free(void *p) { std::free(p); }
-API Pickup *rs_dsp_pickup_new(int kind, float g) { return new Pickup(kind, g); }
+API Pickup *rs_dsp_pickup_new(int kind, float g, float lows) { return new Pickup(kind, g, lows); }
 API void rs_dsp_pickup_run(Pickup *p, float *x, unsigned n) { p->run(x, n); }
 API void rs_dsp_pickup_free(Pickup *p) { delete p; }
 // ---- module 4: the grid core
@@ -407,7 +407,7 @@ API int rs_kickp_set(KickParams *p, const char *name, double v) {
     : n == "HR" ? &p->HR : n == "E" ? &p->E : n == "nu" ? &p->nu : n == "fB" ? &p->fB : n == "fR" ? &p->fR
     : n == "portR" ? &p->portR : n == "portX" ? &p->portX : n == "fmaxB" ? &p->fmaxB : n == "fmaxR" ? &p->fmaxR
     : n == "fmaxCav" ? &p->fmaxCav : n == "beatX" ? &p->beatX : n == "beatRad" ? &p->beatRad : n == "t60" ? &p->t60
-    : n == "hfDb" ? &p->hfDb : n == "cavQ" ? &p->cavQ : n == "portQ" ? &p->portQ : n == "keep" ? &p->keep
+    : n == "hfDb" ? &p->hfDb : n == "cavQ" ? &p->cavQ : n == "radOff" ? &p->radOff : n == "portQ" ? &p->portQ : n == "keep" ? &p->keep
     : n == "maxModes" ? &p->maxModes : n == "beaterMass" ? &p->beaterMass : n == "frontDist" ? &p->frontDist : nullptr;
   if (!f) return 0;
   *f = v;
@@ -555,7 +555,7 @@ API StringParams *rs_strp_new(int guitar) { return new StringParams(guitar ? gui
 API void rs_strp_free(StringParams *p) { delete p; }
 API int rs_strp_set(StringParams *p, const char *name, double v) {
   const std::string_view n = name;
-  double *x = n == "scale" ? &p->scale : n == "muRef" ? &p->muRef : n == "s0" ? &p->s0 : n == "s2" ? &p->s2
+  double *x = n == "scale" ? &p->scale : n == "muRef" ? &p->muRef : n == "s0" ? &p->s0 : n == "s1" ? &p->s1 : n == "sn" ? &p->sn : n == "give" ? &p->give : n == "s2" ? &p->s2
             : n == "vertical" ? &p->vertical : n == "split" ? &p->split : n == "fmax" ? &p->fmax
             : n == "E_steel" ? &p->E_steel : n == "neck" ? &p->pickups.neck : n == "bridge" ? &p->pickups.bridge
             : n == "aperture" ? &p->pickups.aperture : n == "horizontal" ? &p->pickups.horizontal : nullptr;
@@ -872,7 +872,7 @@ API const char *rs_kick_params_json(const char *inst, const Settings *ui) {
         ",\"fmaxCav\":" + json(P.fmaxCav) + ",\"beatX\":" + json(P.beatX) + ",\"beatRad\":" + json(P.beatRad) + ",\"t60\":" + json(P.t60) +
         ",\"hfDb\":" + json(P.hfDb) + ",\"cavQ\":" + json(P.cavQ) + ",\"portQ\":" + json(P.portQ) + ",\"strikeAt\":" +
         (P.strikeAt.empty() ? std::string("null") : jsonList(P.strikeAt)) + ",\"keep\":" + json(P.keep) + ",\"maxModes\":" + json(P.maxModes) +
-        ",\"beaterMass\":" + json(P.beaterMass) + ",\"mic\":" + jsonList(P.mic) + ",\"topMic\":" + (P.topMic ? jsonList(*P.topMic) : "null") +
+        ",\"beaterMass\":" + json(P.beaterMass) + ",\"mic\":" + jsonList(P.mic) + ",\"radOff\":" + json(P.radOff) + ",\"topMic\":" + (P.topMic ? jsonList(*P.topMic) : "null") +
         ",\"frontDist\":" + json(P.frontDist) + "}";
   return out.c_str();
 }

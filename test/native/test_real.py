@@ -1,0 +1,279 @@
+"""The kit against real ones: pitches, rings, brightness and levels within what recordings of real drums, cymbals and
+strings measure (docs/headless.md, "Against real instruments"), so that a change to the physics or a default can't
+quietly leave them.
+
+    npm run runtime && uv run pytest test/native/test_real.py
+"""
+import functools
+import sys
+
+import numpy as np
+import pytest
+
+import renders as R
+
+PY = R.ROOT / 'build-native' / 'python'
+pytestmark = pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(), reason='needs the Python module: uv sync && npm run runtime')
+if str(PY) not in sys.path:
+    sys.path.insert(0, str(PY))
+FS = 48000
+
+
+class Grid(dict):   # a setting lru_cache can hold
+    __hash__ = object.__hash__
+
+
+COARSE = Grid(cpu=32)   # what a CPU plays live
+
+
+@functools.lru_cache(None)
+def played(piece, seconds=3, vel=0.7, **controls):
+    """the piece alone, from its stroke (or its open E, plucked)"""
+    import resonant
+    s = resonant.Session()
+    s.add(piece, **controls)
+    if piece in ('bass', 'guitar'):
+        s.note(piece, 28 if piece == 'bass' else 40, at=0.05)
+    else:
+        s.strike(piece, vel, at=0.05)
+    x = np.asarray(s.render(seconds=seconds, stems=True).stems[piece], float)
+    return x[max(0, int(np.argmax(np.abs(x) > 0.03 * np.abs(x).max())) - 48):]
+
+
+def main_pitch(x, lo=25, hi=1000):
+    """Hz: the lowest of the loudest tones (within 6 dB: a slack snare's overtone is as loud as its note)"""
+    s = x[int(0.02 * FS):int(0.62 * FS)]
+    p = np.abs(np.fft.rfft(s * np.hanning(len(s)), 1 << 18))
+    f = np.fft.rfftfreq(1 << 18, 1 / FS)
+    p[(f < lo) | (f > hi)] = 0
+    first = np.argmax(p > 0.5 * p.max())
+    near = (f >= f[first]) & (f < 1.1 * f[first])
+    return f[near][p[near].argmax()]
+
+
+def octave(x, f0):
+    X, f = np.fft.rfft(x, 2 * len(x)), np.fft.rfftfreq(2 * len(x), 1 / FS)
+    X[(f < f0 / 2**0.5) | (f >= f0 * 2**0.5)] = 0
+    return np.fft.irfft(X)[:len(x)]
+
+
+def ring(x, f0):
+    """seconds to fall 60 dB in the octave round f0, from its first 20 dB (Schroeder's integral)"""
+    e = np.cumsum((octave(x, f0)**2)[::-1])[::-1]
+    d = 10 * np.log10(e / e[0] + 1e-15)
+    return 3 * (np.argmax(d < -25) - np.argmax(d < -5)) / FS
+
+
+# the drums' notes: where drummers tune them (slack to tight), the default in the middle of it
+@pytest.mark.parametrize('piece,default,slack,tight', [
+    ('kick', (42, 70), (30, 50), (60, 90)), ('snare', (180, 270), (120, 190), (270, 480)),
+    ('tom2', (90, 135), (70, 115), (140, 210)), ('floor', (45, 75), (42, 65), (80, 125))])
+def test_tuning(piece, default, slack, tight):
+    for rng, ui in ((default, {}), (slack, {'tension': 0}), (tight, {'tension': 1})):
+        f = main_pitch(played(piece, **ui))
+        assert rng[0] <= f <= rng[1], f'{piece} {ui}: {f:.0f} Hz'
+
+
+# seconds to fall 60 dB, by octave band
+@pytest.mark.parametrize('piece,band,lo,hi', [
+    ('kick', 63, 0.3, 1.2), ('snare', 250, 0.5, 1.5), ('snare', 500, 0.3, 1.2), ('snare', 1000, 0.3, 0.9), ('snare', 4000, 0.4, 0.8),
+    ('tom1', 125, 1.3, 3.5), ('tom2', 125, 1.5, 3.5), ('floor', 63, 1.5, 5.5),
+    ('crash', 1000, 2.5, 6), ('crash', 4000, 2, 5), ('crash', 8000, 1.5, 4),
+    ('ride', 1000, 6, 25), ('ride', 4000, 3, 9), ('ride', 8000, 1.5, 2.8),
+    ('tom1', 4000, 0.15, 0.4), ('tom2', 4000, 0.15, 0.4), ('floor', 4000, 0.15, 0.4),
+    ('bass', 500, 3, 9), ('bass', 1000, 1.2, 5), ('guitar', 1000, 2, 6), ('guitar', 2000, 1, 5), ('guitar', 4000, 0.6, 2.5)])
+def test_ring(piece, band, lo, hi):
+    t = ring(played(piece, 5, **({'drive': 0} if piece == 'guitar' else {})), band)
+    assert lo <= t <= hi, f'{piece} at {band} Hz: {t:.2f} s'
+
+
+def guitar(event, seconds=2.2, **controls):
+    import resonant
+    s = resonant.Session().add('guitar', **controls).gesture('guitar', at=0.05, on=True, **event)
+    return np.asarray(s.render(seconds=seconds, stems=True).stems['guitar'], float)[int(0.05 * FS):]
+
+
+def overtones(x, f0, at, n=9):
+    """dB: each of a note's first n overtones, in 0.15 s from a time"""
+    s = x[int(at * FS):int((at + 0.15) * FS)]
+    p, f = np.abs(np.fft.rfft(s * np.hanning(len(s)), 1 << 17)), np.fft.rfftfreq(1 << 17, 1 / FS)
+    return np.array([20 * np.log10(p[np.abs(f - k * f0) < 0.2 * f0].max()) for k in range(1, n + 1)])
+
+
+STRINGS = [(40, 82.41), (45, 110), (50, 146.83), (55, 196), (59, 246.94), (64, 329.63)]
+
+
+def test_guitar_overtones():
+    """a guitar's overtones fade by their number, about as fast on every string (two real ones: 8.5 to 28.5 dB a second for
+    the 5th to 9th), so the thin strings stay bright; and at an ordinary strength the pick doesn't rattle them on the frets"""
+    for pitch, f0 in STRINGS:
+        note = {'gesture': 'note', 'pitch': pitch}
+        x = guitar({**note, 'vel': 0.7}, drive=0)
+        fall = (overtones(x, f0, 0.1) - overtones(x, f0, 1.1))[4:].mean()
+        assert 8 < fall < 29, f'{pitch}: {fall:.0f} dB a second'
+        loud, soft = overtones(x, f0, 0.02), overtones(guitar({**note, 'vel': 0.15}, drive=0), f0, 0.02)
+        off = np.abs((loud - loud.max()) - (soft - soft.max())).mean()
+        assert off < 2, f'{pitch}: {off:.1f} dB from its own soft note'
+
+
+def level(x, t, w=0.1):
+    return 20 * np.log10(x[int(t * FS):int((t + w) * FS)].std() + 1e-12)
+
+
+def test_guitar_tail():
+    """a note fades fast, then lingers: 8.9 dB in its first second and 11.2 in the next two, on average over two real
+    guitars' six strings (one steady rate would lose 18)"""
+    x = [guitar({'gesture': 'note', 'pitch': p, 'vel': 0.7}, seconds=3.3, drive=0) for p, _ in STRINGS]
+    first, then = np.mean([(level(y, 0.05) - level(y, 1), level(y, 1) - level(y, 3)) for y in x], 0)
+    assert 7.5 < first < 10.5 and 9 < then < 13.5, (first, then)
+
+
+def test_strings_ring_each_other():
+    """a note stopped leaves the open strings it set ringing, quietly"""
+    import resonant
+    for s, fret, pitch in ((5, 0, 64), (1, 5, 50)):
+        song = resonant.Session().add('guitar', drive=0).gesture('guitar', 'note', at=0, on=True, s=s, fret=fret, pitch=pitch, vel=0.7)
+        x = np.asarray(song.gesture('guitar', 'note', at=1, on=False, pitch=pitch).render(seconds=2.2, stems=True).stems['guitar'], float)
+        assert -50 < level(x, 2) - level(x, 0.1) < -25, f'string {s}: {level(x, 2) - level(x, 0.1):.0f} dB'
+
+
+def test_strum():
+    """string by string, down from the lowest or up from the highest; let go before it gets there, a string isn't played"""
+    import resonant
+    def heard(up, hold):
+        s = resonant.Session().add('guitar', drive=0).gesture('guitar', 'chord', at=0, on=True, frets=[1, 3, 3, 2, 1, 1], vel=0.8, up=up)
+        x = np.asarray(s.gesture('guitar', 'chord', at=hold, on=False).render(seconds=1.5, stems=True).stems['guitar'], float)
+        y = x[int(hold * FS):int((hold + 0.1) * FS)]
+        p, f = np.abs(np.fft.rfft(y * np.hanning(len(y)), 1 << 17)), np.fft.rfftfreq(1 << 17, 1 / FS)
+        tone = lambda hz: p[np.abs(f - hz) < 4].max()
+        return 20 * np.log10(tone(87.3) / tone(1396.9)), x   # the low F, and the high F's 4th overtone (faint from the rest)
+    down, x = heard(False, 0.03)
+    up, _ = heard(True, 0.03)
+    assert down > up + 20, (down, up)
+    assert level(x, 1) < level(x, 0) - 50, 'a string played after it was let go rings on'
+
+
+def test_scratch():
+    """a muted strum clicks, nearly as loud as a chord, and stops what rang"""
+    import resonant
+    s = resonant.Session().add('guitar', drive=0.3)
+    for t, mute in ((0, False), (0.5, True)):
+        s.gesture('guitar', 'chord', at=t, on=True, frets=[None, None, 5, 5, 5, 5], vel=0.7, mute=mute)
+    x = np.asarray(s.render(seconds=1, stems=True).stems['guitar'], float)
+    peak = lambda a, b: 20 * np.log10(np.abs(x[int(a * FS):int(b * FS)]).max() + 1e-12)
+    assert -12 < peak(0.5, 0.6) - peak(0, 0.1) < 2 and peak(0.62, 1) < peak(0.5, 0.6) - 35
+
+
+def test_guitar_gain():
+    """the gain goes evenly from clean to heavy: a chord about as loud all the way, and held up longer step by step"""
+    level = lambda x, t: 20 * np.log10(x[int(t * FS):int((t + 0.4) * FS)].std())
+    loud, fall = [], []
+    for drive in (0, 0.25, 0.5, 1):
+        x = guitar({'gesture': 'chord', 'frets': [None, 0, 2, 2, 1, 0], 'vel': 0.8}, drive=drive)
+        loud.append(level(x, 0.05))
+        fall.append(level(x, 0.05) - level(x, 1.35))
+    assert max(loud) - min(loud) < 4, loud
+    assert fall[0] > 9 and fall[0] - fall[1] < 4 and 2 < fall[2] < 8 and fall[3] < 2, fall
+
+
+def test_hihat_pedal():
+    """open, the hats ring for seconds; half-open they sizzle for one or two; closed they stop"""
+    t = {p: ring(played('hihat', 5, pedal=p), 4000) for p in (0, 0.15, 0.6, 0.85, 1)}
+    assert 3.5 <= t[0] <= 6 and 3.5 <= t[0.15] <= 6 and 1 <= t[0.6] <= 2.5 and t[0.85] < 0.4 and t[1] < 0.4, t
+    coarse = ring(played('hihat', 5, pedal=0.85, gridSize=COARSE), 4000)
+    assert coarse < 0.4, coarse
+
+
+@pytest.mark.parametrize('pedal', [0.75, 0.85, 1])
+def test_closed_hihat(pedal):
+    """shut, the whole sound stops together, in about 0.3 s: no hum left over round 250 Hz (it rang 1.5 s), and highs
+    that don't go dead before the rest (0.1 s)"""
+    t = {f: ring(played('hihat', 5, pedal=pedal), f) for f in (250, 500, 1000, 2000, 4000, 8000)}
+    assert all(0.15 <= v <= 0.65 for v in t.values()), t
+
+
+def attack(x, f0):
+    """dB: the octave round f0 against the strongest one, in the stroke's first 30 ms"""
+    e = [np.sum(octave(x, c)[:int(0.03 * FS)]**2) for c in (f0, 63, 125, 250, 500)]
+    return 10 * np.log10(e[0] / max(e))
+
+
+@pytest.mark.parametrize('piece', ['kick', 'tom1', 'tom2', 'floor'])
+def test_attack(piece):
+    """the beater's click and the stick's: recorded ones are 15 to 25 dB under the note at 4 and 8 kHz (close-miked
+    toms 14 to 24, and 18 to 28)"""
+    for f, lo, hi in ((4000, -24, -14), (8000, -28, -17)) if piece != 'kick' else ((4000, -29, -11), (8000, -29, -11)):
+        a = attack(played(piece), f)
+        assert lo <= a <= hi, f'{piece} at {f} Hz: {a:.0f} dB'
+
+
+def test_snare_buzz_under_its_tone():
+    """a tenth of a second on, the buzz lies under the head's ringing tone (by the struck head, recorded ones: 7 to 19 dB)"""
+    x = played('snare')[int(0.1 * FS):int(0.3 * FS)]
+    under = 10 * np.log10(np.mean(octave(x, 250)**2) / np.mean(octave(x, 4000)**2))
+    assert 6.5 < under < 20, under
+
+
+def test_kick_click_rings():
+    """the beater's click goes on ringing in the head: from 30 to 100 ms real ones are 15 to 30 dB under the blow's
+    first 30 ms at 8 kHz, not gone (it was 39 under)"""
+    x = octave(played('kick'), 8000)
+    fall = 10 * np.log10(np.mean(x[:int(0.03 * FS)]**2) / np.mean(x[int(0.03 * FS):int(0.1 * FS)]**2))
+    assert 18 < fall < 34, fall
+
+
+def strokes(piece, at, vel=1, **controls):
+    import resonant
+    s = resonant.Session()
+    s.add(piece, **controls)
+    for t in at:
+        s.strike(piece, vel, at=t)
+    return np.abs(np.asarray(s.render(seconds=1, stems=True).stems[piece], float)).max()
+
+
+@pytest.mark.parametrize('piece', ['kick', 'tom1', 'tom2', 'floor'])
+def test_strokes_on_a_ringing_head(piece):
+    """a stroke while the head still swings is about as loud as one at rest (the beater used to start inside the head,
+    which threw it out up to 37 dB louder)"""
+    one = strokes(piece, [0.05])
+    for gap in (0.05, 0.08, 0.1, 0.134, 0.2, 0.3):
+        assert strokes(piece, [0.05, 0.05 + gap]) < 2 * one, f'{piece}, {gap} s apart'
+
+
+@pytest.mark.parametrize('piece', ['kick', 'tom1', 'tom2', 'floor'])
+def test_a_slack_head_struck_hard(piece):
+    """the stretch must not push the highest modes past what the step can follow (a slack floor tom rang 14 dB louder)"""
+    assert strokes(piece, [0.05], tension=0) < 1.6 * strokes(piece, [0.05], tension=0.45)
+
+
+def test_ride_is_a_ping_over_a_wash():
+    """a ride's stroke stands well out of its ring; a crash's hardly does"""
+    crest = {}
+    for p in ('ride', 'crash'):
+        x = played(p, 5)[:int(0.4 * FS)]
+        crest[p] = 20 * np.log10(np.abs(x).max()) - 10 * np.log10(np.mean(x**2))
+    assert crest['ride'] > 19 and crest['ride'] > crest['crash'] + 5, crest
+
+
+def test_balance():
+    """a backbeat about as loud as the kick, the hats and the ride under them, nothing buried"""
+    import resonant
+    gain, loud = {p['id']: p['gain'] for p in resonant.pieces()}, {}
+    for p in gain:
+        if p == 'drum':
+            continue
+        x = played(p, 5) * gain[p]
+        w = int(0.4 * FS)
+        loud[p] = 10 * np.log10(max(np.mean(x[i:i + w]**2) for i in range(0, len(x) - w, w // 4)))
+    assert abs(loud['snare'] - loud['kick']) < 6, loud
+    for p in ('tom1', 'tom2', 'floor'):
+        assert abs(loud[p] - loud['kick']) < 8, (p, loud)
+    for p in ('hihat', 'ride'):
+        assert 4 < loud['kick'] - loud[p] < 22, (p, loud)
+
+
+def test_pieces_say_their_own_defaults(capsys):
+    from resonant.cli import main
+    assert main(['pieces', '--controls']) == 0
+    floor = capsys.readouterr().out.split('floor ')[1].split('\ncrash')[0]
+    assert '(default 16.0)' in floor

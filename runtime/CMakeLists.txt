@@ -31,7 +31,7 @@ endif()
 set(KIT_SOURCES $<TARGET_OBJECTS:kit>)
 
 set(RESONANT_SOURCES src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/modes.cpp src/coupling.cpp
-  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp src/wire.cpp src/wgsl.cpp src/gpu_layout.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp)
+  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/json.cpp src/session.cpp src/wire.cpp src/wgsl.cpp src/gpu_layout.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp src/score.cpp src/patterns.cpp)
 add_library(resonant STATIC ${RESONANT_SOURCES} ${KIT_SOURCES})
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
 if(NOT EMSCRIPTEN)   # the mix's voice threads (src/pool.cpp; under Emscripten the voices run on the calling thread)
@@ -141,7 +141,7 @@ if(NOT EMSCRIPTEN)
       find_package(nanobind CONFIG REQUIRED)
       set(PY_OUT "${CMAKE_BINARY_DIR}/python/resonant")
       set(PY_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__init__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/cli.py"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/py.typed")
+        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/picture.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/py.typed")
       nanobind_add_module(_resonant NB_STATIC python/module.cpp)
       target_link_libraries(_resonant PRIVATE resonant)
       # on Linux and macOS a shared module takes only position-independent code: the engine's libraries it links in too

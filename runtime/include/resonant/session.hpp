@@ -178,7 +178,7 @@ struct Gesture {
   bool slide = false;
   double semis = 0, vib = 0;   // bend
   std::vector<std::optional<int>> frets;   // chord
-  bool up = false;
+  bool up = false, mute = false;
   std::string name;
 };
 
@@ -293,8 +293,8 @@ class GpuHost {
   virtual const std::vector<std::string> &errors() const = 0;
 };
 
-/** What any piece's settings may name beside its instrument's controls (Session::set reads them; the Python module
- * checks names against them). */
+/** What any piece's settings may name beside its instrument's controls (Session::set reads them; checkSettings,
+ * resonant/score.hpp, checks names against them). */
 inline constexpr std::array<const char *, 4> ANY_PIECE_SETTINGS{"backend", "mic", "gridSize", "simRate"};
 /** What a set event may name besides: the master's. */
 inline constexpr std::array<const char *, 2> MASTER_SETTINGS{"vol", "room"};
@@ -314,6 +314,8 @@ class Session {
   /** A piece's settings: its instrument's control defaults, the piece's preset, over the shared ones. */
   Settings &settingsFor(const std::string &piece);
   std::array<double, 2> &micOf(const std::string &piece);
+  /** Not live (an offline render): the CPU takes the instruments' fine grids (Spec::fine) unless a piece chose its own. */
+  bool fine = false;
   /** A piece's grid size on the CPU, if it chose one (settings' gridSize). */
   std::optional<unsigned> &gridSizeOf(const std::string &piece, bool gpu = false) { return (gpu ? gpuGridSize_ : gridSize_)[piece]; }
   /**
