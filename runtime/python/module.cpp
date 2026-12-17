@@ -17,6 +17,7 @@
 #include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
 #include "resonant/midi.hpp"
+#include "resonant/score.hpp"
 #include "resonant/session.hpp"
 #include "resonant/wav.hpp"
 #ifdef RESONANT_GPU
@@ -146,7 +147,7 @@ SharedGpu &sharedGpu() {
 nb::dict render(const std::string &text, double rate, long seed, unsigned threads, bool stems, std::vector<double> times,
                 std::vector<std::string> watch, std::vector<double> inspectTimes, std::vector<std::string> inspectPieces) {
   Json score = Json::parse(text);
-  if (!score.isObject()) throw std::invalid_argument("a score is a JSON object");
+  checkScore(score);
   Offline::Result r;
   unsigned used = 1;
   {
@@ -189,7 +190,7 @@ class Run {
  public:
   Run(const std::string &text, double rate, long seed, unsigned threads, bool stems) {
     Json score = Json::parse(text);
-    if (!score.isObject()) throw std::invalid_argument("a score is a JSON object");
+    checkScore(score);
     nb::gil_scoped_release free;
     GpuHost *host = nullptr;
 #ifdef RESONANT_GPU
@@ -223,7 +224,7 @@ class Run {
   void inspect(std::vector<double> times, std::vector<std::string> pieces) { off().inspectMore(std::move(times), std::move(pieces)); }
   void add(const std::string &event) {
     Json e = Json::parse(event);
-    if (!e.isObject()) throw std::invalid_argument("an event is a JSON object");
+    checkEvent(e);
     off().add(std::move(e));
   }
   nb::object look(const std::string &piece) {
@@ -329,11 +330,11 @@ NB_MODULE(_resonant, m) {
     const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t *>(b.c_str()), b.size());
     return midiScore(bytes).dump();
   }, nb::arg("data"), "A MIDI file's bytes as a score (JSON text, docs/headless.md), as the page plays live MIDI.");
-  nb::list any, master;
-  for (const char *k : ANY_PIECE_SETTINGS) any.append(k);
-  for (const char *k : MASTER_SETTINGS) master.append(k);
-  m.attr("any_piece_settings") = any;   // beside a piece's instrument's controls (Session::set)
-  m.attr("master_settings") = master;   // and in a set event, the master's
+  m.def("check_score", [](const std::string &s) { checkScore(Json::parse(s)); }, nb::arg("score"),
+        "ValueError if a score (JSON text) has a mistake: what is wrong, and what would be right (resonant/score.hpp).");
+  m.def("check_event", [](const std::string &e) { checkEvent(Json::parse(e)); }, nb::arg("event"), "The same for one event.");
+  m.def("check_settings", [](const std::string &piece, const std::string &s) { checkSettings(piece, Json::parse(s)); },
+        nb::arg("piece"), nb::arg("settings"), "The same for a piece's settings.");
 #ifdef RESONANT_GPU
   m.attr("has_gpu") = true;
 #else

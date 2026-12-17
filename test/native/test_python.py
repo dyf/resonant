@@ -7,6 +7,7 @@
 - observation: a piece's picture at chosen times, still before its stroke and moving after, as the page draws it.
 """
 import json
+import re
 import subprocess
 import sys
 
@@ -197,7 +198,6 @@ def test_write_wav(resonant, tmp_path):
 
 
 def test_version_and_types(resonant):
-    import re
     toml = (R.ROOT / 'python' / 'pyproject.toml').read_text(encoding='utf-8')
     assert 'dynamic = ["version"]' in toml, 'pyproject.toml reads the version from __init__.py'
     assert re.fullmatch(r'\d+\.\d+\.\d+', resonant.__version__)
@@ -220,9 +220,104 @@ def test_times_and_copies(resonant):
     assert s.kit == {'drum': {}} and len(s.events) == 1
 
 
-def test_settings_names_from_the_engine(resonant):
-    """the names any piece takes, and a set event's master names, are the engine's own (resonant/session.hpp)"""
-    from resonant import _resonant
-    assert set(_resonant.any_piece_settings) == {'backend', 'mic', 'gridSize', 'simRate'}
-    assert set(_resonant.master_settings) == {'vol', 'room'}
-    assert not hasattr(_resonant, 'hardware_threads')
+def ev(piece, gesture='strike', **more):
+    return {'t': 0.5, 'piece': piece, 'gesture': gesture, **more}
+
+
+# scores with one mistake, and what the error says: what is wrong, and what would be right
+MISTAKES = [
+    ({'events': [ev('snaer')]}, r"event 1 \(at 0.5 s\): no piece 'snaer' in the kit: its pieces are kick, snare"),
+    ({'events': [ev('kick'), ev('snare', 'smack')]}, r"event 2 .*snare has no gesture 'smack': it takes strike, press"),
+    ({'events': [ev('snare', 'note', on=True, pitch=40)]}, "snare has no gesture 'note'"),
+    ({'events': [ev('bass')]}, "bass has no gesture 'strike': it takes note, chord, bend"),
+    ({'events': [ev('snare', velocty=0.1)]}, "snare strike has no field 'velocty': it takes vel, where, u"),
+    ({'events': [ev('snare', vel=100)]}, 'vel is 100: it goes from 0 to 1'),
+    ({'events': [ev('snare', vel='hard')]}, 'vel must be a number from 0 to 1, not "hard"'),
+    ({'events': [ev('snare', where=0.5)]}, r'where must be \[x, y\]'),
+    ({'events': [ev('snare', 'press', u=[0, 0])]}, 'needs on'),
+    ({'events': [ev('hihat', 'pedal')]}, 'needs value'),
+    ({'events': [ev('hihat', 'foot', down=1)]}, 'down must be true or false'),
+    ({'events': [ev('bass', 'note', on=True, pitch=100)]}, "pitch is 100: the bass's notes go from 28 to 63"),
+    ({'events': [ev('guitar', 'note', on=True, pitch=39)]}, "the guitar's notes go from 40 to 86"),
+    ({'events': [ev('bass', 'note', on=True)]}, 'needs pitch'),
+    ({'events': [ev('bass', 'note', pitch=40)]}, 'needs on'),
+    ({'events': [ev('bass', 'note', on=True, s=4, fret=1)]}, 's is 4: it goes from 0 to 3'),
+    ({'events': [ev('bass', 'note', on=True, s=1, fret=21)]}, 'fret is 21: it goes from 0 to 20'),
+    ({'events': [ev('guitar', 'chord', frets=[0, 2, 2, 1, 0, 0])]}, 'needs on'),
+    ({'events': [ev('guitar', 'chord', on=True)]}, 'needs frets'),
+    ({'events': [ev('guitar', 'chord', on=True, frets=[0, 2, 2])]}, 'frets must be a list of 6'),
+    ({'events': [ev('guitar', 'bend')]}, 'needs semis or vib'),
+    ({'events': [{'t': 1, 'piece': 'snare'}]}, 'needs a gesture'),
+    ({'events': [{'t': 1, 'gesture': 'strike'}]}, 'needs a piece'),
+    ({'events': [{'t': -1, 'piece': 'snare', 'gesture': 'strike'}]}, 'must be a number, 0 or more'),
+    ({'events': [{'t': 1, 'piece': 'snare', 'set': {'tension': 50}}]}, 'tension is 50: it goes from 0 to 1'),
+    ({'events': [{'t': 1, 'piece': 'snare', 'set': {'tension': 0.5}, 'vel': 1}]}, "a set event has no field 'vel'"),
+    ({'events': {'t': 1}}, 'events must be a list'),
+    ({'kit': {'snare': {'tension': 'tight'}}}, 'tension must be a number from 0 to 1, not "tight"'),
+    ({'kit': {'drum': {'shape': 'triangle'}}}, "shape can't be \"triangle\": it is one of 'round', 'square', 'star', 'heart'"),
+    ({'kit': {'tom1': {'size': 11}}}, "size can't be 11: it is one of 10, 12, 14, 16"),
+    ({'kit': {'crash': {'size': 30}}}, 'size is 30: it goes from 14 to 22'),
+    ({'kit': {'hihat': {'foot': True}}}, 'foot is a gesture, not a setting'),
+    ({'kit': {'snare': {'backend': 'tpu'}}}, "backend is 'cpu' or 'gpu'"),
+    ({'kit': ['snare']}, 'kit must be an object'),
+    ({'master': {'vol': 0.5}}, "the master has no setting 'vol': it has volume and room"),
+    ({'master': {'volume': 6}}, 'volume is 6: it goes from 0 to 1'),
+    ({'tempo': 120}, "a score has no field 'tempo'"),
+    ({'rate': 0}, 'rate is 0'),
+]
+
+
+@pytest.mark.parametrize('score, why', MISTAKES, ids=[w[:40] for _, w in MISTAKES])
+def test_mistakes(resonant, score, why, tmp_path):
+    """a mistake in a score is an error, not silence: in Python where the score is loaded, and from resonant-render"""
+    with pytest.raises(ValueError, match=why):
+        resonant.Session().load_score(score)
+    s = resonant.Session().add('snare')
+    for e in score.get('events') or []:   # an open run checks the events put in it, too
+        if isinstance(e, dict) and e.get('piece') == 'snare' and e['t'] >= 0 and 'event ' not in why:
+            with s.start() as run, pytest.raises(ValueError, match=why):
+                run._add({k: v for k, v in e.items() if k != 't'}, e['t'])
+    (tmp_path / 'bad.json').write_text(json.dumps(score), encoding='utf-8')
+    r = subprocess.run([str(R.EXE), str(tmp_path / 'bad.json'), str(tmp_path / 'out.wav')], capture_output=True, text=True)
+    assert r.returncode == 1 and re.search(why, r.stderr), r.stderr
+    assert not (tmp_path / 'out.wav').exists()
+
+
+def test_mistakes_where_they_are_made(resonant):
+    s = resonant.Session().add('snare')
+    for make, why in [(lambda: s.strike('snare', velocty=0.1), 'velocty'), (lambda: s.strike('snare', velocity=2), 'vel is 2'),
+                      (lambda: s.strike('bass'), 'no gesture'), (lambda: s.note('bass', 100), 'pitch is 100'),
+                      (lambda: s.gesture('snare', 'smack'), 'smack'), (lambda: s.set('snare', tension=50), 'tension is 50'),
+                      (lambda: s.add('snare', tension=50), 'tension is 50'), (lambda: s.master(volume=60), 'volume is 60')]:
+        with pytest.raises(ValueError, match=why):
+            make()
+    assert s.events == [] and s.kit == {'snare': {}} and s.master_settings == {}, 'a refused change left something'
+
+
+def test_strike_without_vel(resonant):
+    """vel is 1 unless given, for a stroke at an exact spot (u) too: it rendered as NaN"""
+    mixes = [resonant.Session().load_score({'events': [ev('snare', u=[0.3, 0], **v)]}).render(seconds=0.7).mix
+             for v in ({}, {'vel': 1})]
+    assert np.isfinite(mixes[0]).all() and np.array_equal(*mixes)
+
+
+def test_off_the_instrument(resonant):
+    """a stroke or a finger that misses, for the shape the drum has then; the rim itself still plays"""
+    def play(piece, **e):
+        s = resonant.Session().add(piece)
+        s.gesture(piece, at=0.05, **e)
+        return np.abs(s.render(seconds=0.2).mix).max()
+    for piece in ('snare', 'kick', 'tom1', 'ride'):
+        for spot in ('where', 'u'):
+            with pytest.raises(ValueError, match=rf'strike at 0.05 s lands off the {piece}: \[9, 9\]'):
+                play(piece, gesture='strike', **{spot: [9, 9]})
+            assert play(piece, gesture='strike', **{spot: [0.95, 0]}) > 1e-3
+    with pytest.raises(ValueError, match='press at 0.05 s lands off'):
+        play('snare', gesture='press', on=True, u=[2, 0])
+    # between a star's points: off the star, on the round drum it was
+    between = [0, 0.75]
+    s = resonant.Session().add('drum').strike('drum', at=0.05, where=between)
+    s.render(seconds=0.1)
+    s.set('drum', at=0.1, shape='star').strike('drum', at=0.2, where=between)
+    with pytest.raises(ValueError, match='at 0.2 s lands off the drum'):
+        s.render(seconds=0.3)

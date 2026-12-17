@@ -184,6 +184,7 @@ Json midiScore(std::span<const std::uint8_t> bytes) {
     const int kind = m.status & 0xf0, ch = m.status & 0x0f;
     const Piece *mel = melodic(ch);
     if (mel && (kind == 0x90 || kind == 0x80)) {
+      if (!placeNote(mel->inst, m.a)) continue;   // no string has it: left out, as a drum note no piece plays is
       emit(t, *mel, {{"gesture", std::string("note")}, {"on", kind == 0x90 && m.b > 0}, {"pitch", double(m.a)}, {"vel", m.b / 127.0}});
       continue;
     }

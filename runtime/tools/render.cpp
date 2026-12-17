@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "resonant/midi.hpp"
+#include "resonant/score.hpp"
 #include "resonant/session.hpp"
 #include "resonant/wav.hpp"
 #ifdef RESONANT_GPU
@@ -74,12 +75,13 @@ int main(int argc, char **argv) {
     const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t *>(text.data()), text.size());
     Json score = isMidi(bytes) ? midiScore(bytes) : Json::parse(text);   // a MIDI file plays as its score
     if (!backend.empty()) {   // the score's backend, replaced
-      if (!score.isObject()) throw std::invalid_argument("a score is a JSON object");
+      checkScore(score);
       Json::Object o;
       for (const auto &kv : score.object()) if (kv.first != "backend") o.push_back(kv);
       o.emplace_back("backend", Json(backend));
       score = Json(std::move(o));
     }
+    checkScore(score);
     if (rate == 0) rate = score.num("rate").value_or(48000);
     if (seed < 0) seed = long(score.num("seed").value_or(1));
     GpuHost *host = nullptr;

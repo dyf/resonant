@@ -948,13 +948,26 @@ void Offline::apply(const Json &e) {
   const std::string piece = e.str("piece").value_or("");
   const std::optional<double> at = e.num("t");
   if (const Json *set = e.get("set")) return session_.set(piece, *set, at);
+  const auto off = [&](std::array<double, 2> u) {   // nothing would sound: the spot misses the instrument (as it is shaped now)
+    char why[160];
+    std::snprintf(why, sizeof why, "the %s at %g s lands off the %s: [%g, %g] (the centre is [0, 0], the rim 1 from it)",
+                  e.str("gesture").value_or("").c_str(), at.value_or(0), piece.c_str(), u[0], u[1]);
+    throw std::invalid_argument(why);
+  };
   if (e.str("gesture") == "strike" && !e.get("u")) {
     std::optional<std::array<double, 2>> where;
     if (const Json *w = e.get("where"); w && w->isArray()) where = std::array<double, 2>{w->array().at(0).number(), w->array().at(1).number()};
-    session_.play(piece, e.num("vel").value_or(1), at, where);
+    if (!session_.play(piece, e.num("vel").value_or(1), at, where) && where) off(*where);
     return;
   }
-  session_.perform(piece, gestureOf(e, at));
+  Gesture g = gestureOf(e, at);
+  if (g.gesture == "strike" && !g.vel) g.vel = 1;   // as without u
+  // an exact spot may be a little over the edge (a stick still catches it), but not off the instrument
+  if (g.gesture == "strike" || (g.gesture == "press" && g.on)) {
+    const Voice *v = session_.voice(piece);
+    if (v && !v->busy && !v->insideAt(g.u) && !v->insideAt({0.95 * g.u[0], 0.95 * g.u[1]})) off(g.u);
+  }
+  session_.perform(piece, g);
 }
 
 Offline::Result Offline::render(const Json &score, bool stems) {

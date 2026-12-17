@@ -10,11 +10,11 @@
     obs = sim.observe("snare", at=[3.0, 3.1])        # its field u, glow e, engine, mode count at those times
 
 A session is a score (docs/headless.md): its pieces with their settings, the master, and timed events. Each render
-plays it from the start, so the same score and seed give the same samples, whatever the thread count. A piece or a
-setting the kit doesn't have is a ValueError where it is named (add, set, strike, ..., load_score), not at the render.
+plays it from the start, so the same score and seed give the same samples, whatever the thread count. A mistake (a
+piece, setting, gesture or field there isn't, a value out of its range, a pitch no string has) is a ValueError where it
+is made (add, set, strike, ..., load_score); only a stroke that lands off its instrument waits for the render.
 """
 import copy
-import functools
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -52,44 +52,15 @@ def write_wav(path: str | PathLike, audio: np.ndarray, rate: float, bits: int = 
         f.write(data)
 
 
-# what a piece's settings may name beside its instrument's controls, and what a set event may name besides: the
-# master's volume and room (resonant/session.hpp, as Session::set reads them)
-_ANY_PIECE = frozenset(_resonant.any_piece_settings)
-_MASTER = frozenset(_resonant.master_settings)
-
-
-@functools.cache
-def _kit() -> dict[str, frozenset]:
-    """{piece: its instrument's control ids}"""
-    controls = {i['id']: frozenset(c['id'] for c in i['controls']) for i in _resonant.instruments()}
-    return {p['id']: controls.get(p['instrument'], frozenset()) for p in _resonant.pieces()}
-
-
-def _check_piece(piece: str) -> None:
-    if piece not in _kit():
-        raise ValueError(f'no piece {piece!r} in the kit (resonant.pieces(): {", ".join(_kit())})')
-
-
-def _check_settings(piece: str, keys, event: bool = False) -> None:
-    _check_piece(piece)
-    bad = sorted(set(keys) - _kit()[piece] - _ANY_PIECE - (_MASTER if event else frozenset()))
-    if bad:
-        raise ValueError(f'{piece} has no setting {", ".join(map(repr, bad))}: its controls are '
-                         f'{", ".join(sorted(_kit()[piece]))}, and any piece has {", ".join(sorted(_ANY_PIECE))}')
-
+# The engine checks what it is given (resonant/score.hpp): a ValueError says what is wrong and what would be right.
+# Called where each thing is named, so the mistake shows there and not at the render.
 
 def _check_event(e: dict) -> None:
-    if 'set' in e:
-        _check_settings(e.get('piece'), e['set'] or {}, event=True)
-    else:
-        _check_piece(e.get('piece'))
+    _resonant.check_event(json.dumps(e))
 
 
-def _check_score(kit: dict, events: list[dict]) -> None:
-    for p, settings in kit.items():
-        _check_settings(p, settings or {})
-    for e in events:
-        _check_event(e)
+def _check_settings(piece: str, settings: dict) -> None:
+    _resonant.check_settings(piece, json.dumps(settings))
 
 
 def midi_score(data: bytes | str | PathLike) -> dict:
@@ -198,11 +169,13 @@ class Session:
             with open(score, 'rb') as f:
                 data = f.read()
             score = midi_score(data) if data[:4] == b'MThd' else json.loads(data.decode('utf-8'))
-        kit = {p: dict(v or {}) for p, v in (score.get('kit') or {}).items()}
-        events = [dict(e) for e in score.get('events') or []]
-        _check_score(kit, events)
-        self.kit, self.events = kit, events
-        self.master_settings = dict(score.get('master') or {})
+        if isinstance(score, dict):   # the kit, a piece's settings, the events or the master may be null: none given
+            kit = score.get('kit') or {}
+            score = {**score, 'events': score.get('events') or [], 'master': score.get('master') or {},
+                     'kit': {p: v or {} for p, v in kit.items()} if isinstance(kit, dict) else kit}
+        _resonant.check_score(json.dumps(score))
+        self.kit, self.events = copy.deepcopy(score['kit']), copy.deepcopy(score['events'])
+        self.master_settings = dict(score['master'])
         self.seconds, self.tail = score.get('seconds'), score.get('tail')
         self._score_meta = {k: score[k] for k in ('rate', 'seed', 'backend') if k in score}
         return self
@@ -214,43 +187,39 @@ class Session:
         return self
 
     def master(self, volume: float | None = None, room: float | None = None) -> 'Session':
-        if volume is not None:
-            self.master_settings['volume'] = volume
-        if room is not None:
-            self.master_settings['room'] = room
+        new = {k: v for k, v in (('volume', volume), ('room', room)) if v is not None}
+        _resonant.check_score(json.dumps({'master': new}))
+        self.master_settings.update(new)
+        return self
+
+    def _add(self, e: dict) -> 'Session':
+        _check_event(e)
+        self.events.append(e)
         return self
 
     def set(self, piece: str, at: float = 0, **values) -> 'Session':
         """Change a piece's settings at a time (s)."""
-        _check_settings(piece, values, event=True)
-        self.events.append({'t': at, 'piece': piece, 'set': values})
-        return self
+        return self._add({'t': at, 'piece': piece, 'set': values})
 
     def strike(self, piece: str, velocity: float = 1.0, at: float = 0, where: Sequence[float] | None = None,
                **more) -> 'Session':
         """Strike a piece (where: the spot, in instrument units; else the piece's own)."""
-        _check_piece(piece)
         e = {'t': at, 'piece': piece, 'gesture': 'strike', 'vel': velocity, **more}
         if where is not None:
             e['where'] = list(where)
-        self.events.append(e)
-        return self
+        return self._add(e)
 
     def note(self, piece: str, pitch: int, at: float = 0, velocity: float | None = None, on: bool = True,
              **more) -> 'Session':
         """A note on (or off) for a string instrument, by MIDI pitch (velocity: the instrument's own if not given)."""
-        _check_piece(piece)
         e = {'t': at, 'piece': piece, 'gesture': 'note', 'on': on, 'pitch': pitch, **more}
         if velocity is not None:
             e['vel'] = velocity
-        self.events.append(e)
-        return self
+        return self._add(e)
 
     def gesture(self, piece: str, gesture: str, at: float = 0, **fields) -> 'Session':
         """Any gesture (docs/headless.md: chord, bend, press, ...), with its fields as a score has them."""
-        _check_piece(piece)
-        self.events.append({'t': at, 'piece': piece, 'gesture': gesture, **fields})
-        return self
+        return self._add({'t': at, 'piece': piece, 'gesture': gesture, **fields})
 
     def score(self, seconds: float | None = None) -> dict:
         """The score a render plays (a copy: changing it changes nothing here)."""
@@ -417,7 +386,7 @@ class Running:
         the horizon (nearer, the sim may have passed it: their `taken` says). They come in the Render of the stretch
         that passes each time, and in observations or inspections."""
         for p in pieces or []:
-            _check_piece(p)
+            _check_settings(p, {})
         times, pieces = [float(t) for t in times], list(pieces or [])
         (self._run.inspect if states else self._run.observe)(times, pieces)
         return self

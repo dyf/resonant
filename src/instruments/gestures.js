@@ -7,11 +7,17 @@
  * possible). The page places every event at its time plus the one output delay every voice keeps (app/clock.js).
  *
  *   strike { u, vel }        a stick, mallet or beater lands at u (instrument units: centre 0, rim 1), vel 0..1
+ *                            (a score may give where instead of u: near there, scattered as a player's strokes are)
  *   press  { on, u, rub }    a finger rests on the surface at u (rub 0..1: how fast it moves), or lifts (on false)
  *   pedal  { value, fast }   a pedal moves to value 0 (up) .. 1 (down); fast: it was stamped (follow it quickly)
  *   foot   { down }          the foot stamps the pedal down, or lets it come back up (the hi-hat's chick)
  *
- * Strings will add: pluck { string, pos, vel }, fret { string, fret }, bend { amount }, mute { on }, release.
+ *   note   { on, pitch, vel, s, fret, slide }   a string plucked: the pitch (a MIDI note) finds its string, or s and
+ *                            fret name it; on false lets the pitch go
+ *   chord  { on, frets, vel, up }   strummed: a fret for each string from the lowest (null: not played), up: an upstroke
+ *   bend   { semis, vib }    the strings being played bent by semis semitones, with vibrato vib semitones deep
+ *
+ * A score's gestures are checked against these fields (runtime/src/score.cpp): add a field there too.
  */
 export const DRUM_GESTURES = ['strike', 'press'];
 export const PEDAL_GESTURES = ['pedal', 'foot'];
