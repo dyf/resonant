@@ -304,16 +304,18 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 140, 111, 62 Hz |
 | Toms, 60 dB down at the note | 1.5–5 s | 1.6, 2.0, 3.5 s |
 | Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 18, 22 dB |
-| Toms' stick at 4, 8 kHz, under the note | 17, 19 dB | 22–25, 23–26 dB |
-| Hi-hat closed, half, open (4 kHz) | 0.2–0.3, 1.6–1.9, ~5 s | 0.1, 1.8, 4.2 s |
+| Toms' stick at 4, 8 kHz, under the note (close mics) | 14–24, 18–28 dB | 18–21, 20–24 dB |
+| Toms' highs, 60 dB down at 4, 8 kHz (close mics) | 0.2–0.3, 0.1–0.2 s | 0.25, 0.07–0.09 s |
+| Hi-hat closed, half, open (4 kHz) | 0.2–0.4, 1.6–1.9, ~5 s | 0.3, 1.9, 4.8 s |
+| Hi-hat closed, at 250 Hz | 0.3–0.7 s (one 1.9) | 0.5 s |
 | Crash at 1, 4, 8 kHz | 4.7–5, 2.5–3.4, 1.7–2.5 s | 4.9, 3.3, 2.5 s |
-| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 10, 5.8, 3.9 s |
+| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 9, 3.7, 2.2 s |
 | Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 4.6, 1.3 s |
 | Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
 | Guitar's notes, the six strings' average | fall 8.9 dB in the first second, 11.2 in the next two | 8.5, 12.1 |
 
-Still short of the real ones: the toms' stick is about 5 dB soft, a closed hi-hat keeps a hum round 250 Hz that real ones lose sooner, the ride's highs ring
-about twice as long, and the guitar's low strings lose their highest overtones a little early.
+Still short of the real ones: the ride's ring stands closer to its click (at 8 kHz it falls 16 dB from the stroke to the
+ring, real ones 25–30), and the guitar's low strings lose their highest overtones a little early.
 `examples/song.json` plays every piece, exactly on the grid: `resonant render examples/song.json --spectrogram song.png`.
 `examples/funk.json` does too, swung and with `feel` 0.5.
 

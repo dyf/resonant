@@ -270,8 +270,12 @@ its stretching crash; what is new is in the engine:
   pressed, at any stiffness that still sounded right.
 - **Losses where they meet:** a rubbing loss on touching cells, and the air
   squeezed between the cymbals (squeeze film), which damps their relative
-  motion roughly as 1/gap³ — negligible when open, strong when half-open.
-  Felt washers damp the plates near the clamp.
+  motion roughly as 1/gap³ — negligible when open, strong when half-open. It
+  counts no gap as narrower than 0.8 mm: the rims aren't true, so the air always
+  has a way out. Felt washers damp the plates near the clamp.
+- **Shut**, from where the edges touch to a millimetre below, the trapped air
+  leaking out and the squashed felts stop the whole face, low tones too: 60 dB
+  in 0.35 s at the most, about what closed hats measure.
 - **Pedal.** The top cymbal is clamped at its centre to the rod; the bottom
   one sits on the stand. The rod is an actuator in the parameter block
   (critically damped towards the pedal's target, evaluated per step in both
@@ -586,9 +590,8 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   them in agreement.
 - Nothing above half the simulation rate is heard (16 kHz at 32 kHz).
 - The hi-hat's cymbals are flat plates (no bell, no cone), so only the outer
-  rim band ever meets; closed, the pair still rings faintly near 1.5 kHz,
-  longer than a real closed hi-hat (the pressed pair's modes that keep the rim
-  still lose little). No friction along the surfaces. The CPU runs it at
+  rim band ever meets, and what stops the rest of the face when they are shut is
+  one loss, the same everywhere. No friction along the surfaces. The CPU runs it at
   32×32 (the GPU at 88×88), and there is no modal hand-off: contact is always
   possible.
 - The kick's click above ~2 kHz is weak: the felt stays on the head 10–15 ms and

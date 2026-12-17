@@ -35,7 +35,7 @@ export const tom = {
   ],
   kind: 'kick',                 // the two-head modal engine, as the kick (src/kick)
   geometry: { mask: SHAPES.round, fields: {} },
-  outGain: { inside: 1 / 400, front: 1 / 20, top: 1 / 440 },   // about the kick's level for a full stroke
+  outGain: { inside: 1 / 400, front: 1 / 24, top: 1 / 440 },   // about the kick's level for a full stroke
   verb: 'hit',
   mic: 'top',
 
@@ -45,10 +45,11 @@ export const tom = {
       a, L: s.L * IN,
       sigB: 0.35, sigR: 0.26, HB: 0.254e-3, HR: 0.19e-3,   // single-ply 10 mil coated batter, 7.5 mil clear resonant head
       fB, fR: fB * pow(2, 0.5 * (ui.reso ?? 0)),
-      t60: 6 * pow(0.04, ui.damp), radOff: 14, hfDb: 100 * pow(10, ui.damp),
+      t60: 6 * pow(0.04, ui.damp), radOff: 14, hfDb: 60 * pow(10, ui.damp),
       portR: 0,
-      beatX: a / 3, beatRad: 0.02, beaterMass: 0.025,
-      // (beatRad: the stick comes in at an angle and lands along its shoulder, not on a point)
+      beatX: a / 3, beatRad: 0.025, beaterMass: 0.025,
+      // (beatRad: the stick comes in at an angle and lands along its shoulder, not on a point; the air that patch
+      // pushes is the attack's top: 12-17 dB under the note at 4 kHz, as close-miked toms have it)
       strikeAt: [0.05, 0.3, 0.55, 0.8, 0.92],           // the stick may land anywhere: keep the modes any of these reach
       fmaxB: 8000, fmaxR: 2500, fmaxCav: 2000,
       maxModes: 900,

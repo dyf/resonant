@@ -76,7 +76,8 @@ def test_tuning(piece, default, slack, tight):
     ('kick', 63, 0.3, 1.2), ('snare', 250, 0.2, 1.1),
     ('tom1', 125, 1.3, 3.5), ('tom2', 125, 1.5, 3.5), ('floor', 63, 1.5, 5.5),
     ('crash', 1000, 2.5, 6), ('crash', 4000, 2, 5), ('crash', 8000, 1.5, 4),
-    ('ride', 1000, 6, 25), ('ride', 4000, 3, 9), ('ride', 8000, 1.5, 4.5),
+    ('ride', 1000, 6, 25), ('ride', 4000, 3, 9), ('ride', 8000, 1.5, 2.8),
+    ('tom1', 4000, 0.15, 0.4), ('tom2', 4000, 0.15, 0.4), ('floor', 4000, 0.15, 0.4),
     ('bass', 500, 3, 9), ('bass', 1000, 1.2, 5), ('guitar', 1000, 2, 6), ('guitar', 2000, 1, 5), ('guitar', 4000, 0.6, 2.5)])
 def test_ring(piece, band, lo, hi):
     t = ring(played(piece, 5, **({'drive': 0} if piece == 'guitar' else {})), band)
@@ -180,6 +181,14 @@ def test_hihat_pedal():
     assert coarse < 0.4, coarse
 
 
+@pytest.mark.parametrize('pedal', [0.75, 0.85, 1])
+def test_closed_hihat(pedal):
+    """shut, the whole sound stops together, in about 0.3 s: no hum left over round 250 Hz (it rang 1.5 s), and highs
+    that don't go dead before the rest (0.1 s)"""
+    t = {f: ring(played('hihat', 5, pedal=pedal), f) for f in (250, 500, 1000, 2000, 4000, 8000)}
+    assert all(0.15 <= v <= 0.65 for v in t.values()), t
+
+
 def attack(x, f0):
     """dB: the octave round f0 against the strongest one, in the stroke's first 30 ms"""
     e = [np.sum(octave(x, c)[:int(0.03 * FS)]**2) for c in (f0, 63, 125, 250, 500)]
@@ -188,10 +197,11 @@ def attack(x, f0):
 
 @pytest.mark.parametrize('piece', ['kick', 'tom1', 'tom2', 'floor'])
 def test_attack(piece):
-    """the beater's click and the stick's: recorded ones are 15 to 25 dB under the note at 4 and 8 kHz"""
-    for f in (4000, 8000):
+    """the beater's click and the stick's: recorded ones are 15 to 25 dB under the note at 4 and 8 kHz (close-miked
+    toms 14 to 24, and 18 to 28)"""
+    for f, lo, hi in ((4000, -24, -14), (8000, -28, -17)) if piece != 'kick' else ((4000, -29, -11), (8000, -29, -11)):
         a = attack(played(piece), f)
-        assert -29 <= a <= -11, f'{piece} at {f} Hz: {a:.0f} dB'
+        assert lo <= a <= hi, f'{piece} at {f} Hz: {a:.0f} dB'
 
 
 def strokes(piece, at, vel=1, **controls):
