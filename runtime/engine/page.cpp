@@ -17,6 +17,7 @@
 #include "resonant/json.hpp"
 #include "resonant/kick.hpp"
 #include "resonant/modes.hpp"
+#include "resonant/score.hpp"
 #include "resonant/session.hpp"
 #include "resonant/wire.hpp"
 #ifdef RESONANT_GPU
@@ -235,6 +236,12 @@ API int pg_play(Page *p, const char *piece, double vel, double at, int hasWhere,
             : 0;
   });
   return r;
+}
+/** A score (JSON) checked, its patterns turned into events, as the native renderers have it: JSON, or "" (pg_error: why). */
+API const char *pg_score(Page *p, const char *json) {
+  p->text.clear();
+  guard([&] { p->text = expandScore(Json::parse(json)).dump(); });
+  return p->text.c_str();
 }
 API void pg_master(Page *p) { guard([&] { p->session.postMaster(); }); }
 API void pg_drop(Page *p, const char *piece) { guard([&] { p->session.drop(piece); }); }

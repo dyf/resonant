@@ -101,6 +101,20 @@ test('engine: the page\'s controls through the session\'s set: new parameters, a
   assert.notEqual(rebuilt.cells, before.cells, 'its new shape');
 });
 
+test('engine: a score read for the page: patterns as timed events, a mistake said as natively', { skip }, async () => {
+  const { M, call, str } = await page(), p = call('pg_new', RATE, 1, 1);
+  const read = (s) => str(call('pg_score', p, typeof s === 'string' ? s : JSON.stringify(s)));
+  for (const name of ['funk', 'song', 'patterns', 'groove']) {
+    const s = JSON.parse(read(readFileSync(join(ROOT, 'examples', `${name}.json`), 'utf8')) || assert.fail(str(M._pg_error())));
+    assert.ok(s.events.length > 10 && !s.patterns && s.events.every((e) => e.t >= 0 && e.piece), name);
+  }
+  const { events } = JSON.parse(read({ tempo: 60, patterns: { snare: '-X', bass: 'E1 .' } }));
+  assert.deepEqual(events.map((e) => [e.t, e.piece, e.on]), [[0, 'bass', true], [0.25, 'snare', undefined], [0.25, 'bass', false]]);
+  assert.equal(read({ events: [{ t: 1, piece: 'snare', gesture: 'strike', velocty: 1 }] }), '');
+  assert.match(str(M._pg_error()), /event 1 \(at 1 s\): snare strike has no field 'velocty'/);
+  assert.equal(read('{'), '');
+});
+
 test('engine: the mix and the modes in another module play the same, to the bit', { skip, timeout: 600000 }, async () => {
   const pieces = ['kick', 'snare', 'hihat', 'tom1', 'crash', 'bass', 'guitar'];
   const gestures = [

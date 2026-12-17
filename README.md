@@ -117,7 +117,7 @@ src/
                         (C), worker.js (the modes worker: the engine solves)
   app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
                         and voices, as the page sees them), main.js (controls, input, the picture, Auto),
-                        clock.js (one output delay; where a voice runs), chords.js (the guitar's keys), audio.js, pool.js and thread.js
+                        clock.js (one output delay; where a voice runs), chords.js (the guitar's keys), player.js and songs.js (songs), audio.js, pool.js and thread.js
                         (worker threads), midi.js, draw.js, kit-view.js (the whole kit's layout), meter.js,
                         bench.js (dev build only), ui.html
                         (markup and styles)
@@ -326,6 +326,10 @@ does it for them, so the page does no per-sample work.
 
 - **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
   softer. They play their piece wherever it is (building it the first time), whatever control has focus.
+- **Songs** (`app/player.js`): the page plays a score live on the kit, three of `examples/` or one you open (its
+  format: [docs/headless.md](docs/headless.md)), and you can play along. The engine reads it as the native renderers do,
+  mistakes included; each event goes to its voice about a tenth of a second early, with its time. What the song sets
+  (the hi-hat's pedal, say) goes back when it is over.
 - **Gestures** (`instruments/gestures.js`): what a performer does to an instrument, as against its controls:
   strike, press (the finger), for the hi-hat pedal and foot, and for the bass and guitar note and chord.
   An instrument lists the gestures it takes. Keys, the pointer, MIDI and the controls that are really gestures
