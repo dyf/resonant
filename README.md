@@ -498,12 +498,14 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   milliseconds; the boom radiates as a dipole, weakly, and lasts. Without this
   the model rang at ~190 Hz. The front mic is the far field of both heads
   (the batter delayed by the shell); the inside mic is the pressure in the shell,
-  and above the air's 1.2 kHz the batter itself (Rayleigh's integral, as the toms' close mic): the beater's click.
+  and the batter itself at 5 cm (Rayleigh's integral, as the toms' close mic): the beater's click.
+- **Radiation off the axis**: the modes with nodal diameters move no net air, so the room's networks miss them; they lose
+  up to 9 per second (the toms 14) once the head is no longer small beside the wavelength, as recorded toms do.
 - **Pitch glide**: each head's tension rises with its stretch
   (Kirchhoff–Carrier), entered by a scalar auxiliary variable so the energy can
   only fall; a hard stroke starts up to a few semitones sharp.
 - **Beater**: a nonlinear felt or plastic contact (Hunt–Crossley) on a 60 g
-  beater, solved implicitly each step. The finger buries the beater: the foot
+  beater, solved implicitly each step. A new stroke starts from the head's surface wherever its ringing has it. The finger buries the beater: the foot
   keeps it on the head and the leg soaks up the motion.
 - **Scheme**: one explicit step per sample; each head mode has its exact
   frequency and decay; the air modes take the plain central-difference stiffness,

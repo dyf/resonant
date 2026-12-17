@@ -153,7 +153,8 @@ vb += (hold - Fc - leg_) / mb * h; zb += vb*h;
 if (hold == 0.0 && zb < -0.01 && vb < 0.0) { vb = 0.0; }`,
   p3: { force: { [part]: '@UDH*@KIN*Fc' } },
   events: {
-    stroke: { args: ['sV', 'sHold', 'land'], s: 'zb = max(zb, -0.001); vb = sV; hold = sHold;', mode: { [part]: 'if (land > 0.5) { @KIN = KINn[i]; }' } },
+    // a stroke starts at most 1 mm off the part, and never in it, wherever its ringing has it now (wq_)
+    stroke: { args: ['sV', 'sHold', 'land'], s: 'vb = sV; hold = sHold;', acc: ['wq_'], mode: { [part]: 'if (land > 0.5) { @KIN = KINn[i]; }\nwq_ += @KIN*@u;' }, s2: 'zb = min(max(zb, wq_ - 0.001), wq_); dprev = zb - wq_;' },
     release: { s: 'hold = 0.0;' },
   },
 });

@@ -52,6 +52,10 @@ test('dsp: pickup differences and gain', { skip }, () => {
   const p = new Pickup(1, 2), x = Float32Array.from([1, 3, 6, 10]);
   p.run(x.subarray(0, 2)); p.run(x.subarray(2));
   assert.deepEqual([...x], [2, 4, 6, 8]);
+  // an acceleration with half the velocity added: (0, 1, 3, 6, 10) accelerates by 1, its velocity 1, 2, 3, 4
+  const q = new Pickup(2, 2, 0.5), y = Float32Array.from([1, 3, 6, 10]);
+  q.run(y.subarray(0, 2)); q.run(y.subarray(2));
+  assert.deepEqual([...y], [3, 4, 5, 6]);
 });
 
 test('dsp: the bus passes a quiet tone (with a little room), blocks DC and stays under the ceiling', { skip }, () => {

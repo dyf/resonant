@@ -87,6 +87,7 @@ struct Spec {
   double fingerDamp;
   int pickup;                        // PickupKind
   double gain;
+  double nearHz;                     // an acceleration pickup hears velocity as much there (pickupNear), 0: not at all
   std::vector<std::string> fields;   // per-cell fields, in the kernels' order
   std::vector<Outline> outlines;     // the first is the default
   std::vector<GeometryFn> fieldFns;  // one per field

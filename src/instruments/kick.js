@@ -30,7 +30,7 @@ export const kick = {
   geometry: { mask: SHAPES.round, fields: {} },
   steps: () => 1,
   noPitch: ['', ''],
-  outGain: { inside: 1 / 350, front: 1 / 24 },          // Pa -> output units, about the drum's level for a full stroke
+  outGain: { inside: 1 / 700, front: 1 / 24 },          // Pa -> output units, about the drum's level for a full stroke
 
   /** Physical parameters from the page's controls. */
   modelParams(ui) {
@@ -39,9 +39,9 @@ export const kick = {
       fB, fR: fB * pow(2, 0.5 * (ui.reso ?? 0.2)),       // resonant head up to half an octave either way
       t60: 2.5 * pow(0.05, ui.damp),                     // ringing 2.5 s ... muffled 0.13 s
       hfDb: 140 * pow(10, ui.damp),
-      cavQ: 200 * pow(0.05, ui.damp),                   // the pillow muffles the air too
-      mic: [0.05, 0, 0.05], topMic: [0.18, 0.05, 0], topFrom: 1200,           // the inside mic's click: the batter's modes above the air's
-      beatRad: 0.03 * pow(0.2, ui.hard),                // what touches the head: a flat felt 6 cm across, a round plastic one 1 cm
+      cavQ: 1000 * pow(0.01, ui.damp),                   // the pillow muffles the air too
+      mic: [0.05, 0, 0.05], topMic: [0.18, 0.05, 0],           // the inside mic, 5 cm off the batter: the air's modes, and the head itself (the click)
+      beatRad: 0.03,                                    // the face that touches, 6 cm across: its size, as much as its stiffness, makes the click
       fmaxB: 8000,
       portR: PORTS[ui.port ?? 0] ?? 0,
       strikeAt: [0.05, 0.35, 0.65],                     // the beater may be set anywhere from the centre out
@@ -49,7 +49,7 @@ export const kick = {
   },
   /** Beater contact law: felt (soft, gradual) to plastic (stiff). */
   beater(hard) {
-    return { K: exp((1 - hard) * log(3e8) + hard * log(7e7)), p: 2.3 - 0.8 * hard, lam: 0.3 - 0.2 * hard };
+    return { K: exp((1 - hard) * log(3e8) + hard * log(1e9)), p: 2.3 - 0.8 * hard, lam: 0.3 - 0.2 * hard };
   },
   /** Beater speed (m/s) for a click (vel 1) or a roll stroke. */
   speed: (vel) => 3.5 * vel,

@@ -627,7 +627,7 @@ class GpuKickVoice : public GpuModal<Voice> {
   /** A buried stroke: the foot keeps the beater on the head while the finger is down. */
   void setFinger(bool on, std::array<double, 2> u, double rub) override {
     ModalEvent e;
-    e.at = samp_ + 1;
+    e.at = samp_;   // the next batch's first sample, as the CPU's
     if (on && !rub) {
       e.kind = "stroke";
       e.sV = kickSpeed(def.id, 0.8);

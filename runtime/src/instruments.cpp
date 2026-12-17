@@ -78,11 +78,10 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
     P.fR = P.fB * pm::pow(2, 0.5 * ui.num("reso", 0.2));
     P.t60 = 2.5 * pm::pow(0.05, damp);
     P.hfDb = 140 * pm::pow(10, damp);
-    P.cavQ = 200 * pm::pow(0.05, damp);
+    P.cavQ = 1000 * pm::pow(0.01, damp);
     P.topMic = std::array<double, 3>{0.18, 0.05, 0};
     P.mic = {0.05, 0, 0.05};
-    P.topFrom = 1200;
-    P.beatRad = 0.03 * pm::pow(0.2, ui.num("hard", NAN));
+    P.beatRad = 0.03;
     P.fmaxB = 8000;
     P.portR = port == 4 ? 0.0508 : port == 6 ? 0.0762 : 0;
     P.strikeAt = {0.05, 0.35, 0.65};
@@ -100,10 +99,11 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
   P.fB = s.f0 * pm::pow(s.f1 / s.f0, tension);
   P.fR = P.fB * pm::pow(2, 0.5 * ui.num("reso", 0));
   P.t60 = 6 * pm::pow(0.04, damp);
+  P.radOff = 14;
   P.hfDb = 100 * pm::pow(10, damp);
   P.portR = 0;
   P.beatX = a / 3;
-  P.beatRad = 0.004;
+  P.beatRad = 0.02;
   P.beaterMass = 0.025;
   P.strikeAt = {0.05, 0.3, 0.55, 0.8, 0.92};
   P.fmaxB = 8000;
@@ -119,15 +119,15 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
 Beater kickBeater(std::string_view inst, double hard) {
   if (isTom(inst))
     return {pm::exp((1 - hard) * pm::log(2e7) + hard * pm::log(1.5e9)), 2.2 - 0.7 * hard, 0.25 - 0.15 * hard};
-  return {pm::exp((1 - hard) * pm::log(3e8) + hard * pm::log(7e7)), 2.3 - 0.8 * hard, 0.3 - 0.2 * hard};
+  return {pm::exp((1 - hard) * pm::log(3e8) + hard * pm::log(1e9)), 2.3 - 0.8 * hard, 0.3 - 0.2 * hard};
 }
 double kickSpeed(std::string_view inst, double vel) { return (isTom(inst) ? 5 : 3.5) * vel; }
 double kickHold(std::string_view inst) { return isTom(inst) ? 15 : 40; }
 double kickOutGain(std::string_view inst, std::string_view mic) {
   const bool tom = isTom(inst);
-  if (mic == "inside") return tom ? 1.0 / 400 : 1.0 / 350;
-  if (mic == "front") return tom ? 1.0 / 14 : 1.0 / 24;
-  if (mic == "top" && tom) return 1.0 / 190;
+  if (mic == "inside") return tom ? 1.0 / 400 : 1.0 / 700;
+  if (mic == "front") return tom ? 1.0 / 20 : 1.0 / 24;
+  if (mic == "top" && tom) return 1.0 / 440;
   throw std::invalid_argument("no " + std::string(mic) + " mic on the " + std::string(inst));
 }
 std::string kickMicDefault(std::string_view inst) { return isTom(inst) ? "top" : "inside"; }

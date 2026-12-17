@@ -18,7 +18,7 @@ export const cymbal = {
   controls: [slider('size', 'Size', ['14″', '22″'], 18, { min: 14, max: 22, step: 1 }), THICKNESS, WASH, DAMPING, MALLET],
   look: 1,
   prefer: 'gpu', cpuCost: 0.8,   // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
-  output: { pickup: 'acceleration', gain: 70 },
+  output: { pickup: 'acceleration', gain: 70, near: 1500 },   // a mic a hand off hears the long waves more (dsp.c)
   // the same plate for its grid on either backend (R / G alike), as the other instruments: with the GPU's R 25.6 a
   // grid size given to both put the mic and the strokes elsewhere on the plate, the ride 20% louder on the GPU
   grid: { gpu: { G: 64, R: (64 * 12) / 28 }, cpu: { G: 28, R: 12 } },
