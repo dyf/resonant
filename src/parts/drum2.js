@@ -20,7 +20,7 @@ export const DRUM2 = assemble({
     farMic({ near: 'batter', far: 'reso' }),
   ],
   outputs: ['inside', 'front'],
-  out: 'let out_inside = pin; let out_front = front + gTop*top;',
+  out: 'let out_inside = pin + gTop*top; let out_front = front + gTop*top;',
 });
 
 export const DLEN_MAX = 256;

@@ -1,5 +1,6 @@
 // The mix's thread pool (resonant/pool.hpp).
 #include "resonant/pool.hpp"
+#include "resonant/floatmode.hpp"
 #include <algorithm>
 #include <bit>
 #include <stdexcept>
@@ -204,6 +205,7 @@ void Pool::take(std::uint64_t run) {
 }
 
 void Pool::work() {
+  const FloatMode mode;   // a new thread may inherit its maker's
   std::uint64_t seen = 0;
   for (;;) {
     // a while awake first (about 50 us): the mix's runs come one after another, and a voice split across threads

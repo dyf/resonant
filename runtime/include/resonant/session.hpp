@@ -314,6 +314,8 @@ class Session {
   /** A piece's settings: its instrument's control defaults, the piece's preset, over the shared ones. */
   Settings &settingsFor(const std::string &piece);
   std::array<double, 2> &micOf(const std::string &piece);
+  /** Not live (an offline render): the CPU takes the instruments' fine grids (Spec::fine) unless a piece chose its own. */
+  bool fine = false;
   /** A piece's grid size on the CPU, if it chose one (settings' gridSize). */
   std::optional<unsigned> &gridSizeOf(const std::string &piece, bool gpu = false) { return (gpu ? gpuGridSize_ : gridSize_)[piece]; }
   /**

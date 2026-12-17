@@ -55,7 +55,8 @@ StringParams bassDefaults() {
                {"D", 73.416, 190, 1.4e-4, 0.43e-3},
                {"G", 97.999, 175, 2.2e-4, 0.36e-3}};
   P.s0 = 0.6;
-  P.s2 = 4e-6;
+  P.s1 = 2e-4;
+  P.s2 = 1.7e-6;
   P.vertical = 1.3;
   P.split = 4e-4;
   P.fmax = 5000;
@@ -72,8 +73,9 @@ StringParams guitarDefaults() {
   P.strings = {{"E", 82.407, 78, 1.0e-4, 0.43e-3},  {"A", 110.00, 87, 6.8e-5, 0.40e-3},
                {"D", 146.83, 82, 4.7e-5, 0.36e-3},  {"G", 196.00, 74, 1.1e-4, 0.43e-3},
                {"B", 246.94, 68, 3.9e-5, 0.33e-3},  {"e", 329.63, 72, 1.3e-5, 0.254e-3}};
-  P.s0 = 0.9;
-  P.s2 = 1.2e-6;
+  P.s0 = 0.6;
+  P.s1 = 8e-4;
+  P.s2 = 8e-8;
   P.vertical = 1.3;
   P.split = 3e-4;
   P.fmax = 7000;
@@ -141,7 +143,7 @@ FretResult stringTables(const StringParams &P, unsigned si, unsigned N, int fret
       }
       BZ1[i] = float(pol == 0 && frets[0].x != 0 ? norm * pm::sin(k * frets[0].x) : 0);
       BZ2[i] = float(pol == 0 && frets[1].x != 0 ? norm * pm::sin(k * frets[1].x) : 0);
-      const double dec = (P.s0 + P.s2 * opts.age * f * f) * (pol == 0 ? P.vertical : 1);
+      const double dec = (P.s0 + opts.age * (P.s1 * f + P.s2 * f * f)) * (pol == 0 ? P.vertical : 1);
       const double R = pm::exp(-dec * h), wd = std::sqrt(std::max(w * w - dec * dec, 0.0));
       const double s0 = (1 - R * R) / (1 + R * R), Kt = 2 - 2 * R * pm::cos(wd * h) * (1 + s0);
       K1[i] = float((2 * s0 + Kt) / (1 + s0));

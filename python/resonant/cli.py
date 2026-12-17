@@ -70,7 +70,7 @@ def _pieces(a) -> int:
         if a.controls:
             for c in i.get('controls', []):
                 rng = f"{c['min']:g}..{c['max']:g}" if c['kind'] != 'choice' else ' | '.join(map(str, c['options']))
-                print(f"    {c['id']:12s} {c['kind']:8s} {rng}  (default {c['default']})")
+                print(f"    {c['id']:12s} {c['kind']:8s} {rng}  (default {p['preset'].get(c['id'], c['default'])})")
     return 0
 
 

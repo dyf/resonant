@@ -119,7 +119,7 @@ def test_kit_plays_together(page, server):
     assert 'Drum on the CPU' in page.inner_text('#stat')   # the keys don't change what's on show
     page.click('#inst button[data-v=kick]')
     wait_status(page, 'Kick on the CPU')
-    assert page.input_value('#tension') == '0.4'           # the kick's own tuning, not the drum's
+    assert page.input_value('#tension') == '0.45'          # the kick's own tuning, not the drum's
     page.click('#inst button[data-v=drum]')
     wait_status(page, 'Drum on the CPU')
     assert page.input_value('#tension') == '0.8'

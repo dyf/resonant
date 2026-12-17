@@ -37,8 +37,8 @@ export const snare = {
   ],
   look: 0,
   prefer: 'cpu', cpuCost: 0.33,   // where Auto runs it: CPU threads play it at ~3× real time
-  output: { pickup: 'velocity', gain: 16 },   // a close mic: the head's velocity carries the wires' buzz
-  grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },
+  output: { pickup: 'velocity', gain: 64 },   // a close mic: the head's velocity carries the wires' buzz
+  grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 }, fine: 88 },
   stepsPerSample: { gpu: 2, cpu: 2 },   // the tests' fixed step count (the page uses steps())
   params: ['c2', 's0', 's1', 'kw', 'kc', 'pa', 'mr', 'dw', 'son'],
   ramps: ['c2'],                   // glides through a batch when the control moves (engine/params.js)
@@ -55,14 +55,14 @@ export const snare = {
   hit: { width: [0.025, 0.05], seconds: [0.0002, 0.0025], amp: 0.5 },   // width (radii) and duration (s): a + b (1 - hard)
   finger: { damp: 0.03 },
 
-  fundamental: (ui) => 150 * 2 ** (1.4 * ui.tension),   // 150–400 Hz
+  fundamental: (ui) => 120 * 2 ** (1.3 * ui.tension),   // 120–295 Hz
   // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
   control: {
     inputs: { tension: null, damp: null, wires: 0.5, snares: 1 },
     extra: ['_c'],
-    steps: `return max(1.0, ceil((150.0 * pow(2.0, 1.4 * tension) * R) / (0.3828 * fs * 0.68) - 1e-9));`,
+    steps: `return max(1.0, ceil((120.0 * pow(2.0, 1.3 * tension) * R) / (0.3828 * fs * 0.68) - 1e-9));`,
     params: `
-      let c = min(0.68, (150.0 * pow(2.0, 1.4 * tension) * R) / (0.3828 * fs * K));
+      let c = min(0.68, (120.0 * pow(2.0, 1.3 * tension) * R) / (0.3828 * fs * K));
       let T60 = 0.12 + 1.6 * pow(1.0 - damp, 1.6);
       let r = (K * fs) / 48000.0;                         // steps per 48 kHz sample
       // the wires' base ring, Hz (each cell's is 1..SPREAD times it): a tight strainer holds them stiffer
@@ -71,7 +71,7 @@ export const snare = {
       $pa = pow(6.283185307179586 * (120.0 + 380.0 * wires) / (fs * K), 2.0) * (0.002 + 0.01 * wires);
       // the head keeps its high partials longer than a tom's: the wires' slaps live up there
       $c2 = c * c; $s0 = 6.9 / (T60 * fs * K); $s1 = (0.15 * (0.0004 + 0.0035 * damp) * 48000.0) / (fs * K); $_c = c;
-      $kc = 0.5 / (r * r); $mr = 0.4; $dw = (0.0003 + 0.0006 * wires) / r; $son = snares;`,
+      $kc = 0.5 / (r * r); $mr = 0.25; $dw = (0.0003 + 0.0006 * wires) / r; $son = snares;`,
   },
   steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
   setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },

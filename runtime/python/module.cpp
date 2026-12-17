@@ -295,10 +295,13 @@ NB_MODULE(_resonant, m) {
       d["instrument"] = p.inst;
       d["name"] = p.name;
       d["gain"] = p.gain;
+      nb::dict preset;
+      for (const auto &[k, v] : p.preset) preset[k.c_str()] = value(v);
+      d["preset"] = preset;
       out.append(d);
     }
     return out;
-  }, "The kit's pieces: [{id, instrument, name, gain}] (gain: its level in the mix).");
+  }, "The kit's pieces: [{id, instrument, name, gain, preset}] (gain: its level in the mix; preset: where its\ncontrols differ from the instrument's defaults).");
   m.def("instruments", [] {
     nb::list out;
     for (const InstrumentDef &i : instruments()) {

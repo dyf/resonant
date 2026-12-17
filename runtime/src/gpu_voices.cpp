@@ -710,7 +710,7 @@ class GpuKickVoice : public GpuModal<Voice> {
 
  private:
   std::string micName() const { return ui_->word("kmic", kickMicDefault(def.id)); }
-  Outside outside() const { return micName() == "top" ? Outside{0, 1} : Outside{1, 0}; }
+  Outside outside() const { return micName() == "front" ? Outside{1, 0} : Outside{0, 1}; }
   void landing(std::array<double, 2> u, ModalEvent &e) {
     view.turn = std::atan2(u[1], u[0]);
     e.kin = strikeWeights(*model_, hypot(u[0], u[1]));

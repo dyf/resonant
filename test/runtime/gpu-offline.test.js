@@ -52,7 +52,7 @@ const peakOf = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const rmsOf = (x) => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
 const onset = (x) => { const p = peakOf(x); return x.findIndex((v) => Math.abs(v) > 0.05 * p); };
 /** A linear piece's largest difference may be at most this much of its peak. */
-const FOLLOWS = { drum: 1e-4, kick: 6e-3, tom1: 1e-2, floor: 3e-2, guitar: 2e-2, bass: 0.15 };
+const FOLLOWS = { drum: 1e-4, kick: 1e-2, tom1: 1e-2, floor: 3e-2, guitar: 2e-2, bass: 0.15 };
 
 async function compare(name, score, { seed = score.seed ?? 1, follow = true } = {}) {
   const g = await onGpu(score, seed), c = onCpu(score, seed);

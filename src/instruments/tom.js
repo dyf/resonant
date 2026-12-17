@@ -29,13 +29,13 @@ export const tom = {
     choice('size', 'Size', [[10, '10″'], [12, '12″'], [14, '14″'], [16, '16″ floor']], 12),
     slider('tension', 'Tuning', ['low, slack', 'high, tight'], 0.45),
     slider('reso', 'Bottom head', ['lower than the top', 'higher'], 0.1, { min: -1 }),
-    slider('damp', 'Damping', ['open, singing', 'muffled'], 0.25),
+    slider('damp', 'Damping', ['open, singing', 'muffled'], 0.2),
     slider('hard', 'Stick', ['felt mallet', 'wood tip'], 0.8, { on: 'setBeater' }),
     choice('kmic', 'Microphone', [['top', 'Close, over the head'], ['front', '1 m in front']], 'top', { on: 'setKickMic' }),
   ],
   kind: 'kick',                 // the two-head modal engine, as the kick (src/kick)
   geometry: { mask: SHAPES.round, fields: {} },
-  outGain: { inside: 1 / 400, front: 1 / 14, top: 1 / 300 },   // about the kick's level for a full stroke
+  outGain: { inside: 1 / 400, front: 1 / 14, top: 1 / 190 },   // about the kick's level for a full stroke
   verb: 'hit',
   mic: 'top',
 
@@ -45,11 +45,11 @@ export const tom = {
       a, L: s.L * IN,
       sigB: 0.35, sigR: 0.26, HB: 0.254e-3, HR: 0.19e-3,   // single-ply 10 mil coated batter, 7.5 mil clear resonant head
       fB, fR: fB * pow(2, 0.5 * (ui.reso ?? 0)),
-      t60: 3 * pow(0.05, ui.damp), hfDb: 40 * pow(10, ui.damp),
+      t60: 6 * pow(0.04, ui.damp), hfDb: 100 * pow(10, ui.damp),
       portR: 0,
-      beatX: a / 3, beatRad: 0.006, beaterMass: 0.025,
+      beatX: a / 3, beatRad: 0.004, beaterMass: 0.025,
       strikeAt: [0.05, 0.3, 0.55, 0.8, 0.92],           // the stick may land anywhere: keep the modes any of these reach
-      fmaxB: 6000, fmaxR: 2500, fmaxCav: 2000,
+      fmaxB: 8000, fmaxR: 2500, fmaxCav: 2000,
       maxModes: 900,
       mic: [a / 3, 0, 0.1], frontDist: 1,
       topMic: [0.75, 0.06, 2.2],                        // a close mic 6 cm over the head, near the rim, off to one side
@@ -57,7 +57,7 @@ export const tom = {
   },
   /** Stick contact: a felt mallet (soft) to a wooden tip (stiff, quick). */
   beater(hard) {
-    return { K: exp((1 - hard) * log(2e7) + hard * log(4e8)), p: 2.2 - 0.7 * hard, lam: 0.25 - 0.15 * hard };
+    return { K: exp((1 - hard) * log(2e7) + hard * log(1.5e9)), p: 2.2 - 0.7 * hard, lam: 0.25 - 0.15 * hard };
   },
   speed: (vel) => 5 * vel,
   hold: 15,                     // the finger: the stick pressed into the head (a dead stroke)
