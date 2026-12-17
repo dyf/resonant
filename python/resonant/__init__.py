@@ -200,7 +200,9 @@ class Session:
         self.kit, self.events = copy.deepcopy(score['kit']), copy.deepcopy(score['events'])
         self.left_out, self._pattern_end = left_out, 0.0
         if 'patterns' in score:
-            events, self._pattern_end = _resonant.pattern_events(json.dumps(score['patterns']), float(score.get('tempo', 120)))
+            seed = self.seed if self.seed is not None else score.get('seed', 1)
+            events, self._pattern_end = _resonant.pattern_events(
+                json.dumps(score['patterns']), float(score.get('tempo', 120)), float(score.get('feel', 0)), int(seed), 0.0)
             self.events += json.loads(events)
         self.master_settings = dict(score['master'])
         self.seconds, self.tail = score.get('seconds'), score.get('tail')
@@ -245,7 +247,7 @@ class Session:
         return self._add(e)
 
     def pattern(self, patterns: dict[str, str], tempo: float = 120, steps: int = 4, repeat: int = 1, swing: float = 0,
-                at: float | None = None) -> 'Session':
+                at: float | None = None, feel: float = 0) -> 'Session':
         """Play patterns (docs/headless.md), a text a piece, steps to a beat, tempo beats a minute:
 
             s.pattern({"hihat": "x-x-x-x-x-x-x-x-",     # x a stroke, X an accent, g a ghost note, 1-9 a velocity, - none
@@ -254,13 +256,17 @@ class Session:
                        "bass":  "E1 - - . G1 - . . A1 - - - - - . ."}, tempo=100, repeat=4)   # - holds on, . rests
 
         A shorter one repeats to fill the longest. swing (0 to 1): how late every second step comes, at 1 as a triplet's.
+        feel (0 to 1): how far from exact a person plays it, in time and strength (0.5: a good player; 1: a loose one),
+        the same way each time for the session's seed as it is now.
         at: when they start (s); if not given, where the last pattern ended."""
         section = {'play': patterns, 'steps': steps, 'repeat': repeat, 'swing': swing}
-        events, seconds = _resonant.pattern_events(json.dumps(section), float(tempo))
         start = self._pattern_end if at is None else float(at)
+        if not start >= 0:
+            raise ValueError(f'at is 0 s or later, not {start!r}')
+        seed = self.seed if self.seed is not None else self._score_meta.get('seed', 1)
+        events, self._pattern_end = _resonant.pattern_events(json.dumps(section), float(tempo), float(feel), int(seed), start)
         for e in json.loads(events):
-            self._add({**e, 't': start + e['t']})
-        self._pattern_end = start + seconds
+            self._add(e)
         return self
 
     def gesture(self, piece: str, gesture: str, at: float = 0, **fields) -> 'Session':

@@ -198,9 +198,11 @@ void checkScore(const Json &score) {
       if (!v.isObject()) bad("kit must be an object ({\"snare\": {}, ...}), not " + v.dump());
       for (const auto &[p, settings] : v.object()) checkSettings(p, settings);
     } else if (k == "patterns") {
-      patternEvents(v, score.get("tempo"));
+      patternEvents(v, score.get("tempo"), score.get("feel"));
     } else if (k == "tempo") {
       if (!score.get("patterns")) bad("tempo is the patterns', and this score has none (its events' times are in seconds)");
+    } else if (k == "feel") {
+      if (!score.get("patterns")) bad("feel is the patterns', and this score has none (its events play exactly as written)");
     } else if (k == "events") {
       if (!v.isArray()) bad("events must be a list, not " + v.dump());
       for (std::size_t i = 0; i < v.array().size(); i++) {
@@ -213,7 +215,7 @@ void checkScore(const Json &score) {
         }
       }
     } else {
-      bad("a score has no field " + inQuotes(k) + ": it takes rate, seconds, tail, backend, seed, master, kit, events, tempo and patterns");
+      bad("a score has no field " + inQuotes(k) + ": it takes rate, seconds, tail, backend, seed, master, kit, events, tempo, feel and patterns");
     }
   }
 }

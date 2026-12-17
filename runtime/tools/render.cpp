@@ -83,7 +83,7 @@ int main(int argc, char **argv) {
       o.emplace_back("backend", Json(backend));
       score = Json(std::move(o));
     }
-    score = expandScore(score);
+    score = expandScore(score, seed < 0 ? std::nullopt : std::optional<std::uint32_t>(std::uint32_t(seed)));
     if (rate == 0) rate = score.num("rate").value_or(48000);
     if (seed < 0) seed = long(score.num("seed").value_or(1));
     GpuHost *host = nullptr;

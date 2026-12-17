@@ -62,11 +62,13 @@ uv venv ../resonant-env
 uv pip install --python ../resonant-env ./python    # then activate ../resonant-env
 resonant render examples/groove.json -o groove.wav
 resonant render examples/patterns.json --spectrogram patterns.png   # and a picture of the sound
+resonant render examples/funk.json -o funk.wav   # a song on the whole kit, played as a person would ("feel")
 python -c "import resonant; print(resonant.Session().add('snare').strike('snare', at=0.1).render(seconds=1).mix.shape)"
 ```
 
 A score is JSON: the pieces of the kit with their settings, then gestures (strokes, notes, chords, the
-pedal) and setting changes at times in seconds, or patterns at a tempo (`"snare": "----X---"`). It renders sample-timed and repeatable: the same score,
+pedal) and setting changes at times in seconds, or patterns at a tempo (`"snare": "----X---"`), played exactly or with
+a person's small misses (`"feel": 0.5`). It renders sample-timed and repeatable: the same score,
 backend and seed give the same samples. The output is a 32-bit float stereo WAV of the mix (16- or 24-bit
 PCM with `--bits`), and with `--stems` a mono WAV per piece. The GPU engine uses Dawn, linked into the native build. Python can also
 render a while, look and change things, then go on (`resonant.Session`). The design, and what is still to come, is in `docs/headless.md`.

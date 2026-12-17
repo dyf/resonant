@@ -2,6 +2,7 @@
 // instrument's a word a step ("E1 - . (Em)"). Mistakes are errors, as in score.cpp.
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <stdexcept>
 #include <string_view>
@@ -108,13 +109,52 @@ std::vector<Step> notes(const std::string &piece, const InstrumentDef &def, cons
   return out;
 }
 
+/** How a person plays a pattern: not exactly on the grid, nor every stroke as hard. Everything here is a function of
+ * the time on the grid, the piece and the seed, so it doesn't depend on what else plays or in what order it is asked. */
+struct Human {
+  std::uint32_t seed = 1;
+
+  /** Four uniform numbers added up, scaled: near enough a normal one (SD 1, never past 3.5), the same everywhere. */
+  double normal(std::uint64_t of, std::string_view who) const {
+    std::uint64_t h = 14695981039346656037ull ^ seed;   // FNV-1a over the name, then splitmix64
+    for (const char c : who) h = (h ^ std::uint8_t(c)) * 1099511628211ull;
+    h ^= of * 0x9E3779B97F4A7C15ull;
+    double sum = 0;
+    for (int i = 0; i < 4; i++) {
+      std::uint64_t z = (h += 0x9E3779B97F4A7C15ull);
+      z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+      z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+      sum += double((z ^ (z >> 31)) >> 11) / 9007199254740992.0;
+    }
+    return (sum - 2) * 1.7320508075688772;
+  }
+  static std::uint64_t at(double t) { return std::uint64_t(std::llround(t * 1e6)); }
+
+  /** The band's common time, wandering slowly (s, SD about 0.008): they listen to each other, so it moves them all. */
+  double drift(double t) const {
+    double d = 0;
+    for (const int period : {1, 2, 4, 8}) {   // as much at each time scale, as people's timing wanders
+      const double x = t / period, i = std::floor(x), f = x - i, w = f * f * (3 - 2 * f);
+      const std::string who = "drift " + std::to_string(period);
+      d += normal(std::uint64_t(i), who) * (1 - w) + normal(std::uint64_t(i) + 1, who) * w;
+    }
+    return 0.0047 * d;
+  }
+  /** How late (early: negative) a piece plays what the grid has at t (s), at feel 1: the band's drift and its own miss. */
+  double late(double t, const std::string &piece) const { return drift(t) + 0.010 * normal(at(t), piece); }
+  /** What a stroke's velocity is multiplied by, at feel 1: harder on the beat than between, and no two the same. */
+  double strength(double t, const std::string &piece, bool onBeat) const {
+    return 1 + (onBeat ? 0.08 : -0.08) + 0.13 * normal(at(t), piece + " strength");
+  }
+};
+
 double option(const Json &v, const char *name, double lo, double hi, bool whole) {
   if (!v.isNumber() || !(v.number() >= lo && v.number() <= hi) || (whole && v.number() != std::floor(v.number())))
     bad(std::string(name) + " must be a " + (whole ? "whole number" : "number") + " from " + shown(lo) + " to " + shown(hi) + ", not " + v.dump());
   return v.number();
 }
 
-void section(const Json &given, double tempo, PatternEvents &out) {
+void section(const Json &given, double tempo, double feel, const Human &human, PatternEvents &out) {
   double steps = 4, swing = 0, repeat = 1;
   const Json *play = &given;
   if (given.get("play")) {
@@ -124,8 +164,9 @@ void section(const Json &given, double tempo, PatternEvents &out) {
       if (k == "tempo") tempo = option(v, "tempo", 10, 1000, false);
       else if (k == "steps") steps = option(v, "steps (a beat)", 1, 64, true);
       else if (k == "swing") swing = option(v, "swing", 0, 1, false);
+      else if (k == "feel") feel = option(v, "feel", 0, 1, false);
       else if (k == "repeat") repeat = option(v, "repeat", 1, 10000, true);
-      else bad("there is no " + inQuotes(k) + ": a section takes play, steps, repeat, swing and tempo");
+      else bad("there is no " + inQuotes(k) + ": a section takes play, steps, repeat, swing, feel and tempo");
     }
   }
   if (!play->isObject() || play->object().empty()) bad("the patterns must be an object ({\"snare\": \"----X---\"}), not " + play->dump());
@@ -155,7 +196,21 @@ void section(const Json &given, double tempo, PatternEvents &out) {
   const std::size_t total = L * std::size_t(repeat);
   // swing: every second step comes late, at 1 by a third of a step (a pair of steps as a triplet's long and short)
   const auto at = [&](std::size_t i) { return start + (double(i) + (i % 2 ? swing / 3 : 0)) * step; };
+  const double end = start + double(total) * step;
   for (const Part &p : parts) {
+    // As a person plays it. Steps stay in order (a swung pair's short one is two thirds of a step). The section's first
+    // is never early and its last note's end never late, so one section's notes are over before the next one's begin.
+    const auto played = [&](std::size_t i) {
+      const double t = at(i);
+      if (feel == 0) return t;
+      const double late = std::clamp(feel * human.late(t, *p.piece), -0.3 * step, 0.3 * step);
+      return t + (i ? late : std::max(0.0, late));
+    };
+    const auto velocity = [&](std::size_t i, double vel) {
+      if (feel == 0 || vel == 0) return vel;
+      const double k = human.strength(at(i), *p.piece, i % std::size_t(steps) == 0);
+      return std::clamp(vel * (1 + feel * (k - 1)), 0.05, 1.0);
+    };
     const Step *ringing = nullptr;
     const auto event = [&](double t, Json::Object fields) {
       Json::Object e{{"t", t}, {"piece", *p.piece}};
@@ -171,38 +226,42 @@ void section(const Json &given, double tempo, PatternEvents &out) {
     for (std::size_t i = 0; i < total; i++) {
       const Step &s = p.steps[i % p.steps.size()];
       if (!p.strings) {
-        if (s.kind == Step::PLAY) event(at(i), {{"gesture", std::string("strike")}, {"vel", s.vel}});
+        if (s.kind == Step::PLAY) event(played(i), {{"gesture", std::string("strike")}, {"vel", velocity(i, s.vel)}});
         continue;
       }
       if (s.kind == Step::HOLD) continue;
-      letGo(at(i));
+      const double t = played(i);
+      letGo(t);
       if (s.kind != Step::PLAY) continue;
       if (s.chord) {
         Json::Array frets;
         for (const auto &f : *s.chord) frets.push_back(f ? Json(double(*f)) : Json());
-        event(at(i), {{"gesture", std::string("chord")}, {"on", true}, {"frets", Json(std::move(frets))}, {"vel", s.vel}});
+        event(t, {{"gesture", std::string("chord")}, {"on", true}, {"frets", Json(std::move(frets))}, {"vel", velocity(i, s.vel)}});
       } else {
-        event(at(i), {{"gesture", std::string("note")}, {"on", true}, {"pitch", double(s.pitch)}, {"vel", s.vel}});
+        event(t, {{"gesture", std::string("note")}, {"on", true}, {"pitch", double(s.pitch)}, {"vel", velocity(i, s.vel)}});
       }
       ringing = &s;
     }
-    letGo(start + double(total) * step);
+    letGo(feel == 0 ? end : end + std::clamp(feel * human.late(end, *p.piece), -0.3 * step, 0.0));
   }
-  out.seconds = start + double(total) * step;
+  out.seconds = end;
 }
 
 }  // namespace
 
-PatternEvents patternEvents(const Json &patterns, const Json *tempo) {
+PatternEvents patternEvents(const Json &patterns, const Json *tempo, const Json *feel, std::uint32_t seed, double start) {
   PatternEvents out;
+  out.seconds = start;
+  const Human human{seed};
+  const double loose = feel ? option(*feel, "feel", 0, 1, false) : 0;
   const double bpm = tempo ? option(*tempo, "tempo", 10, 1000, false) : 120;
   if (!patterns.isArray()) {
     if (!patterns.isObject()) bad("patterns must be an object ({\"snare\": \"----X---\"}) or a list of sections, not " + patterns.dump());
-    section(patterns, bpm, out);
+    section(patterns, bpm, loose, human, out);
   } else {
     for (std::size_t i = 0; i < patterns.array().size(); i++) {
       try {
-        section(patterns.array()[i], bpm, out);
+        section(patterns.array()[i], bpm, loose, human, out);
       } catch (const std::invalid_argument &why) {
         bad("patterns, section " + std::to_string(i + 1) + ": " + why.what());
       }
@@ -212,17 +271,18 @@ PatternEvents patternEvents(const Json &patterns, const Json *tempo) {
   return out;
 }
 
-Json expandScore(const Json &score) {
+Json expandScore(const Json &score, std::optional<std::uint32_t> seed) {
   checkScore(score);
   const Json *patterns = score.get("patterns");
   if (!patterns) return score;
   Json::Array events;
   if (const Json *e = score.get("events")) events = e->array();
-  PatternEvents p = patternEvents(*patterns, score.get("tempo"));
+  PatternEvents p = patternEvents(*patterns, score.get("tempo"), score.get("feel"),
+                                  seed ? *seed : std::uint32_t(long(score.num("seed").value_or(1))));
   for (Json &e : p.events) events.push_back(std::move(e));
   Json::Object out;
   for (const auto &kv : score.object())
-    if (kv.first != "patterns" && kv.first != "tempo" && kv.first != "events") out.push_back(kv);
+    if (kv.first != "patterns" && kv.first != "tempo" && kv.first != "feel" && kv.first != "events") out.push_back(kv);
   out.emplace_back("events", Json(std::move(events)));
   return Json(std::move(out));
 }
