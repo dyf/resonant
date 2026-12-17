@@ -13,7 +13,8 @@ import { DAMPING, MALLET, slider, choice } from './controls.js';
  * The buzz is a noise only if the slaps land out of step. Each cell's bit of wire has its own frequency (a
  * fixed spread over 1..SPREAD times the base, field wk): with one frequency for every cell they all came back
  * together, and the "buzz" was a low thud on the head's tone, a tom's sound. The wires are heavy enough
- * (mr) for their slaps to carry, and the head keeps its high partials longer than a tom's, where they live.
+ * (mr) for their slaps to carry, yet light enough to let the head ring: at two and a half times the mass they stopped its tones
+ * from 250 Hz to 1 kHz in a quarter of a second. The head keeps its high partials longer than a tom's, where the slaps live.
  *
  * One head stands for both (on a real snare the wires touch the bottom head, which the air in the shell
  * drives from the struck one): the wires press on the head the stick hits. Same update on both engines.
@@ -30,14 +31,14 @@ export const snare = {
   id: 'snare',
   name: 'Snare',
   controls: [
-    slider('tension', 'Tension', ['fat, low', 'crisp, high'], 0.55),
+    slider('tension', 'Tension', ['fat, low', 'crisp, high'], 0.66),
     choice('snares', 'Snares', [[1, 'On'], [0, 'Off']], 1),
     slider('wires', 'Snare tension', ['loose, long buzz', 'tight, short'], 0.5),
     DAMPING, MALLET,
   ],
   look: 0,
   prefer: 'cpu', cpuCost: 0.33,   // where Auto runs it: CPU threads play it at ~3× real time
-  output: { pickup: 'velocity', gain: 64 },   // a close mic: the head's velocity carries the wires' buzz
+  output: { pickup: 'velocity', gain: 48 },   // a close mic: the head's velocity carries the wires' buzz
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 }, fine: 88 },
   stepsPerSample: { gpu: 2, cpu: 2 },   // the tests' fixed step count (the page uses steps())
   params: ['c2', 's0', 's1', 'kw', 'kc', 'pa', 'mr', 'dw', 'son'],
@@ -63,7 +64,7 @@ export const snare = {
     steps: `return max(1.0, ceil((120.0 * pow(2.0, 1.3 * tension) * R) / (0.3828 * fs * 0.68) - 1e-9));`,
     params: `
       let c = min(0.68, (120.0 * pow(2.0, 1.3 * tension) * R) / (0.3828 * fs * K));
-      let T60 = 0.12 + 1.6 * pow(1.0 - damp, 1.6);
+      let T60 = 0.12 + 2.2 * pow(1.0 - damp, 1.6);
       let r = (K * fs) / 48000.0;                         // steps per 48 kHz sample
       // the wires' base ring, Hz (each cell's is 1..SPREAD times it): a tight strainer holds them stiffer
       $kw = pow(6.283185307179586 * (100.0 + 100.0 * wires) / (fs * K), 2.0);
@@ -71,7 +72,7 @@ export const snare = {
       $pa = pow(6.283185307179586 * (120.0 + 380.0 * wires) / (fs * K), 2.0) * (0.002 + 0.01 * wires);
       // the head keeps its high partials longer than a tom's: the wires' slaps live up there
       $c2 = c * c; $s0 = 6.9 / (T60 * fs * K); $s1 = (0.15 * (0.0004 + 0.0035 * damp) * 48000.0) / (fs * K); $_c = c;
-      $kc = 0.5 / (r * r); $mr = 0.25; $dw = (0.0003 + 0.0006 * wires) / r; $son = snares;`,
+      $kc = 0.5 / (r * r); $mr = 0.1; $dw = (0.0003 + 0.0006 * wires) / r; $son = snares;`,
   },
   steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
   setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },

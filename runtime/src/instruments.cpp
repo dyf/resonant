@@ -77,7 +77,7 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
     P.fB = 46 * pm::pow(2, tension);
     P.fR = P.fB * pm::pow(2, 0.5 * ui.num("reso", 0.2));
     P.t60 = 2.5 * pm::pow(0.05, damp);
-    P.hfDb = 140 * pm::pow(10, damp);
+    P.hfDb = 40 * pm::pow(10, damp);
     P.cavQ = 1000 * pm::pow(0.01, damp);
     P.topMic = std::array<double, 3>{0.18, 0.05, 0};
     P.mic = {0.05, 0, 0.05};

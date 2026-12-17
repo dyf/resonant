@@ -300,10 +300,12 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | | real | here |
 | --- | --- | --- |
 | Kick, its note | 40–83 Hz | 50 Hz (37–72 over the tuning) |
-| Snare, its note | 218–268 Hz | 233 Hz (163–466) |
+| Snare, its note | 218–268 Hz | 231 Hz (144–303) |
+| Snare, 60 dB down at 250, 500 Hz, 1, 4 kHz | 0.2–2.4, 0.2–2.7, 0.4–0.9, 0.2–0.7 s | 0.7, 0.6, 0.4, 0.5 s |
 | Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 140, 111, 62 Hz |
 | Toms, 60 dB down at the note | 1.5–5 s | 1.6, 2.0, 3.5 s |
 | Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 18, 22 dB |
+| Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 22 |
 | Toms' stick at 4, 8 kHz, under the note (close mics) | 14–24, 18–28 dB | 18–21, 20–24 dB |
 | Toms' highs, 60 dB down at 4, 8 kHz (close mics) | 0.2–0.3, 0.1–0.2 s | 0.25, 0.07–0.09 s |
 | Hi-hat closed, half, open (4 kHz) | 0.2–0.4, 1.6–1.9, ~5 s | 0.3, 1.9, 4.8 s |
@@ -314,7 +316,8 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
 | Guitar's notes, the six strings' average | fall 8.9 dB in the first second, 11.2 in the next two | 8.5, 12.1 |
 
-Still short of the real ones: the ride's ring stands closer to its click (at 8 kHz it falls 16 dB from the stroke to the
+Still short of the real ones: the kick's click rings on about 8 dB too faintly at 2 to 4 kHz, the snare
+is too quiet round 1 kHz after the stroke, the ride's ring stands closer to its click (at 8 kHz it falls 16 dB from the stroke to the
 ring, real ones 25–30), and the guitar's low strings lose their highest overtones a little early.
 `examples/song.json` plays every piece, exactly on the grid: `resonant render examples/song.json --spectrogram song.png`.
 `examples/funk.json` does too, swung and with `feel` 0.5.
