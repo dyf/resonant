@@ -77,6 +77,15 @@ does, so the CPU voices take the same steps); before each stretch it hands the s
 each with its time, and the voices place them at their sample exactly as they do live. Realtime, the page
 gives a gesture the audio clock's time plus the one output delay (`src/app/clock.js`).
 
+### A score in the page
+
+The page's Song control plays a score live (`src/app/player.js`), read by the same code (`runtime/src/score.cpp`,
+`patterns.cpp`), so the same events at the same times. It doesn't sound the same to the sample: the page chooses where
+each piece runs and how fine its grid is (a score's `backend`, `gridSize`, `simRate` and `rate` are passed over), its
+random numbers are seeded from the clock, and the pedal, the foot, the finger and settings land to within about 20 ms
+rather than on their sample. A voice holds four strokes at a time, so on the GPU, which is given them up to about 0.2 s
+early, a roll faster than about 20 a second on one piece would lose some.
+
 ### What only realtime has
 
 Auto (moving a voice to the GPU when the CPU is overloaded), the output delay that grows after a dropout,

@@ -216,6 +216,18 @@ export class Band {
     this.route();
     return r > 0 ? v : null;
   }
+  /**
+   * A score (an object, or its JSON text) as the native renderers read it: checked (throws what is wrong), its patterns
+   * turned into events. A note given by string and fret gets its pitch, which letting it go needs.
+   */
+  async readScore(score) {
+    await this.ready;
+    const text = this.E.str(this.E.call('pg_score', this.p, typeof score === 'string' ? score : JSON.stringify(score)));
+    if (!text) throw new Error(this.E.str(this.E.M._pg_error()));
+    const s = JSON.parse(text);
+    for (const e of s.events ?? []) if (e.gesture === 'note' && e.pitch == null && e.s != null) e.pitch = specOf(e.piece).open[e.s] + (e.fret ?? 0);
+    return s;
+  }
   /** The audio clock, to the session: a gesture is placed from it (the page may not have ticked for a while). */
   now() {
     const a = this.env.audio;

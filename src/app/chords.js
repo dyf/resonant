@@ -27,6 +27,10 @@ export const CHORD_CONTROLS = [
   slider('neck', 'Up the neck', ['where they are', `${MOST_UP} frets up`], 0, { max: MOST_UP, step: 1 }),
 ];
 
+/** What a chord's frets are called, if they are one of the sets' or the named shapes; or undefined. */
+export const chordName = (frets) => [...Object.entries(CHORDS).map(([name, f]) => ({ name, frets: f })), ...CHORD_SETS.funk]
+  .find((c) => c.frets.length === frets.length && c.frets.every((f, s) => f === (frets[s] ?? null)))?.name;
+
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 /** The set's chords, moved up the neck by up frets: [{ name, frets }], one a key. */
 export const chordsOn = ({ chordSet, neck: up }) => CHORD_SETS[chordSet].map(({ name, frets }) => ({
