@@ -1,5 +1,6 @@
 """Smoke test of the built page: engines, instruments, shapes, grid size, and the dev benchmark."""
 import re
+import time
 
 import pytest
 
@@ -247,18 +248,60 @@ def test_strings_play(page, server, engine, inst):
     page.evaluate('kitPeaks()')
     key = 'z' if inst == 'bass' else '1'
     page.keyboard.down(key); page.wait_for_timeout(400); page.keyboard.up(key)
-    # software WebGPU runs the kit's kernel far slower than real time (a guitar's chord about 1% of it): the note
-    # arrives late there
-    for _ in range(100):
+    # software WebGPU runs the kit's kernel far slower than real time (a guitar's chord under 1% of it): the note comes
+    # some batches late, each many seconds long there (17 s in all on a fast desktop, over 80 s on a slow CI machine)
+    late = time.monotonic() + (300 if engine == 'gpu' else 60)
+    while True:
         page.wait_for_timeout(800)
         peaks = page.evaluate('kitPeaks()')
-        if peaks[inst]['peak'] > 1e-3:
+        if peaks[inst]['peak'] > 1e-3 or time.monotonic() > late:
             break
-    assert peaks[inst]['peak'] > 1e-3, peaks[inst]
+    did = page.evaluate('i => { const { timings, load, asleep } = kitVoices.get(i).refresh().info; return { timings, load, asleep }; }', inst)
+    assert peaks[inst]['peak'] > 1e-3, (peaks[inst], did)   # (timings: the batches done)
     assert peaks[inst]['where'] == 'gpu' if engine == 'gpu' else peaks[inst]['where'].startswith('WebAssembly in a thread'), peaks[inst]
     note = page.inner_text('#note') + page.inner_text('#hz')
     assert ('E1' in note or 'string' in note) if inst == 'bass' else 'E5' in note, note
     assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)
+
+
+def test_guitar_chords_and_scratch(page, server):
+    """The guitar's number keys: another set of chords, moved up the neck; S scratches the last chord's strings, a
+    click that is over while the chord still rings; a chord let go doesn't stop the one that replaced it."""
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=cpu')
+    wait_status(page, 'Drum on the')
+    page.click('#inst button[data-v=guitar]')
+    wait_status(page, 'Guitar on the CPU', timeout=120000)
+    page.keyboard.press('1')                               # starts audio
+    page.wait_for_function('() => { const v = kitVoices.get("guitar"); return v && !v.busy; }', timeout=120000)
+    page.wait_for_timeout(1500)
+
+    def after(keys_down, keys_up=()):
+        """the guitar's loudest sample from 0.5 to 0.8 s after the keys go down"""
+        for k in keys_down:
+            page.keyboard.down(k)
+        for k in keys_up:
+            page.keyboard.up(k)
+        page.wait_for_timeout(500)
+        page.evaluate('kitPeaks()')
+        page.wait_for_timeout(300)
+        return page.evaluate('kitPeaks()')['guitar']['peak']
+
+    page.click('#chordSet button[data-v=funk]')
+    page.locator('#neck').fill('2')
+    assert 'guitar chords (Bm7 B7 E9 F♯9 B9 Bm G D A F♯m;' in page.inner_text('#keys')
+    ring = after(['3'])
+    assert page.inner_text('#hz') == 'E9' and page.inner_text('#note') == 'chord, x 7 6 7 7 7'
+    scratch = after(['s'])                                 # the chord's key still down: its strings are stopped
+    assert page.inner_text('#note') == 'scratch, x 7 6 7 7 7'
+    page.keyboard.up('3'); page.keyboard.up('s')
+    assert ring > 1e-3 and scratch < ring / 10, (ring, scratch)
+    page.evaluate('kitPeaks()')
+    page.keyboard.press('s')
+    page.wait_for_timeout(400)
+    assert page.evaluate('kitPeaks()')['guitar']['peak'] > 1e-3, 'the scratch is heard'
+    assert after(['1', '2'], ['1']) > ring / 10, 'the second chord rings on'
+    page.keyboard.up('2')
+    assert not page.errors, page.errors
 
 
 def test_cpu_voices_share_threads(page, server):

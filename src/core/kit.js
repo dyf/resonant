@@ -56,12 +56,10 @@ export const PIECES = {
   bass: {   // notes, not strokes: MIDI notes on any channel but the drums' (10) and the guitar's (2), and BASS_KEYS
     inst: 'bass', name: 'Bass', gain: 0.9, pan: 0, melodic: 'rest',
   },
-  guitar: {   // notes on MIDI channel 2, and chords from GUITAR_KEYS
+  guitar: {   // notes on MIDI channel 2, and chords from the number row (src/app/chords.js)
     inst: 'guitar', name: 'Guitar', gain: 0.45, pan: 0.3, melodic: 1,
   },
 };
-/** The number row strums the guitar: power chords, then open chords. */
-export const GUITAR_KEYS = { Digit1: 'E5', Digit2: 'G5', Digit3: 'A5', Digit4: 'C5', Digit5: 'D5', Digit6: 'Em', Digit7: 'G', Digit8: 'C', Digit9: 'D', Digit0: 'Am' };
 /** The bottom row of keys plays the bass: E minor pentatonic from low E, two octaves. */
 export const BASS_KEYS = { KeyZ: 28, KeyX: 31, KeyC: 33, KeyV: 35, KeyB: 38, KeyN: 40, KeyM: 43, Comma: 45, Period: 47, Slash: 50 };
 /**

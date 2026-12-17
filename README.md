@@ -117,7 +117,7 @@ src/
                         (C), worker.js (the modes worker: the engine solves)
   app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
                         and voices, as the page sees them), main.js (controls, input, the picture, Auto),
-                        clock.js (one output delay; where a voice runs), audio.js, pool.js and thread.js
+                        clock.js (one output delay; where a voice runs), chords.js (the guitar's keys), audio.js, pool.js and thread.js
                         (worker threads), midi.js, draw.js, kit-view.js (the whole kit's layout), meter.js,
                         bench.js (dev build only), ui.html
                         (markup and styles)
@@ -456,11 +456,15 @@ bass): six strings of a light set, three wound and three plain (the plain G is t
 to 7 kHz. Each string's pickup signal is weighted by its steel (about its mass per length), so the thin plain
 strings, which move fastest, don't drown the wound ones, as staggered poles balance a real guitar.
 
-- **Chords:** the number row strums chords (1–5 power chords E5 G5 A5 C5 D5, 6–0 open chords Em G C D Am), down
+- **Chords:** the number row strums chords (at first 1–5 power chords E5 G5 A5 C5 D5, 6–0 open chords Em G C D Am), down
   from the low strings, or up with shift: string by string, 6 to 20 ms apart (closer the harder the strum), never
   quite evenly, each a little lighter than the one before. Strings outside the shape are damped by the fretting hand.
-  Muted (`mute` in a score, `x` in a pattern), a strum is a scratch: a click of about 50 ms. A click plays one string at a fret; MIDI notes on
-  channel 2 (several at once land on different strings).
+  Muted (S, `mute` in a score, `x` in a pattern), a strum is a scratch, on the strings of the chord before: a click
+  of about 50 ms. A click on the picture plays one string at a fret; MIDI notes on channel 2 (several at once land on
+  different strings).
+- **More chords on the keys** (`app/chords.js`): the guitar's "Chords on keys 1 to 0" control swaps the number row for funk's (Am7 A7
+  D9 E9 A9, then Am F C G Em on the four thin strings, frets 7 to 12), and "Up the neck" moves either ten up to 10 frets
+  higher, as behind a capo.
 - **Overtones:** they fade by their number, at the same rate on every string (measured on two guitars), so the thin
   strings stay bright. Each fades fast, then lingers, as theirs do: the up-and-down swing, which the pickups hear best,
   gives its energy to the bridge 2.5 times faster than the swing along the body, which they hear a little. The pick pushes mostly along the body: an ordinary note clears the frets, one dug in growls on them.
