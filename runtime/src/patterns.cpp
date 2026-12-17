@@ -2,8 +2,10 @@
 // instrument's a word a step ("E1 - . (Em)"). Mistakes are errors, as in score.cpp.
 #include <algorithm>
 #include <cmath>
+#include <charconv>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 
@@ -26,7 +28,7 @@ struct Step {
   enum Kind { REST, HOLD, PLAY } kind = REST;
   double vel = 0;
   int pitch = -1;        // a note
-  const Chord *chord = nullptr;
+  std::vector<std::optional<int>> chord = {};   // or a chord: frets, one a string from the lowest (nothing: not played)
 };
 
 std::vector<Step> strokes(const std::string &piece, const std::string &text) {
@@ -60,6 +62,39 @@ int noteNumber(std::string_view s) {
   return n + 12 * (s[i] - '0' + 1);
 }
 
+/** A chord in a pattern: its name ("Em"), or its frets from the lowest string ("x-x-7-9-10-x"; x: not played). */
+std::vector<std::optional<int>> chordFrets(const std::string &where, const StringsDef &def, std::string_view word) {
+  const std::size_t count = def.open.size();
+  if (word.find('-') == std::string_view::npos) {
+    const auto it = chords().find(word);
+    if (it == chords().end()) {
+      std::string all;
+      for (const auto &[name, c] : chords()) all += (all.empty() ? "" : ", ") + name;
+      bad(where + "no such chord; there are " + all + ", or write its frets, one a string from the lowest (x: not played)");
+    }
+    if (it->second.size() != count) bad(where + "the named chords are the guitar's");
+    return {it->second.begin(), it->second.end()};
+  }
+  std::vector<std::optional<int>> out;
+  for (std::size_t i = 0; i <= word.size();) {
+    const std::size_t j = std::min(word.find('-', i), word.size());
+    const std::string_view f = word.substr(i, j - i);
+    i = j + 1;
+    if (f == "x") {
+      out.emplace_back();
+      continue;
+    }
+    int fret = -1;
+    const auto [end, err] = std::from_chars(f.data(), f.data() + f.size(), fret);
+    if (err != std::errc{} || end != f.data() + f.size() || fret < 0 || fret > def.P->frets)
+      bad(where + "a fret is 0 (open) to " + shown(def.P->frets) + ", or x (not played), not " + inQuotes(f));
+    out.emplace_back(fret);
+  }
+  if (out.size() != count) bad(where + "that is " + std::to_string(out.size()) + " strings, and it has " + std::to_string(count));
+  if (std::none_of(out.begin(), out.end(), [](const auto &f) { return f.has_value(); })) bad(where + "that plays no string");
+  return out;
+}
+
 std::vector<Step> notes(const std::string &piece, const InstrumentDef &def, const std::string &text) {
   std::vector<Step> out;
   bool ringing = false;
@@ -84,14 +119,7 @@ std::vector<Step> notes(const std::string &piece, const InstrumentDef &def, cons
         word.remove_suffix(1);
       }
       if (word.size() > 2 && word.front() == '(' && word.back() == ')') {
-        const auto it = chords().find(word.substr(1, word.size() - 2));
-        if (it == chords().end()) {
-          std::string all;
-          for (const auto &[name, c] : chords()) all += (all.empty() ? "" : ", ") + name;
-          bad(where + "no such chord; there are " + all);
-        }
-        if (it->second.size() != stringsDef(def.id).open.size()) bad(where + "the chords are the guitar's");
-        s.chord = &it->second;
+        s.chord = chordFrets(where, stringsDef(def.id), word.substr(1, word.size() - 2));
       } else {
         s.pitch = noteNumber(word);
         if (s.pitch < 0)
@@ -219,7 +247,7 @@ void section(const Json &given, double tempo, double feel, const Human &human, P
     };
     const auto letGo = [&](double t) {
       if (!ringing) return;
-      if (ringing->chord) event(t, {{"gesture", std::string("chord")}, {"on", false}});
+      if (!ringing->chord.empty()) event(t, {{"gesture", std::string("chord")}, {"on", false}});
       else event(t, {{"gesture", std::string("note")}, {"on", false}, {"pitch", double(ringing->pitch)}});
       ringing = nullptr;
     };
@@ -233,9 +261,9 @@ void section(const Json &given, double tempo, double feel, const Human &human, P
       const double t = played(i);
       letGo(t);
       if (s.kind != Step::PLAY) continue;
-      if (s.chord) {
+      if (!s.chord.empty()) {
         Json::Array frets;
-        for (const auto &f : *s.chord) frets.push_back(f ? Json(double(*f)) : Json());
+        for (const auto &f : s.chord) frets.push_back(f ? Json(double(*f)) : Json());
         event(t, {{"gesture", std::string("chord")}, {"on", true}, {"frets", Json(std::move(frets))}, {"vel", velocity(i, s.vel)}});
       } else {
         event(t, {{"gesture", std::string("note")}, {"on", true}, {"pitch", double(s.pitch)}, {"vel", velocity(i, s.vel)}});

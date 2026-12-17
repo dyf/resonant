@@ -158,8 +158,10 @@ A score can also say what each piece plays as a pattern, at a tempo, beside its 
 - A drum's or cymbal's pattern is a character a step: `x` a stroke (velocity 0.7), `X` an accent (1), `g` a ghost note
   (0.3), `1` to `9` a velocity in tenths, `-` or `.` nothing. Each lands where the piece's player hits.
 - The bass's and the guitar's is a word a step: a note (`E1`, `F#2`, `Bb1`; C4 is middle C), or on the guitar a chord
-  (`(Em)`, `(G)`, `(A5)`: the shapes in `src/instruments/strings.js`), with `!` for an accent; `-` holds it on, `.`
-  lets it go.
+  (`(Em)`, `(G)`, `(A5)`, `(Am7)`, `(D9)`: the shapes in `src/instruments/strings.js`), with `!` for an accent; `-`
+  holds it on, `.` lets it go. A chord can also be its frets, one a string from the lowest, `x` for a string not
+  played: `(x-x-7-9-10-8)` is an A minor on the guitar's thin strings. Any frets on the neck are taken, also ones no
+  hand could reach (a hand spans about four or five); on the bass it is four strings.
 - Spaces and `|` are only for reading. A shorter pattern repeats to fill the section's longest, and must fit it a
   whole number of times (so a miscounted bar is an error).
 

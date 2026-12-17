@@ -60,6 +60,20 @@ def test_notes_and_chords():
                       (0.375, 'note', False, 64, None)]
 
 
+def test_chords_by_their_frets():
+    """a chord anywhere on the neck, as its frets from the lowest string; a named one is the same as its frets; the named
+    ones are the chords they say; the bass has four strings"""
+    def frets(piece, text):
+        return [(e['frets'], e['vel']) for e in events({piece: text}) if e['on']]
+    assert frets('guitar', '(x-x-7-9-10-x) (22-0-x-x-x-12)!') == [([None, None, 7, 9, 10, None], 0.8), ([22, 0, None, None, None, 12], 1)]
+    assert frets('guitar', '(Em)') == frets('guitar', '(0-2-2-0-0-0)')
+    assert frets('bass', '(x-x-7-9)') == [([None, None, 7, 9], 0.8)]
+    tones = {'A7': {9, 1, 4, 7}, 'Am7': {9, 0, 4, 7}, 'D9': {2, 6, 9, 0, 4}, 'E9': {4, 8, 11, 2, 6}, 'A9': {9, 1, 4, 7, 11}}
+    for name, want in tones.items():
+        (shape, _), = frets('guitar', f'({name})')
+        assert {(o + f) % 12 for o, f in zip([40, 45, 50, 55, 59, 64], shape) if f is not None} == want, name
+
+
 @pytest.mark.parametrize('score', sorted((R.ROOT / 'examples').glob('*.json')), ids=lambda p: p.stem)
 def test_examples_load(score):
     import resonant
@@ -127,8 +141,14 @@ def test_feel_keeps_the_order():
     ({'patterns': {'bass': 'E1 H2'}}, "step 2, is 'H2': a step is a note"),
     ({'patterns': {'bass': 'E1 . -'}}, 'step 3, .* none is ringing'),
     ({'patterns': {'bass': 'E1 E5'}}, r'the bass plays notes 28 to 63 \(this is 76\)'),
-    ({'patterns': {'bass': '(Em)'}}, "the chords are the guitar's"),
+    ({'patterns': {'bass': '(Em)'}}, "the named chords are the guitar's"),
     ({'patterns': {'guitar': '(Q)'}}, 'no such chord; there are A5'),
+    ({'patterns': {'guitar': '. (x-x-7-9-23-x)'}}, r"step 2, .*a fret is 0 \(open\) to 22, or x \(not played\), not '23'"),
+    ({'patterns': {'guitar': '(x-x-7--9-x)'}}, "a fret is .* not ''"),
+    ({'patterns': {'guitar': '(x-x-7-9-1O-x)'}}, "a fret is .* not '1O'"),
+    ({'patterns': {'guitar': '(x-7-9-10)'}}, 'that is 4 strings, and it has 6'),
+    ({'patterns': {'guitar': '(x-x-x-x-x-x)'}}, 'that plays no string'),
+    ({'patterns': {'bass': '(x-x-7-21)'}}, 'a fret is 0 .* to 20'),
     ({'patterns': [{'snare': 'x'}, {'play': {'snare': 'x'}, 'repeats': 2}]}, "section 2: there is no 'repeats'"),
     ({'patterns': [{'play': {'snare': 'x'}, 'steps': 2.5}]}, 'steps .* must be a whole number from 1 to 64'),
     ({'patterns': {'snare': 'x'}, 'tempo': 0}, 'tempo must be a number from 10'),
