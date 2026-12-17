@@ -12,7 +12,7 @@ namespace resonant {
 
 namespace {
 constexpr double PI = std::numbers::pi;
-constexpr double VIBRATO_HZ = 5.5, BEND_MS = 40, FRET_K = 3e6;
+constexpr double VIBRATO_HZ = 5.5, BEND_MS = 40, FRET_K = 3e6, BRIDGE_HZ = 1500;
 
 double jsRound(double x) { return std::floor(x + 0.5); }
 double sinc(double x) { return std::fabs(x) < 1e-8 ? 1 : pm::sin(x) / x; }
@@ -73,11 +73,12 @@ StringParams guitarDefaults() {
   P.strings = {{"E", 82.407, 78, 1.0e-4, 0.43e-3},  {"A", 110.00, 87, 6.8e-5, 0.40e-3},
                {"D", 146.83, 82, 4.7e-5, 0.36e-3},  {"G", 196.00, 74, 1.1e-4, 0.43e-3},
                {"B", 246.94, 68, 3.9e-5, 0.33e-3},  {"e", 329.63, 72, 1.3e-5, 0.254e-3}};
-  P.s0 = 0.53;
+  P.s0 = 0.2;
   P.s1 = 0;
-  P.sn = 0.074;
+  P.sn = 0.06;
   P.s2 = 0;
-  P.vertical = 1.3;
+  P.vertical = 2.5;
+  P.give = 1e-6;
   P.split = 1.5e-4;
   P.fmax = 7000;
   P.pickups = {0.165, 0.045, 0.014, 0.15};
@@ -123,7 +124,7 @@ FretResult stringTables(const StringParams &P, unsigned si, unsigned N, int fret
   const auto frets = fretGaps(P, fret, opts.action, opts.relief);
   const auto [neck, bridge, aperture, horizontal] = P.pickups;
   const double mag = std::sqrt(s.mu / P.muRef);
-  auto &[K1, K2, UD, UDH, LAM, PU, BZ1, BZ2] = out;
+  auto &[K1, K2, UD, UDH, LAM, PU, BZ1, BZ2, BR] = out;
   for (int pol = 0; pol < 2; pol++) {
     for (unsigned n = 1; n <= N; n++) {
       const std::size_t i = o + std::size_t(pol) * N + n - 1;
@@ -140,10 +141,13 @@ FretResult stringTables(const StringParams &P, unsigned si, unsigned N, int fret
         PU[i] = 0;
         BZ1[i] = 0;
         BZ2[i] = 0;
+        BR[i] = 0;
         continue;
       }
       BZ1[i] = float(pol == 0 && frets[0].x != 0 ? norm * pm::sin(k * frets[0].x) : 0);
       BZ2[i] = float(pol == 0 && frets[1].x != 0 ? norm * pm::sin(k * frets[1].x) : 0);
+      const double q = f / BRIDGE_HZ;
+      BR[i] = float(pol == 0 && P.give != 0 ? (norm * k * T) / (1 + q * q) : 0);
       const double dec = (P.s0 + opts.age * (P.s1 * f + P.sn * (f / P.strings[si].f) + P.s2 * f * f)) * (pol == 0 ? P.vertical : 1);
       const double R = pm::exp(-dec * h), wd = std::sqrt(std::max(w * w - dec * dec, 0.0));
       const double s0 = (1 - R * R) / (1 + R * R), Kt = 2 - 2 * R * pm::cos(wd * h) * (1 + s0);
@@ -211,7 +215,7 @@ AsmModel stringAsm(const StringModel &m, double touch) {
   const AssemblyDef &a = assemblyFor(m);
   AsmModel x;
   for (const char *n : {"u", "up", "PLK", "PLKn"}) x.arrays[n].assign(m.M, 0.0f);
-  for (std::size_t k = 0; k < STRING_TABLES.size(); k++) {
+  for (std::size_t k = 0; k < tableCount(m.P); k++) {
     x.arrays[STRING_TABLES[k]] = m.t[k];
     x.arrays[std::string(STRING_TABLES[k]) + "n"] = m.t[k];
   }
@@ -225,6 +229,7 @@ AsmModel stringAsm(const StringModel &m, double touch) {
               {"vibC", pm::cos(vib)},
               {"vibS", pm::sin(vib)},
               {"Kf", FRET_K}};
+  if (m.P.give > 0) x.params.emplace_back("give", m.P.give);
   x.init = {{"vc", 1}};
   for (std::size_t i = 0; i < a.parts.size(); i++) {
     const std::string &p = a.parts[i];
@@ -283,7 +288,7 @@ StringChange stringFret(StringModel &m, unsigned s, int fret, int at) {
   m.gaps[s] = {g.g1, g.g2};
   m.frets[s] = fret;
   StringChange c{{}, AsmEventAt{"tune", double(at), {{"str", s}, {"g1", g.g1}, {"g2", g.g2}}}};
-  for (std::size_t k = 0; k < STRING_TABLES.size(); k++) c.writes.push_back({std::string(STRING_TABLES[k]) + "n", o, t[k]});
+  for (std::size_t k = 0; k < tableCount(m.P); k++) c.writes.push_back({std::string(STRING_TABLES[k]) + "n", o, t[k]});
   return c;
 }
 

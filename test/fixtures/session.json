@@ -23,12 +23,12 @@
   "sha": "68f9eee4a2007d756bc560f1fc2c56f1"
  },
  "all: left": {
-  "sha": "597a64150449181652414008480a8b66",
+  "sha": "db98809a61e10d05adcbdde4ac28e3b2",
   "n": 24000,
   "peak": 0.9186809659004211
  },
  "all: right": {
-  "sha": "14904b3cfae1e97dc2fe3c8e98cc846a",
+  "sha": "cea2be2ae38845a849daabfea87f9990",
   "n": 24000,
   "peak": 0.9186877012252808
  },
@@ -53,9 +53,9 @@
   "peak": 0.3943960666656494
  },
  "all: stem guitar": {
-  "sha": "4384b32f1328a744fa6fa48658388d41",
+  "sha": "535c7686c0924618fcefcd87a18a9f7e",
   "n": 24000,
-  "peak": 0.8302895426750183
+  "peak": 0.7066220641136169
  },
  "all: stem hihat": {
   "sha": "f5130c5d91dd719bed6201f34b7b3bea",
@@ -258,14 +258,14 @@
   "peak": 1.8384776310850237
  },
  "strings: left": {
-  "sha": "61daab43983a16700e7d88a6848edd41",
+  "sha": "1f60e193168749b69080fd8fcf8e5f18",
   "n": 86400,
-  "peak": 0.8151540756225586
+  "peak": 0.8174546360969543
  },
  "strings: right": {
-  "sha": "b76645e5bacf5a10238063fe26999137",
+  "sha": "66f2a1d98d776037ad006be0d9c4cd70",
   "n": 86400,
-  "peak": 0.8965488076210022
+  "peak": 0.8956423401832581
  },
  "strings: stem bass": {
   "sha": "b70f40f42a9745af27f2b435a252d0d7",
@@ -273,9 +273,9 @@
   "peak": 0.4582114517688751
  },
  "strings: stem guitar": {
-  "sha": "f2efeafc036836f15182d628580c9e68",
+  "sha": "e9831b03dcec18a17b8f9ff5c6692b2b",
   "n": 86400,
-  "peak": 0.7251647710800171
+  "peak": 0.698593020439148
  },
  "strings: stems": {
   "sha": "48ca61022787782cf7f406f2ab603d93"

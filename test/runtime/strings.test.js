@@ -35,7 +35,7 @@ function same(a, b, what) {
   assert.equal(b.length, a.length, `${what}: length`);
   for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) assert.fail(`${what}[${i}]: ${b[i]} (C++) vs ${a[i]} (JS)`);
 }
-const TABLES = ['K1', 'K2', 'UD', 'UDH', 'LAM', 'PU', 'BZ1', 'BZ2'];
+const TABLES = ['K1', 'K2', 'UD', 'UDH', 'LAM', 'PU', 'BZ1', 'BZ2', 'BR'];
 const PICKUPS = ['neck', 'bridge', 'aperture', 'horizontal'];
 
 /** An instrument on both sides: its defaults with these changes (scalars, pickups' fields, strings). */
@@ -66,7 +66,7 @@ const INSTRUMENTS = [
   ['bass', () => instrument(false)],
   ['guitar', () => instrument(true)],
   ['a changed bass', () => instrument(false, { scale: 0.762, frets: 24, s0: 0.8, s2: 9e-6, split: 1e-3, fmax: 3000, neck: 0.18, aperture: 0.03 }, { 0: { f: 30.87, T: 170, core: 0.6e-3 } })],
-  ['a changed guitar', () => instrument(true, { vertical: 1.6, muRef: 0.003, bridge: 0.06, horizontal: 0.3, E_steel: 1.9e11 }, { 5: { T: 80, B: 2e-5 } })],
+  ['a changed guitar', () => instrument(true, { vertical: 1.6, give: 5e-7, muRef: 0.003, bridge: 0.06, horizontal: 0.3, E_steel: 1.9e11 }, { 5: { T: 80, B: 2e-5 } })],
 ];
 
 test('fret lengths and 2^x agree', { skip }, () => {

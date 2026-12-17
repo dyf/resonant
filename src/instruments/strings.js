@@ -108,9 +108,12 @@ export const guitar = stringSpec({
   ],
 });
 
-/** Chord shapes for the guitar, low E to high e (null: not played). */
+/** Chord shapes for the guitar, low E to high e (null: not played). The sevenths and ninths are funk's usual shapes: the
+ * top four strings of a barre at the 5th fret, and the ninth on five strings. */
 export const CHORDS = {
   E5: [0, 2, 2, null, null, null], G5: [3, 5, 5, null, null, null], A5: [null, 0, 2, 2, null, null],
   C5: [null, 3, 5, 5, null, null], D5: [null, 5, 7, 7, null, null], F5: [1, 3, 3, null, null, null],
   Em: [0, 2, 2, 0, 0, 0], G: [3, 2, 0, 0, 0, 3], C: [null, 3, 2, 0, 1, 0], D: [null, null, 0, 2, 3, 2], Am: [null, 0, 2, 2, 1, 0],
+  A7: [null, null, 5, 6, 5, 5], Am7: [null, null, 5, 5, 5, 5],
+  D9: [null, 5, 4, 5, 5, 5], E9: [null, 7, 6, 7, 7, 7], A9: [null, 12, 11, 12, 12, 12],
 };

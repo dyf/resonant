@@ -799,6 +799,8 @@ class GpuStringVoice : public GpuModal<StringHands> {
     e.kind = "off";
     e.s = s;
     e.damp = damp;
+    // a string let go before the strum reaches it isn't played (as StringSim)
+    std::erase_if(events_, [&](const ModalEvent &x) { return x.kind == "note" && x.how && x.s == s && x.at > e.at; });
     queue(std::move(e));
   }
   void sendBend(std::optional<double> at, unsigned s, double semis, double vib) override {

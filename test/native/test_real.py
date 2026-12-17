@@ -112,6 +112,54 @@ def test_guitar_overtones():
         assert off < 2, f'{pitch}: {off:.1f} dB from its own soft note'
 
 
+def level(x, t, w=0.1):
+    return 20 * np.log10(x[int(t * FS):int((t + w) * FS)].std() + 1e-12)
+
+
+def test_guitar_tail():
+    """a note fades fast, then lingers: 8.9 dB in its first second and 11.2 in the next two, on average over two real
+    guitars' six strings (one steady rate would lose 18)"""
+    x = [guitar({'gesture': 'note', 'pitch': p, 'vel': 0.7}, seconds=3.3, drive=0) for p, _ in STRINGS]
+    first, then = np.mean([(level(y, 0.05) - level(y, 1), level(y, 1) - level(y, 3)) for y in x], 0)
+    assert 7.5 < first < 10.5 and 9 < then < 13.5, (first, then)
+
+
+def test_strings_ring_each_other():
+    """a note stopped leaves the open strings it set ringing, quietly"""
+    import resonant
+    for s, fret, pitch in ((5, 0, 64), (1, 5, 50)):
+        song = resonant.Session().add('guitar', drive=0).gesture('guitar', 'note', at=0, on=True, s=s, fret=fret, pitch=pitch, vel=0.7)
+        x = np.asarray(song.gesture('guitar', 'note', at=1, on=False, pitch=pitch).render(seconds=2.2, stems=True).stems['guitar'], float)
+        assert -50 < level(x, 2) - level(x, 0.1) < -25, f'string {s}: {level(x, 2) - level(x, 0.1):.0f} dB'
+
+
+def test_strum():
+    """string by string, down from the lowest or up from the highest; let go before it gets there, a string isn't played"""
+    import resonant
+    def heard(up, hold):
+        s = resonant.Session().add('guitar', drive=0).gesture('guitar', 'chord', at=0, on=True, frets=[1, 3, 3, 2, 1, 1], vel=0.8, up=up)
+        x = np.asarray(s.gesture('guitar', 'chord', at=hold, on=False).render(seconds=1.5, stems=True).stems['guitar'], float)
+        y = x[int(hold * FS):int((hold + 0.1) * FS)]
+        p, f = np.abs(np.fft.rfft(y * np.hanning(len(y)), 1 << 17)), np.fft.rfftfreq(1 << 17, 1 / FS)
+        tone = lambda hz: p[np.abs(f - hz) < 4].max()
+        return 20 * np.log10(tone(87.3) / tone(1396.9)), x   # the low F, and the high F's 4th overtone (faint from the rest)
+    down, x = heard(False, 0.03)
+    up, _ = heard(True, 0.03)
+    assert down > up + 20, (down, up)
+    assert level(x, 1) < level(x, 0) - 50, 'a string played after it was let go rings on'
+
+
+def test_scratch():
+    """a muted strum clicks, nearly as loud as a chord, and stops what rang"""
+    import resonant
+    s = resonant.Session().add('guitar', drive=0.3)
+    for t, mute in ((0, False), (0.5, True)):
+        s.gesture('guitar', 'chord', at=t, on=True, frets=[None, None, 5, 5, 5, 5], vel=0.7, mute=mute)
+    x = np.asarray(s.render(seconds=1, stems=True).stems['guitar'], float)
+    peak = lambda a, b: 20 * np.log10(np.abs(x[int(a * FS):int(b * FS)]).max() + 1e-12)
+    assert -12 < peak(0.5, 0.6) - peak(0, 0.1) < 2 and peak(0.62, 1) < peak(0.5, 0.6) - 35
+
+
 def test_guitar_gain():
     """the gain goes evenly from clean to heavy: a chord about as loud all the way, and held up longer step by step"""
     level = lambda x, t: 20 * np.log10(x[int(t * FS):int((t + 0.4) * FS)].std())
@@ -121,7 +169,7 @@ def test_guitar_gain():
         loud.append(level(x, 0.05))
         fall.append(level(x, 0.05) - level(x, 1.35))
     assert max(loud) - min(loud) < 4, loud
-    assert fall[0] > 11 and fall[0] - fall[1] < 4 and 3 < fall[2] < 9 and fall[3] < 2, fall
+    assert fall[0] > 9 and fall[0] - fall[1] < 4 and 2 < fall[2] < 8 and fall[3] < 2, fall
 
 
 def test_hihat_pedal():

@@ -103,6 +103,22 @@ if (@LAM > 0.0) { ba_ += @BZ1*@BZ1/@LAM; bb_ += @BZ2*@BZ2/@LAM; } }`])),
   };
 };
 
+/**
+ * The strings ring each other through the bridge, which gives a little (give, m/N): the force a string pulls it with
+ * (the sum of BR_i a_i over its vertical modes) moves the others' ends, and that drives their modes by the same
+ * weights. (Its effect on the string itself is in its pitch and losses as measured.) The same both ways, so it passes
+ * energy between strings and makes none.
+ */
+export const sharedBridge = (a) => {
+  const P = a.parts;
+  return {
+    perMode: { BR: 'coef' }, params: ['give'],
+    p1: { acc: P.map((p) => `br_${p}`), mode: Object.fromEntries(P.map((p) => [p, `br_${p} += @BR*@u;`])) },
+    s1: `let bsum = ${P.map((p) => `br_${p}`).join(' + ')};\n${P.map((p) => `let bf_${p} = give*(bsum - br_${p});`).join('\n')}`,
+    p2: { force: Object.fromEntries(P.map((p) => [p, `@BR*bf_${p}`])) },
+  };
+};
+
 /** A magnetic pickup: the strings' velocity over its poles, sum PU_i a_i'. */
 export const magneticPickup = () => ({
   p3: { acc: ['pk'], mode: { '*': 'pk += @PU*(@un - @u);' } },
@@ -110,13 +126,14 @@ export const magneticPickup = () => ({
 });
 
 /** A string instrument: one part per string (named by its string), its hands, tension modulation, its pickups. */
-export function stringAssembly(id, parts, maxModes = 1024) {
+export function stringAssembly(id, parts, { maxModes = 1024, bridge = false } = {}) {
   return assemble({
     id, parts, maxModes,
     components: [
-      tunable(['K1', 'K2', 'UD', 'UDH', 'LAM', 'PU', 'BZ1', 'BZ2']),
+      tunable(['K1', 'K2', 'UD', 'UDH', 'LAM', 'PU', 'BZ1', 'BZ2', ...(bridge ? ['BR'] : [])]),
       hands,
       bends,
+      ...(bridge ? [sharedBridge] : []),
       fretBuzz,
       tensionModulation(Object.fromEntries(parts.map((p) => [p, `beta_${p}`]))),
       magneticPickup(),
@@ -128,4 +145,4 @@ export function stringAssembly(id, parts, maxModes = 1024) {
 export const BASS_PARTS = ['E', 'A', 'D', 'G'];
 export const BASS = stringAssembly('bass', BASS_PARTS);
 export const GUITAR_PARTS = ['E', 'A', 'D', 'G', 'B', 'e'];
-export const GUITAR = stringAssembly('guitar', GUITAR_PARTS);
+export const GUITAR = stringAssembly('guitar', GUITAR_PARTS, { bridge: true });

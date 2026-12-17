@@ -115,7 +115,7 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
 | `pedal` | hi-hat | `value` 0 (open) to 1 (closed); `fast`, `follow`: how quickly the rod goes there |
 | `foot` | hi-hat | `down`: the foot stamps the pedal (the chick), or lets it go |
 | `note` | bass, guitar | `on`; `pitch` (a MIDI note: bass 28 to 63, guitar 40 to 86), or string `s` and `fret`; `vel`; `slide` |
-| `chord` | bass, guitar | `on`; `frets`: one a string from the lowest, `null` for a string not played; `vel`; `up`: an upstroke |
+| `chord` | bass, guitar | `on`; `frets`: one a string from the lowest, `null` for a string not played; `vel`; `up`: an upstroke; `mute`: a scratch, the strings held still under the fretting hand |
 | `bend` | bass, guitar | `semis`, `vib`: semitones bent, and the vibrato's depth |
 
 A score with a mistake in it doesn't play: a piece, setting, gesture or field that isn't there, a value out of its
@@ -158,8 +158,12 @@ A score can also say what each piece plays as a pattern, at a tempo, beside its 
 - A drum's or cymbal's pattern is a character a step: `x` a stroke (velocity 0.7), `X` an accent (1), `g` a ghost note
   (0.3), `1` to `9` a velocity in tenths, `-` or `.` nothing. Each lands where the piece's player hits.
 - The bass's and the guitar's is a word a step: a note (`E1`, `F#2`, `Bb1`; C4 is middle C), or on the guitar a chord
-  (`(Em)`, `(G)`, `(A5)`: the shapes in `src/instruments/strings.js`), with `!` for an accent; `-` holds it on, `.`
-  lets it go.
+  (`(Em)`, `(G)`, `(A5)`, `(Am7)`, `(D9)`: the shapes in `src/instruments/strings.js`), with `!` for an accent; `-`
+  holds it on, `.` lets it go. A chord can also be its frets, one a string from the lowest, `x` for a string not
+  played: `(x-x-7-9-10-8)` is an A minor on the guitar's thin strings. Any frets on the neck are taken, also ones no
+  hand could reach (a hand spans about four or five); on the bass it is four strings.
+- `x` is a scratch: the strings of the chord or note before it, strummed muted (`x!`: harder). The strumming hand swings
+  down on the beat and up between, so chords and scratches on odd steps of a beat are upstrokes.
 - Spaces and `|` are only for reading. A shorter pattern repeats to fill the section's longest, and must fit it a
   whole number of times (so a miscounted bar is an error).
 
@@ -304,8 +308,9 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Hi-hat closed, half, open (4 kHz) | 0.2–0.3, 1.6–1.9, ~5 s | 0.1, 1.8, 4.2 s |
 | Crash at 1, 4, 8 kHz | 4.7–5, 2.5–3.4, 1.7–2.5 s | 4.9, 3.3, 2.5 s |
 | Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 10, 5.8, 3.9 s |
-| Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 3.2, 1.0 s |
-| Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 15–24 |
+| Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 4.6, 1.3 s |
+| Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
+| Guitar's notes, the six strings' average | fall 8.9 dB in the first second, 11.2 in the next two | 8.5, 12.1 |
 
 Still short of the real ones: the toms' stick is about 5 dB soft, a closed hi-hat keeps a hum round 250 Hz that real ones lose sooner, the ride's highs ring
 about twice as long, and the guitar's low strings lose their highest overtones a little early.
