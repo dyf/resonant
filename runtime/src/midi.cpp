@@ -97,7 +97,7 @@ Json pairOf(std::array<double, 2> xy) { return Json::Array{xy[0], xy[1]}; }
 
 bool isMidi(std::span<const std::uint8_t> b) { return b.size() >= 4 && b[0] == 'M' && b[1] == 'T' && b[2] == 'h' && b[3] == 'd'; }
 
-Json midiScore(std::span<const std::uint8_t> bytes) {
+Json midiScore(std::span<const std::uint8_t> bytes, unsigned *leftOut) {
   if (!isMidi(bytes)) bad("not a MIDI file (no MThd)");
   Bytes r{bytes, 4};
   const std::uint32_t hlen = r.be(4);
@@ -184,7 +184,10 @@ Json midiScore(std::span<const std::uint8_t> bytes) {
     const int kind = m.status & 0xf0, ch = m.status & 0x0f;
     const Piece *mel = melodic(ch);
     if (mel && (kind == 0x90 || kind == 0x80)) {
-      if (!placeNote(mel->inst, m.a)) continue;   // no string has it: left out, as a drum note no piece plays is
+      if (!placeNote(mel->inst, m.a)) {   // no string has it
+        if (leftOut && kind == 0x90 && m.b > 0) ++*leftOut;
+        continue;
+      }
       emit(t, *mel, {{"gesture", std::string("note")}, {"on", kind == 0x90 && m.b > 0}, {"pitch", double(m.a)}, {"vel", m.b / 127.0}});
       continue;
     }
@@ -198,7 +201,10 @@ Json midiScore(std::span<const std::uint8_t> bytes) {
     }
     if (kind == 0x90 && m.b > 0) {
       const auto it = notes.find(m.a);
-      if (it == notes.end()) continue;
+      if (it == notes.end()) {
+        if (leftOut) ++*leftOut;
+        continue;
+      }
       const auto [p, g] = it->second;
       if (g->gesture == "foot") {   // a pedal note: a quick chick
         emit(t, *p, {{"gesture", std::string("foot")}, {"down", true}});

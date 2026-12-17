@@ -22,7 +22,7 @@ from os import PathLike
 
 import numpy as np
 
-from . import _resonant
+from . import _resonant, picture
 
 __version__ = '0.1.0'   # (python/pyproject.toml reads it from here)
 
@@ -33,7 +33,7 @@ has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine witho
 
 
 def pieces() -> list[dict]:
-    """The kit's pieces: [{id, instrument, name}]."""
+    """The kit's pieces: [{id, instrument, name, gain}] (gain: its level in the mix)."""
     return _resonant.pieces()
 
 
@@ -70,7 +70,7 @@ def midi_score(data: bytes | str | PathLike) -> dict:
     if not isinstance(data, (bytes, bytearray)):
         with open(data, 'rb') as f:
             data = f.read()
-    return json.loads(_resonant.midi_score(bytes(data)))
+    return json.loads(_resonant.midi_score(bytes(data))[0])
 
 
 def instruments() -> list[dict]:
@@ -128,10 +128,26 @@ class Render:
     inspections: list[Inspection] = field(default_factory=list)     # the states asked for, taken on the way
     threads: int = 0                 # the threads that simulated the voices
     unders: int = 0                  # GPU batches that came late (should be 0 offline)
+    events: list[dict] = field(default_factory=list)   # what was played (Session.render: the score's events)
 
     @property
     def seconds(self) -> float:
         return self.mix.shape[1] / self.rate
+
+    def levels(self) -> dict[str, dict]:
+        """How loud the mix and each piece is, in dB (0: full scale): {'mix': {'loud', 'peak'}, piece: {..., 'silent'}}.
+        loud: the RMS of its loudest 0.4 s; peak: its highest sample. A piece's are at its level in the mix, before the
+        master, so they compare with each other. silent: its hits and notes that made no sound, as their times (s).
+        The pieces need the stems: render(stems=True)."""
+        gains = {p['id']: p['gain'] for p in _resonant.pieces()}
+        return picture.levels(self.mix, self.stems or {}, self.rate, self.events, gains)
+
+    def spectrogram(self, path: str | PathLike, width: int = 1200) -> None:
+        """A picture (PNG) of the sound: the mix, then each piece (with stems=True), time across and frequency up, the
+        louder the darker, each strip against its own loudest. The ticks over a strip are its hits and notes, taller
+        for a harder one."""
+        with open(path, 'wb') as f:
+            f.write(picture.spectrogram(self.mix, self.stems or {}, self.rate, self.events, self.levels(), width))
 
 
 def _which(spec) -> tuple[list[float], list[str], dict[str, list[float]] | None]:
@@ -157,6 +173,8 @@ class Session:
         self.master_settings: dict[str, float] = {}   # the master's (volume, room)
         self.seconds: float | None = None
         self.tail: float | None = None
+        self.left_out = 0        # the notes of a MIDI file loaded that nothing in the kit plays
+        self._pattern_end = 0.0   # when the last pattern ends (s): the next one starts there
         self._score_meta: dict = {}
         self.last: Render | None = None   # the last render
 
@@ -165,16 +183,25 @@ class Session:
     def load_score(self, score: str | PathLike | dict) -> 'Session':
         """A score (docs/headless.md), as a path to its JSON or as a dict: replaces the pieces, master and events.
         A path to a MIDI file loads the score it makes (midi_score)."""
+        left_out = 0
         if not isinstance(score, dict):
             with open(score, 'rb') as f:
                 data = f.read()
-            score = midi_score(data) if data[:4] == b'MThd' else json.loads(data.decode('utf-8'))
+            if data[:4] == b'MThd':
+                text, left_out = _resonant.midi_score(data)
+                score = json.loads(text)
+            else:
+                score = json.loads(data.decode('utf-8'))
         if isinstance(score, dict):   # the kit, a piece's settings, the events or the master may be null: none given
             kit = score.get('kit') or {}
             score = {**score, 'events': score.get('events') or [], 'master': score.get('master') or {},
                      'kit': {p: v or {} for p, v in kit.items()} if isinstance(kit, dict) else kit}
         _resonant.check_score(json.dumps(score))
         self.kit, self.events = copy.deepcopy(score['kit']), copy.deepcopy(score['events'])
+        self.left_out, self._pattern_end = left_out, 0.0
+        if 'patterns' in score:
+            events, self._pattern_end = _resonant.pattern_events(json.dumps(score['patterns']), float(score.get('tempo', 120)))
+            self.events += json.loads(events)
         self.master_settings = dict(score['master'])
         self.seconds, self.tail = score.get('seconds'), score.get('tail')
         self._score_meta = {k: score[k] for k in ('rate', 'seed', 'backend') if k in score}
@@ -217,6 +244,25 @@ class Session:
             e['vel'] = velocity
         return self._add(e)
 
+    def pattern(self, patterns: dict[str, str], tempo: float = 120, steps: int = 4, repeat: int = 1, swing: float = 0,
+                at: float | None = None) -> 'Session':
+        """Play patterns (docs/headless.md), a text a piece, steps to a beat, tempo beats a minute:
+
+            s.pattern({"hihat": "x-x-x-x-x-x-x-x-",     # x a stroke, X an accent, g a ghost note, 1-9 a velocity, - none
+                       "snare": "----X-------X---",
+                       "kick":  "X-----x-X-------",
+                       "bass":  "E1 - - . G1 - . . A1 - - - - - . ."}, tempo=100, repeat=4)   # - holds on, . rests
+
+        A shorter one repeats to fill the longest. swing (0 to 1): how late every second step comes, at 1 as a triplet's.
+        at: when they start (s); if not given, where the last pattern ended."""
+        section = {'play': patterns, 'steps': steps, 'repeat': repeat, 'swing': swing}
+        events, seconds = _resonant.pattern_events(json.dumps(section), float(tempo))
+        start = self._pattern_end if at is None else float(at)
+        for e in json.loads(events):
+            self._add({**e, 't': start + e['t']})
+        self._pattern_end = start + seconds
+        return self
+
     def gesture(self, piece: str, gesture: str, at: float = 0, **fields) -> 'Session':
         """Any gesture (docs/headless.md: chord, bend, press, ...), with its fields as a score has them."""
         return self._add({'t': at, 'piece': piece, 'gesture': gesture, **fields})
@@ -256,7 +302,8 @@ class Session:
         if iwanted is not None:
             ins = [o for o in ins if o.t in iwanted[o.piece]]
         self.last = Render(mix=r['mix'], rate=float(r['rate']), stems=r['stems'] if stems else None,
-                           observations=obs, inspections=ins, threads=int(r['threads']), unders=int(r['unders']))
+                           observations=obs, inspections=ins, threads=int(r['threads']), unders=int(r['unders']),
+                           events=s['events'])
         return self.last
 
     def inspect(self, piece: str, at: Sequence[float] | None = None) -> list[Inspection]:

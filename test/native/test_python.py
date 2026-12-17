@@ -262,7 +262,7 @@ MISTAKES = [
     ({'kit': ['snare']}, 'kit must be an object'),
     ({'master': {'vol': 0.5}}, "the master has no setting 'vol': it has volume and room"),
     ({'master': {'volume': 6}}, 'volume is 6: it goes from 0 to 1'),
-    ({'tempo': 120}, "a score has no field 'tempo'"),
+    ({'bpm': 120}, "a score has no field 'bpm'"),
     ({'rate': 0}, 'rate is 0'),
 ]
 

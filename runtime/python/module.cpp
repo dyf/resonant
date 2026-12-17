@@ -147,7 +147,7 @@ SharedGpu &sharedGpu() {
 nb::dict render(const std::string &text, double rate, long seed, unsigned threads, bool stems, std::vector<double> times,
                 std::vector<std::string> watch, std::vector<double> inspectTimes, std::vector<std::string> inspectPieces) {
   Json score = Json::parse(text);
-  checkScore(score);
+  score = expandScore(score);
   Offline::Result r;
   unsigned used = 1;
   {
@@ -190,7 +190,7 @@ class Run {
  public:
   Run(const std::string &text, double rate, long seed, unsigned threads, bool stems) {
     Json score = Json::parse(text);
-    checkScore(score);
+    score = expandScore(score);
     nb::gil_scoped_release free;
     GpuHost *host = nullptr;
 #ifdef RESONANT_GPU
@@ -294,10 +294,11 @@ NB_MODULE(_resonant, m) {
       d["id"] = p.id;
       d["instrument"] = p.inst;
       d["name"] = p.name;
+      d["gain"] = p.gain;
       out.append(d);
     }
     return out;
-  }, "The kit's pieces: [{id, instrument, name}].");
+  }, "The kit's pieces: [{id, instrument, name, gain}] (gain: its level in the mix).");
   m.def("instruments", [] {
     nb::list out;
     for (const InstrumentDef &i : instruments()) {
@@ -328,8 +329,16 @@ NB_MODULE(_resonant, m) {
         "A WAV file's bytes: float32 channels (1-d, each as long), bits 32 (float), 24 or 16 (PCM).");
   m.def("midi_score", [](nb::bytes b) {
     const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t *>(b.c_str()), b.size());
-    return midiScore(bytes).dump();
-  }, nb::arg("data"), "A MIDI file's bytes as a score (JSON text, docs/headless.md), as the page plays live MIDI.");
+    unsigned leftOut = 0;
+    const std::string score = midiScore(bytes, &leftOut).dump();
+    return nb::make_tuple(score, leftOut);
+  }, nb::arg("data"), "A MIDI file's bytes as (a score, JSON text, docs/headless.md, as the page plays live MIDI; how "
+                      "many of its notes nothing in the kit plays).");
+  m.def("pattern_events", [](const std::string &patterns, double tempo) {
+    const Json bpm(tempo);
+    PatternEvents p = patternEvents(Json::parse(patterns), &bpm);
+    return nb::make_tuple(Json(std::move(p.events)).dump(), p.seconds);
+  }, nb::arg("patterns"), nb::arg("tempo"), "Patterns (JSON text) as (their events, JSON text, and when they end, s).");
   m.def("check_score", [](const std::string &s) { checkScore(Json::parse(s)); }, nb::arg("score"),
         "ValueError if a score (JSON text) has a mistake: what is wrong, and what would be right (resonant/score.hpp).");
   m.def("check_event", [](const std::string &e) { checkEvent(Json::parse(e)); }, nb::arg("event"), "The same for one event.");
