@@ -28,6 +28,7 @@ struct Step {
   enum Kind { REST, HOLD, PLAY } kind = REST;
   double vel = 0;
   int pitch = -1;        // a note
+  bool mute = false;     // a scratch, on the chord's strings
   std::vector<std::optional<int>> chord = {};   // or a chord: frets, one a string from the lowest (nothing: not played)
 };
 
@@ -118,12 +119,15 @@ std::vector<Step> notes(const std::string &piece, const InstrumentDef &def, cons
         s.vel = 1;
         word.remove_suffix(1);
       }
-      if (word.size() > 2 && word.front() == '(' && word.back() == ')') {
+      if (word == "x") {
+        s.mute = true;
+        s.vel -= 0.15;
+      } else if (word.size() > 2 && word.front() == '(' && word.back() == ')') {
         s.chord = chordFrets(where, stringsDef(def.id), word.substr(1, word.size() - 2));
       } else {
         s.pitch = noteNumber(word);
         if (s.pitch < 0)
-          bad(where + "a step is a note (E1, F#2), a chord ((Em)), either with ! (an accent), - (hold it) or . (a rest)");
+          bad(where + "a step is a note (E1, F#2), a chord ((Em)) or a scratch (x), each with ! (an accent), - (hold it) or . (a rest)");
         if (!placeNote(def.id, s.pitch)) {
           const StringsDef &d = stringsDef(def.id);
           bad(where + "the " + piece + " plays notes " + std::to_string(d.open.front()) + " to " +
@@ -131,8 +135,26 @@ std::vector<Step> notes(const std::string &piece, const InstrumentDef &def, cons
         }
       }
     }
-    ringing = s.kind != Step::REST;
+    ringing = s.kind != Step::REST && !s.mute;
     out.push_back(s);
+  }
+  // a scratch is on the strings of the chord or note before it (the first ones': after)
+  const std::vector<std::optional<int>> none(stringsDef(def.id).open.size());
+  std::vector<std::optional<int>> hand = none;
+  const auto held = [&](const Step &s) {
+    if (s.kind != Step::PLAY || s.mute) return;
+    hand = s.chord;
+    if (!hand.empty()) return;
+    const auto at = placeNote(def.id, s.pitch);
+    hand = none;
+    hand[at->s] = at->fret;
+  };
+  for (auto s = out.rbegin(); s != out.rend(); ++s) held(*s);
+  for (std::size_t i = 0; i < out.size(); i++) {
+    held(out[i]);
+    if (!out[i].mute) continue;
+    if (hand == none) bad(piece + "'s pattern, step " + std::to_string(i + 1) + ", is a scratch (x), on the strings of a chord or note, and the pattern has none");
+    out[i].chord = hand;
   }
   return out;
 }
@@ -264,11 +286,15 @@ void section(const Json &given, double tempo, double feel, const Human &human, P
       if (!s.chord.empty()) {
         Json::Array frets;
         for (const auto &f : s.chord) frets.push_back(f ? Json(double(*f)) : Json());
-        event(t, {{"gesture", std::string("chord")}, {"on", true}, {"frets", Json(std::move(frets))}, {"vel", velocity(i, s.vel)}});
+        // the hand swings down on the beat and up between, whether or not it plays
+        Json::Object e{{"gesture", std::string("chord")}, {"on", true}, {"frets", Json(std::move(frets))}, {"vel", velocity(i, s.vel)}};
+        if (i % std::size_t(steps) % 2) e.emplace_back("up", true);
+        if (s.mute) e.emplace_back("mute", true);
+        event(t, std::move(e));
       } else {
         event(t, {{"gesture", std::string("note")}, {"on", true}, {"pitch", double(s.pitch)}, {"vel", velocity(i, s.vel)}});
       }
-      ringing = &s;
+      ringing = s.mute ? nullptr : &s;
     }
     letGo(feel == 0 ? end : end + std::clamp(feel * human.late(end, *p.piece), -0.3 * step, 0.0));
   }

@@ -14,7 +14,8 @@
  *
  *   note   { on, pitch, vel, s, fret, slide }   a string plucked: the pitch (a MIDI note) finds its string, or s and
  *                            fret name it; on false lets the pitch go
- *   chord  { on, frets, vel, up }   strummed: a fret for each string from the lowest (null: not played), up: an upstroke
+ *   chord  { on, frets, vel, up, mute }   strummed: a fret for each string from the lowest (null: not played), up: an
+ *                            upstroke, mute: a scratch, the strings held still under the fretting hand
  *   bend   { semis, vib }    the strings being played bent by semis semitones, with vibrato vib semitones deep
  *
  * A score's gestures are checked against these fields (runtime/src/score.cpp): add a field there too.

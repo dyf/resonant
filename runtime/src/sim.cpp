@@ -559,6 +559,12 @@ void StringSim::onMessage(const StringMsg &msg) {
                  },
                  [&](const auto &d) {
                    const int n = delayFor(d.at) + int(jsRound(d.later.value_or(0) * fs_));
+                   // a string let go before the strum reaches it isn't played
+                   if constexpr (std::is_same_v<std::decay_t<decltype(d)>, StringOff>)
+                     std::erase_if(due_, [&](const Due &x) {
+                       const auto *note = std::get_if<StringNote>(&x.d);
+                       return note && note->how && note->s == d.s && x.n > n;
+                     });
                    due_.push_back({n, Timed{d}});
                  },
              },

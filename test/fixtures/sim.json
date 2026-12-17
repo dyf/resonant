@@ -48,25 +48,25 @@
   "sha": "5eeb541e5bb6b7e68ddfaf8c29e40bb3"
  },
  "guitar 0: strum (60 blocks)": {
-  "sha": "ff4fb40354979f3fa33719312a3d1796"
+  "sha": "f8d780073cb864c051498fa0d19313c9"
  },
  "guitar 1: hammer-on, pull-off (40 blocks)": {
-  "sha": "94e04f96b51a3f18d38e37af21f8e6a9"
+  "sha": "0d38d5ec19dd47b12daa245a8b8af790"
  },
  "guitar 2: bend (40 blocks)": {
-  "sha": "792b51e0a35f036d51d1303cd5da06e8"
+  "sha": "0d1572cf2ca5eadb744c41160f783955"
  },
  "guitar 3: damped (30 blocks)": {
-  "sha": "33075594e079e81b7680e04d30444198"
+  "sha": "84b426547448cb35fdb97c991a710992"
  },
  "guitar 4: new tables (60 blocks)": {
-  "sha": "e1ec57071246826b9451d81242986899"
+  "sha": "fdb4b49e80839709419b7bd6d764f1fc"
  },
  "guitar 5: cleared (300 blocks)": {
-  "sha": "068e170e79840cd37df01874e4b0e1d4"
+  "sha": "a0eb467b905ce11ff338033cef1806f7"
  },
  "guitar 6: woken (60 blocks)": {
-  "sha": "e9808113e93caab0d4695ec648ec3e24"
+  "sha": "8cdc81018b31658b117eadda83996ef2"
  },
  "guitar: frets kept": {
   "sha": "d612a74fb261ae3993ed68d1b1f87386"

@@ -943,6 +943,7 @@ Gesture gestureOf(const Json &e, std::optional<double> at) {
   if (const Json *fr = e.get("frets"); fr && fr->isArray())
     for (const Json &f : fr->array()) g.frets.push_back(f.isNumber() ? std::optional<int>(int(f.number())) : std::nullopt);
   g.up = e.truthy("up");
+  g.mute = e.truthy("mute");
   g.name = e.str("name").value_or("");
   return g;
 }

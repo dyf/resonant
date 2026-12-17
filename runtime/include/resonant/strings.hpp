@@ -26,7 +26,7 @@ struct StringParams {
   int frets = 0;
   double muRef = 0;
   std::vector<StringSpec> strings;
-  double s0 = 0, s1 = 0, sn = 0, s2 = 0, vertical = 0, split = 0, fmax = 0;
+  double s0 = 0, s1 = 0, sn = 0, s2 = 0, vertical = 0, give = 0, split = 0, fmax = 0;
   Pickups pickups{};
   double E_steel = 2e11;
 };
@@ -38,9 +38,11 @@ struct TableOpts {
   double age = 1, pickup = 0.5, action = 1.6e-3, relief = 1.5e-4;
 };
 
-inline constexpr std::array<const char *, 8> STRING_TABLES = {"K1", "K2", "UD", "UDH", "LAM", "PU", "BZ1", "BZ2"};
+inline constexpr std::array<const char *, 9> STRING_TABLES = {"K1", "K2", "UD", "UDH", "LAM", "PU", "BZ1", "BZ2", "BR"};
+/** How many of them an instrument's assembly takes: the last (the bridge) only where the strings share one that gives. */
+inline std::size_t tableCount(const StringParams &P) { return STRING_TABLES.size() - (P.give > 0 ? 0 : 1); }
 /** Per-mode tables, in STRING_TABLES order. */
-using StringTables = std::array<std::vector<float>, 8>;
+using StringTables = std::array<std::vector<float>, 9>;
 
 double fretLength(double fret, double scale);
 std::vector<unsigned> modeCounts(const StringParams &P);

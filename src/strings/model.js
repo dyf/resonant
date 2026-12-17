@@ -38,6 +38,7 @@ export const BASS_DEFAULTS = {
   s0: 0.6,                // 1/s: the fundamental rings ~10 s
   s1: 2e-4, sn: 0, s2: 1.7e-6,   // 1/s per Hz and Hz^2: ~2.5 s at 1 kHz on new strings
   vertical: 1.3,          // the vertical polarization's losses relative to the horizontal's
+  give: 0,                // (the guitar's strings ring each other through the bridge)
   split: 4e-4,            // the horizontal polarization's frequencies, a little higher (the bridge's stiffness)
   fmax: 5000,             // modes kept up to (Hz, open string)
   pickups: { neck: 0.20, bridge: 0.09, aperture: 0.02, horizontal: 0.15 },   // m from the bridge
@@ -55,9 +56,12 @@ export const GUITAR_DEFAULTS = {
     { name: 'B', f: 246.94, T: 68, B: 3.9e-5, core: 0.33e-3 },
     { name: 'e', f: 329.63, T: 72, B: 1.3e-5, core: 0.254e-3 },
   ],
-  s0: 0.53,
-  s1: 0, sn: 0.074, s2: 0,   // ~4 s at the 10th overtone of any string (measured on two guitars, all six strings)
-  vertical: 1.3,
+  // A note fades fast, then slowly: the up-and-down swing, which the pickups hear best, loses energy to the bridge, and
+  // the swing along the body, which they hear a little, lingers. (Measured: two guitars, all six strings, over 3 s.)
+  s0: 0.2,
+  s1: 0, sn: 0.06, s2: 0,
+  vertical: 2.5,
+  give: 1e-6,             // the bridge moves 1 um a newton: the strings ring each other, 30 to 45 dB down (judged, not measured)
   split: 1.5e-4,          // (measured by how unevenly two guitars' notes fade)
   fmax: 7000,
   pickups: { neck: 0.165, bridge: 0.045, aperture: 0.014, horizontal: 0.15 },   // a two-humbucker guitar's poles
@@ -89,6 +93,7 @@ export function modeCounts(P) {
   });
 }
 
+const BRIDGE_HZ = 1500;
 const sinc = (x) => (Math.abs(x) < 1e-8 ? 1 : sin(x) / x);
 
 /** How far below the string at rest each of the next two frets towards the bridge sits (m; far: none there). */
@@ -123,12 +128,14 @@ export function stringTables(P, si, N, fret, fs, out, o, { age = 1, pickup = 0.5
       // modes above a quarter of the rate are inert: there the explicit bend term (a rise in w^2) could tip the
       // step past its limit; below it, bends to 6 semitones stay stable
       if (f > 0.25 * fs || f > 2 * P.fmax) {
-        out.K1[i] = 2; out.K2[i] = 1; out.UD[i] = 0; out.UDH[i] = 0; out.LAM[i] = 0; out.PU[i] = 0; out.BZ1[i] = 0; out.BZ2[i] = 0;
+        out.K1[i] = 2; out.K2[i] = 1; out.UD[i] = 0; out.UDH[i] = 0; out.LAM[i] = 0; out.PU[i] = 0; out.BZ1[i] = 0; out.BZ2[i] = 0; out.BR[i] = 0;
         continue;
       }
       // the frets meet the vertical swing only
       out.BZ1[i] = pol === 0 && frets[0].x ? norm * sin(k * frets[0].x) : 0;
       out.BZ2[i] = pol === 0 && frets[1].x ? norm * sin(k * frets[1].x) : 0;
+      // how hard the mode pulls on the bridge (N a unit), up to where the body no longer follows (~BRIDGE_HZ); up and down only
+      out.BR[i] = pol === 0 && P.give ? (norm * k * P.strings[si].T) / (1 + (f / BRIDGE_HZ) ** 2) : 0;
       const dec = (P.s0 + age * (P.s1 * f + P.sn * (f / s.f) + P.s2 * f * f)) * (pol === 0 ? P.vertical : 1);
       // the exact frequency and decay (as the drum's modes), K1 = 2 - A1 and K2 = 1 - A2 from the doubles
       const R = exp(-dec * h), wd = Math.sqrt(Math.max(w * w - dec * dec, 0));
@@ -168,7 +175,7 @@ export function pointStiffness(P, si, L, x) {
 export function stringModel(P, fs = 48000, frets = P.strings.map(() => 0), opts = {}) {
   const Ns = modeCounts(P), M = 2 * Ns.reduce((a, b) => a + b, 0);
   const arr = () => new Float32Array(M);
-  const t = { K1: arr(), K2: arr(), UD: arr(), UDH: arr(), LAM: arr(), PU: arr(), BZ1: arr(), BZ2: arr() };
+  const t = { K1: arr(), K2: arr(), UD: arr(), UDH: arr(), LAM: arr(), PU: arr(), BZ1: arr(), BZ2: arr(), BR: arr() };
   const starts = []; let o = 0;
   const got = Ns.map((N, si) => { starts.push(o); const b = stringTables(P, si, N, frets[si], fs, t, o, opts); o += 2 * N; return b; });
   return { P, fs, h: 1 / fs, M, Ns, starts, frets: [...frets], betas: got.map((g) => g.beta), gaps: got.map((g) => [g.g1, g.g2]), ...t, opts };

@@ -178,7 +178,7 @@ struct Gesture {
   bool slide = false;
   double semis = 0, vib = 0;   // bend
   std::vector<std::optional<int>> frets;   // chord
-  bool up = false;
+  bool up = false, mute = false;
   std::string name;
 };
 

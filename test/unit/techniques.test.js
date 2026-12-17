@@ -76,8 +76,9 @@ test('bends stop at 4 semitones; a hard pluck on one string leaves another strin
   assert.deepEqual(Array.from(twelve), Array.from(bent(4)), 'a bend of 12 semitones goes as far as one of 4');
   assert.ok(twelve.every((v) => Number.isFinite(v) && Math.abs(v) < 100));
   // the G string alone, and with the low E slammed at the same moment: the G string's own motion is the same
-  const alone = G(); alone.pluck(3, pick); alone.run(fs / 2);
-  const both = G(); both.pluck(3, pick); both.pluck(0, { force: 6, x: 0.09, width: 0.002, time: 0.003, angle: 1.2 }); both.run(fs / 2);
+  const alone = G(); alone.c.set('give', 0);   // (a bridge that doesn't: strings ring each other through it)
+  alone.pluck(3, pick); alone.run(fs / 2);
+  const both = G(); both.c.set('give', 0); both.pluck(3, pick); both.pluck(0, { force: 6, x: 0.09, width: 0.002, time: 0.003, angle: 1.2 }); both.run(fs / 2);
   const span = (e) => e.c.array('u').subarray(e.model.starts[3], e.model.starts[3] + 2 * e.model.Ns[3]);
   const a = span(alone), b = span(both);
   let d = 0, n = 0; for (let i = 0; i < a.length; i++) { d = Math.max(d, Math.abs(a[i] - b[i])); n = Math.max(n, Math.abs(a[i])); }

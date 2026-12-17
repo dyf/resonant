@@ -69,9 +69,25 @@ def test_chords_by_their_frets():
     assert frets('guitar', '(Em)') == frets('guitar', '(0-2-2-0-0-0)')
     assert frets('bass', '(x-x-7-9)') == [([None, None, 7, 9], 0.8)]
     tones = {'A7': {9, 1, 4, 7}, 'Am7': {9, 0, 4, 7}, 'D9': {2, 6, 9, 0, 4}, 'E9': {4, 8, 11, 2, 6}, 'A9': {9, 1, 4, 7, 11}}
-    for name, want in tones.items():
+    for name, want in tones.items():   # (a step alone is on the beat: a downstroke)
         (shape, _), = frets('guitar', f'({name})')
         assert {(o + f) % 12 for o, f in zip([40, 45, 50, 55, 59, 64], shape) if f is not None} == want, name
+
+
+def test_strums():
+    """the hand swings down on the beat and up between; a scratch (x) is muted, on the strings of the chord or note before
+    it (the first: after), and lets nothing ring"""
+    def strums(piece, text, **section):
+        return [(round(e['t'] * 8), e['on'], e.get('frets'), e.get('up', False), e.get('mute', False), e.get('vel'))
+                for e in events([{'play': {piece: text}, **section}])]
+    em, am7, none = [0, 2, 2, 0, 0, 0], [None, None, 5, 5, 5, 5], None
+    assert strums('guitar', 'x (Em) x! (Am7)! - x') == [
+        (0, True, em, False, True, 0.65), (1, True, em, True, False, 0.8), (2, False, none, False, False, None),
+        (2, True, em, False, True, 0.85), (3, True, am7, True, False, 1), (5, False, none, False, False, None),
+        (5, True, am7, True, True, 0.65)]
+    triplets = [up for _, on, _, up, _, _ in strums('guitar', '(Em) (Em) (Em) (Em) (Em) (Em)', steps=3, tempo=160) if on]
+    assert triplets == [False, True, False] * 2, 'down on every beat'
+    assert strums('bass', 'G1 x')[2][2:5] == ([3, None, None, None], True, True)
 
 
 @pytest.mark.parametrize('score', sorted((R.ROOT / 'examples').glob('*.json')), ids=lambda p: p.stem)
@@ -146,6 +162,8 @@ def test_feel_keeps_the_order():
     ({'patterns': {'guitar': '. (x-x-7-9-23-x)'}}, r"step 2, .*a fret is 0 \(open\) to 22, or x \(not played\), not '23'"),
     ({'patterns': {'guitar': '(x-x-7--9-x)'}}, "a fret is .* not ''"),
     ({'patterns': {'guitar': '(x-x-7-9-1O-x)'}}, "a fret is .* not '1O'"),
+    ({'patterns': {'guitar': '. x .'}}, r'step 2, is a scratch \(x\), .* has none'),
+    ({'patterns': {'guitar': '(Em) x -'}}, 'step 3, .* none is ringing'),
     ({'patterns': {'guitar': '(x-7-9-10)'}}, 'that is 4 strings, and it has 6'),
     ({'patterns': {'guitar': '(x-x-x-x-x-x)'}}, 'that plays no string'),
     ({'patterns': {'bass': '(x-x-7-21)'}}, 'a fret is 0 .* to 20'),

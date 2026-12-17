@@ -453,11 +453,15 @@ to 7 kHz. Each string's pickup signal is weighted by its steel (about its mass p
 strings, which move fastest, don't drown the wound ones, as staggered poles balance a real guitar.
 
 - **Chords:** the number row strums chords (1–5 power chords E5 G5 A5 C5 D5, 6–0 open chords Em G C D Am), down
-  from the low strings, or up with shift; the strings a few milliseconds apart (closer the harder the strum);
-  strings outside the shape are damped by the fretting hand. A click plays one string at a fret; MIDI notes on
+  from the low strings, or up with shift: string by string, 6 to 20 ms apart (closer the harder the strum), never
+  quite evenly, each a little lighter than the one before. Strings outside the shape are damped by the fretting hand.
+  Muted (`mute` in a score, `x` in a pattern), a strum is a scratch: a click of about 50 ms. A click plays one string at a fret; MIDI notes on
   channel 2 (several at once land on different strings).
 - **Overtones:** they fade by their number, at the same rate on every string (measured on two guitars), so the thin
-  strings stay bright. The pick pushes mostly along the body: an ordinary note clears the frets, one dug in growls on them.
+  strings stay bright. Each fades fast, then lingers, as theirs do: the up-and-down swing, which the pickups hear best,
+  gives its energy to the bridge 2.5 times faster than the swing along the body, which they hear a little. The pick pushes mostly along the body: an ordinary note clears the frets, one dug in growls on them.
+- **The bridge** gives a little (1 µm a newton), so the strings ring each other: a note stopped leaves the open strings
+  it shares overtones with sounding, 30 to 45 dB down. (How much is judged, not measured.)
 - **Palm mute:** a damping on every played string while it rings, from open to chugging.
 - **Amp:** the pickups' resonance; a high-passed, mid-pushed input (as a drive pedal tightens one); two gain
   stages, soft then harder and a little lopsided, at twice the sample rate so their harmonics don't fold back;
