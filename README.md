@@ -117,6 +117,7 @@ src/
                         (C), worker.js (the modes worker: the engine solves)
   app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
                         and voices, as the page sees them), main.js (controls, input, the picture, Auto),
+                        solver.js and quality.js (Auto's choices of engine and grid size, and what each sounds like),
                         clock.js (one output delay; where a voice runs), chords.js (the guitar's keys), player.js and songs.js (songs), audio.js, pool.js and thread.js
                         (worker threads), midi.js, draw.js, kit-view.js (the whole kit's layout), meter.js,
                         bench.js (dev build only), ui.html
@@ -352,8 +353,12 @@ does it for them, so the page does no per-sample work.
   them at several times real time. With the whole kit ringing the two engines share the work. Auto keeps to the
   CPU's budget: a CPU-preferring instrument goes there only if the CPU voices (what they use, measured, or
   `cpuCost` in their specs until they have run) leave room for it within 70% of the threads the pool has, else to
-  the GPU; and if the CPU is overloaded all the same for three seconds (the busiest thread above 90%, or all of
-  them above 85%), the busiest CPU voice moves to the GPU until the engine choice changes (`app/main.js`).
+  the GPU. From there a solver (`app/solver.js`) improves the whole kit a move at a time, at quiet moments: a
+  finer grid, or the other engine, where it sounds nearer the offline render (`app/quality.js`, measured) for
+  the least CPU, while there is room; overloaded for three seconds (the busiest thread above 90%, or all of them
+  above 85%; the GPU's batches above 95% of their sound's time), it steps the busiest piece's grid down, moves it
+  to the GPU, or lowers the simulation rate, and keeps it so until the engine choice changes (docs/native.md
+  step 14).
 - **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
   map: kick, snare and side stick and rim shot, the six tom notes (two to each tom), hi-hat closed, open and
   pedal, crash, china and splash, ride and bell. Controller 4 moves the hi-hat pedal. Each stroke is placed on the audio
@@ -585,10 +590,11 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   (training) compete with it. The load meter says when that is happening.
 - The CPU cymbals run in real time only on small grids, and a smaller grid is a
   smaller, stiffer plate with fewer, higher partials: on 32 the hi-hat loses its
-  tones under 1 kHz. Auto plays each plate on the finest grid the machine keeps up
-  with (the hi-hat 32, 40 or 48 on a CPU; docs/native.md step 14), stepping down
-  when the CPU or the GPU is overloaded. Even 48 is short of the offline renders'
-  fine grids under 500 Hz.
+  tones under 1 kHz. Auto's solver chooses each piece's backend and grid size for
+  the whole kit, by what each choice sounds like (measured against the offline
+  renders) and the room the CPU and GPU have, and steps sizes, backends and then
+  the simulation rate down when overloaded (docs/native.md step 14). Even the
+  CPU's finest hi-hat is short of the offline renders' grid under 500 Hz.
 - The cymbal is a flat plate held at its edge, and its crash is a local
   stretching model, not full von Kármán plate theory (that variant exists but is
   too slow for real time). On the CPU the crash runs at about 1.5× real time at

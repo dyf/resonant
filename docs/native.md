@@ -779,10 +779,13 @@ between steps.
       used to render as silence, or at full velocity. `runtime/src/score.cpp` now checks a score where it comes in
       (`resonant-render`, the Python module), against the controls, gestures and strings the engine is built with; the
       package's own name checks are gone. The engine's tests still hand it odd scores directly (a ride with a shape).
-14. **Auto's grid sizes.** *(Done.)* The page played its CPU plates on small grids (crash and ride 28, hi-hat 32),
-    and a plate's grid is the plate it plays, not only its detail: the stiffness is per cell, so a coarser grid is
-    a smaller, stiffer plate with fewer, higher partials. Against the fine grids the offline renders use (tuned to
-    the recordings: cymbals 64, hi-hat 88), with each CPU grid's cost on one thread (a Ryzen 9 9900X):
+14. **Auto's solver.** *(Done.)* Where each piece runs and how finely, chosen for the whole kit at once from the room
+    the CPU's threads and the GPU have and what each choice sounds like (`src/app/solver.js`).
+
+    *Why.* The page played its CPU plates on small grids (crash and ride 28, hi-hat 32), and a grid's size is the
+    plate or head it plays, not only its detail: the stiffness is per cell, so a coarser grid is a smaller, stiffer
+    plate with fewer, higher partials. Against the fine grids the offline renders use (tuned to the recordings),
+    with each CPU grid's cost on one thread (a Ryzen 9 9900X):
 
     | hi-hat, open | 500 Hz | 4 kHz | level | cost |
     | --- | --- | --- | --- | --- |
@@ -791,27 +794,43 @@ between steps.
     | 48 | −6 | −7 | −5.5 | 1.7× |
     | 64 | −1 | −3 | −2 | 2.5× |
 
-    The ride is 5.5 dB loud on 28, 2.8 on 44, 0.9 on 52; the crash is within a decibel on all of them. Its 250 Hz
-    stays about 30 dB short until well past 64. The ride's excess goes with the stick, not the ride: on 28 a hard
-    stick is 5.5 dB loud and a soft one 4 dB quiet (the crash with a hard stick is 5 dB loud too). Not the stroke
-    sampled too narrow (the kernels widen any stroke to 0.7 of a cell; scaling it to its true area, tried, made the
-    hard ride 9.5 dB loud): a hard stroke's short impulse reaches the coarse plate's raised partials, a soft one's
-    doesn't. So a finer grid is the cure, not a gain.
+    The ride was 5.5 dB loud on 28, 2.8 on 44; the snare's CPU 64 lacks 10 dB at 8 kHz against its 88 (its wires),
+    for 1.6× the cost on 88. The ride's excess goes with the stick, not the ride: on 28 a hard stick is 5.5 dB loud
+    and a soft one 4 dB quiet (a hard crash too). Not the stroke sampled too narrow (the kernels widen any stroke to
+    0.7 of a cell; scaling it to its true area, tried, made the hard ride 9.5 dB loud): a hard stroke's short
+    impulse reaches the coarse plate's raised partials, a soft one's doesn't. So a finer grid is the cure, not a
+    gain. A lower simulation rate, on the other hand, costs most pieces a decibel or two (the shaped drum and the
+    bass more).
 
-    So Auto (`src/app/grids.js`) gives each plate a ladder of sizes on each backend (cymbals 28, 36, 44 on the CPU
-    and 36, 48, 64 on the GPU; the hi-hat 32, 40, 48 and 48, 64, 88) and plays the finest the machine keeps up
-    with, by its own measurements: a CPU plate starts on its coarsest; after two seconds playing its grid it goes
-    a rung up at a quiet moment (asleep, so the rebuild cuts nothing off) if its busiest load, times the cells'
-    growth, stays under 0.75 of its share of its thread and the threads together have room; never in the audio
-    thread. A GPU plate starts on its finest. Overloaded, the CPU's busiest plate goes a rung down before anything
-    moves to the GPU, and the GPU's finest plate goes one down when its batches take 95% of their sound's time for
-    three seconds running; a plate stepped down stays at most there until the engine choice changes, so nothing
-    goes back and forth. A size set with the grid slider is the piece's own and Auto leaves it alone. The number
-    of pieces counts through the budget: a full kit on a slow machine keeps the old sizes, a few cymbals on a fast
-    one get finer ones. In the page on the 9900X (CPU engine, the hi-hat on a thread of its own), it was busiest at
-    0.46 of the thread on 32, went to 40 at its first quiet moment, peaked at 0.64 there and stays (48 would be
-    0.92); 0.6, tried first, kept it on 32. Checked: `test/unit/grids.test.js` (the rules), `test_real.py` (the
-    hi-hat opens and shuts on every CPU rung; the finer rungs come nearer the fine grid), and the GPU plays every rung.
+    *What a choice sounds like* (`src/app/quality.js`, made by `test/reference/make_quality.py` natively, on the GPU
+    too): each piece's options, a backend and a grid size (crash and ride 28, 36, 44 on the CPU, 36, 48, 64 on the
+    GPU; hi-hat 32, 40, 48 and 48, 64, 88; snare 64, 72, 88 and 48, 64; the shaped drum 48, 64 on both), with err,
+    the RMS over octave bands (125 Hz to 8 kHz) and two windows of its level's difference from the offline render
+    in dB (a band capped at 20), and its CPU time relative to the piece's default; and what each lower rate adds to
+    each piece. The kick, toms and strings have no sizes: the same wherever they run.
+
+    *How it chooses.* A piece starts where it runs best (spec.prefer, the CPU while it has room), on the CPU's
+    coarsest option or the GPU's finest. Once a second, of the quiet voices (asleep: the rebuild cuts nothing off),
+    the solver takes the one move that buys the most: err gained per thread used, weighted by how recently the
+    piece was played (a quarter after 30 s), if it fits: on the CPU its cost under 0.75 of its share of a thread
+    and the threads together under their cap; on the GPU only while it isn't overloaded (one more GPU voice costs
+    about nothing: they run side by side, the slowest setting the pace). A CPU voice must have played its option
+    two seconds first; its cost is its busiest load measured there, or a measured option's scaled by the table, or
+    the instrument's estimate. So the snare goes to 88 on a CPU thread, and a CPU hi-hat to the GPU's 88 (3 dB from
+    the reference against 10 on the CPU's best) where there is a GPU, else to the CPU's 40.
+
+    *Overloaded* (the CPU's busiest thread over 0.9, or the threads together over 0.85, for three seconds; the GPU's
+    batches over 95% of their sound's time for three): the CPU's busiest voice a size down, then (Auto) to the GPU;
+    the GPU's finest grid a size down; with nothing left, the kit's simulation rate a step (48, 40, 32 kHz). What was
+    stepped down stays at most there, what moved stays moved, until the engine choice changes (which puts back a
+    rate the solver lowered): nothing goes back and forth. What the page fixes stays: a size set with the grid
+    slider, a backend chosen with the engine buttons (the solver then only sizes), a rate chosen with its buttons.
+
+    *Measured in the page* on the 9900X (CPU engine, the hi-hat on a thread of its own): busiest at 0.46 of the
+    thread on 32, it went to 40 at its first quiet moment, peaked at 0.64 there and stays (48 sounds no better).
+    A first limit of 0.6 kept it on 32. *Checked:* `test/unit/solver.test.js` (the rules and the table's shape),
+    `test_real.py` (the hi-hat opens and shuts on every CPU size; the finer sizes come nearer the fine grid), and the
+    GPU plays every size.
 ## Toolchain (Windows first, all per-user)
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
