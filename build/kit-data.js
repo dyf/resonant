@@ -114,6 +114,9 @@ export function kitData() {
 }
 
 const str = (v) => JSON.stringify(v);
+/** Text as a C++ string literal, UTF-8 bytes beyond ASCII as octal escapes (no compiler reads the source's charset wrong). */
+const text = (v) => '"' + [...Buffer.from(v, 'utf8')].map((b) => (b >= 0x80 ? '\\' + b.toString(8).padStart(3, '0')
+  : b === 0x22 || b === 0x5c ? '\\' + String.fromCharCode(b) : String.fromCharCode(b))).join('') + '"';
 const num = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));
 const list = (xs) => `{${xs.map(str).join(', ')}}`;
 
@@ -157,8 +160,12 @@ const pair = (xy) => (xy ? `std::array<double, 2>{${xy.map(num).join(', ')}}` : 
 /** Every instrument's controls (resonant::InstrumentDef) and the kit's pieces (resonant::Piece), for the session. */
 export function instrumentsInc() {
   const all = [...Object.values(INSTRUMENTS), kick, tom, bass, guitar];
-  const control = (c) => `{${str(c.kind)}, ${str(c.id)}, ${'def' in c ? value(c.def) : 'std::nullopt'}, ${str(c.on ?? '')}, ` +
-    `${num(c.min ?? 0)}, ${num(c.max ?? 1)}, {${(c.options ?? []).map(([v]) => value(v)).join(', ')}}}`;
+  const control = (c) => {
+    if (!c.about) throw new Error(`control ${c.id}: no about (what it does: src/instruments/controls.js)`);
+    return `{${str(c.kind)}, ${str(c.id)}, ${'def' in c ? value(c.def) : 'std::nullopt'}, ${str(c.on ?? '')}, ` +
+      `${num(c.min ?? 0)}, ${num(c.max ?? 1)}, {${(c.options ?? []).map(([v]) => value(v)).join(', ')}}, ` +
+      `${text(c.label)}, ${text(c.lo ?? '')}, ${text(c.hi ?? c.text ?? '')}, {${(c.options ?? []).map(([, l]) => text(l)).join(', ')}}, ${text(c.about)}}`;
+  };
   const hit = (h) => (h ? `HitShape{${[...h.width, ...h.seconds, h.amp].map(num).join(', ')}}` : 'std::nullopt');
   const rod = (s) => (s.rodTarget ? `std::array<double, 2>{${num(s.OPEN)}, ${num(s.PRESS)}}` : 'std::nullopt');
   const inst = (s) => `  {${str(s.id)}, ${str(s.name)}, ${str(s.kind ?? 'grid')}, {

@@ -1,6 +1,6 @@
 import { SHAPES } from './shapes.js';
 import { controlOf } from '../lang/control.js';
-import { SHAPE, DAMPING, MALLET, slider } from './controls.js';
+import { SHAPE, DAMPING, MALLET, slider, about } from './controls.js';
 
 /**
  * Drum: an ideal membrane (2-D wave equation) with frequency-dependent loss,
@@ -9,7 +9,10 @@ import { SHAPE, DAMPING, MALLET, slider } from './controls.js';
 export const drum = {
   id: 'drum',
   name: 'Drum',
-  controls: [SHAPE, slider('tension', 'Tension', ['slack, low', 'tight, high'], 0.4), DAMPING, MALLET],
+  controls: [SHAPE,
+    slider('tension', 'Tension', ['slack, low', 'tight, high'], 0.4, { about: 'The head\'s tension: its note from 60 to 240 Hz (round), two octaves.' }),
+    about(DAMPING, 'How long it rings: its note dies away (60 dB) in about 4 s at 0, 0.15 s at 1. More also dulls the highs sooner.'),
+    about(MALLET, 'What strikes it: felt touches the head for about 3.5 ms and is soft and round; a wood stick 0.25 ms, a sharp attack with more highs.')],
   look: 0,                         // drawing style: 0 = drum skin, 1 = cymbal
   prefer: 'cpu', cpuCost: 0.2,   // where Auto runs it: CPU threads play it at ~5× real time
   output: { pickup: 'displacement', gain: 1 },

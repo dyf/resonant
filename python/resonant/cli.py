@@ -3,7 +3,7 @@
     resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s]
                                [--seed n] [--bits 16|24|32] [--threads n] [--spectrogram out.png]
     resonant midi song.mid [-o score.json]   the score a MIDI file plays (the page's MIDI mapping)
-    resonant pieces            the kit's pieces, their instruments, gestures and controls
+    resonant pieces [--controls | --json]   the kit's pieces, their instruments, gestures and controls (what each does)
 
 The WAV files are byte for byte resonant-render's (float32, or PCM with --bits 16 or 24). Messages go to stderr;
 errors exit with 1.
@@ -63,14 +63,36 @@ def _midi(a) -> int:
 
 
 def _pieces(a) -> int:
+    if hasattr(sys.stdout, 'reconfigure'):   # the labels' ″ and the like: a pipe on Windows is cp1252 otherwise
+        sys.stdout.reconfigure(encoding='utf-8')
     insts = {i['id']: i for i in instruments()}
+    if a.json:   # every piece with its instrument's gestures and controls, and the values it starts at
+        out = []
+        for p in pieces():
+            i = insts.get(p['instrument'], {})
+            controls = [dict(c, value=p['preset'].get(c['id'], c['default'])) for c in i.get('controls', [])]
+            out.append({**{k: p[k] for k in ('id', 'name', 'instrument')}, 'gestures': i.get('gestures', []),
+                        'controls': controls})
+        print(json.dumps(out, indent=1, ensure_ascii=False))
+        return 0
     for p in pieces():
         i = insts.get(p['instrument'], {})
         print(f"{p['id']:8s} {p['name']} ({p['instrument']}): {', '.join(i.get('gestures', []))}")
         if a.controls:
             for c in i.get('controls', []):
-                rng = f"{c['min']:g}..{c['max']:g}" if c['kind'] != 'choice' else ' | '.join(map(str, c['options']))
-                print(f"    {c['id']:12s} {c['kind']:8s} {rng}  (default {p['preset'].get(c['id'], c['default'])})")
+                lo, hi = c['ends']
+                if c['kind'] == 'choice':
+                    fmt = lambda v: f'{v:g}' if isinstance(v, float) else str(v)
+                    rng = ' | '.join(f'{fmt(v)} ({l})' if fmt(v).lower() != l.lower() else fmt(v)
+                                     for v, l in zip(c['options'], c['option_labels']))
+                elif c['kind'] == 'slider':
+                    rng = f"{c['min']:g} {lo} .. {c['max']:g} {hi}"
+                else:
+                    rng = hi
+                default = p['preset'].get(c['id'], c['default'])
+                print(f"    {c['id']:8s} {c['label']}: {rng}" + (f'; default {default:g}' if isinstance(default, float)
+                                                                 else f'; default {default}' if default is not None else ''))
+                print(f"             {c['about']}")
     return 0
 
 
@@ -95,7 +117,8 @@ def main(argv=None) -> int:
     m.add_argument('-o', '--out', help='the score\'s file (default: stdout)')
     m.set_defaults(run=_midi)
     p = sub.add_parser('pieces', help='list the kit\'s pieces')
-    p.add_argument('--controls', action='store_true', help='with their controls')
+    p.add_argument('--controls', action='store_true', help='with their controls: range, default and what each does')
+    p.add_argument('--json', action='store_true', help='everything as JSON: gestures, and controls with their values')
     p.set_defaults(run=_pieces)
     a = ap.parse_args(argv)
     try:

@@ -29,6 +29,11 @@ struct ControlDef {
   std::string on;   // params, rebuild, next, rod, or a voice's method (setBeater, setStrings, ...)
   double min = 0, max = 1;
   std::vector<Value> options;   // a choice's values
+  // for people and scripts (the page's own words, UTF-8): the label, what a slider's two ends sound like (a hold:
+  // its button's text in hi), a choice's options' names, and what it does, with real units where there are any
+  std::string label, lo, hi;
+  std::vector<std::string> optionLabels;
+  std::string about;
 };
 /** A grid instrument's hit (spec.hit): width (radii) w0 + w1 (1 - hard), duration (s) d0 + d1 (1 - hard), amp. */
 struct HitShape {

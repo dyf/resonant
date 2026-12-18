@@ -20,7 +20,7 @@ pytestmark = pytest.mark.skipif(not (PY / 'resonant' / 'cli.py').exists() or not
 def resonant(*args, cwd=None):
     env = dict(os.environ, PYTHONPATH=str(PY))
     return subprocess.run([sys.executable, '-m', 'resonant', *map(str, args)], capture_output=True, text=True,
-                          env=env, cwd=cwd or R.ROOT)
+                          encoding='utf-8', env=env, cwd=cwd or R.ROOT)
 
 
 def native(*args):
@@ -72,6 +72,18 @@ def test_pieces():
     r = resonant('pieces', '--controls')
     assert r.returncode == 0, r.stderr
     assert r.stdout.startswith('kick ') and '\nguitar ' in r.stdout and 'tension' in r.stdout
+    # what each control does, its ends and its options' names: the kick's tuning in Hz, its port in inches
+    assert 'from 37 to 72 Hz' in r.stdout and '0 slack, low .. 1 tight, high' in r.stdout and '4 (4″)' in r.stdout
+    # the same as JSON, every control described, at the value each piece starts at (the floor tom is a 16″)
+    r = resonant('pieces', '--json')
+    assert r.returncode == 0, r.stderr
+    kit = {p['id']: p for p in json.loads(r.stdout)}
+    for p in kit.values():
+        for c in p['controls']:
+            assert c['label'] and len(c['about']) > 20, (p['id'], c['id'])
+            assert c['kind'] != 'choice' or len(c['option_labels']) == len(c['options']), (p['id'], c['id'])
+    floor = {c['id']: c for c in kit['floor']['controls']}
+    assert floor['size']['value'] == 16 and floor['size']['default'] == 12 and 'note' in kit['bass']['gestures']
 
 
 def test_errors(tmp_path):

@@ -321,13 +321,21 @@ NB_MODULE(_resonant, m) {
         nb::list opts;
         for (const Value &o : c.options) opts.append(value(o));
         cd["options"] = opts;
+        nb::list names;
+        for (const std::string &l : c.optionLabels) names.append(l);
+        cd["option_labels"] = names;
+        cd["label"] = c.label;
+        cd["ends"] = nb::make_tuple(c.lo, c.hi);
+        cd["about"] = c.about;
         controls.append(cd);
       }
       d["controls"] = controls;
       out.append(d);
     }
     return out;
-  }, "The instruments: [{id, name, kind, gestures, controls: [{id, kind, default, min, max, options}]}].");
+  }, "The instruments: [{id, name, kind, gestures, controls: [{id, kind, default, min, max, options, option_labels,\n"
+     "label, ends, about}]}]. ends: what a slider's two ends sound like (a hold: its button's text second); about:\n"
+     "what the control does, with real units where there are any.");
   m.def("wav_bytes", &wav, nb::arg("channels"), nb::arg("rate"), nb::arg("bits") = 32,
         "A WAV file's bytes: float32 channels (1-d, each as long), bits 32 (float), 24 or 16 (PCM).");
   m.def("midi_score", [](nb::bytes b) {

@@ -676,7 +676,9 @@ function syncControls() {
 const HOLDS = { foot: setFoot };   // the page actions a held button can drive
 /** One control, drawn: its value kept in values, changed called after each change. */
 function control(c, values = ui, changed = apply) {
-  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const el0 = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  // a control's group carries what it does (spec's about) as its tooltip
+  const el = (tag, props = {}, ...kids) => el0(tag, props.id === `${c.id}Grp` && c.about ? { ...props, title: c.about } : props, ...kids);
   if (c.kind === 'slider') {
     const input = el('input', { id: c.id, type: 'range', min: c.min, max: c.max, step: c.step, value: values[c.id] });
     input.addEventListener('input', () => { values[c.id] = +input.value; changed(c); });
