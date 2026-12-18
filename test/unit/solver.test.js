@@ -9,6 +9,8 @@ const Q = {
     hihat: [{ backend: 'cpu', G: 32, err: 14, cost: 1 }, { backend: 'cpu', G: 40, err: 10, cost: 1.3 }, { backend: 'cpu', G: 48, err: 10.5, cost: 1.7 },
       { backend: 'gpu', G: 48, err: 11 }, { backend: 'gpu', G: 64, err: 10 }, { backend: 'gpu', G: 88, err: 3 }],
     snare: [{ backend: 'cpu', G: 64, err: 4, cost: 1 }, { backend: 'cpu', G: 88, err: 0, cost: 1.6 }, { backend: 'gpu', G: 48, err: 8 }, { backend: 'gpu', G: 64, err: 4.6 }],
+    drum: [{ backend: 'cpu', G: 48, err: 5, cost: 0.6 }, { backend: 'cpu', G: 64, err: 0, cost: 1, def: true },
+      { backend: 'gpu', G: 48, err: 5 }, { backend: 'gpu', G: 64, err: 0, def: true }],
   },
   rates: {},
 };
@@ -27,12 +29,23 @@ test('solver: CPU options start coarsest, GPU options finest; pieces without a t
   assert.equal(s.backendOf('kick', 'cpu'), 'cpu');
 });
 
-test('solver: the generated table is whole: every piece has both backends, coarsest first, and the defaults are its first and last', () => {
+test("solver: a piece starts on its own default, not the table's coarsest, and steps down from it (the drum played 48 on CPUs)", () => {
+  const s = new Solver(Q);
+  assert.deepEqual(s.sizes('drum'), { cpu: 64, gpu: 64 });
+  assert.ok(s.down('drum', 'cpu'));
+  assert.deepEqual(s.sizes('drum'), { cpu: 48, gpu: 64 });
+  assert.ok(!s.down('drum', 'cpu'), 'at its coarsest');
+});
+
+test("solver: the generated table is whole: every piece has both backends, coarsest first, one default each, the CPU's costing 1", () => {
   for (const [p, os] of Object.entries(QUALITY.pieces)) {
     for (const b of ['cpu', 'gpu']) {
       const G = os.filter((o) => o.backend === b).map((o) => o.G);
       assert.ok(G.length >= 1, `${p} ${b}`);
       assert.deepEqual(G, [...G].sort((a, c) => a - c), `${p} ${b}`);
+      const d = os.filter((o) => o.backend === b && o.def);
+      assert.equal(d.length, 1, `${p} ${b}: one default`);
+      if (b === 'cpu') assert.equal(d[0].cost, 1, `${p}: costs are against the default`);
     }
     for (const o of os) assert.ok(Number.isFinite(o.err) && o.err >= 0 && (o.backend === 'gpu' || o.cost > 0), `${p} ${JSON.stringify(o)}`);
   }

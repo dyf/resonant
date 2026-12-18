@@ -809,8 +809,9 @@ between steps.
     in dB (a band capped at 20), and its CPU time relative to the piece's default; and what each lower rate adds to
     each piece. The kick, toms and strings have no sizes: the same wherever they run.
 
-    *How it chooses.* A piece starts where it runs best (spec.prefer, the CPU while it has room), on the CPU's
-    coarsest option or the GPU's finest. Once a second, of the quiet voices (asleep: the rebuild cuts nothing off),
+    *How it chooses.* A piece starts where it runs best (spec.prefer, the CPU while it has room), on its own grid
+    size there (the table's `def`: on a CPU the cymbals' coarsest and the drum's 64; on the GPU the finest).
+    Once a second, of the quiet voices (asleep: the rebuild cuts nothing off),
     the solver takes the one move that buys the most: err gained per thread used, weighted by how recently the
     piece was played (a quarter after 30 s), if it fits: on the CPU its cost under 0.75 of its share of a thread
     and the threads together under their cap; on the GPU only while it isn't overloaded (one more GPU voice costs

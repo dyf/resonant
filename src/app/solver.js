@@ -10,7 +10,8 @@ import { QUALITY } from './quality.js';
  * size is the plate or head it plays, not only its detail: a coarse CPU hi-hat has lost its tones under 1 kHz.
  *
  *   Start  each piece where it runs best (spec.prefer, the CPU only while it has room: src/app/clock.js) on that
- *          backend's default: the CPU's coarsest option, the GPU's finest.
+ *          backend's default, the piece's own grid size there (def in the table: on a CPU the cymbals' coarsest, the
+ *          drum's 64 of 48 and 64; on the GPU the finest).
  *   Room   once a second, of the voices that are quiet (asleep: a rebuild cuts nothing off) the one move that buys
  *          the most, err gained per thread used, weighted by how recently the piece was played, if it still fits:
  *          its busiest load at most UP.share of its share of a thread, the threads together under their cap, and
@@ -44,7 +45,7 @@ export class Solver {
     this.gpuMax = 0; this.gpuStrikes = 0; this.rateDown = 0;
   }
 
-  /** A piece's options on a backend ([{ backend, G, err, cost }], coarsest first), or one without a grid. */
+  /** A piece's options on a backend ([{ backend, G, err, cost, def }], coarsest first), or one without a grid. */
   options(piece, backend) {
     const t = this.q.pieces[piece];
     if (!t) return [{ backend, G: null, err: 0, cost: 1 }];
@@ -53,7 +54,7 @@ export class Solver {
   /** The option a piece plays on a backend. */
   option(piece, backend) {
     const os = this.options(piece, backend), G = this.at.get(key(piece, backend));
-    return os.find((o) => o.G === G) ?? (backend === 'gpu' ? os[os.length - 1] : os[0]);
+    return os.find((o) => o.G === G) ?? os.find((o) => o.def) ?? (backend === 'gpu' ? os[os.length - 1] : os[0]);
   }
   /** The grid sizes for a piece ({ cpu, gpu }, where it has options), under its own. */
   sizes(piece, own = {}) {
