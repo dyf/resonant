@@ -583,10 +583,12 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
 - One GPU workgroup holds the grid, so GPU grids are at most 64×64 (32 KB of
   workgroup memory), and one GPU compute unit does all the work: other GPU jobs
   (training) compete with it. The load meter says when that is happening.
-- The CPU cymbal's grid runs in real time only on small grids (about 28×28 on a
-  typical desktop core), so it has fewer, higher partials than the GPU one. The
-  modes would allow 64×64 on the CPU, but crashes and the finger still need the
-  grid at the same size, so the default stays small.
+- The CPU cymbals run in real time only on small grids, and a smaller grid is a
+  smaller, stiffer plate with fewer, higher partials: on 32 the hi-hat loses its
+  tones under 1 kHz. Auto plays each plate on the finest grid the machine keeps up
+  with (the hi-hat 32, 40 or 48 on a CPU; docs/native.md step 14), stepping down
+  when the CPU or the GPU is overloaded. Even 48 is short of the offline renders'
+  fine grids under 500 Hz.
 - The cymbal is a flat plate held at its edge, and its crash is a local
   stretching model, not full von Kármán plate theory (that variant exists but is
   too slow for real time). On the CPU the crash runs at about 1.5× real time at

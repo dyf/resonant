@@ -11,6 +11,7 @@ import { CHORD_CONTROLS, CHORD_KEYS, SCRATCH_KEY, chordName, chordsOn } from './
 import { Player } from './player.js';
 import { SONGS } from './songs.js';
 import { Clock, placeVoice } from './clock.js';
+import { Grids } from './grids.js';
 import { startThread, refuseThreads, threadsAllowed } from './thread.js';
 import { KIT_PIECES, kitTiles, tileAt } from './kit-view.js';
 
@@ -54,6 +55,7 @@ const renderer = new Renderer($('gl'), $('ov'), fail);
 const meter = new Meter({ pct: $('gpuPct'), bar: $('gpuBar'), note: $('gpuNote'), hist: $('gpuHist'), title: $('mTitle') });
 const audio = new AudioOut({ workletSource: $('worklet-src').textContent, wasm, onMessage: onWorkletMessage });
 const clock = new Clock(audio);   // one output delay for every voice
+const grids = new Grids();        // the plates' grid sizes, as Auto chooses them
 let gpu = null, modes = null, pool = null, poolFor = null;
 // the session (src/app/engine.js: the engine's) runs the band; the page is its realtime driver: the sound card, threads, Auto
 const env = {
@@ -67,6 +69,8 @@ const env = {
   // a voice's worker thread could not start after all: no more threads (the session rebuilds it in the audio thread)
   threadFailed: () => refuseThreads(),
   place: (inst, spec) => (moved.has(inst) && shared.backend === 'auto' && gpu ? 'gpu' : placeVoice(spec, shared.backend, !!gpu, (sp) => cpuRoom(inst, sp))),
+  // the plates' grid sizes, as Auto chooses them from the room there is (src/app/grids.js), under a piece's own
+  gridSize: (inst) => grids.sizes(inst, specOf(inst), settingsFor(inst).gridSize ?? {}),
   fail,
   // the modes worker (src/modal/worker.js): one, started when a voice first wants modes
   modes: () => {
@@ -75,6 +79,11 @@ const env = {
   under: () => clock.under(),
   load: (v, wall, gpuFrac) => {
     if (v.backend === 'cpu' && Number.isFinite(wall)) v.cpuLoad = v.cpuLoad == null ? wall : 0.8 * v.cpuLoad + 0.2 * wall;
+    // what Auto's grid sizes go by: a CPU plate's busiest while its grid plays (not its modes, not asleep); the GPU's batches
+    if (!session.capture) {
+      if (v.backend === 'cpu' && v.engine === 'grid' && !v.asleep && v.info.G) grids.sample(v.piece, v.info.G, wall);
+      if (v.backend === 'gpu') grids.gpuSample(wall);
+    }
     if (v === voice) meter.sample(wall, gpuFrac);
   },
   changed: (v) => { if (v === voice) { showPitch(); describe(); } },
@@ -92,7 +101,9 @@ const build = (inst) => session.build(inst);
  * Budget-aware Auto. An instrument that prefers the CPU goes there if the CPU voices (what they use, measured, or
  * their estimates) leave room for it: a share of the pool's threads, or of the audio thread without them; else
  * the GPU. And when the CPU is overloaded all the same (measured: the busiest thread, or all of them together, for
- * a few seconds), the busiest CPU voice moves to the GPU and stays there until the engine choice changes.
+ * a few seconds), the busiest CPU voice goes a grid size down if it is a plate that can (src/app/grids.js), else
+ * moves to the GPU (Auto) and stays there until the engine choice changes. With room to spare, a quiet CPU plate
+ * goes a grid size up; with the GPU overloaded, its finest plate goes one down.
  */
 const CPU_SHARE = 0.7;
 const moved = new Set();
@@ -104,20 +115,54 @@ function cpuRoom(inst, spec) {
   return used + cpuCost(spec) <= cap;
 }
 let strikes = 0;
+const rebuild = (inst) => build(inst).then((v) => { if (v && inst === shared.inst) { voice = v; showVoice(v); describe(); } });
+const ownGrid = (inst) => settingsFor(inst).gridSize ?? {};
+/** A CPU voice's share of its thread: 1 alone, 1/n shared with others, 0 in the audio thread. */
+const shareOf = (v) => { const t = session.threads.get(v.id); return t ? 1 / (t.thread?.slots.size ?? 1) : 0; };
 setInterval(() => {
-  if (shared.backend !== 'auto' || !gpu || !pool?.threads.length) { strikes = 0; return; }
+  if (session.capture) return;   // the benchmark's: every size as it is
+  // the GPU overloaded for a while: its finest plate a grid size down
+  if (grids.second()) {
+    const g = grids.gpuToStep([...voices].filter(([, v]) => v.backend === 'gpu' && !v.busy).map(([i, v]) => ({ piece: i, spec: v.spec, G: v.info.G, own: ownGrid(i) })));
+    if (g && grids.down(g.piece, g.spec, 'gpu')) {
+      console.info(`Auto: the GPU is overloaded; ${PIECES[g.piece]?.name ?? g.piece} goes to a ${grids.sizes(g.piece, g.spec).gpu}² grid`);
+      rebuild(g.piece);
+    }
+  }
+  if (!pool?.threads.length) { strikes = 0; return; }
   const u = pool.usage(), over = u.busiest > 0.9 || u.total > 0.85 * u.size;
   strikes = over ? strikes + 1 : 0;
-  if (strikes < 3) return;
-  strikes = 0;
-  let worst = null;
-  for (const [i, v] of voices) if (v.backend === 'cpu' && !v.busy && (!worst || (v.cpuLoad ?? 0) > (worst[1].cpuLoad ?? 0))) worst = [i, v];
-  if (!worst) return;
-  moved.add(worst[0]);
-  console.info(`Auto: the CPU is overloaded (busiest thread ${(100 * u.busiest).toFixed(0)}%); ${worst[1].name ?? worst[0]} moves to the GPU`);
-  build(worst[0]).then((v) => { if (v && worst[0] === shared.inst) { voice = v; showVoice(v); describe(); } });
+  if (over) {
+    if (strikes < 3) return;
+    strikes = 0;
+    let worst = null;
+    for (const [i, v] of voices) if (v.backend === 'cpu' && !v.busy && (!worst || (v.cpuLoad ?? 0) > (worst[1].cpuLoad ?? 0))) worst = [i, v];
+    if (!worst) return;
+    const [i, v] = worst, why = `the CPU is overloaded (busiest thread ${(100 * u.busiest).toFixed(0)}%)`;
+    if (ownGrid(i).cpu == null && grids.down(i, v.spec, 'cpu')) {
+      console.info(`Auto: ${why}; ${v.name ?? i} goes to a ${grids.sizes(i, v.spec).cpu}² grid`);
+      rebuild(i);
+    } else if (shared.backend === 'auto' && gpu) {
+      moved.add(i);
+      console.info(`Auto: ${why}; ${v.name ?? i} moves to the GPU`);
+      rebuild(i);
+    }
+    return;
+  }
+  // room to spare: a quiet CPU plate a grid size up (one a second)
+  for (const [i, v] of voices) {
+    if (v.backend !== 'cpu' || v.busy) continue;
+    const others = u.total - (v.cpuLoad ?? 0);
+    if (grids.up({ piece: i, spec: v.spec, G: v.info.G, asleep: v.asleep, own: ownGrid(i), share: shareOf(v) }, others, CPU_SHARE * u.size)) {
+      console.info(`Auto: room on the CPU; ${v.name ?? i} goes to a ${grids.sizes(i, v.spec).cpu}² grid`);
+      rebuild(i);
+      break;
+    }
+  }
 }, 1000);
 window.cpuUsage = () => ({ ...(pool?.usage() ?? {}), moved: [...moved] });   // for tests
+window.autoGrids = () => Object.fromEntries([...voices].map(([i, v]) => [i, {   // for tests
+  backend: v.backend, G: v.info.G, auto: grids.sizes(i, v.spec, ownGrid(i)), engine: v.engine, asleep: v.asleep, share: shareOf(v), seen: grids.seen.get(i) ?? null }]));
 
 /** Show an instrument: its picture, controls and readouts (building its voice the first time). */
 let showToken = 0;
@@ -662,7 +707,7 @@ async function apply(c) {
   showPitch(); describe();
 }
 
-segmented('engine', (v) => { shared.backend = v; moved.clear(); configureAll(); });
+segmented('engine', (v) => { shared.backend = v; moved.clear(); grids.reset(); configureAll(); });
 segmented('rate', (v) => { shared.simRate = +v; configureAll(); });
 segmented('tool', (v) => { shared.tool = v; });
 segmented('view', (v) => { shared.snapshot = v === '1'; });

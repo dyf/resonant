@@ -779,6 +779,39 @@ between steps.
       used to render as silence, or at full velocity. `runtime/src/score.cpp` now checks a score where it comes in
       (`resonant-render`, the Python module), against the controls, gestures and strings the engine is built with; the
       package's own name checks are gone. The engine's tests still hand it odd scores directly (a ride with a shape).
+14. **Auto's grid sizes.** *(Done.)* The page played its CPU plates on small grids (crash and ride 28, hi-hat 32),
+    and a plate's grid is the plate it plays, not only its detail: the stiffness is per cell, so a coarser grid is
+    a smaller, stiffer plate with fewer, higher partials. Against the fine grids the offline renders use (tuned to
+    the recordings: cymbals 64, hi-hat 88), with each CPU grid's cost on one thread (a Ryzen 9 9900X):
+
+    | hi-hat, open | 500 Hz | 4 kHz | level | cost |
+    | --- | --- | --- | --- | --- |
+    | 32 (was the only size) | −40 dB | −10 | −10 | 1× |
+    | 40 | −4 | −5 | −6 | 1.3× |
+    | 48 | −6 | −7 | −5.5 | 1.7× |
+    | 64 | −1 | −3 | −2 | 2.5× |
+
+    The ride is 5.5 dB loud on 28, 2.8 on 44, 0.9 on 52; the crash is within a decibel on all of them. Its 250 Hz
+    stays about 30 dB short until well past 64. The ride's excess goes with the stick, not the ride: on 28 a hard
+    stick is 5.5 dB loud and a soft one 4 dB quiet (the crash with a hard stick is 5 dB loud too). Not the stroke
+    sampled too narrow (the kernels widen any stroke to 0.7 of a cell; scaling it to its true area, tried, made the
+    hard ride 9.5 dB loud): a hard stroke's short impulse reaches the coarse plate's raised partials, a soft one's
+    doesn't. So a finer grid is the cure, not a gain.
+
+    So Auto (`src/app/grids.js`) gives each plate a ladder of sizes on each backend (cymbals 28, 36, 44 on the CPU
+    and 36, 48, 64 on the GPU; the hi-hat 32, 40, 48 and 48, 64, 88) and plays the finest the machine keeps up
+    with, by its own measurements: a CPU plate starts on its coarsest; after two seconds playing its grid it goes
+    a rung up at a quiet moment (asleep, so the rebuild cuts nothing off) if its busiest load, times the cells'
+    growth, stays under 0.75 of its share of its thread and the threads together have room; never in the audio
+    thread. A GPU plate starts on its finest. Overloaded, the CPU's busiest plate goes a rung down before anything
+    moves to the GPU, and the GPU's finest plate goes one down when its batches take 95% of their sound's time for
+    three seconds running; a plate stepped down stays at most there until the engine choice changes, so nothing
+    goes back and forth. A size set with the grid slider is the piece's own and Auto leaves it alone. The number
+    of pieces counts through the budget: a full kit on a slow machine keeps the old sizes, a few cymbals on a fast
+    one get finer ones. In the page on the 9900X (CPU engine, the hi-hat on a thread of its own), it was busiest at
+    0.46 of the thread on 32, went to 40 at its first quiet moment, peaked at 0.64 there and stays (48 would be
+    0.92); 0.6, tried first, kept it on 32. Checked: `test/unit/grids.test.js` (the rules), `test_real.py` (the
+    hi-hat opens and shuts on every CPU rung; the finer rungs come nearer the fine grid), and the GPU plays every rung.
 ## Toolchain (Windows first, all per-user)
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
