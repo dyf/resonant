@@ -17,6 +17,8 @@ test('every instrument declares well-formed controls', () => {
     for (const c of spec.controls) {
       assert.ok(['slider', 'choice', 'hold'].includes(c.kind), c.id);
       assert.ok(c.label, c.id);
+      // what it does, for the page's tooltip and for scripts (resonant pieces --controls): a sentence, not a label
+      assert.ok(typeof c.about === 'string' && c.about.length > 20 && /[.!]$/.test(c.about), `${spec.id}.${c.id}: about`);
       if (c.kind === 'slider') assert.ok(c.min <= c.def && c.def <= c.max && c.lo && c.hi, `${spec.id}.${c.id}`);
       if (c.kind === 'choice') assert.ok(c.options.some(([v]) => v === c.def), `${spec.id}.${c.id}: default is an option`);
       if (c.kind !== 'hold') assert.ok(ON.has(c.on) || /^set[A-Z]/.test(c.on), `${spec.id}.${c.id}: on ${c.on}`);

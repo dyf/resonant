@@ -305,5 +305,5 @@ def test_balance():
 def test_pieces_say_their_own_defaults(capsys):
     from resonant.cli import main
     assert main(['pieces', '--controls']) == 0
-    floor = capsys.readouterr().out.split('floor ')[1].split('\ncrash')[0]
-    assert '(default 16.0)' in floor
+    floor = capsys.readouterr().out.split('\nfloor ')[1].split('\ncrash')[0]   # (the toms' sizes say "floor" too)
+    assert '; default 16\n' in floor

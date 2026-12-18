@@ -1,6 +1,6 @@
 import { lit } from '../lang/geometry.js';
 import { controlOf } from '../lang/control.js';
-import { THICKNESS, WASH, DAMPING, MALLET, slider } from './controls.js';
+import { THICKNESS, WASH, DAMPING, MALLET, slider, about } from './controls.js';
 
 // size: a plate's tones go as thickness / diameter^2; the grid stays the same, the stiffness per step scales
 const SIZE_REF = 18;   // inches: the size the cymbal was tuned at
@@ -15,7 +15,11 @@ const SIZE_REF = 18;   // inches: the size the cymbal was tuned at
 export const cymbal = {
   id: 'cymbal',
   name: 'Cymbal',
-  controls: [slider('size', 'Size', ['14″', '22″'], 18, { min: 14, max: 22, step: 1 }), THICKNESS, WASH, DAMPING, MALLET],
+  controls: [
+    slider('size', 'Size', ['14″', '22″'], 18, { min: 14, max: 22, step: 1, about: 'The diameter in inches: bigger is lower, and its tones spread further down. The kit\'s crash is 17″, its ride 21″.' }),
+    THICKNESS, WASH,
+    about(DAMPING, 'A hand on the metal: its lowest tones ring (60 dB down) for about 27 s at 0, 8 s at 0.25, 0.6 s at 1.'),
+    about(MALLET, 'What strikes it: felt touches it for about 1 ms, a soft swell; a wood stick 0.06 ms, a bright ping.')],
   look: 1,
   prefer: 'gpu', cpuCost: 0.8,   // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
   output: { pickup: 'acceleration', gain: 70, near: 1500 },   // a mic a hand off hears the long waves more (dsp.c)

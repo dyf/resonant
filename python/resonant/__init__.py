@@ -74,7 +74,10 @@ def midi_score(data: bytes | str | PathLike) -> dict:
 
 
 def instruments() -> list[dict]:
-    """The instruments: [{id, name, kind, gestures, controls: [{id, kind, default, min, max, options}]}]."""
+    """The instruments: [{id, name, kind, gestures, controls}]. Each control: {id, kind (slider, choice, hold),
+    default, min, max, options, option_labels, label, ends, about}: ends is what a slider's two ends sound like (a
+    hold's second is its button's text), about what the control does, with real units where there are any. A piece
+    may start some controls elsewhere: pieces()' preset."""
     return _resonant.instruments()
 
 

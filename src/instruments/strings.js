@@ -26,6 +26,16 @@ export const HANDS = {
 };
 const ACTION = (a) => (0.5 + 2.2 * a) * 1e-3;     // the action control: 0.5 mm (rattles) .. 2.7 mm (clean) at the 12th fret
 
+// controls both string instruments have
+const LEGATO = choice('legato', 'Legato', [['hammer', 'Hammer-on'], ['slide', 'Slide']], 'hammer',
+  { on: 'next', about: 'How a note played while another rings on the same string gets there: a hammer-on or pull-off, or a slide along the neck.' });
+const ACTION_CONTROL = slider('action', 'Action', ['low, buzzy', 'high, clean'], 0.45,
+  { on: 'setStrings', about: 'How high the strings sit over the frets: 0.5 mm at the 12th fret, rattling against them, to 2.7 mm, clean.' });
+const PICKUPS = (def) => slider('pickup', 'Pickups', ['neck', 'bridge'], def,
+  { on: 'setStrings', about: 'The blend of the two pickups: the neck\'s is warm and full, the bridge\'s thin and bright.' });
+const AGE = (def) => slider('age', 'Strings', ['new, bright', 'old, dull'], def,
+  { on: 'setStrings', about: 'How old the strings are: new ones ring bright; old ones lose their highs up to 8 times as fast.' });
+
 function stringSpec({ id, name, def, open, prefer, cpuCost, controls, outGain, inGain, ampKind, hand, spot, disp, where }) {
   return {
     id, name, kind: 'strings', prefer, cpuCost, def, open, ampKind, outGain,
@@ -78,14 +88,16 @@ export const bass = stringSpec({
   where: (w) => 0.2 - 0.16 * w,                    // 20 cm (over the neck pickup) .. 4 cm from the bridge
   disp: [3e-4, 3e-3],                              // ~0.3 mm (ghost) .. 3 mm (dug in)
   controls: [
-    choice('hand', 'Plucking', [['finger', 'Fingers'], ['pick', 'Pick'], ['thumb', 'Thumb, muted'], ['slap', 'Slap and pop']], 'finger', { on: 'next' }),
-    choice('legato', 'Legato', [['hammer', 'Hammer-on'], ['slide', 'Slide']], 'hammer', { on: 'next' }),
-    slider('where', 'Plucking spot', ['over the neck', 'by the bridge'], 0.45, { on: 'next' }),
-    slider('action', 'Action', ['low, buzzy', 'high, clean'], 0.45, { on: 'setStrings' }),
-    slider('pickup', 'Pickups', ['neck', 'bridge'], 0.4, { on: 'setStrings' }),
-    slider('age', 'Strings', ['new, bright', 'old, dull'], 0.25, { on: 'setStrings' }),
-    slider('tone', 'Tone', ['dark', 'bright'], 0.6, { on: 'setAmp' }),
-    slider('drive', 'Amp', ['clean', 'driven'], 0.15, { on: 'setAmp' }),
+    choice('hand', 'Plucking', [['finger', 'Fingers'], ['pick', 'Pick'], ['thumb', 'Thumb, muted'], ['slap', 'Slap and pop']], 'finger',
+      { on: 'next', about: 'How the strings are played: fingers, round; a pick, brighter, every note rattling a little on the frets; the thumb with the palm resting by the bridge, short and dark; slap and pop, the thumb hitting the low strings and a finger snapping the high ones onto the frets.' }),
+    LEGATO,
+    slider('where', 'Plucking spot', ['over the neck', 'by the bridge'], 0.45,
+      { on: 'next', about: 'Where the string is plucked: 20 cm from the bridge (over the neck pickup), warm and round, to 4 cm, thin and bright.' }),
+    ACTION_CONTROL,
+    PICKUPS(0.4),
+    AGE(0.25),
+    slider('tone', 'Tone', ['dark', 'bright'], 0.6, { on: 'setAmp', about: 'The amp\'s treble: dark and thumpy, to bright, with the strings\' zing.' }),
+    slider('drive', 'Amp', ['clean', 'driven'], 0.15, { on: 'setAmp', about: 'How hard the amp is driven: clean, to a growl that thickens loud notes.' }),
   ],
 });
 
@@ -95,16 +107,19 @@ export const guitar = stringSpec({
   where: (w) => 0.16 - 0.13 * w,                   // 16 cm (over the neck pickup) .. 3 cm from the bridge
   disp: [2e-4, 2e-3],
   controls: [
-    choice('hand', 'Plucking', [['pick', 'Pick'], ['finger', 'Fingers']], 'pick', { on: 'next' }),
-    choice('legato', 'Legato', [['hammer', 'Hammer-on'], ['slide', 'Slide']], 'hammer', { on: 'next' }),
-    slider('palm', 'Palm mute', ['open', 'chugging'], 0, { on: 'next' }),
-    slider('action', 'Action', ['low, buzzy', 'high, clean'], 0.45, { on: 'setStrings' }),
-    slider('where', 'Picking spot', ['over the neck', 'by the bridge'], 0.5, { on: 'next' }),
-    slider('pickup', 'Pickups', ['neck', 'bridge'], 0.95, { on: 'setStrings' }),
-    slider('drive', 'Gain', ['clean', 'high gain'], 0.25, { on: 'setAmp' }),
-    slider('mid', 'Mids', ['scooped', 'pushed'], 0.5, { on: 'setAmp' }),
-    slider('tone', 'Treble', ['dark', 'bright'], 0.55, { on: 'setAmp' }),
-    slider('age', 'Strings', ['new, bright', 'old, dull'], 0.2, { on: 'setStrings' }),
+    choice('hand', 'Plucking', [['pick', 'Pick'], ['finger', 'Fingers']], 'pick',
+      { on: 'next', about: 'How the strings are played: a pick, bright, every note rattling a little on the frets; fingers, softer and rounder.' }),
+    LEGATO,
+    slider('palm', 'Palm mute', ['open', 'chugging'], 0,
+      { on: 'next', about: 'The picking hand\'s palm resting on the strings by the bridge: 0 rings open; more is shorter and thicker, the metal chug.' }),
+    ACTION_CONTROL,
+    slider('where', 'Picking spot', ['over the neck', 'by the bridge'], 0.5,
+      { on: 'next', about: 'Where the string is picked: 16 cm from the bridge (over the neck pickup), warm, to 3 cm, thin and bright.' }),
+    PICKUPS(0.95),
+    slider('drive', 'Gain', ['clean', 'high gain'], 0.25, { on: 'setAmp', about: 'How hard the amp is driven: clean, crunch, to high-gain distortion.' }),
+    slider('mid', 'Mids', ['scooped', 'pushed'], 0.5, { on: 'setAmp', about: 'The amp\'s middle: scooped is hollow, pushed cuts through a mix.' }),
+    slider('tone', 'Treble', ['dark', 'bright'], 0.55, { on: 'setAmp', about: 'The amp\'s treble: dark and warm, to bright and cutting.' }),
+    AGE(0.2),
   ],
 });
 

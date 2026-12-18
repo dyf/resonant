@@ -1,6 +1,6 @@
 import { lit } from '../lang/geometry.js';
 import { controlOf } from '../lang/control.js';
-import { DAMPING, MALLET, slider, choice } from './controls.js';
+import { DAMPING, MALLET, slider, choice, about } from './controls.js';
 
 /**
  * Snare drum: a 14" head (the membrane of drum.js, tuned higher) with snare wires lying against it. Each
@@ -31,10 +31,12 @@ export const snare = {
   id: 'snare',
   name: 'Snare',
   controls: [
-    slider('tension', 'Tension', ['fat, low', 'crisp, high'], 0.66),
-    choice('snares', 'Snares', [[1, 'On'], [0, 'Off']], 1),
-    slider('wires', 'Snare tension', ['loose, long buzz', 'tight, short'], 0.5),
-    DAMPING, MALLET,
+    slider('tension', 'Tension', ['fat, low', 'crisp, high'], 0.66, { about: 'The head\'s tension: its note from about 145 to 300 Hz on the drum (230 Hz by default).' }),
+    choice('snares', 'Snares', [[1, 'On'], [0, 'Off']], 1, { about: 'The wires against the head: on, the buzz; off, a ringing tom-like note.' }),
+    slider('wires', 'Snare tension', ['loose, long buzz', 'tight, short'], 0.5,
+      { about: 'How hard the strainer holds the wires to the head: loose, they buzz long and loose; tight, short and crisp, and they choke the head sooner.' }),
+    about(DAMPING, 'How long the head rings: 2.3 s at 0, 0.12 s at 1, with the snares off (the wires damp it more).'),
+    about(MALLET, 'What strikes it: felt touches the head for about 2.7 ms, a wood stick 0.2 ms, with a sharper crack.'),
   ],
   look: 0,
   prefer: 'cpu', cpuCost: 0.33,   // where Auto runs it: CPU threads play it at ~3× real time

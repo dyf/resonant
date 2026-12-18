@@ -1,6 +1,6 @@
 import { lit } from '../lang/geometry.js';
 import { controlOf } from '../lang/control.js';
-import { THICKNESS, WASH, DAMPING, MALLET, slider, hold } from './controls.js';
+import { THICKNESS, WASH, DAMPING, MALLET, slider, hold, about } from './controls.js';
 import { DRUM_GESTURES, PEDAL_GESTURES } from './gestures.js';
 /**
  * Hi-hat: two cymbals facing each other, drawn side by side (top cymbal left,
@@ -42,8 +42,15 @@ const DISC = [
 export const hihat = {
   id: 'hihat',
   name: 'Hi-hat',
-  controls: [THICKNESS, WASH, slider('pedal', 'Pedal', ['open', 'closed, pressed'], 0.15, { on: 'rod' }),
-    hold('foot', 'Foot (or hold F)', 'Chick: hold to close', 'foot'), DAMPING, MALLET],
+  controls: [
+    about(THICKNESS, 'How stiff the two cymbals are: thicker is higher and brighter. By default their lowest tones are at about 390-425 Hz, as real hats\'.'),
+    WASH,
+    slider('pedal', 'Pedal', ['open', 'closed, pressed'], 0.15, { on: 'rod',
+      about: 'Where the foot holds the pedal: 0 open, the cymbals 9 mm apart at the rod; about 0.6 half open, sizzling as they touch; closed from 0.75; 1 pressed 2 mm together. A score moves it with the pedal gesture.' }),
+    hold('foot', 'Foot (or hold F)', 'Chick: hold to close', 'foot',
+      { about: 'The foot coming down while held, the cymbals clapping shut (the "chick"), and back up when let go.' }),
+    about(DAMPING, 'A hand on the metal: open, the lowest tones ring (60 dB down) for about 20 s at 0, 0.4 s at 1.'),
+    about(MALLET, 'What strikes it: felt touches it for about 1 ms; a wood stick 0.06 ms, a bright tick.')],
   look: 2,
   // where Auto runs it: a big grid for the plate, and stiff (6 steps a sample): 2.1 times the cymbal's work on the
   // same grid, more than a CPU core has for its 32×32 (0.8 before it was stiffened)

@@ -197,8 +197,15 @@ With the Python package installed (below), the same as a command, with the same 
 resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s] [--seed n]
                 [--bits 16|24|32] [--threads n] [--spectrogram out.png]
 resonant midi song.mid [-o score.json]
-resonant pieces [--controls]
+resonant pieces [--controls | --json]
 ```
+
+`resonant pieces --controls` lists every piece with its gestures and its controls: each control's range and what its
+two ends sound like (or a choice's options), the value the piece starts at, and a sentence on what it does, with real
+units where there are any (the kick's tuning is its note from 37 to 72 Hz; its port, a hole in inches). `--json`
+gives the same as data: each control's `label`, `ends`, `options` and `option_labels`, `default` (the instrument's),
+`value` (the piece's) and `about`; from Python, `resonant.instruments()` and `resonant.pieces()`. The page shows the
+same sentence when the pointer rests on a control. Each one is the control's `about` in `src/instruments`.
 
 ### MIDI files
 
