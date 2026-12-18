@@ -2,7 +2,7 @@
  * Coefficient tables that make the modal engine reproduce the explicit scheme
  * mode by mode. Per simulation step, mode i obeys the instrument's own linear
  * recursion (see spec.modal):
- *   (1 + s0) q' = (2 - k lambda - s1 ell) q - (1 - s0 - s1 ell) q_
+ *   (1 + s0) q' = (2 - k lambda - s1 ell - s2 lambda) q - (1 - s0 - s1 ell - s2 lambda) q_
  * i.e. [q', q] = S [q, q_] with S = [a -b; 1 0]. One audio sample is K steps,
  * so the per-sample transition is S^K, and the mic, which the explicit engines
  * average over the K steps of each sample, sees row 0 of S^0 ... S^(K-1).
@@ -35,12 +35,13 @@ const mul = (A, B) => [A[0] * B[0] + A[1] * B[2], A[0] * B[1] + A[1] * B[3], A[2
  * All in mode-major SoA layout matching md_run.
  */
 export function makeBank(modes, coef, K, fs) {
-  const { k, s0, s1 } = coef;
+  const { k, s0, s1, s2 = 0 } = coef;
   const wMax = Math.min(Math.PI * 0.95, (2 * Math.PI * AUDIBLE_HZ) / fs);
   let M = 0;
   const stepMats = [];
   for (let i = 0; i < modes.count; i++) {
-    const a = (2 - k * modes.lambda[i] - s1 * modes.ell[i]) / (1 + s0), b = (1 - s0 - s1 * modes.ell[i]) / (1 + s0);
+    const loss = s1 * modes.ell[i] + s2 * modes.lambda[i];
+    const a = (2 - k * modes.lambda[i] - loss) / (1 + s0), b = (1 - s0 - loss) / (1 + s0);
     if (a * a >= 4 * b) break;                             // not oscillatory (beyond the scheme's limit)
     const theta = Math.acos(a / (2 * Math.sqrt(b)));
     if (K * theta >= wMax) break;                          // modes are sorted, so the rest are higher

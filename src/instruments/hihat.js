@@ -20,7 +20,10 @@ import { DRUM_GESTURES, PEDAL_GESTURES } from './gestures.js';
  * Displacement unit: about a millimetre at the edge (see MM).
  */
 const XC = 16 / 31, RD = 13.5 / 31;           // disc centre offset and radius in units of the grid R (R = G * 31/64): 2.5 empty cells between the discs, so the plate stencils never reach across
-export const MM = 0.14;                         // displacement units per millimetre: a full stick hit moves the edge ~1.5 mm (0.21 units)
+// a hat is thick for its size: stiffer than the cymbal's plate by this, its lowest tones sit at 390-420 Hz as real
+// ones do (at 1, an octave lower: as a stroke's stretching let go they glided down into 250 Hz, a hum that grew)
+const STIFF = 1.7;
+export const MM = 0.14;                        // displacement units per millimetre: a full stick hit moves the edge ~1.5 mm (0.21 units)
 
 /** The facing pairs (top cells), the offset to their partners, and the narrowest rest gap. */
 function pairsOf(grid) {
@@ -42,13 +45,15 @@ export const hihat = {
   controls: [THICKNESS, WASH, slider('pedal', 'Pedal', ['open', 'closed, pressed'], 0.15, { on: 'rod' }),
     hold('foot', 'Foot (or hold F)', 'Chick: hold to close', 'foot'), DAMPING, MALLET],
   look: 2,
-  prefer: 'gpu', cpuCost: 0.8,   // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
+  // where Auto runs it: a big grid for the plate, and stiff (6 steps a sample): 2.1 times the cymbal's work on the
+  // same grid, more than a CPU core has for its 32×32 (0.8 before it was stiffened)
+  prefer: 'gpu', cpuCost: 1.6,
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
-  output: { pickup: 'acceleration', gain: 16, near: 1800 },   // a mic a few cm off hears the long waves more (dsp.c)
+  output: { pickup: 'acceleration', gain: 11.3, near: 1800 },   // (16 before the hat was stiffened: 3 dB louder since)   // a mic a few cm off hears the long waves more (dsp.c)
   // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
   grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 32, R: 15.5 } },
   draw: { xc: XC, rd: RD },
-  stepsPerSample: { gpu: 4, cpu: 4 },   // the tests' fixed step count (the page uses steps())
+  stepsPerSample: { gpu: 7, cpu: 7 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
   params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx', 'sc'],
   ramps: ['mu2'],                   // glides through a batch when the control moves (engine/params.js)
   fields: ['dk', 'top', 'clamp', 'gap', 'felt'],
@@ -75,16 +80,16 @@ export const hihat = {
   finger: { damp: 0.012 },
 
   /** The pedal: rod position (displacement units) for pedal 0 (up, open) ... 1 (down, pressed). */
-  OPEN: 9 * MM, PRESS: 1.5 * MM,
+  OPEN: 9 * MM, PRESS: 2 * MM,   // (1.5 mm before the hat was stiffened: pressed that little, it kept its lowest tone)
   rodTarget(pedal) { return this.OPEN * (1 - pedal) * (1 - pedal) - pedal * this.PRESS; },   // half-open (they sizzle) about 0.6; closed from 0.75
 
   // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
   control: {
     inputs: { tension: null, damp: null, wash: null },
-    steps: `return max(2.0, ceil((((0.5 + 0.45 * tension) * 48000.0) / fs) / 0.2375 - 1e-9));`,
+    steps: `return max(2.0, ceil((((0.5 + 0.45 * tension) * ${lit(STIFF)} * 48000.0) / fs) / 0.2375 - 1e-9));`,
     params: `
       let r = (K * fs) / 48000.0;
-      let mu = (0.5 + 0.45 * tension) / r;
+      let mu = ((0.5 + 0.45 * tension) * ${lit(STIFF)}) / r;
       let T60 = 0.4 + 20.0 * pow(1.0 - damp, 2.5);
       $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((1e-6 + 5e-6 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);
       // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth
@@ -104,7 +109,7 @@ export const hihat = {
    *   cx 0  no edge exchange: the cymbals can't come within ~1 mm of each other during the batch (the air
    *         between them is negligible there too): the rod isn't moving, and the gap at its narrowest stays
    *         wider than both edges' motion plus what a recent hit could add.
-   *   vk 0  no crash: the vibration's stretching is under 3% of the bending stiffness everywhere and no hit is
+   *   vk 0  no crash: the vibration's stretching is under 0.3% of the bending stiffness everywhere and no hit is
    *         starting (the vibration: the state minus a running average, so a closed hat's static bend doesn't count).
    * v: the latest state read back (a few batches old: without hits or the rod, motion only decays).
    * mem: the caller's object for this run (the pairs, the running average, whether the crash is off), {} to start.
@@ -123,10 +128,15 @@ export const hihat = {
     // or until they come together (pressed cymbals hold a static bend that the stretching stiffens)
     if (!open || since < 0.05) c.crashOff = false;
     let crash = !open || since < 0.05;
+    // the running average follows every state read back, not only those the test below sees: started from the state
+    // it was tested against and moved only there, the vibration read nothing at the first test
+    const u = v.u;
+    if (!c.mean) c.mean = Float32Array.from(u);
+    if (c.vis !== v) { c.vis = v; for (const k of grid.ix) c.mean[k] = 0.8 * c.mean[k] + 0.2 * u[k]; }
     if (!crash && !c.crashOff && P.vk > 0) {
-      const G = grid.G, lim = (0.03 * P.mu2) / P.vk, u = v.u;
-      if (!c.mean) c.mean = Float32Array.from(u);
-      if (c.vis !== v) { c.vis = v; for (const k of grid.ix) c.mean[k] = 0.8 * c.mean[k] + 0.2 * u[k]; }
+      // under 0.3% of the bending stiffness (at 3%, the stiffened hat's crash was dropped while it still spread the
+      // lowest tone's energy upwards: that tone 25 dB too loud on the GPU, against 2 dB at 0.3%)
+      const G = grid.G, lim = (0.003 * P.mu2) / P.vk;
       const d = (k) => u[k] - c.mean[k];
       for (const k of grid.ix) {
         const gx = 0.5 * (d(k + 1) - d(k - 1)), gy = 0.5 * (d(k + G) - d(k - G));
@@ -148,8 +158,9 @@ export const hihat = {
     let bi = F_dk(-1,0)*(L2 + c + LU + LD - 4.0*l) + F_dk(1,0)*(R2 + c + RU + RD - 4.0*r)
            + F_dk(0,-1)*(D2 + c + LD + RD - 4.0*d) + F_dk(0,1)*(T2 + c + LU + RU - 4.0*t)
            - 4.0*F_dk(0,0)*lap;
-    // shut: 0 until the rod is down to where the edges touch, 1 from a millimetre below it
-    let shut = min(1.0, max(0.0, -actZ / ${lit(MM)}));
+    // shut: 0 until the rod is down to where the edges touch, 1 from half a millimetre below it (from a millimetre,
+    // a stiff hat just closed kept its lowest tone, ~350 Hz, for over a second)
+    let shut = min(1.0, max(0.0, -actZ / ${lit(0.5 * MM)}));
     let sd = $s0 + fingerDamp + $sf*F_felt(0,0) + $sc*shut;
     let inv = 1.0 / (1.0 + sd);
     ud = inv;

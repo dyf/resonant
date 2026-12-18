@@ -111,11 +111,12 @@ def run(sc):
         acc += u[mj, mi] + 0.5 * (u[mj, mi - 1] + u[mj, mi + 1] + u[mj - 1, mi] + u[mj + 1, mi])
         L, Lp = lap(u), lap(up)
         if plate:
-            Lc = lambda dx, dy: shift(L, dx, dy)  # Laplacian at a neighbour
-            bi = (shift(dk, -1, 0) * Lc(-1, 0) + shift(dk, 1, 0) * Lc(1, 0) + shift(dk, 0, -1) * Lc(0, -1)
-                  + shift(dk, 0, 1) * Lc(0, 1) - 4 * dk * L)
+            # biharmonic with variable stiffness, from a Laplacian (the Laplacian at each neighbour)
+            B = lambda La: (shift(dk, -1, 0) * shift(La, -1, 0) + shift(dk, 1, 0) * shift(La, 1, 0)
+                            + shift(dk, 0, -1) * shift(La, 0, -1) + shift(dk, 0, 1) * shift(La, 0, 1) - 4 * dk * La)
+            bi, bp = B(L), B(Lp)                         # the engines carry the previous step's
             sd = P['s0']
-            un = (2 * u - (1 - sd) * up - P['mu2'] * bi + P['s1'] * (L - Lp)) / (1 + sd)
+            un = (2 * u - (1 - sd) * up - P['mu2'] * bi + P['s1'] * (L - Lp) - P.get('s2', 0) * (bi - bp)) / (1 + sd)
         else:
             un = (2 * u - (1 - P['s0']) * up + P['c2'] * L + P['s1'] * (L - Lp)) / (1 + P['s0'])
         for peak, steps, start, g in hits:

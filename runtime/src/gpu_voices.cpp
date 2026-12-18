@@ -150,14 +150,18 @@ void hatSchedule(const Spec &spec, std::vector<double> &P, const Grid &grid, con
   if (!open || since < 0.05) c.off_ = false;
   bool crash = !open || since < 0.05;
   const int vk = paramIndex(spec, "vk"), mu2 = paramIndex(spec, "mu2"), cx = paramIndex(spec, "cx");
+  // the running average follows every state read back, not only those the test below sees: started from the state
+  // it was tested against and moved only there, the vibration read nothing at the first test
+  if (c.mean.empty()) c.mean.assign(u, u + grid.NN);
+  if (c.vis != visSeq) {
+    c.vis = visSeq;
+    for (std::uint32_t k : grid.ix) c.mean[k] = float(0.8 * c.mean[k] + 0.2 * u[k]);
+  }
   if (!crash && !c.off_ && P[std::size_t(vk)] > 0) {
     const long G = long(grid.G);
-    const double lim = (0.03 * P[std::size_t(mu2)]) / P[std::size_t(vk)];
-    if (c.mean.empty()) c.mean.assign(u, u + grid.NN);
-    if (c.vis != visSeq) {
-      c.vis = visSeq;
-      for (std::uint32_t k : grid.ix) c.mean[k] = float(0.8 * c.mean[k] + 0.2 * u[k]);
-    }
+    // under 0.3% of the bending stiffness (at 3%, the stiffened hat's crash was dropped while it still spread the
+    // lowest tone's energy upwards: that tone 25 dB too loud on the GPU, against 2 dB at 0.3%)
+    const double lim = (0.003 * P[std::size_t(mu2)]) / P[std::size_t(vk)];
     const auto d = [&](long k) { return double(u[k]) - double(c.mean[std::size_t(k)]); };
     for (std::uint32_t k : grid.ix) {
       const long q = long(k);

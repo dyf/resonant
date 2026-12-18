@@ -30,19 +30,19 @@ M2 mul(const M2 &A, const M2 &B) {
 
 ModalCoef modalCoef(const Spec &spec, const double *P) {
   const Modal &m = spec.modal;
-  return {P[m.k], P[m.s0], P[m.s1]};
+  return {P[m.k], P[m.s0], P[m.s1], m.s2 >= 0 ? P[m.s2] : 0};
 }
 double modalNonlinear(const Spec &spec, const double *P) {
   return spec.modal.nonlinear >= 0 ? P[spec.modal.nonlinear] : 0;
 }
 
 Bank makeBank(const Modes &modes, const ModalCoef &coef, unsigned K, double fs) {
-  const double k = coef.k, s0 = coef.s0, s1 = coef.s1;
+  const double k = coef.k, s0 = coef.s0, s1 = coef.s1, s2 = coef.s2;
   const double wMax = std::min(std::numbers::pi * 0.95, (2 * std::numbers::pi * AUDIBLE_HZ) / fs);
   std::vector<M2> stepMats;
   for (unsigned i = 0; i < modes.count; i++) {
-    const double a = (2 - k * modes.lambda[i] - s1 * modes.ell[i]) / (1 + s0),
-                 b = (1 - s0 - s1 * modes.ell[i]) / (1 + s0);
+    const double loss = s1 * modes.ell[i] + s2 * modes.lambda[i];
+    const double a = (2 - k * modes.lambda[i] - loss) / (1 + s0), b = (1 - s0 - loss) / (1 + s0);
     if (a * a >= 4 * b) break;   // not oscillatory (beyond the scheme's limit)
     const double theta = std::acos(a / (2 * std::sqrt(b)));
     if (K * theta >= wMax) break;   // modes are sorted, so the rest are higher

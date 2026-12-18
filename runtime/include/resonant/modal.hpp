@@ -21,9 +21,9 @@ namespace resonant {
 
 inline constexpr double AUDIBLE_HZ = 20000;   // modes above this are dropped
 
-/** The linear recursion's weights for parameters P (spec.modal: k, s0, s1). */
+/** The linear recursion's weights for parameters P (spec.modal: k, s0, s1, s2; s2 0 without one). */
 struct ModalCoef {
-  double k, s0, s1;
+  double k, s0, s1, s2;
 };
 ModalCoef modalCoef(const Spec &spec, const double *P);
 /** The plate coupling's strength for parameters P (0 without one). */

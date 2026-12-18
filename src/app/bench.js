@@ -118,7 +118,8 @@ export async function runBench({ band, output, threads }) {
       if (gpu) {
         // a grid at every rate, and a cymbal both crashing (its wash) and ringing clean (without it a hit rings on
         // its modes, off the GPU, so a finger holds it on the grid); the rest at 48 kHz
-        const runs = grid ? [...RATES.map((fs) => [fs, spec.coupling ? 'crash' : 'full', {}]), ...(spec.coupling ? [[48000, 'no wash', { wash: 0 }, true]] : [])] : [[48000, '', {}]];
+        // (a software GPU at 48 kHz only: its grids take many seconds a rate, and its rates tell nothing)
+        const runs = grid ? [...(software ? [48000] : RATES).map((fs) => [fs, spec.coupling ? 'crash' : 'full', {}]), ...(spec.coupling ? [[48000, 'no wash', { wash: 0 }, true]] : [])] : [[48000, '', {}]];
         for (const [fs, label, values, hold] of runs) {
           const r = await withRate(fs, () => withSettings([piece], values, () => onGpu([piece], undefined, hold)));
           const v = r?.vs[0], head = `${name} GPU${label ? ' ' + label : ''} at ${fs / 1000} kHz`;

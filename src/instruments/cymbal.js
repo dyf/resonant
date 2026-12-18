@@ -23,10 +23,10 @@ export const cymbal = {
   // grid size given to both put the mic and the strokes elsewhere on the plate, the ride 20% louder on the GPU
   grid: { gpu: { G: 64, R: (64 * 12) / 28 }, cpu: { G: 28, R: 12 } },
   stepsPerSample: { gpu: 4, cpu: 4 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
-  params: ['mu2', 's0', 's1', 'vk'],
+  params: ['mu2', 's0', 's1', 's2', 'vk'],
   ramps: ['mu2'],                   // glides through a batch when the control moves (engine/params.js)
   fields: ['dk'],                  // bending stiffness: 1 in the bell, thinner towards the edge
-  carries: ['lp'],
+  carries: ['lp', 'bp'],
   helpers: [],
   // von Karman coupling through the lowest in-plane stress modes, strength $vk (see src/engine/coupling.js)
   // the stretching crash; VK_KIND=vk at build time swaps in the von Karman stress modes (airyModes of them; README)
@@ -52,23 +52,30 @@ export const cymbal = {
       let r = (K * fs) / 48000.0;                       // steps per 48 kHz sample: keeps tones and decay rate-independent
       let mu = ((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0)) / r;   // per-step stiffness
       let T60 = 0.6 + 26.0 * pow(1.0 - damp, 4.5);         // ~27 s untouched; a thin crash 5 s, a ride 15 s
-      // s1, the loss that grows with frequency: a thick cymbal throws its highs into the air sooner (a ride 2 s at 8 kHz)
-      // s1 was tuned at 4 steps per 48 kHz sample; coupling strength per step^2: 300 per (48 kHz sample)^2 at full wash
-      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((3.7e-6 + 6e-6 * damp + 1.4e-5 * tension * tension) * 4.0) / r; $vk = (300.0 * wash) / (r * r);`,
+      // s1, the loss that grows with frequency (the metal's own, and a hand's damping); s2, the one that grows with its
+      // square: the air. A plate radiates well only above its coincidence frequency, which falls as it thickens: a
+      // ride's is round 8 kHz, so its highs drop fast in the first tenth of a second and the octave below rings on
+      // (4 s at 4 kHz, 2 at 8), where a crash's is above the audible highs. Both tuned at 4 steps per 48 kHz sample;
+      // coupling strength per step^2: 300 per (48 kHz sample)^2 at full wash
+      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((3.7e-6 + 6e-6 * damp) * 4.0) / r;
+      $s2 = (2.6e-5 * tension * tension * 4.0) / r; $vk = (300.0 * wash) / (r * r);`,
   },
   steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
   setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },
   /**
    * Linear part for the modal engine (src/modal). One explicit step is
-   *   (1 + s0) u' = 2u - (1 - s0) u_ - k B u + s1 L (u - u_)
+   *   (1 + s0) u' = 2u - (1 - s0) u_ - k B u + s1 L (u - u_) - s2 B (u - u_)
    * with B and L read off this instrument's own update by probing.
    */
   modal: {
     operators: { B: { params: { mu2: 1 }, sign: -1 }, L: { params: { s1: 1 }, sign: 1 } },
-    coef: (P) => ({ k: P.mu2, s0: P.s0, s1: P.s1 }),
+    coef: (P) => ({ k: P.mu2, s0: P.s0, s1: P.s1, s2: P.s2 }),
     kMin: (K, fs) => ((0.5 * (SIZE_REF / 22) ** 2) / ((K * fs) / 48000)) ** 2,   // softest plate (thinnest, largest): bounds which modes can be audible
     nonlinear: (P) => P.vk,                      // wash: strength of the plate coupling
-    carries: { lp: { op: 'L', of: 'prev' } },    // C_lp is the previous step's Laplacian
+    // the previous step's Laplacian and biharmonic. A new step count retimes only L carries (engine/params.js
+    // carriesFor, the hosts' retime passes): bp keeps the old step's for one step, its loss off by under 0.2% of a
+    // step's change in the highest modes
+    carries: { lp: { op: 'L', of: 'prev' }, bp: { op: 'B', of: 'prev' } },
   },
   pitch: () => null,
   noPitch: ['No pitch', 'hundreds of crowded partials · try the bell'],
@@ -85,7 +92,8 @@ export const cymbal = {
     let sd = $s0 + fingerDamp;
     let inv = 1.0 / (1.0 + sd);
     ud = inv;
-    un = (2.0*c - (1.0 - sd)*PREV - $mu2*bi + $s1*(lap - C_lp)) * inv - hitF - fingerForce;
+    un = (2.0*c - (1.0 - sd)*PREV - $mu2*bi + $s1*(lap - C_lp) - $s2*(bi - C_bp)) * inv - hitF - fingerForce;
     C_lp = lap;
+    C_bp = bi;
   `,
 };

@@ -387,7 +387,9 @@ does it for them, so the page does no per-sample work.
   worker instead was no faster and dropped out more, and needed a specially served page: docs/native.md step
   11.) Natively (`resonant render`, the Python module) a grid voice too slow for one thread's share also has
   its rows split across up to six threads on one die, with the same bytes (docs/native.md step 12): the 8 s
-  groove renders in 1.01 s on all threads, against 1.50 s with a thread a voice.
+  groove renders in 1.01 s on all threads, against 1.50 s with a thread a voice (measured before the hi-hat
+  was stiffened to its real pitches: it takes 2.1 times the work since, and the groove about 1.4 times the
+  time, docs/headless.md "Speed").
 - **Kick and toms in the kit's kernel:** the two-head modal kernel (`kick/wgsl.js`) is one of the kit's
   workgroups too: on the RTX 2080 Ti the whole kit, eight instruments (drum, cymbal, hi-hat, snare, kick and
   three toms), runs at about 1× real time with every one of them ringing at once, no slower than the four grid
@@ -594,11 +596,14 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   the whole kit, by what each choice sounds like (measured against the offline
   renders) and the room the CPU and GPU have, and steps sizes, backends and then
   the simulation rate down when overloaded (docs/native.md step 14). Even the
-  CPU's finest hi-hat is short of the offline renders' grid under 500 Hz.
+  CPU's finest hi-hat (48) is 35 dB short of the offline renders' grid in the
+  octave under 700 Hz, where a real hat's lowest tones are.
 - The cymbal is a flat plate held at its edge, and its crash is a local
   stretching model, not full von Kármán plate theory (that variant exists but is
   too slow for real time). On the CPU the crash runs at about 1.5× real time at
-  28×28 (the hi-hat at 32×32 about 1.7×, in Chrome on a desktop core).
+  28×28 (the hi-hat at 32×32 was about 1.7×, in Chrome on a desktop core,
+  before it was stiffened to its real pitches; it takes 2.1 times the work since,
+  more than one core has for it there).
 - The crash runs at about 1.6× real time on an RTX 2080 Ti with the GPU to itself;
   heavy other GPU work (training) can push it under.
 - The engine skeleton (hits, finger, mic, energy) exists in two hand-written
