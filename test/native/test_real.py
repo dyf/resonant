@@ -180,8 +180,25 @@ def test_hihat_pedal():
     """open, the hats ring for seconds; half-open they sizzle for one or two; closed they stop"""
     t = {p: ring(played('hihat', 5, pedal=p), 4000) for p in (0, 0.15, 0.6, 0.85, 1)}
     assert 3.5 <= t[0] <= 6 and 3.5 <= t[0.15] <= 6 and 1 <= t[0.6] <= 2.5 and t[0.85] < 0.4 and t[1] < 0.4, t
-    coarse = ring(played('hihat', 5, pedal=0.85, gridSize=COARSE), 4000)
-    assert coarse < 0.4, coarse
+    # and on every grid the page's Auto may give it on a CPU (src/app/grids.js: 32, 40, 48)
+    for G in (32, 40, 48):
+        coarse = ring(played('hihat', 5, pedal=0.85, gridSize=Grid(cpu=G)), 4000)
+        assert coarse < 0.4, (G, coarse)
+        assert ring(played('hihat', 5, pedal=0, gridSize=Grid(cpu=G)), 4000) > 2.5, G
+
+
+def test_finer_cpu_grids_are_closer():
+    """Auto's finer CPU grids bring a plate nearer the fine one the offline renders play: the hi-hat's 500 Hz, gone on
+    32, is back on 40, and its level and the ride's come nearer (docs/native.md, "Auto's grid sizes")"""
+    def bands(piece, grid=None, **c):
+        x = played(piece, 3, **({**c, 'gridSize': Grid(cpu=grid)} if grid else c))[:int(1.5 * FS)]
+        return np.array([10 * np.log10(np.mean(octave(x, f)**2)) for f in (500, 4000)] + [10 * np.log10(np.mean(x**2))])
+    fine = bands('hihat', pedal=0)
+    d32, d40 = bands('hihat', 32, pedal=0) - fine, bands('hihat', 40, pedal=0) - fine
+    assert d32[0] < -25 and d40[0] > -8, (d32, d40)
+    assert abs(d40[2]) < abs(d32[2]) - 2, (d32, d40)
+    ride = bands('ride')
+    assert abs((bands('ride', 44) - ride)[2]) < abs((bands('ride', 28) - ride)[2]) - 1.5
 
 
 @pytest.mark.parametrize('pedal', [0.75, 0.85, 1])
