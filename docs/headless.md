@@ -317,8 +317,8 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 22 |
 | Toms' stick at 4, 8 kHz, under the note (close mics) | 14–24, 18–28 dB | 18–21, 20–24 dB |
 | Toms' highs, 60 dB down at 4, 8 kHz (close mics) | 0.2–0.3, 0.1–0.2 s | 0.25, 0.07–0.09 s |
-| Hi-hat closed, half, open (4 kHz) | 0.2–0.4, 1.6–1.9, ~5 s | 0.3, 1.9, 4.8 s |
-| Hi-hat closed, at 250 Hz | 0.3–0.7 s (one 1.9) | 0.5 s |
+| Hi-hat closed, half, open (4 kHz) | 0.2–0.4, 1.6–1.9, ~5 s | 0.3, 1.7, 5.4 s |
+| Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 42–69 dB | 70–79 dB |
 | Crash at 1, 4, 8 kHz | 4.7–5, 2.5–3.4, 1.7–2.5 s | 5.1, 3.4, 2.4 s |
 | Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 10, 4.0, 1.9 s |
 | Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 8, 20, 44 |
@@ -329,6 +329,10 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 The cymbals lose their highs to the air with a loss that grows as the frequency's square (`s2` in
 `src/instruments/cymbal.js`), as a plate does through its coincidence frequency: that is round 8 kHz for a ride, so
 its highs fall fast at first and its octave below rings on, while a thin crash's is above the highs that matter.
+A hi-hat is thick for its size: its plates are 1.7 times as stiff as the cymbal's (`STIFF` in
+`src/instruments/hihat.js`), so its lowest tones are at 390–425 Hz, as real ones are. (They were an octave lower,
+and as a stroke's stretching let go they settled into the 250 Hz octave: a hum that grew for a few tenths of a
+second.) It takes 6 steps a sample instead of 4 for it, and the pedal presses the closed hat 2 mm instead of 1.5.
 
 Still short of the real ones:
 - The kick's click rings on about 10 dB too faintly at 4 kHz after its first 30 ms, against Naked Drums' inside mic.
@@ -338,10 +342,6 @@ Still short of the real ones:
   the snares off, its head rings long enough there: the wires damp it. Real wires lie on the bottom head; ours press
   on the one the stick hits, and lighter wires didn't help.
 - The ride's highs fall too slowly in their first tenth of a second (above); from 0.3 s they fall as real ones do.
-- The open and half-open hi-hats' lowest tones are near 250 Hz, an octave under real ones (390–420 Hz). As the
-  stroke's stretching lets go they settle back down into that octave, so a low hum grows for a few tenths of a
-  second. A hat 1.7 times as stiff puts them where real ones are, but needs 6 steps a sample instead of 4, and a
-  new tuning of the closed hat.
 - The guitar's low strings lose their highest overtones a little early.
 `examples/song.json` plays every piece, exactly on the grid: `resonant render examples/song.json --spectrogram song.png`.
 `examples/funk.json` does too, swung and with `feel` 0.5.
@@ -350,5 +350,7 @@ Still short of the real ones:
 
 The groove (8 s) renders natively in 1.01 s on all threads (about 8 times real time), against 1.50 s with a
 thread a voice: step 12 splits the slowest voice, the hi-hat, by rows (`docs/native.md`, step 12, measured on a
-Ryzen 9 9900X). Those are at the grids the page plays live. An offline render now takes the finer ones (above),
+Ryzen 9 9900X). Those are at the grids the page plays live, before the hi-hat was stiffened (above): it takes
+2.1 times the work since. `examples/groove.json` run to 8 s on those grids went from 1.39 s on all threads to 1.98
+(3.05 to 4.65 s on one), and the hi-hat alone from 1.34 to 2.87 s, best of 3. An offline render now takes the finer ones (above),
 at about a third of the speed: `examples/groove.json` (6 s) in 2.9 s, against 1.0 s; `gridSize` has the old ones back.
