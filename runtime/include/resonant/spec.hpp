@@ -57,13 +57,14 @@ struct ModalCarry {
 };
 /**
  * The linear part, for playing with modes (spec.modal; build/kit-data.js). One explicit step is
- *   (1 + s0) u' = 2u - (1 - s0) u_ - k B u + s1 L (u - u_)
- * with k, s0, s1 parameters (by index) and B, L probed. nonlinear: the plate coupling's strength (-1: none).
+ *   (1 + s0) u' = 2u - (1 - s0) u_ - k B u + s1 L (u - u_) - s2 B (u - u_)
+ * with k, s0, s1, s2 parameters (by index; s2 -1: none) and B, L probed. nonlinear: the plate coupling's strength
+ * (-1: none).
  */
 struct Modal {
   bool on = false;
   std::vector<Probe> operators;
-  int k = -1, s0 = -1, s1 = -1, nonlinear = -1;
+  int k = -1, s0 = -1, s1 = -1, s2 = -1, nonlinear = -1;
   double lambdaMax = 0;   // the largest eigenvalue that can ever be audible (src/modal/bank.js lambdaBound)
   std::vector<ModalCarry> carries;
 };

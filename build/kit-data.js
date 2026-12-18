@@ -92,9 +92,10 @@ function modalData(spec) {
   if (!m) return null;
   const idx = (p) => { const i = spec.params.indexOf(p); if (i < 0) throw new Error(`${spec.id}: no parameter ${p}`); return i; };
   const coef = (w) => paramOf(spec, (P) => m.coef(P)[w], `coef().${w}`);
+  const has = (w) => m.coef(Object.fromEntries(spec.params.map((p) => [p, 1])))[w] !== undefined;
   return {
     operators: Object.entries(m.operators).map(([name, op]) => ({ name, params: Object.entries(op.params).map(([p, v]) => [idx(p), v]), sign: op.sign })),
-    k: coef('k'), s0: coef('s0'), s1: coef('s1'), nonlinear: paramOf(spec, m.nonlinear, 'nonlinear'),
+    k: coef('k'), s0: coef('s0'), s1: coef('s1'), s2: has('s2') ? coef('s2') : -1, nonlinear: paramOf(spec, m.nonlinear, 'nonlinear'),
     lambdaMax: lambdaBound(spec),
     carries: Object.entries(m.carries ?? {}).map(([name, c]) => ({ name, op: c.op, of: c.of })),
   };
@@ -121,7 +122,7 @@ function modalInc(m) {
   if (!m) return '{}';
   const ops = m.operators.map((o) => `{${str(o.name)}, {${o.params.map(([i, v]) => `{${i}, ${num(v)}}`).join(', ')}}, ${num(o.sign)}}`).join(', ');
   const carries = m.carries.map((c) => `{${str(c.name)}, ${str(c.op)}, ${c.of === 'prev'}}`).join(', ');
-  return `{true, {${ops}}, ${m.k}, ${m.s0}, ${m.s1}, ${m.nonlinear}, ${num(m.lambdaMax)}, {${carries}}}`;
+  return `{true, {${ops}}, ${m.k}, ${m.s0}, ${m.s1}, ${m.s2}, ${m.nonlinear}, ${num(m.lambdaMax)}, {${carries}}}`;
 }
 
 /** C++ aggregate initialisers for resonant::Spec, one per instrument (runtime/include/resonant/spec.hpp). */

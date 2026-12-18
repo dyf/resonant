@@ -2,50 +2,50 @@
  "cymbal 0: not ready (3 blocks)": {
   "sha": "bbab47f0f579f5c7cdd0a1005ea8860d"
  },
- "cymbal 10: soft (60 blocks)": {
-  "sha": "5324bdb3fdb1798ad1b04914413efcf2"
+ "cymbal 10: soft (150 blocks)": {
+  "sha": "75994f67c20b53307c85ed671b031a0e"
  },
  "cymbal 11: cleared (260 blocks)": {
-  "sha": "8d8bbd70b3c8e6822db17ce8bb504534"
+  "sha": "9bb82f7dfa515c4dc69f165cc0c90e52"
  },
  "cymbal 12: woken by the mic (30 blocks)": {
-  "sha": "63b1370feadb534c1fbf1548ccf2fdd5"
+  "sha": "6b9219df29ffe51c37b08b377503367e"
  },
  "cymbal 13: asleep again (200 blocks)": {
-  "sha": "f1b441d94b061c19231da601062572df"
+  "sha": "f37722a9c6643cc4ce12cd8bb0c6437f"
  },
  "cymbal 14: a hit later (300 blocks)": {
-  "sha": "1d2895711cab68b616b1acb6c98fa5f5"
+  "sha": "db2643852f7cbc6cf1f34cfd884adbd1"
  },
  "cymbal 15: woken (120 blocks)": {
-  "sha": "37af975919fa349fb4fc403d0c3ed845"
+  "sha": "1fcc895166c6976c6f19161d67491131"
  },
  "cymbal 1: struck, no modes (30 blocks)": {
-  "sha": "b34b12f9f41f52d4a4ed00ec752f8d7e"
+  "sha": "a8560d09fdb4c1a81f4d8c995c7bd964"
  },
  "cymbal 2: ringing (300 blocks)": {
-  "sha": "f40a2b631d721fd5008ecdc1b62c92b1"
+  "sha": "9441fac9fcb6128ce64546cb54f2c75c"
  },
  "cymbal 3: finger (40 blocks)": {
-  "sha": "28acff9be741d39d84c3fd75e1e50a6a"
+  "sha": "eb3f5f43d2fb32fa3fcae2c45c627069"
  },
  "cymbal 4: finger off (20 blocks)": {
-  "sha": "df4cc2ce92992488b239a2ac13ccf18c"
+  "sha": "83af2e149e9a2d5b4eb630a15a4062c1"
  },
  "cymbal 5: new mic (60 blocks)": {
-  "sha": "c397a68bc25894aeacbeaa46ef31f287"
+  "sha": "dbacdba15c0c117364a716a5bfdafd69"
  },
  "cymbal 6: more steps (80 blocks)": {
-  "sha": "c87c87875fa21868b7c0ed861b833d7c"
+  "sha": "484e428468c8b0803e667395eaabfa0c"
  },
  "cymbal 7: steps back (200 blocks)": {
-  "sha": "e0863a0d8c36854a659e319565e13ced"
+  "sha": "54501177d89097406e3bd976cfc90c74"
  },
  "cymbal 8: glide (40 blocks)": {
-  "sha": "6f819dacbe8bbe9becddf38e457309b1"
+  "sha": "8a195f69e64886d5876f761ba50e2f57"
  },
- "cymbal 9: settling (50 blocks)": {
-  "sha": "2596f907c96bc4c80e45aa3890746bd1"
+ "cymbal 9: settling (65 blocks)": {
+  "sha": "f10b043a7beb30cd3ee325d463ab621b"
  },
  "guitar 0: strum (60 blocks)": {
   "sha": "f8d780073cb864c051498fa0d19313c9"
