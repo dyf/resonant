@@ -43,7 +43,7 @@ npm run golden:spectra  # regenerate test/spectra/golden.json (the modal instrum
 ```
 
 CI (`.github/workflows/ci.yml`, on Linux) builds all of it and runs every suite on each pull request and each
-push to `main`; a push to `main` also keeps the built page (`resonant.html`, `resonant-dev.html`) as an artifact
+push to `main`, in three jobs side by side (the unit and engine tests, the native tests, the browser tests); a push to `main` also keeps the built page (`resonant.html`, `resonant-dev.html`) as an artifact
 of the run, for 90 days. There is no GPU there: the native GPU tests skip, and the page's run on software WebGPU.
 
 ## Headless
