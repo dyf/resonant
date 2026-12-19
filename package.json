@@ -2,6 +2,7 @@
   "name": "resonant",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Real-time physical drum and cymbal simulator: instrument physics written once, run on WebGPU or WebAssembly",
   "scripts": {

@@ -629,3 +629,8 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   turns the whole head's motion to it (and the close mic with it), so two strokes at different angles don't
   ring side by side as they would on a real head. Only the close mic and the picture show the angle.
 - Tested in Chromium. Safari and Firefox are untested.
+
+## License
+
+MIT: see [LICENSE](LICENSE). The recordings the kit was tuned against are not part of this repository; their
+measured numbers are, with their sources credited in `docs/headless.md`.
