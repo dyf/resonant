@@ -24,7 +24,7 @@ runs:
 
     - uses: mymindstorm/setup-emsdk@v16
       with:
-        version: 7.0.4
+        version: 7.0.5
         actions-cache-folder: emsdk-cache
 
     - name: Ninja

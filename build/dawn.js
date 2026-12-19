@@ -24,15 +24,15 @@ export const DEPS = join(root, '.deps');
 export const DAWN = {
   native: {
     'win32-x64': {
-      url: 'https://github.com/mmozeiko/build-dawn/releases/download/2026-12-06/dawn-x64-2026-12-06.zip',
-      sha256: '4372c8a9cc1f3a871c72b3d2d6a4d1a5a09cfcea9b11b642861615feaa786be9',
-      dir: 'dawn-x64-2026-12-06', inner: 'dawn-x64',
+      url: 'https://github.com/mmozeiko/build-dawn/releases/download/2026-12-13/dawn-x64-2026-12-13.zip',
+      sha256: '9428f2650594fc2c38f38e6398c9223f36fa0485236d4d8256dc6313470ed7c2',
+      dir: 'dawn-x64-2026-12-13', inner: 'dawn-x64',
     },
   },
   emscripten: {
-    url: 'https://github.com/google/dawn/releases/download/v20261209.214942/emdawnwebgpu_pkg-v20261209.214942.zip',
-    sha256: 'b150acdd770b5376c4a552818518701c0713385119dc3fdd1b9a52669ac6ecec',
-    dir: 'emdawnwebgpu-v20261209.214942', inner: 'emdawnwebgpu_pkg',
+    url: 'https://github.com/google/dawn/releases/download/v20261217.201829/emdawnwebgpu_pkg-v20261217.201829.zip',
+    sha256: '6c822019a923fb99984db7a5d9ef70fdd0d4fc3c3047f0067a18bed2746017f4',
+    dir: 'emdawnwebgpu-v20261217.201829', inner: 'emdawnwebgpu_pkg',
   },
 };
 
