@@ -26,6 +26,8 @@ export const SIZES = { hihat: [24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 72, 8
 // the cymbal's is its own (spec.modal.operators.B); the hi-hat's contact off (no stiffness), its squeeze film's
 // narrowest gap kept above 0 (it divides by it)
 const B_PROBE = { hihat: { params: { mu2: 1, sm: 1 }, sign: -1 } };
+/** The grid an instrument was tuned on (spec.grid.tuned; else the GPU's). */
+export const tunedG = (spec) => spec.grid.tuned ?? spec.grid.gpu.G;
 
 /** The lowest n tones of an instrument's plate on a G² grid, as sqrt(lambda) (R / R_tuned)^2: proportional to Hz. */
 export function tones(spec, G, n = N_TONES) {
@@ -49,9 +51,9 @@ export function tones(spec, G, n = N_TONES) {
 
 /** The factor on mu for each size: { G: factor }. */
 export function factors(spec, sizes = SIZES[spec.id]) {
-  const want = tones(spec, spec.grid.gpu.G), out = {};
+  const T = tunedG(spec), want = tones(spec, T), out = {};
   for (const G of sizes) {
-    const f = G === spec.grid.gpu.G ? want : tones(spec, G);
+    const f = G === T ? want : tones(spec, G);
     const r = f.map((x, i) => want[i] / x).sort((a, b) => a - b);
     out[G] = Number((0.5 * (r[(r.length - 1) >> 1] + r[r.length >> 1])).toFixed(4));
     console.log(`${spec.id} ${G}: ${out[G]}`);
@@ -62,7 +64,7 @@ export function factors(spec, sizes = SIZES[spec.id]) {
 if (process.argv[1]?.endsWith('grid_tune.js')) {
   const rows = Object.keys(SIZES).map((id) => {
     const mu = factors(INSTRUMENTS[id]);
-    return `  ${id}: { ref: ${INSTRUMENTS[id].grid.gpu.G}, mu: { ${Object.entries(mu).map(([G, f]) => `${G}: ${f}`).join(', ')} } },`;
+    return `  ${id}: { ref: ${tunedG(INSTRUMENTS[id])}, mu: { ${Object.entries(mu).map(([G, f]) => `${G}: ${f}`).join(', ')} } },`;
   });
   writeFileSync(join(ROOT, 'src', 'instruments', 'grid-tune.js'), `/* Made by test/reference/grid_tune.js: for each grid size, the factor on the stiffness per step (mu) that puts
    the plate's lowest ${N_TONES} tones where the tuned grid (ref) has them (the median of their ratios). */

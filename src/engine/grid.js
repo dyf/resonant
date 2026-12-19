@@ -8,16 +8,31 @@ import { geometryOf } from '../lang/geometry.js';
  * Cells within STENCIL_RADIUS of the grid edge are never inside. The outline and
  * the fields are the instrument's geometry (spec.geometry, src/lang/geometry.js);
  * ui.shape picks the outline where there are several.
+ *
+ * A free edge (spec.geometry.edge 'free': a cymbal's rim): the grid also holds the ring of cells just outside the
+ * outline (each with an inside neighbour, diagonals too: a plate's twisting reaches its cells' corners). Its fields give them no bending stiffness (the instrument's dk is 0
+ * there), so the moment vanishes at the rim and the rim moves as it will: without them every cell outside stays 0
+ * and holds the rim still (simply supported).
  */
 export function buildGrid(spec, G, R, ui = {}) {
   const NN = G * G, M = STENCIL_RADIUS, geo = geometryOf(spec);
   const inside = new Uint8Array(NN), ix = [], fields = {};
   for (const f of spec.fields) fields[f] = new Float32Array(NN);
-  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
-    const k = j * G + i, x = (i + 0.5 - G / 2) / R, y = (j + 0.5 - G / 2) / R;
-    const ok = i >= M && j >= M && i < G - M && j < G - M && geo.mask(x, y, ui);
-    if (!ok) continue;
-    inside[k] = 1; ix.push(k);
+  const at = (i) => (i + 0.5 - G / 2) / R;
+  for (let j = M; j < G - M; j++) for (let i = M; i < G - M; i++) if (geo.mask(at(i), at(j), ui)) inside[j * G + i] = 1;
+  if (spec.geometry.edge === 'free') {
+    const ring = [];
+    for (let j = M; j < G - M; j++) for (let i = M; i < G - M; i++) {
+      const k = j * G + i;
+      if (!inside[k] && (inside[k - 1] || inside[k + 1] || inside[k - G] || inside[k + G]
+        || inside[k - G - 1] || inside[k - G + 1] || inside[k + G - 1] || inside[k + G + 1])) ring.push(k);
+    }
+    for (const k of ring) inside[k] = 1;
+  }
+  for (let k = 0; k < NN; k++) {
+    if (!inside[k]) continue;
+    const x = at(k % G), y = at((k / G) | 0);
+    ix.push(k);
     for (const f of spec.fields) fields[f][k] = geo.fields[f](x, y);
   }
   return { G, R, NN, inside, ix: Uint32Array.from(ix), fields, tex: maskTexture(G, inside, ix), shape: ui.shape };

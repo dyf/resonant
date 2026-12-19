@@ -181,19 +181,21 @@ def test_hihat_pedal():
     """open, the hats ring for seconds; half-open they sizzle for one or two; closed they stop"""
     t = {p: ring(played('hihat', 5, pedal=p), 4000) for p in (0, 0.15, 0.6, 0.85, 1)}
     assert 3.5 <= t[0] <= 6 and 3.5 <= t[0.15] <= 6 and 1 <= t[0.6] <= 2.5 and t[0.85] < 0.4 and t[1] < 0.4, t
-    # and on every grid the page's Auto may give it on a CPU (src/app/quality.js: 32, 40, 48, 56)
-    for G in (32, 40, 48, 56):
+    # and on every grid the page's Auto may give it on a CPU (src/app/quality.js: 40, 48, 56)
+    for G in (40, 48, 56):
         coarse = ring(played('hihat', 5, pedal=0.85, gridSize=Grid(cpu=G)), 4000)
         assert coarse < 0.4, (G, coarse)
         assert ring(played('hihat', 5, pedal=0, gridSize=Grid(cpu=G)), 4000) > 2.5, G
 
 
-@pytest.mark.parametrize('piece,grids', [('hihat', (32, 40, 48, 56)), ('ride', (28, 36, 44, 52)), ('crash', (28, 36, 44, 52))])
+@pytest.mark.parametrize('piece,grids', [('hihat', (40, 48, 56)), ('ride', (28, 36, 44, 52)), ('crash', (28, 36, 44, 52))])
 def test_finer_cpu_grids_are_closer(piece, grids):
     """Every CPU grid plays the plate the offline renders' fine grid does, short only of the tones above its finest
-    wave: the hi-hat's lowest tones (400 Hz, in the 500 Hz octave) are there on all of them, and each finer grid
-    brings the 8 kHz octave nearer, the finest to within a few dB everywhere (docs/native.md, step 15).
-    (When a coarse grid was a smaller, stiffer plate, the hat's 500 Hz octave was 35 dB short on every CPU grid.)"""
+    wave: the hi-hat's 500 Hz octave (its 400-450 Hz group) is there on all of them, and each finer grid brings the
+    cymbals' 8 kHz octave nearer, the finest to within a few dB everywhere (docs/native.md, step 15). The hi-hat's
+    free rims ring its highs on every grid: its 8 kHz octave is within 4 dB on all, in no order.
+    (When a coarse grid was a smaller, stiffer plate, the hat's 500 Hz octave was 35 dB short on every CPU grid; set
+    free, 32² is 5.4 dB short, and Auto no longer offers it.)"""
     c = {'pedal': 0} if piece == 'hihat' else {}
     def bands(grid=None):
         x = played(piece, 3, **({**c, 'gridSize': Grid(cpu=grid)} if grid else c))[:int(1.5 * FS)]
@@ -203,15 +205,18 @@ def test_finer_cpu_grids_are_closer(piece, grids):
     if piece == 'hihat':
         assert all(abs(v[0]) < 4 for v in d.values()), d
     high = [abs(d[G][3]) for G in grids]
-    assert all(a > b for a, b in zip(high, high[1:])), d
+    if piece == 'hihat':
+        assert max(high) < 4, d
+    else:
+        assert all(a > b for a, b in zip(high, high[1:])), d
     assert np.all(np.abs(d[grids[-1]]) < 6), d
 
 
 @pytest.mark.parametrize('pedal', [0.75, 0.85, 1])
 def test_closed_hihat(pedal):
     """shut, the whole sound stops together, in about 0.3 s, with highs that don't go dead before the rest (0.1 s);
-    and no hum left over round 250 Hz (it rang 1.5 s). The hat's lowest tones are near 400 Hz, as real ones', so its
-    250 Hz octave holds little: judged by how loud it stays, not how long (real closed hats: 50-69 dB under the
+    and no hum left over round 250 Hz (it rang 1.5 s). The hat's 250 Hz octave holds its two-lobed bends (180-250 Hz)
+    and little else: judged by how loud it stays, not how long (real closed hats: 50-69 dB under the
     stroke's loudest octave from 0.3 to 0.6 s). The rings are measured over the first second: after it every octave
     meets a floor 55-60 dB under the stroke that the damping doesn't move (not the plates ringing)."""
     x = played('hihat', 5, pedal=pedal)

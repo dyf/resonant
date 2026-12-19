@@ -8,10 +8,10 @@ namespace resonant {
 
 namespace {
 
-GeometryFn outlineOf(const Spec &spec, std::string_view shape) {
+const Outline &outlineOf(const Spec &spec, std::string_view shape) {
   for (const Outline &o : spec.outlines)
-    if (o.name == shape) return o.inside;
-  return spec.outlines.front().inside;
+    if (o.name == shape) return o;
+  return spec.outlines.front();
 }
 
 void maskTexture(Grid &g) {
@@ -38,7 +38,8 @@ void maskTexture(Grid &g) {
 }  // namespace
 
 Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape) {
-  return buildGrid(outlineOf(spec, shape), spec.fieldFns, G, R);
+  const Outline &o = outlineOf(spec, shape);
+  return buildGrid(o.inside, spec.fieldFns, G, R, o.freeEdge);
 }
 
 Grid roundGrid(unsigned G, double R) {
@@ -46,18 +47,33 @@ Grid roundGrid(unsigned G, double R) {
   return buildGrid([](double x, double y) { return double(x * x + y * y < 1.0); }, {}, G, R);
 }
 
-Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsigned G, double R) {
+Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsigned G, double R, bool freeEdge) {
   Grid g;
   g.G = G; g.R = R; g.NN = std::size_t(G) * G;
   g.inside.assign(g.NN, 0);
   g.fields.assign(fieldFns.size(), std::vector<float>(g.NN, 0.0f));
   const unsigned M = STENCIL_RADIUS;
+  for (unsigned j = M; j < G - M; j++)
+    for (unsigned i = M; i < G - M; i++) {
+      const double x = (i + 0.5 - G / 2.0) / R, y = (j + 0.5 - G / 2.0) / R;
+      if (inside(x, y) != 0) g.inside[std::size_t(j) * G + i] = 1;
+    }
+  if (freeEdge) {   // the rim's ring (src/engine/grid.js)
+    std::vector<std::uint8_t> ring(g.NN, 0);
+    for (unsigned j = M; j < G - M; j++)
+      for (unsigned i = M; i < G - M; i++) {
+        const std::size_t k = std::size_t(j) * G + i;
+        if (!g.inside[k] && (g.inside[k - 1] || g.inside[k + 1] || g.inside[k - G] || g.inside[k + G] || g.inside[k - G - 1] ||
+                             g.inside[k - G + 1] || g.inside[k + G - 1] || g.inside[k + G + 1]))
+          ring[k] = 1;
+      }
+    for (std::size_t k = 0; k < g.NN; k++) g.inside[k] |= ring[k];
+  }
   for (unsigned j = 0; j < G; j++)
     for (unsigned i = 0; i < G; i++) {
       const std::size_t k = std::size_t(j) * G + i;
+      if (!g.inside[k]) continue;
       const double x = (i + 0.5 - G / 2.0) / R, y = (j + 0.5 - G / 2.0) / R;
-      if (!(i >= M && j >= M && i < G - M && j < G - M && inside(x, y) != 0)) continue;
-      g.inside[k] = 1;
       g.ix.push_back(std::uint32_t(k));
       for (std::size_t f = 0; f < fieldFns.size(); f++) g.fields[f][k] = float(fieldFns[f](x, y));
     }

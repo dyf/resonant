@@ -226,24 +226,45 @@ its stretching crash; what is new is in the engine:
   rest gap follows the cymbals' bow towards each other, and the bottom one is
   tilted, so the edges meet first on one side (half-open slosh).
 - **GPU: one workgroup per cymbal** (`engine/wgsl-split.js`), each holding a
-  quarter-size window of the grid, so the default grid can be 88 rather than
-  the 64 one workgroup could hold (64 sounded much too clean). Each step the
+  half of the grid (and three rows more above and below, for the free rims'
+  ring), so a grid can be 88 rather than the 64 one workgroup could hold (with
+  pinned rims, 64 sounded much too clean). The two workgroups meet at a barrier
+  every step, a few µs whatever the grid, so the step count sets the cost, and
+  the stiffened hat needs 19 steps a sample on 88², 10 on 64², 6 on 48². On an
+  RTX 5070 Ti the GPU kit with a hat stroke every quarter second ran half-open
+  (the plates touching, so every step swaps and solves the contact) at 0.64×
+  real time with the hat on 64², 0.78× on 56², 1.21× on 48². So offline renders
+  take 88² and the GPU plays 48² live, 2.9 dB from the offline render by Auto's
+  measure (`src/app/quality.js`), as near as the CPU's 48². Each step the
   facing cells' values are swapped through a storage buffer, with a spin
   barrier between the two workgroups — about 2 µs a step, whatever the grid.
 - **Skipping work that can't matter** (`spec.schedule`, decided per batch from
   the last state read back): the swap and contact while the cymbals can't come
   within 1 mm of each other, and the crash while they are apart and its
-  stretching is under 0.3% of the bending stiffness (the crash stays on whenever
+  stretching is under 0.1% of the bending stiffness (0.3% until the hat was
+  stiffened, which then cut the wash so early that the 48² GPU hat rang as bare
+  tones) (the crash stays on whenever
   they touch: a closed hat's pressed shape is stiffened by it). On an RTX 2080
-  Ti at 48 kHz and grid 88 (GPU time alone, measured before the hat was made 1.7
-  times as stiff, which takes it from 4 to 5 steps a sample): pressed shut 1.15×
+  Ti at 48 kHz and grid 88 (GPU time alone, measured at 4 steps a sample, before
+  the hat was stiffened: it takes 19 now): pressed shut 1.15×
   real time, half-open with everything on 1.4×, open and ringing 2×, idle 4×.
   48 kHz is the hi-hat's cheapest rate: its step rate is fixed by its highest
-  frequencies, and lower rates round up to more steps per sample (40 kHz takes
-  6, 32 kHz 8).
-- **Stiffness:** a hat is thick for its size, so its plates are 1.7 times as stiff
-  as the cymbal's (`STIFF` in `instruments/hihat.js`): its lowest tones are at
-  390–425 Hz, as real hats' are.
+  frequencies, and lower rates round up to more steps per sample (at 4 steps
+  a sample at 48 kHz, 40 kHz took 6 and 32 kHz 8).
+- **Free rims.** Each plate is held only at its middle: the bottom's centre on
+  the stand, the top's on the clutch's felts (a soft spring, `FELT`), so the top
+  rocks and both rims swing. The grid keeps a ring of zero-stiffness cells round
+  each plate (`edge: 'free'` in its geometry) and the bending has brass's
+  Poisson ratio (0.3, the twisting term `gauss` in the update): without it a
+  free rim sags at no cost. The rims are a few tenths of a millimetre uneven
+  round their circle (`RIM_WAVE`). So a stroke swings the top's rim about 3 mm
+  into the bottom's, and half-open they chatter in scattered places: the sizzle,
+  which rings on after a crash's wash would have gone.
+- **Stiffness:** set free, the plates' tones fell 1.4 octaves, so they are 4.7
+  times as stiff as the cymbal's (`STIFF` in `instruments/hihat.js`): their
+  lowest tones are two-lobed bends at 180–250 Hz, then a group at 400–450 Hz.
+  The wash (`vk`) and the stiffness's own loss (`s1`) were raised with it. It
+  takes 19 steps a sample on 88², 6 on 48².
 - **Controls:** Pedal (open … pressed), the Foot (button or hold F) for a fast
   close: the chick. Thickness, Wash, Damping as for the cymbal.
 - **Units:** displacement 0.14 per mm, set so a full stick hit moves the edge
@@ -433,8 +454,11 @@ does it for them, so the page does no per-sample work.
 - The cymbal is a flat plate held at its edge, and its crash is a local
   stretching model, not full von Kármán plate theory (that variant exists but is
   too slow for real time). On one CPU thread in the page the crash or ride takes
-  about 0.3 of it on 36×36 and 0.5 on 52×52, the hi-hat 0.3 on 40×40 and 0.55 on
-  56×56 (Chrome on a Ryzen 9 9900X).
+  about 0.3 of it on 36×36 and 0.5 on 52×52 (Chrome on a Ryzen 9 9900X). The
+  hi-hat, since its free rims, about 0.25 of a native thread on 40×40, 0.45 on
+  48×48 and 0.9 on 56×56.
+- The crash's and ride's rims are still pinned: unlike the hi-hat's, they do
+  not swing free.
 - The crash runs at about 1.6× real time on an RTX 2080 Ti with the GPU to itself;
   heavy other GPU work (training) can push it under.
 - A native render whose grid is split across threads slows badly when other programs hold some of the
@@ -447,9 +471,10 @@ does it for them, so the page does no per-sample work.
 - Nothing above half the simulation rate is heard (16 kHz at 32 kHz).
 - The hi-hat's cymbals are flat plates (no bell, no cone), so only the outer
   rim band ever meets, and what stops the rest of the face when they are shut is
-  one loss, the same everywhere. No friction along the surfaces. The CPU runs it at
-  32×32 (the GPU at 88×88), and there is no modal hand-off: contact is always
-  possible.
+  one loss, the same everywhere. No friction along the surfaces. There is no
+  modal hand-off: contact is always possible. Pressed together, the chattering
+  rims are chaotic, so the GPU and the CPU agree on a stroke's first samples and
+  its level, not every sample (`test/runtime/gpu.test.js`).
 - The kick's click above ~2 kHz is mostly the blow and the shell's echo: the felt stays on the head 10–15 ms, the
   head's high modes radiate poorly, and the echo is a statistical stand-in, its level fitted to recordings. The
   beater's own sound and the shell's vibration are not modelled. Exterior air loading is only the room networks,

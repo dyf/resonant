@@ -106,7 +106,9 @@ export function kitData() {
     id: s.id, params: s.params, ramps: s.ramps ?? [], finger: { damp: s.finger.damp },
     output: { pickup: PICKUP[s.output.pickup], gain: s.output.gain, near: s.output.near ?? 0 },
     fields: s.fields, masks: Object.keys(compileGeometry(s).masks), geometry: s.geometry,
-    grid: { cpu: s.grid.cpu, gpu: s.grid.gpu, fine: s.grid.fine ?? Math.max(s.grid.cpu.G, s.grid.gpu.G) },   // fine: cells across on the CPU offline
+    // fine: cells across on the CPU offline; tunedR: the R of the grid it was tuned on
+    grid: { cpu: s.grid.cpu, gpu: s.grid.gpu, fine: s.grid.fine ?? Math.max(s.grid.cpu.G, s.grid.gpu.G),
+      tunedR: ((s.grid.tuned ?? s.grid.gpu.G) * s.grid.gpu.R) / s.grid.gpu.G },
     carries: s.carries ?? [], coupling: s.coupling ? { kind: s.coupling.kind, airyModes: s.coupling.airyModes } : null,
     modal: modalData(s),
     control: { inputs: controlInputs(s), extra: s.control.extra ?? [], steps: s.control.steps, params: s.control.params },
@@ -133,10 +135,10 @@ export function specsInc(data) {
   const grid = (g) => `{${g.G}, ${num(g.R)}}`;
   const one = (s) => {
     const spec = INSTRUMENTS[s.id];
-    const masks = s.masks.map((v) => `{${str(v)}, ${cppName(spec, 'mask', v)}}`).join(', ');
+    const masks = s.masks.map((v) => `{${str(v)}, ${cppName(spec, 'mask', v)}, ${spec.geometry.edge === 'free'}}`).join(', ');
     const fields = s.fields.map((f) => cppName(spec, 'field', f)).join(', ');
     return `{${str(s.id)}, ${list(s.params)}, ${list(s.ramps)}, ${num(s.finger.damp)}, ${s.output.pickup}, ${num(s.output.gain)}, ${num(s.output.near)},\n` +
-      ` ${list(s.fields)}, {${masks}}, {${fields}}, ${grid(s.grid.cpu)}, ${grid(s.grid.gpu)}, ${s.grid.fine},
+      ` ${list(s.fields)}, {${masks}}, {${fields}}, ${grid(s.grid.cpu)}, ${grid(s.grid.gpu)}, ${s.grid.fine}, ${num(s.grid.tunedR)},
 ` +
       ` ${list(s.carries)}, ${COUPLING[s.coupling?.kind ?? 'none']}, ${s.coupling?.airyModes ?? 0},
 ` +

@@ -31,7 +31,7 @@ struct Grid {
  */
 Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape = {});
 /** A grid from an outline and fields of its own. */
-Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsigned G, double R);
+Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsigned G, double R, bool freeEdge = false);
 /** A round grid with no fields: the kick's and toms' drawing (their spec.geometry, SHAPES.round). */
 Grid roundGrid(unsigned G, double R);
 

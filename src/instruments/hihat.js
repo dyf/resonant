@@ -21,14 +21,25 @@ import { tuneSource } from './tune.js';
  * Displacement unit: about a millimetre at the edge (see MM).
  */
 const XC = 16 / 31, RD = 13.5 / 31;           // disc centre offset and radius in units of the grid R (R = G * 31/64): 2.5 empty cells between the discs, so the plate stencils never reach across
-// a hat is thick for its size: stiffer than the cymbal's plate by this, its lowest tones sit at 390-420 Hz as real
-// ones do (at 1, an octave lower: as a stroke's stretching let go they glided down into 250 Hz, a hum that grew)
-const STIFF = 1.7;
+// a hat is thick for its size: stiffer than the cymbal's plate by this. With free rims a disc's lowest tones are its
+// two-lobed bends, 180-250 Hz; the next, 400-450 Hz, are where real hats' strong low tones are (390-425 Hz). (With
+// rims held still 1.7 did that; set free at 1.7 they fell to 65-90 Hz and the wash swung them up and down.) The wash
+// (vk) and the stiffness's own loss (s1) grew with it, as its square and as it: a stiffer plate bends less for a
+// stroke, so the same wash stretches it less, and its tones are higher for the same waves
+const STIFF = 4.7;
 // the grid R the hat was tuned on (the offline renders' 88): every grid plays that pair of plates, its stiffness per
 // step going as (R / R_TUNED)^2 (as the cymbal's: src/instruments/cymbal.js)
 const R_TUNED = 42.625;
 const TUNE = tuneSource('hihat', R_TUNED / 88);
 export const MM = 0.14;                       // displacement units per millimetre: a full stick hit moves the edge ~1.5 mm (0.21 units)
+// how far the rims stray from true (mm, the waves' scale: about 0.3 mm rms, 1 mm at most), so a closing pair meets at
+// scattered places round the rim instead of all along one side
+const RIM_WAVE = 0.5;
+// the clutch's felts: a cell of the top cymbal's middle alone on them would ring at this (Hz)
+// (a stroke tilts the top about 1.8 mm at the rim whatever this is, from 150 to 3000; the softer, the further the
+// whole top moves, and in single floats its slow drift rounds differently on the GPU and the CPU)
+const FELT = 1500;
+const NU = 0.3;   // Poisson's ratio (brass)
 
 /** The facing pairs (top cells), the offset to their partners, and the narrowest rest gap. */
 function pairsOf(grid) {
@@ -42,6 +53,15 @@ function pairsOf(grid) {
 const DISC = [
   { name: 'rho', args: ['x', 'y'], body: `var cx = ${lit(XC)}; if (x < 0.0) { cx = -${lit(XC)}; } return hypot(x - cx, y)/${lit(RD)};` },
   { name: 'xl', args: ['x', 'y'], body: `var cx = ${lit(XC)}; if (x < 0.0) { cx = -${lit(XC)}; } return (x - cx)/${lit(RD)};` },
+  // the rims aren't true: how far (mm) the pair's separation strays from a smooth bow at a place on the top disc,
+  // a few waves round the rim (2 to 7 a turn). The angle's multiples from the place's cosine and sine
+  // (Chebyshev's recurrences: plain arithmetic, the same bits in every runtime, as atan2 would not be)
+  { name: 'wavy', args: ['x', 'y'], body: `
+    let r = hypot(x + ${lit(XC)}, y); var c = 1.0; var s = 0.0; if (r > 1e-9) { c = (x + ${lit(XC)})/r; s = y/r; }
+    var w = 0.0; var cn = 1.0; var sn = 0.0;
+    ${[[0, 0], [0, 0], [0.55, 0.3], [0.45, -0.8], [0.3, 0.5], [0.3, 1.0], [0.2, -0.4], [0.2, 0.9]].map(([a, ph], n) => n === 0 ? '' : `
+    let cm${n} = cn*c - sn*s; let sm${n} = sn*c + cn*s; cn = cm${n}; sn = sm${n};${a ? ` w = w + ${lit(a)}*(cn*${lit(Math.cos(ph))} + sn*${lit(Math.sin(ph))});` : ''}`).join('')}
+    return w*${lit(RIM_WAVE)};` },
 ];
 
 export const hihat = {
@@ -57,17 +77,25 @@ export const hihat = {
     about(DAMPING, 'A hand on the metal: open, the lowest tones ring (60 dB down) for about 20 s at 0, 0.4 s at 1.'),
     about(MALLET, 'What strikes it: felt touches it for about 1 ms; a wood stick 0.06 ms, a bright tick.')],
   look: 2,
-  // where Auto runs it: a big grid for the plates, and stiff (7 steps a sample on the 88² grid, 2-3 on the CPU's):
-  // a CPU thread spends ~0.3 of itself on 40×40, ~0.55 on 56×56
+  // where Auto runs it: a big grid for the plates, and stiff (19 steps a sample on 88², 6 on the GPU's 48², 3 on the
+  // CPU's 40²):
+  // a CPU thread spends ~0.25 of itself on 40×40, ~0.45 on 48×48, ~0.9 on 56×56
   prefer: 'gpu', cpuCost: 0.35,
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
-  // a mic a few cm off hears the long waves more (dsp.c); the gain puts the hat about 5 dB under the kick
-  output: { pickup: 'acceleration', gain: 11.3, near: 1800 },
-  // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
-  grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 40, R: 19.375 } },
+  // the mic hears the plates' velocity: against real hats' recordings, an acceleration pickup left the 1-5 kHz wash
+  // 12 dB short of the highs. The gain sets the hat about level with the ride (test/native/test_real.py,
+  // test_balance): stiffened 4.7 times, the plates swing less for a stroke, and at the old acceleration pickup's gain
+  // below its 1.8 kHz turn (11.3 * 2 pi 1800 / 48000 = 2.66) the hat was 15 dB under the ride
+  output: { pickup: 'velocity', gain: 13.6 },
+  // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), the two meeting at a barrier every step, a
+  // few µs whatever the grid: so the step count sets its cost. Live it plays 48² (6 steps a sample). On an RTX 5070 Ti,
+  // the GPU kit with a stroke every quarter second ran half-open (the plates touching, every step) at 1.21× real time
+  // with the hat on 48², 0.78× on 56², 0.64× on 64² (10 steps), and on 88² (19) under real time even open. Offline
+  // renders take the 88² it was tuned on (fine)
+  grid: { gpu: { G: 48, R: 23.25 }, cpu: { G: 40, R: 19.375 }, fine: 88, tuned: 88 },
   draw: { xc: XC, rd: RD },
-  stepsPerSample: { gpu: 7, cpu: 7 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
-  params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx', 'sc'],
+  stepsPerSample: { gpu: 19, cpu: 19 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
+  params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx', 'sc', 'rk'],
   ramps: ['mu2'],                   // glides through a batch when the control moves (engine/params.js)
   fields: ['dk', 'top', 'clamp', 'gap', 'felt'],
   carries: ['lp'],
@@ -81,15 +109,17 @@ export const hihat = {
     // grid whose disc centre falls on a cell corner (40², 0.84 cells of hole), the four cells round it were the hole
     // and the clamp held none: the middle was free, its lowest tones 8 to 14 semitones under the 88² grid's
     mask: 'let r = rho(x, y); return r < 1.0;',
+    edge: 'free',   // both rims swing free (each is held only at its centre)
     fields: {
-      dk: 'let r = rho(x, y); var v = 1.0; if (r >= 0.3) { v = 0.42 - (0.15*(r - 0.3))/0.7; } var s = 1.25; if (x < 0.0) { s = 1.0; } return v*s;',
+      // (0 on the rim's ring outside the outline: the free edge, src/engine/grid.js)
+      dk: 'let r = rho(x, y); var v = 1.0; if (r >= 0.3) { v = 0.42 - (0.15*(r - 0.3))/0.7; } if (r >= 1.0) { v = 0.0; } var s = 1.25; if (x < 0.0) { s = 1.0; } return v*s;',
       top: 'var v = 0.0; if (x < 0.0) { v = 1.0; } return v;',
       clamp: 'var v = 0.0; if (rho(x, y) < 0.17) { v = 1.0; } return v;',
       felt: 'var v = 0.0; if (rho(x, y) < 0.32) { v = 1.0; } return v;',   // the felt washers around the clamp
       // the cymbals bow towards each other: a few mm apart near the edge, ~15 mm further in; the bottom one is
       // tilted, so its edge meets the top first on the side away from the player (x > 0 locally)
       // (cells more than 2 mm apart at rest never meet, even pressed, and the air between them barely matters: no pair, nothing to exchange)
-      gap: `let r = rho(x, y); let g = 14.0*pow(1.0 - r, 1.5) + 0.8*(1.0 - xl(x, y)); var v = 1e9; if (x < 0.0 && r >= 0.17 && g < 2.0) { v = ${lit(MM)}*g; } return v;`,
+      gap: `let r = rho(x, y); let g = max(0.0, 14.0*pow(max(0.0, 1.0 - r), 1.5) + 0.8*(1.0 - xl(x, y)) + wavy(x, y)*pow(r, 4.0)); var v = 1e9; if (x < 0.0 && r >= 0.17 && g < 2.0) { v = ${lit(MM)}*g; } return v;`,
     },
   },
   hit: { width: [0.018, 0.036], seconds: [0.00006, 0.0009], amp: 0.5 },   // width (radii) and duration (s): a + b (1 - hard)
@@ -109,16 +139,20 @@ export const hihat = {
       let r = (K * fs) / 48000.0;
       let mu = ((0.5 + 0.45 * tension) * ${lit(STIFF)} * pow(R / ${lit(R_TUNED)}, 2.0) * tn) / r;
       let T60 = 0.4 + 20.0 * pow(1.0 - damp, 2.5);
-      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = (((1e-6 + 5e-6 * damp) * 4.0) / r) * pow(R / ${lit(R_TUNED)}, 2.0); $vk = ((300.0 * wash) / (r * r)) * pow(R / ${lit(R_TUNED)}, 4.0);
+      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = (((15e-6 + 75e-6 * damp) * 4.0) / r) * pow(R / ${lit(R_TUNED)}, 2.0); $vk = ((3800.0 * wash) / (r * r)) * pow(R / ${lit(R_TUNED)}, 4.0);
       // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth
       // per step), viscosity, rub (a fraction per 48 kHz sample, per step), the felt
-      $ck = 400.0 / (r * r); $cl = 0.0 * r; $cv = 0.05 / r; $cf = 1.0 - pow(1.0 - 0.01, 1.0 / r); $sf = 0.0003 / r;
+      $ck = 400.0 / (r * r); $cl = 0.0 * r; $cv = 0.05 / r; $cf = 1.0 - pow(1.0 - 0.003, 1.0 / r); $sf = 0.0003 / r;
       // squeeze film: relative damping rate ~320/s at a 0.5 mm gap over a ~4 cm band (12 mu L^2 / h^3 / (rho H)), per step;
       // no narrower than 0.8 mm: the rims aren't true, so the air always has a way out (any less and a closed hat's highs are gone in 0.1 s; real ones ring 0.3)
-      $sq = (1.0 * 320.0 * pow(0.5 * ${lit(MM)}, 3.0)) / (fs * K); $sm = 0.8 * ${lit(MM)}; $cx = 1.0;
+      // (a third of that: with the full film a half-open hat's touching rims stopped every tone but a few, where real
+      // ones sizzle on for 1.3-2.8 s; the rub is 0.3% for the same reason)
+      $sq = (0.3 * 320.0 * pow(0.5 * ${lit(MM)}, 3.0)) / (fs * K); $sm = 0.8 * ${lit(MM)}; $cx = 1.0;
       // the cymbals shut: the air trapped between them leaks out at the rim and the clutch's felts squash, which
       // stops the whole face, its low tones too: 60 dB in 0.35 s
-      $sc = 6.9 / (0.35 * fs * K);`,
+      $sc = 6.9 / (0.35 * fs * K);
+      // the felts' spring, per step^2 on each held cell: a cell alone on it would ring at FELT Hz
+      $rk = pow((6.2831853 * ${lit(FELT)}) / (fs * K), 2.0);`,
   },
   steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
   setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },
@@ -152,10 +186,12 @@ export const hihat = {
     if (!c.mean) c.mean = Float32Array.from(u);
     if (c.vis !== v) { c.vis = v; for (const k of grid.ix) c.mean[k] = 0.8 * c.mean[k] + 0.2 * u[k]; }
     if (!crash && !c.crashOff && P.vk > 0) {
-      // under 0.3% of the bending stiffness (at 3% the crash is dropped while it still spreads the
-      // lowest tone's energy upwards: that tone comes out 25 dB too loud on the GPU, 2 dB at 0.3%)
-      // (slopes per cell: a coarser grid's are larger for the same motion, by its cells' size against the tuned grid's)
-      const G = grid.G, lim = ((0.003 * P.mu2) / P.vk) * (R_TUNED / grid.R) ** 2;
+      // under 0.1% of the bending stiffness (at 3% the crash is dropped while it still spreads the lowest tone's
+      // energy upwards: that tone came out 25 dB too loud on the GPU, 2 dB at 0.3%. Stiffened and free, at 0.3% the
+      // 48² GPU hat rang as bare tones from 0.3 s, its noise a ninth of the CPU's: at 0.1% as noisy as the CPU's)
+      // (slopes per cell: a coarser grid's are larger for the same motion, by its cells' size against the tuned grid's;
+      // R_TUNED, the GPU's default once, now finer than it: runtime/src/gpu_voices.cpp reads it as Spec::tunedR)
+      const G = grid.G, lim = ((0.001 * P.mu2) / P.vk) * (R_TUNED / grid.R) ** 2;
       const d = (k) => u[k] - c.mean[k];
       for (const k of grid.ix) {
         const gx = 0.5 * (d(k + 1) - d(k - 1)), gy = 0.5 * (d(k + G) - d(k - G));
@@ -177,6 +213,19 @@ export const hihat = {
     let bi = F_dk(-1,0)*(L2 + c + LU + LD - 4.0*l) + F_dk(1,0)*(R2 + c + RU + RD - 4.0*r)
            + F_dk(0,-1)*(D2 + c + LD + RD - 4.0*d) + F_dk(0,1)*(T2 + c + LU + RU - 4.0*t)
            - 4.0*F_dk(0,0)*lap;
+    // and the plate's twisting stiffness, (1 - nu) of it (brass, nu 0.3): the Laplacian of dk times the Laplacian
+    // alone is a plate with nu = 1, where any shape whose Laplacian is 0 bends for nothing. A pinned rim rules those
+    // shapes out; a free one would flap in them. dxx(dk dyy u) + dyy(dk dxx u) - 2 dxy(dk dxy u), the last at cell
+    // corners (dk averaged over the four cells round each): 0 where dk is even, it holds the rim where dk falls to 0.
+    let yyL = LU + LD - 2.0*l; let yyR = RU + RD - 2.0*r; let yyC = t + d - 2.0*c;
+    let xxD = RD + LD - 2.0*d; let xxT = RU + LU - 2.0*t; let xxC = l + r - 2.0*c;
+    let q11 = 0.25*(F_dk(0,0) + F_dk(1,0) + F_dk(0,1) + F_dk(1,1))*(RU - r - t + c);
+    let q01 = 0.25*(F_dk(0,0) + F_dk(-1,0) + F_dk(0,1) + F_dk(-1,1))*(t - LU - c + l);
+    let q10 = 0.25*(F_dk(0,0) + F_dk(1,0) + F_dk(0,-1) + F_dk(1,-1))*(r - c - RD + d);
+    let q00 = 0.25*(F_dk(0,0) + F_dk(-1,0) + F_dk(0,-1) + F_dk(-1,-1))*(c - l - d + LD);
+    let gauss = F_dk(-1,0)*yyL + F_dk(1,0)*yyR - 2.0*F_dk(0,0)*yyC + F_dk(0,-1)*xxD + F_dk(0,1)*xxT - 2.0*F_dk(0,0)*xxC
+              - 2.0*(q11 - q01 - q10 + q00);
+    let bt = bi - ${lit(1 - NU)}*gauss;
     // shut: 0 until the rod is down to where the edges touch, 1 from half a millimetre below it (from a millimetre,
     // a stiff hat just closed kept its lowest tone, ~350 Hz, for over a second)
     let shut = min(1.0, max(0.0, -actZ / ${lit(0.5 * MM)}));
@@ -184,9 +233,13 @@ export const hihat = {
     let inv = 1.0 / (1.0 + sd);
     ud = inv;
     // the top cymbal rides on the rod: in the rod's frame it feels the rod's acceleration
-    un = (2.0*c - (1.0 - sd)*PREV - $mu2*bi + $s1*(lap - C_lp)) * inv - hitF - fingerForce - actA*F_top(0,0);
-    // both cymbals are held at the centre (the top by the clutch, the bottom by the stand's cup)
-    if (F_clamp(0,0) > 0.5) { un = 0.0; ud = 0.0; }
+    // the top cymbal sits on the clutch's felts: they hold its middle to the rod with a spring (rk), so a stroke
+    // rocks and bounces it as a whole as well as bending it; the bottom one is held fast by the stand's cup
+    let held = F_clamp(0,0)*F_top(0,0);
+    // (none of the stiffness's own loss on the rim's ring: its Laplacian reaches outside the plate)
+    var s1 = $s1; if (F_dk(0,0) <= 0.0) { s1 = 0.0; }
+    un = (2.0*c - (1.0 - sd)*PREV - $mu2*bt + s1*(lap - C_lp) - $rk*held*c) * inv - hitF - fingerForce - actA*F_top(0,0);
+    if (F_clamp(0,0) > 0.5 && F_top(0,0) < 0.5) { un = 0.0; ud = 0.0; }
     C_lp = lap;
   `,
 };

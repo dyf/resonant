@@ -14,6 +14,9 @@
 import { redFloats } from './wgsl-common.js';
 
 export const ph = (name) => `__R_${name}__`;
+/** A split kernel's window: G/2 wide, and G/2 tall plus these rows above and below (a plate's free rim and its
+    stencil's reach: 0.42 G + 6 rows; the C++ host's runtime/src/wgsl.cpp has the same). */
+export const SPLIT_PAD = 3;
 export const SLOT = ph('M');
 
 /** What each kind of kernel's text depends on. */
@@ -35,8 +38,8 @@ export function kernelNumbers(kind, { G, NI, NI0 = 0, NI1 = 0, WG = 256, NA = 0 
     case 'plain': return { G, NN, NI, WG, CPN: Math.ceil(NN / WG), CPT: Math.ceil(NI / WG), A: 2 * NN };
     case 'coupled': return { G, NN, NI, WG, CPN: Math.ceil(NN / WG), CPT: Math.ceil(NI / WG), RED: redFloats(NA, WG), NSG, MBN: Math.ceil(NN / 32) };
     case 'split': {
-      const GW = G / 2, NW = GW * GW;
-      return { GG: G, G: GW, NN, NW, J0: G / 4, NI, NI0, NI1, WG, CPT: Math.ceil(Math.max(NI0, NI1) / WG), RED: redFloats(3, WG), NSG, MBN: Math.ceil(NW / 32), OFF: G / 2 };
+      const GW = G / 2, NW = GW * (GW + 2 * SPLIT_PAD);
+      return { GG: G, G: GW, NN, NW, J0: G / 4 - SPLIT_PAD, NI, NI0, NI1, WG, CPT: Math.ceil(Math.max(NI0, NI1) / WG), RED: redFloats(3, WG), NSG, MBN: Math.ceil(NW / 32), OFF: G / 2 };
     }
     case 'retime': return { G, NN, NI };
   }
