@@ -139,19 +139,19 @@
   "sha": "7c63ddde3ce83272bd5e42a829ab2248"
  },
  "drums: left": {
-  "sha": "add36c3826db9a49c1f5fbf9c48e6b7f",
+  "sha": "8f1bd32dbc0de2bd272f7b585c93acd4",
   "n": 76800,
-  "peak": 0.9130943417549133
+  "peak": 0.9048998951911926
  },
  "drums: right": {
-  "sha": "0fba73b3f9c092467e0ca9b3f6a1bd59",
+  "sha": "a323b632300710fe60f89a3382aced01",
   "n": 76800,
   "peak": 0.8797073364257812
  },
  "drums: stem crash": {
-  "sha": "610a0bb10dc489c609f3f9264342f27c",
+  "sha": "39072aad9a0b7c725a1825b0c3c918d2",
   "n": 76800,
-  "peak": 0.635808527469635
+  "peak": 0.9906616806983948
  },
  "drums: stem drum": {
   "sha": "aca3a6685e7cf398c7ca3d05caa518a7",

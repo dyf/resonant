@@ -808,7 +808,7 @@ between steps.
 
     *What a choice sounds like* (`src/app/quality.js`, made by `test/reference/make_quality.py` natively, on the GPU
     too): each piece's options, a backend and a grid size (crash and ride 28, 36, 44 on the CPU, 36, 48, 64 on the
-    GPU; hi-hat 32, 40, 48 and 48, 64, 88; snare 64, 72, 88 and 48, 64; the shaped drum 48, 64 on both), with err,
+    GPU; hi-hat 32, 40, 48 and 48, 64, 88; a size more on the CPU since step 15; snare 64, 72, 88 and 48, 64; the shaped drum 48, 64 on both), with err,
     the RMS over octave bands (125 Hz to 8 kHz) and two windows of its level's difference from the offline render
     in dB (a band capped at 20), and its CPU time relative to the piece's default; and what each lower rate adds to
     each piece. The kick, toms and strings have no sizes: the same wherever they run.
@@ -835,7 +835,39 @@ between steps.
     thread on 32, it went to 40 at its first quiet moment, peaked at 0.64 there and stays (48 sounds no better).
     A first limit of 0.6 kept it on 32. *Checked:* `test/unit/solver.test.js` (the rules and the table's shape),
     `test_real.py` (the hi-hat opens and shuts on every CPU size; the finer sizes come nearer the fine grid), and the
-    GPU plays every size.
+    GPU plays every size. *(Step 15 replaced the small, stiff plates this describes.)*
+
+15. **Every grid plays the same plate.** *(Done.)* Played live on the CPU, every cymbal whistled: after the stroke
+    a comb of a few dozen bare tones from 1 to 10 kHz, the hi-hat's bending down as it rang (a "laser"), where a
+    cymbal rings as a dense wash. The cause was the plates' physics per cell: stiffness, losses (`s1` on the
+    Laplacian, `s2` on the biharmonic) and the stretching (`vk`) were fixed per cell, so a coarser grid was a
+    smaller, stiffer plate (step 14, *Why*), with a few tones far apart, and its losses, set for the fine grid's
+    cells, damped all but a few. Auto's error (octave bands' levels) couldn't hear it.
+
+    *Fixed:* each is scaled to the grid's cells against the grid the plate was tuned on (the offline renders'; the
+    cymbal's 64, the hi-hat's 88: `R_TUNED`), from the plate equation discretised: the stiffness per step `mu` and `s1`
+    as (R / R_TUNED)^2, `s2` and `vk` as its 4th power; and the
+    hi-hat's GPU schedule compares its slopes per cell as the tuned grid's. The tuned grids play as before (the
+    references and the GPU's 64 and 88 are unchanged); a coarser grid keeps the plate's tones and loses only those
+    above its finest wave, and needs fewer steps a sample: in the page on one thread (a 9900X), a 52² crash or ride
+    peaks at about half of it, a 56² hi-hat at 0.55, where a 40² hi-hat took 0.68 before. So the CPU options go
+    up a size (crash and ride 28, 36, 44, 52; hi-hat 32, 40, 48, 56) and start a size up (36 and 40).
+
+    *Measured* natively, flatness (the spectrum's geometric over its arithmetic mean, 1 to 6 kHz, 0.3 to 1.5 s
+    into the ring; near 0 for bare tones) against the fine grid's (crash 0.056, ride 0.104, hi-hat 0.015):
+
+    | grid | crash before → after | ride | hi-hat |
+    | --- | --- | --- | --- |
+    | 28 / 32 | 0.000 → 0.031 | 0.000 → 0.010 | 0.000 → 0.005 |
+    | 36 / 40 | 0.001 → 0.131 | 0.001 → 0.064 | 0.000 → 0.018 |
+    | 44 / 48 | 0.005 → 0.167 | 0.014 → 0.151 | 0.000 → 0.023 |
+
+    The hi-hat's 500 Hz octave, where its lowest tones are, is within 1 dB of the fine grid's on every CPU grid (35 dB
+    short before). Auto's error (`make_quality.py`) now adds how much more tonal an option rings than the reference;
+    from 28 to 52 the crash goes from 9.8 dB to 1.6, the ride 13.7 to 1.7, the hi-hat from 32 to 56 10.6 to 3.7.
+    *Checked:* `test_real.py` (every CPU grid from where Auto starts rings at least 0.4 of the fine grid's flatness;
+    before, every one was a tenth or less; the finer grids come nearer the fine one in every octave),
+    `controls.test.js` (the scaling), the frozen fixtures re-recorded for the CPU's new default grids.
 ## Toolchain (Windows first, all per-user)
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in

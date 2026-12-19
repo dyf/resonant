@@ -12,7 +12,7 @@ const pairs = [...grid.ix].filter((k) => grid.fields.gap[k] < 1e8 && grid.inside
 
 /** Play a script of events ({at: seconds, hit?: strength, pedal?, rate?: Hz}) and record output and worst overlap. */
 async function play(ui, script, seconds) {
-  const K = spec.steps(ui, fs), P = spec.setParams(ui, fs, K, R), core = await coupledCore(spec, grid), ex = makeExcitation(), out = makeOutput(spec, fs);
+  const K = spec.steps(ui, fs, R), P = spec.setParams(ui, fs, K, R), core = await coupledCore(spec, grid), ex = makeExcitation(), out = makeOutput(spec, fs);
   const z = spec.rodTarget(script[0]?.pedal0 ?? 0); Object.assign(ex.act, { z, v: 0, T: z, w: 2 * Math.PI * 12 });
   ex.mk = grid.ix.find((k) => k % G === 3 && Math.floor(k / G) === 16);
   for (let b = 0; b < 40; b++) core.run(128, P, ex, K, fs);                      // settle
@@ -70,12 +70,13 @@ test('hi-hat: stable at every corner, including slams and clamped crashes', asyn
 
 test('hi-hat GPU schedule: skips the exchange only while the cymbals are apart, and the crash only once open and quiet', async () => {
   const run = async (pedal) => {
-    const K = spec.steps(UI, fs), P = spec.setParams(UI, fs, K, R), core = await coupledCore(spec, grid), ex = makeExcitation(), mem = {};
+    const K = spec.steps(UI, fs, R), P = spec.setParams(UI, fs, K, R), core = await coupledCore(spec, grid), ex = makeExcitation(), mem = {};
     const z = spec.rodTarget(pedal); Object.assign(ex.act, { z, v: 0, T: z, w: 2 * Math.PI * 12 });
     for (let b = 0; b < 20; b++) core.run(128, P, ex, K, fs);
     addHit(ex, { x: 4.6, y: 17.5, w: 1.0, amp: 0.5, durS: 8 }, ex.samp);
     const seen = [];
-    for (let b = 0; b < 60; b++) { seen.push(spec.schedule(P, grid, ex, { u: core.getState().cur }, fs, mem)); core.run(400, P, ex, K, fs); }
+    // 1.25 s: an open hat's stretching is still above the limit half a second on (as on the 88² grid it was tuned on)
+    for (let b = 0; b < 150; b++) { seen.push(spec.schedule(P, grid, ex, { u: core.getState().cur }, fs, mem)); core.run(400, P, ex, K, fs); }
     return seen;
   };
   const open = await run(0), closed = await run(1);

@@ -52,7 +52,9 @@ function hihat(G, R, ui, from, to, tol, hit = true) {
 }
 const HH = { tension: 0.6, damp: 0.3, wash: 0.0 };
 CASES['hihat-open-hit'] = hihat(32, 15.5, HH, 0, 0, 1e-3);
-CASES['hihat-big-chick-crash'] = hihat(120, 58.125, { ...HH, wash: 1.0 }, 0.9, 1, 1e-2);
+// the GPU's own grid (over 64: each plate in its workgroup), the one the hat was tuned on: a finer one would be a
+// stiffer per cell plate that needs more than these fixed steps
+CASES['hihat-big-chick-crash'] = hihat(88, 42.625, { ...HH, wash: 1.0 }, 0.9, 1, 1e-2);
 CASES['hihat-closed-hit'] = hihat(32, 15.5, HH, 1, 1, 1e-3);
 CASES['hihat-chick'] = hihat(32, 15.5, HH, 0, 1, 1e-3, false);
 CASES['hihat-chick-crash'] = hihat(32, 15.5, { ...HH, wash: 1.0 }, 0.9, 1, 1e-2);

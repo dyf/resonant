@@ -82,8 +82,19 @@ test("the guitar's keys: ten chords a set, each the notes its name says, whereve
 });
 
 test('a larger cymbal is lower: the ride rings below the crash', () => {
-  const { cymbal } = INSTRUMENTS, K = 4, R = 12;
+  const { cymbal } = INSTRUMENTS, K = 4, R = cymbal.grid.gpu.R;   // the grid it was tuned on: the most steps
   const mu2 = (size) => cymbal.setParams({ tension: 0.4, damp: 0.3, wash: 0, size }, 48000, K, R).mu2;
   assert.ok(Math.abs(Math.sqrt(mu2(21) / mu2(17)) - (17 / 21) ** 2) < 1e-12);
-  assert.ok(cymbal.steps({ tension: 1, size: 14 }, 48000) > cymbal.steps({ tension: 1, size: 22 }, 48000));
+  assert.ok(cymbal.steps({ tension: 1, size: 14 }, 48000, R) > cymbal.steps({ tension: 1, size: 22 }, 48000, R));
+});
+
+test('every grid plays the same plate: a coarser one is as stiff per cell as its bigger cells make it', () => {
+  // the plate's tones go as mu / R^2 (mu per step, R in cells), so mu goes as R^2 for the same tones
+  const { cymbal, hihat } = INSTRUMENTS, ui = { tension: 0.4, damp: 0.3, wash: 0.5, size: 18 }, K = 4;
+  for (const s of [cymbal, hihat]) {
+    const fine = s.grid.gpu.R, coarse = s.grid.cpu.R, a = s.setParams(ui, 48000, K, fine), b = s.setParams(ui, 48000, K, coarse);
+    assert.ok(Math.abs(Math.sqrt(b.mu2 / a.mu2) - (coarse / fine) ** 2) < 1e-12, s.id);
+    assert.ok(Math.abs(b.vk / a.vk - (coarse / fine) ** 4) < 1e-12, `${s.id}: the stretching per cell`);
+    assert.ok(s.steps(ui, 48000, coarse) <= s.steps(ui, 48000, fine), `${s.id}: no more steps on a coarser grid`);
+  }
 });

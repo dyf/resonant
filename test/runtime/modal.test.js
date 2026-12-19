@@ -270,7 +270,8 @@ test('the modal engine plays as it did, and hands over to and from the grid', { 
   const ex = makeExcitation(), cx = rt._rs_ex_new(), out = rt._malloc(4 * 10000);
   const setP = (Pj, k = K, fs = RATE) => { const p = put(names.map((n) => Pj[n]), Float64Array); rt._rs_modal_set_params(c, p, k, fs); rt._free(p); };
   const hit = (h, at) => { addHit(ex, h, at); rt._rs_add_hit(cx, h.x, h.y, h.w, h.amp, h.durS, at); };
-  const P0 = cymbal.setParams({ ...ui, wash: 0.4 }, RATE, K, grid.R), P1 = cymbal.setParams({ ...ui, tension: 0.15, wash: 0.4 }, RATE, K, grid.R);
+  // P1: the stiffest plate (thickest, smallest), whose highest tones pass 20 kHz on this grid: fewer in the bank
+  const P0 = cymbal.setParams({ ...ui, wash: 0.4 }, RATE, K, grid.R), P1 = cymbal.setParams({ ...ui, tension: 1, size: 14, wash: 0.4 }, RATE, K, grid.R);
   setP(P0);
   const mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
   rt._rs_modal_set_mic(c, mk);

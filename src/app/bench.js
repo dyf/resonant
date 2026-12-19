@@ -134,7 +134,8 @@ export async function runBench({ band, output, threads }) {
         if (!t) { log('CPU threads: none (the page may not start workers)'); break; }
         await t.bench(t.ws[0], 50);
         const ms = await t.bench(t.ws[0], blocks), v = band.voices.get(piece);
-        const what = grid ? `${v.info.K} steps/sample (${v.info.G}×${v.info.G}, max ${v.info.maxG})` : `${(v.info.modes ?? 0).toLocaleString()} modes`;
+        // (the rate the voice simulated, as it says: a grid's steps per sample may be the same at both)
+        const what = grid ? `${v.info.K} steps/sample at ${v.fs / 1000} kHz (${v.info.G}×${v.info.G}, max ${v.info.maxG})` : `${(v.info.modes ?? 0).toLocaleString()} modes`;
         // a grid held by the finger stays on it; if it went to its modes, this timed the modes, not the grid
         const off = grid && v.info.engine === 'modal' ? ' (ended on its modes: not the grid\'s cost)' : '';
         log(`${name} CPU at ${fs / 1000} kHz, ${what}: ${x(audioMs / ms)} real time${off}`);

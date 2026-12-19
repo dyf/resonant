@@ -23,9 +23,6 @@ class Grid(dict):   # a setting lru_cache can hold
     __hash__ = object.__hash__
 
 
-COARSE = Grid(cpu=32)   # what a CPU plays live
-
-
 @functools.lru_cache(None)
 def played(piece, seconds=3, vel=0.7, **controls):
     """the piece alone, from its stroke (or its open E, plucked)"""
@@ -184,27 +181,30 @@ def test_hihat_pedal():
     """open, the hats ring for seconds; half-open they sizzle for one or two; closed they stop"""
     t = {p: ring(played('hihat', 5, pedal=p), 4000) for p in (0, 0.15, 0.6, 0.85, 1)}
     assert 3.5 <= t[0] <= 6 and 3.5 <= t[0.15] <= 6 and 1 <= t[0.6] <= 2.5 and t[0.85] < 0.4 and t[1] < 0.4, t
-    # and on every grid the page's Auto may give it on a CPU (src/app/grids.js: 32, 40, 48)
-    for G in (32, 40, 48):
+    # and on every grid the page's Auto may give it on a CPU (src/app/quality.js: 32, 40, 48, 56)
+    for G in (32, 40, 48, 56):
         coarse = ring(played('hihat', 5, pedal=0.85, gridSize=Grid(cpu=G)), 4000)
         assert coarse < 0.4, (G, coarse)
         assert ring(played('hihat', 5, pedal=0, gridSize=Grid(cpu=G)), 4000) > 2.5, G
 
 
-def test_finer_cpu_grids_are_closer():
-    """Auto's finer CPU grids bring a plate nearer the fine one the offline renders play: the hi-hat's 1 kHz, gone on
-    32, is back on 40, and its level and the ride's come nearer (docs/native.md, "Auto's grid sizes"). (Its 500 Hz
-    is gone on all three since the hat was stiffened: their lowest tones, 700-1000 Hz, are well over the fine grid's
-    400; it was back on 40 by a tone at 680 Hz, just inside the octave.)"""
-    def bands(piece, grid=None, **c):
+@pytest.mark.parametrize('piece,grids', [('hihat', (32, 40, 48, 56)), ('ride', (28, 36, 44, 52)), ('crash', (28, 36, 44, 52))])
+def test_finer_cpu_grids_are_closer(piece, grids):
+    """Every CPU grid plays the plate the offline renders' fine grid does, short only of the tones above its finest
+    wave: the hi-hat's lowest tones (400 Hz, in the 500 Hz octave) are there on all of them, and each finer grid
+    brings the 8 kHz octave nearer, the finest to within a few dB everywhere (docs/native.md, step 15).
+    (When a coarse grid was a smaller, stiffer plate, the hat's 500 Hz octave was 35 dB short on every CPU grid.)"""
+    c = {'pedal': 0} if piece == 'hihat' else {}
+    def bands(grid=None):
         x = played(piece, 3, **({**c, 'gridSize': Grid(cpu=grid)} if grid else c))[:int(1.5 * FS)]
-        return np.array([10 * np.log10(np.mean(octave(x, f)**2)) for f in (1000, 4000)] + [10 * np.log10(np.mean(x**2))])
-    fine = bands('hihat', pedal=0)
-    d32, d40 = bands('hihat', 32, pedal=0) - fine, bands('hihat', 40, pedal=0) - fine
-    assert d32[0] < -25 and d40[0] > -8, (d32, d40)
-    assert abs(d40[2]) < abs(d32[2]) - 2, (d32, d40)
-    ride = bands('ride')
-    assert abs((bands('ride', 44) - ride)[2]) < abs((bands('ride', 28) - ride)[2]) - 1.5
+        return np.array([10 * np.log10(np.mean(octave(x, f)**2)) for f in (500, 1000, 4000, 8000)])
+    fine = bands()
+    d = {G: bands(G) - fine for G in grids}
+    if piece == 'hihat':
+        assert all(abs(v[0]) < 4 for v in d.values()), d
+    high = [abs(d[G][3]) for G in grids]
+    assert all(a > b for a, b in zip(high, high[1:])), d
+    assert np.all(np.abs(d[grids[-1]]) < 6), d
 
 
 @pytest.mark.parametrize('pedal', [0.75, 0.85, 1])
@@ -274,6 +274,29 @@ def test_strokes_on_a_ringing_head(piece):
 def test_a_slack_head_struck_hard(piece):
     """the stretch must not push the highest modes past what the step can follow (a slack floor tom rang 14 dB louder)"""
     assert strokes(piece, [0.05], tension=0) < 1.6 * strokes(piece, [0.05], tension=0.45)
+
+
+def flatness(x, a=0.3, b=1.5, lo=1000, hi=6000, n=4096):
+    """how noisy it rings: the power spectrum's geometric over its arithmetic mean from lo to hi Hz, the median over
+    frames from a to b s (near 0 for a few bare tones; test/reference/make_quality.py's)"""
+    seg, band = x[int(a * FS):int(b * FS)], (np.fft.rfftfreq(n, 1 / FS) >= lo) & (np.fft.rfftfreq(n, 1 / FS) < hi)
+    vals = []
+    for i in range(0, len(seg) - n, n // 2):
+        p = np.abs(np.fft.rfft(seg[i:i + n] * np.hanning(n)))[band]**2 + 1e-30
+        vals.append(np.exp(np.mean(np.log(p))) / np.mean(p))
+    return float(np.median(vals))
+
+
+@pytest.mark.parametrize('piece,grids', [('crash', (36, 44, 52)), ('ride', (36, 44, 52)), ('hihat', (40, 48, 56))])
+def test_cymbals_wash_on_cpu_grids(piece, grids):
+    """the grids a CPU plays live (Auto's, from where it starts up) ring as a wash, about as noisy as the fine grid's,
+    not as a few bare tones: each grid plays the same plate, its stiffness, losses and stretching per cell scaled to
+    its cells (src/instruments/cymbal.js). With them fixed per cell instead, a coarse grid was a small stiff plate,
+    and every one of these whistled: a tenth of the fine grid's flatness or less."""
+    c = {'pedal': 0} if piece == 'hihat' else {}
+    fine = flatness(played(piece, 3, **c))
+    got = {G: flatness(played(piece, 3, gridSize=Grid(cpu=G), **c)) for G in grids}
+    assert all(f > 0.4 * fine for f in got.values()), (fine, got)
 
 
 def test_ride_is_a_ping_over_a_wash():

@@ -161,7 +161,10 @@ void hatSchedule(const Spec &spec, std::vector<double> &P, const Grid &grid, con
     const long G = long(grid.G);
     // under 0.3% of the bending stiffness (at 3% the crash is dropped while it still spreads the
     // lowest tone's energy upwards: that tone comes out 25 dB too loud on the GPU, 2 dB at 0.3%)
-    const double lim = (0.003 * P[std::size_t(mu2)]) / P[std::size_t(vk)];
+    // (slopes per cell: a coarser grid's are larger for the same motion, by its cells' size against the tuned
+    // grid's, the GPU's own: src/instruments/hihat.js R_TUNED)
+    const double cell = spec.gpu.R / grid.R;
+    const double lim = (0.003 * P[std::size_t(mu2)]) / P[std::size_t(vk)] * cell * cell;
     const auto d = [&](long k) { return double(u[k]) - double(c.mean[std::size_t(k)]); };
     for (std::uint32_t k : grid.ix) {
       const long q = long(k);

@@ -4,6 +4,12 @@ import { THICKNESS, WASH, DAMPING, MALLET, slider, about } from './controls.js';
 
 // size: a plate's tones go as thickness / diameter^2; the grid stays the same, the stiffness per step scales
 const SIZE_REF = 18;   // inches: the size the cymbal was tuned at
+// the plate's radius in cells on the grid it was tuned on (the offline renders' 64). Every grid plays that plate: a
+// coarser one has bigger cells, so its stiffness per step goes as (R / R_TUNED)^2 and it keeps the plate's tones (as
+// many per octave), losing only those above its finest wave (a 28² grid's are above 11 kHz, a 40²'s above 22 kHz).
+// With the stiffness per step fixed instead, a coarse grid was a small, stiff plate: a few dozen bare tones, a whistle.
+export const R_TUNED = (64 * 12) / 28;
+export const R_LEAST = (16 * 12) / 28;   // the coarsest grid anything plays (16²): the softest plate, for the modal engine's bound
 /**
  * Cymbal: a stiff plate (biharmonic operator) with a thicker bell and a
  * mounting hole. Its crash comes from the von Karman plate coupling: bending
@@ -21,11 +27,11 @@ export const cymbal = {
     about(DAMPING, 'A hand on the metal: its lowest tones ring (60 dB down) for about 27 s at 0, 8 s at 0.25, 0.6 s at 1.'),
     about(MALLET, 'What strikes it: felt touches it for about 1 ms, a soft swell; a wood stick 0.06 ms, a bright ping.')],
   look: 1,
-  prefer: 'gpu', cpuCost: 0.8,   // where Auto runs it: a big grid for the plate (a CPU core manages ~30×30)
+  prefer: 'gpu', cpuCost: 0.35,   // where Auto runs it: a big grid for the plate (a CPU thread: ~0.3 of it at 36×36, ~0.5 at 52×52)
   output: { pickup: 'acceleration', gain: 70, near: 1500 },   // a mic a hand off hears the long waves more (dsp.c)
   // the same plate for its grid on either backend (R / G alike), as the other instruments: with the GPU's R 25.6 a
   // grid size given to both put the mic and the strokes elsewhere on the plate, the ride 20% louder on the GPU
-  grid: { gpu: { G: 64, R: (64 * 12) / 28 }, cpu: { G: 28, R: 12 } },
+  grid: { gpu: { G: 64, R: (64 * 12) / 28 }, cpu: { G: 36, R: (36 * 12) / 28 } },
   stepsPerSample: { gpu: 4, cpu: 4 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
   params: ['mu2', 's0', 's1', 's2', 'vk'],
   ramps: ['mu2'],                   // glides through a batch when the control moves (engine/params.js)
@@ -50,19 +56,23 @@ export const cymbal = {
   // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
   control: {
     inputs: { tension: null, damp: null, wash: null, size: SIZE_REF },
-    // stiffness scales as (SIZE_REF / size)^2
-    steps: `return max(2.0, ceil((((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0) * 48000.0) / fs) / 0.2375 - 1e-9));`,
+    // stiffness scales as (SIZE_REF / size)^2, and per cell as (R / R_TUNED)^2: the same plate on any grid
+    steps: `return max(2.0, ceil((((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0) * pow(R / ${lit(R_TUNED)}, 2.0) * 48000.0) / fs) / 0.2375 - 1e-9));`,
     params: `
       let r = (K * fs) / 48000.0;                       // steps per 48 kHz sample: keeps tones and decay rate-independent
-      let mu = ((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0)) / r;   // per-step stiffness
+      let mu = ((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0) * pow(R / ${lit(R_TUNED)}, 2.0)) / r;   // per-step stiffness
       let T60 = 0.6 + 26.0 * pow(1.0 - damp, 4.5);         // ~27 s untouched; a thin crash 5 s, a ride 15 s
       // s1, the loss that grows with frequency (the metal's own, and a hand's damping); s2, the one that grows with its
       // square: the air. A plate radiates well only above its coincidence frequency, which falls as it thickens: a
       // ride's is round 8 kHz, so its highs drop fast in the first tenth of a second and the octave below rings on
       // (4 s at 4 kHz, 2 at 8), where a crash's is above the audible highs. Both tuned at 4 steps per 48 kHz sample;
       // coupling strength per step^2: 300 per (48 kHz sample)^2 at full wash
-      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((3.7e-6 + 6e-6 * damp) * 4.0) / r;
-      $s2 = (2.6e-5 * tension * tension * 4.0) / r; $vk = (300.0 * wash) / (r * r);`,
+      // the losses and the stretching act per cell as well: s1's on the Laplacian goes as (R / R_TUNED)^2, s2's on the
+      // biharmonic as its 4th power, and so does the stretching's force (a cube of slopes, then a divergence), so a
+      // tone loses as much and a stroke spreads its energy as far on every grid
+      let h2 = pow(R / ${lit(R_TUNED)}, 2.0);
+      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = (((3.7e-6 + 6e-6 * damp) * 4.0) / r) * h2;
+      $s2 = ((2.6e-5 * tension * tension * 4.0) / r) * h2 * h2; $vk = ((300.0 * wash) / (r * r)) * h2 * h2;`,
   },
   steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
   setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },
@@ -74,7 +84,8 @@ export const cymbal = {
   modal: {
     operators: { B: { params: { mu2: 1 }, sign: -1 }, L: { params: { s1: 1 }, sign: 1 } },
     coef: (P) => ({ k: P.mu2, s0: P.s0, s1: P.s1, s2: P.s2 }),
-    kMin: (K, fs) => ((0.5 * (SIZE_REF / 22) ** 2) / ((K * fs) / 48000)) ** 2,   // softest plate (thinnest, largest): bounds which modes can be audible
+    // softest plate (thinnest, largest, on the coarsest grid): bounds which modes can be audible
+    kMin: (K, fs) => ((0.5 * (SIZE_REF / 22) ** 2 * (R_LEAST / R_TUNED) ** 2) / ((K * fs) / 48000)) ** 2,
     nonlinear: (P) => P.vk,                      // wash: strength of the plate coupling
     // the previous step's Laplacian and biharmonic. A new step count retimes only L carries (engine/params.js
     // carriesFor, the hosts' retime passes): bp keeps the old step's for one step, its loss off by under 0.2% of a
