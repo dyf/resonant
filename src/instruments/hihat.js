@@ -52,11 +52,12 @@ export const hihat = {
     about(DAMPING, 'A hand on the metal: open, the lowest tones ring (60 dB down) for about 20 s at 0, 0.4 s at 1.'),
     about(MALLET, 'What strikes it: felt touches it for about 1 ms; a wood stick 0.06 ms, a bright tick.')],
   look: 2,
-  // where Auto runs it: a big grid for the plate, and stiff (6 steps a sample): 2.1 times the cymbal's work on the
-  // same grid, more than a CPU core has for its 32×32 (0.8 before it was stiffened)
+  // where Auto runs it: a big grid for the plate, and stiff (6 steps a sample): about twice the cymbal's work on
+  // the same grid
   prefer: 'gpu', cpuCost: 1.6,
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
-  output: { pickup: 'acceleration', gain: 11.3, near: 1800 },   // (16 before the hat was stiffened: 3 dB louder since)   // a mic a few cm off hears the long waves more (dsp.c)
+  // a mic a few cm off hears the long waves more (dsp.c); the gain puts the hat about 5 dB under the kick
+  output: { pickup: 'acceleration', gain: 11.3, near: 1800 },
   // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
   grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 32, R: 15.5 } },
   draw: { xc: XC, rd: RD },
@@ -87,7 +88,7 @@ export const hihat = {
   finger: { damp: 0.012 },
 
   /** The pedal: rod position (displacement units) for pedal 0 (up, open) ... 1 (down, pressed). */
-  OPEN: 9 * MM, PRESS: 2 * MM,   // (1.5 mm before the hat was stiffened: pressed that little, it kept its lowest tone)
+  OPEN: 9 * MM, PRESS: 2 * MM,   // (pressed less, a stiff hat keeps its lowest tone, ~350 Hz, for over a second)
   rodTarget(pedal) { return this.OPEN * (1 - pedal) * (1 - pedal) - pedal * this.PRESS; },   // half-open (they sizzle) about 0.6; closed from 0.75
 
   // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
@@ -141,8 +142,8 @@ export const hihat = {
     if (!c.mean) c.mean = Float32Array.from(u);
     if (c.vis !== v) { c.vis = v; for (const k of grid.ix) c.mean[k] = 0.8 * c.mean[k] + 0.2 * u[k]; }
     if (!crash && !c.crashOff && P.vk > 0) {
-      // under 0.3% of the bending stiffness (at 3%, the stiffened hat's crash was dropped while it still spread the
-      // lowest tone's energy upwards: that tone 25 dB too loud on the GPU, against 2 dB at 0.3%)
+      // under 0.3% of the bending stiffness (at 3% the crash is dropped while it still spreads the
+      // lowest tone's energy upwards: that tone comes out 25 dB too loud on the GPU, 2 dB at 0.3%)
       const G = grid.G, lim = (0.003 * P.mu2) / P.vk;
       const d = (k) => u[k] - c.mean[k];
       for (const k of grid.ix) {

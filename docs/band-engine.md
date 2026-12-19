@@ -1,7 +1,7 @@
 # Toward a rock band engine
 
 *A plan from the JavaScript engine's time, kept as a record: its stages and steps are done except where it says
-so below. The engine is C++ now (`docs/native.md`); the README describes the instruments as they are.*
+so below. The engine is C++ now (`docs/native.md`); `docs/instruments.md` describes the instruments as they are.*
 
 The drum kit grew instrument by instrument. A band (drums, bass, guitar) needs a few things the kit never did:
 strings, continuous gestures, notes that end, voices that line up in time, and more compute than one engine
@@ -61,7 +61,7 @@ point couplings between parts, which an acoustic body would need first.
 
 ## Step 7: the bass
 
-Done (README, "The bass"): four strings as one modal assembly with tension modulation, hands (plucks, fretting
+Done (`docs/instruments.md`, "The bass"): four strings as one modal assembly with tension modulation, hands (plucks, fretting
 as retuning at the sample with the motion kept, damping), two pickups and an amp, on both engines; notes from
 the pointer, keys and MIDI. What it added to the assembly machinery: an event queue (up to 8 events a batch, in
 sample order, several of a kind), per-part events, `next` arrays the host fills, an implicit per-mode `post`

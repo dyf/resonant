@@ -1,5 +1,9 @@
 # A native build
 
+*The plan the C++ engine was built from, kept as a record of its steps: what each changed, how it was checked,
+and what it measured then. The code refers to its steps by number. For the engine as it is, see
+`docs/instruments.md` and `docs/development.md`.*
+
 Resonant is a simulator. Its main home should be a native library, with threads, the machine's own vector
 units and a Python module on top. The browser stays a first-class way to run it, in real time with the picture
 and the controls. This plan says how one engine serves both: what moves, what stays, in what order, and how

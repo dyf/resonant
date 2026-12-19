@@ -33,7 +33,7 @@ export const cymbal = {
   carries: ['lp', 'bp'],
   helpers: [],
   // von Karman coupling through the lowest in-plane stress modes, strength $vk (see src/engine/coupling.js)
-  // the stretching crash; VK_KIND=vk at build time swaps in the von Karman stress modes (airyModes of them; README)
+  // the stretching crash; VK_KIND=vk at build time swaps in the von Karman stress modes (airyModes of them; docs/instruments.md, "The cymbal's crash")
   coupling: { kind: globalThis.process?.env?.VK_KIND ?? 'stretch', airyModes: 8, strength: 'vk' },
   geometry: {   // in the instrument language (src/lang/geometry.js)
     mask: 'let r = hypot(x, y); return r < 1.0 && r > 0.1;',
