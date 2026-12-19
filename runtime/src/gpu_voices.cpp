@@ -159,8 +159,8 @@ void hatSchedule(const Spec &spec, std::vector<double> &P, const Grid &grid, con
   }
   if (!crash && !c.off_ && P[std::size_t(vk)] > 0) {
     const long G = long(grid.G);
-    // under 0.3% of the bending stiffness (at 3%, the stiffened hat's crash was dropped while it still spread the
-    // lowest tone's energy upwards: that tone 25 dB too loud on the GPU, against 2 dB at 0.3%)
+    // under 0.3% of the bending stiffness (at 3% the crash is dropped while it still spreads the
+    // lowest tone's energy upwards: that tone comes out 25 dB too loud on the GPU, 2 dB at 0.3%)
     const double lim = (0.003 * P[std::size_t(mu2)]) / P[std::size_t(vk)];
     const auto d = [&](long k) { return double(u[k]) - double(c.mean[std::size_t(k)]); };
     for (std::uint32_t k : grid.ix) {

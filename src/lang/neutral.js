@@ -1,8 +1,7 @@
 /**
  * The assemblies' neutral language (src/parts): parsed, checked and typed once, then written as C (the CPU's
- * WebAssembly) or WGSL (the GPU). It replaces the text substitutions that used to translate it, so a typo, an
- * unknown name or a wrong argument count is an error at build time with the line it is on, not a compile error
- * in generated code far away.
+ * WebAssembly) or WGSL (the GPU). A typo, an unknown name or a wrong argument count is an error at build time with
+ * the line it is on, not a compile error in generated code far away.
  *
  *   stmt   := 'let' NAME '=' expr ';' | 'var' NAME '=' expr ';'
  *           | lvalue ('=' | '+=' | '-=' | '*=' | '/=') expr ';'      lvalue: NAME | @NAME | NAME '[' expr ']'
