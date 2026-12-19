@@ -350,6 +350,9 @@ Still short of the real ones:
   on the one the stick hits, and lighter wires didn't help.
 - The ride's highs fall too slowly in their first tenth of a second (above); from 0.3 s they fall as real ones do.
 - The guitar's low strings lose their highest overtones a little early.
+- The closed hi-hat's lows are too quiet since it was stiffened: its 250 Hz octave is 70–79 dB under the stroke's
+  loudest from 0.3 to 0.6 s, where real ones are 42–69 dB under.
+
 `examples/song.json` plays every piece, exactly on the grid: `resonant render examples/song.json --spectrogram song.png`.
 `examples/funk.json` does too, swung and with `feel` 0.5.
 
