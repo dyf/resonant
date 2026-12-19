@@ -18,7 +18,7 @@
     "golden:spectra": "node test/spectra/make.js"
   },
   "devDependencies": {
-    "esbuild": "0.24.0",
+    "esbuild": "0.28.2",
     "webgpu": "^0.6.2"
   }
 }
