@@ -373,7 +373,53 @@ def heard(page, pieces, timeout=60):
         if all(peaks.get(p, 0) > 1e-3 for p in pieces):
             return
         page.wait_for_timeout(200)
-    raise AssertionError(f'not heard in {timeout} s: {[p for p in pieces if peaks.get(p, 0) <= 1e-3]} of {peaks}')
+    raise AssertionError(f'not heard in {timeout} s: {[p for p in pieces if peaks.get(p, 0) <= 1e-3]} of {peaks}; '
+                         f'Auto: {page.auto or "nothing"}; usage {page.evaluate("cpuUsage()")}')
+
+
+@pytest.mark.parametrize('piece', ['snare', 'bass'])
+def test_a_rebuild_keeps_what_is_not_yet_played(page, server, piece):
+    """A gesture is sent ahead of its time: on a machine too slow for real time (CI), seconds ahead. A rebuild before
+    it is due (Auto making a grid smaller or larger, moving a voice, lowering the rate; or a control) starts a new
+    simulation, and it must still sound on it. It was lost: test_kit_view, on CI, heard every piece but the snare.
+    The snare: a stroke, then a smaller grid. The bass: a note held for a second, then built again as Auto does.
+    Played once, not twice either: as loud as the same gesture without a rebuild.
+    (The CPU: on the GPU a stroke timed seconds past the output delay is not heard even without a rebuild.)"""
+    page.goto(f'{server}/dist/resonant.html#engine=cpu')
+    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    assert page.evaluate(f'kitVoices.get("{piece}").backend') == 'cpu'
+    box = page.locator('#fig').bounding_box()
+    crash = next(t for t in page.evaluate('kitTiles()') if t['piece'] == 'crash')
+    page.mouse.click(box['x'] + crash['x'], box['y'] + crash['y'])   # starts audio
+    page.wait_for_function('kitVoices.get("snare").band.env.audio?.ready === true', timeout=30000)
+    page.wait_for_timeout(2500)                            # the click's stroke has died away
+    play = """async ([piece, rebuild]) => {
+      const band = kitVoices.get(piece).band, a = band.env.audio, t = a.now + 1.5, G = kitVoices.get(piece).info.G;
+      await kitPeaks();
+      if (piece === 'snare') {
+        await band.perform(piece, { gesture: 'strike', u: [0.1, 0.1], vel: 1, at: t });
+        if (rebuild) await band.set(piece, { gridSize: { cpu: G - 8 } });   // rebuilt before it is due
+      } else {
+        await band.perform(piece, { gesture: 'note', on: true, pitch: 40, vel: 0.9, at: t });
+        await band.perform(piece, { gesture: 'note', on: false, pitch: 40, at: t + 1 });
+        if (rebuild) await band.build(piece);                               // rebuilt before either is due
+      }
+      let peak = 0;   // until it has sounded and rung for a while
+      for (let i = 0, heard = -1; i < 60 && (heard < 0 || i < heard + 8); i++) {
+        await new Promise((r) => setTimeout(r, 150));
+        peak = Math.max(peak, (await kitPeaks())[piece].peak);
+        if (heard < 0 && peak > 1e-2) heard = i;
+      }
+      return { before: G, after: kitVoices.get(piece).info.G, peak };
+    }"""
+    alone = page.evaluate(play, [piece, False])
+    out = page.evaluate(play, [piece, True])
+    if piece == 'snare':
+        assert out['after'] == out['before'] - 8, out       # it was rebuilt
+    assert alone['peak'] > 0.05, alone
+    # sounded on the new simulation (lost: ~0), once (twice: about double)
+    assert 0.6 * alone['peak'] < out['peak'] < 1.5 * alone['peak'], (alone, out)
+    assert not page.errors, page.errors
 
 
 def test_kit_view(page, server):

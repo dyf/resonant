@@ -254,6 +254,11 @@ class Voice {
   virtual unsigned maxGrid() const { return grid_.G; }
   virtual std::shared_ptr<const KickModel> drumModel() const { return nullptr; }
   virtual int lastString() const { return -1; }
+  /** A gesture sent ahead of its time (now: the audio time), kept until it is due. A rebuild starts a new
+   * simulation, which would lose it: the session plays the ones not yet due again on the rebuilt voice. */
+  void keepAhead(const Gesture &e, double now);
+  /** The gestures kept that are not due yet, in their order; the voice keeps none after. */
+  std::vector<Gesture> takeAhead(double now);
   View view;
 
  protected:
@@ -277,6 +282,7 @@ class Voice {
   unsigned K_ = 1;
   std::optional<double> pedal_;
   std::optional<bool> foot_;
+  std::vector<Gesture> ahead_;   // gestures with a time, kept until it has passed (keepAhead)
 };
 
 /** Where GPU voices come from (resonant_gpu's GpuVoices, over a GpuEngine): the session itself needs no GPU. */

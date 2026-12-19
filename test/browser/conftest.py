@@ -41,5 +41,8 @@ def page(browser):
     pg.on('pageerror', lambda e: pg.errors.append(str(e)))
     # WebGPU reports invalid objects and commands as console warnings; a test must not pass on a kernel that never ran
     pg.on('console', lambda m: pg.errors.append(m.text) if m.type == 'error' or (m.type == 'warning' and 'Invalid' in m.text) else None)
+    # what Auto did (it rebuilds and moves voices as it goes), for a test's failure to say
+    pg.auto = []
+    pg.on('console', lambda m: pg.auto.append(m.text) if m.text.startswith('Auto:') else None)
     yield pg
     ctx.close()

@@ -302,6 +302,19 @@ std::optional<std::pair<double, double>> Voice::rodAt(double rate) const {
   const auto [open, press] = *def.rod;
   return std::pair{open * (1 - p) * (1 - p) - p * press, rate};
 }
+void Voice::keepAhead(const Gesture &e, double now) {
+  std::erase_if(ahead_, [&](const Gesture &g) { return *g.at <= now; });
+  if (e.at && *e.at > now) ahead_.push_back(e);
+}
+
+std::vector<Gesture> Voice::takeAhead(double now) {
+  std::vector<Gesture> out;
+  for (Gesture &g : ahead_)
+    if (*g.at > now) out.push_back(std::move(g));
+  ahead_.clear();
+  return out;
+}
+
 void Voice::moveRod(double rate) {
   const auto r = rodAt(rate);
   if (r && !busy) setRod(r->first, r->second);
@@ -601,6 +614,10 @@ Voice *Session::build(const std::string &piece, std::optional<std::string> place
   const Piece &k = *resonant::piece(piece);
   const InstrumentDef &def = *instrument(k.inst);
   Voice *v = voice(piece);
+  // every build starts a new simulation: the gestures sent ahead that are not due yet are played again on it, in
+  // their order, or they would never sound (the page's Auto rebuilds a voice at any time; a slow machine's strokes
+  // and notes wait seconds). One whose start came before the build (a note's release) finds nothing to end.
+  std::vector<Gesture> ahead = v ? v->takeAhead(audio_.now()) : std::vector<Gesture>{};
   if (!v || v->backend != backend) {
     if (v) v->drop();
     std::unique_ptr<Voice> made;
@@ -617,7 +634,12 @@ Voice *Session::build(const std::string &piece, std::optional<std::string> place
     if (it != voices_.end()) it->second = std::move(made);   // in its place, as a Map keeps a key's
     else voices_.emplace_back(piece, std::move(made));
   }
-  return v->configure(settings_.at(piece), mic_.at(piece)) ? v : nullptr;
+  const bool built = v->configure(settings_.at(piece), mic_.at(piece));
+  for (const Gesture &g : ahead) {   // superseded too: on what there is, for the next build to keep
+    v->keepAhead(g, audio_.now());
+    v->gesture(g);
+  }
+  return built ? v : nullptr;
 }
 
 void Session::buildAll(const std::string &first) {
@@ -698,6 +720,9 @@ Voice *Session::voiceFor(const std::string &piece) {
 Voice *Session::perform(const std::string &piece, Gesture e) {
   Voice *v = voiceFor(piece);
   if (!v || v->busy) return nullptr;
+  // the page sends a gesture ahead of its time (on a machine too slow for real time, seconds ahead): kept until
+  // then, for a rebuild before it (build)
+  v->keepAhead(e, audio_.now());
   v->gesture(e);
   return v;
 }
