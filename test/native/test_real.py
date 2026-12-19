@@ -246,10 +246,25 @@ def test_snare_buzz_under_its_tone():
 
 def test_kick_click_rings():
     """the beater's click goes on ringing in the head: from 30 to 100 ms real ones are 15 to 30 dB under the blow's
-    first 30 ms at 8 kHz, not gone (it was 39 under)"""
+    first 30 ms at 8 kHz, not gone (it was 39 under). It rings in the shell's echo (src/parts/components.js
+    shellEcho): without it, once the close mic and the beater stopped aliasing, it fell 37"""
     x = octave(played('kick'), 8000)
     fall = 10 * np.log10(np.mean(x[:int(0.03 * FS)]**2) / np.mean(x[int(0.03 * FS):int(0.1 * FS)]**2))
     assert 18 < fall < 34, fall
+
+
+def test_kick_click_is_not_a_whistle():
+    """the click is a burst, not a tone: from 5 to 30 ms no tone stands 25 dB over the rest of its band. The close
+    mic's sum over too few rings (src/kick/model.js closeMic) made the kick's modes near 7 kHz 20-40 dB too loud:
+    one stood 41 dB over the 6-9 kHz band (15 now). (A tom's few high modes stand out by their own: 27-30 dB on the
+    10", as they did before)"""
+    x = played('kick')
+    seg = x[int(0.005 * FS):int(0.03 * FS)]
+    p = np.abs(np.fft.rfft(seg * np.hanning(len(seg)), 8192))**2
+    f = np.fft.rfftfreq(8192, 1 / FS)
+    for lo, hi in ((2000, 4000), (4000, 6000), (6000, 9000)):
+        b = p[(f >= lo) & (f < hi)]
+        assert 10 * np.log10(b.max() / np.median(b)) < 25, (piece, lo, hi)
 
 
 def strokes(piece, at, vel=1, **controls):
@@ -323,6 +338,8 @@ def test_balance():
         assert abs(loud[p] - loud['kick']) < 8, (p, loud)
     for p in ('hihat', 'ride'):
         assert 4 < loud['kick'] - loud[p] < 22, (p, loud)
+    # the two that keep time sit about level with each other (the ride was 6 dB under the hats)
+    assert abs(loud['ride'] - loud['hihat']) < 3, loud
 
 
 def test_pieces_say_their_own_defaults(capsys):

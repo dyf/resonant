@@ -49,6 +49,7 @@ struct KickParams {
   double radOff = 9;    // 1/s: the modes off the axis radiate at most this (src/kick/model.js)
   std::optional<std::array<double, 3>> topMic;   // [distance from the axis / a, height, angle]
   double frontDist = 1.0;
+  double echoN = 0, echoAlpha = 0.3, echoGain = 0;   // the shell's echo above fmaxCav (src/kick/model.js echoBank)
 };
 
 /** A head mode: J_m(j r/a) cos(m theta) on head 0 (batter) or 1 (resonant). */
@@ -75,6 +76,8 @@ struct KickModel {
   std::vector<float> CW, B1, B2, CUDH, OUT;                                  // NC each
   std::vector<std::int32_t> rowPtr, col;                                     // the air coupling, by air mode
   std::vector<float> val;
+  unsigned NE = 0;
+  std::vector<float> EB1, EB2, EG, EO;                                       // the shell's echo, NE each
   double betaB, betaR;
   struct { double Mm, Rm, Mf, Rf, Cf; } room;
   double beaterMass;

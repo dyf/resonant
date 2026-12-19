@@ -124,32 +124,31 @@ std::vector<double> jpZeros(unsigned m, double xmax) {
   return out;
 }
 
-/** Sample points (r, theta) over the beater's face, a disc of radius rad centred x0 from the axis. */
-std::vector<std::pair<double, double>> beaterDisc(double x0, double rad) {
-  std::vector<std::pair<double, double>> disc;
-  for (int i = 0; i < 12; i++)
-    for (int t = 0; t < 32; t++) {
-      const double r = rad * std::sqrt((i + 0.5) / 12), th = (2 * PI * (t + 0.5)) / 32;
-      const double x = x0 + r * pm::cos(th), y = r * pm::sin(th);
-      disc.emplace_back(hyp(x, y), std::atan2(y, x));
-    }
-  return disc;
-}
-/** A head mode's mean displacement over the beater's face. */
-double discWeight(const BesselTable &T, unsigned m, double j, double a, double norm,
-                  const std::vector<std::pair<double, double>> &disc) {
-  double s = 0;
-  for (const auto &[r, th] : disc) s += T.at(m, (j * r) / a) * pm::cos(m * th);
-  return (s * norm) / double(disc.size());
+/** The beater's face: a disc of radius rad centred x0 from the axis, on the x axis. */
+struct Disc {
+  double x0, rad;
+};
+Disc beaterDisc(double x0, double rad) { return {x0, rad}; }
+/** A head mode's mean displacement over the beater's face: its value at the centre times 2 J1(k rad) / (k rad),
+ *  exact for a solution of Helmholtz's equation (src/kick/model.js discWeight: 12 x 32 samples aliased). */
+double discWeight(const BesselTable &T, unsigned m, double j, double a, double norm, const Disc &d) {
+  const double kr = (j * d.rad) / a;
+  return norm * T.at(m, (j * d.x0) / a) * (kr < 1e-9 ? 1 : (2 * T.at(1, kr)) / kr);
 }
 
 /** The close mic over the batter: Rayleigh's integral without the travel time (src/kick/model.js closeMic). */
 void closeMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0) {
-  constexpr unsigned NR = 48, NT = 96;
+  constexpr unsigned NT = 96;
   const double rm = fm * a;
   const BesselTable &T = table();
   unsigned mmax = 0;
-  for (const HeadMode &md : kept) mmax = std::max(mmax, md.m);
+  double jmax = 0;
+  for (const HeadMode &md : kept) {
+    mmax = std::max(mmax, md.m);
+    if (md.head == 0) jmax = std::max(jmax, md.j);
+  }
+  // two rings per radian of the highest mode's ripple (src/kick/model.js closeMic: 48 aliased into a whistle)
+  const unsigned NR = std::max(48u, unsigned(std::ceil(2 * jmax)));
   std::vector<double> ang(std::size_t(mmax + 1) * NR, 0);
   for (unsigned ir = 0; ir < NR; ir++) {
     const double r = ((ir + 0.5) / NR) * a;
@@ -193,7 +192,7 @@ System kickSystem(const KickParams &P) {
   const BesselTable &T = table();
   const double cB = (2 * PI * a * P.fB) / 2.404825557695773, cR = (2 * PI * a * P.fR) / 2.404825557695773;
   const auto disc = beaterDisc(P.beatX, P.beatRad);
-  std::vector<std::vector<std::pair<double, double>>> reachAt;
+  std::vector<Disc> reachAt;
   for (double f : P.strikeAt) reachAt.push_back(beaterDisc(f * a, P.beatRad));
   System sys;
   struct H {
@@ -245,6 +244,26 @@ Coefs coefs(double w, double dec, double h) {
   const double R = pm::exp(-dec * h), wd = std::sqrt(std::max(w * w - dec * dec, 0.0));
   const double s0 = (1 - R * R) / (1 + R * R);
   return {s0, 2 - 2 * R * pm::cos(wd * h) * (1 + s0)};
+}
+
+/** The shell's echo: N resonators above fmaxCav (src/kick/model.js echoBank: the same numbers, in its order). */
+void echoBank(const KickParams &P, double fs, KickModel &K) {
+  const unsigned N = unsigned(jsRound(P.echoN));
+  const double h = 1 / fs;
+  K.NE = N;
+  for (auto *v : {&K.EB1, &K.EB2, &K.EG, &K.EO}) v->assign(N, 0);
+  if (N == 0) return;
+  const double fLo = P.fmaxCav, fHi = std::min(16000.0, 0.45 * fs), V = PI * P.a * P.a * P.L;
+  const double S = 2 * PI * P.a * P.a + 2 * PI * P.a * P.L, dec = 6.9 / ((0.161 * V) / (S * P.echoAlpha));
+  const auto frac = [](double x) { return x - std::floor(x); };
+  for (unsigned k = 0; k < N; k++) {
+    const double u = (k + 0.5 + 0.8 * (frac(k * 0.6180339887498949) - 0.5)) / N, f = fLo * std::pow(fHi / fLo, u), w = 2 * PI * f;
+    const auto [s0, Kt] = coefs(w, dec, h);
+    K.EB1[k] = float((2 - Kt) / (1 + s0));
+    K.EB2[k] = float((1 - s0) / (1 + s0));
+    K.EG[k] = float((frac(k * 0.7548776662466927) < 0.5 ? -1 : 1) * P.echoGain * ((h * h) / (1 + s0)) * w * std::sqrt(f / 1000));
+    K.EO[k] = frac(k * 0.5698402909980532) < 0.5 ? -1.0f : 1.0f;
+  }
 }
 
 }  // namespace
@@ -401,6 +420,7 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   K.beaterMass = P.beaterMass;
   K.front = {jsRound((P.L / C_AIR) * fs), RHO / (4 * PI * P.frontDist)};
   K.TOP = micTurn(kept, K.TOP0, P.topMic ? (*P.topMic)[2] : 0);
+  echoBank(P, fs, K);
   for (const HeadMode &md : kept) {
     char b[64];
     std::snprintf(b, sizeof b, "%d:%u:%.6f", md.head, md.m, md.j);
@@ -489,10 +509,11 @@ AsmModel drum2Model(const KickModel &m) {
   const unsigned DLEN = unsigned(std::max(1.0, m.front.delay));
   const double h = m.h;
   AsmModel A;
-  A.counts = {{"M", M}, {"e0", m.Mb}, {"e1", M}, {"NC", NC}, {"NCH", unsigned(chStart.size())}, {"nnz", nnz}, {"DLEN", DLEN}};
+  A.counts = {{"M", M}, {"e0", m.Mb}, {"e1", M}, {"NC", NC}, {"NCH", unsigned(chStart.size())}, {"nnz", nnz}, {"DLEN", DLEN}, {"NE", m.NE}};
   A.arrays = {{"K1", m.K1}, {"K2", m.K2}, {"UD", m.UD}, {"UDH", m.UDH}, {"LAM", m.LAM}, {"VOL", m.VOL}, {"KIN", m.KIN},
               {"TOP", m.TOP}, {"KINn", m.KIN}, {"TOPn", m.TOP}, {"CW", m.CW}, {"B1", m.B1}, {"B2", m.B2},
-              {"CUDH", m.CUDH}, {"OUT", m.OUT}, {"val", m.val}, {"valT", valT}};
+              {"CUDH", m.CUDH}, {"OUT", m.OUT}, {"val", m.val}, {"valT", valT},
+              {"EB1", m.EB1}, {"EB2", m.EB2}, {"EG", m.EG}, {"EO", m.EO}};
   A.indices = {{"rowPtr", std::vector<std::uint32_t>(m.rowPtr.begin(), m.rowPtr.end())},
                {"col", std::vector<std::uint32_t>(m.col.begin(), m.col.end())},
                {"colPtr", colPtr}, {"rowT", rowT}, {"chStart", chStart}, {"chLen", chLen}, {"rowCh", rowCh}};
@@ -603,7 +624,7 @@ bool KickEngine::holding() const {
 
 void KickEngine::reset() {
   if (!model_) return;
-  for (const char *k : {"u", "up", "F_", "q", "qp", "z", "dbuf"}) {
+  for (const char *k : {"u", "up", "F_", "q", "qp", "z", "dbuf", "ye", "yep"}) {
     auto a = c_->array(k);
     std::fill(a.begin(), a.end(), 0.0f);
   }

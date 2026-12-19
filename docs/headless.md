@@ -320,8 +320,8 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Snare, 60 dB down at 250, 500 Hz, 1, 4 kHz | 0.2–2.4, 0.2–2.7, 0.4–0.9, 0.2–0.7 s | 0.7, 0.6, 0.4, 0.5 s |
 | Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 140, 111, 62 Hz |
 | Toms, 60 dB down at the note | 1.5–5 s | 1.6, 2.0, 3.5 s |
-| Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 18, 22 dB |
-| Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 22 |
+| Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 15, 20 dB |
+| Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 26 |
 | Toms' stick at 4, 8 kHz, under the note (close mics) | 14–24, 18–28 dB | 18–21, 20–24 dB |
 | Toms' highs, 60 dB down at 4, 8 kHz (close mics) | 0.2–0.3, 0.1–0.2 s | 0.25, 0.07–0.09 s |
 | Hi-hat closed, half, open (4 kHz) | 0.2–0.4, 1.6–1.9, ~5 s | 0.3, 1.7, 5.4 s |
@@ -342,9 +342,11 @@ and as a stroke's stretching let go they settled into the 250 Hz octave: a hum t
 second.) It takes 6 steps a sample instead of 4 for it, and the pedal presses the closed hat 2 mm instead of 1.5.
 
 Still short of the real ones:
-- The kick's click rings on about 10 dB too faintly at 4 kHz after its first 30 ms, against Naked Drums' inside mic.
-  Virtuosity's kick mic is darker than ours, so this is within what real kicks do. Closing it costs dearly: the air
-  inside the shell carried to 4.5 kHz gets within 5 dB, at 12 times the kick's work.
+- The kick's click rings on in the shell through a statistical stand-in for its air above 1.2 kHz (`shellEcho`,
+  `docs/instruments.md`), its level fitted to the 8 kHz fall above; it has not been checked again against Naked Drums'
+  inside mic at 4 kHz, where it rang about 10 dB too faintly before. (Until then the click's ring was partly two
+  numerical errors: the close mic's and the beater's averages over the head aliased, and made the modes near 7 kHz
+  20–40 dB too loud, a whistle.)
 - The snare is too quiet round 1 kHz after the stroke, and its buzz is 6–15 dB too loud at 2 to 4 kHz from 30 ms to 0.3 s. With
   the snares off, its head rings long enough there: the wires damp it. Real wires lie on the bottom head; ours press
   on the one the stick hits, and lighter wires didn't help.

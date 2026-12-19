@@ -115,6 +115,39 @@ for (unsigned k = 0; k < NC; k++) {
 });
 
 /**
+ * The shell's echo: the air modes above the few shellAir holds, too many to couple one by one (a 22" kick has ~18,000
+ * below 12 kHz), as NE resonators spread as they are and decaying as the shell's walls and pillow absorb (Sabine).
+ * They hear the pressure the head makes by the batter a sample late (top: the blow, mostly) and the inside mic hears
+ * them: the click's ring in the shell. They do not push back on the heads (at these frequencies the heads' own
+ * modes radiate next to nothing). The CPU runs them in a loop; on the GPU each thread takes every WG-th one.
+ */
+export const NE_MAX = 512;
+export const shellEcho = () => ({
+  counts: ['NE'], states: ['topP'],
+  arrays: [
+    ...['EB1', 'EB2', 'EG', 'EO'].map((name) => ({ name, kind: 'coef', size: (c) => c.NE })),
+    ...['ye', 'yep'].map((name) => ({ name, kind: 'state', size: (c) => c.NE })),
+  ],
+  p3: { acc: ['pin'] },
+  x3: {
+    c: `
+for (unsigned k = 0; k < NE; k++) {
+  const float yn = EB1[k]*ye[k] - EB2[k]*yep[k] + EG[k]*topP;
+  yep[k] = ye[k]; ye[k] = yn;
+  pin += EO[k]*yn;
+}`,
+    wgsl: ({ WG }) => `
+    for (var k = li; k < Q.NE; k += ${WG}u) {
+      let y0 = st[Q.o_ye + k];
+      let yn = md[Q.o_EB1 + k]*y0 - md[Q.o_EB2 + k]*st[Q.o_yep + k] + md[Q.o_EG + k]*topP;
+      st[Q.o_yep + k] = y0; st[Q.o_ye + k] = yn;
+      pin += md[Q.o_EO + k]*yn;
+    }`,
+  },
+  s3: 'topP = top;',
+});
+
+/**
  * A beater or stick: F = K d^p (1 + lam d'), d = how far it is into the part under it (the modes' KIN weights),
  * solved at the new step together with where the part and the beater go: d'(F) = d0 - c F (the part gives way
  * through every mode, the beater through its mass), so a stiff face on a tight head cannot destabilise the step.

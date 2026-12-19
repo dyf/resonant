@@ -408,7 +408,8 @@ API int rs_kickp_set(KickParams *p, const char *name, double v) {
     : n == "portR" ? &p->portR : n == "portX" ? &p->portX : n == "fmaxB" ? &p->fmaxB : n == "fmaxR" ? &p->fmaxR
     : n == "fmaxCav" ? &p->fmaxCav : n == "beatX" ? &p->beatX : n == "beatRad" ? &p->beatRad : n == "t60" ? &p->t60
     : n == "hfDb" ? &p->hfDb : n == "cavQ" ? &p->cavQ : n == "radOff" ? &p->radOff : n == "portQ" ? &p->portQ : n == "keep" ? &p->keep
-    : n == "maxModes" ? &p->maxModes : n == "beaterMass" ? &p->beaterMass : n == "frontDist" ? &p->frontDist : nullptr;
+    : n == "maxModes" ? &p->maxModes : n == "beaterMass" ? &p->beaterMass : n == "frontDist" ? &p->frontDist
+    : n == "echoN" ? &p->echoN : n == "echoAlpha" ? &p->echoAlpha : n == "echoGain" ? &p->echoGain : nullptr;
   if (!f) return 0;
   *f = v;
   return 1;
@@ -436,7 +437,8 @@ API const float *rs_kick_array(const KickPtr *m, const char *name) {
   const KickModel &k = **m;
   const std::map<std::string, const std::vector<float> *> a = {{"A1", &k.A1}, {"A2", &k.A2}, {"K1", &k.K1}, {"K2", &k.K2},
     {"UD", &k.UD}, {"UDH", &k.UDH}, {"LAM", &k.LAM}, {"KIN", &k.KIN}, {"VOL", &k.VOL}, {"W", &k.W}, {"TOP0", &k.TOP0},
-    {"TOP", &k.TOP}, {"CW", &k.CW}, {"B1", &k.B1}, {"B2", &k.B2}, {"CUDH", &k.CUDH}, {"OUT", &k.OUT}, {"val", &k.val}};
+    {"TOP", &k.TOP}, {"CW", &k.CW}, {"B1", &k.B1}, {"B2", &k.B2}, {"CUDH", &k.CUDH}, {"OUT", &k.OUT}, {"val", &k.val},
+    {"EB1", &k.EB1}, {"EB2", &k.EB2}, {"EG", &k.EG}, {"EO", &k.EO}};
   auto it = a.find(name);
   return it == a.end() ? nullptr : it->second->data();
 }
@@ -873,7 +875,8 @@ API const char *rs_kick_params_json(const char *inst, const Settings *ui) {
         ",\"hfDb\":" + json(P.hfDb) + ",\"cavQ\":" + json(P.cavQ) + ",\"portQ\":" + json(P.portQ) + ",\"strikeAt\":" +
         (P.strikeAt.empty() ? std::string("null") : jsonList(P.strikeAt)) + ",\"keep\":" + json(P.keep) + ",\"maxModes\":" + json(P.maxModes) +
         ",\"beaterMass\":" + json(P.beaterMass) + ",\"mic\":" + jsonList(P.mic) + ",\"radOff\":" + json(P.radOff) + ",\"topMic\":" + (P.topMic ? jsonList(*P.topMic) : "null") +
-        ",\"frontDist\":" + json(P.frontDist) + "}";
+        ",\"frontDist\":" + json(P.frontDist) + ",\"echoN\":" + json(P.echoN) + ",\"echoAlpha\":" + json(P.echoAlpha) +
+        ",\"echoGain\":" + json(P.echoGain) + "}";
   return out.c_str();
 }
 // out: K, p, lam; speed; hold; out gain for mic
