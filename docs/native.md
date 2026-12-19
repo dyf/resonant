@@ -879,7 +879,7 @@ between steps.
     - *Speed* (natively, one thread, a 4 s stroke, best of 1; before → after): the hi-hat 32² 9.1 → 10.0× real
       time, 40² 7.0 → 8.0, 56² 4.0 → 4.6, 88² 0.8 → 0.9; the crash 28² 24 → 36, 36² 24 → 28, 52² 12.7 → 15.8,
       64² 5.5 → 5.7. The kernels alone, on the traces: the snare 280 → 221 ms a second of sound, the cymbal (36²)
-      322 → 237, the hi-hat (40²) 294 → 237; the drum's long rows barely moved. Not tried: computing the
+      322 → 237, the hi-hat (40²) 294 → 237; the drum's long rows barely moved. Tried and dropped: computing the
       biharmonic as the Laplacian of the stiffness-weighted Laplacian (one Laplacian a cell, not five) gained
       nothing, so the sweep is not bound by its arithmetic.
     - *One vector a round* (`KIT_ROW`, a loop pragma on every padded row loop): clang's loop went 4 vectors a round,
