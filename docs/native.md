@@ -882,6 +882,11 @@ between steps.
       322 → 237, the hi-hat (40²) 294 → 237; the drum's long rows barely moved. Not tried: computing the
       biharmonic as the Laplacian of the stiffness-weighted Laplacian (one Laplacian a cell, not five) gained
       nothing, so the sweep is not bound by its arithmetic.
+    - *One vector a round* (`KIT_ROW`, a loop pragma on every padded row loop): clang's loop went 4 vectors a round,
+      32 cells, which a 24-cell row never reached. The hi-hat's kernel 239 → 212 ms, the cymbal's and the
+      others' as before. What is left of the hi-hat's (on its 40² trace): the sweep 55%, the stretching's two
+      passes 31%, the contact 10% (its squeeze film and loop 6, the contact solve 4). The step count leaves
+      little: the bound used (k λ ≤ 3.6) is 5% in `mu` under the scheme's own (4).
     - *Checked:* against the WebAssembly traces from every checkpoint, as before (the drum −77 dB, the snare −38,
       the cymbal −41, the hi-hat −45); the fixtures re-recorded (the sums' order moved their rounding).
       `cpu.test.js`'s hard rolls are judged over 3.6 s, not 0.9: with the wash at zero damping the level can hold

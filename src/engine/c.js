@@ -63,6 +63,9 @@ typedef __SIZE_TYPE__ ix;   /* a grid index: pointer-wide, so a 64-bit vectorise
 #else
 #define KIT_VW 8u   /* AVX2 */
 #endif
+/* before a padded row's loop: one vector a round, not clang's 4 (a 24-cell row never reached its 32-cell rounds and
+   ran in the leftover loops: the hi-hat's kernel 6% faster, the cymbal's 3%, the drum's and snare's as before) */
+#define KIT_ROW _Pragma("clang loop interleave_count(1)")
 #define KIT_PAD(lo, hi, g) do { const ix L_ = ((hi) - (lo) + KIT_VW - 1u) & ~(ix)(KIT_VW - 1u); \\
   if ((hi) > (lo) && L_ <= (g)) { if ((lo) + L_ <= (g)) (hi) = (lo) + L_; else { (hi) = (g); (lo) = (g) - L_; } } } while (0)
 static inline UNUSED float fabsf(float x) { return __builtin_fabsf(x); }
@@ -135,7 +138,7 @@ EXPORT ${ret} ${p}${name}(${p}S *S_${extra.params}) { ${ret === 'void' ? '' : 'r
         ${cc.bandStart}` : ''}
       for (ix j = ${p}BAND[b]; j < ${p}BAND[b + 1u]; j++) {
         ix lo = ${p}LO[j], hi = ${p}HI[j]; KIT_PAD(lo, hi, G);
-        for (ix i = lo; i < hi; i++) {
+        KIT_ROW for (ix i = lo; i < hi; i++) {
           const ix k = j*G + i;
           float hitF = 0, fingerDamp = 0, fingerForce = 0;
           ${touched === 'hit' ? `{
@@ -239,7 +242,7 @@ ${kernel('runPart', 'unsigned', `
   float edecG = 1; for (int g = 0; g < ${GLOW}; g++) edecG *= Q.edec;   /* the glow's decay over GLOW steps */
 ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hold for the batch), over the sweep's padded spans */
   if (fingerOn)
-    for (ix j = jA; j < jZ; j++) { ix lo = ${p}LO[j], hi = ${p}HI[j]; KIT_PAD(lo, hi, G); for (ix i = lo; i < hi; i++) {
+    for (ix j = jA; j < jZ; j++) { ix lo = ${p}LO[j], hi = ${p}HI[j]; KIT_PAD(lo, hi, G); KIT_ROW for (ix i = lo; i < hi; i++) {
       const float qx = (float)i + .5f, qy = (float)j + .5f, dx = qx - Q.fx, dy = qy - Q.fy;
       ${p}FG[j*G + i] = expf(-(dx*dx + dy*dy)/(2*Q.frad*Q.frad));
     } }
