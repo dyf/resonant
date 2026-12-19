@@ -54,6 +54,17 @@ EXPORT void kit_ftz(void) {}
 typedef __SIZE_TYPE__ ix;   /* a grid index: pointer-wide, so a 64-bit vectoriser need not prove 32-bit sums never wrap */
 #define KIT_ALIGN __attribute__((aligned(64)))   /* a state array starts on a cache line (and an AVX-512 vector) */
 #define KIT_NB 12u   /* a grid's bands of rows (runPart): parts take whole bands; 12 splits evenly 1, 2, 3, 4 and 6 ways */
+/* A row's inside span [lo, hi) grown to whole vectors of KIT_VW cells, within its row (of g cells): the vectorised
+   loop then has no scalar remainder, where short rows (a 36-cell cymbal's 23, a 40-cell hi-hat's 15) spent most of
+   their time. The cells added are outside the plate (mask 0, displacement 0): every row loop masks what it writes, so
+   they stay 0 and add nothing to a sum. A span that cannot grow (wider than the row) is left as it is. */
+#if defined(__wasm__)
+#define KIT_VW 4u   /* 128-bit SIMD */
+#else
+#define KIT_VW 8u   /* AVX2 */
+#endif
+#define KIT_PAD(lo, hi, g) do { const ix L_ = ((hi) - (lo) + KIT_VW - 1u) & ~(ix)(KIT_VW - 1u); \\
+  if ((hi) > (lo) && L_ <= (g)) { if ((lo) + L_ <= (g)) (hi) = (lo) + L_; else { (hi) = (g); (lo) = (g) - L_; } } } while (0)
 static inline UNUSED float fabsf(float x) { return __builtin_fabsf(x); }
 static inline UNUSED float fmaxf(float a, float b) { return a > b ? a : b; }
 static inline UNUSED float fminf(float a, float b) { return a < b ? a : b; }
@@ -123,7 +134,7 @@ EXPORT ${ret} ${p}${name}(${p}S *S_${extra.params}) { ${ret === 'void' ? '' : 'r
       for (unsigned b = bA; b < bZ; b++) {${cc ? `
         ${cc.bandStart}` : ''}
       for (ix j = ${p}BAND[b]; j < ${p}BAND[b + 1u]; j++) {
-        const ix lo = ${p}LO[j], hi = ${p}HI[j];
+        ix lo = ${p}LO[j], hi = ${p}HI[j]; KIT_PAD(lo, hi, G);
         for (ix i = lo; i < hi; i++) {
           const ix k = j*G + i;
           float hitF = 0, fingerDamp = 0, fingerForce = 0;
@@ -226,12 +237,12 @@ ${kernel('runPart', 'unsigned', `
   ${cc.local}` : ''}
   const int fingerOn = Q.fdamp > 0 || Q.pl0 != 0 || Q.pl1 != 0 || Q.rb0 != 0 || Q.rb1 != 0;
   float edecG = 1; for (int g = 0; g < ${GLOW}; g++) edecG *= Q.edec;   /* the glow's decay over GLOW steps */
-${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hold for the batch) */
+${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hold for the batch), over the sweep's padded spans */
   if (fingerOn)
-    for (ix j = jA; j < jZ; j++) for (ix i = ${p}LO[j]; i < ${p}HI[j]; i++) {
+    for (ix j = jA; j < jZ; j++) { ix lo = ${p}LO[j], hi = ${p}HI[j]; KIT_PAD(lo, hi, G); for (ix i = lo; i < hi; i++) {
       const float qx = (float)i + .5f, qy = (float)j + .5f, dx = qx - Q.fx, dy = qy - Q.fy;
       ${p}FG[j*G + i] = expf(-(dx*dx + dy*dy)/(2*Q.frad*Q.frad));
-    }
+    } }
 ` : ''}  for (unsigned s = 0; s < Q.steps; s++) {
     const float fs = (float)s; int hitOn = 0; float hf[4];
     for (int h = 0; h < 4; h++) {

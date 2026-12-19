@@ -132,8 +132,9 @@ export function cStencils(a) {
  * [NP, 2 NP) its sums of ud g^2, [2 NP, 3 NP) the contact's (by chunk of pairs), then the first pass's own (PRE).
  * Every part keeps the coupling's words as a local copy (VK); part 0 stores them at the batch's end.
  */
-/** Row loops over each row's inside span (m the 0/1 mask, so the compiler can vectorise): rows j0 .. j1. */
-const rowsFrom = (p, j0, j1) => (body) => `for (ix j = ${j0}; j < ${j1}; j++) { const ix lo = ${p}LO[j], hi = ${p}HI[j]; for (ix i = lo; i < hi; i++) { const ix k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
+/** Row loops over each row's inside span, padded to whole vectors (KIT_PAD; m the 0/1 mask, so the compiler can
+ * vectorise, and the cells padded in stay 0): rows j0 .. j1. */
+const rowsFrom = (p, j0, j1) => (body) => `for (ix j = ${j0}; j < ${j1}; j++) { ix lo = ${p}LO[j], hi = ${p}HI[j]; KIT_PAD(lo, hi, G); for (ix i = lo; i < hi; i++) { const ix k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
 /** The pieces every coupling kind shares: its sums per band (NP of each), its words (NVK), their local copy. */
 function bandSums(spec, p, NP, NVK, PRE_W) {
   const PW = 3 * NP + PRE_W;
@@ -275,7 +276,7 @@ function cStretch(spec, p) {
   const B = bandSums(spec, p, NP, 3 * NP, 2 * NP), { PW, PRE, band, mine } = B;
   const q2Sums = (set) => `for (int pl = 0; pl < ${NP}; pl++) { float a = 0; for (unsigned b = 0; b < KIT_NB; b++) a += ${p}PART[b*${PW}u + ${PRE}u + (${set})*${NP}u + pl]; VK[3*pl + 1] = a; }`;
   // the slope term a row beyond band b (r: that row; jr: the band's row next to it, whose span it is wanted over)
-  const halo = (h, r, jr) => `for (ix i = ${p}LO[${jr}]; i < ${p}HI[${jr}]; i++) { const ix k = (${r})*G + i; const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = ${p}M[k]*0.5f*(gx*gx + gy*gy); ${h}[i] = q*gy; }`;
+  const halo = (h, r, jr) => `ix lo_ = ${p}LO[${jr}], hi_ = ${p}HI[${jr}]; KIT_PAD(lo_, hi_, G); for (ix i = lo_; i < hi_; i++) { const ix k = (${r})*G + i; const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = ${p}M[k]*0.5f*(gx*gx + gy*gy); ${h}[i] = q*gy; }`;
   // band b's slopes, and its share of each plate's sum of q^2 (Q2)
   const sumsBand = `
         float Q2[${NP}] = {${Array(NP).fill('0').join(', ')}};
@@ -321,7 +322,7 @@ function cStretch(spec, p) {
           if (edgeZ) { ${halo('hh', 'jZ', 'jZ - 1u')} }
           for (ix j = jA; j < jZ; j++) {
             const float *up = edgeA && j == jA ? hl : ${p}QY + (j - 1u)*G, *dn = edgeZ && j + 1u == jZ ? hh : ${p}QY + (j + 1u)*G;
-            const ix lo = ${p}LO[j], hi = ${p}HI[j];
+            ix lo = ${p}LO[j], hi = ${p}HI[j]; KIT_PAD(lo, hi, G);
             for (ix i = lo; i < hi; i++) { const ix k = j*G + i; const float m = ${p}M[k]; ${p}GV[k] = m*${pick('c')}*(0.5f*(${p}QX[k+1] - ${p}QX[k-1]) + 0.5f*(dn[i] - up[i])); }
           }
         } }
