@@ -9,6 +9,7 @@ import { lambdaBound } from '../../src/modal/bank.js';
 import { airyModes } from '../../src/engine/coupling.js';
 import { skip, cppModes } from '../engine.js';
 import { cpuCore, rms } from './helpers.js';
+import { GRID_TUNE } from '../../src/instruments/grid-tune.js';
 
 const spec = INSTRUMENTS.cymbal, K = 5, fs = 48000, B = 128;
 const G = 28, R = 12, grid = buildGrid(spec, G, R, {});
@@ -21,6 +22,10 @@ const cpp = skip ? null : cppModes(spec, grid);
 const hit = () => ({ x: G / 2 + 0.25 * R, y: G / 2 - 0.35 * R, w: 0.05 * R, amp: 0.5, durS: 12 });
 const accel = (x) => x.map((v, i) => (i < 2 ? 0 : v - 2 * x[i - 1] + x[i - 2]));
 const relErr = (a, b, i0, n) => rms(a.map((v, i) => v - b[i]), i0, n) / rms(a, i0, n);
+
+// the plate these tests compare the two engines on: the cymbal's as 64² plays it, without the 28² grid's factor on
+// its stiffness (GRID_TUNE), which at 5 steps a sample puts more of it past the modal engine's audible cut
+const plate = (ui) => { const P = spec.setParams(ui, fs, K, R), tn = GRID_TUNE.cymbal.mu[G]; return { ...P, mu2: P.mu2 / (tn * tn) }; };
 
 function engine(P) {
   const m = cpp.engine();
@@ -63,7 +68,7 @@ test('modes: probed operator is the symmetric plate, and symmetry blocks give th
 });
 
 test('modal engine reproduces the explicit cymbal without wash', { skip }, () => {
-  const P = spec.setParams({ tension: 0.6, damp: 0.3, wash: 0 }, fs, K, R);
+  const P = plate({ tension: 0.6, damp: 0.3, wash: 0 });
   const ex = makeExcitation(); addHit(ex, hit(), 3);
   const a = accel(explicit(P, 60, ex).out);
   const m = engine(P), e2 = makeExcitation(); addHit(e2, hit(), 3);
@@ -74,7 +79,7 @@ test('modal engine reproduces the explicit cymbal without wash', { skip }, () =>
 });
 
 test('handovers in both directions are seamless', { skip }, () => {
-  const P = spec.setParams({ tension: 0.6, damp: 0.3, wash: 0 }, fs, K, R);
+  const P = plate({ tension: 0.6, damp: 0.3, wash: 0 });
   const e0 = makeExcitation(); addHit(e0, hit(), 3);
   const ref = accel(explicit(P, 60, e0).out);
   // grid for 20 blocks, then modes
@@ -97,7 +102,7 @@ test('handovers in both directions are seamless', { skip }, () => {
 });
 
 test('policy: hits stay on modes without wash; with wash the grid plays the crash, then hands back at a matching level', { skip }, () => {
-  const clean = spec.setParams({ tension: 0.6, damp: 0.3, wash: 0 }, fs, K, R);
+  const clean = plate({ tension: 0.6, damp: 0.3, wash: 0 });
   const ex = makeExcitation(); addHit(ex, hit(), ex.samp + 1);
   assert.equal(cpp.needsGrid(clean, ex, B), false, 'a hit without wash is linear');
   ex.finger = true;

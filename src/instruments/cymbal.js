@@ -1,6 +1,7 @@
 import { lit } from '../lang/geometry.js';
 import { controlOf } from '../lang/control.js';
 import { THICKNESS, WASH, DAMPING, MALLET, slider, about } from './controls.js';
+import { tuneSource } from './tune.js';
 
 // size: a plate's tones go as thickness / diameter^2; the grid stays the same, the stiffness per step scales
 const SIZE_REF = 18;   // inches: the size the cymbal was tuned at
@@ -10,6 +11,7 @@ const SIZE_REF = 18;   // inches: the size the cymbal was tuned at
 // With the stiffness per step fixed instead, a coarse grid was a small, stiff plate: a few dozen bare tones, a whistle.
 export const R_TUNED = (64 * 12) / 28;
 export const R_LEAST = (16 * 12) / 28;   // the coarsest grid anything plays (16²): the softest plate, for the modal engine's bound
+const TUNE = tuneSource('cymbal', 12 / 28);
 /**
  * Cymbal: a stiff plate (biharmonic operator) with a thicker bell and a
  * mounting hole. Its crash comes from the von Karman plate coupling: bending
@@ -57,10 +59,12 @@ export const cymbal = {
   control: {
     inputs: { tension: null, damp: null, wash: null, size: SIZE_REF },
     // stiffness scales as (SIZE_REF / size)^2, and per cell as (R / R_TUNED)^2: the same plate on any grid
-    steps: `return max(2.0, ceil((((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0) * pow(R / ${lit(R_TUNED)}, 2.0) * 48000.0) / fs) / 0.2375 - 1e-9));`,
+    // tn: this grid's factor on the stiffness, so its lowest tones are the 64² grid's (src/instruments/tune.js)
+    steps: `${TUNE} return max(2.0, ceil((((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0) * pow(R / ${lit(R_TUNED)}, 2.0) * tn * 48000.0) / fs) / 0.2375 - 1e-9));`,
     params: `
+      ${TUNE}
       let r = (K * fs) / 48000.0;                       // steps per 48 kHz sample: keeps tones and decay rate-independent
-      let mu = ((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0) * pow(R / ${lit(R_TUNED)}, 2.0)) / r;   // per-step stiffness
+      let mu = ((0.5 + 0.45 * tension) * pow(${lit(SIZE_REF)} / size, 2.0) * pow(R / ${lit(R_TUNED)}, 2.0) * tn) / r;   // per-step stiffness
       let T60 = 0.6 + 26.0 * pow(1.0 - damp, 4.5);         // ~27 s untouched; a thin crash 5 s, a ride 15 s
       // s1, the loss that grows with frequency (the metal's own, and a hand's damping); s2, the one that grows with its
       // square: the air. A plate radiates well only above its coincidence frequency, which falls as it thickens: a

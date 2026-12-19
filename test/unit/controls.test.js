@@ -5,6 +5,7 @@ import { kick } from '../../src/instruments/kick.js';
 import { tom } from '../../src/instruments/tom.js';
 import { bass, guitar } from '../../src/instruments/strings.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
+import { GRID_TUNE } from '../../src/instruments/grid-tune.js';
 
 const ALL = { ...INSTRUMENTS, kick, tom, bass, guitar };
 const ON = new Set(['params', 'rebuild', 'next', 'rod']);
@@ -89,11 +90,14 @@ test('a larger cymbal is lower: the ride rings below the crash', () => {
 });
 
 test('every grid plays the same plate: a coarser one is as stiff per cell as its bigger cells make it', () => {
-  // the plate's tones go as mu / R^2 (mu per step, R in cells), so mu goes as R^2 for the same tones
+  // the plate's tones go as mu / R^2 (mu per step, R in cells), so mu goes as R^2 for the same tones, times the
+  // grid's own factor (GRID_TUNE: what its outline and fields falling on the cells cost its lowest tones)
   const { cymbal, hihat } = INSTRUMENTS, ui = { tension: 0.4, damp: 0.3, wash: 0.5, size: 18 }, K = 4;
   for (const s of [cymbal, hihat]) {
     const fine = s.grid.gpu.R, coarse = s.grid.cpu.R, a = s.setParams(ui, 48000, K, fine), b = s.setParams(ui, 48000, K, coarse);
-    assert.ok(Math.abs(Math.sqrt(b.mu2 / a.mu2) - (coarse / fine) ** 2) < 1e-12, s.id);
+    const tn = GRID_TUNE[s.id].mu[s.grid.cpu.G];
+    assert.equal(GRID_TUNE[s.id].mu[s.grid.gpu.G], 1, `${s.id}: the tuned grid's own factor`);
+    assert.ok(Math.abs(Math.sqrt(b.mu2 / a.mu2) - (coarse / fine) ** 2 * tn) < 1e-12, s.id);
     assert.ok(Math.abs(b.vk / a.vk - (coarse / fine) ** 4) < 1e-12, `${s.id}: the stretching per cell`);
     assert.ok(s.steps(ui, 48000, coarse) <= s.steps(ui, 48000, fine), `${s.id}: no more steps on a coarser grid`);
   }

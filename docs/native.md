@@ -892,6 +892,35 @@ between steps.
       `cpu.test.js`'s hard rolls are judged over 3.6 s, not 0.9: with the wash at zero damping the level can hold
       for a second and then fall again, either build (by stroke angle, from 1.4 to 2.3 s, 0.57 to 1.06), and
       with the padding the test's one stroke angle landed on 0.99; to 5 s every angle more than halves.
+17. **Every grid plays the tuned grid's tones.** *(Done.)* Step 15 scaled the plates' stiffness per cell so that every
+    grid plays the plate it was tuned on, but a grid's tones also depend on how the outline and the fields fall on its
+    cells. Probed from the kernel itself (one explicit step on spaced impulses, `src/modal/modes.js`), the hi-hat's lowest
+    16 tones on its CPU grids against the 88² grid's: 32² 3.4 to 5 semitones flat, 48² 1.5 to 1.8, 56² 0.5 to 1.4, 64²
+    under 0.6; the cymbal's 28² 0.4 to 1.9 against its 64², the 36² default's lowest tone 2.1. The 40² hi-hat, the CPU's
+    default, was worst: its lowest six tones 8 to 14 semitones flat. Its disc's centre falls on a cell corner, the four
+    cells round it were the rod's hole (outside the plate), and the clamp's ring (rho 0.1 to 0.17, 0.84 to 1.43 cells
+    from the centre there) held no cell, so the middle was free.
+    - *The hole:* the hi-hat's plates have none now (the clamp holds rho < 0.17, the hole with it). Wherever the clamp's
+      ring held cells before, nothing changes (the 88²'s tones to every digit, and the 32², 48², 56² and 64²'s); the
+      40²'s lowest tones go from 8 to 14 semitones flat to 3.3 to 3.8, as its neighbours'.
+    - *The factor:* `test/reference/grid_tune.js` finds, for each grid size, the factor on the stiffness per step that
+      puts the plate's lowest 16 tones where the tuned grid has them (the median of their ratios), and writes
+      `src/instruments/grid-tune.js`: the hi-hat's from 1.20 (32²) through 1.13 (40²) and 1.06 (56²) to 1 (88²), the
+      cymbal's from 1.06 (28²) and 1.02 (36²) to 1 (64²). The controls read it by R (`tuneSource`: linear in R between
+      the sizes, the end values past them), in the step count too, so both runtimes take it to the bit. Only the
+      stiffness: the losses and the stretching keep their scaling per cell.
+    - *Measured* natively (a soft open stroke, its strongest low peaks): the hi-hat's lowest tone on 32² went from
+      284 Hz to 341, on 48² from 323 to 354, on 56² 331 to 347, on 64² 350 to 352, against the 88²'s 360. Within a
+      grid the spread is left: the factor fits the median, so on 40² the lowest tones stay about a semitone flat and
+      the 10th to 13th about as sharp.
+    - *Tried and dropped first:* a 4th-order stencil (more accurate in the plate's interior). On a clean clamped disc it
+      matched today's 88² on 56² at a quarter of the steps and cells, but on the hi-hat's disc the error is the
+      outline's and the fields' (first order in the cell size, whatever the stencil): at equal accuracy it saved about
+      1.5 times, less what each cell costs more.
+    - *Checked:* `controls.test.js` (the factor, 1 on the tuned grids), the NumPy goldens remade (their parameters),
+      the fixtures re-recorded, the modal tests on the plate without the factor (they compare the engines);
+      `cpu.test.js`'s hard rolls judged by the fall to 5 s (the factor's stiffer 28² cymbal held its level from 0.5
+      to 1.4 s, 0.86, and then fell to a quarter).
 ## Toolchain (Windows first, all per-user)
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
