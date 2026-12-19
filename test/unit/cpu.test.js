@@ -42,14 +42,16 @@ test('cymbal: hard rolls at maximum thickness and wash fade away afterwards', as
     // the grid's own step count (the plate per cell is softer on a coarser grid: fewer steps)
     const K = spec.steps(ui, 48000, R), P = spec.setParams(ui, 48000, K, R), ex = makeExcitation(); ex.mk = grid.ix[grid.ix.length >> 2];
     const out = [];
-    for (let b = 0; b < 900; b++) {                         // 2.4 s; 17 hard hits during the first 0.35 s
+    for (let b = 0; b < 1900; b++) {                        // 5.1 s; 17 hard hits during the first 0.35 s
       if (b < 130 && b % 8 === 0) addHit(ex, { x: G / 2 + R * 0.5 * Math.cos(b), y: G / 2 + R * 0.5 * Math.sin(b), w: 0.7, amp, durS: 3 }, ex.samp);
       out.push(...core.run(128, P, ex, K, 48000));
     }
     assert.ok(out.every(Number.isFinite), 'no NaN or infinity');
-    const a = level(out, 0.5), b = level(out, 1.4), c = level(out, 2.3);
-    // a locked plate stays flat or grows; a healthy one keeps falling (slowly at zero damping: T60 is ~10 s)
-    assert.ok(b < 0.75 * a && c < 0.8 * b, `G=${G} amp=${amp}: keeps fading (${a.toExponential(1)} -> ${b.toExponential(1)} -> ${c.toExponential(1)})`);
+    const a = level(out, 0.5), b = level(out, 1.4), c = level(out, 5.0);
+    // a locked plate stays flat or grows; a healthy one keeps falling (slowly at zero damping: T60 is ~10 s). Judged
+    // over 3.6 s: the wash is chaotic, and over a second its level can hold, or rise a little, and then fall again
+    // (by stroke angle, from 1.4 to 2.3 s, a fall of 0.57 to 1.06, either kernel build)
+    assert.ok(b < 0.75 * a && c < 0.5 * b, `G=${G} amp=${amp}: keeps fading (${a.toExponential(1)} -> ${b.toExponential(1)} -> ${c.toExponential(1)})`);
   }
 });
 

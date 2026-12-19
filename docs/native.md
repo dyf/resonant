@@ -868,6 +868,30 @@ between steps.
     *Checked:* `test_real.py` (every CPU grid from where Auto starts rings at least 0.4 of the fine grid's flatness;
     before, every one was a tenth or less; the finer grids come nearer the fine one in every octave),
     `controls.test.js` (the scaling), the frozen fixtures re-recorded for the CPU's new default grids.
+16. **Rows padded to whole vectors.** *(Done.)* Timed by phase (cycle counters in a copy of `kit.c`, on the
+    WebAssembly traces), a cymbal's sweep cost about 7.5 cycles a cell, a drum's 1.5, and the vector width hardly
+    mattered (SSE alone 6–12% slower). The rows were short (a 36² cymbal's 23 cells on average, a 40² hi-hat's
+    15), and most of a row ran in the vectorised loop's scalar remainder. Now every row loop of a step (the sweep,
+    the finger's table, the coupling's passes and their halo rows) widens its span to whole vectors of `KIT_VW` cells
+    (8 natively, 4 in WebAssembly), within its row (`KIT_PAD`). The cells added are outside the plate (mask 0,
+    displacement 0) and every loop masks what it writes, so they stay 0. Rounded into the row's end and past it,
+    a 36-cell row's tail reached the next row and updated its cells twice (the first try: the cymbal 6 dB off).
+    - *Speed* (natively, one thread, a 4 s stroke, best of 1; before → after): the hi-hat 32² 9.1 → 10.0× real
+      time, 40² 7.0 → 8.0, 56² 4.0 → 4.6, 88² 0.8 → 0.9; the crash 28² 24 → 36, 36² 24 → 28, 52² 12.7 → 15.8,
+      64² 5.5 → 5.7. The kernels alone, on the traces: the snare 280 → 221 ms a second of sound, the cymbal (36²)
+      322 → 237, the hi-hat (40²) 294 → 237; the drum's long rows barely moved. Tried and dropped: computing the
+      biharmonic as the Laplacian of the stiffness-weighted Laplacian (one Laplacian a cell, not five) gained
+      nothing, so the sweep is not bound by its arithmetic.
+    - *One vector a round* (`KIT_ROW`, a loop pragma on every padded row loop): clang's loop went 4 vectors a round,
+      32 cells, which a 24-cell row never reached. The hi-hat's kernel 239 → 212 ms, the cymbal's and the
+      others' as before. What is left of the hi-hat's (on its 40² trace): the sweep 55%, the stretching's two
+      passes 31%, the contact 10% (its squeeze film and loop 6, the contact solve 4). The step count leaves
+      little: the bound used (k λ ≤ 3.6) is 5% in `mu` under the scheme's own (4).
+    - *Checked:* against the WebAssembly traces from every checkpoint, as before (the drum −77 dB, the snare −38,
+      the cymbal −41, the hi-hat −45); the fixtures re-recorded (the sums' order moved their rounding).
+      `cpu.test.js`'s hard rolls are judged over 3.6 s, not 0.9: with the wash at zero damping the level can hold
+      for a second and then fall again, either build (by stroke angle, from 1.4 to 2.3 s, 0.57 to 1.06), and
+      with the padding the test's one stroke angle landed on 0.99; to 5 s every angle more than halves.
 ## Toolchain (Windows first, all per-user)
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
