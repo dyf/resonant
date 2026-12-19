@@ -2,6 +2,7 @@ import { lit } from '../lang/geometry.js';
 import { controlOf } from '../lang/control.js';
 import { THICKNESS, WASH, DAMPING, MALLET, slider, hold, about } from './controls.js';
 import { DRUM_GESTURES, PEDAL_GESTURES } from './gestures.js';
+import { tuneSource } from './tune.js';
 /**
  * Hi-hat: two cymbals facing each other, drawn side by side (top cymbal left,
  * bottom right). Each is the cymbal's stiff plate with its stretching crash
@@ -26,7 +27,8 @@ const STIFF = 1.7;
 // the grid R the hat was tuned on (the offline renders' 88): every grid plays that pair of plates, its stiffness per
 // step going as (R / R_TUNED)^2 (as the cymbal's: src/instruments/cymbal.js)
 const R_TUNED = 42.625;
-export const MM = 0.14;                        // displacement units per millimetre: a full stick hit moves the edge ~1.5 mm (0.21 units)
+const TUNE = tuneSource('hihat', R_TUNED / 88);
+export const MM = 0.14;                       // displacement units per millimetre: a full stick hit moves the edge ~1.5 mm (0.21 units)
 
 /** The facing pairs (top cells), the offset to their partners, and the narrowest rest gap. */
 function pairsOf(grid) {
@@ -75,7 +77,10 @@ export const hihat = {
   contact: { field: 'gap', offset: (grid) => grid.G / 2, K: 'ck', lam: 'cl', visc: 'cv', friction: 'cf', squeeze: 'sq', squeezeMin: 'sm' },
   geometry: {   // in the instrument language (src/lang/geometry.js)
     helpers: DISC,
-    mask: 'let r = rho(x, y); return r < 1.0 && r > 0.1;',
+    // no hole for the rod: the clamp holds the middle (rho < 0.17) whatever it is. With the hole (r > 0.1) outside, on a
+    // grid whose disc centre falls on a cell corner (40², 0.84 cells of hole), the four cells round it were the hole
+    // and the clamp held none: the middle was free, its lowest tones 8 to 14 semitones under the 88² grid's
+    mask: 'let r = rho(x, y); return r < 1.0;',
     fields: {
       dk: 'let r = rho(x, y); var v = 1.0; if (r >= 0.3) { v = 0.42 - (0.15*(r - 0.3))/0.7; } var s = 1.25; if (x < 0.0) { s = 1.0; } return v*s;',
       top: 'var v = 0.0; if (x < 0.0) { v = 1.0; } return v;',
@@ -97,10 +102,12 @@ export const hihat = {
   // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
   control: {
     inputs: { tension: null, damp: null, wash: null },
-    steps: `return max(2.0, ceil((((0.5 + 0.45 * tension) * ${lit(STIFF)} * pow(R / ${lit(R_TUNED)}, 2.0) * 48000.0) / fs) / 0.2375 - 1e-9));`,
+    // tn: this grid's factor on the stiffness, so its lowest tones are the 88² grid's (src/instruments/tune.js)
+    steps: `${TUNE} return max(2.0, ceil((((0.5 + 0.45 * tension) * ${lit(STIFF)} * pow(R / ${lit(R_TUNED)}, 2.0) * tn * 48000.0) / fs) / 0.2375 - 1e-9));`,
     params: `
+      ${TUNE}
       let r = (K * fs) / 48000.0;
-      let mu = ((0.5 + 0.45 * tension) * ${lit(STIFF)} * pow(R / ${lit(R_TUNED)}, 2.0)) / r;
+      let mu = ((0.5 + 0.45 * tension) * ${lit(STIFF)} * pow(R / ${lit(R_TUNED)}, 2.0) * tn) / r;
       let T60 = 0.4 + 20.0 * pow(1.0 - damp, 2.5);
       $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = (((1e-6 + 5e-6 * damp) * 4.0) / r) * pow(R / ${lit(R_TUNED)}, 2.0); $vk = ((300.0 * wash) / (r * r)) * pow(R / ${lit(R_TUNED)}, 4.0);
       // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth
