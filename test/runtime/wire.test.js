@@ -65,7 +65,8 @@ test('wire: modes solved elsewhere load when they arrive', { skip, timeout: 6000
 
 test('wire: modes asked for a grid since rebuilt are not loaded into the new one', { skip, timeout: 600000 }, () => {
   // the crash rebuilt to another grid while its first modes are on their way: those are dropped, the new grid's load
-  const score = { ...ALL, events: [...ALL.events, { t: 0.05, piece: 'crash', set: { gridSize: { cpu: 24 } } }, { t: 0.3, piece: 'crash', gesture: 'strike', vel: 1 }] };
+  // (2.5 s: the struck crash quiet enough for its modes some time after it, as on any grid)
+  const score = { ...ALL, seconds: 2.5, events: [...ALL.events, { t: 0.05, piece: 'crash', set: { gridSize: { cpu: 24 } } }, { t: 0.3, piece: 'crash', gesture: 'strike', vel: 1 }] };
   // (offline, a rebuild after the start gets only modes already solved: the reference has the new grid from the start)
   const small = views({ ...ALL, kit: { ...ALL.kit, crash: { gridSize: { cpu: 24 } } } }), late = views(score, { wire: true, delay: 8 });
   assert.equal(late.crash.n, small.crash.n, 'the new grid');

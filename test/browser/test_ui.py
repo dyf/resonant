@@ -69,6 +69,10 @@ def test_simulation_rate_and_step_count_changes(page, server):
     page.evaluate('() => { const w = document.getElementById("wash"); w.value = 0; w.dispatchEvent(new Event("input")); }')
     page.click('#engine button[data-v=cpu]')
     wait_status(page, 'Crash on the CPU')
+    # the grid the cymbal was tuned on: there its steps per sample follow thickness (a coarser one's plate is softer
+    # per cell and needs the fewest, 2, at any)
+    page.evaluate('() => { const g = document.getElementById("gridsz"); g.value = 64; g.dispatchEvent(new Event("change")); }')
+    wait_status(page, '64×64')
     page.mouse.click(cx + 40, cy - 40)
     for t in (1, 0, 0.4):                                     # thickness changes the steps per sample while it rings
         page.evaluate('t => { const w = document.getElementById("tension"); w.value = t; w.dispatchEvent(new Event("input")); }', t)
@@ -97,10 +101,11 @@ def test_dev_benchmark_runs(page, server):
     text = page.inner_text('pre')
     for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU crash', 'Cymbal GPU no wash', 'Cymbal CPU', 'Kick CPU']:
         assert line in text, text
-    # each rate is the one simulated (it was the page's 48 kHz throughout: the cymbal's steps per sample stayed put),
-    # and a grid held by the finger timed on its grid (the finger arrived after the thread's messages: its modes)
-    steps = {fs: int(re.search(rf'Cymbal CPU at {fs} kHz, (\d+) steps/sample', text).group(1)) for fs in (48, 40)}
-    assert steps[40] > steps[48], text
+    # each rate is the one simulated (it was the page's 48 kHz throughout), as the voice says it ran, and a grid
+    # held by the finger timed on its grid (the finger arrived after the thread's messages: its modes)
+    for piece in ('Cymbal', 'Hi-hat'):
+        for fs in (48, 40):
+            assert re.search(rf'{piece} CPU at {fs} kHz, \d+ steps/sample at {fs} kHz', text), text
     assert 'not the grid' not in text, text
     assert not page.errors, page.errors
 

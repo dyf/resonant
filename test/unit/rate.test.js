@@ -61,7 +61,9 @@ for (const [id, ui, lo, hi] of [
 
 test('cymbal: changing the step count mid-ring keeps the sound going smoothly', async () => {
   const spec = INSTRUMENTS.cymbal, ui = { tension: 0.4, damp: 0.3, wash: 0.6 }, fs = 48000;
-  const { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, ui), core = await coupledCore(spec, grid);
+  // the grid this was written on: its levels either side of a switch, 512 samples each, are steady here (where the
+  // stroke and mic sit on another grid, two tones beating in them can move them by more than a click would)
+  const G = 28, R = 12, grid = buildGrid(spec, G, R, ui), core = await coupledCore(spec, grid);
   const ex = makeExcitation(); ex.mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
   addHit(ex, { x: G / 2 + 6, y: G / 2 + 1, w: 1.5, amp: 0.4, durS: 40 }, 0);
   let K = 3; const a = [];

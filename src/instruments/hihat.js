@@ -23,6 +23,9 @@ const XC = 16 / 31, RD = 13.5 / 31;           // disc centre offset and radius i
 // a hat is thick for its size: stiffer than the cymbal's plate by this, its lowest tones sit at 390-420 Hz as real
 // ones do (at 1, an octave lower: as a stroke's stretching let go they glided down into 250 Hz, a hum that grew)
 const STIFF = 1.7;
+// the grid R the hat was tuned on (the offline renders' 88): every grid plays that pair of plates, its stiffness per
+// step going as (R / R_TUNED)^2 (as the cymbal's: src/instruments/cymbal.js)
+const R_TUNED = 42.625;
 export const MM = 0.14;                        // displacement units per millimetre: a full stick hit moves the edge ~1.5 mm (0.21 units)
 
 /** The facing pairs (top cells), the offset to their partners, and the narrowest rest gap. */
@@ -52,14 +55,14 @@ export const hihat = {
     about(DAMPING, 'A hand on the metal: open, the lowest tones ring (60 dB down) for about 20 s at 0, 0.4 s at 1.'),
     about(MALLET, 'What strikes it: felt touches it for about 1 ms; a wood stick 0.06 ms, a bright tick.')],
   look: 2,
-  // where Auto runs it: a big grid for the plate, and stiff (6 steps a sample): about twice the cymbal's work on
-  // the same grid
-  prefer: 'gpu', cpuCost: 1.6,
+  // where Auto runs it: a big grid for the plates, and stiff (7 steps a sample on the 88² grid, 2-3 on the CPU's):
+  // a CPU thread spends ~0.3 of itself on 40×40, ~0.55 on 56×56
+  prefer: 'gpu', cpuCost: 0.35,
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
   // a mic a few cm off hears the long waves more (dsp.c); the gain puts the hat about 5 dB under the kick
   output: { pickup: 'acceleration', gain: 11.3, near: 1800 },
   // the GPU runs each cymbal in its own workgroup (engine/wgsl-split.js), so it can afford the crash cymbal's resolution
-  grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 32, R: 15.5 } },
+  grid: { gpu: { G: 88, R: 42.625 }, cpu: { G: 40, R: 19.375 } },
   draw: { xc: XC, rd: RD },
   stepsPerSample: { gpu: 7, cpu: 7 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
   params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx', 'sc'],
@@ -94,12 +97,12 @@ export const hihat = {
   // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
   control: {
     inputs: { tension: null, damp: null, wash: null },
-    steps: `return max(2.0, ceil((((0.5 + 0.45 * tension) * ${lit(STIFF)} * 48000.0) / fs) / 0.2375 - 1e-9));`,
+    steps: `return max(2.0, ceil((((0.5 + 0.45 * tension) * ${lit(STIFF)} * pow(R / ${lit(R_TUNED)}, 2.0) * 48000.0) / fs) / 0.2375 - 1e-9));`,
     params: `
       let r = (K * fs) / 48000.0;
-      let mu = ((0.5 + 0.45 * tension) * ${lit(STIFF)}) / r;
+      let mu = ((0.5 + 0.45 * tension) * ${lit(STIFF)} * pow(R / ${lit(R_TUNED)}, 2.0)) / r;
       let T60 = 0.4 + 20.0 * pow(1.0 - damp, 2.5);
-      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = ((1e-6 + 5e-6 * damp) * 4.0) / r; $vk = (300.0 * wash) / (r * r);
+      $mu2 = mu * mu; $s0 = 6.9 / (T60 * fs * K); $s1 = (((1e-6 + 5e-6 * damp) * 4.0) / r) * pow(R / ${lit(R_TUNED)}, 2.0); $vk = ((300.0 * wash) / (r * r)) * pow(R / ${lit(R_TUNED)}, 4.0);
       // contact: stiffness per step^2 (stiff: the overlap stays a few micrometres), damping per (overlap growth
       // per step), viscosity, rub (a fraction per 48 kHz sample, per step), the felt
       $ck = 400.0 / (r * r); $cl = 0.0 * r; $cv = 0.05 / r; $cf = 1.0 - pow(1.0 - 0.01, 1.0 / r); $sf = 0.0003 / r;
@@ -144,7 +147,8 @@ export const hihat = {
     if (!crash && !c.crashOff && P.vk > 0) {
       // under 0.3% of the bending stiffness (at 3% the crash is dropped while it still spreads the
       // lowest tone's energy upwards: that tone comes out 25 dB too loud on the GPU, 2 dB at 0.3%)
-      const G = grid.G, lim = (0.003 * P.mu2) / P.vk;
+      // (slopes per cell: a coarser grid's are larger for the same motion, by its cells' size against the tuned grid's)
+      const G = grid.G, lim = ((0.003 * P.mu2) / P.vk) * (R_TUNED / grid.R) ** 2;
       const d = (k) => u[k] - c.mean[k];
       for (const k of grid.ix) {
         const gx = 0.5 * (d(k + 1) - d(k - 1)), gy = 0.5 * (d(k + G) - d(k - G));

@@ -1,66 +1,66 @@
 {
  "after the hand-over, batch 0: samples": {
-  "sha": "1811794f865ec2521d25745d74b4c960",
+  "sha": "f3cbfbf2a89e11d1bfe2efe3918fcc3f",
   "n": 1,
-  "peak": 0.04474303871393204
+  "peak": 0.472513347864151
  },
  "after the hand-over, batch 10: samples": {
-  "sha": "0033b416b759c8fd1d7e3f56a69f3516",
+  "sha": "a8572c4840e01a5943e8356c49562d6a",
   "n": 333,
-  "peak": 0.1634160578250885
+  "peak": 0.7522252798080444
  },
  "after the hand-over, batch 11: samples": {
-  "sha": "718ff15bdd0deb3f1b0391c039389186",
+  "sha": "92b42f441618b692da05b904f8bd1a31",
   "n": 128,
-  "peak": 0.16627708077430725
+  "peak": 0.6325793266296387
  },
  "after the hand-over, batch 1: samples": {
-  "sha": "f952b4f0289074cc3d030ad4383261de",
+  "sha": "f48f37bdef2de25fc0e9864f5883f3d3",
   "n": 90,
-  "peak": 0.10187847912311554
+  "peak": 0.512089729309082
  },
  "after the hand-over, batch 2: samples": {
-  "sha": "d6113981749dc56e63bc80e340e2a517",
+  "sha": "3a08aa957114b71dac5c8c11e462b943",
   "n": 5000,
-  "peak": 0.2170388102531433
+  "peak": 1.8013708591461182
  },
  "after the hand-over, batch 3: samples": {
-  "sha": "08bcc4971f4a86c2b7333f73f08d8665",
+  "sha": "e1a648c363b935ca97ba16ffe17e61c4",
   "n": 333,
-  "peak": 0.1774260401725769
+  "peak": 1.3611159324645996
  },
  "after the hand-over, batch 4: samples": {
-  "sha": "f01c8bc174360801a6138341f952c527",
+  "sha": "6aaa5ffd01ccb86a693f0819f8e8c5cf",
   "n": 128,
-  "peak": 0.18768253922462463
+  "peak": 1.1624962091445923
  },
  "after the hand-over, batch 5: samples": {
-  "sha": "40bde3f95d7b9afea85fb8bcd41d7aa4",
+  "sha": "1853674e011b5d45fc82a2ea49cce205",
   "n": 37,
-  "peak": 0.13391004502773285
+  "peak": 0.5010851621627808
  },
  "after the hand-over, batch 6: samples": {
-  "sha": "ca3c0450bcd2b77077d5b95a4a492a36",
+  "sha": "aea08405146d48dfac2a1f6caffae3dc",
   "n": 256,
-  "peak": 0.14512287080287933
+  "peak": 0.6283251047134399
  },
  "after the hand-over, batch 7: samples": {
-  "sha": "961b7661c53f1f7658143811d9d05cb6",
+  "sha": "42a1a2cde2e14e3da02c950bd741c742",
   "n": 1,
-  "peak": 0.08585507422685623
+  "peak": 0.019914396107196808
  },
  "after the hand-over, batch 8: samples": {
-  "sha": "928560da1dae042828faf682856d5ef6",
+  "sha": "54b24241ba442116538a167dbf6a3eb8",
   "n": 90,
-  "peak": 0.16311582922935486
+  "peak": 0.8249921202659607
  },
  "after the hand-over, batch 9: samples": {
-  "sha": "ee976f82dd34f40d4b8dd8dbc4411f94",
+  "sha": "23da6020de24fa8891b3348b0e0b1588",
   "n": 5000,
-  "peak": 0.20405152440071106
+  "peak": 1.974381685256958
  },
  "batch 0: field, glow": {
-  "sha": "e2be10677076aacd2a84d691fcf80f36"
+  "sha": "f55a8ee5950812981d697cd327282487"
  },
  "batch 0: samples": {
   "sha": "1e7172c42c89bdaaf9e4a9bd95e6f355",
@@ -68,69 +68,69 @@
   "peak": 0
  },
  "batch 0: x, y": {
-  "sha": "6184f62936b6f5af84e95013415c91de"
+  "sha": "2c44d1c3a758670242e03a751e43feaa"
  },
  "batch 10: field, glow": {
-  "sha": "fc60b6d5805cb2681d53b0c80b78b460"
+  "sha": "db645b4f57996bb4977f9651b70b3d41"
  },
  "batch 10: samples": {
-  "sha": "7506694ae474013321ae37209982a1cf",
+  "sha": "3d78bb068ebf165096fa3ab3f82712ea",
   "n": 1,
-  "peak": 0.37930217385292053
+  "peak": 1.388641357421875
  },
  "batch 10: x, y": {
-  "sha": "989fde787deea8f11d498ca993b7e3bc"
+  "sha": "7a487d17bbd0c873ea457586c0b5989f"
  },
  "batch 11: samples": {
-  "sha": "6975a3186ed7e651791c8e779efa9b06",
+  "sha": "303e94e3991b0b0c08f99ee62f89cb7a",
   "n": 90,
-  "peak": 0.7573310136795044
+  "peak": 1.806512475013733
  },
  "batch 12: samples": {
-  "sha": "3201c891a1e4586189bc60e867a4e627",
+  "sha": "ab8a46459752bf03012fb489e054ad68",
   "n": 5000,
-  "peak": 0.6633135080337524
+  "peak": 2.05940580368042
  },
  "batch 13: samples": {
-  "sha": "d64b9f4c3e7ce9391f7749d57f4b08e6",
+  "sha": "7e7d28ba175a25c3ba036b490adbd2ce",
   "n": 333,
-  "peak": 0.3942923843860626
+  "peak": 1.4948898553848267
  },
  "batch 14: samples": {
-  "sha": "5d51814091ce229024c2c69de3cafede",
+  "sha": "ecb22ce929e9f02b47eeeabc057f8482",
   "n": 128,
-  "peak": 0.56122887134552
+  "peak": 0.41837990283966064
  },
  "batch 15: field, glow": {
-  "sha": "fa75ad1c6ffbd8687ecf004d7895f018"
+  "sha": "18712519dd9b0e3742a42b7dc83c573a"
  },
  "batch 15: samples": {
-  "sha": "b105d79a942ab167123a12da690665a1",
+  "sha": "3189d007a9b84f976b31be94a020b6cb",
   "n": 37,
-  "peak": 0.3040432333946228
+  "peak": 0.7241889834403992
  },
  "batch 15: x, y": {
-  "sha": "ca46c799711b71fbafabfa8f7f1d6768"
+  "sha": "8ed0ae48520692900ac35559723cea50"
  },
  "batch 16: samples": {
-  "sha": "96acb18f58beb649ebee0d44ea1edc3d",
+  "sha": "16683030b13b1cc3e42a392cdc09ae75",
   "n": 256,
-  "peak": 0.3737335503101349
+  "peak": 0.9108180999755859
  },
  "batch 17: samples": {
-  "sha": "6209a3838d5d88a278258c1f027c6914",
+  "sha": "7b16a666e15d86517ca9add1a794cca3",
   "n": 1,
-  "peak": 0.10963116586208344
+  "peak": 0.04438292980194092
  },
  "batch 18: samples": {
-  "sha": "65ab9869487b9de77deac75e2d47859a",
+  "sha": "8e6ad50c0ecac57d359c5ae3ea97541a",
   "n": 90,
-  "peak": 0.4000946283340454
+  "peak": 0.9684414267539978
  },
  "batch 19: samples": {
-  "sha": "093c18e731c73d84278412d62bfc54a1",
+  "sha": "bb5006977d3e4326c9731410da61a283",
   "n": 5000,
-  "peak": 0.5184980034828186
+  "peak": 2.4983608722686768
  },
  "batch 1: samples": {
   "sha": "e6a49ff34c430492766492272402591e",
@@ -138,66 +138,66 @@
   "peak": 0
  },
  "batch 20: field, glow": {
-  "sha": "2f8be0e3df9ea51e83cadd3bc9967fc2"
+  "sha": "0ec415d24d1c019a99970bff3ac39d2f"
  },
  "batch 20: samples": {
-  "sha": "2da461bfda9e712672f9503b0175d97c",
+  "sha": "62443bd54971b519b6a1299f65f60e86",
   "n": 333,
-  "peak": 0.45617008209228516
+  "peak": 0.45410528779029846
  },
  "batch 20: x, y": {
-  "sha": "6d3bc2549efd57552efbf21a96a9ee0e"
+  "sha": "32b3b2c2adc31a49be6e45fb2688463a"
  },
  "batch 21: samples": {
-  "sha": "06174297de566718555b07a27ebfa9fd",
+  "sha": "eab2921123714d50911581b3b1b9d0cf",
   "n": 128,
-  "peak": 0.2185484617948532
+  "peak": 0.39788416028022766
  },
  "batch 22: samples": {
-  "sha": "c3f56fb6480a0ab416684bba83f91848",
+  "sha": "2dd3944cabf53ec874280d89ae594bbf",
   "n": 37,
-  "peak": 0.164642795920372
+  "peak": 0.6402277946472168
  },
  "batch 23: samples": {
-  "sha": "c8f87dbb783616781105d32d5190e6b5",
+  "sha": "668f38a7ad447f74543ffffed853eff9",
   "n": 256,
-  "peak": 0.4007379114627838
+  "peak": 1.026201605796814
  },
  "batch 24: samples": {
-  "sha": "2f5bd6134d1072b95a1892a890a81dac",
+  "sha": "36fc2506f4a59eda484a52119889fa47",
   "n": 1,
-  "peak": 0.21657341718673706
+  "peak": 0.7599219083786011
  },
  "batch 25: field, glow": {
-  "sha": "0f9d940114a2caea21dfcf297e055457"
+  "sha": "1dafcb655eecb44ff37eea0fdc2725bb"
  },
  "batch 25: samples": {
-  "sha": "41542a83691aed3040e6c39fec3cad2f",
+  "sha": "6ce79d39dc3b66144cc50a160a894019",
   "n": 90,
-  "peak": 0.2992475628852844
+  "peak": 0.7493653893470764
  },
  "batch 25: x, y": {
-  "sha": "c849c16e326b5c6709d6f6c8b89cee6c"
+  "sha": "c7ca763e548965ad7a8c92a90aa39dd6"
  },
  "batch 26: samples": {
-  "sha": "aa8127af8444d7c4ffd14d07b2d31058",
+  "sha": "56b0cc6b4762c7830d99289607d5044b",
   "n": 5000,
-  "peak": 0.4671567976474762
+  "peak": 1.9137197732925415
  },
  "batch 27: samples": {
-  "sha": "6285a377dc4c50e91974716a79ef9cce",
+  "sha": "79a240470f88fe6c0066a2b4467d897c",
   "n": 333,
-  "peak": 0.42260557413101196
+  "peak": 0.6607656478881836
  },
  "batch 28: samples": {
-  "sha": "2fbf2c645c4c6aaf37779688bcc893ea",
+  "sha": "f45748347cd6e3d5fdd1dcad6876432a",
   "n": 128,
-  "peak": 0.16815200448036194
+  "peak": 0.3063269853591919
  },
  "batch 29: samples": {
-  "sha": "781e46a4efd2c9336ec49cebaf91d88c",
+  "sha": "9536627659f08a59553b5b53f9b58787",
   "n": 37,
-  "peak": 0.2301873117685318
+  "peak": 0.37809380888938904
  },
  "batch 2: samples": {
   "sha": "de091444d950e99261ed2f9a4efd8c81",
@@ -215,62 +215,62 @@
   "peak": 0
  },
  "batch 5: field, glow": {
-  "sha": "5fb3ad8d6a0e284dd984a8950f2f833b"
+  "sha": "86551d42e6a48db6354ceae5688dc429"
  },
  "batch 5: samples": {
-  "sha": "20efafb88d29368032c3ac4df68bb016",
+  "sha": "249096c28132882bad750040998deb12",
   "n": 5000,
-  "peak": 0.8675548434257507
+  "peak": 2.9585962295532227
  },
  "batch 5: x, y": {
-  "sha": "f4ef8b882c266c95484841866d2ee7ee"
+  "sha": "4535272c4e2c5ae8e54e287feacb701f"
  },
  "batch 6: samples": {
-  "sha": "edab01a71ca9171f82e20b14ee0d2e26",
+  "sha": "6ac1ae455feae2c958af638cbeae655a",
   "n": 333,
-  "peak": 0.6284032464027405
+  "peak": 1.0969538688659668
  },
  "batch 7: samples": {
-  "sha": "e691e618cbc8d4e8c487928ad08279ea",
+  "sha": "329de97b234aa82d24886680c47f74fb",
   "n": 128,
-  "peak": 0.5326379537582397
+  "peak": 0.4109501838684082
  },
  "batch 8: samples": {
-  "sha": "e92d543f08d7894cb444cab709080df8",
+  "sha": "57cc79152589546acd9143d1d1b8f3b5",
   "n": 37,
-  "peak": 0.36727675795555115
+  "peak": 0.4262600243091583
  },
  "batch 9: samples": {
-  "sha": "262307201ebb81ad2cc0029fdb3da5de",
+  "sha": "3870fec8db6a7144ea8ab0e49a2ca01d",
   "n": 256,
-  "peak": 0.6756198406219482
+  "peak": 1.4123084545135498
  },
  "from the grid: field, glow": {
-  "sha": "23ba5ee7f5fbf485f86a5fbe5844e589"
+  "sha": "0bf2d8a3d3a4420d9523b877fe7d896f"
  },
  "from the grid: x, y": {
-  "sha": "3cfbced71b0e4d760de1c977a58839be"
+  "sha": "50d9ea297af1e5dad533884113c4ef5a"
  },
  "modes in the bank": {
-  "sha": "8bf6ac9b2a846f974872dd5a10ff527b",
+  "sha": "4efbf70fa7e36addcc2d74922cc766ec",
   "n": 1,
-  "peak": 378
+  "peak": 728
  },
  "modes in the bank after the change": {
-  "sha": "f3599831e23e86dcdc9e78d3c51efa38",
+  "sha": "be1b3fac7ef0ef1eb4b561fe2d95c638",
   "n": 1,
-  "peak": 421
+  "peak": 709
  },
  "policy: needs the grid, crash levels, can use modes": {
-  "sha": "1f5f154033f7cdcad9091b203c7ae4fc"
+  "sha": "21c98d3fc7a7198564a05f2d4678e4a5"
  },
  "reset: x, y": {
-  "sha": "6184f62936b6f5af84e95013415c91de"
+  "sha": "2c44d1c3a758670242e03a751e43feaa"
  },
  "the end: x, y": {
-  "sha": "499ff469eb4be02b05fb3aee6ad70a7b"
+  "sha": "6416ee5d810fd86fd75574b483300025"
  },
  "to the grid": {
-  "sha": "5402da95f3ce1db88c4d951ebd3d71c1"
+  "sha": "e2a852e7d501dfee34cd973f1a028275"
  }
 }

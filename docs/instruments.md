@@ -413,19 +413,20 @@ does it for them, so the page does no per-sample work.
 - One GPU workgroup holds the grid, so GPU grids are at most 64×64 (32 KB of
   workgroup memory), and one GPU compute unit does all the work: other GPU jobs
   (training) compete with it. The load meter says when that is happening.
-- The CPU cymbals run in real time only on small grids, and a smaller grid is a
-  smaller, stiffer plate with fewer, higher partials: on 32 the hi-hat loses its
-  tones under 1 kHz. Auto's solver chooses each piece's backend and grid size for
-  the whole kit, by what each choice sounds like (measured against the offline
-  renders) and the room the CPU and GPU have, and steps sizes, backends and then
-  the simulation rate down when overloaded (docs/native.md step 14). Even the
-  CPU's finest hi-hat (48) is 35 dB short of the offline renders' grid in the
-  octave under 700 Hz, where a real hat's lowest tones are.
+- The CPU cymbals run in real time only on smaller grids than the GPU's. Every
+  grid plays the same plate (its stiffness, losses and stretching per cell scaled
+  to its cells' size), so a coarser one keeps the plate's tones and its wash and
+  loses only the tones above its finest wave: above about 11 kHz on 28×28, 18 kHz
+  on 36×36, none under 20 kHz from 44×44. Auto's solver chooses each piece's
+  backend and grid size for the whole kit, by what each choice sounds like
+  (measured against the offline renders, a whistle counted against it) and the
+  room the CPU and GPU have, and steps sizes, backends and then the simulation
+  rate down when overloaded (docs/native.md steps 14 and 15).
 - The cymbal is a flat plate held at its edge, and its crash is a local
   stretching model, not full von Kármán plate theory (that variant exists but is
-  too slow for real time). On the CPU the crash runs at about 1.5× real time at
-  28×28, and the hi-hat at about 1.4× at 32×32 (headless Chrome on one core of a
-  Ryzen 9 9900X, the dev build's benchmark).
+  too slow for real time). On one CPU thread in the page the crash or ride takes
+  about 0.3 of it on 36×36 and 0.5 on 52×52, the hi-hat 0.3 on 40×40 and 0.55 on
+  56×56 (Chrome on a Ryzen 9 9900X).
 - The crash runs at about 1.6× real time on an RTX 2080 Ti with the GPU to itself;
   heavy other GPU work (training) can push it under.
 - A native render whose grid is split across threads slows badly when other programs hold some of the
