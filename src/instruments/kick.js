@@ -9,6 +9,9 @@ import { exp, log, pow } from '../engine/math.js';   // portable: the C++ runtim
  * INSTRUMENTS (whose members the code generators compile). The page draws the
  * batter head on a display grid from the model's low modes.
  */
+// the shell's echo's level (runtime/src/instruments.cpp KICK_ECHO_GAIN): the click's 8 kHz octave falls 26 dB from its
+// first 30 ms to the next 70 (real kicks: 15-30; 37 without the echo, once the mic and beater stopped aliasing)
+const ECHO_GAIN = 64;
 const PORTS = { 0: 0, 4: 0.0508, 6: 0.0762 };          // hole in the resonant head: diameter in inches -> radius in m
 
 export const kick = {
@@ -50,6 +53,9 @@ export const kick = {
       fmaxB: 8000,
       portR: PORTS[ui.port ?? 0] ?? 0,
       strikeAt: [0.05, 0.35, 0.65],                     // the beater may be set anywhere from the centre out
+      // the shell's echo above 1.2 kHz (src/kick/model.js echoBank), which the inside mic hears: the click ringing on in
+      // the shell. Its walls absorb a little, the pillow more; its level is set so the click's ring matches real kicks
+      echoN: 384, echoAlpha: 0.06 + 0.2 * ui.damp, echoGain: ECHO_GAIN,
     };
   },
   /** Beater contact law: felt (soft, gradual) to plastic (stiff). */

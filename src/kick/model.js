@@ -44,7 +44,36 @@ export const KICK_DEFAULTS = {
   radOff: 9,                                // 1/s: what the modes off the axis lose to the room at most (from recorded toms)
   topMic: null,                             // close mic over the batter: [distance from the axis (fraction of a), height (m), angle (rad)]
   frontDist: 1.0,                           // front mic: distance in front of the resonant head
+  echoN: 0, echoAlpha: 0.3, echoGain: 0,    // the shell's echo above fmaxCav (src/parts/components.js shellEcho): how many
+                                            // resonators (0: none), what the walls and pillow absorb, its level
 };
+
+/**
+ * The shell's echo (src/parts/components.js shellEcho): N resonators from fmaxCav to 16 kHz (or 0.45 fs), spaced
+ * evenly in log frequency with a fixed jitter (no comb), each decaying as Sabine's reverberation time of the shell
+ * says (T60 = 0.161 V / (S alpha)). Each one's drive is scaled by its frequency and sqrt(f / 1 kHz), so the bank's
+ * response falls as a diffuse field's does: energy per band ~ T60, the same at every frequency. Signs are fixed
+ * pseudo-random, so the sum sounds like a room, not a chord. Plain doubles in this order, so the C++ (runtime/src/
+ * kick.cpp echoBank) gives the same numbers.
+ */
+export function echoBank(P, fs) {
+  const N = Math.round(P.echoN), h = 1 / fs;
+  const EB1 = new Float32Array(N), EB2 = new Float32Array(N), EG = new Float32Array(N), EO = new Float32Array(N);
+  if (N > 0) {
+    const fLo = P.fmaxCav, fHi = Math.min(16000, 0.45 * fs), V = Math.PI * P.a * P.a * P.L;
+    const S = 2 * Math.PI * P.a * P.a + 2 * Math.PI * P.a * P.L, dec = 6.9 / ((0.161 * V) / (S * P.echoAlpha));
+    const frac = (x) => x - Math.floor(x);
+    for (let k = 0; k < N; k++) {
+      const u = (k + 0.5 + 0.8 * (frac(k * 0.6180339887498949) - 0.5)) / N, f = fLo * Math.pow(fHi / fLo, u), w = 2 * Math.PI * f;
+      const R = exp(-dec * h), wd = Math.sqrt(Math.max(w * w - dec * dec, 0)), s0 = (1 - R * R) / (1 + R * R);
+      const Kt = 2 - 2 * R * cos(wd * h) * (1 + s0);
+      EB1[k] = (2 - Kt) / (1 + s0); EB2[k] = (1 - s0) / (1 + s0);
+      EG[k] = (frac(k * 0.7548776662466927) < 0.5 ? -1 : 1) * P.echoGain * ((h * h) / (1 + s0)) * w * Math.sqrt(f / 1000);
+      EO[k] = frac(k * 0.5698402909980532) < 0.5 ? -1 : 1;
+    }
+  }
+  return { NE: N, EB1, EB2, EG, EO };
+}
 
 let table = null, zeroCache = new Map();
 const J = () => (table ??= besselTable(MMAX + 1, XMAX));
@@ -81,21 +110,17 @@ function jpZeros(m, xmax) {
   return out;
 }
 
-/** Sample points over the beater's face (a disc of radius rad centred x metres from the axis, on the x axis). */
-function beaterDisc(x0, rad) {
-  const disc = [];
-  for (let i = 0; i < 12; i++) for (let t = 0; t < 32; t++) {
-    const r = rad * Math.sqrt((i + 0.5) / 12), th = (2 * Math.PI * (t + 0.5)) / 32;
-    const x = x0 + r * cos(th), y = r * sin(th);
-    disc.push([Math.hypot(x, y), Math.atan2(y, x)]);
-  }
-  return disc;
-}
-/** A head mode's mean displacement over the beater's face: how hard a stroke there pushes it. */
-function discWeight(T, m, j, a, norm, disc) {
-  let s = 0;
-  for (const [r, th] of disc) s += T.at(m, (j * r) / a) * cos(m * th);
-  return (s * norm) / disc.length;
+/** The beater's face: a disc of radius rad centred x0 metres from the axis, on the x axis. */
+function beaterDisc(x0, rad) { return { x0, rad }; }
+/**
+ * A head mode's mean displacement over the beater's face: how hard a stroke there pushes it. A mode solves
+ * Helmholtz's equation (k = j / a), and the mean of any solution over a disc is its value at the centre times
+ * 2 J1(k rad) / (k rad): exact. (It was sampled at 12 x 32 points, ~2.5 mm apart: the modes whose ripple matched
+ * them, ~7 kHz on a 22" kick, came out up to 33 dB too strong, and crowded the kept bank.)
+ */
+function discWeight(T, m, j, a, norm, { x0, rad }) {
+  const kr = (j * rad) / a;
+  return norm * T.at(m, (j * x0) / a) * (kr < 1e-9 ? 1 : (2 * T.at(1, kr)) / kr);
 }
 
 /**
@@ -124,8 +149,11 @@ export function strikeWeights(model, f) {
  * Fills TOP0 (batter modes; the resonant head is far from the mic).
  */
 function closeMic(kept, a, [fm, hm], TOP0) {
-  const NR = 48, NT = 96, rm = fm * a, T = J();
+  // rings across the radius: two per radian of the highest mode's ripple (a mode J_m(j r/a) turns j radians from
+  // the centre to the rim). With a fixed 48, the modes whose ripple matched the rings' spacing (~7 kHz on a 22" kick)
+  // stopped cancelling and came out 20-40 dB too loud: a whistle in the click
   const mmax = kept.reduce((x, md) => Math.max(x, md.m), 0);
+  const NR = Math.max(48, Math.ceil(2 * kept.reduce((x, md) => (md.head === 0 ? Math.max(x, md.j) : x), 0))), NT = 96, rm = fm * a, T = J();
   const ang = new Float64Array((mmax + 1) * NR);   // int cos(m t) / R dt at each radius
   for (let ir = 0; ir < NR; ir++) {
     const r = ((ir + 0.5) / NR) * a;
@@ -304,6 +332,7 @@ export function kickModel(p = {}, fs = 48000) {
     P, fs, h, M, Mb, Mr, port, NC, A1, A2, K1, K2, UD, UDH, LAM, KIN, VOL, W, TOP0, TOP: micTurn(kept, TOP0, P.topMic?.[2] ?? 0), CW, B1, B2, CUDH, OUT, rowPtr, col, val,
     betaB, betaR, room: { Mm, Rm, Mf, Rf, Cf }, beaterMass: P.beaterMass,
     front: { delay: Math.round((P.L / C_AIR) * fs), gain: RHO / (4 * Math.PI * P.frontDist) },
+    ...echoBank(P, fs),
     ids: kept.map((md) => `${md.head}:${md.m}:${md.j.toFixed(6)}`).concat(port ? ['port'] : []),
     kept, cav,
   };

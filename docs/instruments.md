@@ -126,7 +126,15 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   milliseconds; the boom radiates as a dipole, weakly, and lasts. Without this
   the model rang at ~190 Hz. The front mic is the far field of both heads
   (the batter delayed by the shell); the inside mic is the pressure in the shell,
-  and the batter itself at 5 cm (Rayleigh's integral, as the toms' close mic): the beater's click.
+  and the batter itself at 5 cm (Rayleigh's integral, as the toms' close mic): the beater's click. Its sum over the head
+  takes two rings per radian of the highest mode's ripple, and the beater's push on each mode is its exact mean over
+  the beater's face (the mode's value at the face's centre times 2 J1(k r) / (k r)); both were sampled at fixed
+  points, and aliased into a whistle near 7 kHz.
+- **The shell's echo** (`shellEcho`, `src/parts/components.js`): the air modes above the 1.2 kHz the shell's own
+  model holds (some 18,000 below 12 kHz) as 384 resonators spread in frequency as they are, decaying as Sabine's
+  formula says for the shell's volume and walls (the pillow absorbs more), driven by the pressure by the batter. The
+  inside mic hears them: the click ringing on in the shell for tens of milliseconds. They don't push back on the
+  heads, and the toms (heard from outside) have none.
 - **Radiation off the axis**: the modes with nodal diameters move no net air, so the room's networks miss them; they lose
   up to 9 per second (the toms 14) once the head is no longer small beside the wavelength, as recorded toms do.
 - **Pitch glide**: each head's tension rises with its stretch
@@ -442,9 +450,9 @@ does it for them, so the page does no per-sample work.
   one loss, the same everywhere. No friction along the surfaces. The CPU runs it at
   32×32 (the GPU at 88×88), and there is no modal hand-off: contact is always
   possible.
-- The kick's click above ~2 kHz is weak: the felt stays on the head 10–15 ms and
-  the head's high modes radiate poorly. The beater's own sound and the shell's
-  vibration are not modelled. Exterior air loading is only the room networks,
+- The kick's click above ~2 kHz is mostly the blow and the shell's echo: the felt stays on the head 10–15 ms, the
+  head's high modes radiate poorly, and the echo is a statistical stand-in, its level fitted to recordings. The
+  beater's own sound and the shell's vibration are not modelled. Exterior air loading is only the room networks,
   not a full radiation solution, and the heads are perfectly flexible.
 - The whole kit is about at real time on either engine when everything rings at once (crash, ride, hi-hat,
   snare, toms and kick together): on the GPU the kit's kernel is as slow as its slowest instrument (the

@@ -68,6 +68,8 @@ const TomSize &tomSize(double size) {
 }
 }  // namespace
 
+constexpr double KICK_ECHO_GAIN = 64;    // the shell's echo's level (src/instruments/kick.js ECHO_GAIN)
+
 KickParams kickModelParams(std::string_view inst, const Settings &ui) {
   KickParams P;
   const double tension = ui.num("tension", NAN), damp = ui.num("damp", NAN);
@@ -85,6 +87,9 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
     P.fmaxB = 8000;
     P.portR = port == 4 ? 0.0508 : port == 6 ? 0.0762 : 0;
     P.strikeAt = {0.05, 0.35, 0.65};
+    P.echoN = 384;                       // the shell's echo above 1.2 kHz, heard by the inside mic (src/instruments/kick.js)
+    P.echoAlpha = 0.06 + 0.2 * damp;
+    P.echoGain = KICK_ECHO_GAIN;
     return P;
   }
   constexpr double IN = 0.0254;
