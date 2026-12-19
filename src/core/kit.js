@@ -47,7 +47,9 @@ export const PIECES = {
   },
   ride: {
     inst: 'cymbal', name: 'Ride', preset: { size: 21, tension: 0.7, wash: 0.05, damp: 0.08, hard: 1 },   // heavy: it rings ~15 s; the mic near the stick: the ping over the wash
-    mic: [0.55, 0.1], gain: 0.12, pan: 0.5, key: 'Quote', at: [0.5, 0.1],
+    // (0.12 was set while the CPU's coarse ride played 5.5 dB loud; on its tuned plate that left it 6 dB under the
+    // hi-hat, where a ride keeping time sits about level with it)
+    mic: [0.55, 0.1], gain: 0.21, pan: 0.5, key: 'Quote', at: [0.5, 0.1],
     gm: { 51: [[0.5, 0.1], 0.85], 59: [[0.5, 0.1], 0.85], 53: [[0.12, 0.05], 0.9] },   // ride, ride 2, bell
   },
   drum: {   // the shaped drum: no key, no notes: for playing with on its own

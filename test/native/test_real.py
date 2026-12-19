@@ -323,6 +323,8 @@ def test_balance():
         assert abs(loud[p] - loud['kick']) < 8, (p, loud)
     for p in ('hihat', 'ride'):
         assert 4 < loud['kick'] - loud[p] < 22, (p, loud)
+    # the two that keep time sit about level with each other (the ride was 6 dB under the hats)
+    assert abs(loud['ride'] - loud['hihat']) < 3, loud
 
 
 def test_pieces_say_their_own_defaults(capsys):

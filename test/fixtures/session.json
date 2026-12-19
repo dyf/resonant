@@ -23,12 +23,12 @@
   "sha": "68f9eee4a2007d756bc560f1fc2c56f1"
  },
  "all: left": {
-  "sha": "8e8e169ad93cec1a82c1b2ae6ae39978",
+  "sha": "d66f6605262c1e4ed0b72f65269cb0ad",
   "n": 24000,
   "peak": 0.9186655282974243
  },
  "all: right": {
-  "sha": "6fca15c48df234477d3700592cf4760a",
+  "sha": "077db4e7c671411af3cddd55a2b8e23f",
   "n": 24000,
   "peak": 0.9186685681343079
  },
@@ -86,14 +86,14 @@
   "sha": "f84cc431092c95af9feec201800ee3fb"
  },
  "cached: left": {
-  "sha": "d351076bb7a9bdbb977ec0c19941c03b",
+  "sha": "6232e535b746dfeaf9c6074ace970708",
   "n": 115200,
-  "peak": 0.918928325176239
+  "peak": 0.9187285900115967
  },
  "cached: right": {
-  "sha": "4da0eafc12ec2bfed86303a52004c878",
+  "sha": "f42598453fdb92f88b4948ac3a6b6c80",
   "n": 115200,
-  "peak": 0.8463757634162903
+  "peak": 0.8432219624519348
  },
  "cached: stem crash": {
   "sha": "68a6698b1fcf7d93a5c64dc2e433ab15",
@@ -139,14 +139,14 @@
   "sha": "7c63ddde3ce83272bd5e42a829ab2248"
  },
  "drums: left": {
-  "sha": "8f1bd32dbc0de2bd272f7b585c93acd4",
+  "sha": "7b83a7ab24d85ee71326324e1b1918cc",
   "n": 76800,
-  "peak": 0.9048998951911926
+  "peak": 0.904893159866333
  },
  "drums: right": {
-  "sha": "a323b632300710fe60f89a3382aced01",
+  "sha": "926c2688f639ceaf508a2a4fdc7d71a4",
   "n": 76800,
-  "peak": 0.8797073364257812
+  "peak": 0.8765222430229187
  },
  "drums: stem crash": {
   "sha": "39072aad9a0b7c725a1825b0c3c918d2",
