@@ -182,7 +182,7 @@ template <class A> void io(A &a, KickMic &x) { a(x.mic, x.gain, x.outside); }
 template <class A> void io(A &a, TableOpts &x) { a(x.age, x.pickup, x.action, x.relief); }
 template <class A> void io(A &a, AmpKnobs &x) { a(x.tone, x.drive, x.mid, x.inGain); }
 template <class A> void io(A &a, Pluck &x) { a(x.x, x.width, x.angle, x.force, x.time); }
-template <class A> void io(A &a, StringSetup &x) { a(x.inst, x.fs, x.tables, x.gain, x.ampKind, x.amp); }
+template <class A> void io(A &a, StringSetup &x) { a(x.inst, x.fs, x.tables, x.gain, x.ampKind, x.amp, x.again); }
 template <class A> void io(A &a, StringNote &x) { a(x.s, x.fret, x.how, x.hold, x.at, x.later); }
 template <class A> void io(A &a, StringOff &x) { a(x.s, x.damp, x.at, x.later); }
 template <class A> void io(A &a, StringTablesMsg &x) { a(x.tables, x.at, x.later); }

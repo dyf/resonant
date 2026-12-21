@@ -784,7 +784,7 @@ API void rs_ksim_mic(SimBox *b, const char *mic, double gain, const double *outs
 API SimBox *rs_ssim_new(const char *inst, double fs, const double *tables, double gain, int guitarAmp,
                         const double *knobs, double rate) {
   auto *b = new SimBox();
-  StringSetup d{inst, fs, tablesOf(tables), gain, guitarAmp ? AmpKind::guitar : AmpKind::bass, knobsOf(knobs)};
+  StringSetup d{inst, fs, tablesOf(tables), gain, guitarAmp ? AmpKind::guitar : AmpKind::bass, knobsOf(knobs), std::nullopt};
   auto s = std::make_unique<StringSim>(postOf(b), d, hostOf(b, rate));
   b->s = s.get();
   b->sim = std::move(s);

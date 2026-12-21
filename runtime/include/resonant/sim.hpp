@@ -320,6 +320,7 @@ struct StringSetup {
   double gain = 1;
   AmpKind ampKind = AmpKind::bass;
   AmpKnobs amp;
+  std::optional<double> again;   // a rebuild: what was sent for after this time is sent again
 };
 struct StringNote {
   unsigned s;
@@ -353,6 +354,8 @@ class StringSim : public Sim {
   StringSim(Post post, const StringSetup &d, Host host);
   bool ready() const override { return e_.ready(); }
   void onMessage(const StringMsg &d);
+  /** Built again (another rate, say): the strings ring on, and what is due and not yet played still comes. */
+  void rebuild(const StringSetup &d);
   StringEngine &strings() { return e_; }
 
  protected:

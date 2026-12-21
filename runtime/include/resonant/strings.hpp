@@ -116,6 +116,8 @@ class StringEngine {
   StringEngine &operator=(const StringEngine &) = delete;
   bool ready() const { return bool(c_); }
   void setModel(StringModel m);
+  /** The strings as they are, at another rate or with other tables: they ring on (their frets, bends and damping too). */
+  void rebuild(double fs, const TableOpts &opts);
   StringModel &model() { return m_; }
 
   void fret(unsigned s, int fret, int at = 0);

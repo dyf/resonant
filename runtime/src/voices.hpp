@@ -14,17 +14,39 @@
 
 namespace resonant {
 
+/** What a string player's hands hold: the notes down, each string's fret, bend and notes, the chord. */
+struct HandState {
+  using Key = std::string;   // a note's pitch ("p40"), or a chord's string ("chord:2")
+  struct Held {
+    unsigned s;
+    int fret;
+  };
+  std::map<Key, Held> held_;
+  std::vector<std::optional<Key>> playing_;
+  std::vector<int> fretNow_;
+  std::vector<std::vector<Key>> stack_;
+  std::vector<double> bent_;
+  double hand_ = 3;
+  int lastS_ = -1;
+  std::optional<std::vector<std::optional<int>>> chordOn_;
+  double bendSemis_ = 0, bendVib_ = 0;
+};
+
 /**
  * A string instrument (bass, guitar), on either engine: notes become what a player's hands do. A note picks a
  * string and fret near where the fretting hand is, frees the string, stops it at the fret and plucks it; letting
  * the note go damps it. A chord: a fret per string (or none), strummed down or up, the strings a few ms apart.
  * The engine gives sendNote, sendOff and sendBend.
  */
-class StringHands : public Voice {
+class StringHands : public Voice, private HandState {
  public:
   using Voice::Voice;
   int lastString() const override { return lastS_; }
   void gesture(const Gesture &e) override {
+    // the hands before a gesture sent ahead of its time: a rebuild before it is due plays it again from there
+    const double now = audio().now();
+    std::erase_if(before_, [&](const auto &b) { return b.first <= now; });
+    if (e.at && *e.at > now) before_.emplace_back(*e.at, static_cast<const HandState &>(*this));
     if (e.gesture == "note") return e.on ? noteOn(e) : noteOff(e);
     if (e.gesture == "chord") return e.on ? chordStrum(e) : chordOff(e);
     if (e.gesture == "bend") return bendTo(e);
@@ -47,14 +69,27 @@ class StringHands : public Voice {
     bent_.assign(n, 0);
     chordOn_.reset();
     bendSemis_ = bendVib_ = 0;
+    before_.clear();
+  }
+  /** Built again with the strings ringing on: the hands as they are now, before what was sent ahead (it comes again). */
+  void restart(std::shared_ptr<Settings> ui) {
+    ui_ = std::move(ui);
+    fs_ = ui_->num("simRate", NAN);
+    const double now = audio().now();
+    for (auto &[at, hands] : before_)
+      if (at > now) {
+        static_cast<HandState &>(*this) = std::move(hands);
+        break;
+      }
+    before_.clear();
+  }
+  /** The bends the hands hold, said again (the audio may have started anew, with straight strings). */
+  void bendAgain() {
+    for (unsigned s = 0; s < bent_.size(); s++)
+      if (bent_[s] != 0 && bent_[s] == bendSemis_ + 1e3 * bendVib_) sendBend(std::nullopt, s, bendSemis_, bendVib_);
   }
 
  private:
-  using Key = std::string;   // a note's pitch ("p40"), or a chord's string ("chord:2")
-  struct Held {
-    unsigned s;
-    int fret;
-  };
   static constexpr double MUTED = 160;   // 1/s: a string under a resting hand
   static Key pitchKey(int p) { return "p" + std::to_string(p); }
 
@@ -192,15 +227,7 @@ class StringHands : public Voice {
     chordOn_.reset();
   }
 
-  std::map<Key, Held> held_;
-  std::vector<std::optional<Key>> playing_;
-  std::vector<int> fretNow_;
-  std::vector<std::vector<Key>> stack_;
-  std::vector<double> bent_;
-  double hand_ = 3;
-  int lastS_ = -1;
-  std::optional<std::vector<std::optional<int>>> chordOn_;
-  double bendSemis_ = 0, bendVib_ = 0;
+  std::vector<std::pair<double, HandState>> before_;
 };
 
 }  // namespace resonant
