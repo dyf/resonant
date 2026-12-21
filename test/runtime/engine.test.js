@@ -158,7 +158,38 @@ test('engine: a string built again (Auto lowering the rate) plays its note on: b
     }
 });
 
-test('engine: a score read for the page:patterns as timed events, a mistake said as natively', { skip }, async () => {
+test('engine: a voice thread that fell behind and carries on from now still plays the note queued on it', { skip }, async () => {
+  for (const rebuilt of [false, true]) {
+  const { M, call, str } = await page();
+  const en = new Engine(new WebAssembly.Module(readFileSync(WASM)));
+  const p = call('pg_new', RATE, 1, 0), slot = en.x.en_sim_new(RATE);
+  const deliver = () => {
+    for (let i = 0; i < M._pg_out_count(p); i++) {
+      const ptr = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(ptr, ptr + M._pg_out_len(p, i));
+      en.with([b], (q, n) => en.check(en.x.en_sim_receive(slot, q, n)));
+    }
+    M._pg_out_clear(p);
+  };
+  const note = (on, t) => assert.equal(call('pg_perform', p, 'bass', JSON.stringify({ gesture: 'note', on, pitch: 40, ...(on ? { vel: 0.9 } : {}), t })), 1);
+  assert.ok(str(call('pg_build', p, 'bass', 'cpu')), str(M._pg_error()));
+  // the page plays a short note at 3 s; the thread's next sample is for 0.5 s, so the note waits there 2.5 s of samples
+  M._pg_now(p, 3); en.x.en_sim_now(slot, 0.5);
+  note(true, 3.02); deliver();
+  // the thread gives up what it missed (voice-worker.js: a gap), Auto lowers the rate, and the note is let go
+  M._pg_now(p, 3.1); en.x.en_sim_now(slot, 3.11);
+  if (rebuilt) { call('pg_put_shared', p, JSON.stringify({ simRate: 40000 })); assert.ok(str(call('pg_build', p, 'bass', 'cpu'))); deliver(); }
+  note(false, 3.12); deliver();
+  let peak = 0;
+  for (let k = 0; k < 75; k++) {   // 0.2 s
+    en.x.en_sim_now(slot, 3.11 + (k * L) / RATE);
+    const q = en.check(en.x.en_sim_make(slot, 1));
+    for (const v of en.f32.subarray(q / 4, q / 4 + L)) peak = Math.max(peak, Math.abs(v));
+  }
+  assert.ok(peak > 0.05, `the note is heard, and now (rebuilt: ${rebuilt}): ${peak}`);
+  }
+});
+
+test('engine: a score read for the page: patterns as timed events, a mistake said as natively', { skip }, async () => {
   const { M, call, str } = await page(), p = call('pg_new', RATE, 1, 1);
   const read = (s) => str(call('pg_score', p, typeof s === 'string' ? s : JSON.stringify(s)));
   for (const name of ['funk', 'song', 'patterns', 'groove']) {

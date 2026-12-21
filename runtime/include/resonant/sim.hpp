@@ -150,7 +150,11 @@ class Sim : public Source {
   virtual void report(unsigned L) = 0;
   virtual void rated(double) {}
   void setRate(double fs);
+  /** The clock went on by n samples that were not simulated: what waits its turn is that much nearer. */
+  virtual void skipped(int n) = 0;
+  void keepTime();
   void wake() {
+    keepTime();
     asleep_ = false;
     quiet_ = 0;
   }
@@ -165,6 +169,7 @@ class Sim : public Source {
 
  private:
   void take(unsigned n, bool asleep, unsigned L);
+  std::optional<double> ahead_;   // the clock over the samples made (s), the most it has been
   std::vector<double> wanted_;
   std::vector<Inspection> taken_;
   std::uint64_t produced_ = 0;
@@ -235,6 +240,7 @@ class GridSim : public Sim {
   void report(unsigned L) override;
   Inspection stateAt(unsigned a, unsigned n) override;
   void rated(double fs) override;
+  void skipped(int n) override;
 
  private:
   std::span<const float> step(unsigned L);
@@ -297,6 +303,9 @@ class KickSim : public Sim {
   std::span<const float> produce(unsigned n) override;
   void report(unsigned L) override;
   Inspection stateAt(unsigned a, unsigned n) override;
+  void skipped(int n) override {
+    for (Due &x : due_) x.n = std::max(0, x.n - n);
+  }
 
  private:
   struct Due {
@@ -360,6 +369,9 @@ class StringSim : public Sim {
 
  protected:
   bool pushing() const override { return !due_.empty(); }
+  void skipped(int n) override {
+    for (Due &x : due_) x.n = std::max(0, x.n - n);
+  }
   std::span<const float> produce(unsigned n) override;
   void report(unsigned L) override;
   Inspection stateAt(unsigned a, unsigned n) override;
