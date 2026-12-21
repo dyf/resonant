@@ -72,28 +72,28 @@
   "sha": "d612a74fb261ae3993ed68d1b1f87386"
  },
  "hihat 0: open (60 blocks)": {
-  "sha": "334df5b446b23cf3e03eef2d7adee1b6"
+  "sha": "e77cf0023d0fdfa69023edec86ba4aa6"
  },
  "hihat 1: closing (80 blocks)": {
-  "sha": "7ec43237a3a4e8a72784f6868353bfab"
+  "sha": "da7803ef7affc9dcde90079376d6142a"
  },
  "hihat 2: closed (80 blocks)": {
-  "sha": "c480511577aa9aa87d61794389cb0ebf"
+  "sha": "d6d385e203d815d71627dfecf0460053"
  },
- "hihat 3: settling (292 blocks)": {
-  "sha": "44486451829ee95d51704e1e791f213c"
+ "hihat 3: settling (319 blocks)": {
+  "sha": "9080a1f79769597d94bac005ac283176"
  },
  "hihat 4: the rod creeps (1255 blocks)": {
-  "sha": "f5034d7de01e722fbdb74ba65f5a567b"
+  "sha": "d2328a5bd7be7d0787a14f2397889f48"
  },
  "hihat 5: asleep (20 blocks)": {
-  "sha": "a983b2e49d36a0df4d949e08e2eb0cc7"
+  "sha": "62be1477d393361183bd729998e039c6"
  },
  "hihat 6: the rod barely moves (400 blocks)": {
-  "sha": "a3306dc27044b9123656168cc82c2eb7"
+  "sha": "156ae215a888edfd5e5a3e98aa34dd1a"
  },
  "hihat 7: the rod arrives (600 blocks)": {
-  "sha": "9836f68eab4e6cbe43cf4e77ecef30f2"
+  "sha": "a90e5fc9da90ab64d106d3bd6037ae8e"
  },
  "kick 0: stroke (60 blocks)": {
   "sha": "aaf2ae7b437be1d0ca96937f78a44726"

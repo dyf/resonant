@@ -10,6 +10,8 @@ namespace resonant::wgsl {
 namespace {
 #include "kit_wgsl.inc"
 
+constexpr std::int64_t SPLIT_PAD = 3;   // a split kernel's window: rows above and below G/2 (wgsl-template.js)
+
 bool word(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; }
 
 void replaceAll(std::string &s, std::string_view from, std::string_view to) {
@@ -67,8 +69,8 @@ Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned N
             {"RED", redFloats(NA, WG)}, {"NSG", NSG}, {"MBN", ceilDiv(NN, 32)}};
   if (kind == "split") {
     if (G % 4) throw std::runtime_error("a split kernel's grid side must be a multiple of 4");
-    const std::int64_t GW = G / 2, NW = GW * GW;
-    return {{"GG", G}, {"G", GW}, {"NN", NN}, {"NW", NW}, {"J0", G / 4}, {"NI", NI}, {"NI0", NI0}, {"NI1", NI1}, {"WG", WG},
+    const std::int64_t GW = G / 2, NW = GW * (GW + 2 * SPLIT_PAD);   // (wgsl-template.js SPLIT_PAD)
+    return {{"GG", G}, {"G", GW}, {"NN", NN}, {"NW", NW}, {"J0", std::int64_t(G / 4) - SPLIT_PAD}, {"NI", NI}, {"NI0", NI0}, {"NI1", NI1}, {"WG", WG},
             {"CPT", ceilDiv(std::max(NI0, NI1), WG)}, {"RED", redFloats(3, WG)}, {"NSG", NSG}, {"MBN", ceilDiv(NW, 32)}, {"OFF", G / 2}};
   }
   if (kind == "retime") return {{"G", G}, {"NN", NN}, {"NI", NI}};
@@ -110,7 +112,7 @@ Split splitCounts(const Grid &grid) {
   r.order.insert(r.order.end(), bot.begin(), bot.end());
   return r;
 }
-double splitFloats(unsigned G, unsigned WG) { return double(G / 2.0) * (G / 2.0) * (1 + 1.0 / 32) + redFloats(3, WG) + 8; }
+double splitFloats(unsigned G, unsigned WG) { return double(G / 2.0) * (G / 2.0 + 2 * SPLIT_PAD) * (1 + 1.0 / 32) + redFloats(3, WG) + 8; }
 
 namespace {
 struct Filled {

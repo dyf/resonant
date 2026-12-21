@@ -101,6 +101,94 @@ test('engine: the page\'s controls through the session\'s set: new parameters, a
   assert.notEqual(rebuilt.cells, before.cells, 'its new shape');
 });
 
+/**
+ * A bass note (on at 0.2 s, off at 1 s) with the sound `lag` seconds behind the session's clock, as on a machine too
+ * slow for real time; at `at` (the session's time) built again at `rate`. The level (rms) of each 0.1 s of sound.
+ */
+async function bassNote({ lag = 0, at = Infinity, rate = RATE }) {
+  const { M, call, str } = await page();
+  const en = new Engine(new WebAssembly.Module(readFileSync(WASM)));
+  const p = call('pg_new', RATE, 1, 0), mix = en.check(en.x.en_mix_new(RATE));
+  const deliver = () => {
+    for (let i = 0; i < M._pg_out_count(p); i++) {
+      const ptr = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(ptr, ptr + M._pg_out_len(p, i));
+      en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
+    }
+    M._pg_out_clear(p);
+  };
+  assert.ok(str(call('pg_build', p, 'bass', 'cpu')), str(M._pg_error()));
+  M._pg_master(p);
+  for (const g of [{ gesture: 'note', on: true, pitch: 40, vel: 0.9, t: 0.2 }, { gesture: 'note', on: false, pitch: 40, t: 1 }])
+    assert.equal(call('pg_perform', p, 'bass', JSON.stringify(g)), 1);
+  const levels = [], blocks = Math.ceil((1.6 * RATE) / L), per = Math.round((0.1 * RATE) / L);
+  let built = false, sum = 0;
+  for (let k = 0; k < blocks; k++) {
+    const t = (k * L) / RATE;
+    M._pg_now(p, t + lag); en.x.en_mix_now(mix, t);
+    if (!built && t + lag >= at) {
+      built = true;
+      assert.ok(call('pg_put_shared', p, JSON.stringify({ simRate: rate })), str(M._pg_error()));
+      assert.ok(str(call('pg_build', p, 'bass', 'cpu')), str(M._pg_error()));
+    }
+    deliver();
+    const q = en.check(en.x.en_mix_render(mix, L)), x = en.f32.subarray(q / 4, q / 4 + L);
+    for (const v of x) sum += v * v;
+    if ((k + 1) % per === 0) { levels.push(Math.sqrt(sum / (per * L))); sum = 0; }
+  }
+  return levels;
+}
+
+test('engine: a string built again (Auto lowering the rate) plays its note on: before it is due, late, and ringing', { skip, timeout: 120000 }, async () => {
+  const alone = await bassNote({});
+  assert.ok(alone[3] > 0.01 && alone[13] < 0.05 * alone[8], `it plays, and is let go: ${alone}`);
+  const cases = {
+    'before it is due': { at: 0.1 },
+    'due by the page\'s clock, not yet played (it was lost)': { lag: 0.15, at: 0.3 },
+    'the same, its release due too': { lag: 0.9, at: 1.05 },
+    'ringing (it was cut)': { at: 0.5 },
+  };
+  for (const [name, c] of Object.entries(cases))
+    for (const rate of [RATE, 40000, 32000]) {
+      const got = await bassNote({ ...c, rate });
+      for (const i of [3, 5, 6, 8]) {   // once, not twice, and as loud as without
+        const dB = 20 * Math.log10(got[i] / alone[i]);
+        assert.ok(Math.abs(dB) < 1.5, `${name}, ${rate} Hz: ${dB.toFixed(1)} dB at ${i / 10} s`);
+      }
+      assert.ok(got[13] < 0.05 * got[8], `${name}, ${rate} Hz: let go (${got[13]} against ${got[8]})`);
+    }
+});
+
+test('engine: a voice thread that fell behind and carries on from now still plays the note queued on it', { skip }, async () => {
+  for (const rebuilt of [false, true]) {
+  const { M, call, str } = await page();
+  const en = new Engine(new WebAssembly.Module(readFileSync(WASM)));
+  const p = call('pg_new', RATE, 1, 0), slot = en.x.en_sim_new(RATE);
+  const deliver = () => {
+    for (let i = 0; i < M._pg_out_count(p); i++) {
+      const ptr = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(ptr, ptr + M._pg_out_len(p, i));
+      en.with([b], (q, n) => en.check(en.x.en_sim_receive(slot, q, n)));
+    }
+    M._pg_out_clear(p);
+  };
+  const note = (on, t) => assert.equal(call('pg_perform', p, 'bass', JSON.stringify({ gesture: 'note', on, pitch: 40, ...(on ? { vel: 0.9 } : {}), t })), 1);
+  assert.ok(str(call('pg_build', p, 'bass', 'cpu')), str(M._pg_error()));
+  // the page plays a short note at 3 s; the thread's next sample is for 0.5 s, so the note waits there 2.5 s of samples
+  M._pg_now(p, 3); en.x.en_sim_now(slot, 0.5);
+  note(true, 3.02); deliver();
+  // the thread gives up what it missed (voice-worker.js: a gap), Auto lowers the rate, and the note is let go
+  M._pg_now(p, 3.1); en.x.en_sim_now(slot, 3.11);
+  if (rebuilt) { call('pg_put_shared', p, JSON.stringify({ simRate: 40000 })); assert.ok(str(call('pg_build', p, 'bass', 'cpu'))); deliver(); }
+  note(false, 3.12); deliver();
+  let peak = 0;
+  for (let k = 0; k < 75; k++) {   // 0.2 s
+    en.x.en_sim_now(slot, 3.11 + (k * L) / RATE);
+    const q = en.check(en.x.en_sim_make(slot, 1));
+    for (const v of en.f32.subarray(q / 4, q / 4 + L)) peak = Math.max(peak, Math.abs(v));
+  }
+  assert.ok(peak > 0.05, `the note is heard, and now (rebuilt: ${rebuilt}): ${peak}`);
+  }
+});
+
 test('engine: a score read for the page: patterns as timed events, a mistake said as natively', { skip }, async () => {
   const { M, call, str } = await page(), p = call('pg_new', RATE, 1, 1);
   const read = (s) => str(call('pg_score', p, typeof s === 'string' ? s : JSON.stringify(s)));

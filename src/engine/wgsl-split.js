@@ -3,8 +3,8 @@
  *
  * The grid is the instrument's side-by-side grid (top plate in the left half,
  * bottom in the right; the facing cell is OFF = G/2 to the right). Each
- * workgroup keeps only its own half, a GW x GW window (GW = G/2, rows from
- * G/4), in workgroup memory, so each plate gets the resolution one whole
+ * workgroup keeps only its own half, a GW wide window (GW = G/2, rows from
+ * G/4 - SPLIT_PAD, GW + 2 SPLIT_PAD of them), in workgroup memory, so each plate gets the resolution one whole
  * workgroup would give a single cymbal.
  *
  * Each step: update every cell (as genWGSLCoupled, stretching crash, one SAV
@@ -25,7 +25,7 @@
  */
 import { compileInstrument, emit, fieldId } from '../lang/lang.js';
 import { contactSolve } from './contact.js';
-import { kernelNumbers, templateNumbers, perSlot } from './wgsl-template.js';
+import { kernelNumbers, templateNumbers, perSlot, SPLIT_PAD } from './wgsl-template.js';
 import { redFloats, BINDINGS_WGSL, paramsStruct, MATH_WGSL, STRETCH_WGSL, helpersWGSL, STEP_INPUTS_WGSL, cellForcesWGSL, FINGER_ON_WGSL, reduceWGSL, stretchStepWGSL, savUpdateWGSL } from './wgsl-common.js';
 
 export const splitCounts = (grid) => {
@@ -34,7 +34,7 @@ export const splitCounts = (grid) => {
   return { order: Uint32Array.from(top.concat(bot)), NI0: top.length, NI1: bot.length };
 };
 /** Workgroup floats a split kernel needs: the window, the reduction, the mask bits. */
-export const splitFloats = (G, WG) => (G / 2) ** 2 * (1 + 1 / 32) + redFloats(3, WG) + 8;
+export const splitFloats = (G, WG) => (G / 2) * (G / 2 + 2 * SPLIT_PAD) * (1 + 1 / 32) + redFloats(3, WG) + 8;
 
 export function genWGSLSplit(spec, grid, WG, { subgroups = false, template = false } = {}) {
   const prog = compileInstrument(spec), CT = spec.contact;

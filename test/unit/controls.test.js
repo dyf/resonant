@@ -94,9 +94,10 @@ test('every grid plays the same plate: a coarser one is as stiff per cell as its
   // grid's own factor (GRID_TUNE: what its outline and fields falling on the cells cost its lowest tones)
   const { cymbal, hihat } = INSTRUMENTS, ui = { tension: 0.4, damp: 0.3, wash: 0.5, size: 18 }, K = 4;
   for (const s of [cymbal, hihat]) {
-    const fine = s.grid.gpu.R, coarse = s.grid.cpu.R, a = s.setParams(ui, 48000, K, fine), b = s.setParams(ui, 48000, K, coarse);
+    const T = s.grid.tuned ?? s.grid.gpu.G;   // the grid it was tuned on
+    const fine = (T * s.grid.gpu.R) / s.grid.gpu.G, coarse = s.grid.cpu.R, a = s.setParams(ui, 48000, K, fine), b = s.setParams(ui, 48000, K, coarse);
     const tn = GRID_TUNE[s.id].mu[s.grid.cpu.G];
-    assert.equal(GRID_TUNE[s.id].mu[s.grid.gpu.G], 1, `${s.id}: the tuned grid's own factor`);
+    assert.equal(GRID_TUNE[s.id].mu[T], 1, `${s.id}: the tuned grid's own factor`);
     assert.ok(Math.abs(Math.sqrt(b.mu2 / a.mu2) - (coarse / fine) ** 2 * tn) < 1e-12, s.id);
     assert.ok(Math.abs(b.vk / a.vk - (coarse / fine) ** 4) < 1e-12, `${s.id}: the stretching per cell`);
     assert.ok(s.steps(ui, 48000, coarse) <= s.steps(ui, 48000, fine), `${s.id}: no more steps on a coarser grid`);

@@ -6,6 +6,7 @@
 #include <numbers>
 #include <stdexcept>
 
+#include "resonant/params.hpp"
 #include "resonant/pmath.hpp"
 
 namespace resonant {
@@ -277,6 +278,26 @@ void StringEngine::setModel(StringModel m) {
   a_ = &assemblyFor(m_);
   c_ = std::make_unique<Assembly>(*a_, stringAsm(m_));
   changes_.clear();
+}
+
+void StringEngine::rebuild(double fs, const TableOpts &opts) {
+  const double ratio = m_.fs / fs;   // the new step over the old
+  const std::unique_ptr<Assembly> was = std::move(c_);
+  setModel(stringModel(m_.P, fs, m_.frets, opts));
+  const auto u = was->array("u"), up = was->array("up");
+  std::copy(u.begin(), u.end(), c_->array("u").begin());
+  retime(u.data(), up.data(), c_->array("up").data(), u.size(), 1 / ratio);
+  for (const char *n : {"PLK", "PLKn"}) {
+    const auto x = was->array(n);
+    std::copy(x.begin(), x.end(), c_->array(n).begin());
+  }
+  // the hands' and the bends' states are in seconds and newtons: as they are. The frets' (g1 ... b2) come with the
+  // tables; the tension's r is ~ G sqrt(2 beta), and beta has the step squared in it
+  for (const std::string &n : a_->states) {
+    const std::string kind = n.substr(0, n.find('_'));
+    if (kind == "g1" || kind == "g2" || kind == "c11" || kind == "c22" || kind == "c12" || kind == "b1" || kind == "b2") continue;
+    c_->set(n, was->get(n) * (kind == "r" ? ratio : 1));
+  }
 }
 
 StringChange stringFret(StringModel &m, unsigned s, int fret, int at) {

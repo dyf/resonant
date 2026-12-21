@@ -18,6 +18,7 @@ using GeometryFn = double (*)(double x, double y);
 struct Outline {
   std::string name;   // a ui.shape, or "default"
   GeometryFn inside;
+  bool freeEdge = false;   // spec.geometry.edge 'free': the grid adds the rim's ring of cells (buildGrid)
 };
 
 struct GridSize {
@@ -94,6 +95,7 @@ struct Spec {
   std::vector<GeometryFn> fieldFns;  // one per field
   GridSize cpu, gpu;                 // default grids
   unsigned fine;                     // cells across on the CPU in an offline render (Session::fine)
+  double tunedR;                     // R of the grid the instrument was tuned on (grid.tuned, else the GPU's)
   std::vector<std::string> carries;  // per-cell values carried from step to step
   CouplingKind coupling;
   unsigned airyModes;                // the stress modes the von Karman coupling wants

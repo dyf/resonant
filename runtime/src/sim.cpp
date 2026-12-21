@@ -39,10 +39,27 @@ Sim::Sim(Post post, double fs, Host host)
 
 void Sim::setRate(double fs) {
   if (fs == fs_) return;
+  keepTime();
   fs_ = fs;
   rs_.setRates(fs, host_.rate);
   fn_ = 0;
+  ahead_.reset();
   rated(fs);
+}
+
+/**
+ * The clock and the samples made go together, but for a voice thread that fell behind: it gives up what it missed
+ * and carries on from now (voice-worker.js: a gap). What waited, counted in samples, would come that much too late,
+ * and a note let go after the gap would seem not to have begun. (Asleep, nothing waits.)
+ */
+void Sim::keepTime() {
+  const double ahead = host_.now() + fn_ / host_.rate - double(produced_) / fs_;
+  if (ahead_ && ahead <= *ahead_ + 0.005) {   // (a thread's clock stands still while it makes a few blocks)
+    ahead_ = std::max(*ahead_, ahead);
+    return;
+  }
+  if (ahead_) skipped(int(jsRound((ahead - *ahead_) * fs_)));
+  ahead_ = ahead;
 }
 
 int Sim::delayFor(std::optional<double> at) const {
@@ -133,6 +150,7 @@ void Sim::mixInto(float *mix, unsigned L) {
     }
     return;
   }
+  if (!asleep_) keepTime();
   // asleep (now or within this block): nothing more is simulated; what is queued plays out, the rest is silence
   while (fn_ < L && !asleep_) {
     const unsigned n = unsigned(std::max(16.0, std::ceil(((L - fn_) * fs_) / host_.rate) + 4));
@@ -227,6 +245,11 @@ GridSim::GridSim(Post post, const GridSetup &d, Host host)
 }
 
 void GridSim::rated(double fs) { pickup_.set(spec_.pickup, gainAt(spec_, fs), pickupNear(spec_.nearHz, fs)); }
+
+void GridSim::skipped(int n) {
+  for (Hit &h : ex_.hits)
+    if (h.startS > ex_.samp) h.startS = std::max<double>(double(ex_.samp), double(h.startS) - n);
+}
 
 bool GridSim::pushing() const {
   const Actuator &a = ex_.act;
@@ -546,6 +569,23 @@ StringSim::StringSim(Post post, const StringSetup &d, Host host)
     : Sim(std::move(post), d.fs, std::move(host)), P_(stringDefs(d.inst)), gain_(d.gain), amp_(d.fs, d.ampKind) {
   e_.setModel(stringModel(P_, d.fs, {}, d.tables));
   amp_.set(d.amp, gain_);
+}
+
+void StringSim::rebuild(const StringSetup &d) {
+  keepTime();
+  // On a machine too slow for real time a note waits here past its time: the session, by whose clock it has been
+  // played, does not send it again. (New tables waiting are older than the setup's.)
+  std::erase_if(due_, [&](const Due &x) {
+    if (std::holds_alternative<StringTablesMsg>(x.d)) return true;
+    const auto at = std::visit([](const auto &m) { return m.at; }, x.d);
+    return d.again && at && *at > *d.again;
+  });
+  for (Due &x : due_) x.n = int(jsRound(x.n * d.fs / fs_));
+  if (d.fs != fs_) amp_ = StringAmp(d.fs, d.ampKind);
+  gain_ = d.gain;
+  amp_.set(d.amp, gain_);
+  setRate(d.fs);
+  e_.rebuild(d.fs, d.tables);
 }
 
 void StringSim::onMessage(const StringMsg &msg) {

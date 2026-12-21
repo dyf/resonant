@@ -46,10 +46,18 @@ def test_onset(piece):
     n = i0 + 2 * 48
     assert np.abs(a).max() > 0
     err = K.waveform_db(a[:n].astype(np.float64), b[:n])
-    # the hi-hat: stiffened, it takes 6 steps a sample and its rounding grows fastest, -83 dB at 1 ms and -72 at 2
-    # (the cymbals' -82 at 2 ms)
-    limit = CONTACT_LIMIT if piece in CONTACT else -68 if piece == 'hihat' else ONSET_LIMIT
+    # the hi-hat: stiffened 4.7 times, it takes 19 steps a sample on its offline 88² grid, and its rounding grows
+    # fastest (-78 dB at 0.25 ms, -61 at 1, -50 at 2; at 6 steps a sample it was -72 at 2 ms; the cymbals' -82). Not
+    # the wash nor the free rims nor the felt: without the wash, pinned, or the felt 13 times as stiff it grows as
+    # fast. In single floats, a step's bending force on the lowest tones is millions of times under the stiffest
+    # modes' (sums of large terms nearly cancelling), so each build's roundings push the plate a little differently.
+    # So its first quarter millisecond is held tight, and the 2 ms only to what that growth gives
+    limit = CONTACT_LIMIT if piece in CONTACT else -45 if piece == 'hihat' else ONSET_LIMIT
     assert err < limit, f'{piece}: its first 2 ms {err:.1f} dB from the WebAssembly\'s (limit {limit})'
+    if piece == 'hihat':
+        q = i0 + 12
+        early = K.waveform_db(a[:q].astype(np.float64), b[:q])
+        assert early < -74, f'hihat: its first 0.25 ms {early:.1f} dB from the WebAssembly\'s (limit -74)'
 
 
 @pytest.fixture(scope='module', params=sorted(R.SCORES))

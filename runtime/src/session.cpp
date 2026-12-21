@@ -106,7 +106,10 @@ void Mixer::voice(const std::string &id, const VoiceSetup &d) {
                  },
                  [&](const GridSetup &s) { add(id, std::make_unique<GridSim>(post, s, host())); },
                  [&](const KickModelMsg &s) { add(id, std::make_unique<KickSim>(post, s, host())); },
-                 [&](const StringSetup &s) { add(id, std::make_unique<StringSim>(post, s, host())); },
+                 [&](const StringSetup &s) {   // built again: the strings there ring on
+                   if (auto *was = dynamic_cast<StringSim *>(e->src.get())) was->rebuild(s);
+                   else add(id, std::make_unique<StringSim>(post, s, host()));
+                 },
              },
              d);
 }
@@ -528,11 +531,14 @@ class StringVoice : public StringHands {
   using StringHands::StringHands;
   bool configure(std::shared_ptr<Settings> ui, std::array<double, 2>) override {
     const int c = ++cfg;
-    start(std::move(ui));
+    const bool again = !busy;   // the strings ring on (StringSim::rebuild), so the hands stay where they are
+    if (again) restart(std::move(ui));
+    else start(std::move(ui));
     const StringsDef &d = stringsDef(def.id);
-    StringSetup st{def.id, fs_, stringTablesFor(def.id, *ui_), d.outGain, d.amp, stringAmpFor(def.id, *ui_)};
+    StringSetup st{def.id, fs_, stringTablesFor(def.id, *ui_), d.outGain, d.amp, stringAmpFor(def.id, *ui_), audio().now()};
     audio().voice(id, st);
     postMix();
+    if (again) bendAgain();
     busy = false;
     return c == cfg;
   }
@@ -616,7 +622,8 @@ Voice *Session::build(const std::string &piece, std::optional<std::string> place
   Voice *v = voice(piece);
   // every build starts a new simulation: the gestures sent ahead that are not due yet are played again on it, in
   // their order, or they would never sound (the page's Auto rebuilds a voice at any time; a slow machine's strokes
-  // and notes wait seconds). One whose start came before the build (a note's release) finds nothing to end.
+  // and notes wait seconds). One whose start came before the build (a note's release) finds nothing to end; but
+  // strings on the CPU ring on through it, and are let go (StringVoice::configure).
   std::vector<Gesture> ahead = v ? v->takeAhead(audio_.now()) : std::vector<Gesture>{};
   if (!v || v->backend != backend) {
     if (v) v->drop();

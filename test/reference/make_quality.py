@@ -36,13 +36,15 @@ CAP = 20
 PLANS = {
     'crash': {'cpu': [28, 36, 44, 52], 'gpu': [36, 48, 64]},
     'ride': {'cpu': [28, 36, 44, 52], 'gpu': [36, 48, 64]},
-    'hihat': {'cpu': [32, 40, 48, 56], 'gpu': [48, 64, 88]},
+    # (the GPU's 56² and finer run under real time half-open since the hat was stiffened: src/instruments/hihat.js)
+    # (and set free, its 500 Hz octave on 32² is 5.4 dB short of the fine grid's, 40² and finer within 2)
+    'hihat': {'cpu': [40, 48, 56], 'gpu': [40, 48]},
     'snare': {'cpu': [64, 72, 88], 'gpu': [48, 64]},
     'drum': {'cpu': [48, 64], 'gpu': [48, 64]},
 }
 # each backend's default: the piece's own grid size there (its spec's grid)
 DEFAULT = {'cpu': {'crash': 36, 'ride': 36, 'hihat': 40, 'snare': 64, 'drum': 64},
-           'gpu': {'crash': 64, 'ride': 64, 'hihat': 88, 'snare': 64, 'drum': 64}}
+           'gpu': {'crash': 64, 'ride': 64, 'hihat': 48, 'snare': 64, 'drum': 64}}
 RATES = (40000, 32000)
 RATE_PIECES = ('kick', 'snare', 'hihat', 'tom1', 'tom2', 'floor', 'crash', 'ride', 'drum', 'bass', 'guitar')
 
