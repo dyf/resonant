@@ -173,7 +173,7 @@ template <class A> void io(A &a, KickDisplay &x) { a(x.idx, x.basis); }
 template <class A> void io(A &a, KickShow &x) { a(x.display, x.ix, x.scale, x.NN); }
 template <class A> void io(A &a, Beater &x) { a(x.K, x.p, x.lam); }
 template <class A> void io(A &a, Outside &x) { a(x.front, x.top); }
-template <class A> void io(A &a, KickModelMsg &x) { a(x.model, x.beater, x.gain, x.display); }
+template <class A> void io(A &a, KickModelMsg &x) { a(x.model, x.beater, x.gain, x.display, x.again); }
 template <class A> void io(A &a, KickStroke &x) { a(x.v, x.hold, x.kin, x.top, x.at); }
 template <class A> void io(A &, KickRelease &) {}
 template <class A> void io(A &a, KickBeater &x) { a(x.beater); }

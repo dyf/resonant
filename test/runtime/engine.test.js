@@ -102,10 +102,12 @@ test('engine: the page\'s controls through the session\'s set: new parameters, a
 });
 
 /**
- * A bass note (on at 0.2 s, off at 1 s) with the sound `lag` seconds behind the session's clock, as on a machine too
- * slow for real time; at `at` (the session's time) built again at `rate`. The level (rms) of each 0.1 s of sound.
+ * A piece's gestures (a bass note, on at 0.2 s, off at 1 s) with the sound `lag` seconds behind the session's clock, as
+ * on a machine too slow for real time; at `at` (the session's time) built again at `rate`. The level (rms) of each
+ * 0.1 s of sound; and jump, the sharpest corner (second difference) around the build, over the loudest sample.
  */
-async function bassNote({ lag = 0, at = Infinity, rate = RATE }) {
+const NOTE = [{ gesture: 'note', on: true, pitch: 40, vel: 0.9, t: 0.2 }, { gesture: 'note', on: false, pitch: 40, t: 1 }];
+async function rebuiltAt({ piece = 'bass', gestures = NOTE, lag = 0, at = Infinity, rate = RATE, look = at }) {
   const { M, call, str } = await page();
   const en = new Engine(new WebAssembly.Module(readFileSync(WASM)));
   const p = call('pg_new', RATE, 1, 0), mix = en.check(en.x.en_mix_new(RATE));
@@ -116,30 +118,35 @@ async function bassNote({ lag = 0, at = Infinity, rate = RATE }) {
     }
     M._pg_out_clear(p);
   };
-  assert.ok(str(call('pg_build', p, 'bass', 'cpu')), str(M._pg_error()));
+  assert.ok(str(call('pg_build', p, piece, 'cpu')), str(M._pg_error()));
   M._pg_master(p);
-  for (const g of [{ gesture: 'note', on: true, pitch: 40, vel: 0.9, t: 0.2 }, { gesture: 'note', on: false, pitch: 40, t: 1 }])
-    assert.equal(call('pg_perform', p, 'bass', JSON.stringify(g)), 1);
+  for (const g of gestures) assert.equal(call('pg_perform', p, piece, JSON.stringify(g)), 1);
   const levels = [], blocks = Math.ceil((1.6 * RATE) / L), per = Math.round((0.1 * RATE) / L);
-  let built = false, sum = 0;
+  let built = false, sum = 0, x1 = 0, x2 = 0, top = 0;
+  levels.jump = 0;
   for (let k = 0; k < blocks; k++) {
     const t = (k * L) / RATE;
     M._pg_now(p, t + lag); en.x.en_mix_now(mix, t);
     if (!built && t + lag >= at) {
       built = true;
       assert.ok(call('pg_put_shared', p, JSON.stringify({ simRate: rate })), str(M._pg_error()));
-      assert.ok(str(call('pg_build', p, 'bass', 'cpu')), str(M._pg_error()));
+      assert.ok(str(call('pg_build', p, piece, 'cpu')), str(M._pg_error()));
     }
     deliver();
     const q = en.check(en.x.en_mix_render(mix, L)), x = en.f32.subarray(q / 4, q / 4 + L);
-    for (const v of x) sum += v * v;
+    for (const v of x) {
+      sum += v * v; top = Math.max(top, Math.abs(v));
+      if (Math.abs(t + lag - look) < 0.02) levels.jump = Math.max(levels.jump, Math.abs(v - 2 * x1 + x2));
+      x2 = x1; x1 = v;
+    }
     if ((k + 1) % per === 0) { levels.push(Math.sqrt(sum / (per * L))); sum = 0; }
   }
+  levels.jump /= top;
   return levels;
 }
 
 test('engine: a string built again (Auto lowering the rate) plays its note on: before it is due, late, and ringing', { skip, timeout: 120000 }, async () => {
-  const alone = await bassNote({});
+  const alone = await rebuiltAt({});
   assert.ok(alone[3] > 0.01 && alone[13] < 0.05 * alone[8], `it plays, and is let go: ${alone}`);
   const cases = {
     'before it is due': { at: 0.1 },
@@ -149,13 +156,36 @@ test('engine: a string built again (Auto lowering the rate) plays its note on: b
   };
   for (const [name, c] of Object.entries(cases))
     for (const rate of [RATE, 40000, 32000]) {
-      const got = await bassNote({ ...c, rate });
+      const got = await rebuiltAt({ ...c, rate });
       for (const i of [3, 5, 6, 8]) {   // once, not twice, and as loud as without
         const dB = 20 * Math.log10(got[i] / alone[i]);
         assert.ok(Math.abs(dB) < 1.5, `${name}, ${rate} Hz: ${dB.toFixed(1)} dB at ${i / 10} s`);
       }
       assert.ok(got[13] < 0.05 * got[8], `${name}, ${rate} Hz: let go (${got[13]} against ${got[8]})`);
+      if (name.startsWith('ringing')) assert.ok(got.jump < 0.004, `${rate} Hz: no click where it changes over: ${got.jump}`);
     }
+});
+
+test('engine: a kick and a tom built again play their stroke and ring on: before it is due, late, and ringing', { skip, timeout: 120000 }, async () => {
+  for (const [piece, u] of [['kick', [0.1, 0]], ['tom1', [0.05, 0.1]], ['floor', [0.2, 0.3]]]) {
+    const gestures = [{ gesture: 'strike', u, vel: 0.9, t: 0.2 }], look = 0.26;
+    const alone = await rebuiltAt({ piece, gestures, look });
+    const at = {};   // the same at each rate all along: what is yet to come sounds as it does there
+    for (const rate of [40000, 32000]) at[rate] = await rebuiltAt({ piece, gestures, at: 0, rate });
+    at[RATE] = alone;
+    assert.ok(alone[2] > 0.01, `${piece} plays: ${alone}`);
+    const cases = { 'before it is due': { at: 0.1 }, 'late': { lag: 0.15, at: 0.3 }, 'ringing': { at: look } };
+    for (const [name, c] of Object.entries(cases))
+      for (const rate of [RATE, 40000, 32000]) {
+        const got = await rebuiltAt({ piece, gestures, ...c, rate });
+        for (const i of [2, 3, 4]) {
+          const dB = 20 * Math.log10(got[i] / (name === 'ringing' ? alone : at[rate])[i]);
+          assert.ok(Math.abs(dB) < 1.5, `${piece}, ${name}, ${rate} Hz: ${dB.toFixed(1)} dB at ${i / 10} s`);
+        }
+        // no click where it changes over (a resampler or an amp started from silence: 0.03 to 0.1)
+        if (name === 'ringing') assert.ok(got.jump < 1.5 * alone.jump + 0.004, `${piece}, ${rate} Hz: a corner of ${got.jump}, ${alone.jump} alone`);
+      }
+  }
 });
 
 test('engine: a voice thread that fell behind and carries on from now still plays the note queued on it', { skip }, async () => {

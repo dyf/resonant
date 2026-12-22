@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include "resonant/modes.hpp"
+#include "resonant/params.hpp"
 #include "resonant/pmath.hpp"
 
 namespace resonant {
@@ -573,6 +574,48 @@ void KickEngine::setModel(std::shared_ptr<const KickModel> m) {
     const std::vector<float> w(top.begin(), top.end());   // the close mic's history through the new weights
     setTop(w);
   }
+}
+
+void KickEngine::rebuild(std::shared_ptr<const KickModel> m) {
+  if (!model_) return setModel(std::move(m));
+  const std::shared_ptr<const KickModel> was = model_;
+  const auto take = [&](const char *n) {
+    const auto a = c_->array(n);
+    return std::vector<float>(a.begin(), a.end());
+  };
+  const std::vector<float> kin = take("KIN"), top = take("TOP"), ye = take("ye"), yep = take("yep"), line = take("dbuf");
+  const double pressure = c_->get("topP");
+  const std::size_t pos = std::size_t(c_->get("dpos"));
+  setModel(std::move(m));
+  // one step back is as far back as the new step is long
+  const double ratio = was->fs / model_->fs;   // the new step over the old
+  const auto back = [&](const char *now, const char *prev) {
+    const auto u = c_->array(now), up = c_->array(prev);
+    retime(u.data(), up.data(), up.data(), u.size(), 1 / ratio);
+  };
+  if (ratio != 1) {
+    back("u", "up");
+    back("q", "qp");
+    for (const char *r : {"r_batter", "r_reso"}) c_->set(r, c_->get(r) * ratio);   // ~ G sqrt(2 beta), beta scaled by h^2
+  }
+  if (was->NE == model_->NE) {
+    std::copy(ye.begin(), ye.end(), c_->array("ye").begin());
+    std::copy(yep.begin(), yep.end(), c_->array("yep").begin());
+    if (ratio != 1) back("ye", "yep");
+    c_->set("topP", pressure);
+  }
+  // the front mic's delay: what is on its way there, at the new spacing (oldest first)
+  const auto to = c_->array("dbuf");
+  const std::size_t D = line.size(), N = to.size();
+  for (std::size_t j = 0; j < N; j++) {
+    const double x = std::clamp((double(j) + 0.5) * double(D) / double(N) - 0.5, 0.0, double(D - 1)), f = x - std::floor(x);
+    const std::size_t i = std::size_t(x);
+    to[j] = float((1 - f) * line[(pos + i) % D] + f * line[(pos + std::min(i + 1, D - 1)) % D]);
+  }
+  c_->set("dpos", 0);
+  // where the last stroke landed, and the close mic as it stands to it
+  setKin(was->KIN == model_->KIN ? kin : model_->KIN);
+  setTop(was->TOP0 == model_->TOP0 ? top : model_->TOP);
 }
 
 void KickEngine::setBeater(const Beater &b) {
