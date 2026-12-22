@@ -180,9 +180,10 @@ def test_guitar_gain():
 
 
 def test_hihat_pedal():
-    """open, the hats ring for seconds; half-open they sizzle for one or two; closed they stop"""
+    """open, the hats ring for seconds; half-open they sizzle for one or two; closed they stop (real ones' 4 kHz octave
+    in 0.3-0.45 s, one kit's 0.7)"""
     t = {p: ring(played('hihat', 5, pedal=p), 4000) for p in (0.6, 0.85, 1)}
-    assert 1 <= t[0.6] <= 2.5 and t[0.85] < 0.4 and t[1] < 0.4, t
+    assert 1 <= t[0.6] <= 2.5 and t[0.85] < 0.8 and t[1] < 0.8, t
     # open, one stroke's ring is chaotic: strokes 0.0005 apart in velocity ring for 3.2 to 4.3 s (a standard deviation
     # of 0.3 s, about 3.9 s on average). So the mean of six, three at each
     opened = {p: [ring(played('hihat', 5, vel=v, pedal=p), 4000) for v in (0.699, 0.7, 0.701)] for p in (0, 0.15)}
@@ -190,7 +191,7 @@ def test_hihat_pedal():
     # and on every grid the page's Auto may give it on a CPU (src/app/quality.js: 42, 48, 56)
     for G in (42, 48, 56):
         coarse = ring(played('hihat', 5, pedal=0.85, gridSize=Grid(cpu=G)), 4000)
-        assert coarse < 0.4, (G, coarse)
+        assert coarse < 0.8, (G, coarse)
         assert ring(played('hihat', 5, pedal=0, gridSize=Grid(cpu=G)), 4000) > 2.5, G
 
 
@@ -221,7 +222,7 @@ def test_finer_cpu_grids_are_closer(piece, grids):
 
 @pytest.mark.parametrize('pedal', [0.75, 0.85, 1])
 def test_closed_hihat(pedal):
-    """shut, the whole sound stops together, in about 0.3 s, with highs that don't go dead before the rest (0.1 s);
+    """shut, the whole sound stops together, in about 0.4 s, with highs that don't go dead before the rest (0.1 s);
     and no hum left over round 250 Hz (it rang 1.5 s). The hat's 250 Hz octave holds its two-lobed bends (180-250 Hz)
     and little else: judged by how loud it stays, not how long (real closed hats: 50-69 dB under the
     stroke's loudest octave from 0.3 to 0.6 s). The rings are measured over the first second: after it every octave
@@ -232,6 +233,38 @@ def test_closed_hihat(pedal):
     level = lambda f, a, b: 10 * np.log10(np.mean(octave(x, f)[int(a * FS):int(b * FS)]**2))
     hum = level(250, 0.3, 0.6) - max(level(f, 0, 0.03) for f in (250, 500, 1000, 2000, 4000, 8000))
     assert hum < -40, hum
+
+
+@pytest.mark.parametrize('grid', [None, 42, 48, 56])
+def test_closed_hihat_highs(grid):
+    """shut, the highs ring as long as the rest: real closed hats' 4 and 8 kHz octaves 0.26-0.48 s, one kit's 0.6-0.7
+    (when the contact drained what moved against it, 0.12-0.20 s here). And nothing sounds before the stroke: begun
+    pressed through each other, the cymbals sprang apart as a render started, louder than the stroke. (From the stroke's
+    own time: played() looks for the first loud sound, which that bang was.)"""
+    import resonant
+    at = int(0.1 * FS)
+    for pedal in (0.75, 0.85, 1):
+        s = resonant.Session().add('hihat', pedal=pedal, **({'gridSize': Grid(cpu=grid)} if grid else {})).strike('hihat', 0.7, at=0.1)
+        x = np.asarray(s.render(seconds=1.6, stems=True).stems['hihat'], float)
+        before, stroke = np.sqrt(np.mean(x[:at]**2)), np.sqrt(np.mean(x[at:at + int(0.05 * FS)]**2))
+        assert before < 0.05 * stroke, (pedal, before, stroke)
+        t = [ring(x[at:], f, until=1) for f in (4000, 8000)]
+        assert all(0.22 <= v <= 0.7 for v in t), (pedal, t)
+
+
+@pytest.mark.parametrize('grid', [42, 48, 56])
+def test_closed_hihat_falls_silent(grid):
+    """shut and struck hard, then left: it dies on every live grid, slack plates and stiff. (With the contact's spring
+    read before the step instead of after it, some whistled on by themselves at -55 dB.)"""
+    import resonant
+    for pedal in (0.75, 1):
+        for tension in (0, 0.5, 1):
+            s = resonant.Session().add('hihat', pedal=pedal, tension=tension, wash=1, gridSize=Grid(cpu=grid))
+            for i in range(8):
+                s.strike('hihat', 1, at=0.05 + i / 16)
+            x = np.asarray(s.render(seconds=2.6, stems=True).stems['hihat'], float)
+            left = 10 * np.log10(np.mean(x[int(2.4 * FS):]**2) / np.mean(x[:int(0.6 * FS)]**2) + 1e-16)
+            assert left < -55, (pedal, tension, left)
 
 
 def attack(x, f0):

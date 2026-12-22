@@ -217,7 +217,17 @@ its stretching crash; what is new is in the engine:
   has a way out. Felt washers damp the plates near the clamp.
 - **Shut**, from where the edges touch to half a millimetre below, the trapped air
   leaking out and the squashed felts stop the whole face, low tones too: 60 dB
-  in 0.35 s at the most, about what closed hats measure.
+  in 0.7 s. And the cymbals are held together: solved after the step, the
+  contact's spring drains what moves against it, and cells rattling on it lost
+  their highs in under 0.2 s, where real closed hats' ring 0.3–0.45. So shut it is
+  100 times as stiff (`shutK`: held cells move as one and lose nothing), and the
+  rubbing, viscosity and squeeze film fade out (`engine/contact.js`). Reading the
+  spring before the step instead drains nothing either, but on coarse grids the
+  hat then whistled on by itself. All of it is 0 until the edges touch: open and
+  half-open play the same samples as before.
+- **A pedal already down** when a voice starts presses the cymbals from where they
+  just touch. Begun pressed, at rest and so through each other, they sprang apart
+  with a bang louder than any stroke.
 - **Pedal.** The top cymbal is clamped at its centre to the rod; the bottom
   one sits on the stand. The rod is an actuator in the parameter block
   (critically damped towards the pedal's target, evaluated per step in both

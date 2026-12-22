@@ -46,7 +46,7 @@ CASES['cymbal-retuned'] = { ...scenario('cymbal', 28, 12, UI, 1e-3), batches: [{
 // the hi-hat: two plates, contact between facing cells, the rod carrying the top one
 function hihat(G, R, ui, from, to, tol, hit = true) {
   const OPEN = 9 * 0.14, PRESS = 1.5 * 0.14, z = (p) => OPEN * (1 - p) ** 2 - p * PRESS, c = G / 2;
-  return { instrument: 'hihat', G, R, ui, mic: 0.05, tol, early: null, act: { z: z(from), v: 0, T: z(from), w: 0 },
+  return { instrument: 'hihat', G, R, ui, mic: 0.05, tol, early: null, act: { z: Math.max(0, z(from)), v: 0, T: z(from), w: from === to ? 1256.6 : 0 },   // (shut, from where they touch, as a voice starts)
     hits: hit ? [{ x: G * 0.08, y: c + 0.5, w: 1.2, amp: 0.8, durS: 6, startS: 0 }] : [],
     batches: [{ k: 40 }, { k: 40, act: { T: z(to), w: 1256.6 } }, { k: 40 }] };
 }
@@ -55,14 +55,14 @@ const HH = { tension: 0.6, damp: 0.3, wash: 0.0 };
 CASES['hihat-open-hit'] = hihat(32, 15.5, HH, 0, 0, 5e-3);
 // pressed together the free rims chatter, and that is chaotic (the more so with the crash on): the two runs'
 // roundings part within 5 to 20 samples and grow to tens of per cent of the sound by the end, as two takes would.
-// So these match their first samples (to 1e-4 of the peak, or less) and their level, not every sample
-const chaotic = (sc) => ({ ...sc, chaotic: { n: 5, tol: 1e-3, level: 0.1 } });
+// So these match their first samples (to 1e-5 of the peak, or less) and their level, not every sample
+const chaotic = (sc, level = 0.1) => ({ ...sc, chaotic: { n: 12, tol: 1e-3, level } });
 // the GPU's own grid (over 64: each plate in its workgroup), the one the hat was tuned on: a finer one would be a
 // stiffer per cell plate that needs more than these fixed steps
 CASES['hihat-big-chick-crash'] = chaotic(hihat(88, 42.625, { ...HH, wash: 1.0 }, 0.9, 1, 1e-2));
 CASES['hihat-closed-hit'] = chaotic(hihat(32, 15.5, HH, 1, 1, 1e-3));
 CASES['hihat-chick'] = hihat(32, 15.5, HH, 0, 1, 1e-3, false);
-CASES['hihat-chick-crash'] = chaotic(hihat(32, 15.5, { ...HH, wash: 1.0 }, 0.9, 1, 1e-2));
+CASES['hihat-chick-crash'] = chaotic(hihat(32, 15.5, { ...HH, wash: 1.0 }, 0.9, 1, 1e-2), 0.25);   // apart from sample 20 on, by a tenth in level
 // the step count changes mid-ring: the GPU's retime pass must match the CPU's (with the crash on, both restart
 // the coupling's variable the same way)
 for (const [name, wash] of [['cymbal-retime', 0], ['cymbal-retime-crash', 1]])

@@ -374,7 +374,9 @@ class GridVoice : public Voice {
     d.cfg = c;
     d.again = audio().now();
     if (act_) {
-      d.actZ = act_->first;
+      // a pedal already down presses the cymbals from where they just touch (0): begun pressed, at rest and so
+      // through each other, they sprang apart with a bang louder than any stroke
+      d.actZ = std::max(0.0, act_->first);
       d.actV = 0;
       d.actT = act_->first;
       d.actW = act_->second;

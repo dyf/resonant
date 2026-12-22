@@ -24,7 +24,7 @@
  * The C engine computes the same thing in one pass (engine/c.js, contact).
  */
 import { compileInstrument, emit, fieldId } from '../lang/lang.js';
-import { contactSolve } from './contact.js';
+import { contactSolve, shutShare } from './contact.js';
 import { kernelNumbers, templateNumbers, perSlot, SPLIT_PAD } from './wgsl-template.js';
 import { redFloats, BINDINGS_WGSL, paramsStruct, MATH_WGSL, STRETCH_WGSL, helpersWGSL, STEP_INPUTS_WGSL, cellForcesWGSL, FINGER_ON_WGSL, reduceWGSL, stretchStepWGSL, savUpdateWGSL } from './wgsl-common.js';
 
@@ -141,12 +141,13 @@ ${contactSolve('wgsl', CT)}
 // one facing pair, top value t and bottom b (predicted), ct, cb (now): squeeze film, contact, rubbing (as engine/c.js)
 fn pairUpdate(ut: f32, ub: f32, ct: f32, cb: f32, gp: f32, ud: f32, actZ: f32) -> vec2f {
   var t = ut; var b = ub;
-  let hs = max(gp + actZ + t - b, ${Q(CT.squeezeMin)}); let eta = min(0.5, ${Q(CT.squeeze)} / (hs * hs * hs));
+  let shut = ${shutShare('wgsl', CT)}; let loose = 1.0 - shut;   // shut: held stiffer, no film, no rubbing (contact.js)
+  let hs = max(gp + actZ + t - b, ${Q(CT.squeezeMin)}); let eta = min(0.5, ${Q(CT.squeeze)} * loose / (hs * hs * hs));
   let sqd = 0.5 * eta * ((t - ct) - (b - cb)); t -= sqd; b += sqd;
-  let F = contactF(gp + actZ + t - b, -(gp + actZ + ct - cb), 2.0 * ud);
+  let F = contactF(gp + actZ + t - b, -(gp + actZ + ct - cb), 2.0 * ud, ${Q(CT.K)} * (1.0 + ${(CT.shutK - 1).toFixed(1)} * shut), ${Q(CT.visc)} * loose);
   if (F > 0.0) {
     let at = t + ud * F; let ab = b - ud * F;
-    t = at - ${Q(CT.friction)} * (at - ct); b = ab - ${Q(CT.friction)} * (ab - cb);
+    let rub = ${Q(CT.friction)} * loose; t = at - rub * (at - ct); b = ab - rub * (ab - cb);
   }
   return vec2f(t, b);
 }

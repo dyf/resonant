@@ -319,7 +319,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
     ex_.frad = engine::fingerRadius * R;
     ex_.mk = micCell();
     if (!pedal_) pedal_ = ui_->num("pedal");
-    if (const auto rod = rodAt(pedalRates().calm)) ex_.act = Actuator{rod->first, 0, rod->first, rod->second};
+    if (const auto rod = rodAt(pedalRates().calm)) ex_.act = Actuator{std::max(0.0, rod->first), 0, rod->first, rod->second};   // (as GridVoice::configure)
     engine_ = Engine::grid;
     modal_.reset();
     gridSince_.reset();

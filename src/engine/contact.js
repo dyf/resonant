@@ -10,10 +10,19 @@
  * the root without overshooting. A fixed 4 steps, no branches, lands within 1e-4 of the exact force at the
  * stiffness we use (always a touch under it), and the same count everywhere keeps a GPU warp together.
  *
- * contactF(s, dcur, c): s the separation the step predicts without contact (overlap d0 = -s); returns F >= 0.
+ * contactF(s, dcur, c, K, visc): s the separation the step predicts without contact (overlap d0 = -s); returns F >= 0.
+ *
+ * Solved after the step, the spring drains what moves against it, whatever its viscosity: cells that rattle on it lose
+ * their highs, cells held together do not. So a shut pair is held stiffer (spec.contact.shutK times K), and hardly
+ * slides or pumps air: its viscosity, rubbing and squeeze film fade out as it shuts (shutShare). Never the other way,
+ * reading the spring before the step to drain nothing: on coarse grids the shut hat then whistled on by itself.
  */
+/** How far the pair is shut, in a kernel where actZ is the rod's position: 0 until the rims touch, 1 from spec.contact.shutBy below. */
+export const shutShare = (lang, CT) => (lang === 'wgsl'
+  ? `min(1.0, max(0.0, -actZ / ${CT.shutBy.toFixed(6)}))`
+  : `fminf(1.0f, fmaxf(0.0f, -actZ / ${CT.shutBy.toFixed(6)}f))`);
 export const contactSolve = (lang, CT) => {
-  const K = `Q.${CT.K}`, L = `Q.${CT.lam}`, CV = `Q.${CT.visc}`, w = lang === 'wgsl';
+  const K = 'K', L = `Q.${CT.lam}`, CV = 'visc', w = lang === 'wgsl';
   const sq = w ? 'sqrt' : 'sqrtf', mx = w ? 'max' : 'fmaxf', f = (x) => (w ? x : `${x}f`), v = w ? 'var' : 'float', l = w ? 'let' : 'const float';
   const body = `
   ${l} d0 = -s;
@@ -30,13 +39,13 @@ export const contactSolve = (lang, CT) => {
     d = ${mx}(d - g / dg, ${f('0.0')});
   }
   return ${mx}((d0 - d) / c, ${f('0.0')});`;
-  if (w) return `fn contactF(s: f32, dcur: f32, c: f32) -> f32 {${body}\n}`;
+  if (w) return `fn contactF(s: f32, dcur: f32, c: f32, K: f32, visc: f32) -> f32 {${body}\n}`;
   // natively without branches, so that a loop over pairs runs in whole vectors (engine/c.js). In WebAssembly, with half
   // the lanes, that was slower than skipping the pairs that do not meet (the hi-hat shut: 1.8x real time, then 1.4x)
   return `#if defined(__wasm__)
-static float contactF(float s, float dcur, float c) {${body}\n}
+static float contactF(float s, float dcur, float c, float K, float visc) {${body}\n}
 #else
-static inline __attribute__((always_inline)) float contactF(float s, float dcur, float c) {
+static inline __attribute__((always_inline)) float contactF(float s, float dcur, float c, float K, float visc) {
   const float d0 = fmaxf(-s, 0.0f);
   const float push = ${K} * d0 * sqrtf(d0) * fmaxf(1.0f + ${L} * (d0 - dcur), 0.0f) + ${CV} * (d0 - dcur);   // largest with no force
   float d = d0;
