@@ -395,6 +395,7 @@ class StringSim : public Sim {
   bool pushing() const override { return !due_.empty(); }
   void skipped(int n) override {
     for (Due &x : due_) x.n = std::max(0, x.n - n);
+    keepLengths();
   }
   std::span<const float> produce(unsigned n) override;
   void report(unsigned L) override;
@@ -407,6 +408,10 @@ class StringSim : public Sim {
     Timed d;
   };
   void apply(const Timed &d, int at, StringEngine &e);
+  /** The audio time it was sent for (none: as soon as possible). */
+  static std::optional<double> timeOf(const Timed &d);
+  /** Each release waiting as long after its note as it was played, though the note comes late. */
+  void keepLengths();
   StringParams P_;
   StringEngine e_;
   double gain_;

@@ -257,6 +257,58 @@ test('engine: a voice thread that fell behind and carries on from now still play
   }
 });
 
+/**
+ * A bass note on a voice thread, which gives up `gap` seconds (voice-worker.js: a gap) once the note waits there.
+ * on, off: the note's times; early: the release waits there too when the gap comes. The level (rms) of each 0.02 s.
+ */
+async function noteOverGap({ on, off, gap = 0, early = false }) {
+  const { M, call, str } = await page();
+  const en = new Engine(new WebAssembly.Module(readFileSync(WASM)));
+  const p = call('pg_new', RATE, 1, 0), slot = en.x.en_sim_new(RATE);
+  const note = (down, t) => {
+    assert.equal(call('pg_perform', p, 'bass', JSON.stringify({ gesture: 'note', on: down, pitch: 40, ...(down ? { vel: 0.9 } : {}), t })), 1);
+    deliver();
+  };
+  const deliver = () => {
+    for (let i = 0; i < M._pg_out_count(p); i++) {
+      const ptr = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(ptr, ptr + M._pg_out_len(p, i));
+      en.with([b], (q, n) => en.check(en.x.en_sim_receive(slot, q, n)));
+    }
+    M._pg_out_clear(p);
+  };
+  assert.ok(str(call('pg_build', p, 'bass', 'cpu')), str(M._pg_error()));
+  M._pg_now(p, 3); en.x.en_sim_now(slot, 3);
+  note(true, on);
+  if (early) note(false, off);
+  en.x.en_sim_now(slot, 3 + gap);
+  if (!early) note(false, off);
+  const levels = [], per = Math.round((0.02 * RATE) / L);
+  for (let k = 0, sum = 0; k < 60 * per; k++) {
+    en.x.en_sim_now(slot, 3 + gap + (k * L) / RATE);
+    const q = en.check(en.x.en_sim_make(slot, 1));
+    for (const v of en.f32.subarray(q / 4, q / 4 + L)) sum += v * v;
+    if ((k + 1) % per === 0) { levels.push(Math.sqrt(sum / (per * L))); sum = 0; }
+  }
+  return levels;
+}
+
+test('engine: a short note survives a voice thread falling behind, however little, and keeps its length', { skip }, async () => {
+  const loudest = (x) => Math.max(...x), dB = (a, b) => 20 * Math.log10(a / b);
+  // a click: down and up 2 ms apart. A gap shorter than what the clock lets pass (5 ms) put the release before the note,
+  // which was then taken for one never reached: the bass was silent (test_kit_view, on CI, now and then)
+  const click = { on: 3.015, off: 3.017 }, heard = loudest(await noteOverGap(click));
+  assert.ok(heard > 1e-3, `a click is heard: ${heard}`);
+  for (const gap of [0.0027, 0.004, 0.0049, 0.0053, 0.012, 0.03, 0.4]) {
+    const got = loudest(await noteOverGap({ ...click, gap }));
+    assert.ok(Math.abs(dB(got, heard)) < 3, `a click, ${1000 * gap} ms given up: ${got} against ${heard}`);
+  }
+  // held for 0.3 s, both ends waiting when more than that is given up: they came at once, a pluck damped as it began
+  const held = { on: 3.02, off: 3.32, early: true }, whole = await noteOverGap(held);
+  const late = await noteOverGap({ ...held, gap: 0.5 });
+  assert.ok(Math.abs(dB(loudest(late), loudest(whole))) < 1.5, `as loud: ${loudest(late)} against ${loudest(whole)}`);
+  assert.ok(late[12] > 0.3 * whole[12] && late[40] < 0.1 * late[12], `held, then let go: ${late[12]} (${whole[12]}), ${late[40]}`);
+});
+
 test('engine: a score read for the page: patterns as timed events, a mistake said as natively', { skip }, async () => {
   const { M, call, str } = await page(), p = call('pg_new', RATE, 1, 1);
   const read = (s) => str(call('pg_score', p, typeof s === 'string' ? s : JSON.stringify(s)));

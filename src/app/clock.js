@@ -11,18 +11,21 @@ const GPU = { min: 0.04, song: 0.12, max: 0.15, up: 0.02, down: 0.005, calm: 800
 export const CPU_DELAY = 0.015;   // s: comfortably more than a CPU thread's usual lead (~11 ms)
 
 export class Clock {
-  constructor(audio) { this.audio = audio; this.gpuAhead = this.least = GPU.min; this.lastUnder = 0; this.gpuVoices = 0; }
+  constructor(audio) { this.audio = audio; this.gpuAhead = this.least = GPU.min; this.lastUnder = 0; this.gpuVoices = 0; this.last = 0; }
   /** The output delay (s): the time from a gesture to its sound, the same for every voice. */
   get delay() { return this.gpuVoices ? this.gpuAhead : CPU_DELAY; }
   /** Audio time now (s). */
   get now() { return this.audio.now; }
-  /** When a gesture made now (or at performance-clock time ms) sounds, in audio time. */
+  /**
+   * When a gesture made now (or at performance-clock time ms) sounds, in audio time: never before the one made before
+   * it, though the delay has shrunk since (a click's release would come before its note, which was then never played).
+   */
   at(ms) {
     const a = this.audio;
     if (!a.ready) return null;
     let t = a.now;
     if (ms != null) { const ts = a.ctx?.getOutputTimestamp?.(); if (ts?.performanceTime) t = ts.contextTime + (ms - ts.performanceTime) / 1000; }
-    return t + this.delay;
+    return this.last = Math.max(this.last, t + this.delay);
   }
   /** A song is playing (on), or over: the GPU voices keep further ahead, as a whole band at once makes them uneven. */
   song(on) { this.least = on ? GPU.song : GPU.min; this.gpuAhead = Math.max(this.gpuAhead, this.least); }
