@@ -1,6 +1,6 @@
 // A core each (Pool::onOwnCore, docs/native.md, step 12), natively: two threads inside it at once are kept to cores with
 // no hardware thread in common, and each thread may run where it could before once it is out, an exception included.
-// Exits 0 if so, 1 if not. Run by test/native/test_threads.py.
+// Exits 0 if so, 1 if not. Windows only, as the seats are. Run by test/native/test_threads.py.
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -10,9 +10,6 @@
 
 #if defined(_WIN32)
 #include <windows.h>
-#elif defined(__linux__)
-#include <sched.h>
-#endif
 
 #include "resonant/pool.hpp"
 
@@ -23,18 +20,10 @@ namespace {
 // where the calling thread may run: its processor group, then a flag a CPU
 std::vector<unsigned> allowed() {
   std::vector<unsigned> out;
-#if defined(_WIN32)
   GROUP_AFFINITY a{};
   GetThreadGroupAffinity(GetCurrentThread(), &a);
   out.push_back(a.Group);
   for (unsigned c = 0; c < 64; c++) out.push_back(unsigned(std::uint64_t(a.Mask) >> c & 1));
-#elif defined(__linux__)
-  cpu_set_t s;
-  CPU_ZERO(&s);
-  sched_getaffinity(0, sizeof s, &s);
-  out.push_back(0);
-  for (unsigned c = 0; c < CPU_SETSIZE; c++) out.push_back(CPU_ISSET(c, &s) ? 1 : 0);
-#endif
   return out;
 }
 
@@ -89,3 +78,9 @@ int main() {
   std::puts(ok ? "ok" : "FAILED");
   return ok ? 0 : 1;
 }
+#else
+int main() {
+  std::puts("skip: only on Windows");
+  return 0;
+}
+#endif

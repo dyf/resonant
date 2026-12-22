@@ -755,7 +755,9 @@ between steps.
       the pool kept its threads to a die, not to a core. Now each voice, and each helper of a split one, takes a
       core no other has for the block (`Pool::onOwnCore`), a voice on the die with the most free, a helper on its
       owner's. The bits are the same. `runtime/test/seats.cpp` (`seats_test`) checks that two threads never
-      share a core and are put back after.
+      share a core and are put back after. On Windows only: on Linux, on CI's 2 cores (4 hardware threads), the
+      same seats made a hi-hat on 4 threads 0.89 of one thread's time, where the test asks for under 0.8, and the
+      native suite take an hour, not half. Why is not known; Windows kept to 2 cores gains as on 12.
     - *The kernel's rows and contact*, natively only: clang no longer checks for overlap before each row
       (`KIT_ROW`), and the hi-hat's pairs are solved a vector at a time. The contact rounds otherwise than before,
       so once the plates touch the samples drift apart, as they do for any change of rounding (the same kernels

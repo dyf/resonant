@@ -113,4 +113,4 @@ def test_a_core_each():
     """two threads in Pool::onOwnCore at once are kept to two cores, and may run anywhere again after it, an exception
     included (runtime/test/seats.cpp)"""
     r = subprocess.run([str(SEATS_TEST)], capture_output=True, text=True, timeout=60)
-    assert r.returncode == 0 and r.stdout.rstrip().endswith(('ok', 'fewer than 4 CPUs')), r.stdout + r.stderr
+    assert r.returncode == 0 and r.stdout.rstrip().endswith(('ok', 'fewer than 4 CPUs', 'only on Windows')), r.stdout + r.stderr

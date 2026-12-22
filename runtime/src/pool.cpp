@@ -90,30 +90,8 @@ struct Domains {
 #elif defined(__linux__)
   std::vector<int> domainOf;      // each CPU's domain
   std::vector<cpu_set_t> sets;    // each domain's CPUs
-  std::vector<cpu_set_t> cores;   // each core's CPUs (its hardware threads)
-  cpu_set_t allowed;              // where the process may run (as the thread that asked first)
-  // the CPUs of a list as the kernel writes it ("0-3,8")
-  static cpu_set_t parse(const std::string &list) {
-    cpu_set_t s;
-    CPU_ZERO(&s);
-    std::stringstream in(list);
-    for (std::string r; std::getline(in, r, ',');) {
-      const auto dash = r.find('-');
-      const int a = std::stoi(r), b = dash == std::string::npos ? a : std::stoi(r.substr(dash + 1));
-      for (int x = a; x <= b && x < CPU_SETSIZE; x++) CPU_SET(x, &s);
-    }
-    return s;
-  }
   Domains() {
-    if (sched_getaffinity(0, sizeof(cpu_set_t), &allowed) != 0) CPU_ZERO(&allowed);
-    std::vector<std::string> seen, seenCores;
-    for (int c = 0; c < int(std::thread::hardware_concurrency()) && c < CPU_SETSIZE; c++) {
-      std::ifstream f("/sys/devices/system/cpu/cpu" + std::to_string(c) + "/topology/thread_siblings_list");
-      std::string list;
-      if (!f || !std::getline(f, list) || std::find(seenCores.begin(), seenCores.end(), list) != seenCores.end()) continue;
-      seenCores.push_back(list);
-      cores.push_back(parse(list));
-    }
+    std::vector<std::string> seen;
     for (int c = 0; c < CPU_SETSIZE; c++) {
       std::ifstream f("/sys/devices/system/cpu/cpu" + std::to_string(c) + "/cache/index3/shared_cpu_list");
       if (!f) {
@@ -126,7 +104,15 @@ struct Domains {
       unsigned d = unsigned(std::find(seen.begin(), seen.end(), list) - seen.begin());
       if (d == seen.size()) {
         seen.push_back(list);
-        sets.push_back(parse(list));
+        cpu_set_t s;
+        CPU_ZERO(&s);
+        std::stringstream in(list);
+        for (std::string r; std::getline(in, r, ',');) {
+          const auto dash = r.find('-');
+          const int a = std::stoi(r), b = dash == std::string::npos ? a : std::stoi(r.substr(dash + 1));
+          for (int x = a; x <= b && x < CPU_SETSIZE; x++) CPU_SET(x, &s);
+        }
+        sets.push_back(s);
       }
       domainOf.push_back(int(d));
     }
@@ -152,27 +138,12 @@ struct Domains {
   void back(const Was &was) const {
     if (was.ok) sched_setaffinity(0, sizeof(cpu_set_t), &was.set);
   }
-  unsigned core() const {
-    const int at = sched_getcpu();
-    unsigned c = 0;
-    while (c < cores.size() && !(at >= 0 && CPU_ISSET(at, &cores[c]))) c++;
-    return c;
-  }
-  bool in(unsigned c, unsigned d) const {
-    if (sets.size() < 2) return true;
-    cpu_set_t both;
-    CPU_AND(&both, &cores[c], &sets[d]);
-    return CPU_COUNT(&both) > 0;
-  }
-  // (only where the process may run)
-  bool settle(unsigned c, Was &was) const {
-    if (sched_getaffinity(0, sizeof(cpu_set_t), &was.set) != 0) return false;
-    cpu_set_t both;
-    CPU_AND(&both, &cores[c], &allowed);
-    was.ok = CPU_COUNT(&both) > 0 && sched_setaffinity(0, sizeof(cpu_set_t), &both) == 0;
-    return was.ok;
-  }
-  void leave(const Was &was) const { back(was); }
+  // no seats (Pool::onOwnCore): on CI's 2 cores they made a split voice hardly faster than one thread
+  std::vector<int> cores;
+  unsigned core() const { return 0; }
+  bool in(unsigned, unsigned) const { return false; }
+  bool settle(unsigned, Was &) const { return false; }
+  void leave(const Was &) const {}
 #else
   unsigned count() const { return 1; }
   unsigned here() const { return 0; }
