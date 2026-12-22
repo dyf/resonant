@@ -48,6 +48,12 @@ export const KICK_DEFAULTS = {
                                             // resonators (0: none), what the walls and pillow absorb, its level
 };
 
+/** How fast the air in the shell loses its sound to the walls and the pillow, nepers a second (Sabine). */
+function sabine(P) {
+  const V = Math.PI * P.a * P.a * P.L, S = 2 * Math.PI * P.a * P.a + 2 * Math.PI * P.a * P.L;
+  return 6.9 / ((0.161 * V) / (S * P.echoAlpha));
+}
+
 /**
  * The shell's echo (src/parts/components.js shellEcho): N resonators from fmaxCav to 16 kHz (or 0.45 fs), spaced
  * evenly in log frequency with a fixed jitter (no comb), each decaying as Sabine's reverberation time of the shell
@@ -60,8 +66,7 @@ export function echoBank(P, fs) {
   const N = Math.round(P.echoN), h = 1 / fs;
   const EB1 = new Float32Array(N), EB2 = new Float32Array(N), EG = new Float32Array(N), EO = new Float32Array(N);
   if (N > 0) {
-    const fLo = P.fmaxCav, fHi = Math.min(16000, 0.45 * fs), V = Math.PI * P.a * P.a * P.L;
-    const S = 2 * Math.PI * P.a * P.a + 2 * Math.PI * P.a * P.L, dec = 6.9 / ((0.161 * V) / (S * P.echoAlpha));
+    const fLo = P.fmaxCav, fHi = Math.min(16000, 0.45 * fs), dec = sabine(P);
     const frac = (x) => x - Math.floor(x);
     for (let k = 0; k < N; k++) {
       const u = (k + 0.5 + 0.8 * (frac(k * 0.6180339887498949) - 0.5)) / N, f = fLo * Math.pow(fHi / fLo, u), w = 2 * Math.PI * f;
@@ -313,11 +318,14 @@ export function kickModel(p = {}, fs = 48000) {
   }
   const NC = cav.length, CW = new Float32Array(NC), B1 = new Float32Array(NC), B2 = new Float32Array(NC), CUDH = new Float32Array(NC), OUT = new Float32Array(NC);
   const [mx, my, mz] = P.mic, mr = Math.hypot(mx, my), mth = Math.atan2(my, mx);
+  // with an echo, the walls and pillow absorb these modes too: at fmaxCav as fast as the echo's just above it, and less
+  // below (~f^2: a pillow is thin beside a long wave). Left out, the air round 1 kHz rang three times too long
+  const decHi = P.echoN > 0 ? sabine(P) : 0, wHi = 2 * Math.PI * P.fmaxCav;
   cav.forEach((cm, k) => {
     // the air modes take the plain central-difference stiffness h^2 w^2 (not the exact-frequency one): with it the
     // coupled quadratic form is h^2 |w q + C a|^2 + sum Kt a^2, never negative, so the explicit coupling is stable
     // (exact-frequency air modes made a zero-stiffness port or a slack head grow); the frequency error is < 0.2%
-    const { s0 } = coefs(cm.w, cm.w / (2 * P.cavQ) + 0.3), Kt = h * h * cm.w * cm.w;
+    const { s0 } = coefs(cm.w, cm.w / (2 * P.cavQ) + 0.3 + decHi * ((cm.w / wHi) * (cm.w / wHi))), Kt = h * h * cm.w * cm.w;
     CW[k] = cm.w; B1[k] = (2 - Kt) / (1 + s0); B2[k] = (1 - s0) / (1 + s0); CUDH[k] = (h * h) / (1 + s0);
     const psi = (cm.s === 0 ? 1 : besselJAll((cm.s * mr) / a, cm.m + 1)[cm.m]) * cos(cm.m * mth) * cos((cm.p * Math.PI * mz) / P.L);
     OUT[k] = psi * Math.sqrt(cm.sk);

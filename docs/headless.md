@@ -322,8 +322,9 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Snare's buzz at 4, 8 kHz, from 0.1 to 0.2 s, under its first 0.3 s | 29–34, 31–39 dB | 28, 29 dB |
 | Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 140, 111, 62 Hz |
 | Toms, 60 dB down at the note | 1.5–5 s | 1.6, 2.0, 3.5 s |
-| Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 15, 20 dB |
-| Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 26 |
+| Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 19, 23 dB |
+| Kick's click at 2, 4, 8 kHz, from 10 to 30 ms, under its first 0.3 s | 31–43, 25–58, 30–77 dB | 30, 28, 32 dB |
+| Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 31 |
 | Toms' stick at 4, 8 kHz, under the note (close mics) | 14–24, 18–28 dB | 18–21, 20–24 dB |
 | Toms' highs, 60 dB down at 4, 8 kHz (close mics) | 0.2–0.3, 0.1–0.2 s | 0.25, 0.07–0.09 s |
 | Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.35–0.5, 2.4, 3.9 s |
@@ -359,10 +360,10 @@ at 0.7):
 
 Still short of the real ones:
 - The kick's click rings on in the shell through a statistical stand-in for its air above 1.2 kHz (`shellEcho`,
-  `docs/instruments.md`), its level fitted to the 8 kHz fall above; it has not been checked again against Naked Drums'
-  inside mic at 4 kHz, where it rang about 10 dB too faintly before. (Until then the click's ring was partly two
-  numerical errors: the close mic's and the beater's averages over the head aliased, and made the modes near 7 kHz
-  20–40 dB too loud, a whistle.)
+  `docs/instruments.md`), its level fitted to Naked Drums' and Virtuosity's kicks from 5 to 30 ms. After that it dies
+  too fast: at 8 kHz it is 8 dB under Naked Drums' from 30 to 100 ms.
+- The kick at 1 kHz is still about 6 dB too loud from 5 to 30 ms, and unmuffled (`damp` 0) it rings on there up to 16 dB
+  over the recorded ones, which are all muffled some. Its 250 Hz octave is 5 to 9 dB too quiet after 0.1 s.
 - The snare's buzz is still 3 to 6 dB too loud at 4 and 8 kHz before 0.1 s (after that it dies within a dB or two of recorded ones, since
   its wires lose some of each slap), and round 1 kHz the head falls too fast at first, though its level is right from
   0.2 s on. Struck very softly, its 250 and 500 Hz ring on some 15 to 20 dB louder than in the one recorded snare

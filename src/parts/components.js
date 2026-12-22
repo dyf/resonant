@@ -34,7 +34,8 @@ let pr_${fa} = pm_ + pfa_; let pr_${fb} = pm_ + pfb_;`,
 
 /**
  * The air in the shell: modes q_k (B1, B2: their exact step) driven by z_k = c_k . u, pushing the parts' modes
- * with -c_k (w_k q_k + z_k); the inside mic pin reads OUT_k (w_k q_k + z_k). The coupling is a sparse matrix: in
+ * with -c_k (w_k q_k + z_k); the inside mic pin reads OUT_k (w_k q_k + z_k), both as this step found them (the two all
+ * but cancel: read a step apart, they left a hum that grew with the step, and jumped when the rate changed). The coupling is a sparse matrix: in
  * rows on the CPU (and in chunks a subgroup each on the GPU, for z), in columns on the GPU (each mode gathers its
  * push). On the GPU each thread owns one air mode.
  */
@@ -103,13 +104,13 @@ for (unsigned k = 0; k < NC; k++) {
 for (unsigned k = 0; k < NC; k++) {
   const float qn = B1[k]*q[k] - B2[k]*qp[k] - CUDH[k]*CW[k]*z[k];
   qp[k] = q[k]; q[k] = qn;
-  pin += OUT[k]*(CW[k]*qn + z[k]);
+  pin += OUT[k]*(CW[k]*qp[k] + z[k]);
 }`,
     wgsl: `
     if (own_) {
       let qn = b1_*qk_ - b2_*qpk_ - cudh_*cw_*zk_;
       qpk_ = qk_; qk_ = qn;
-      pin += ow_*(cw_*qn + zk_);
+      pin += ow_*(cw_*qpk_ + zk_);
     }`,
   },
 });

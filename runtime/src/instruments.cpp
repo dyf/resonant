@@ -68,7 +68,7 @@ const TomSize &tomSize(double size) {
 }
 }  // namespace
 
-constexpr double KICK_ECHO_GAIN = 64;    // the shell's echo's level (src/instruments/kick.js ECHO_GAIN)
+constexpr double KICK_ECHO_GAIN = 14;    // the shell's echo's level (src/instruments/kick.js ECHO_GAIN)
 
 KickParams kickModelParams(std::string_view inst, const Settings &ui) {
   KickParams P;
@@ -81,14 +81,14 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
     P.t60 = 2.5 * pm::pow(0.05, damp);
     P.hfDb = 40 * pm::pow(10, damp);
     P.cavQ = 1000 * pm::pow(0.01, damp);
-    P.topMic = std::array<double, 3>{0.18, 0.05, 0};
-    P.mic = {0.05, 0, 0.05};
-    P.beatRad = 0.03;
+    P.topMic = std::array<double, 3>{0.18, 0.03, 0};
+    P.mic = {0.05, 0, 0.03};
+    P.beatRad = 0.02;
     P.fmaxB = 8000;
     P.portR = port == 4 ? 0.0508 : port == 6 ? 0.0762 : 0;
     P.strikeAt = {0.05, 0.35, 0.65};
     P.echoN = 384;                       // the shell's echo above 1.2 kHz, heard by the inside mic (src/instruments/kick.js)
-    P.echoAlpha = 0.06 + 0.2 * damp;
+    P.echoAlpha = 0.05 + 0.16 * damp;
     P.echoGain = KICK_ECHO_GAIN;
     return P;
   }
