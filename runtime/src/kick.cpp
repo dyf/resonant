@@ -247,6 +247,12 @@ Coefs coefs(double w, double dec, double h) {
   return {s0, 2 - 2 * R * pm::cos(wd * h) * (1 + s0)};
 }
 
+/** How fast the air in the shell loses its sound to the walls and the pillow, nepers a second (Sabine). */
+double sabine(const KickParams &P) {
+  const double V = PI * P.a * P.a * P.L, S = 2 * PI * P.a * P.a + 2 * PI * P.a * P.L;
+  return 6.9 / ((0.161 * V) / (S * P.echoAlpha));
+}
+
 /** The shell's echo: N resonators above fmaxCav (src/kick/model.js echoBank: the same numbers, in its order). */
 void echoBank(const KickParams &P, double fs, KickModel &K) {
   const unsigned N = unsigned(jsRound(P.echoN));
@@ -254,8 +260,7 @@ void echoBank(const KickParams &P, double fs, KickModel &K) {
   K.NE = N;
   for (auto *v : {&K.EB1, &K.EB2, &K.EG, &K.EO}) v->assign(N, 0);
   if (N == 0) return;
-  const double fLo = P.fmaxCav, fHi = std::min(16000.0, 0.45 * fs), V = PI * P.a * P.a * P.L;
-  const double S = 2 * PI * P.a * P.a + 2 * PI * P.a * P.L, dec = 6.9 / ((0.161 * V) / (S * P.echoAlpha));
+  const double fLo = P.fmaxCav, fHi = std::min(16000.0, 0.45 * fs), dec = sabine(P);
   const auto frac = [](double x) { return x - std::floor(x); };
   for (unsigned k = 0; k < N; k++) {
     const double u = (k + 0.5 + 0.8 * (frac(k * 0.6180339887498949) - 0.5)) / N, f = fLo * std::pow(fHi / fLo, u), w = 2 * PI * f;
@@ -398,10 +403,13 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   }
   for (auto *v : {&K.CW, &K.B1, &K.B2, &K.CUDH, &K.OUT}) v->assign(NC, 0);
   const double mx = P.mic[0], my = P.mic[1], mz = P.mic[2], mr = hyp(mx, my), mth = std::atan2(my, mx);
+  // with an echo, the walls and pillow absorb these modes too, up to the echo's own loss at fmaxCav (src/kick/model.js)
+  const double decHi = P.echoN > 0 ? sabine(P) : 0, wHi = 2 * PI * P.fmaxCav;
   for (unsigned k = 0; k < NC; k++) {
     const AirMode &cm = sys.cav[k];
     // the air modes take the plain central-difference stiffness h^2 w^2: the explicit coupling stays stable
-    const double s0 = coefs(cm.w, cm.w / (2 * P.cavQ) + 0.3, h).s0, Kt = h * h * cm.w * cm.w;
+    const double s0 = coefs(cm.w, cm.w / (2 * P.cavQ) + 0.3 + decHi * ((cm.w / wHi) * (cm.w / wHi)), h).s0,
+                 Kt = h * h * cm.w * cm.w;
     K.CW[k] = float(cm.w);
     K.B1[k] = float((2 - Kt) / (1 + s0));
     K.B2[k] = float((1 - s0) / (1 + s0));

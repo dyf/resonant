@@ -303,6 +303,22 @@ def test_snare_buzz_dies_as_recorded(band, a, b, lo, hi):
     assert lo - 3 < np.mean(got) < hi + 3, got
 
 
+@pytest.mark.parametrize('band,a,b,hi', [
+    (1000, 0.1, 0.2, -48), (2000, 0.005, 0.01, -24), (2000, 0.01, 0.03, -31), (4000, 0.005, 0.01, -17), (4000, 0.01, 0.03, -25),
+    (8000, 0.005, 0.01, -22), (8000, 0.01, 0.03, -30)])
+def test_kick_click_collapses(band, a, b, hi):
+    """the click is over in 5 ms: dB in an octave from a to b seconds, under the first 0.3 s, no more than 3 dB over the
+    louder of two real kicks heard from inside. The air in the shell and its echo rang on 7 to 18 dB over them. (Its
+    first 30 ms, blow included, is test_attack's, and what rings after it test_kick_click_rings')"""
+    got = []
+    for vel in (0.5, 0.7, 0.9):
+        x = played('kick', vel=vel)
+        x = x[int(np.argmax(np.abs(x) > 0.05 * np.abs(x).max())):]
+        y = octave(x, band)[int(a * FS):int(b * FS)]
+        got.append(10 * np.log10(np.mean(y**2) / np.mean(x[:int(0.3 * FS)]**2)))
+    assert np.mean(got) < hi + 3, got
+
+
 def test_kick_click_rings():
     """the beater's click goes on ringing in the head: from 30 to 100 ms real ones are 15 to 30 dB under the blow's
     first 30 ms at 8 kHz, not gone (it was 39 under). It rings in the shell's echo (src/parts/components.js
