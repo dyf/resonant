@@ -319,6 +319,22 @@ def test_kick_click_collapses(band, a, b, hi):
     assert np.mean(got) < hi + 3, got
 
 
+@pytest.mark.parametrize('piece,band,a,b,hi', [
+    ('crash', 63, 0.3, 1, -48), ('crash', 125, 0.1, 0.3, -31), ('crash', 125, 0.3, 1, -33),
+    ('ride', 63, 0.1, 0.3, -36), ('ride', 63, 0.3, 1, -40), ('ride', 125, 0.03, 0.1, -33), ('ride', 125, 0.1, 0.3, -37)])
+def test_cymbals_do_not_boom(piece, band, a, b, hi):
+    """a cymbal's lowest tones hardly sound: dB in an octave from a to b seconds, under the first 0.3 s, no more than
+    6 dB over the loudest of three real cymbals (each a kit's mean). They were 8 to 16 dB over it until the pickup
+    let a bare plate's two faces cancel (cancel: src/instruments/cymbal.js)"""
+    got = []
+    for vel in (0.5, 0.75, 1):
+        x = played(piece, vel=vel)
+        x = x[int(np.argmax(np.abs(x) > 0.05 * np.abs(x).max())):]
+        y = octave(x, band)[int(a * FS):int(b * FS)]
+        got.append(10 * np.log10(np.mean(y**2) / np.mean(x[:int(0.3 * FS)]**2)))
+    assert np.mean(got) < hi + 6, got
+
+
 def test_kick_click_rings():
     """the beater's click goes on ringing in the head: from 30 to 100 ms real ones are 15 to 30 dB under the blow's
     first 30 ms at 8 kHz, not gone (it was 39 under). It rings in the shell's echo (src/parts/components.js

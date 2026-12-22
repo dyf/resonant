@@ -134,13 +134,15 @@ export function addHit(ex, h, startS) {
  * Returns a view of its own buffer, valid until the next call.
  */
 export function makeOutput(spec, fs = REF_RATE) {   // (the engine's Pickup does this; tests use this one)
-  let a1 = 0, a2 = 0, buf = new Float32Array(1024);
+  let a1 = 0, a2 = 0, l1 = 0, l2 = 0, buf = new Float32Array(1024);
   const kind = { displacement: 0, velocity: 1, acceleration: 2 }[spec.output.pickup];
-  const g = spec.output.gain * (fs / REF_RATE) ** kind, near = (2 * Math.PI * (spec.output.near ?? 0)) / fs;   // near: src/dsp/dsp.c
+  const g = spec.output.gain * (fs / REF_RATE) ** kind, near = (2 * Math.PI * (spec.output.near ?? 0)) / fs;   // near, cancel: src/dsp/dsp.c
+  const cancel = 1 - Math.exp((-2 * Math.PI * (spec.output.cancel ?? 0)) / fs);
   return (x) => {
     if (x.length > buf.length) buf = new Float32Array(2 * x.length);
     const o = buf.subarray(0, x.length);
     for (let i = 0; i < x.length; i++) { const v = x[i]; o[i] = (kind === 2 ? v - 2 * a1 + a2 + near * (v - a1) : kind === 1 ? v - a1 : v) * g; a2 = a1; a1 = v; }
+    if (cancel) for (let i = 0; i < x.length; i++) { l1 += cancel * (o[i] - l1); const y = o[i] - l1; l2 += cancel * (y - l2); o[i] = y - l2; }
     return o;
   };
 }

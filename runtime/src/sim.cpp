@@ -122,7 +122,7 @@ void Ring::amp(const AmpKnobs &k) {
 
 void Ring::gain(double g) {
   gain_ = g;
-  if (pick_) pick_->set(d_.pickup->pickup, float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs_) * gain_), pickupNear(d_.pickup->nearHz, fs_));
+  if (pick_) pick_->set(d_.pickup->pickup, float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs_) * gain_), pickupNear(d_.pickup->nearHz, fs_), pickupCancel(d_.pickup->cancelHz, fs_));
   if (amp_) amp_->set({}, gain_);
 }
 
@@ -135,9 +135,9 @@ void Ring::samples(std::span<const float> s, double fs) {
     if (rs_) rs_->setRates(fs, rate);
     else rs_ = std::make_unique<Resampler>(fs, rate);
     if (d_.pickup) {
-      const float g = float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs) * gain_), lows = pickupNear(d_.pickup->nearHz, fs);
-      if (pick_) pick_->set(d_.pickup->pickup, g, lows);
-      else pick_ = std::make_unique<Pickup>(d_.pickup->pickup, g, lows);
+      const float g = float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs) * gain_), lows = pickupNear(d_.pickup->nearHz, fs), cancel = pickupCancel(d_.pickup->cancelHz, fs);
+      if (pick_) pick_->set(d_.pickup->pickup, g, lows, cancel);
+      else pick_ = std::make_unique<Pickup>(d_.pickup->pickup, g, lows, cancel);
     }
     if (d_.amp) {
       if (!amp_ || ampFs_ != fs) {
@@ -267,7 +267,7 @@ GridSim::GridSim(Post post, const GridSetup &d, Host host)
       spec_(specOf(d.inst)),
       core_(spec_),
       K_(d.K),
-      pickup_(spec_.pickup, gainAt(spec_, d.fs), pickupNear(spec_.nearHz, d.fs)),
+      pickup_(spec_.pickup, gainAt(spec_, d.fs), pickupNear(spec_.nearHz, d.fs), pickupCancel(spec_.cancelHz, d.fs)),
       obuf_(1024),
       R_(d.R),
       shape_(d.shape),
@@ -283,7 +283,7 @@ GridSim::GridSim(Post post, const GridSetup &d, Host host)
   if (d.actW) ex_.act.w = *d.actW;
 }
 
-void GridSim::rated(double fs) { pickup_.set(spec_.pickup, gainAt(spec_, fs), pickupNear(spec_.nearHz, fs)); }
+void GridSim::rated(double fs) { pickup_.set(spec_.pickup, gainAt(spec_, fs), pickupNear(spec_.nearHz, fs), pickupCancel(spec_.cancelHz, fs)); }
 
 void GridSim::skipped(int n) {
   for (Hit &h : ex_.hits)
@@ -411,7 +411,7 @@ void GridSim::newStep(double fs, unsigned K) {
   K_ = K;
   if (fs != was) {
     setRate(fs);
-    pickup_.run(two, 2);
+    pickup_.past(two[0], two[1]);
   }
 }
 

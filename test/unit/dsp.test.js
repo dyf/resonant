@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { skip, StringAmp, Resampler, Limiter, Pickup, Bus } from '../engine.js';
+import { makeOutput } from '../../src/engine/params.js';
 import { StringAmp as RefAmp } from './ref/amp.js';
 import { Resampler as RefRs } from './ref/resample.js';
 import { Limiter as RefLim } from './ref/limiter.js';
@@ -56,6 +57,20 @@ test('dsp: pickup differences and gain', { skip }, () => {
   const q = new Pickup(2, 2, 0.5), y = Float32Array.from([1, 3, 6, 10]);
   q.run(y.subarray(0, 2)); q.run(y.subarray(2));
   assert.deepEqual([...y], [3, 4, 5, 6]);
+});
+
+test('dsp: a bare plate\'s lowest tones cancel', { skip }, () => {
+  // two high-passes at 200 Hz: a tone falls by (1 + (200 / f)^2), in the engine's pickup and the tests' own
+  const fs = 48000, cancel = 1 - Math.exp((-2 * Math.PI * 200) / fs);
+  for (const [hz, dB] of [[50, -24.6], [200, -6], [2000, -0.1]]) {
+    const tone = Float32Array.from({ length: fs }, (_, i) => Math.sin((2 * Math.PI * hz * i) / fs)), x = tone.slice();
+    const p = new Pickup(0, 1, 0, cancel);
+    p.run(x.subarray(0, 1000)); p.run(x.subarray(1000)); p.close();
+    const got = 20 * Math.log10(peakOf(x.subarray(fs / 2)));
+    assert.ok(Math.abs(got - dB) < 0.3, `${hz} Hz: ${got} dB`);
+    const o = makeOutput({ output: { pickup: 'displacement', gain: 1, cancel: 200 } }, fs)(tone);
+    assert.ok(worst(o, x) < 1e-3, `${hz} Hz: the tests' own differs by ${worst(o, x)}`);
+  }
 });
 
 test('dsp: the bus passes a quiet tone (with a little room), blocks DC and stays under the ceiling', { skip }, () => {

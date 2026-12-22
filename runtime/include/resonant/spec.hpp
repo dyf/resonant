@@ -90,6 +90,7 @@ struct Spec {
   int pickup;                        // PickupKind
   double gain;
   double nearHz;                     // an acceleration pickup hears velocity as much there (pickupNear), 0: not at all
+  double cancelHz;                   // below it the plate's two faces cancel in the air (pickupCancel), 0: they don't
   std::vector<std::string> fields;   // per-cell fields, in the kernels' order
   std::vector<Outline> outlines;     // the first is the default
   std::vector<GeometryFn> fieldFns;  // one per field

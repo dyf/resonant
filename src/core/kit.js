@@ -41,12 +41,12 @@ export const PIECES = {
     gm: { 43: [null, 1], 41: [null, 1] },                    // high floor tom, low floor tom
   },
   crash: {
-    inst: 'cymbal', name: 'Crash', preset: { size: 17, tension: 0.3, wash: 0.75, damp: 0.3 },
+    inst: 'cymbal', name: 'Crash', preset: { size: 17, tension: 0.05, wash: 0.4, damp: 0.3 },   // thin, as crashes are
     mic: [0.55, -0.3], gain: 0.8, pan: -0.25, key: 'Semicolon', at: [0.75, -0.1],
     gm: { 49: [null, 1], 57: [null, 1], 52: [null, 1], 55: [[0.7, 0.1], 0.8] },   // crash 1 and 2, china, splash
   },
   ride: {
-    inst: 'cymbal', name: 'Ride', preset: { size: 21, tension: 0.7, wash: 0.05, damp: 0.08, hard: 1 },   // heavy: it rings ~15 s; the mic near the stick: the ping over the wash
+    inst: 'cymbal', name: 'Ride', preset: { size: 21, tension: 0.8, wash: 0.05, damp: 0.08, hard: 1 },   // heavy: it rings ~15 s; the mic near the stick: the ping over the wash
     // (0.12 was set while the CPU's coarse ride played 5.5 dB loud; on its tuned plate that left it 6 dB under the
     // hi-hat, where a ride keeping time sits about level with it)
     mic: [0.55, 0.1], gain: 0.21, pan: 0.5, key: 'Quote', at: [0.5, 0.1],

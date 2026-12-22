@@ -231,7 +231,7 @@ API void *rs_dsp_bus_lim(void *b) { return dsp_bus_lim(b); }
 API void rs_dsp_bus_set(void *b, float gain, float send) { dsp_bus_set(b, gain, send); }
 API void rs_dsp_bus_run(void *b, float *l, float *r, const float *wet, unsigned n) { dsp_bus_run(b, l, r, wet, n); }
 API void rs_dsp_free(void *p) { std::free(p); }
-API Pickup *rs_dsp_pickup_new(int kind, float g, float lows) { return new Pickup(kind, g, lows); }
+API Pickup *rs_dsp_pickup_new(int kind, float g, float lows, float cancel) { return new Pickup(kind, g, lows, cancel); }
 API void rs_dsp_pickup_run(Pickup *p, float *x, unsigned n) { p->run(x, n); }
 API void rs_dsp_pickup_free(Pickup *p) { delete p; }
 // ---- module 4: the grid core

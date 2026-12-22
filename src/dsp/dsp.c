@@ -38,10 +38,14 @@ static inline double dsp_bq_run(const dsp_bq *f, double *z, double v) {
 }
 
 /* ---- a pickup: displacement, velocity or acceleration (differences), times a gain; to an acceleration, lows times the
-   velocity: a mic close to a plate hears its long, low waves more (the short ones cancel before they reach it) ---- */
-typedef struct { int kind; float g, a1, a2, lows; } dsp_pickup;
+   velocity: a mic close to a plate hears its long, low waves more (the short ones cancel before they reach it). cancel:
+   a bare plate's lowest tones hardly sound, as the air runs round its rim from one face to the other: two one-pole
+   high-passes, cancel their coefficient (0: none). l1 and l2, what they take away, outlive a new rate or gain ---- */
+typedef struct { int kind; float g, a1, a2, lows, cancel, l1, l2; } dsp_pickup;
 EXPORT unsigned dsp_pickup_size(void) { return sizeof(dsp_pickup); }
-EXPORT void dsp_pickup_init(dsp_pickup *p, int kind, float g, float lows) { p->kind = kind; p->g = g; p->lows = lows; p->a1 = 0; p->a2 = 0; }
+EXPORT void dsp_pickup_init(dsp_pickup *p, int kind, float g, float lows, float cancel) { p->kind = kind; p->g = g; p->lows = lows; p->cancel = cancel; p->a1 = 0; p->a2 = 0; }
+/* the two samples before the next one */
+EXPORT void dsp_pickup_past(dsp_pickup *p, float before, float last) { p->a2 = before; p->a1 = last; }
 EXPORT void dsp_pickup_run(dsp_pickup *p, float *x, unsigned n) {
   float a1 = p->a1, a2 = p->a2;
   const float g = p->g, lows = p->lows;
@@ -51,6 +55,15 @@ EXPORT void dsp_pickup_run(dsp_pickup *p, float *x, unsigned n) {
     a2 = a1; a1 = v;
   }
   p->a1 = a1; p->a2 = a2;
+  if (p->cancel == 0) return;
+  float l1 = p->l1, l2 = p->l2;
+  for (unsigned i = 0; i < n; i++) {
+    l1 += p->cancel * (x[i] - l1);
+    const float y = x[i] - l1;
+    l2 += p->cancel * (y - l2);
+    x[i] = y - l2;
+  }
+  p->l1 = l1; p->l2 = l2;
 }
 
 /* ---- a string instrument's amp: filters, one or two clipping stages (two at twice the rate), filters ---- */

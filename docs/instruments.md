@@ -471,7 +471,7 @@ does it for them, so the page does no per-sample work.
   hi-hat, since its free rims, about 0.3 of a native thread on 42×42, 0.45 on
   48×48 and 0.9 on 56×56.
 - The crash's and ride's rims are still pinned: unlike the hi-hat's, they do
-  not swing free.
+  not swing free (tried: no nearer real ones, at about twice the cost).
 - The crash runs at about 1.6× real time on an RTX 2080 Ti with the GPU to itself;
   heavy other GPU work (training) can push it under.
 - A native render whose grid is split across threads slows badly when other programs hold some of the
