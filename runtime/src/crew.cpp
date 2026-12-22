@@ -92,23 +92,25 @@ void Crew::help() {
   if (closed_.load(std::memory_order_acquire)) return;
   const unsigned id = joined_.fetch_add(1, std::memory_order_acq_rel) + 1;
   if (id > want_) return;   // enough already
-  for (;;) {
-    std::uint32_t s = seq_.load(std::memory_order_acquire);
-    if (s == seen || (s & 1u)) {
-      if (closed_.load(std::memory_order_acquire)) return;
-      RESONANT_PAUSE();
-      continue;
+  Pool::onOwnCore([&] {
+    for (;;) {
+      std::uint32_t s = seq_.load(std::memory_order_acquire);
+      if (s == seen || (s & 1u)) {
+        if (closed_.load(std::memory_order_acquire)) return;
+        RESONANT_PAUSE();
+        continue;
+      }
+      const auto fn = fn_.load(std::memory_order_relaxed);
+      void *const S = S_.load(std::memory_order_relaxed);
+      const unsigned nt = nt_.load(std::memory_order_relaxed);
+      std::atomic_thread_fence(std::memory_order_acquire);
+      if (seq_.load(std::memory_order_relaxed) != s) continue;   // rewritten as it was read: again
+      seen = s;
+      if (id >= nt) continue;   // joined after it began: the next
+      fn(S, id, nt, &Crew::sync, this);
+      left_.fetch_sub(1, std::memory_order_acq_rel);
     }
-    const auto fn = fn_.load(std::memory_order_relaxed);
-    void *const S = S_.load(std::memory_order_relaxed);
-    const unsigned nt = nt_.load(std::memory_order_relaxed);
-    std::atomic_thread_fence(std::memory_order_acquire);
-    if (seq_.load(std::memory_order_relaxed) != s) continue;   // rewritten as it was read: again
-    seen = s;
-    if (id >= nt) continue;   // joined after it began: the next
-    fn(S, id, nt, &Crew::sync, this);
-    left_.fetch_sub(1, std::memory_order_acq_rel);
-  }
+  });
 }
 
 }  // namespace resonant

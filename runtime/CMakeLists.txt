@@ -64,6 +64,13 @@ if(NOT EMSCRIPTEN)
   if(MINGW)
     target_link_options(crew_test PRIVATE -static)
   endif()
+  # a core each for the mix's threads (runtime/test/seats.cpp, run there too)
+  add_executable(seats_test test/seats.cpp src/pool.cpp)
+  target_include_directories(seats_test PRIVATE include)
+  target_compile_options(seats_test PRIVATE -Wall -Wextra -Werror)
+  if(MINGW)
+    target_link_options(seats_test PRIVATE -static)
+  endif()
 endif()
 
 # a score to a WAV file with the C++ runtime (runtime/tools/render.cpp): native only

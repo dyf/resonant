@@ -36,6 +36,12 @@ class Pool {
   static unsigned here();
   /** How many cache domains the machine has (at least 1). */
   static unsigned domains();
+  /** Calls f with the calling thread on a core of its own: one that no other thread is on by this call (the one it is
+   * on, if free), then back as it was. Its cache domain's, or with `anywhere` whichever domain's has the most free (its
+   * own, if as many). Where every core is taken, and off Windows, just calls f. For the mix's voices: a
+   * split voice's parts two to a core (its two hardware threads) are hardly faster than one, its barriers wait for the
+   * slowest, and another voice beside a part slows it the same way. */
+  static void onOwnCore(const std::function<void()> &f, bool anywhere = false);
 
  private:
   void work();

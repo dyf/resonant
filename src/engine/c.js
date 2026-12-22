@@ -64,8 +64,16 @@ typedef __SIZE_TYPE__ ix;   /* a grid index: pointer-wide, so a 64-bit vectorise
 #define KIT_VW 8u   /* AVX2 */
 #endif
 /* before a padded row's loop: one vector a round, not clang's 4 (a 24-cell row never reached its 32-cell rounds and
-   ran in the leftover loops: the hi-hat's kernel 6% faster, the cymbal's 3%, the drum's and snare's as before) */
+   ran in the leftover loops: the hi-hat's kernel 6% faster, the cymbal's 3%, the drum's and snare's as before).
+   assume_safety, natively: no cell of a row's loop reads what another cell of it writes (the displacements now and
+   next are two halves of one array, A, which restrict cannot tell apart), so clang need not check for overlap before
+   each short row: the hi-hat's kernel another 4 to 8% faster, the same bits. (In WebAssembly it would vectorise
+   other loops than before, and so round the cymbals' sums otherwise.) */
+#if defined(__wasm__)
 #define KIT_ROW _Pragma("clang loop interleave_count(1)")
+#else
+#define KIT_ROW _Pragma("clang loop vectorize(assume_safety) interleave_count(1)")
+#endif
 #define KIT_PAD(lo, hi, g) do { const ix L_ = ((hi) - (lo) + KIT_VW - 1u) & ~(ix)(KIT_VW - 1u); \\
   if ((hi) > (lo) && L_ <= (g)) { if ((lo) + L_ <= (g)) (hi) = (lo) + L_; else { (hi) = (g); (lo) = (g) - L_; } } } while (0)
 static inline UNUSED float fabsf(float x) { return __builtin_fabsf(x); }
@@ -176,7 +184,7 @@ typedef struct {
 #define ${p}AT(n) (S_->n)
 ${helpers}
 ${cc ? cc.fns(kernel) : ''}
-${CT ? `${contactSolve('c', CT).replace('static float contactF(', `static float ${p}contactF(const ${p}Params *Qp, `).replace(/\bQ\./g, 'Qp->')}
+${CT ? `${contactSolve('c', CT).replace(/float contactF\(/g, `float ${p}contactF(const ${p}Params *Qp, `).replace(/\bQ\./g, 'Qp->')}
 #define contactF(...) ${p}contactF(&Q, __VA_ARGS__)` : ''}
 
 EXPORT unsigned ${p}size(void) { return sizeof(${p}S); }
@@ -276,6 +284,7 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
       const float u = 1.0f / (1.0f + Q.s0);   /* both cymbals' force factor, as the GPU's split kernel (the finger's damping left out) */
       for (unsigned c = bA; c < bZ; c++) {${cc ? `
       ${cc.chunkStart}` : ''}
+#if defined(__wasm__)
       for (ix n = ${p}PBAND[c]; n < ${p}PBAND[c + 1u]; n++) {
         const ix k = ${p}PAIRS[n], kb = k + OFF; const float gp = F_${CT.field}[k];
         { /* the air squeezed between them (see the WGSL) */
@@ -291,7 +300,41 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
           ${cc ? `if (vkOn) { vkP1[0] += ${p}GV[k]*(nt - A[V + k]); vkP1[1] += ${p}GV[kb]*(nb - A[V + kb]); }` : ''}
           A[V + k] = nt; A[V + kb] = nb;
         }
-      }${cc ? `
+      }
+#else
+      enum { CT_N = 64 };
+      /* CT_N pairs at a time, gathered into short arrays (the last lot filled up with pairs that never meet), so that
+         the solve runs in whole vectors; then what it changed put back */
+      for (ix n0 = ${p}PBAND[c]; n0 < ${p}PBAND[c + 1u]; n0 += CT_N) {
+        const ix left = ${p}PBAND[c + 1u] - n0, m = left < CT_N ? left : CT_N, mv = (m + KIT_VW - 1u) / KIT_VW * KIT_VW;
+        const unsigned *pr = ${p}PAIRS + n0;
+        KIT_ALIGN float gp[CT_N], a1[CT_N], b1[CT_N], a0[CT_N], b0[CT_N]${cc ? ', ga[CT_N], gb[CT_N]' : ''};
+        for (ix q = 0; q < m; q++) {
+          const ix k = pr[q], kb = k + OFF;
+          gp[q] = F_${CT.field}[k] + actZ; a1[q] = A[V + k]; b1[q] = A[V + kb]; a0[q] = A[U + k]; b0[q] = A[U + kb];
+          ${cc ? `ga[q] = ${p}GV[k]; gb[q] = ${p}GV[kb];` : ''}
+        }
+        for (ix q = m; q < mv; q++) { gp[q] = 1e9f; a1[q] = b1[q] = a0[q] = b0[q] = 0; ${cc ? 'ga[q] = gb[q] = 0;' : ''} }
+        float closest = 1e9f${cc ? ', pa = 0, pb = 0' : ''};
+        KIT_ROW for (ix q = 0; q < mv; q++) {
+          /* the air squeezed between them (see the WGSL) */
+          const float hs = fmaxf(gp[q] + a1[q] - b1[q], Q.${CT.squeezeMin}), eta = fminf(0.5f, Q.${CT.squeeze} / (hs*hs*hs));
+          const float sqd = 0.5f*eta*((a1[q] - a0[q]) - (b1[q] - b0[q]));
+          ${cc ? 'pa -= ga[q]*sqd; pb += gb[q]*sqd;' : ''}
+          a1[q] -= sqd; b1[q] += sqd;
+          closest = fminf(closest, gp[q] + a1[q] - b1[q]);
+        }
+        if (closest < 0) KIT_ROW for (ix q = 0; q < mv; q++) {   /* some of them meet */
+          const float a = a1[q], b = b1[q], F = contactF(gp[q] + a - b, -(gp[q] + a0[q] - b0[q]), 2.0f*u);
+          const float fr = F > 0 ? Q.${CT.friction} : 0.0f, at = a + u*F, ab = b - u*F;
+          const float nt = at - fr*(at - a0[q]), nb = ab - fr*(ab - b0[q]);   /* rubbing loss */
+          ${cc ? 'pa += ga[q]*(nt - a); pb += gb[q]*(nb - b);' : ''}
+          a1[q] = nt; b1[q] = nb;
+        }
+        ${cc ? 'if (vkOn) { vkP1[0] += pa; vkP1[1] += pb; }' : ''}
+        for (ix q = 0; q < m; q++) { const ix k = pr[q]; A[V + k] = a1[q]; A[V + k + OFF] = b1[q]; }
+      }
+#endif${cc ? `
       ${cc.chunkEnd}` : ''}
       }
     }

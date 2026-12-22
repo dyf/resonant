@@ -750,6 +750,28 @@ between steps.
       | groove | 2.14 → 2.11 s | 1.61 → 1.33 s | 1.50 → 1.01 s (1.49×) |
       | hi-hat alone | 1.19 → 1.22 s | 1.22 → 0.79 s | 1.21 → 0.73 s (1.66×) |
       | crash and ride | 0.92 → 0.89 s | 0.91 → 0.74 s | 0.92 → 0.68 s (1.35×) |
+    - *A core each* (later, for the stiffer hi-hat: 14 steps a sample on its 88² grid at the default tension).
+      Six parts took 1.7 µs a step on six cores, but 2.5 on three, two to a core on its two hardware threads: and
+      the pool kept its threads to a die, not to a core. Now each voice, and each helper of a split one, takes a
+      core no other has for the block (`Pool::onOwnCore`), a voice on the die with the most free, a helper on its
+      owner's. The bits are the same. `runtime/test/seats.cpp` (`seats_test`) checks that two threads never
+      share a core and are put back after. On Windows only: on Linux, on CI's 2 cores (4 hardware threads), the
+      same seats made a hi-hat on 4 threads 0.89 of one thread's time, where the test asks for under 0.8, and the
+      native suite take an hour, not half. Why is not known; Windows kept to 2 cores gains as on 12.
+    - *The kernel's rows and contact*, natively only: clang no longer checks for overlap before each row
+      (`KIT_ROW`), and the hi-hat's pairs are solved a vector at a time. The contact rounds otherwise than before,
+      so once the plates touch the samples drift apart, as they do for any change of rounding (the same kernels
+      built for AVX-512 differ as much); the levels by band stay within 0.5 dB. In WebAssembly the vectorised
+      contact was slower (the hat shut at 40²: 1.4× real time against 1.8×), so the page keeps the old loop, and
+      its bits.
+    - *Seconds of work a second of sound*, before → after (offline grids, strokes at 0.8, all 24 threads): the hi-hat
+      1.8 → 1.15, the eight-piece kit 2.6 → 2.0; the kit on 4 threads 3.6 → 2.6.
+    - *Tried for the hi-hat and left out*:
+      - An implicit step (trapezoidal, conjugate gradients to 1e-6): 76 sweeps a sample at 88² against today's 14.
+      - Its modes with contact at the rim: about the sweeps' own arithmetic (524 pairs by some 500 modes, each way).
+      - The bending moments made once a cell and kept by row: 3 to 5% faster, for another rounding.
+      - Softening only the grid's inaudible ripples (S·B·S, S a polynomial in the Laplacian): 1.4 times fewer steps,
+        with four more passes in each and the tones 20 to 50 cents off.
 13. **The Python API settled.** *(Done.)* Step 7's sketch, made consistent before anyone depends on it (a
     breaking change: `python/resonant/__init__.py`):
     - *One result.* `Session.render` and `Running.render` give a `Render`: `mix` (2, n), `stems` (with
