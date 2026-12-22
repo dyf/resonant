@@ -78,9 +78,10 @@ export const hihat = {
     about(MALLET, 'What strikes it: felt touches it for about 1 ms; a wood stick 0.06 ms, a bright tick.')],
   look: 2,
   // where Auto runs it: a big grid for the plates, and stiff (19 steps a sample on 88², 6 on the GPU's 48², 3 on the
-  // CPU's 40²):
-  // a CPU thread spends ~0.25 of itself on 40×40, ~0.45 on 48×48, ~0.9 on 56×56
-  prefer: 'gpu', cpuCost: 0.35,
+  // CPU's 42²):
+  // a CPU thread spends ~0.3 of itself on 42×42, ~0.45 on 48×48, ~0.9 on 56×56. (Not 40²: a plate of so few cells
+  // rang as fewer, barer tones, a third as noisy as the fine grid's against 42²'s 0.6, for 17% less time)
+  prefer: 'gpu', cpuCost: 0.4,
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
   // the mic hears the plates' velocity: against real hats' recordings, an acceleration pickup left the 1-5 kHz wash
   // 12 dB short of the highs. The gain sets the hat about level with the ride (test/native/test_real.py,
@@ -92,7 +93,7 @@ export const hihat = {
   // the GPU kit with a stroke every quarter second ran half-open (the plates touching, every step) at 1.21× real time
   // with the hat on 48², 0.78× on 56², 0.64× on 64² (10 steps), and on 88² (19) under real time even open. Offline
   // renders take the 88² it was tuned on (fine)
-  grid: { gpu: { G: 48, R: 23.25 }, cpu: { G: 40, R: 19.375 }, fine: 88, tuned: 88 },
+  grid: { gpu: { G: 48, R: 23.25 }, cpu: { G: 42, R: 20.34375 }, fine: 88, tuned: 88 },
   draw: { xc: XC, rd: RD },
   stepsPerSample: { gpu: 19, cpu: 19 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
   params: ['mu2', 's0', 's1', 'vk', 'ck', 'cl', 'cv', 'cf', 'sf', 'sq', 'sm', 'cx', 'sc', 'rk'],

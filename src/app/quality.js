@@ -95,32 +95,32 @@ export const QUALITY = {
   "hihat": [
    {
     "backend": "cpu",
-    "G": 40,
-    "err": 6.56,
+    "G": 42,
+    "err": 3.86,
     "def": true,
     "cost": 1.0
    },
    {
     "backend": "cpu",
     "G": 48,
-    "err": 3.34,
-    "cost": 1.89
+    "err": 3.08,
+    "cost": 1.66
    },
    {
     "backend": "cpu",
     "G": 56,
-    "err": 2.98,
-    "cost": 3.52
+    "err": 3.14,
+    "cost": 3.3
    },
    {
     "backend": "gpu",
     "G": 40,
-    "err": 6.27
+    "err": 11.06
    },
    {
     "backend": "gpu",
     "G": 48,
-    "err": 2.92,
+    "err": 3.26,
     "def": true
    }
   ],
@@ -193,8 +193,8 @@ export const QUALITY = {
    "32000": 2.42
   },
   "hihat": {
-   "40000": 0.8,
-   "32000": 0.98
+   "40000": 0.45,
+   "32000": 0.57
   },
   "tom1": {
    "40000": 1.81,

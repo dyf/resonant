@@ -455,7 +455,7 @@ does it for them, so the page does no per-sample work.
   stretching model, not full von Kármán plate theory (that variant exists but is
   too slow for real time). On one CPU thread in the page the crash or ride takes
   about 0.3 of it on 36×36 and 0.5 on 52×52 (Chrome on a Ryzen 9 9900X). The
-  hi-hat, since its free rims, about 0.25 of a native thread on 40×40, 0.45 on
+  hi-hat, since its free rims, about 0.3 of a native thread on 42×42, 0.45 on
   48×48 and 0.9 on 56×56.
 - The crash's and ride's rims are still pinned: unlike the hi-hat's, they do
   not swing free.

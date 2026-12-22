@@ -921,6 +921,22 @@ between steps.
       the fixtures re-recorded, the modal tests on the plate without the factor (they compare the engines);
       `cpu.test.js`'s hard rolls judged by the fall to 5 s (the factor's stiffer 28² cymbal held its level from 0.5
       to 1.4 s, 0.86, and then fell to a quarter).
+18. **The page's CPU hi-hat on 42².** *(Done.)* On 40², its size there until now, the open hat rang barer than on any finer
+    grid. One stroke's flatness is within a factor of two either way (the wash is chaotic), so over 16 strokes: 40²
+    0.010, 42² 0.022, 48² 0.030, 88² 0.030. Its loudest tones are no louder there; the gaps between them are emptier.
+    - *What it isn't:* the stroke's place or strength, the microphone's place, or the stretching's strength (its running
+      number is as near the plate's own on 40² as on 56²). The time step is part of it (40² at 6 steps 0.015), and
+      how the disc falls on the cells another: at the same size and cost a wider disc filled the gaps some (0.017 to
+      0.019, 14 for 13.5), but left no empty column between the two plates.
+    - *So:* 42², held to 3 steps a sample as 40² was. Its own factor (step 17) would be 1.018, and a fourth step a third
+      more work; at 0.978 it needs three, its tones some 70 cents lower. Flatness 0.017 to 0.023, about 0.7 of the
+      88²'s. In the page (WebAssembly, one thread) 1.8× real time open and 1.65× shut, against 40²'s 2.0× and 1.8×.
+      48² there is 1.08× and 0.99×: too slow to play live beside anything.
+    - *Nothing finer changes:* 44², 48², 56² and 88² give the same bits, open, half-open and shut.
+    - *Auto's table* (`make_quality.py`) takes the mean of 24 strokes for the hi-hat: of one, or of 8, the same option's
+      err moved by a dB or more, enough to move the hat between the GPU and the CPU. The hi-hat's costs in it are the
+      page's: natively 48² costs 1.3 of 42², in WebAssembly 1.66.
+    - *Checked:* `test_real.py`'s wash test, now over eight strokes a grid.
 ## Toolchain (Windows first, all per-user)
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in

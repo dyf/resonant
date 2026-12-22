@@ -8,7 +8,8 @@ For each option: err, the RMS over octave bands (125 Hz to 8 kHz) and two window
 then to 2 s) of its level's difference from the reference's in dB, each band's difference capped at 20 dB (a band
 the grid can't play at all counts as 20, not 45), together with how much more tonal it rings than the reference (dB:
 flatness, the spectrum's geometric over its arithmetic mean from 1 to 6 kHz while it rings, 0.3-1.5 s; a plate that
-rings as a few bare tones, a whistle, can have the right level in every octave); and cost, its render time on one thread relative to the
+rings as a few bare tones, a whistle, can have the right level in every octave), a cymbal's the mean of STROKES
+strokes a hair apart (its wash is chaotic: one stroke's err moves by a dB or two); and cost, its render time on one thread relative to the
 piece's default CPU option (the page's estimate of an option until it has measured one). The GPU's options need a
 GPU (natively, through Dawn); their cost is the GPU's, so none is kept. Each backend's default (the piece's own grid
 size there) is marked def: the solver starts from it, and steps down from it when overloaded.
@@ -21,6 +22,7 @@ import json
 import pathlib
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -37,19 +39,28 @@ PLANS = {
     'crash': {'cpu': [28, 36, 44, 52], 'gpu': [36, 48, 64]},
     'ride': {'cpu': [28, 36, 44, 52], 'gpu': [36, 48, 64]},
     # (the GPU's 56² and finer run under real time half-open since the hat was stiffened: src/instruments/hihat.js)
-    # (and set free, its 500 Hz octave on 32² is 5.4 dB short of the fine grid's, 40² and finer within 2)
-    'hihat': {'cpu': [40, 48, 56], 'gpu': [40, 48]},
+    # (and set free, its 500 Hz octave on 32² is 5.4 dB short of the fine grid's, 40² and finer within 2; but on the CPU 40²
+    # rings a third as noisy as the fine grid, 42² 0.7; the GPU's sides are multiples of 4)
+    'hihat': {'cpu': [42, 48, 56], 'gpu': [40, 48]},
     'snare': {'cpu': [64, 72, 88], 'gpu': [48, 64]},
     'drum': {'cpu': [48, 64], 'gpu': [48, 64]},
 }
 # each backend's default: the piece's own grid size there (its spec's grid)
-DEFAULT = {'cpu': {'crash': 36, 'ride': 36, 'hihat': 40, 'snare': 64, 'drum': 64},
+DEFAULT = {'cpu': {'crash': 36, 'ride': 36, 'hihat': 42, 'snare': 64, 'drum': 64},
            'gpu': {'crash': 64, 'ride': 64, 'hihat': 48, 'snare': 64, 'drum': 64}}
+# costs measured in the page's WebAssembly instead (on a 9900X, the kernel alone, open and shut): natively, 8 cells to a
+# vector, a 48² hi-hat costs 1.3 of a 42²'s, and Auto would move it to a grid the page's 4 to a vector can't keep up with
+PAGE_COST = {'hihat': {48: 1.66, 56: 3.3}}
 RATES = (40000, 32000)
 RATE_PIECES = ('kick', 'snare', 'hihat', 'tom1', 'tom2', 'floor', 'crash', 'ride', 'drum', 'bass', 'guitar')
 
 
-def render(piece, backend='cpu', grid=None, rate=None, seconds=2.2):
+# (of 8, the GPU's hi-hat came out anywhere from 2.9 to 4.3 dB, enough to move it to a CPU too slow for it; of 24,
+# within the solver's margin of the CPU's on the same grid. The rest ring alike from strokes a hair apart: one)
+STROKES = {'hihat': 24, 'crash': 8, 'ride': 8}
+
+
+def render(piece, backend='cpu', grid=None, rate=None, seconds=2.2, vel=0.7):
     s = resonant.Session(backend=backend, threads=1)
     c = {}
     if grid:
@@ -60,7 +71,7 @@ def render(piece, backend='cpu', grid=None, rate=None, seconds=2.2):
     if piece in ('bass', 'guitar'):
         s.note(piece, 40, at=0.05)
     else:
-        s.strike(piece, 0.7, at=0.05)
+        s.strike(piece, vel, at=0.05)
     t = time.perf_counter()
     x = np.asarray(s.render(seconds=seconds, stems=True).stems[piece], float)[int(0.05 * FS):]
     return x, time.perf_counter() - t
@@ -91,9 +102,24 @@ def levels(x):
             flatness(x))
 
 
-def err(x, ref):
-    """dB: the octave bands' RMS difference, and how much more tonal x rings than ref (none if as noisy or more)"""
-    L, flat = levels(x)
+def heard(piece, backend='cpu', grid=None, rate=None):
+    """the piece's levels, the mean over its strokes (dB; the flatness's logs)"""
+    n = STROKES.get(piece, 1)
+    vels = [0.7 + 0.001 * (i - n // 2) for i in range(n)]
+    with ThreadPoolExecutor(8 if backend == 'cpu' else 1) as ex:
+        got = list(ex.map(lambda v: levels(render(piece, backend, grid, rate, vel=v)[0]), vels))
+    return np.mean([L for L, _ in got], 0), float(np.exp(np.mean([np.log(f + 1e-12) for _, f in got])))
+
+
+def cost(piece, grid):
+    """seconds on one thread for two seconds of its ring, without the session's set-up (the best of 3)"""
+    t = lambda s: min(render(piece, 'cpu', grid, seconds=s)[1] for _ in range(3))
+    return t(2.2) - t(0.2)
+
+
+def err(got, ref):
+    """dB: the octave bands' RMS difference, and how much more tonal it rings than ref (none if as noisy or more)"""
+    L, flat = got
     d = np.clip(L - ref[0], -CAP, CAP)
     tone = float(np.clip(10 * np.log10((ref[1] + 1e-12) / (flat + 1e-12)), 0, CAP))
     return float(np.sqrt(np.mean(d**2) + tone**2))
@@ -110,12 +136,12 @@ def main(only):
     for piece, plan in PLANS.items():
         if only and piece not in only:
             continue
-        ref = levels(render(piece)[0])   # offline: the fine grid
+        ref = heard(piece)   # offline: the fine grid
         opts, base = [], None
         for backend in ('cpu', 'gpu'):
             for G in plan[backend]:
-                x, t = render(piece, backend, G)
-                o = {'backend': backend, 'G': G, 'err': round(err(x, ref), 2)}
+                t = cost(piece, G) if backend == 'cpu' else None
+                o = {'backend': backend, 'G': G, 'err': round(err(heard(piece, backend, G), ref), 2)}
                 if G == DEFAULT[backend][piece]:
                     o['def'] = True
                     if backend == 'cpu':
@@ -124,16 +150,15 @@ def main(only):
                 print(piece, o, flush=True)
         for o, t in opts:
             if o['backend'] == 'cpu':
-                o['cost'] = round(t / base, 2)
+                o['cost'] = PAGE_COST.get(piece, {}).get(o['G'], round(t / base, 2))
         out['pieces'][piece] = [o for o, _ in opts]
     for piece in RATE_PIECES:
         if only and piece not in only:
             continue
-        ref = levels(render(piece)[0])   # at 48 kHz, on its own grid
+        ref = heard(piece)   # at 48 kHz, on its own grid
         out['rates'][piece] = {}
         for r in RATES:
-            x, _ = render(piece, rate=r)
-            out['rates'][piece][str(r)] = round(err(x, ref), 2)
+            out['rates'][piece][str(r)] = round(err(heard(piece, rate=r), ref), 2)
         print(piece, out['rates'][piece], flush=True)
     js = ('// Generated by test/reference/make_quality.py: what each option for a piece sounds like against the reference\n'
           '// (the offline renders\' fine grids at 48 kHz), for Auto\'s solver (src/app/solver.js). Regenerate after changing\n'

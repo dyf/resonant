@@ -41,7 +41,7 @@ const stringLook = (spec) => ({ n: spec.open.length, names: spec.stringNames, sc
 let shownGrid = null;
 function showVoice(v) {
   shownGrid = v.grid;
-  if (v.grid) { renderer.setGrid(v.grid); const slider = $('gridsz'); slider.max = v.maxG; slider.value = v.grid.G; }
+  if (v.grid) { renderer.setGrid(v.grid); const slider = $('gridsz'); slider.step = v.backend === 'gpu' ? 4 : 2; slider.max = v.maxG; slider.value = v.grid.G; }
   else renderer.setGrid(null);
   $('gridsz').closest('label').style.display = v.grid ? '' : 'none';
 }
