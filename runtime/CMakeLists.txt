@@ -26,7 +26,9 @@ if(EMSCRIPTEN)
   target_compile_options(kit PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math)
 else()
   set(KIT_ARCH "x86-64-v3" CACHE STRING "the kernels' -march")
-  target_compile_options(kit PRIVATE -O3 -march=${KIT_ARCH} -ffast-math)
+  # -mrecip=none: divide exactly. -ffast-math would take the CPU's approximate reciprocal and refine it once, and that
+# differs between CPU models by a last digit or two: 2.5% each of the hi-hat's damping a step (1 / (1 + 1.2e-6))
+target_compile_options(kit PRIVATE -O3 -march=${KIT_ARCH} -ffast-math -mrecip=none)
 endif()
 set(KIT_SOURCES $<TARGET_OBJECTS:kit>)
 
