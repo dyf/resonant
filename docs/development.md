@@ -38,6 +38,17 @@ uv venv ../resonant-env && uv pip install --python ../resonant-env ./python
 
 `dist/resonant-dev.html#bench` benchmarks every instrument on both engines.
 
+## Releasing
+
+`.github/workflows/release.yml` makes the wheels (with cibuildwheel, set up in `python/pyproject.toml`), installs each
+on a machine that built nothing and runs `test/wheel.py` there. It runs on a pull request that touches how the wheels
+are made, and by hand. To release:
+
+1. Set the version in `python/resonant/__init__.py` (and `package.json`), write `docs/releases/v<version>.md`, and
+   merge that into `main`.
+2. Tag that commit and push the tag: `git tag v<version> && git push origin v<version>`.
+3. The workflow drafts the release on GitHub, with the page, the wheels and those notes. Check it and publish it.
+
 ## Layout
 
 ```

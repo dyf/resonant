@@ -1,0 +1,153 @@
+# The Python package's wheels and the release (docs/development.md, "Releasing").
+#
+# Four jobs: the page's build (which also compiles the instruments to the C the wheels are made of); the wheels, for
+# Linux and Windows on x86-64; each wheel installed on a machine that built nothing, on every Python it is for; and,
+# for a tag v*, a draft release on GitHub with the page, the wheels and docs/releases/<tag>.md, published by hand.
+#
+# On a pull request that touches how the wheels are made, all but the release run.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/actions/build/**
+      - python/**
+      - runtime/CMakeLists.txt
+      - runtime/python/**
+      - test/wheel.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  page:
+    name: Page and kernels
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: page
+          path: dist/resonant.html
+          if-no-files-found: error
+
+      - name: Keep the compiled instruments, for the wheels
+        uses: actions/upload-artifact@v7
+        with:
+          name: kit
+          path: dist/kit*
+          if-no-files-found: error
+
+  wheels:
+    name: Wheels (${{ matrix.os }})
+    needs: page
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    env:
+      LLVM_MINGW: llvm-mingw-20261215-ucrt-x86_64
+      LLVM_MINGW_SHA256: 3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: kit
+          path: dist
+
+      - name: llvm-mingw (the compiler on Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = $env:LLVM_MINGW.Split('-')[2]
+          $zip = "$env:RUNNER_TEMP\llvm-mingw.zip"
+          Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/$release/$env:LLVM_MINGW.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:LLVM_MINGW_SHA256) { throw 'llvm-mingw: not the file expected' }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          "$env:RUNNER_TEMP\$env:LLVM_MINGW\bin" >> $env:GITHUB_PATH
+
+      - uses: pypa/cibuildwheel@v4.4.0   # set up in python/pyproject.toml
+        with:
+          package-dir: python
+          output-dir: wheels
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheels-${{ matrix.os }}
+          path: wheels/*.whl
+          if-no-files-found: error
+
+  install:
+    name: Install (${{ matrix.os }}, Python ${{ matrix.python }})
+    needs: wheels
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2  # setup-uv publishes no major tags
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheels-${{ matrix.os }}
+          path: wheels
+
+      # only the wheels and NumPy: nothing is built here
+      - name: Install the wheel
+        run: |
+          uv venv --python ${{ matrix.python }} env
+          uv pip install --python env --only-binary :all: numpy
+          uv pip install --python env --no-index --find-links wheels resonant
+
+      - name: Use it
+        run: uv run --no-project --python env python test/wheel.py
+
+  release:
+    name: Draft release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [page, wheels, install]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n "s/^__version__ = '\([^']*\)'.*/\1/p" python/resonant/__init__.py)
+          if [ "v$version" != "$TAG" ]; then echo "the tag is $TAG, the package $version"; exit 1; fi
+          mkdir files
+          cp artifacts/page/resonant.html artifacts/wheels-*/*.whl files/
+          (cd files && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+          gh release create "$TAG" --draft --verify-tag --title "Resonant $version" --notes-file "docs/releases/$TAG.md" files/*
