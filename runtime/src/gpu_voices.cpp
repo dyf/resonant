@@ -440,6 +440,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
 /** A voice's event, at its simulation sample (seq: the order it came in). */
 struct ModalEvent {
   double at = 0;
+  std::optional<double> time;   // the audio time a note or its release was played for
   std::string kind;   // stroke, release; note, off, bend, strings
   unsigned seq = 0;
   double sV = 0, sHold = 0;
@@ -792,21 +793,35 @@ class GpuStringVoice : public GpuModal<StringHands> {
   void sendNote(std::optional<double> at, unsigned s, int fret, std::optional<Pluck> how, std::optional<double> hold, double later) override {
     ModalEvent e;
     e.at = samp_ + delayFor(at) + jsRound(later * fs_);
+    if (at) e.time = *at + later;
     e.kind = "note";
     e.s = s;
     e.fret = fret;
     e.how = how;
     e.hold = hold;
+    if (how)   // a late release of the string's last note doesn't damp this one (StringSim::keepLengths)
+      for (ModalEvent &x : events_)
+        if (x.kind == "off" && x.s == s && x.time && e.time) x.at = std::min(x.at, e.at);
     queue(std::move(e));
   }
   void sendOff(std::optional<double> at, unsigned s, double damp) override {
     ModalEvent e;
     e.at = samp_ + delayFor(at);
+    e.time = at;
     e.kind = "off";
     e.s = s;
     e.damp = damp;
-    // a string let go before the strum reaches it isn't played (as StringSim)
-    std::erase_if(events_, [&](const ModalEvent &x) { return x.kind == "note" && x.how && x.s == s && x.at > e.at; });
+    // a string let go before the strum reaches it isn't played (as StringSim: by the times they were played, since the
+    // clock may have gone on since the note was placed); a note still to come keeps its length
+    std::erase_if(events_, [&](const ModalEvent &x) {
+      if (x.kind != "note" || !x.how || x.s != s) return false;
+      return x.time && e.time ? (*x.time - *e.time) * fs_ > 0.5 : x.at > e.at;
+    });
+    for (const ModalEvent &x : events_)
+      if (x.kind == "note" && x.how && x.s == s && x.time && e.time) {
+        const double least = x.at + jsRound((*e.time - *x.time) * fs_);
+        if (e.at < least - 1) e.at = least;
+      }
     queue(std::move(e));
   }
   void sendBend(std::optional<double> at, unsigned s, double semis, double vib) override {

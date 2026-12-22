@@ -760,16 +760,43 @@ void StringSim::onMessage(const StringMsg &msg) {
                  },
                  [&](const auto &d) {
                    const int n = delayFor(d.at) + int(jsRound(d.later.value_or(0) * fs_));
-                   // a string let go before the strum reaches it isn't played
+                   // a string let go before the strum reaches it isn't played: by the times they were played, since
+                   // the samples were counted from a clock that may have gone on since (keepTime), and a click's
+                   // release, a few ms after its note, would come out before it
                    if constexpr (std::is_same_v<std::decay_t<decltype(d)>, StringOff>)
                      std::erase_if(due_, [&](const Due &x) {
                        const auto *note = std::get_if<StringNote>(&x.d);
-                       return note && note->how && note->s == d.s && x.n > n;
+                       if (!note || !note->how || note->s != d.s) return false;
+                       const auto on = timeOf(x.d), off = timeOf(d);
+                       return on && off ? (*on - *off) * fs_ > 0.5 : x.n > n;
                      });
                    due_.push_back({n, Timed{d}});
+                   keepLengths();
                  },
              },
              msg);
+}
+
+std::optional<double> StringSim::timeOf(const Timed &d) {
+  return std::visit([](const auto &m) { return m.at ? std::optional(*m.at + m.later.value_or(0)) : std::nullopt; }, d);
+}
+
+void StringSim::keepLengths() {
+  for (std::size_t i = 0; i < due_.size(); i++) {
+    const auto *off = std::get_if<StringOff>(&due_[i].d);
+    const auto let = timeOf(due_[i].d);
+    if (!off || !let) continue;
+    int &n = due_[i].n;
+    for (std::size_t k = 0; k < due_.size(); k++) {
+      const auto *note = std::get_if<StringNote>(&due_[k].d);
+      const auto on = timeOf(due_[k].d);
+      if (!note || !note->how || note->s != off->s || !on) continue;
+      if (k < i) {   // its note (more than a sample out: not their rounding)
+        const int least = due_[k].n + int(jsRound((*let - *on) * fs_));
+        if (n < least - 1) n = least;
+      } else n = std::min(n, due_[k].n);   // the string's next note: not damped by the last one's release
+    }
+  }
 }
 
 void StringSim::apply(const Timed &msg, int at, StringEngine &e) {
