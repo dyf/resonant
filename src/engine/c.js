@@ -1,7 +1,7 @@
 import { compileInstrument, emit } from '../lang/lang.js';
 import { layout } from './params.js';
 import { MODAL_C } from '../modal/kernel.js';
-import { contactSolve } from './contact.js';
+import { contactSolve, shutShare } from './contact.js';
 import { ASSEMBLY_C, emitC } from '../parts/assembly.js';
 import { DRUM2 } from '../parts/drum2.js';
 import { BASS, GUITAR } from '../parts/strings.js';
@@ -282,21 +282,24 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
          pairs are its own cells, swept just now: no barrier. Each band's sums its own. */
       const ix OFF = G / 2u;
       const float u = 1.0f / (1.0f + Q.s0);   /* both cymbals' force factor, as the GPU's split kernel (the finger's damping left out) */
+      /* shut: held stiffer, no film, no rubbing (contact.js) */
+      const float shut = ${shutShare('c', CT)}, loose = 1.0f - shut;
+      const float ck = Q.${CT.K}*(1.0f + ${(CT.shutK - 1).toFixed(1)}f*shut), cv = Q.${CT.visc}*loose, sq = Q.${CT.squeeze}*loose, rub = Q.${CT.friction}*loose;
       for (unsigned c = bA; c < bZ; c++) {${cc ? `
       ${cc.chunkStart}` : ''}
 #if defined(__wasm__)
       for (ix n = ${p}PBAND[c]; n < ${p}PBAND[c + 1u]; n++) {
         const ix k = ${p}PAIRS[n], kb = k + OFF; const float gp = F_${CT.field}[k];
         { /* the air squeezed between them (see the WGSL) */
-          const float hs = fmaxf(gp + actZ + A[V + k] - A[V + kb], Q.${CT.squeezeMin}), eta = fminf(0.5f, Q.${CT.squeeze} / (hs*hs*hs));
+          const float hs = fmaxf(gp + actZ + A[V + k] - A[V + kb], Q.${CT.squeezeMin}), eta = fminf(0.5f, sq / (hs*hs*hs));
           const float sqd = 0.5f*eta*((A[V + k] - A[U + k]) - (A[V + kb] - A[U + kb]));
           ${cc ? `if (vkOn) { vkP1[0] += -${p}GV[k]*sqd; vkP1[1] += ${p}GV[kb]*sqd; }` : ''}
           A[V + k] -= sqd; A[V + kb] += sqd;
         }
-        const float F = contactF(gp + actZ + A[V + k] - A[V + kb], -(gp + actZ + A[U + k] - A[U + kb]), 2.0f * u);
+        const float F = contactF(gp + actZ + A[V + k] - A[V + kb], -(gp + actZ + A[U + k] - A[U + kb]), 2.0f * u, ck, cv);
         if (F > 0) {
           const float at = A[V + k] + u*F, ab = A[V + kb] - u*F;
-          const float nt = at - Q.${CT.friction}*(at - A[U + k]), nb = ab - Q.${CT.friction}*(ab - A[U + kb]);   /* rubbing loss */
+          const float nt = at - rub*(at - A[U + k]), nb = ab - rub*(ab - A[U + kb]);   /* rubbing loss */
           ${cc ? `if (vkOn) { vkP1[0] += ${p}GV[k]*(nt - A[V + k]); vkP1[1] += ${p}GV[kb]*(nb - A[V + kb]); }` : ''}
           A[V + k] = nt; A[V + kb] = nb;
         }
@@ -318,15 +321,15 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
         float closest = 1e9f${cc ? ', pa = 0, pb = 0' : ''};
         KIT_ROW for (ix q = 0; q < mv; q++) {
           /* the air squeezed between them (see the WGSL) */
-          const float hs = fmaxf(gp[q] + a1[q] - b1[q], Q.${CT.squeezeMin}), eta = fminf(0.5f, Q.${CT.squeeze} / (hs*hs*hs));
+          const float hs = fmaxf(gp[q] + a1[q] - b1[q], Q.${CT.squeezeMin}), eta = fminf(0.5f, sq / (hs*hs*hs));
           const float sqd = 0.5f*eta*((a1[q] - a0[q]) - (b1[q] - b0[q]));
           ${cc ? 'pa -= ga[q]*sqd; pb += gb[q]*sqd;' : ''}
           a1[q] -= sqd; b1[q] += sqd;
           closest = fminf(closest, gp[q] + a1[q] - b1[q]);
         }
         if (closest < 0) KIT_ROW for (ix q = 0; q < mv; q++) {   /* some of them meet */
-          const float a = a1[q], b = b1[q], F = contactF(gp[q] + a - b, -(gp[q] + a0[q] - b0[q]), 2.0f*u);
-          const float fr = F > 0 ? Q.${CT.friction} : 0.0f, at = a + u*F, ab = b - u*F;
+          const float a = a1[q], b = b1[q], F = contactF(gp[q] + a - b, -(gp[q] + a0[q] - b0[q]), 2.0f*u, ck, cv);
+          const float fr = F > 0 ? rub : 0.0f, at = a + u*F, ab = b - u*F;
           const float nt = at - fr*(at - a0[q]), nb = ab - fr*(ab - b0[q]);   /* rubbing loss */
           ${cc ? 'pa += ga[q]*(nt - a); pb += gb[q]*(nb - b);' : ''}
           a1[q] = nt; b1[q] = nb;

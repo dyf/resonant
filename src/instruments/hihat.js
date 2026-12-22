@@ -103,7 +103,7 @@ export const hihat = {
   helpers: [],
   coupling: { kind: 'stretch', strength: 'vk' },
   // the cells facing each other G/2 apart; gap: rest separation of the top cell from the one it faces (huge: never meet)
-  contact: { field: 'gap', offset: (grid) => grid.G / 2, K: 'ck', lam: 'cl', visc: 'cv', friction: 'cf', squeeze: 'sq', squeezeMin: 'sm' },
+  contact: { field: 'gap', offset: (grid) => grid.G / 2, K: 'ck', lam: 'cl', visc: 'cv', friction: 'cf', squeeze: 'sq', squeezeMin: 'sm', shutBy: 0.5 * MM, shutK: 100 },
   geometry: {   // in the instrument language (src/lang/geometry.js)
     helpers: DISC,
     // no hole for the rod: the clamp holds the middle (rho < 0.17) whatever it is. With the hole (r > 0.1) outside, on a
@@ -150,8 +150,9 @@ export const hihat = {
       // ones sizzle on for 1.3-2.8 s; the rub is 0.3% for the same reason)
       $sq = (0.3 * 320.0 * pow(0.5 * ${lit(MM)}, 3.0)) / (fs * K); $sm = 0.8 * ${lit(MM)}; $cx = 1.0;
       // the cymbals shut: the air trapped between them leaks out at the rim and the clutch's felts squash, which
-      // stops the whole face, its low tones too: 60 dB in 0.35 s
-      $sc = 6.9 / (0.35 * fs * K);
+      // stops the whole face, its low tones too: 60 dB in 0.7 s. With what the contact takes, the octaves ring for
+      // about 0.4 s, as real closed hats' do (0.3-0.45 s, one kit's 0.6-0.8)
+      $sc = 6.9 / (0.7 * fs * K);
       // the felts' spring, per step^2 on each held cell: a cell alone on it would ring at FELT Hz
       $rk = pow((6.2831853 * ${lit(FELT)}) / (fs * K), 2.0);`,
   },

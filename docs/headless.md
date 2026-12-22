@@ -325,8 +325,8 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 26 |
 | Toms' stick at 4, 8 kHz, under the note (close mics) | 14–24, 18–28 dB | 18–21, 20–24 dB |
 | Toms' highs, 60 dB down at 4, 8 kHz (close mics) | 0.2–0.3, 0.1–0.2 s | 0.25, 0.07–0.09 s |
-| Hi-hat closed, half, open (4 kHz) | 0.2–0.4, 1.6–1.9, ~5 s | 0.2, 2.4, 3.9 s |
-| Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 42–69 dB | 75–77 dB |
+| Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.35–0.5, 2.4, 3.9 s |
+| Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 61–76 dB |
 | Crash at 1, 4, 8 kHz | 4.7–5, 2.5–3.4, 1.7–2.5 s | 5.1, 3.4, 2.4 s |
 | Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 10, 4.0, 1.9 s |
 | Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 8, 20, 44 |
@@ -352,7 +352,7 @@ at 0.7):
 
 | | real | here |
 | --- | --- | --- |
-| Closed (pedal 0.85, 1 here) | 0.65, 0.73, 0.58, 0.38 s | 0.24–0.30, 0.21–0.22, 0.17–0.19, 0.10–0.15 s |
+| Closed (pedal 0.85, 1 here) | 0.65, 0.73, 0.60, 0.40 s | 0.34–0.49, 0.44–0.51, 0.41–0.44, 0.39 s |
 | Loose (pedal 0.6) | 1.8, 1.3, 1.1, 0.9 s | 1.3, 2.4, 1.7, 1.4 s |
 | Sizzle, open (pedal 0.15, 0) | 2.8–7.9, 2.2–3.1, 1.7–1.8, 0.7–1.4 s | 2.7–2.8, 3.6–3.9, 3.3–3.6, 2.1–2.3 s |
 
@@ -367,9 +367,11 @@ Still short of the real ones:
   on the one the stick hits, and lighter wires didn't help.
 - The ride's highs fall too slowly in their first tenth of a second (above); from 0.3 s they fall as real ones do.
 - The guitar's low strings lose their highest overtones a little early.
-- The closed hi-hat's lows are too quiet since it was stiffened: its 250 Hz octave is 75–77 dB under the stroke's
-  loudest from 0.3 to 0.6 s, where real ones are 42–69 dB under. And it stops too soon: 0.2–0.3 s against The Hat With
-  The Phat's 0.4–0.7 (a 20″ pair; the older recordings' closed hats, 0.2–0.4 at 4 kHz, match it).
+- The closed hi-hat's lows are too quiet since it was stiffened: its 250 Hz octave is 61–76 dB under the stroke's
+  loudest from 0.3 to 0.6 s, where real ones are 41–69 dB under. Its stroke has too much from 500 Hz to 2 kHz and too
+  little at 16 kHz (each about 10 dB outside three real kits), and pressed hard (pedal 1) its 1–2 kHz is barer than
+  theirs. It rings as long as two of the kits' now, and shorter than The Hat With The Phat (a 20″ pair).
+- Half-open and open, the hi-hat's highs are barer than real ones': above 2 kHz a real hat's wash is near noise.
 - The hi-hat's highs ring too long: half-open, 2.4 s at 4 kHz against 1.3, and open its 16 kHz 2.1–2.3 s against
   0.7–1.4.
 - The crash's and ride's rims are still pinned, as the hi-hat's were.
