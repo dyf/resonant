@@ -145,7 +145,7 @@ template <class A> void io(A &a, Csr &x) { a(x.n, x.ptr, x.col, x.val); }
 template <class A> void io(A &a, Modes &x) { a(x.count, x.NI, x.lambda, x.ell, x.phi, x.symmetry); }
 template <class A> void io(A &a, StressModes &x) { a(x.kind, x.na, x.NI, x.psi); }
 template <class A> void io(A &a, GridSetup &x) {
-  a(x.inst, x.fs, x.G, x.R, x.shape, x.K, x.frad, x.mk, x.actZ, x.actV, x.actT, x.actW, x.cfg);
+  a(x.inst, x.fs, x.G, x.R, x.shape, x.K, x.frad, x.mk, x.actZ, x.actV, x.actT, x.actW, x.cfg, x.again);
 }
 template <class A> void io(A &a, GridModes &x) { a(x.cfg, x.modes, x.ops, x.airy); }
 template <class A> void io(A &a, GridParams &x) { a(x.K, x.P); }

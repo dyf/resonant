@@ -201,6 +201,7 @@ struct GridSetup {
   std::uint32_t mk = 0;
   std::optional<double> actZ, actV, actT, actW;
   int cfg = 0;
+  std::optional<double> again = std::nullopt;   // a rebuild: the hits sent for after this time are sent again
 };
 struct GridModes {
   int cfg;
@@ -236,6 +237,12 @@ class GridSim : public Sim {
   GridSim(Post post, const GridSetup &d, Host host);
   bool ready() const override { return !P_.empty(); }
   void onMessage(const GridMsg &d);
+  /**
+   * Built again: a hit due and not yet played still comes. On the same grid (another rate, say) the instrument rings
+   * on; on another it starts from rest.
+   */
+  void rebuild(const GridSetup &d);
+  const Spec &spec() const { return spec_; }
   const std::string &engine() const { return engine_; }
   Core &core() { return core_; }
   ModalEngine *modal() { return modal_.get(); }
@@ -251,6 +258,9 @@ class GridSim : public Sim {
 
  private:
   std::span<const float> step(unsigned L);
+  void newStep(double fs, unsigned K);
+  /** The mic's sample a step after the last (the next one made), worked out on a copy. */
+  float nextRaw();
   const Spec &spec_;
   Core core_;
   std::unique_ptr<Core> scratch_;   // inspections run a copy of core_ here
@@ -259,6 +269,9 @@ class GridSim : public Sim {
   Excitation ex_;
   Pickup pickup_;
   std::vector<float> obuf_;
+  std::vector<float> raw_ = std::vector<float>(8);   // the last samples before the pickup
+  double R_;
+  std::string shape_;
   std::vector<double> P_;
   int cfg_;
   std::unique_ptr<ModalEngine> modal_;

@@ -269,6 +269,8 @@ GridSim::GridSim(Post post, const GridSetup &d, Host host)
       K_(d.K),
       pickup_(spec_.pickup, gainAt(spec_, d.fs), pickupNear(spec_.nearHz, d.fs)),
       obuf_(1024),
+      R_(d.R),
+      shape_(d.shape),
       cfg_(d.cfg) {
   core_.setup(buildGrid(spec_, d.G, d.R, d.shape));
   // a plate coupling with no modes to wait for (the hi-hat): the stretching crash needs only the mask
@@ -299,6 +301,7 @@ void GridSim::onMessage(const GridMsg &msg) {
       Visit{
           [&](const GridModes &d) {
             if (d.cfg != cfg_) return;   // for an older configuration
+            if (modal_) return;          // rebuilt on the same grid: the same modes, ringing
             auto m = std::make_unique<ModalEngine>(spec_);
             m->setModes(d.modes, core_.grid(), d.ops, d.airy);
             core_.setStress(d.airy.get());
@@ -334,6 +337,7 @@ void GridSim::onMessage(const GridMsg &msg) {
           [&](const GridHit &d) {
             Hit h = d.h;
             h.startS = ex_.samp + delayFor(d.at);
+            h.at = d.at;
             addHit(ex_, h);
           },
           [&](const GridFinger &d) {
@@ -360,9 +364,107 @@ void GridSim::onMessage(const GridMsg &msg) {
       msg);
 }
 
+float GridSim::nextRaw() {
+  if (asleep_ || P_.empty()) return raw_.back();
+  Excitation ex = ex_;
+  if (engine_ == "modal" && modal_->ready()) return ModalEngine(*modal_).run(1, ex)[0];
+  if (!scratch_) scratch_ = std::make_unique<Core>(spec_);
+  scratch_->copyFrom(core_);
+  return scratch_->run(1, P_.data(), ex, K_, fs_)[0];
+}
+
+/** Another rate and step count on the same grid: all of its motion goes on. */
+void GridSim::newStep(double fs, unsigned K) {
+  const double ratio = (fs * K) / (fs_ * K_), was = fs_;   // the old step over the new
+  // the pickup takes differences between samples: the two before the next one, as far apart as they are to be
+  std::vector<float> line = raw_;
+  line.push_back(nextRaw());
+  float two[2] = {before(line, 2 * was / fs), before(line, was / fs)};
+  if (ratio != 1) {
+    const auto cur = core_.cur(), prev = core_.prev();
+    std::vector<float> c(cur.begin(), cur.end()), p(cur.size());
+    retime(c.data(), prev.data(), p.data(), p.size(), ratio);
+    std::map<std::string, std::vector<float>> carries;
+    const auto &names = spec_.carries;
+    const auto find = [&](const char *n) { return std::size_t(std::find(names.begin(), names.end(), n) - names.begin()); };
+    if (find("lp") < names.size()) {   // the Laplacian a step ago
+      const Grid &g = core_.grid();
+      std::vector<float> out(g.NN);
+      gridLaplacian(g.G, g.ix.data(), g.ix.size(), p.data(), out.data(), g.NN);
+      carries["lp"] = std::move(out);
+    }
+    if (find("wo") < names.size()) {   // the snare's wires, now and a step ago
+      const auto w = core_.carry(find("w")), wo = core_.carry(find("wo"));
+      retime(w.data(), wo.data(), wo.data(), w.size(), ratio);
+    }
+    core_.setState(c, p, carries);
+    if (modal_) modal_->retime(ratio);
+  }
+  const double k = fs / was;   // the hits, in samples
+  for (Hit &h : ex_.hits) {
+    h.startS = ex_.samp + (h.startS - ex_.samp) * k;
+    h.durS *= k;
+  }
+  ex_.lastHit = ex_.samp + (ex_.lastHit - ex_.samp) * k;
+  ex_.ramps.clear();   // the parameters are per step: the new ones come next, and are not glided to
+  P_.clear();
+  K_ = K;
+  if (fs != was) {
+    setRate(fs);
+    pickup_.run(two, 2);
+  }
+}
+
+void GridSim::rebuild(const GridSetup &d) {
+  keepTime();
+  // a late hit: the session does not send it again (as StringSim::rebuild)
+  std::erase_if(ex_.hits, [&](const Hit &h) { return d.again && h.at && *h.at > *d.again; });
+  const unsigned G = core_.grid().G;
+  cfg_ = d.cfg;
+  if (d.G == G && d.R == R_ && d.shape == shape_) {
+    newStep(d.fs, d.K);
+    if (d.actT && *d.actT != ex_.act.T) {   // the rod goes there from where it is
+      wake();
+      ex_.act.T = *d.actT;
+      if (d.actW) ex_.act.w = *d.actW;
+    }
+    ex_.mk = d.mk;
+    if (modal_) modal_->setMic(int(d.mk));
+    return;
+  }
+  // another grid: at rest, with the hits not yet begun and the finger where they were on the instrument
+  std::erase_if(ex_.hits, [&](const Hit &h) { return h.startS < ex_.samp; });
+  modal_.reset();
+  airy_.reset();
+  engine_ = "grid";
+  since_ = 0;
+  newStep(d.fs, d.K);
+  const double z = d.R / R_;
+  const auto to = [&](double x) { return (x - G / 2.0) * z + d.G / 2.0; };
+  for (Hit &h : ex_.hits) {
+    h.x = to(h.x);
+    h.y = to(h.y);
+    h.w *= z;
+  }
+  for (double &x : ex_.fpos) x = to(x);
+  R_ = d.R;
+  shape_ = d.shape;
+  core_.setup(buildGrid(spec_, d.G, d.R, d.shape));
+  core_.setStress(nullptr);
+  std::fill(raw_.begin(), raw_.end(), 0.0f);
+  rated(fs_);
+  ex_.frad = d.frad;
+  ex_.mk = d.mk;
+  if (d.actZ) ex_.act = Actuator{*d.actZ, d.actV.value_or(0), d.actT.value_or(*d.actZ), d.actW.value_or(0)};
+  wake();
+}
+
 std::span<const float> GridSim::produce(unsigned n) {
   const auto x = step(n);
   if (x.size() > obuf_.size()) obuf_.assign(2 * x.size(), 0.0f);
+  const std::size_t old = raw_.size(), k = std::min(old, x.size());
+  std::copy(raw_.begin() + std::ptrdiff_t(k), raw_.end(), raw_.begin());
+  std::copy(x.end() - std::ptrdiff_t(k), x.end(), raw_.end() - std::ptrdiff_t(k));
   std::copy(x.begin(), x.end(), obuf_.begin());
   pickup_.run(obuf_.data(), unsigned(x.size()));
   return {obuf_.data(), x.size()};

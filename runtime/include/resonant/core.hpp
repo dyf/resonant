@@ -62,6 +62,8 @@ class Core {
   std::span<float> cur();
   std::span<float> prev();
   std::span<float> energy();
+  /** A carried value, by its place in the spec's carries. */
+  std::span<float> carry(std::size_t i) { return {at<float>(A_CARRY + int(i)), grid_.NN}; }
   /** Load a state: displacement now and before, carried values by name, energy (empty: kept). */
   void setState(std::span<const float> cur, std::span<const float> prev,
                 const std::map<std::string, std::vector<float>> &carries = {}, std::span<const float> e = {});

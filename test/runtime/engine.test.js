@@ -27,6 +27,16 @@ async function page() {
   return { M, call, str: (p) => M.UTF8ToString(p) };
 }
 
+/** The modes the page asked for (the request's bytes), solved by the other module and handed over. */
+function solve({ M, call, str }, p, en, b) {
+  const dv = new DataView(b.buffer), s = (o) => { const n = dv.getUint32(o, true); return [new TextDecoder().decode(b.subarray(o + 4, o + 4 + n)), o + 4 + n]; };
+  const [key, o1] = s(0), [inst, o2] = s(o1), G = dv.getUint32(o2, true), R = dv.getFloat64(o2 + 4, true), [shape] = s(o2 + 12);
+  en.with([inst, shape], (a, na, b2, nb) => en.check(en.x.en_solve(a, na, G, R, b2, nb)));
+  const [solved] = en.out(), q = M._malloc(solved.length);
+  M.HEAPU8.set(solved, q);
+  try { assert.ok(call('pg_provide', p, key, q, solved.length), str(M._pg_error())); } finally { M._free(q); }
+}
+
 /** A run of the session: the pieces built, the master posted, the gestures given; then n blocks rendered. */
 async function run({ local, pieces, gestures, blocks, seed = 1 }) {
   const { M, call, str } = await page();
@@ -43,12 +53,7 @@ async function run({ local, pieces, gestures, blocks, seed = 1 }) {
         seen.add(head(b).kind);
         en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
       } else {
-        const dv = new DataView(b.buffer), s = (o) => { const n = dv.getUint32(o, true); return [new TextDecoder().decode(b.subarray(o + 4, o + 4 + n)), o + 4 + n]; };
-        const [key, o1] = s(0), [inst, o2] = s(o1), G = dv.getUint32(o2, true), R = dv.getFloat64(o2 + 4, true), [shape] = s(o2 + 12);
-        en.with([inst, shape], (a, na, b2, nb) => en.check(en.x.en_solve(a, na, G, R, b2, nb)));
-        const [solved] = en.out(), q = M._malloc(solved.length);
-        M.HEAPU8.set(solved, q);
-        try { assert.ok(call('pg_provide', p, key, q, solved.length), str(M._pg_error())); } finally { M._free(q); }
+        solve({ M, call, str }, p, en, b);
       }
     }
     M._pg_out_clear(p);
@@ -107,14 +112,15 @@ test('engine: the page\'s controls through the session\'s set: new parameters, a
  * 0.1 s of sound; and jump, the sharpest corner (second difference) around the build, over the loudest sample.
  */
 const NOTE = [{ gesture: 'note', on: true, pitch: 40, vel: 0.9, t: 0.2 }, { gesture: 'note', on: false, pitch: 40, t: 1 }];
-async function rebuiltAt({ piece = 'bass', gestures = NOTE, lag = 0, at = Infinity, rate = RATE, look = at }) {
+async function rebuiltAt({ piece = 'bass', gestures = NOTE, lag = 0, at = Infinity, rate = RATE, look = at, grid }) {
   const { M, call, str } = await page();
   const en = new Engine(new WebAssembly.Module(readFileSync(WASM)));
   const p = call('pg_new', RATE, 1, 0), mix = en.check(en.x.en_mix_new(RATE));
   const deliver = () => {
     for (let i = 0; i < M._pg_out_count(p); i++) {
       const ptr = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(ptr, ptr + M._pg_out_len(p, i));
-      en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
+      if (M._pg_out_tag(p, i) === 0) en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
+      else solve({ M, call, str }, p, en, b);
     }
     M._pg_out_clear(p);
   };
@@ -129,8 +135,11 @@ async function rebuiltAt({ piece = 'bass', gestures = NOTE, lag = 0, at = Infini
     M._pg_now(p, t + lag); en.x.en_mix_now(mix, t);
     if (!built && t + lag >= at) {
       built = true;
-      assert.ok(call('pg_put_shared', p, JSON.stringify({ simRate: rate })), str(M._pg_error()));
-      assert.ok(str(call('pg_build', p, piece, 'cpu')), str(M._pg_error()));
+      if (grid) assert.equal(call('pg_set', p, piece, JSON.stringify({ gridSize: { cpu: grid } }), -1), 1, str(M._pg_error()));   // (it rebuilds)
+      else {
+        assert.ok(call('pg_put_shared', p, JSON.stringify({ simRate: rate })), str(M._pg_error()));
+        assert.ok(str(call('pg_build', p, piece, 'cpu')), str(M._pg_error()));
+      }
     }
     deliver();
     const q = en.check(en.x.en_mix_render(mix, L)), x = en.f32.subarray(q / 4, q / 4 + L);
@@ -139,6 +148,7 @@ async function rebuiltAt({ piece = 'bass', gestures = NOTE, lag = 0, at = Infini
       if (Math.abs(t + lag - look) < 0.02) levels.jump = Math.max(levels.jump, Math.abs(v - 2 * x1 + x2));
       x2 = x1; x1 = v;
     }
+    en.out();   // its reports: not wanted here
     if ((k + 1) % per === 0) { levels.push(Math.sqrt(sum / (per * L))); sum = 0; }
   }
   levels.jump /= top;
@@ -185,6 +195,34 @@ test('engine: a kick and a tom built again play their stroke and ring on: before
         // no click where it changes over (a resampler or an amp started from silence: 0.03 to 0.1)
         if (name === 'ringing') assert.ok(got.jump < 1.5 * alone.jump + 0.004, `${piece}, ${rate} Hz: a corner of ${got.jump}, ${alone.jump} alone`);
       }
+  }
+});
+
+/** The stroke at 0.2 s, once, as loud as it should be while it rings (a rate alone changes these by up to 1.3 dB). */
+function near(got, want, what) {
+  for (const i of [2, 3, 4]) {
+    const dB = 20 * Math.log10(got[i] / want[i]);
+    assert.ok(Math.abs(dB) < 1.5, `${what}: ${dB.toFixed(1)} dB at ${i / 10} s`);
+  }
+}
+
+test('engine: a snare and cymbals built again play their stroke and ring on: before it is due, late, and ringing', { skip, timeout: 300000 }, async () => {
+  for (const [piece, u] of [['snare', [0.1, 0.2]], ['crash', [0.6, 0.3]], ['hihat', [-0.5, 0.2]]]) {
+    const gestures = [{ gesture: 'strike', u, vel: 0.9, t: 0.2 }], look = 0.26;
+    const alone = await rebuiltAt({ piece, gestures, look });
+    const at = { [RATE]: alone };
+    for (const rate of [40000, 32000]) at[rate] = await rebuiltAt({ piece, gestures, at: 0, rate });
+    assert.ok(alone[2] > 1e-3, `${piece} plays: ${alone}`);
+    const cases = { 'before it is due': { at: 0.1 }, 'late': { lag: 0.15, at: 0.3 }, 'ringing': { at: look } };
+    for (const [name, c] of Object.entries(cases))
+      for (const rate of [RATE, 40000, 32000]) {
+        const got = await rebuiltAt({ piece, gestures, ...c, rate });
+        near(got, name === 'ringing' ? alone : at[rate], `${piece}, ${name}, ${rate} Hz`);
+        if (name === 'ringing') assert.ok(got.jump < 1.2 * alone.jump, `${piece}, ${rate} Hz: a corner of ${got.jump}, ${alone.jump} alone`);
+      }
+    // another grid: what rings is cut (its motion is that grid's), but a late stroke still comes, where it was
+    const grid = 44, there = await rebuiltAt({ piece, gestures, at: 0, grid });
+    near(await rebuiltAt({ piece, gestures, lag: 0.15, at: 0.3, grid }), there, `${piece}, late, on a grid of ${grid}`);
   }
 });
 
