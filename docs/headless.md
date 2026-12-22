@@ -318,7 +318,8 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | --- | --- | --- |
 | Kick, its note | 40–83 Hz | 50 Hz (37–72 over the tuning) |
 | Snare, its note | 218–268 Hz | 231 Hz (144–303) |
-| Snare, 60 dB down at 250, 500 Hz, 1, 4 kHz | 0.2–2.4, 0.2–2.7, 0.4–0.9, 0.2–0.7 s | 0.7, 0.6, 0.4, 0.5 s |
+| Snare, 60 dB down at 250, 500 Hz, 1, 4 kHz | 0.2–2.4, 0.2–2.7, 0.4–0.9, 0.2–0.7 s | 1.2, 1.5, 0.2, 0.2 s |
+| Snare's buzz at 4, 8 kHz, from 0.1 to 0.2 s, under its first 0.3 s | 29–34, 31–39 dB | 28, 29 dB |
 | Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 140, 111, 62 Hz |
 | Toms, 60 dB down at the note | 1.5–5 s | 1.6, 2.0, 3.5 s |
 | Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 15, 20 dB |
@@ -362,9 +363,12 @@ Still short of the real ones:
   inside mic at 4 kHz, where it rang about 10 dB too faintly before. (Until then the click's ring was partly two
   numerical errors: the close mic's and the beater's averages over the head aliased, and made the modes near 7 kHz
   20–40 dB too loud, a whistle.)
-- The snare is too quiet round 1 kHz after the stroke, and its buzz is 6–15 dB too loud at 2 to 4 kHz from 30 ms to 0.3 s. With
-  the snares off, its head rings long enough there: the wires damp it. Real wires lie on the bottom head; ours press
-  on the one the stick hits, and lighter wires didn't help.
+- The snare's buzz is still 3 to 6 dB too loud at 4 and 8 kHz before 0.1 s (after that it dies within a dB or two of recorded ones, since
+  its wires lose some of each slap), and round 1 kHz the head falls too fast at first, though its level is right from
+  0.2 s on. Struck very softly, its 250 and 500 Hz ring on some 15 to 20 dB louder than in the one recorded snare
+  we have soft strokes of. On the 64² grid the page plays, there is almost nothing at 16 kHz. With the snares off, its head has
+  too little above 2 kHz and rings too long at 250 Hz to 1 kHz. Real wires lie on the bottom head; ours press on the
+  one the stick hits.
 - The ride's highs fall too slowly in their first tenth of a second (above); from 0.3 s they fall as real ones do.
 - The guitar's low strings lose their highest overtones a little early.
 - The closed hi-hat's lows are too quiet since it was stiffened: its 250 Hz octave is 61–76 dB under the stroke's

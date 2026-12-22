@@ -23,7 +23,9 @@ import { DAMPING, MALLET, slider, choice, about } from './controls.js';
  *   kw  the wires' base spring (times wk per cell), kc the contact stiffness (half the stiffest the explicit
  *       step allows: at the limit the wires chatter on by themselves after the head is quiet),
  *   pa  how hard the strainer presses each bit of wire on the head (the snare tension), mr the wires' mass per
- *       head mass, dw the wires' damping (they are coiled springs rubbing on each other).
+ *       head mass, dw the wires' damping (they are coiled springs rubbing on each other), dc what a slap loses:
+ *       a loss while a wire is pressed into the head. Without it the wires bounced on at full strength for as long as
+ *       the head's note threw them, a buzz 10 dB over recorded ones at 4 and 8 kHz from 0.1 to 0.3 s.
  */
 const BAND = 0.36;   // the wires cover the middle of the head, |y| < BAND radii (a 14" head, ~5" of wires)
 const SPREAD = 6;    // each cell's bit of wire rings at 1..SPREAD times the strainer's base frequency
@@ -43,7 +45,7 @@ export const snare = {
   output: { pickup: 'velocity', gain: 48 },   // a close mic: the head's velocity carries the wires' buzz
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 }, fine: 88 },
   stepsPerSample: { gpu: 2, cpu: 2 },   // the tests' fixed step count (the page uses steps())
-  params: ['c2', 's0', 's1', 'kw', 'kc', 'pa', 'mr', 'dw', 'son'],
+  params: ['c2', 's0', 's1', 'kw', 'kc', 'pa', 'mr', 'dw', 'dc', 'son'],
   ramps: ['c2'],                   // glides through a batch when the control moves (engine/params.js)
   fields: ['sn', 'wk'],            // 1 under the wires; each cell's wire stiffness, times the base
   carries: ['lp', 'w', 'wo'],      // previous Laplacian (loss); the wire's displacement now and a step ago
@@ -70,11 +72,12 @@ export const snare = {
       let r = (K * fs) / 48000.0;                         // steps per 48 kHz sample
       // the wires' base ring, Hz (each cell's is 1..SPREAD times it): a tight strainer holds them stiffer
       $kw = pow(6.283185307179586 * (100.0 + 100.0 * wires) / (fs * K), 2.0);
-      // how hard the strainer presses each bit of wire on the head (an acceleration per step^2): tighter, harder
-      $pa = pow(6.283185307179586 * (120.0 + 380.0 * wires) / (fs * K), 2.0) * (0.002 + 0.01 * wires);
+      // how hard the strainer presses each bit of wire on the head (an acceleration per step^2): tighter, harder.
+      // Firm enough that the wires come to rest on the head within a few tenths of a second, as recorded ones do
+      $pa = pow(6.283185307179586 * (120.0 + 380.0 * wires) / (fs * K), 2.0) * 0.045;
       // the head keeps its high partials longer than a tom's: the wires' slaps live up there
       $c2 = c * c; $s0 = 6.9 / (T60 * fs * K); $s1 = (0.15 * (0.0004 + 0.0035 * damp) * 48000.0) / (fs * K); $_c = c;
-      $kc = 0.5 / (r * r); $mr = 0.1; $dw = (0.0003 + 0.0006 * wires) / r; $son = snares;`,
+      $kc = 0.5 / (r * r); $mr = 0.2; $dw = (0.00005 + 0.0001 * wires) / r; $dc = 0.015 / r; $son = snares;`,
   },
   steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
   setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },
@@ -89,7 +92,8 @@ export const snare = {
     // towards a rest just above the head, and the head stops it; contact pushes only, never pulls
     let on = $son * F_sn(0,0);
     let w = C_w;
-    let f = $kc * max(0.0, w - c);                     // the wire is pressing into the head
+    var f = 0.0;                                       // the wire is pressing into the head: a spring, and a loss on the way in and out
+    if (w > c) { f = max(0.0, $kc*(w - c) + $dc*((w - C_wo) - (c - PREV))); }
     // this cell's wire: its own stiffness, and the strainer's press (the same in every cell)
     let wn = 2.0*w - C_wo - $kw*F_wk(0,0)*w + $pa - f - $dw*(w - C_wo);
     // on the head: the wires' push, less what they press with at rest (the head sits balanced against them)
