@@ -104,7 +104,11 @@ void Mixer::voice(const std::string &id, const VoiceSetup &d) {
                      if (onUnder) onUnder(e->id);
                    }));
                  },
-                 [&](const GridSetup &s) { add(id, std::make_unique<GridSim>(post, s, host())); },
+                 [&](const GridSetup &s) {   // built again: the plate or head there rings on, if its grid is the same
+                   auto *was = dynamic_cast<GridSim *>(e->src.get());
+                   if (was && was->spec().id == s.inst) was->rebuild(s);
+                   else add(id, std::make_unique<GridSim>(post, s, host()));
+                 },
                  [&](const KickModelMsg &s) {   // built again: the drum there rings on
                    if (auto *was = dynamic_cast<KickSim *>(e->src.get())) was->rebuild(s);
                    else add(id, std::make_unique<KickSim>(post, s, host()));
@@ -363,6 +367,7 @@ class GridVoice : public Voice {
     d.frad = frad_;
     d.mk = mk_;
     d.cfg = c;
+    d.again = audio().now();
     if (act_) {
       d.actZ = act_->first;
       d.actV = 0;
@@ -626,7 +631,7 @@ Voice *Session::build(const std::string &piece, std::optional<std::string> place
   // every build starts a new simulation: the gestures sent ahead that are not due yet are played again on it, in
   // their order, or they would never sound (the page's Auto rebuilds a voice at any time; a slow machine's strokes
   // and notes wait seconds). One whose start came before the build (a note's release) finds nothing to end; but
-  // the strings, the kick and the toms ring on through it on the CPU (StringSim::rebuild, KickSim::rebuild).
+  // what is on the CPU rings on through it (StringSim::rebuild, KickSim::rebuild, GridSim::rebuild).
   std::vector<Gesture> ahead = v ? v->takeAhead(audio_.now()) : std::vector<Gesture>{};
   if (!v || v->backend != backend) {
     if (v) v->drop();

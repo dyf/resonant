@@ -6,6 +6,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,6 +43,7 @@ Layout layout(const Spec &spec);
 /** A hit, in grid units: position, width, strength, duration and start in samples. */
 struct Hit {
   double x, y, w, amp, durS, startS;
+  std::optional<double> at = std::nullopt;   // the audio time (s) it was asked for, if one was
 };
 /** A ramp, in samples: from `from` at t0 to `to` at t1. */
 struct Ramp {
