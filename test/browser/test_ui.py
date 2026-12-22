@@ -399,8 +399,13 @@ def test_a_rebuild_keeps_what_is_not_yet_played(page, server, piece):
     page.wait_for_function('kitVoices.get("snare").band.env.audio?.ready === true', timeout=30000)
     page.wait_for_timeout(2500)                            # the click's stroke has died away
     play = """async ([piece, rebuild]) => {
-      const band = kitVoices.get(piece).band, a = band.env.audio, t = a.now + 1.5, G = kitVoices.get(piece).info.G;
-      await kitPeaks();
+      const band = kitVoices.get(piece).band, a = band.env.audio, G = kitVoices.get(piece).info.G;
+      // the last play's ring died away first (a rebuild keeps it), or it would pass for this one
+      for (let i = 0, quiet = 0; i < 100 && quiet < 3; i++) {
+        await new Promise((r) => setTimeout(r, 150));
+        quiet = (await kitPeaks())[piece].peak < 1e-3 ? quiet + 1 : 0;
+      }
+      const t = a.now + 1.5;
       if (piece === 'snare') {
         await band.perform(piece, { gesture: 'strike', u: [0.1, 0.1], vel: 1, at: t });
         if (rebuild) await band.set(piece, { gridSize: { cpu: G - 8 } });   // rebuilt before it is due
@@ -413,7 +418,7 @@ def test_a_rebuild_keeps_what_is_not_yet_played(page, server, piece):
       for (let i = 0, heard = -1; i < 60 && (heard < 0 || i < heard + 8); i++) {
         await new Promise((r) => setTimeout(r, 150));
         peak = Math.max(peak, (await kitPeaks())[piece].peak);
-        if (heard < 0 && peak > 1e-2) heard = i;
+        if (heard < 0 && peak > 1e-2 && a.now >= t) heard = i;
       }
       return { before: G, after: kitVoices.get(piece).info.G, peak };
     }"""
