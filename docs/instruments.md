@@ -100,6 +100,8 @@ head away faster than the wires can follow, and they slap back, over and over an
 the buzz, louder and longer the harder the stroke, and longer with a loose strainer. Each cell's bit of wire
 rings at its own frequency (spread over a factor of six), so the slaps land out of step and make a noise above
 2 kHz rather than a thud on the head's tone; the head keeps its high partials longer than a tom's for them.
+A slap loses some of its energy (`dc`, a loss while a wire is pressed into the head) and the strainer presses
+firmly, so the wires settle within a few tenths of a second, before the head's note has died.
 Snares off removes them.
 The mic hears the head's velocity (a close mic), which carries the buzz. One head stands for both: on a real
 snare the wires touch the bottom head, which the air in the shell drives from the struck one.
