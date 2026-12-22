@@ -192,11 +192,16 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
         if (e.parts > 1) e.crew->close();
         return;
       }
-      if (e.parts > 1) e.crew->home(Pool::here());
       Crew *const was = Crew::own(e.parts > 1 ? e.crew.get() : nullptr);
       const auto t0 = std::chrono::steady_clock::now();
       try {
-        e.src->mixInto(e.out.data(), L);
+        const auto play = [&] {
+          if (e.parts > 1) e.crew->home(Pool::here());
+          e.src->mixInto(e.out.data(), L);
+        };
+        // on a core of its own, where the most are free (and each of a split voice's helpers beside it: Crew::help)
+        if (pool_) Pool::onOwnCore(play, true);
+        else play();
       } catch (...) {
         Crew::own(was);
         if (e.parts > 1) e.crew->close();

@@ -31,5 +31,21 @@ export const contactSolve = (lang, CT) => {
   }
   return ${mx}((d0 - d) / c, ${f('0.0')});`;
   if (w) return `fn contactF(s: f32, dcur: f32, c: f32) -> f32 {${body}\n}`;
-  return `static float contactF(float s, float dcur, float c) {${body}\n}`;
+  // natively without branches, so that a loop over pairs runs in whole vectors (engine/c.js). In WebAssembly, with half
+  // the lanes, that was slower than skipping the pairs that do not meet (the hi-hat shut: 1.8x real time, then 1.4x)
+  return `#if defined(__wasm__)
+static float contactF(float s, float dcur, float c) {${body}\n}
+#else
+static inline __attribute__((always_inline)) float contactF(float s, float dcur, float c) {
+  const float d0 = fmaxf(-s, 0.0f);
+  const float push = ${K} * d0 * sqrtf(d0) * fmaxf(1.0f + ${L} * (d0 - dcur), 0.0f) + ${CV} * (d0 - dcur);   // largest with no force
+  float d = d0;
+  for (int it = 0; it < 4; it++) {
+    const float rd = sqrtf(d), dm = fmaxf(1.0f + ${L} * (d - dcur), 0.0f);
+    const float ph = ${K} * d * rd * dm + ${CV} * (d - dcur), on = ph > 0.0f ? 1.0f : 0.0f;
+    d = fmaxf(d - (d - d0 + c * on * ph) / (1.0f + c * on * (${K} * (1.5f * rd * dm + d * rd * ${L}) + ${CV})), 0.0f);
+  }
+  return push > 0.0f ? fmaxf((d0 - d) / c, 0.0f) : 0.0f;
+}
+#endif`;
 };

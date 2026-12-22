@@ -103,3 +103,14 @@ def test_late_helper_sits_the_batch_out(run):
     takes part in the next (runtime/test/crew.cpp holds that window open; without the check the barrier hangs)"""
     r = subprocess.run([str(CREW_TEST)], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and r.stdout.rstrip().endswith(('ok', 'fewer than 3 CPUs')), r.stdout + r.stderr
+
+
+SEATS_TEST = CREW_TEST.with_name(CREW_TEST.name.replace('crew', 'seats'))
+
+
+@pytest.mark.skipif(not SEATS_TEST.exists(), reason='needs build-native/seats_test')
+def test_a_core_each():
+    """two threads in Pool::onOwnCore at once are kept to two cores, and may run anywhere again after it, an exception
+    included (runtime/test/seats.cpp)"""
+    r = subprocess.run([str(SEATS_TEST)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and r.stdout.rstrip().endswith(('ok', 'fewer than 4 CPUs')), r.stdout + r.stderr
