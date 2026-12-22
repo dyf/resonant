@@ -329,9 +329,11 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Toms' highs, 60 dB down at 4, 8 kHz (close mics) | 0.2–0.3, 0.1–0.2 s | 0.25, 0.07–0.09 s |
 | Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.35–0.5, 2.4, 3.9 s |
 | Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 61–76 dB |
-| Crash at 1, 4, 8 kHz | 4.7–5, 2.5–3.4, 1.7–2.5 s | 5.1, 3.4, 2.4 s |
-| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 10, 4.0, 1.9 s |
-| Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 8, 20, 44 |
+| Crash at 1, 4, 8 kHz | 4.7–5, 2.5–3.4, 1.7–2.5 s | 5.1, 3.4, 2.6 s |
+| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 10, 3.7, 1.7 s |
+| Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 9, 22, 48 |
+| Crash at 125 Hz, from 0.1 to 0.3, 0.3 to 1 s, under its first 0.3 s | 31–43, 33–50 dB | 28, 39 dB |
+| Ride at 125 Hz, the same | 37–46, 40–47 dB | 33, 39 dB |
 | Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 4.6, 1.3 s |
 | Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
 | Guitar's notes, the six strings' average | fall 8.9 dB in the first second, 11.2 in the next two | 8.5, 12.1 |
@@ -339,6 +341,8 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 The cymbals lose their highs to the air with a loss that grows as the frequency's square (`s2` in
 `src/instruments/cymbal.js`), as a plate does through its coincidence frequency: that is round 8 kHz for a ride, so
 its highs fall fast at first and its octave below rings on, while a thin crash's is above the highs that matter.
+Their lowest tones hardly sound: the air runs round the rim from one face to the other, so below some 200 Hz the mic
+hears less and less of them (`cancel` in the same file). Until then the lows were up to 16 dB over real cymbals'.
 A hi-hat's plates are held only at their middles, the top on its clutch's felts, so their rims swing free and
 chatter against each other: that is a real hat's sizzle, the shimmer that rings on after the crash's and ride's
 washes. (Until December 2026 the plates' rims were pinned, as every grid's edge was, and the plates barely touched
@@ -379,7 +383,11 @@ Still short of the real ones:
 - Half-open and open, the hi-hat's highs are barer than real ones': above 2 kHz a real hat's wash is near noise.
 - The hi-hat's highs ring too long: half-open, 2.4 s at 4 kHz against 1.3, and open its 16 kHz 2.1–2.3 s against
   0.7–1.4.
-- The crash's and ride's rims are still pinned, as the hi-hat's were.
+- The crash's and ride's rims are still pinned, as the hi-hat's were. Set free (December 2026), they came no nearer
+  the recordings and cost about twice as much, so they stayed pinned.
+- The crash's first 30 ms has 3 to 9 dB too much from 2 to 8 kHz, and from 10 to 100 ms 5 to 9 dB too little at
+  500 Hz. The ride's stroke is 7 dB short at 16 kHz.
+- On the 36² grid the page plays them on without a GPU, the crash and ride have almost nothing at 16 kHz.
 - On 88², the hi-hat's 19 steps a sample leave single floats short: a stroke's first 2 ms differ by −50 dB between
   builds (native, WebAssembly, the GPU), where the cymbals' differ by −82 (`test/native/test_render.py`).
 

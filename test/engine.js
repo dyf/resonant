@@ -152,7 +152,7 @@ export class Limiter {
   close() { if (this.own) rt._rs_dsp_free(this.h); }
 }
 export class Pickup {
-  constructor(kind, g, lows = 0) { this.h = rt._rs_dsp_pickup_new(kind, g, lows); }
+  constructor(kind, g, lows = 0, cancel = 0) { this.h = rt._rs_dsp_pickup_new(kind, g, lows, cancel); }
   run(x) { return inPlace(x, (p, n) => rt._rs_dsp_pickup_run(this.h, p, n)); }
   close() { rt._rs_dsp_pickup_free(this.h); }
 }

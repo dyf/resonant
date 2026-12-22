@@ -40,6 +40,8 @@ double ampGain(AmpKind kind, const AmpKnobs &p);
 double pickupGain(int kind, double gain, double ref, double fs);
 /** An acceleration pickup's share of velocity, per sample: the two are equal at `nearHz`, and below it velocity leads. */
 float pickupNear(double nearHz, double fs);
+/** The coefficient of a pickup's two high-passes at `cancelHz` (0: none): the low tones a bare plate hardly sounds. */
+float pickupCancel(double cancelHz, double fs);
 
 inline constexpr int RS_TAPS = 32, RS_PHASES = 256;
 /** The resampler's polyphase table, (RS_PHASES + 1) x RS_TAPS, Kaiser-windowed sinc, unity gain at DC. */
@@ -60,8 +62,10 @@ class DspBlock {
 
 class Pickup {
  public:
-  Pickup(int kind, float g, float lows = 0);
-  void set(int kind, float g, float lows = 0);
+  Pickup(int kind, float g, float lows = 0, float cancel = 0);
+  void set(int kind, float g, float lows = 0, float cancel = 0);
+  /** The two samples before the next one, for the differences. */
+  void past(float before, float last);
   void run(float *x, unsigned n);
 
  private:

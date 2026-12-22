@@ -30,7 +30,9 @@ export const cymbal = {
     about(MALLET, 'What strikes it: felt touches it for about 1 ms, a soft swell; a wood stick 0.06 ms, a bright ping.')],
   look: 1,
   prefer: 'gpu', cpuCost: 0.35,   // where Auto runs it: a big grid for the plate (a CPU thread: ~0.3 of it at 36×36, ~0.5 at 52×52)
-  output: { pickup: 'acceleration', gain: 70, near: 1500 },   // a mic a hand off hears the long waves more (dsp.c)
+  // a mic a hand off hears the long waves more (near), but not the lowest: below some 200 Hz the air runs round the rim
+  // from one face to the other and they hardly sound. Without cancel the lows were up to 16 dB over real cymbals' (dsp.c)
+  output: { pickup: 'acceleration', gain: 70, near: 1500, cancel: 200 },
   // the same plate for its grid on either backend (R / G alike), as the other instruments: with the GPU's R 25.6 a
   // grid size given to both put the mic and the strokes elsewhere on the plate, the ride 20% louder on the GPU
   grid: { gpu: { G: 64, R: (64 * 12) / 28 }, cpu: { G: 36, R: (36 * 12) / 28 } },

@@ -104,7 +104,7 @@ function modalData(spec) {
 export function kitData() {
   return Object.values(INSTRUMENTS).map((s) => ({
     id: s.id, params: s.params, ramps: s.ramps ?? [], finger: { damp: s.finger.damp },
-    output: { pickup: PICKUP[s.output.pickup], gain: s.output.gain, near: s.output.near ?? 0 },
+    output: { pickup: PICKUP[s.output.pickup], gain: s.output.gain, near: s.output.near ?? 0, cancel: s.output.cancel ?? 0 },
     fields: s.fields, masks: Object.keys(compileGeometry(s).masks), geometry: s.geometry,
     // fine: cells across on the CPU offline; tunedR: the R of the grid it was tuned on
     grid: { cpu: s.grid.cpu, gpu: s.grid.gpu, fine: s.grid.fine ?? Math.max(s.grid.cpu.G, s.grid.gpu.G),
@@ -137,7 +137,7 @@ export function specsInc(data) {
     const spec = INSTRUMENTS[s.id];
     const masks = s.masks.map((v) => `{${str(v)}, ${cppName(spec, 'mask', v)}, ${spec.geometry.edge === 'free'}}`).join(', ');
     const fields = s.fields.map((f) => cppName(spec, 'field', f)).join(', ');
-    return `{${str(s.id)}, ${list(s.params)}, ${list(s.ramps)}, ${num(s.finger.damp)}, ${s.output.pickup}, ${num(s.output.gain)}, ${num(s.output.near)},\n` +
+    return `{${str(s.id)}, ${list(s.params)}, ${list(s.ramps)}, ${num(s.finger.damp)}, ${s.output.pickup}, ${num(s.output.gain)}, ${num(s.output.near)}, ${num(s.output.cancel)},\n` +
       ` ${list(s.fields)}, {${masks}}, {${fields}}, ${grid(s.grid.cpu)}, ${grid(s.grid.gpu)}, ${s.grid.fine}, ${num(s.grid.tunedR)},
 ` +
       ` ${list(s.carries)}, ${COUPLING[s.coupling?.kind ?? 'none']}, ${s.coupling?.airyModes ?? 0},
