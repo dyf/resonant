@@ -270,6 +270,11 @@ nb::bytes wav(const std::vector<Channel> &channels, std::uint32_t rate, unsigned
 }  // namespace
 
 NB_MODULE(_resonant, m) {
+#ifdef RESONANT_X86_64_V3
+  __builtin_cpu_init();
+  if (!__builtin_cpu_supports("avx2") || !__builtin_cpu_supports("fma") || !__builtin_cpu_supports("bmi2"))
+    throw nb::import_error("resonant needs a CPU with AVX2 and FMA (x86-64-v3: Intel from 2013, AMD from 2015)");
+#endif
   m.doc() = "The resonant engine (docs/native.md, step 7): use resonant.Session.";
   m.def("render", &render, nb::arg("score"), nb::arg("rate"), nb::arg("seed"), nb::arg("threads"), nb::arg("stems"),
         nb::arg("times"), nb::arg("pieces"), nb::arg("inspect_times"), nb::arg("inspect_pieces"),

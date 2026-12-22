@@ -22,10 +22,14 @@ import { cppCore } from '../engine.js';
 import { ROOT } from '../unit/helpers.js';
 
 export const N_TONES = 16;
-export const SIZES = { hihat: [24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 88], cymbal: [20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64] };
+export const SIZES = { hihat: [24, 28, 32, 36, 40, 42, 44, 48, 52, 56, 60, 64, 72, 80, 88], cymbal: [20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64] };
 // the cymbal's is its own (spec.modal.operators.B); the hi-hat's contact off (no stiffness), its squeeze film's
 // narrowest gap kept above 0 (it divides by it)
 const B_PROBE = { hihat: { params: { mu2: 1, sm: 1 }, sign: -1 } };
+// no stiffer than this: the most that lets the page's CPU hi-hat (42²) run at 3 steps a sample at its own thickness
+// (0.68 * 4.7 (R / R_tuned)^2 factor / 0.2375: src/instruments/hihat.js steps), for tones some 70 cents low; a fourth
+// step would cost it a third more
+const AT_MOST = { hihat: { 42: 0.978 } };
 /** The grid an instrument was tuned on (spec.grid.tuned; else the GPU's). */
 export const tunedG = (spec) => spec.grid.tuned ?? spec.grid.gpu.G;
 
@@ -55,7 +59,7 @@ export function factors(spec, sizes = SIZES[spec.id]) {
   for (const G of sizes) {
     const f = G === T ? want : tones(spec, G);
     const r = f.map((x, i) => want[i] / x).sort((a, b) => a - b);
-    out[G] = Number((0.5 * (r[(r.length - 1) >> 1] + r[r.length >> 1])).toFixed(4));
+    out[G] = Math.min(Number((0.5 * (r[(r.length - 1) >> 1] + r[r.length >> 1])).toFixed(4)), AT_MOST[spec.id]?.[G] ?? Infinity);
     console.log(`${spec.id} ${G}: ${out[G]}`);
   }
   return out;

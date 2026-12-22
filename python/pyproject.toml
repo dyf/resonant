@@ -26,7 +26,9 @@ resonant = "resonant.cli:main"   # resonant render score.json -o out.wav (docs/h
 cmake.source-dir = "../runtime"
 cmake.build-type = "Release"
 wheel.packages = ["resonant"]
+wheel.py-api = "cp312"   # one wheel for every Python from 3.12 (3.10 and 3.11: one each)
 build-dir = "build/{wheel_tag}"
+build.targets = ["_resonant"]   # not the renderer, the benchmark and the tests'
 
 [tool.scikit-build.cmake.define]
 RESONANT_PYTHON = "ON"
@@ -43,3 +45,19 @@ cmake.define.CMAKE_CXX_COMPILER = "x86_64-w64-mingw32-clang++"
 provider = "scikit_build_core.metadata.regex"
 input = "resonant/__init__.py"
 field = "version"
+
+# the released wheels (.github/workflows/release.yml): x86-64 Linux and Windows, Python 3.11 and (one for all) from
+# 3.12, on the CPU. The kernels want clang (runtime/CMakeLists.txt), which the manylinux image gets from its own packages.
+[tool.cibuildwheel]
+build = ["cp311-*", "cp312-*"]
+archs = ["auto64"]
+build-verbosity = 1
+test-command = "python {project}/test/wheel.py"
+
+[tool.cibuildwheel.linux]
+skip = "*-musllinux_*"
+before-all = "dnf install -y clang"
+environment = { CC = "clang", CXX = "clang++" }
+
+[tool.cibuildwheel.windows]
+repair-wheel-command = ""   # linked statically: only Python's DLL and the C runtime's

@@ -11,13 +11,15 @@ Each instrument's physics is written once, in a small checked language, and comp
 
 ## Play it in the browser
 
+Download `resonant.html` from the [releases](https://github.com/dyf/resonant/releases), or build it:
+
 ```sh
-npm install && npm run build      # needs Node 20+, emsdk, CMake and Ninja: see docs/development.md
-cd dist && python3 -m http.server
+npm install && npm run build      # dist/resonant.html; needs Node 20+, emsdk, CMake and Ninja: see docs/development.md
 ```
 
-Open <http://localhost:8000/resonant.html>. WebGPU needs a secure page, so serve it rather than opening the
-file. The page shows the whole kit, with keys to play it:
+Then run `python3 -m http.server` in the folder it is in, and open <http://localhost:8000/resonant.html>.
+WebGPU needs a secure page, so serve it rather than opening the file. The page shows the whole kit, with keys to
+play it:
 
 | Key | Piece |
 |---|---|
@@ -33,15 +35,17 @@ plays songs live, and lets you change every control while it rings.
 
 ## Render from the command line or Python
 
-The `resonant` package (`python/`) builds the engine natively, so for now it needs Node, CMake, Ninja and a C++
-compiler (`docs/development.md`):
+Download the wheel for your system from the [releases](https://github.com/dyf/resonant/releases) (Windows or Linux,
+x64, Python 3.11 or later) and install it:
 
 ```sh
-npm run build                                   # the instruments, compiled to C
-uv venv ../resonant-env && uv pip install --python ../resonant-env ./python
+pip install ./resonant-0.1.0-cp312-abi3-win_amd64.whl   # the file you downloaded
 resonant render examples/funk.json -o funk.wav --spectrogram funk.png
 resonant pieces --controls                      # every piece, its gestures, and what each control does
 ```
+
+The examples are in this repository. The wheels render on the CPU; to use the GPU (on Windows), build the package
+from source ([docs/development.md](docs/development.md)). There is no build for Macs yet.
 
 A score is JSON: the pieces with their settings, then strokes, notes and chords at times in seconds, or patterns
 at a tempo:

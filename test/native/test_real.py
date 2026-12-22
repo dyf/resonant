@@ -5,7 +5,9 @@ quietly leave them.
     npm run runtime && uv run pytest test/native/test_real.py
 """
 import functools
+import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -179,16 +181,20 @@ def test_guitar_gain():
 
 def test_hihat_pedal():
     """open, the hats ring for seconds; half-open they sizzle for one or two; closed they stop"""
-    t = {p: ring(played('hihat', 5, pedal=p), 4000) for p in (0, 0.15, 0.6, 0.85, 1)}
-    assert 3.5 <= t[0] <= 6 and 3.5 <= t[0.15] <= 6 and 1 <= t[0.6] <= 2.5 and t[0.85] < 0.4 and t[1] < 0.4, t
-    # and on every grid the page's Auto may give it on a CPU (src/app/quality.js: 40, 48, 56)
-    for G in (40, 48, 56):
+    t = {p: ring(played('hihat', 5, pedal=p), 4000) for p in (0.6, 0.85, 1)}
+    assert 1 <= t[0.6] <= 2.5 and t[0.85] < 0.4 and t[1] < 0.4, t
+    # open, one stroke's ring is chaotic: strokes 0.0005 apart in velocity ring for 3.2 to 4.3 s (a standard deviation
+    # of 0.3 s, about 3.9 s on average). So the mean of six, three at each
+    opened = {p: [ring(played('hihat', 5, vel=v, pedal=p), 4000) for v in (0.699, 0.7, 0.701)] for p in (0, 0.15)}
+    assert 3.5 <= np.mean([*opened[0], *opened[0.15]]) <= 6 and all(3 <= np.mean(x) <= 6 for x in opened.values()), opened
+    # and on every grid the page's Auto may give it on a CPU (src/app/quality.js: 42, 48, 56)
+    for G in (42, 48, 56):
         coarse = ring(played('hihat', 5, pedal=0.85, gridSize=Grid(cpu=G)), 4000)
         assert coarse < 0.4, (G, coarse)
         assert ring(played('hihat', 5, pedal=0, gridSize=Grid(cpu=G)), 4000) > 2.5, G
 
 
-@pytest.mark.parametrize('piece,grids', [('hihat', (40, 48, 56)), ('ride', (28, 36, 44, 52)), ('crash', (28, 36, 44, 52))])
+@pytest.mark.parametrize('piece,grids', [('hihat', (42, 48, 56)), ('ride', (28, 36, 44, 52)), ('crash', (28, 36, 44, 52))])
 def test_finer_cpu_grids_are_closer(piece, grids):
     """Every CPU grid plays the plate the offline renders' fine grid does, short only of the tones above its finest
     wave: the hi-hat's 500 Hz octave (its 400-450 Hz group) is there on all of them, and each finer grid brings the
@@ -308,16 +314,28 @@ def flatness(x, a=0.3, b=1.5, lo=1000, hi=6000, n=4096):
     return float(np.median(vals))
 
 
-@pytest.mark.parametrize('piece,grids', [('crash', (36, 44, 52)), ('ride', (36, 44, 52)), ('hihat', (40, 48, 56))])
+@pytest.mark.parametrize('piece,grids', [('crash', (36, 44, 52)), ('ride', (36, 44, 52)), ('hihat', (42, 48, 56))])
 def test_cymbals_wash_on_cpu_grids(piece, grids):
     """the grids a CPU plays live (Auto's, from where it starts up) ring as a wash, about as noisy as the fine grid's,
     not as a few bare tones: each grid plays the same plate, its stiffness, losses and stretching per cell scaled to
     its cells (src/instruments/cymbal.js). With them fixed per cell instead, a coarse grid was a small stiff plate,
-    and every one of these whistled: a tenth of the fine grid's flatness or less."""
+    and every one of these whistled: a tenth of the fine grid's flatness or less. The mean (of the logs) of eight
+    strokes a hair apart: the wash is chaotic, and one stroke's flatness is anywhere within a factor of 2."""
+    import resonant
     c = {'pedal': 0} if piece == 'hihat' else {}
-    fine = flatness(played(piece, 3, **c))
-    got = {G: flatness(played(piece, 3, gridSize=Grid(cpu=G), **c)) for G in grids}
-    assert all(f > 0.4 * fine for f in got.values()), (fine, got)
+
+    def one(job):
+        G, vel = job
+        s = resonant.Session(threads=1)
+        s.add(piece, **c, **({'gridSize': {'cpu': G}} if G else {}))
+        s.strike(piece, vel, at=0.05)
+        x = np.asarray(s.render(seconds=1.7, stems=True).stems[piece], float)
+        return np.log(flatness(x[int(0.05 * FS):]))
+    sizes, vels = (None, *grids), 0.7 + 0.001 * np.arange(8)
+    with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as ex:
+        f = np.exp(np.reshape(list(ex.map(one, [(G, float(v)) for G in sizes for v in vels])), (len(sizes), -1)).mean(1))
+    got = dict(zip(sizes, f))
+    assert all(got[G] > 0.4 * got[None] for G in grids), got
 
 
 def test_ride_is_a_ping_over_a_wash():
