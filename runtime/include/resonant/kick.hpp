@@ -132,6 +132,8 @@ class KickEngine {
 
   /** Load (or replace, keeping the motion of the modes both share). */
   void setModel(std::shared_ptr<const KickModel> m);
+  /** The same drum built again, at another rate say: all of its motion goes on, the shell's echo and the mics' too. */
+  void rebuild(std::shared_ptr<const KickModel> m);
   void setBeater(const Beater &b);
   void setKin(std::span<const float> w);
   void setTop(std::span<const float> w);

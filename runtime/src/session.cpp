@@ -105,7 +105,10 @@ void Mixer::voice(const std::string &id, const VoiceSetup &d) {
                    }));
                  },
                  [&](const GridSetup &s) { add(id, std::make_unique<GridSim>(post, s, host())); },
-                 [&](const KickModelMsg &s) { add(id, std::make_unique<KickSim>(post, s, host())); },
+                 [&](const KickModelMsg &s) {   // built again: the drum there rings on
+                   if (auto *was = dynamic_cast<KickSim *>(e->src.get())) was->rebuild(s);
+                   else add(id, std::make_unique<KickSim>(post, s, host()));
+                 },
                  [&](const StringSetup &s) {   // built again: the strings there ring on
                    if (auto *was = dynamic_cast<StringSim *>(e->src.get())) was->rebuild(s);
                    else add(id, std::make_unique<StringSim>(post, s, host()));
@@ -506,7 +509,7 @@ class KickVoice : public Voice {
     constexpr double dmax = 2e-3;   // draw 2 mm of head motion as full scale
     const std::string mic = micName();
     KickModelMsg m{model_, kickBeater(def.id, ui_->num("hard", NAN)), kickOutGain(def.id, mic),
-                   KickShow{display, grid_.ix, 1 / (30 * dmax), unsigned(grid_.NN)}};
+                   KickShow{display, grid_.ix, 1 / (30 * dmax), unsigned(grid_.NN)}, audio().now()};
     if (first) {
       audio().voice(id, m);
       postMix();
@@ -623,7 +626,7 @@ Voice *Session::build(const std::string &piece, std::optional<std::string> place
   // every build starts a new simulation: the gestures sent ahead that are not due yet are played again on it, in
   // their order, or they would never sound (the page's Auto rebuilds a voice at any time; a slow machine's strokes
   // and notes wait seconds). One whose start came before the build (a note's release) finds nothing to end; but
-  // strings on the CPU ring on through it, and are let go (StringVoice::configure).
+  // the strings, the kick and the toms ring on through it on the CPU (StringSim::rebuild, KickSim::rebuild).
   std::vector<Gesture> ahead = v ? v->takeAhead(audio_.now()) : std::vector<Gesture>{};
   if (!v || v->backend != backend) {
     if (v) v->drop();

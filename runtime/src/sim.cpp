@@ -26,6 +26,17 @@ template <class... F>
 Visit(F...) -> Visit<F...>;
 }  // namespace
 
+namespace {
+/** The sound `ago` samples before the last of x, between its samples too (Catmull-Rom). */
+float before(const std::vector<float> &x, double ago) {
+  const int n = int(x.size());
+  const double p = std::clamp(n - 1 - ago, 0.0, double(n - 1));
+  const int i = std::min(int(p), n - 2);
+  const double f = p - i, a = x[std::max(i - 1, 0)], b = x[i], c = x[i + 1], d = x[std::min(i + 2, n - 1)];
+  return float(b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))));
+}
+}  // namespace
+
 double peakOf(std::span<const float> x) {
   double p = 0;
   for (float v : x) p = std::max(p, double(std::fabs(v)));
@@ -40,9 +51,23 @@ Sim::Sim(Post post, double fs, Host host)
 void Sim::setRate(double fs) {
   if (fs == fs_) return;
   keepTime();
+  // The sound goes on across the change: the resampler starts with the last samples as the new rate would have made
+  // them, not with silence (a click), and its first output is the one that was next.
+  const double was = fs_, next = lag();
+  const auto past = [&](double ago) { return before(tail_, ago * was); };
   fs_ = fs;
   rs_.setRates(fs, host_.rate);
-  fn_ = 0;
+  std::vector<float> x(64);
+  for (unsigned i = 0; i < x.size(); i++) x[i] = past(double(x.size() - 1 - i) / fs);
+  y_.clear();
+  rs_.push(x.data(), x.size(), y_);
+  in_ = x.size();
+  out_ = y_.size();
+  const int over = int(jsRound((lag() - next) * host_.rate));   // outputs it would say again, or (< 0) leave out
+  skip_ = std::max(0, over);
+  for (int i = 0; i < -over; i++) fifo_[(fr_ + fn_++) & (FIFO - 1)] = past(next - i / host_.rate);
+  std::copy(x.begin(), x.end(), tail_.end() - std::ptrdiff_t(x.size()));
+  std::fill(tail_.begin(), tail_.end() - std::ptrdiff_t(x.size()), x.front());
   ahead_.reset();
   rated(fs);
 }
@@ -60,6 +85,21 @@ void Sim::keepTime() {
   }
   if (ahead_) skipped(int(jsRound((ahead - *ahead_) * fs_)));
   ahead_ = ahead;
+}
+
+void Sim::resample(const float *x, unsigned n) {
+  y_.clear();
+  rs_.push(x, n, y_);
+  in_ += n;
+  out_ += y_.size();
+  if (n >= TAIL) std::copy(x + n - TAIL, x + n, tail_.begin());
+  else {
+    std::copy(tail_.begin() + n, tail_.end(), tail_.begin());
+    std::copy(x, x + n, tail_.end() - n);
+  }
+  const unsigned from = std::min(unsigned(skip_), unsigned(y_.size()));
+  skip_ -= int(from);
+  for (std::size_t i = from; i < y_.size(); i++) fifo_[(fr_ + fn_++) & (FIFO - 1)] = y_[i];
 }
 
 int Sim::delayFor(std::optional<double> at) const {
@@ -160,10 +200,7 @@ void Sim::mixInto(float *mix, unsigned L) {
     // silent for a while and nothing pushing it: stop simulating until a message wakes it
     quiet_ = quietAfter(quiet_, peakOf(x.first(n)), n / fs_, pushing());
     if (quiet_ > SLEEP_AFTER) asleep_ = true;
-    y_.clear();
-    rs_.push(x.data(), n, y_);
-    for (std::size_t i = 0; i < y_.size(); i++) fifo_[(fr_ + fn_ + i) & (FIFO - 1)] = y_[i];
-    fn_ += unsigned(y_.size());
+    resample(x.data(), n);
   }
   const unsigned m = std::min(L, fn_);
   for (unsigned i = 0; i < m; i++) mix[i] += fifo_[(fr_ + i) & (FIFO - 1)];
@@ -439,12 +476,7 @@ void KickSim::onMessage(const KickMsg &msg) {
                  [&](const KickModelMsg &d) {
                    setRate(d.model->fs);
                    kick_.setModel(d.model);
-                   if (d.beater) kick_.setBeater(*d.beater);
-                   if (d.gain) gain_ = *d.gain;
-                   display_ = d.display;
-                   disp_.assign(d.display.NN, 0.0f);
-                   glow_.assign(d.display.NN, 0.0f);
-                   dispU_.assign(d.display.ix.size(), 0.0f);
+                   show(d);
                  },
                  [&](const KickStroke &d) {
                    if (d.at && delayFor(d.at) > 0) {
@@ -463,6 +495,25 @@ void KickSim::onMessage(const KickMsg &msg) {
                  [&](const Clear &) { kick_.reset(); },
              },
              msg);
+}
+
+void KickSim::show(const KickModelMsg &d) {
+  if (d.beater) kick_.setBeater(*d.beater);
+  if (d.gain) gain_ = *d.gain;
+  display_ = d.display;
+  disp_.assign(d.display.NN, 0.0f);
+  glow_.assign(d.display.NN, 0.0f);
+  dispU_.assign(d.display.ix.size(), 0.0f);
+}
+
+void KickSim::rebuild(const KickModelMsg &d) {
+  keepTime();
+  // a late stroke: the session does not send it again (as StringSim::rebuild)
+  std::erase_if(due_, [&](const Due &x) { return d.again && x.s.at && *x.s.at > *d.again; });
+  for (Due &x : due_) x.n = int(jsRound(x.n * d.model->fs / fs_));
+  setRate(d.model->fs);
+  kick_.rebuild(d.model);
+  show(d);
 }
 
 void KickSim::strike(const KickStroke &s, KickEngine &k) {
@@ -581,9 +632,17 @@ void StringSim::rebuild(const StringSetup &d) {
     return d.again && at && *at > *d.again;
   });
   for (Due &x : due_) x.n = int(jsRound(x.n * d.fs / fs_));
-  if (d.fs != fs_) amp_ = StringAmp(d.fs, d.ampKind);
   gain_ = d.gain;
-  amp_.set(d.amp, gain_);
+  if (d.fs != fs_) {   // the amp settles on the last of the strings' sound, or its filters would start with a click
+    amp_ = StringAmp(d.fs, d.ampKind);
+    amp_.set(d.amp, gain_);
+    if (past_.size() > 1) {
+      std::vector<float> x(std::size_t(double(past_.size()) * d.fs / fs_));
+      for (std::size_t i = 0; i < x.size(); i++) x[i] = before(past_, double(x.size() - 1 - i) * fs_ / d.fs);
+      past_ = x;
+      amp_.run(x.data(), unsigned(x.size()));
+    }
+  } else amp_.set(d.amp, gain_);
   setRate(d.fs);
   e_.rebuild(d.fs, d.tables);
 }
@@ -639,6 +698,8 @@ std::span<const float> StringSim::produce(unsigned n) {
   }
   const auto y = e_.run(n);
   buf_.assign(y.begin(), y.end());
+  past_.insert(past_.end(), y.begin(), y.end());
+  if (past_.size() > 2 * PAST) past_.erase(past_.begin(), past_.end() - PAST);
   amp_.run(buf_.data(), n);   // the amp's out gain is the voice's
   return {buf_.data(), n};
 }

@@ -174,7 +174,14 @@ class Sim : public Source {
   std::vector<Inspection> taken_;
   std::uint64_t produced_ = 0;
   static constexpr unsigned FIFO = 16384;
+  void resample(const float *x, unsigned n);
+  /** How long before the last sample made the next output lies (s; at equal rates: a sample after it). */
+  double lag() const { return (double(in_) - 1 - double(out_) * (fs_ / host_.rate)) / fs_; }
+  static constexpr unsigned TAIL = 128;
   Resampler rs_;
+  std::uint64_t in_ = 0, out_ = 0;          // the resampler's samples since it started
+  int skip_ = 0;                            // outputs to leave out (setRate)
+  std::vector<float> tail_ = std::vector<float>(TAIL);   // the last samples made
   std::vector<float> fifo_, y_;
   unsigned fr_ = 0, fn_ = 0;
   double quiet_ = 0;
@@ -273,6 +280,7 @@ struct KickModelMsg {
   std::optional<Beater> beater;
   std::optional<double> gain;
   KickShow display;
+  std::optional<double> again;   // a rebuild: the strokes sent for after this time are sent again
 };
 struct KickStroke {
   double v, hold = 0;
@@ -296,6 +304,8 @@ class KickSim : public Sim {
   KickSim(Post post, const KickModelMsg &d, Host host);
   bool ready() const override { return kick_.ready(); }
   void onMessage(const KickMsg &d);
+  /** Built again (another rate, say): the drum rings on, and a stroke due and not yet played still comes. */
+  void rebuild(const KickModelMsg &d);
   KickEngine &kick() { return kick_; }
 
  protected:
@@ -313,6 +323,7 @@ class KickSim : public Sim {
     KickStroke s;
   };
   void strike(const KickStroke &s, KickEngine &k);
+  void show(const KickModelMsg &d);
   KickEngine kick_;
   std::string mic_ = "inside";
   double gain_ = 1;
@@ -389,6 +400,8 @@ class StringSim : public Sim {
   StringAmp amp_;
   std::vector<Due> due_;
   std::vector<float> buf_;
+  static constexpr unsigned PAST = 8192;   // of the pickups' sound, for an amp at a new rate to settle on
+  std::vector<float> past_;
 };
 
 }  // namespace resonant
