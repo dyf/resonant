@@ -17,9 +17,8 @@ Download `resonant.html` from the [releases](https://github.com/dyf/resonant/rel
 npm install && npm run build      # dist/resonant.html; needs Node 20+, emsdk, CMake and Ninja: see docs/development.md
 ```
 
-Then run `python3 -m http.server` in the folder it is in, and open <http://localhost:8000/resonant.html>.
-WebGPU needs a secure page, so serve it rather than opening the file. The page shows the whole kit, with keys to
-play it:
+Then open the file in your browser: everything is inside it, so it needs no server. The page shows the whole kit, with
+keys to play it:
 
 | Key | Piece |
 |---|---|
