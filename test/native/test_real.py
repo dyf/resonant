@@ -85,7 +85,7 @@ def test_tuning(piece, default, slack, tight):
     ('ride', 1000, 6, 25), ('ride', 4000, 3, 9), ('ride', 8000, 1.5, 2.8),
     ('tom1', 4000, 0.15, 0.4), ('tom2', 4000, 0.15, 0.4), ('floor', 4000, 0.15, 0.4),
     ('bass', 500, 3, 9),
-    pytest.param('bass', 1000, 1.2, 5, marks=pytest.mark.xfail(reason='known miss: ours fades in 1.1 s there; the fit gives its top overtones too much loss')), ('guitar', 1000, 2, 6), ('guitar', 2000, 1, 5), ('guitar', 4000, 0.6, 2.5)])
+    ('bass', 1000, 1.2, 5), ('guitar', 1000, 2, 6), ('guitar', 2000, 1, 5), ('guitar', 4000, 0.6, 2.5)])
 def test_ring(piece, band, lo, hi):
     t = ring(played(piece, 5, **({'drive': 0} if piece == 'guitar' else {})), band)
     assert lo <= t <= hi, f'{piece} at {band} Hz: {t:.2f} s'

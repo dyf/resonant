@@ -32,21 +32,21 @@ import { cos, exp, pow2, sin } from '../engine/math.js';
 export const BASS_DEFAULTS = {
   name: 'bass', scale: 0.864, frets: 20, muRef: 0.02,   // 34" scale
   strings: [
-    { name: 'E', f: 41.203, T: 110, B: 0.000126, core: 0.524e-3, pole: 3.09e-3 },
-    { name: 'A', f: 55.000, T: 152, B: 0.000226, core: 0.425e-3, pole: 1.79e-3 },
-    { name: 'D', f: 73.416, T: 190, B: 1.4e-4, core: 0.43e-3, pole: 2.0e-3 },
-    { name: 'G', f: 97.999, T: 175, B: 2.2e-4, core: 0.36e-3, pole: 2.0e-3 },
+    { name: 'E', f: 41.203, T: 111, B: 0.000122, core: 0.578e-3, pole: 3.07e-3 },
+    { name: 'A', f: 55.000, T: 209, B: 0.000213, core: 0.657e-3, pole: 1.82e-3 },
+    { name: 'D', f: 73.416, T: 260, B: 0.000189, core: 0.544e-3, pole: 2.61e-3 },
+    { name: 'G', f: 97.999, T: 180, B: 8.04e-05, core: 0.486e-3, pole: 3.76e-3 },
   ],
-  s0: 0.29, s1: 5.35e-05, sn: 0.0434, s2: 7.29e-06,   // 1/s; per Hz; per overtone; per Hz^2
-  vertical: 1.01,         // the vertical polarization's losses relative to the horizontal's
-  necks: [{ f: 133, Q: 28.7, kg: 19.5 }, { f: 86.1, Q: 24.8, kg: 22.8 }],
+  s0: 0.248, s1: 0.000106, sn: 0.096, s2: 2.13e-06,   // 1/s; per Hz; per overtone; per Hz^2
+  vertical: 1.04,         // the vertical polarization's losses relative to the horizontal's
+  necks: [{ f: 148, Q: 32.6, kg: 23.1 }, { f: 71.8, Q: 23.5, kg: 17.6 }],
   give: 0,                // (the guitar's strings ring each other through the bridge)
-  split: 0.00131,         // the horizontal polarization's frequencies, a little higher (the bridge's stiffness)
+  split: 0.00095,         // the horizontal polarization's frequencies, a little higher (the bridge's stiffness)
   fmax: 9000,             // modes kept up to (Hz, open string)
   reach: 20,              // how many frets past the one it is stopped at a string can meet
-  relief: 0.000281,        // the neck's bow (m)
-  touch: 129,            // how fast the finger damps the string while it holds it (1/s)
-  pickups: { neck: 0.192, bridge: 0.0369, aperture: 0.00728, offCentre: 0.00457 },   // m from the bridge; m beside the poles
+  relief: 0.000363,        // the neck's bow (m)
+  touch: 43.2,            // how fast the finger damps the string while it holds it (1/s)
+  pickups: { neck: 0.192, bridge: 0.036, aperture: 0.00683, offCentre: 0.005 },   // m from the bridge; m beside the poles
   E_steel: 2e11,
 };
 

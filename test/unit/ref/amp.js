@@ -18,7 +18,7 @@ export class StringAmp {
     if (this.kind === 'bass') {
       const { tone = 0.3, drive = 0.2 } = this.p;
       this.chain = {
-        pre: [lp(fs, 424 * 8 ** tone, 0.8 + 0.4 * tone)],
+        pre: [lp(fs, 400 * 8 ** tone, 0.66 + 0.4 * tone)],
         g: 1 + 14 * drive * drive, bias: 0.15 * drive, stages: 1,
         post: [hp(fs, 40, 0.7), lp(fs, 4000, 0.7)],
       };
