@@ -60,9 +60,11 @@ test('slap and pop: the bass rattles; legato placement keeps to the ringing stri
   e.pluck(0, bass.pluckHow({ hand: 'slap' }, 0, 0, 0.9));
   e.pluck(3, bass.pluckHow({ hand: 'slap' }, 3, 0, 0.9), 4800);
   const y = Float32Array.from(e.run(fs).pickup);
-  const f = make(bassModel({}, fs)); f.pluck(0, bass.pluckHow({ hand: 'finger' }, 0, 0, 0.9));
+  const f = make(bassModel({}, fs)); f.c.set('Kf', 0);   // the same without its frets
+  f.pluck(0, bass.pluckHow({ hand: 'slap' }, 0, 0, 0.9));
+  f.pluck(3, bass.pluckHow({ hand: 'slap' }, 3, 0, 0.9), 4800);
   const z = Float32Array.from(f.run(fs).pickup);
-  assert.ok(y.every(Number.isFinite) && hiss(y, 200, 4800) > 3 * hiss(z, 200, 4800));
+  assert.ok(y.every(Number.isFinite) && hiss(y, 200, 4800) > 10 * hiss(z, 200, 4800));
   assert.equal(bass.pluckHow({ hand: 'slap' }, 0, 0, 1).angle, Math.PI);
   assert.equal(bass.pluckHow({ hand: 'slap' }, 3, 0, 1).angle, 0);
   // A2 (45) from the E string ringing at fret 3: on the E string (fret 5), not the open A

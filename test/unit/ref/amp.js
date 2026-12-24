@@ -16,16 +16,16 @@ export class StringAmp {
     const fs = this.fs;
     this.p = { ...this.p, ...p };
     if (this.kind === 'bass') {
-      const { tone = 0.6, drive = 0.2 } = this.p;
+      const { tone = 0.3, drive = 0.2 } = this.p;
       this.chain = {
-        pre: [lp(fs, 700 * 8 ** tone, 0.9 + 0.8 * tone)],
+        pre: [lp(fs, 424 * 8 ** tone, 0.8 + 0.4 * tone)],
         g: 1 + 14 * drive * drive, bias: 0.15 * drive, stages: 1,
         post: [hp(fs, 40, 0.7), lp(fs, 4000, 0.7)],
       };
     } else {
       const { tone = 0.55, drive = 0.25, mid = 0.5 } = this.p, F = 2 * fs;
       this.chain = {
-        pre: [lp(fs, 2500 + 3500 * tone, 1.6), hp(fs, 90 + 60 * drive, 0.7), peak(fs, 750, 0.8, 9 * drive)],
+        pre: [lp(fs, 4175 + 3500 * tone, 1.55), hp(fs, 90 + 60 * drive, 0.7), peak(fs, 750, 0.8, 9 * drive)],
         os: [lp(F, 0.22 * F, 0.6), lp(F, 0.22 * F, 1.3)],   // around the clipping, at twice the rate
         g: 2.5 * 160 ** drive, bias: 0.12, stages: 2,
         post: [shelfLo(fs, 120, 3 - 6 * mid), peak(fs, 650, 0.7, 10 * (mid - 0.5)), shelfHi(fs, 3000, -6 + 12 * tone),

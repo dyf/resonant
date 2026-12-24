@@ -267,13 +267,13 @@ test('the kick plays as it did: strokes now and later, held, the beater, the mic
 });
 
 test('the guitar plays as it did: notes, hammer-ons, bends, damping, new tables, the amp, sleep', { skip }, () => {
-  const fs = 44100, tables = { age: 2, pickup: 0.7, action: 1.2e-3, relief: 1.5e-4 }, amp = { tone: 0.6, drive: 0.4 };
-  const arr = (t) => put([t.age, t.pickup, t.action, t.relief]), knobs = (a) => put([a.tone ?? NONE, a.drive ?? NONE, a.mid ?? NONE, a.inGain ?? NONE]);
+  const fs = 44100, tables = { age: 2, pickup: 0.7, action: 1.2e-3 }, amp = { tone: 0.6, drive: 0.4 };
+  const arr = (t) => put([t.age, t.pickup, t.action]), knobs = (a) => put([a.tone ?? NONE, a.drive ?? NONE, a.mid ?? NONE, a.inGain ?? NONE]);
   const tp = arr(tables), kp = knobs(amp), gi = str('guitar');
   const v = voice('guitar', rt._rs_ssim_new(gi, fs, tp, 0.7, 1, kp, RATE));
   rt._free(gi); rt._free(tp); rt._free(kp);
   const { c } = v;
-  const pl = (h) => ({ x: 0.12, width: 0.012, angle: 1.2, force: 3, time: 0.01, ...h });
+  const pl = (h) => ({ x: 0.12, width: 0.012, angle: 1.2, force: 3, time: 0.01, slip: 1e-3, ...h });
   const note = (s, fret, how, hold, at, later) => {
     const hp = how ? put(Object.values(pl(how))) : 0;
     rt._rs_ssim_note(c, s, fret, hp, hold ?? NONE, at ?? NONE, later ?? NONE);

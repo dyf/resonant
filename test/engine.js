@@ -228,8 +228,9 @@ function cppStringModel(m) {
       if (typeof v !== 'number') continue;
       if (withStr(k, (s) => rt._rs_strp_set(h, s, v)) !== 1) throw new Error(`the engine's strings have no ${k}`);
     }
-    m.P.strings.forEach((t, i) => rt._rs_strp_string(h, i, t.f, t.T, t.B, t.core));
-    const o = m.opts ?? {}, po = put([o.age ?? 1, o.pickup ?? 0.5, o.action ?? 1.6e-3, o.relief ?? 1.5e-4]), pf = put(m.frets, Int32Array);
+    m.P.strings.forEach((t, i) => rt._rs_strp_string(h, i, t.f, t.T, t.B, t.core, t.pole));
+    m.P.necks.forEach((n, i) => rt._rs_strp_neck(h, i, n.f, n.Q, n.kg));
+    const o = m.opts ?? {}, po = put([o.age ?? 1, o.pickup ?? 0.5, o.action ?? 1.6e-3]), pf = put(m.frets, Int32Array);
     try { return rt._rs_str_model(h, m.fs, pf, m.frets.length, po); } finally { rt._free(po); rt._free(pf); }
   } finally { rt._rs_strp_free(h); }
 }
@@ -256,7 +257,7 @@ export class StringEngine {
   /** Changes waiting (only their count). */
   get events() { return { length: rt._rs_stre_pending(this.e) }; }
   fret(s, fret, at = 0) { rt._rs_stre_fret(this.e, s, fret, at); }
-  pluck(s, { x = 0.12, width = 0.012, angle = 1.2, force = 5, time = 0.012 } = {}, at = 0) { rt._rs_stre_pluck(this.e, s, x, width, angle, force, time, at); }
+  pluck(s, { x = 0.12, width = 0.012, angle = 1.2, force = 5, time = 0.012, slip = 0 } = {}, at = 0) { rt._rs_stre_pluck(this.e, s, x, width, angle, force, time, slip, at); }
   damp(s, rate, at = 0) { rt._rs_stre_damp(this.e, s, rate, at); }
   bend(s, semis, vib = 0, at = 0) { rt._rs_stre_bend(this.e, s, semis, vib, at); }
   slide(s, to, dur = 0.12, at = 0) { rt._rs_stre_slide(this.e, s, to, dur, at); }

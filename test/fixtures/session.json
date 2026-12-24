@@ -1,18 +1,18 @@
 {
  "44.1: left": {
-  "sha": "ea4a0c8893593087f41507016c65ecda",
+  "sha": "fce3479263503e358ff53f6cca5e0821",
   "n": 22932,
   "peak": 0.7910318970680237
  },
  "44.1: right": {
-  "sha": "38f981e075de7e898ad23070c86e6432",
+  "sha": "c7e0e37fa0584365061c2d994262783a",
   "n": 22932,
   "peak": 0.6756047606468201
  },
  "44.1: stem bass": {
-  "sha": "1f25cead79bb555f0a51986c2e870a5a",
+  "sha": "cbc3baf809168ad487b1e9bf4307df88",
   "n": 22932,
-  "peak": 0.32935652136802673
+  "peak": 0.26730695366859436
  },
  "44.1: stem snare": {
   "sha": "87c34577087a71aa7ff520f95105876f",
@@ -23,19 +23,19 @@
   "sha": "68f9eee4a2007d756bc560f1fc2c56f1"
  },
  "all: left": {
-  "sha": "3ffbbbec87cccc885c04ac8fdb5c61f7",
+  "sha": "13ed876c7e73b4306a2b1f9ea51cc634",
   "n": 24000,
   "peak": 0.9097839593887329
  },
  "all: right": {
-  "sha": "98b71367d7f2f830118c27c5c8e00189",
+  "sha": "60e319f61e2a8baefdd2af9b34e04ab7",
   "n": 24000,
   "peak": 0.9075351357460022
  },
  "all: stem bass": {
-  "sha": "8402781b43fa5e30d0d01509250aa6ef",
+  "sha": "d6fd991ec99522f5c0fe9831d5091486",
   "n": 24000,
-  "peak": 0.3495141267776489
+  "peak": 0.284422904253006
  },
  "all: stem crash": {
   "sha": "3b8ac5bae3a5ef5464b9b187e56298ad",
@@ -53,9 +53,9 @@
   "peak": 0.5643547773361206
  },
  "all: stem guitar": {
-  "sha": "535c7686c0924618fcefcd87a18a9f7e",
+  "sha": "b375d765e801c765e042102386780f02",
   "n": 24000,
-  "peak": 0.7066220641136169
+  "peak": 0.6387768983840942
  },
  "all: stem hihat": {
   "sha": "45ca746c8af2653916fb306cf187200e",
@@ -177,19 +177,19 @@
   "sha": "ad6d48dea0e87fffecd5cba351be3805"
  },
  "groove: left": {
-  "sha": "6bbd88d5f43f719fe5320b8209d90ce0",
+  "sha": "94f70703d78cd353e21ab426861e1513",
   "n": 120000,
-  "peak": 0.9155972599983215
+  "peak": 0.9180091023445129
  },
  "groove: right": {
-  "sha": "d4c05712de2982c8388fcde89b8df681",
+  "sha": "3df2a14111a8a350054192a040c131f1",
   "n": 120000,
-  "peak": 0.9002044796943665
+  "peak": 0.8966564536094666
  },
  "groove: stem bass": {
-  "sha": "e4126012f86ff24a42937156c902a17e",
+  "sha": "278484b80a39850fcf25249cd5785413",
   "n": 120000,
-  "peak": 0.35171711444854736
+  "peak": 0.2443023920059204
  },
  "groove: stem crash": {
   "sha": "8ab3e40ea59c277c52aa01def0cfcf56",
@@ -258,24 +258,24 @@
   "peak": 1.8384776310850237
  },
  "strings: left": {
-  "sha": "1f60e193168749b69080fd8fcf8e5f18",
+  "sha": "506a6a7538565a46dcb0729c0e231da1",
   "n": 86400,
-  "peak": 0.8174546360969543
+  "peak": 0.7365925908088684
  },
  "strings: right": {
-  "sha": "66f2a1d98d776037ad006be0d9c4cd70",
+  "sha": "706b48a02b48004a4c0c7523a3b3ceee",
   "n": 86400,
-  "peak": 0.8956423401832581
+  "peak": 0.8929029107093811
  },
  "strings: stem bass": {
-  "sha": "b70f40f42a9745af27f2b435a252d0d7",
+  "sha": "26579d3e2cade25101aff7a213e3c3e3",
   "n": 86400,
-  "peak": 0.4582114517688751
+  "peak": 0.31751859188079834
  },
  "strings: stem guitar": {
-  "sha": "e9831b03dcec18a17b8f9ff5c6692b2b",
+  "sha": "b8d49ac41925e504393b0b3b3ac9d255",
   "n": 86400,
-  "peak": 0.698593020439148
+  "peak": 0.6575590968132019
  },
  "strings: stems": {
   "sha": "48ca61022787782cf7f406f2ab603d93"

@@ -560,28 +560,36 @@ API int rs_strp_set(StringParams *p, const char *name, double v) {
   double *x = n == "scale" ? &p->scale : n == "muRef" ? &p->muRef : n == "s0" ? &p->s0 : n == "s1" ? &p->s1 : n == "sn" ? &p->sn : n == "give" ? &p->give : n == "s2" ? &p->s2
             : n == "vertical" ? &p->vertical : n == "split" ? &p->split : n == "fmax" ? &p->fmax
             : n == "E_steel" ? &p->E_steel : n == "neck" ? &p->pickups.neck : n == "bridge" ? &p->pickups.bridge
-            : n == "aperture" ? &p->pickups.aperture : n == "horizontal" ? &p->pickups.horizontal : nullptr;
+            : n == "aperture" ? &p->pickups.aperture : n == "offCentre" ? &p->pickups.offCentre : n == "relief" ? &p->relief : n == "touch" ? &p->touch : nullptr;
   if (n == "frets") { p->frets = int(v); return 1; }
+  if (n == "reach") { p->reach = int(v); return 1; }
   if (!x) return 0;
   *x = v;
   return 1;
 }
-API void rs_strp_string(StringParams *p, unsigned i, double f, double T, double B, double core) {
+API void rs_strp_string(StringParams *p, unsigned i, double f, double T, double B, double core, double pole) {
   p->strings[i].f = f;
   p->strings[i].T = T;
   p->strings[i].B = B;
   p->strings[i].core = core;
+  p->strings[i].pole = pole;
 }
+API void rs_strp_neck(StringParams *p, unsigned i, double f, double Q, double kg) { p->necks[i] = {f, Q, kg}; }
 API double rs_fret_length(double fret, double scale) { return fretLength(fret, scale); }
 API unsigned rs_mode_counts(const StringParams *p, unsigned *out) {
   const auto c = modeCounts(*p);
   std::copy(c.begin(), c.end(), out);
   return unsigned(c.size());
 }
-API void rs_fret_gaps(const StringParams *p, int fret, double action, double relief, double *out) {
-  const auto g = fretGaps(*p, fret, action, relief);
-  out[0] = g[0].x; out[1] = g[0].gap; out[2] = g[1].x; out[3] = g[1].gap;
+/** The frets' shared tables one after another (SZ, FH, QF, FR, BF, NW); returns how many floats. */
+API unsigned rs_fret_tables(const StringParams *p, unsigned row, float *out) {
+  const FretTables t = fretTables(*p, row);
+  float *o = out;
+  for (const auto *v : {&t.SZ, &t.FH, &t.QF, &t.FR, &t.BF, &t.NW}) o = std::copy(v->begin(), v->end(), o);
+  return unsigned(o - out);
 }
+API double rs_neck_mobility(const StringParams *p, double w) { return neckMobility(*p, w); }
+API double rs_string_pickup_gain(const StringParams *p, unsigned si) { return pickupGain(*p, si); }
 API void rs_pluck_weights(const StringParams *p, unsigned si, unsigned N, double L, double x, double width,
                           double angle, float *out) {
   pluckWeights(*p, si, N, L, x, width, angle, std::span<float>(out, 2 * N));
@@ -596,8 +604,8 @@ API unsigned rs_slide_steps(int from, int to, double dur, double *out) {
 }
 API double rs_bend_tension(const StringModel *m, unsigned s, double semis) { return bendTension(*m, s, semis); }
 
-static TableOpts optsOf(const double *o) { return o ? TableOpts{o[0], o[1], o[2], o[3]} : TableOpts{}; }
-// a model: frets (n of them; 0: all open), opts: age, pickup, action, relief (null: defaults)
+static TableOpts optsOf(const double *o) { return o ? TableOpts{o[0], o[1], o[2]} : TableOpts{}; }
+// a model: frets (n of them; 0: all open), opts: age, pickup, action (null: defaults)
 API StringModel *rs_str_model(const StringParams *p, double fs, const int *frets, unsigned n, const double *opts) {
   return new StringModel(stringModel(*p, fs, std::vector<int>(frets, frets + n), optsOf(opts)));
 }
@@ -606,7 +614,6 @@ API unsigned rs_str_M(const StringModel *m) { return m->M; }
 API unsigned rs_str_N(const StringModel *m, unsigned s) { return m->Ns[s]; }
 API unsigned rs_str_start(const StringModel *m, unsigned s) { return m->starts[s]; }
 API double rs_str_beta(const StringModel *m, unsigned s) { return m->betas[s]; }
-API double rs_str_gap(const StringModel *m, unsigned s, unsigned j) { return m->gaps[s][j]; }
 API const float *rs_str_table(const StringModel *m, unsigned k) { return m->t[k].data(); }
 
 API StringEngine *rs_stre_new() { return new StringEngine(); }
@@ -615,8 +622,8 @@ API void rs_stre_set_model(StringEngine *e, const StringModel *m) { e->setModel(
 API void rs_stre_set_opts(StringEngine *e, const double *opts) { e->model().opts = optsOf(opts); }
 API void rs_stre_fret(StringEngine *e, unsigned s, int fret, int at) { e->fret(s, fret, at); }
 API void rs_stre_pluck(StringEngine *e, unsigned s, double x, double width, double angle, double force, double time,
-                       int at) {
-  e->pluck(s, Pluck{x, width, angle, force, time}, at);
+                       double slip, int at) {
+  e->pluck(s, Pluck{x, width, angle, force, time, slip}, at);
 }
 API void rs_stre_damp(StringEngine *e, unsigned s, double rate, int at) { e->damp(s, rate, at); }
 API void rs_stre_bend(StringEngine *e, unsigned s, double semis, double vib, int at) { e->bend(s, semis, vib, at); }
@@ -658,7 +665,7 @@ Host hostOf(SimBox *b, double rate) { return Host{rate, [b] { return b->now; }};
 Post postOf(SimBox *b) { return [b](const Report &r) { b->reports.push_back(r); }; }
 std::optional<double> opt(double v) { return std::isnan(v) ? std::nullopt : std::optional<double>(v); }
 AmpKnobs knobsOf(const double *k) { return k ? AmpKnobs{opt(k[0]), opt(k[1]), opt(k[2]), opt(k[3])} : AmpKnobs{}; }
-TableOpts tablesOf(const double *t) { return t ? TableOpts{t[0], t[1], t[2], t[3]} : TableOpts{}; }
+TableOpts tablesOf(const double *t) { return t ? TableOpts{t[0], t[1], t[2]} : TableOpts{}; }
 }  // namespace
 
 API double rs_peak_of(const float *x, unsigned n) { return peakOf(std::span<const float>(x, n)); }
@@ -780,7 +787,7 @@ API void rs_ksim_mic(SimBox *b, const char *mic, double gain, const double *outs
   b->k->onMessage(m);
 }
 
-// a string instrument; tables: age, pickup, action, relief; knobs: tone, drive, mid, inGain (NaN: unset)
+// a string instrument; tables: age, pickup, action; knobs: tone, drive, mid, inGain (NaN: unset)
 API SimBox *rs_ssim_new(const char *inst, double fs, const double *tables, double gain, int guitarAmp,
                         const double *knobs, double rate) {
   auto *b = new SimBox();
@@ -790,10 +797,10 @@ API SimBox *rs_ssim_new(const char *inst, double fs, const double *tables, doubl
   b->sim = std::move(s);
   return b;
 }
-// how: x, width, angle, force, time (null: no pluck); hold, at, later NaN: none
+// how: x, width, angle, force, time, slip (null: no pluck); hold, at, later NaN: none
 API void rs_ssim_note(SimBox *b, unsigned s, int fret, const double *how, double hold, double at, double later) {
   StringNote n{s, fret, std::nullopt, opt(hold), opt(at), opt(later)};
-  if (how) n.how = Pluck{how[0], how[1], how[2], how[3], how[4]};
+  if (how) n.how = Pluck{how[0], how[1], how[2], how[3], how[4], how[5]};
   b->s->onMessage(n);
 }
 API void rs_ssim_off(SimBox *b, unsigned s, double damp, double at, double later) {
@@ -886,15 +893,15 @@ API double rs_kick_hold(const char *inst) { return kickHold(inst); }
 API double rs_kick_out_gain(const char *inst, const char *mic) { return kickOutGain(inst, mic); }
 API const char *rs_kick_mic_default(const char *inst) { return (out = kickMicDefault(inst)).c_str(); }
 
-// out: age, pickup, action, relief / tone, drive, mid, inGain (nan: unset) / x, width, angle, force, time
-API void rs_string_tables_for(const char *inst, const Settings *ui, double *o) { const TableOpts t = stringTablesFor(inst, *ui); o[0] = t.age; o[1] = t.pickup; o[2] = t.action; o[3] = t.relief; }
+// out: age, pickup, action / tone, drive, mid, inGain (nan: unset) / x, width, angle, force, time
+API void rs_string_tables_for(const char *inst, const Settings *ui, double *o) { const TableOpts t = stringTablesFor(inst, *ui); o[0] = t.age; o[1] = t.pickup; o[2] = t.action; }
 API void rs_string_amp_for(const char *inst, const Settings *ui, double *o) {
   const AmpKnobs k = stringAmpFor(inst, *ui);
   o[0] = k.tone.value_or(NAN); o[1] = k.drive.value_or(NAN); o[2] = k.mid.value_or(NAN); o[3] = k.inGain.value_or(NAN);
 }
 API void rs_string_pluck_how(const char *inst, const Settings *ui, unsigned s, int fret, double vel, int pull, double *o) {
   const Pluck p = pull ? pullHow(inst, *ui, s, fret) : pluckHow(inst, *ui, s, fret, vel);
-  o[0] = p.x; o[1] = p.width; o[2] = p.angle; o[3] = p.force; o[4] = p.time;
+  o[0] = p.x; o[1] = p.width; o[2] = p.angle; o[3] = p.force; o[4] = p.time; o[5] = p.slip;
 }
 API double rs_string_hold_damp(const char *inst, const Settings *ui) { return holdDamp(inst, *ui); }
 // busy: a mask of strings; out: s, fret, cost (s -1: none)

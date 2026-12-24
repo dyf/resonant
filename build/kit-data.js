@@ -38,13 +38,14 @@ import { PIECES } from '../src/core/kit.js';
 import { DRUM_GESTURES } from '../src/instruments/gestures.js';
 import { kitTemplates } from '../src/engine/wgsl-kit.js';
 import { DRUM2_KIND } from '../src/kick/wgsl.js';
-import { BASS_KIND, GUITAR_KIND } from '../src/strings/wgsl.js';
+import { BASS_KIND, GUITAR_KIND, stringCap } from '../src/strings/wgsl.js';
+import { BASS_DEFAULTS, GUITAR_DEFAULTS } from '../src/strings/model.js';
 
 /** The assemblies the kernels are compiled with (src/engine/c.js emitC). */
 export const ASSEMBLIES = [DRUM2, BASS, GUITAR];
 const ARRAY_KIND = { coef: 'ArrayKind::coef', state: 'ArrayKind::state', index: 'ArrayKind::index' };
 /** The most each assembly's GPU kernel holds (its kit slot's regions are sized for it), and what a retuning carries. */
-const GPU_CAP = { drum2: [DRUM2_CAP, DRUM2_CARRY] };
+const GPU_CAP = { drum2: [DRUM2_CAP, DRUM2_CARRY], bass: [stringCap(BASS, BASS_DEFAULTS.reach), []], guitar: [stringCap(GUITAR, GUITAR_DEFAULTS.reach), []] };
 const capOf = (a) => GPU_CAP[a.id] ?? [{ M: a.maxModes, ...Object.fromEntries(a.parts.map((_, i) => [`e${i}`, 0])) }, []];
 
 /** An array's size as [count index, constant]: size(c) = c[count] + constant, checked on two assignments. */
