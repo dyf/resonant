@@ -128,7 +128,8 @@ test('toms: where the stick lands changes the sound; the centre leaves the ring 
   const { strikeWeights, micWeights } = await import('../../src/kick/model.js');
   const ui = { size: 12, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 }, m = tom.build(ui, 48000);
   const centre = strikeWeights(m, 0), edge = strikeWeights(m, 0.8);
-  m.kept.forEach((md, i) => { if (md.m >= 2 && md.head === 0) assert.ok(Math.abs(centre[i]) < 1e-3 * Math.max(...edge.map(Math.abs)), `mode m=${md.m} at the centre`); });
+  // (the finer shapes, an even head's: the lugs mix the low ones, a little of each in every one)
+  m.kept.forEach((md, i) => { if (i >= m.lugs.shapes.length && md.m >= 2 && md.head === 0) assert.ok(Math.abs(centre[i]) < 1e-3 * Math.max(...edge.map(Math.abs)), `mode m=${md.m} at the centre`); });
   assert.ok(strikeWeights(m, 0.8) === edge, 'cached');
   const hit = (w) => {
     const e = new KickEngine();

@@ -72,12 +72,12 @@ export const kick = {
   /**
    * Boom and punch: the lowest coupled mode in which the heads move together
    * (little air compressed) and the strongest compressing one, from the m = 0
-   * modes below 400 Hz and the axisymmetric air modes.
+   * modes below 400 Hz and the axisymmetric air modes (with uneven lugs, whose shapes mix: from every mode).
    */
   tones(model) {
-    const { kept, W, CW, rowPtr, col, val, cav } = model;
-    const sel = []; kept.forEach((md, i) => { if (md.m === 0 && W[i] < 2 * Math.PI * 400) sel.push(i); });
-    const ks = []; cav.forEach((c, k) => { if (c.m === 0) ks.push(k); });
+    const { kept, W, CW, rowPtr, col, val, cav, lugs } = model;
+    const sel = []; kept.forEach((md, i) => { if ((lugs || md.m === 0) && W[i] < 2 * Math.PI * 400) sel.push(i); });
+    const ks = []; cav.forEach((c, k) => { if (lugs || c.m === 0) ks.push(k); });
     const n = sel.length + ks.length, A = new Float64Array(n * n), pos = new Map(sel.map((i, r) => [i, r]));
     sel.forEach((i, r) => { A[r * n + r] = W[i] * W[i]; });
     ks.forEach((k, kk) => {

@@ -50,20 +50,39 @@ struct KickParams {
   std::optional<std::array<double, 3>> topMic;   // [distance from the axis / a, height, angle]
   double frontDist = 1.0;
   double echoN = 0, echoAlpha = 0.3, echoGain = 0;   // the shell's echo above fmaxCav (src/kick/model.js echoBank)
+  // the toms' fuller physics (src/kick/model.js KICK_DEFAULTS whole): uneven lugs, every shape both ways, radiation
+  // shape by shape, the travel time to the mic; what the mount takes; the plastic's loss and friction
+  double whole = 0, lugSpread = 0, lugTurn = 0;
+  std::array<double, 3> mount = {0, 0, 0};
+  double hfLevel = 1000, friction = 0;
 };
 
-/** A head mode: J_m(j r/a) cos(m theta) on head 0 (batter) or 1 (resonant). */
+/** A head mode: J_m(j r/a) cos(m theta) (sg 1: sin) on head 0 (batter) or 1 (resonant). */
 struct HeadMode {
   int head;
   unsigned m;
   double j, w, norm, Jm1, kin, reach, lam, vol;
+  int sg = 0;
 };
-/** An air mode of the shell: J_m(s r/a) cos(m theta) cos(p pi z/L). */
+/** An air mode of the shell: J_m(s r/a) cos(m theta) (sg 1: sin) cos(p pi z/L). */
 struct AirMode {
   unsigned m;
   double s;
   unsigned p;
   double w, Js, sk;
+  int sg = 0;
+};
+/** The low shapes of a head whose lugs are not equally tight (src/kick/model.js lugShapes). */
+struct LugShapes {
+  struct Shape {
+    unsigned m;
+    double j;
+    int sg;
+  };
+  std::vector<Shape> shapes;                 // the even head's
+  std::vector<double> V;                     // rows: the uneven head's shapes in them
+  std::vector<double> lam, jj;               // (w a / c)^2, and j^2 as the stretch sees it
+  std::array<std::vector<double>, 3> axi;    // how much of each is m = 0, m = 1 along x, m = 1 along y
 };
 
 struct KickModel {
@@ -72,19 +91,20 @@ struct KickModel {
   unsigned M, Mb, Mr;
   bool port;
   unsigned NC;
-  std::vector<float> A1, A2, K1, K2, UD, UDH, LAM, KIN, VOL, W, TOP0, TOP;   // M each
+  std::vector<float> A1, A2, K1, K2, UD, UDH, LAM, KIN, VOL, W, TOP0, TOS0, TOP, TOS;   // M each
   std::vector<float> CW, B1, B2, CUDH, OUT;                                  // NC each
   std::vector<std::int32_t> rowPtr, col;                                     // the air coupling, by air mode
   std::vector<float> val;
   unsigned NE = 0;
   std::vector<float> EB1, EB2, EG, EO;                                       // the shell's echo, NE each
-  double betaB, betaR;
+  double betaB, betaR, stretch;
   struct { double Mm, Rm, Mf, Rf, Cf; } room;
   double beaterMass;
   struct { double delay, gain; } front;
   std::vector<std::string> ids;   // each mode's identity, to carry motion over a retuning
   std::vector<HeadMode> kept;
   std::vector<AirMode> cav;
+  std::shared_ptr<const LugShapes> lugs;   // the first of kept are its even shapes, the first modes its uneven ones
 
   // caches (strikeWeights, micWeights)
   mutable std::mutex cacheLock;
@@ -95,9 +115,9 @@ struct KickModel {
 /** The model the engine runs, at simulation rate fs. */
 std::shared_ptr<const KickModel> kickModel(const KickParams &p, double fs = 48000);
 
-/** The batter modes' weights for a stroke at fraction f of the radius (cached per 1/40). */
-std::shared_ptr<const std::vector<float>> strikeWeights(const KickModel &model, double f);
-/** The close mic's weights after a stroke at angle phi (nullptr without a close mic; cached per 1/64 turn). */
+/** The batter modes' weights for a stroke at fraction f of the radius, at angle phi (cached per 1/40 and 1/64 turn). */
+std::shared_ptr<const std::vector<float>> strikeWeights(const KickModel &model, double f, double phi = 0);
+/** The close mic's weights (TOP then TOS, 2 M) after a stroke at angle phi (nullptr without a close mic; cached per 1/64 turn). */
 std::shared_ptr<const std::vector<float>> micWeights(const KickModel &model, double phi);
 
 /** The batter's low modes on a display grid: model mode indices, and count x NI shapes. */
@@ -136,7 +156,7 @@ class KickEngine {
   void rebuild(std::shared_ptr<const KickModel> m);
   void setBeater(const Beater &b);
   void setKin(std::span<const float> w);
-  void setTop(std::span<const float> w);
+  void setTop(std::span<const float> w);   // TOP then TOS (micWeights)
   void setOutside(const Outside &o);
 
   /** The beater leaves the pedal at v m/s; hold > 0 keeps pushing it (N). Takes effect at the next run. */
@@ -155,6 +175,7 @@ class KickEngine {
   Assembly &assembly() { return *c_; }
 
  private:
+  std::vector<float> mic() const;   // the close mic's weights as they stand
   std::shared_ptr<const KickModel> model_;
   std::unique_ptr<Assembly> c_;
   std::vector<AsmEventAt> events_;

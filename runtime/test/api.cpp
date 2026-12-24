@@ -409,6 +409,7 @@ API int rs_kickp_set(KickParams *p, const char *name, double v) {
     : n == "fmaxCav" ? &p->fmaxCav : n == "beatX" ? &p->beatX : n == "beatRad" ? &p->beatRad : n == "t60" ? &p->t60
     : n == "hfDb" ? &p->hfDb : n == "cavQ" ? &p->cavQ : n == "radOff" ? &p->radOff : n == "portQ" ? &p->portQ : n == "keep" ? &p->keep
     : n == "maxModes" ? &p->maxModes : n == "beaterMass" ? &p->beaterMass : n == "frontDist" ? &p->frontDist
+    : n == "whole" ? &p->whole : n == "lugSpread" ? &p->lugSpread : n == "lugTurn" ? &p->lugTurn : n == "hfLevel" ? &p->hfLevel : n == "friction" ? &p->friction
     : n == "echoN" ? &p->echoN : n == "echoAlpha" ? &p->echoAlpha : n == "echoGain" ? &p->echoGain : nullptr;
   if (!f) return 0;
   *f = v;
@@ -419,6 +420,7 @@ API int rs_kickp_list(KickParams *p, const char *name, const double *v, unsigned
   const std::string s = name;
   if (s == "strikeAt") p->strikeAt.assign(v, v + n);
   else if (s == "mic") std::copy_n(v, 3, p->mic.begin());
+  else if (s == "mount") std::copy_n(v, 3, p->mount.begin());
   else if (s == "topMic") { if (n) p->topMic = std::array<double, 3>{v[0], v[1], v[2]}; else p->topMic.reset(); }
   else return 0;
   return 1;
@@ -436,7 +438,7 @@ API unsigned rs_kick_size(const KickPtr *m, int what) {
 API const float *rs_kick_array(const KickPtr *m, const char *name) {
   const KickModel &k = **m;
   const std::map<std::string, const std::vector<float> *> a = {{"A1", &k.A1}, {"A2", &k.A2}, {"K1", &k.K1}, {"K2", &k.K2},
-    {"UD", &k.UD}, {"UDH", &k.UDH}, {"LAM", &k.LAM}, {"KIN", &k.KIN}, {"VOL", &k.VOL}, {"W", &k.W}, {"TOP0", &k.TOP0},
+    {"UD", &k.UD}, {"UDH", &k.UDH}, {"LAM", &k.LAM}, {"KIN", &k.KIN}, {"VOL", &k.VOL}, {"W", &k.W}, {"TOP0", &k.TOP0}, {"TOS0", &k.TOS0}, {"TOS", &k.TOS},
     {"TOP", &k.TOP}, {"CW", &k.CW}, {"B1", &k.B1}, {"B2", &k.B2}, {"CUDH", &k.CUDH}, {"OUT", &k.OUT}, {"val", &k.val},
     {"EB1", &k.EB1}, {"EB2", &k.EB2}, {"EG", &k.EG}, {"EO", &k.EO}};
   auto it = a.find(name);
@@ -446,25 +448,25 @@ API const std::int32_t *rs_kick_index(const KickPtr *m, int what) { return what 
 API double rs_kick_scalar(const KickPtr *m, const char *name) {
   const KickModel &k = **m;
   const std::string n = name;
-  return n == "h" ? k.h : n == "betaB" ? k.betaB : n == "betaR" ? k.betaR : n == "Mm" ? k.room.Mm : n == "Rm" ? k.room.Rm
+  return n == "h" ? k.h : n == "betaB" ? k.betaB : n == "betaR" ? k.betaR : n == "stretch" ? k.stretch : n == "Mm" ? k.room.Mm : n == "Rm" ? k.room.Rm
     : n == "Mf" ? k.room.Mf : n == "Rf" ? k.room.Rf : n == "Cf" ? k.room.Cf : n == "beaterMass" ? k.beaterMass
     : n == "delay" ? k.front.delay : n == "gain" ? k.front.gain : -12345;
 }
-// a kept mode's field: 0 head, 1 m, 2 j, 3 w, 4 norm, 5 Jm1, 6 kin, 7 reach, 8 lam, 9 vol
+// a kept mode's field: 0 head, 1 m, 2 j, 3 w, 4 norm, 5 Jm1, 6 kin, 7 reach, 8 lam, 9 vol, 10 sg
 API double rs_kick_kept(const KickPtr *m, unsigned i, int f) {
   const HeadMode &d = (*m)->kept[i];
-  const double v[] = {double(d.head), double(d.m), d.j, d.w, d.norm, d.Jm1, d.kin, d.reach, d.lam, d.vol};
+  const double v[] = {double(d.head), double(d.m), d.j, d.w, d.norm, d.Jm1, d.kin, d.reach, d.lam, d.vol, double(d.sg)};
   return v[f];
 }
-// an air mode's field: 0 m, 1 s, 2 p, 3 w, 4 Js, 5 sk
+// an air mode's field: 0 m, 1 s, 2 p, 3 w, 4 Js, 5 sk, 6 sg
 API double rs_kick_cav(const KickPtr *m, unsigned k, int f) {
   const AirMode &c = (*m)->cav[k];
-  const double v[] = {double(c.m), c.s, double(c.p), c.w, c.Js, c.sk};
+  const double v[] = {double(c.m), c.s, double(c.p), c.w, c.Js, c.sk, double(c.sg)};
   return v[f];
 }
 API const char *rs_kick_id(const KickPtr *m, unsigned i) { return (*m)->ids[i].c_str(); }
 // valid while the model lives (its cache keeps them)
-API const float *rs_strike_weights(const KickPtr *m, double f) { return strikeWeights(**m, f)->data(); }
+API const float *rs_strike_weights(const KickPtr *m, double f, double phi) { return strikeWeights(**m, f, phi)->data(); }
 API const float *rs_mic_weights(const KickPtr *m, double phi) { auto w = micWeights(**m, phi); return w ? w->data() : nullptr; }
 
 API KickDisplay *rs_kick_display(const KickPtr *m, const Grid *g, double fmax) { return new KickDisplay(kickDisplay(**m, *g, fmax)); }
@@ -883,7 +885,8 @@ API const char *rs_kick_params_json(const char *inst, const Settings *ui) {
         (P.strikeAt.empty() ? std::string("null") : jsonList(P.strikeAt)) + ",\"keep\":" + json(P.keep) + ",\"maxModes\":" + json(P.maxModes) +
         ",\"beaterMass\":" + json(P.beaterMass) + ",\"mic\":" + jsonList(P.mic) + ",\"radOff\":" + json(P.radOff) + ",\"topMic\":" + (P.topMic ? jsonList(*P.topMic) : "null") +
         ",\"frontDist\":" + json(P.frontDist) + ",\"echoN\":" + json(P.echoN) + ",\"echoAlpha\":" + json(P.echoAlpha) +
-        ",\"echoGain\":" + json(P.echoGain) + "}";
+        ",\"echoGain\":" + json(P.echoGain) + ",\"whole\":" + json(P.whole) + ",\"lugSpread\":" + json(P.lugSpread) + ",\"lugTurn\":" + json(P.lugTurn) +
+        ",\"mount\":" + jsonList(P.mount) + ",\"hfLevel\":" + json(P.hfLevel) + ",\"friction\":" + json(P.friction) + "}";
   return out.c_str();
 }
 // out: K, p, lam; speed; hold; out gain for mic

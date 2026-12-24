@@ -22,6 +22,7 @@
  */
 import { besselJAll, besselTable, besselJ } from './bessel.js';
 import { sin, cos, exp } from '../engine/math.js';
+import { eigh } from '../modal/eigh.js';
 
 export const RHO = 1.21, C_AIR = 343;
 const MMAX = 40, XMAX = 520;
@@ -46,6 +47,14 @@ export const KICK_DEFAULTS = {
   frontDist: 1.0,                           // front mic: distance in front of the resonant head
   echoN: 0, echoAlpha: 0.3, echoGain: 0,    // the shell's echo above fmaxCav (src/parts/components.js shellEcho): how many
                                             // resonators (0: none), what the walls and pillow absorb, its level
+  // the toms' fuller physics (the kick has the simpler one still): lugs not quite equally tight, so a head's shapes mix
+  // and each sideways one splits in two; the air and the bottom head turned both ways; each shape radiating as it does;
+  // the time sound takes from each point of the head to the mic
+  whole: 0,
+  lugSpread: 0, lugTurn: 0,                 // the lugs' tensions: their spread (standard deviation / mean); how the drum is turned (rad)
+  mount: [0, 0, 0],                         // 1/s: what the shell takes, giving on its mount: bouncing, rocking one way and the other
+  hfLevel: 1000,                            // Hz: the plastic's loss (hfDb, dB/s) rises as f^2 and levels off round here
+  friction: 0,                              // s: the plastic's friction as the head stretches: tension = stretch + friction d(stretch)/dt
 };
 
 /** How fast the air in the shell loses its sound to the walls and the pillow, nepers a second (Sabine). */
@@ -128,24 +137,136 @@ function discWeight(T, m, j, a, norm, { x0, rad }) {
   return norm * T.at(m, (j * x0) / a) * (kr < 1e-9 ? 1 : (2 * T.at(1, kr)) / kr);
 }
 
+/** One drum's six lugs: how far each is from the mean tension, in standard deviations. */
+const LUGS = [-0.609318, -0.145514, 1.641788, 0.665156, -1.571396, 0.019285];
+const LOW = 20;   // shapes with j below this feel the lugs; the finer ones mix too little to hear (0.2-0.5 dB, no pitch)
+/** A shape's angular factor: cos(m t), or sin(m t) for the one turned a quarter wave. */
+const turned = (sg, x) => (sg ? sin(x) : cos(x));
+
+/** Gauss-Legendre nodes and weights on 0..1. */
+function gauss(n) {
+  const x = new Float64Array(n), w = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let z = cos((Math.PI * (i + 0.75)) / (n + 0.5)), d = 1;
+    for (let it = 0; it < 30; it++) {
+      let p = 1, o = 0;
+      for (let l = 1; l <= n; l++) { const y = ((2 * l - 1) * z * p - (l - 1) * o) / l; o = p; p = y; }
+      d = (n * (z * p - o)) / (z * z - 1); z -= p / d;
+    }
+    x[i] = (z + 1) / 2; w[i] = 1 / ((1 - z * z) * d * d);
+  }
+  return { x, w };
+}
+
+/**
+ * The low shapes of a head whose lugs are not equally tight. The tension in the head's plane obeys Laplace's equation, so
+ * the lugs' unevenness reaches inwards as (r/a)^q cos(q theta), q = 1, 2, 3 (six lugs show no more). In units of the
+ * mean tension and the radius: the stiffness is j^2 on the diagonal plus spread K, K_ij = int f grad phi_i . grad phi_j
+ * over the even head's shapes; its eigenvectors are the uneven head's shapes. The tuning does not enter: one for all.
+ * -> { shapes: [{ m, j, sg }], V: rows, the uneven head's shapes in the even ones, lam: (w a / c)^2, jj: j^2 as the
+ *      stretch sees it, axi: how much of each is m = 0, m = 1 along x, m = 1 along y }
+ */
+const lugCache = new Map();
+export function lugShapes(spread) {
+  let S = lugCache.get(spread);
+  if (S) return S;
+  const shapes = [], T = J();
+  for (const sg of [0, 1]) for (let m = sg; m <= MMAX; m++) for (const j of jZeros(m, LOW)) shapes.push({ m, j, sg });
+  const N = shapes.length, NT = 64, NR = 64, g = gauss(NR), dt = (2 * Math.PI) / NT;
+  const f = [];   // the tension's change at the angles, for q = 1, 2, 3
+  for (let q = 1; q <= 3; q++) {
+    let a = 0, b = 0;
+    for (let l = 0; l < 6; l++) { a += LUGS[l] * cos((q * l * Math.PI) / 3); b += LUGS[l] * sin((q * l * Math.PI) / 3); }
+    const k = (q < 3 ? 2 : 1) / 6, y = new Float64Array(NT);
+    for (let t = 0; t < NT; t++) y[t] = k * (a * cos(q * t * dt) + b * sin(q * t * dt));
+    f.push(y);
+  }
+  const rad = shapes.map(({ m, j, sg }) => {
+    const Jm1 = besselJAll(j, m + 1)[m + 1], no = 1 / Math.sqrt(((m === 0 ? 2 * Math.PI : Math.PI) / 2) * Jm1 * Jm1);
+    const dr = new Float64Array(NR), dq = new Float64Array(NR), c = new Float64Array(NT), s = new Float64Array(NT);
+    for (let i = 0; i < NR; i++) { const x = j * g.x[i], v = T.at(m, x); dr[i] = no * j * ((m / x) * v - T.at(m + 1, x)); dq[i] = no * (m / g.x[i]) * v; }
+    for (let t = 0; t < NT; t++) { c[t] = turned(sg, m * t * dt); s[t] = sg ? cos(m * t * dt) : -sin(m * t * dt); }
+    return { dr, dq, c, s };
+  });
+  const A = new Float64Array(N * N);
+  for (let i = 0; i < N; i++) for (let k = i; k < N; k++) {
+    const x = rad[i], y = rad[k];
+    let sum = 0;
+    for (let q = 1; q <= 3; q++) {
+      const fq = f[q - 1];
+      let ar = 0, aq = 0, br = 0, bq = 0;
+      for (let t = 0; t < NT; t++) { ar += x.c[t] * y.c[t] * fq[t]; aq += x.s[t] * y.s[t] * fq[t]; }
+      for (let r = 0; r < NR; r++) {
+        let w = g.w[r] * g.x[r];
+        for (let p = 0; p < q; p++) w *= g.x[r];
+        br += w * x.dr[r] * y.dr[r]; bq += w * x.dq[r] * y.dq[r];
+      }
+      sum += (ar * br + aq * bq) * dt;
+    }
+    A[i * N + k] = A[k * N + i] = spread * sum + (i === k ? shapes[i].j * shapes[i].j : 0);
+  }
+  const { values: lam, vectors: V } = eigh(A, N), jj = new Float64Array(N), axi = [new Float64Array(N), new Float64Array(N), new Float64Array(N)];
+  for (let q = 0; q < N; q++) shapes.forEach(({ m, j, sg }, i) => {
+    const v = V[q * N + i], v2 = v * v;
+    jj[q] += v2 * j * j;
+    if (m === 0) axi[0][q] += v2; else if (m === 1) axi[1 + sg][q] += v2;
+  });
+  S = { shapes, V, lam, jj, axi };
+  lugCache.set(spread, S);
+  return S;
+}
+/** Weights given for the even head's low shapes (the first of w), as the uneven head's shapes see them. */
+function mixed(lugs, w) {
+  if (!lugs) return w;
+  const N = lugs.shapes.length, out = w.slice();
+  for (let q = 0; q < N; q++) {
+    let s = 0;
+    for (let i = 0; i < N; i++) s += lugs.V[q * N + i] * w[i];
+    out[q] = s;
+  }
+  return out;
+}
+
+/** What a head's shape m, j, moving at w, loses to the air on its open side: Rayleigh's integral in the far field, 1/s. */
+let sphere = null;
+function radiates(m, j, w, norm, Jm1, a) {
+  const k = w / C_AIR, T = J();
+  if (k * a < 0.25 * m) return 0;   // nothing at all below this
+  sphere ??= gauss(32);
+  let s = 0;
+  for (let i = 0; i < 32; i++) {
+    const sn = sin((sphere.x[i] * Math.PI) / 2), x = k * a * sn;
+    let dn = j * j - x * x;
+    if (Math.abs(dn) < 1e-3) dn = 1e-3;
+    const I = (a * a * j * Jm1 * T.at(m, x)) / dn;
+    s += I * I * sn * sphere.w[i];
+  }
+  return ((RHO * C_AIR * k * k) / (8 * Math.PI * Math.PI)) * norm * norm * 4 * Math.PI * Math.PI * (m === 0 ? 2 * Math.PI : Math.PI) * s * (Math.PI / 2);
+}
+
 /**
  * Where a stroke lands: the batter modes' weights (KIN) for a stroke at fraction f of the radius from the
- * centre. The heads, the shell and the air are symmetric about the axis, so only the distance matters to the
- * sound (the angle turns the picture, and the kick's inside mic and port a little: left out). Cached per model.
+ * centre, at angle phi. With even lugs the heads, the shell and the air are symmetric about the axis, so only the
+ * distance matters to the sound (the angle turns the picture, and the kick's inside mic and port a little: left out);
+ * the shapes uneven lugs make stay where they are, so there the angle matters. Cached per model.
  */
-export function strikeWeights(model, f) {
-  const P = model.P, a = P.a, T = J(), lim = Math.max(0, 0.95 - P.beatRad / a);
+export function strikeWeights(model, f, phi = 0) {
+  const P = model.P, a = P.a, lim = Math.max(0, 0.95 - P.beatRad / a);
   const fr = Math.round(Math.min(lim, Math.max(0, f)) * 40) / 40;   // 40 steps across the radius
+  const q = model.lugs ? turn64(phi) : 0, key = fr * 1000 + q / 100;
   const cache = (model.strikeCache ??= new Map());
-  let w = cache.get(fr);
-  if (!w) {
-    const disc = beaterDisc(fr * a, P.beatRad);
-    w = new Float32Array(model.M);
-    model.kept.forEach((md, i) => { if (md.head === 0) w[i] = discWeight(T, md.m, md.j, a, md.norm, disc); });
-    cache.set(fr, w);
-  }
+  let w = cache.get(key);
+  if (!w) { w = landing(model.kept, model.lugs, P, model.M, fr * a, (q / 64) * 2 * Math.PI); cache.set(key, w); }
   return w;
 }
+/** The weights of a stroke x0 metres from the centre at angle phi. */
+function landing(kept, lugs, P, M, x0, phi) {
+  const T = J(), disc = beaterDisc(x0, P.beatRad), w = new Float32Array(M), low = lugs ? lugs.shapes.length : 0;
+  kept.forEach((md, i) => { if (md.head === 0) w[i] = discWeight(T, md.m, md.j, P.a, md.norm, disc) * (i < low ? turned(md.sg, md.m * (phi + P.lugTurn)) : 1); });
+  return mixed(lugs, w);
+}
+/** An angle as 0..63 sixty-fourths of a turn. */
+const turn64 = (x) => ((Math.round((x / (2 * Math.PI)) * 64) % 64) + 64) % 64;
 
 /**
  * A close mic over the batter, Rayleigh's integral without the travel time: the pressure is sum_i TOP_i a_i''
@@ -175,19 +296,75 @@ function closeMic(kept, a, [fm, hm], TOP0) {
     TOP0[i] = (RHO / (2 * Math.PI)) * md.norm * s * dA;
   });
 }
-/** The close mic's weights when it sits at angle psi from the stroke's direction: the modes are cos(m theta). */
-function micTurn(kept, TOP0, psi) {
-  const w = new Float32Array(TOP0.length);
-  kept.forEach((md, i) => { w[i] = TOP0[i] * cos(md.m * psi); });
+/**
+ * The mic over the batter with the time sound takes to it from each point of the head: p(t) = rho / (2 pi) int
+ * a''(t - R/c) / R. A mode rings at one frequency, so a delay turns it: the pressure is sum_i TOP_i a_i'' + TOS_i a_i'
+ * with TOP the integral of cos(w R/c) / R and TOS w times that of sin(w R/c) / R (R from the head's nearest point: the
+ * delay all share is left out). The integral round the head is done at every 200 Hz and read between with a cubic;
+ * its phase is taken from the middle distance, so it turns slowly from one frequency to the next.
+ */
+function travelMic(kept, a, [fm, hm], TOP0, TOS0) {
+  let jm = 0, wm = 0, mm = 0;
+  for (const md of kept) if (md.head === 0) { jm = Math.max(jm, md.j); wm = Math.max(wm, md.w); mm = Math.max(mm, md.m); }
+  const NR = Math.max(48, Math.ceil(1.5 * jm)), NT = 80, dw = 2 * Math.PI * 200, NF = Math.floor(wm / dw) + 4, rm = fm * a, nm = mm + 1, T = J();
+  const R = new Float64Array(NR * NT), ct = new Float64Array(NT * nm);
+  let near = Infinity, far = 0;
+  for (let t = 0; t < NT; t++) {
+    const th = ((t + 0.5) / NT) * Math.PI, c = cos(th);
+    for (let m = 0; m < nm; m++) ct[t * nm + m] = cos(m * th);
+    for (let r = 0; r < NR; r++) { const x = ((r + 0.5) / NR) * a, y = Math.sqrt(x * x + rm * rm - 2 * x * rm * c + hm * hm); R[r * NT + t] = y; near = Math.min(near, y); far = Math.max(far, y); }
+  }
+  const mid = 0.5 * (near + far), A = new Float64Array(NF * nm * NR), B = new Float64Array(NF * nm * NR), u = new Float64Array(nm), v = new Float64Array(nm);
+  // frequency q - 1 at row q (the cubic reads one below); from one to the next the phase turns by dw (R - mid) / c
+  for (let r = 0; r < NR; r++) {
+    const c = new Float64Array(NT), s = new Float64Array(NT), dc = new Float64Array(NT), ds = new Float64Array(NT);
+    for (let t = 0; t < NT; t++) { const y = R[r * NT + t], p = (dw * (y - mid)) / C_AIR; dc[t] = cos(p); ds[t] = sin(p); c[t] = dc[t] / y; s[t] = -ds[t] / y; }
+    for (let q = 0; q < NF; q++) {
+      u.fill(0); v.fill(0);
+      for (let t = 0; t < NT; t++) {
+        const x = c[t], y = s[t], o = t * nm;
+        for (let m = 0; m < nm; m++) { u[m] += x * ct[o + m]; v[m] += y * ct[o + m]; }
+        c[t] = x * dc[t] - y * ds[t]; s[t] = y * dc[t] + x * ds[t];
+      }
+      for (let m = 0; m < nm; m++) { A[(q * nm + m) * NR + r] = u[m]; B[(q * nm + m) * NR + r] = v[m]; }
+    }
+  }
+  const dA = (a / NR) * ((2 * Math.PI) / NT), n = nm * NR;
+  kept.forEach((md, i) => {
+    if (md.head !== 0) return;
+    const z = md.w / dw, l = Math.floor(z), e = z - l, o = (l * nm + md.m) * NR;
+    const g0 = (-e * (e - 1) * (e - 2)) / 6, g1 = ((e + 1) * (e - 1) * (e - 2)) / 2, g2 = (-(e + 1) * e * (e - 2)) / 2, g3 = ((e + 1) * e * (e - 1)) / 6;
+    let x = 0, y = 0;
+    for (let r = 0; r < NR; r++) {
+      const f = ((r + 0.5) / NR), k = f * a * T.at(md.m, md.j * f), p = o + r;
+      x += k * (g0 * A[p] + g1 * A[p + n] + g2 * A[p + 2 * n] + g3 * A[p + 3 * n]);
+      y += k * (g0 * B[p] + g1 * B[p + n] + g2 * B[p + 2 * n] + g3 * B[p + 3 * n]);
+    }
+    const ph = (md.w * (mid - near)) / C_AIR, c = cos(ph), s = sin(ph), k = (RHO / (2 * Math.PI)) * md.norm * dA;
+    TOP0[i] = k * (x * c - y * s); TOS0[i] = k * (y * c + x * s) * md.w;
+  });
+}
+/**
+ * The close mic's weights when it sits at angle psi from the stroke's direction: the modes are cos(m theta), turning
+ * with the stroke; those the lugs make stay where they are, and the mic at its own angle to them. TOP then TOS.
+ */
+function micTurn({ kept, lugs, P, M, TOP0, TOS0 }, psi) {
+  const one = (T0) => {
+    const w = new Float32Array(M), low = lugs ? lugs.shapes.length : 0;
+    kept.forEach((md, i) => { w[i] = T0[i] * (i < low ? turned(md.sg, md.m * ((P.topMic?.[2] ?? 0) + P.lugTurn)) : cos(md.m * psi)); });
+    return mixed(lugs, w);
+  };
+  const w = new Float32Array(2 * M);
+  w.set(one(TOP0)); if (P.whole) w.set(one(TOS0), M);
   return w;
 }
-/** The close mic's weights after a stroke at angle phi (the modes' frame turns with the stroke). Cached per 1/64 turn. */
+/** The close mic's weights (TOP then TOS) after a stroke at angle phi (the modes' frame turns with the stroke). Cached per 1/64 turn. */
 export function micWeights(model, phi) {
   if (!model.P.topMic) return null;
   const q = ((Math.round(((model.P.topMic[2] - phi) / (2 * Math.PI)) * 64) % 64) + 64) % 64;
   const cache = (model.micCache ??= new Map());
   let w = cache.get(q);
-  if (!w) { w = micTurn(model.kept, model.TOP0, (q / 64) * 2 * Math.PI); cache.set(q, w); }
+  if (!w) { w = micTurn(model, (q / 64) * 2 * Math.PI); cache.set(q, w); }
   return w;
 }
 
@@ -201,10 +378,18 @@ export function kickSystem(p = {}) {
   const reachAt = (P.strikeAt ?? []).map((f) => beaterDisc(f * a, P.beatRad));
   const modes = [];
   let kinMax = 0;
-  for (const [head, c, fmax, sig] of [[0, cB, P.fmaxB, P.sigB], [1, cR, P.fmaxR, P.sigR]]) {
-    const jmax = (2 * Math.PI * fmax * a) / c;
-    for (let m = 0; m <= MMAX; m++) {
+  const lugs = P.whole ? lugShapes(P.lugSpread) : null;
+  // with uneven lugs the batter's low shapes come first (both turns), then its finer ones (one, turning with the stroke),
+  // then the bottom head's (both turns)
+  const lists = lugs
+    ? [[0, cB, P.fmaxB, P.sigB, 0, 0, LOW], [0, cB, P.fmaxB, P.sigB, 1, 0, LOW], [0, cB, P.fmaxB, P.sigB, 0, LOW, XMAX],
+      [1, cR, P.fmaxR, P.sigR, 0, 0, XMAX], [1, cR, P.fmaxR, P.sigR, 1, 0, XMAX]]
+    : [[0, cB, P.fmaxB, P.sigB, 0, 0, XMAX], [1, cR, P.fmaxR, P.sigR, 0, 0, XMAX]];
+  for (const [head, c, fmax, sig, sg, jLo, jHi] of lists) {
+    const jmax = jHi === LOW ? LOW : (2 * Math.PI * fmax * a) / c;
+    for (let m = sg; m <= MMAX; m++) {
       for (const j of jZeros(m, Math.min(jmax, XMAX - 2))) {
+        if (j <= jLo) continue;
         const Jm1 = besselJAll(j, m + 1)[m + 1];
         const norm = 1 / Math.sqrt(sig * (m === 0 ? 2 * Math.PI : Math.PI) * (a * a / 2) * Jm1 * Jm1);
         let kin = 0, reach = 0;
@@ -215,13 +400,13 @@ export function kickSystem(p = {}) {
           kinMax = Math.max(kinMax, reach);
         }
         modes.push({ head, m, j, w: (c * j) / a, norm, Jm1, kin, reach, lam: (j / a) ** 2 / sig,
-          vol: m === 0 ? norm * 2 * Math.PI * (a * a * Jm1) / j : 0 });
+          vol: m === 0 ? norm * 2 * Math.PI * (a * a * Jm1) / j : 0, sg });
       }
     }
   }
   // air modes
   const cav = [];
-  for (let m = 0; m <= MMAX; m++) {
+  for (let sg = 0; sg <= (lugs ? 1 : 0); sg++) for (let m = sg; m <= MMAX; m++) {
     const kmax = (2 * Math.PI * P.fmaxCav) / C_AIR;
     const ss = (m === 0 ? [0] : []).concat(jpZeros(m, kmax * a + 1));
     for (const s of ss) for (let pp = 0; ; pp++) {
@@ -230,10 +415,10 @@ export function kickSystem(p = {}) {
       const Js = besselJAll(s, m + 1)[m];
       const radial = s === 0 ? (a * a) / 2 : ((a * a) / 2) * (1 - (m * m) / (s * s)) * Js * Js;
       const N = L * (pp === 0 ? 1 : 0.5) * (m === 0 ? 2 * Math.PI : Math.PI) * radial;
-      cav.push({ m, s, p: pp, w, Js, sk: (RHO * C_AIR * C_AIR) / N });
+      cav.push({ m, s, p: pp, w, Js, sk: (RHO * C_AIR * C_AIR) / N, sg });
     }
   }
-  return { P, modes, cav, kinMax };
+  return { P, modes, cav, kinMax, lugs };
 }
 
 /**
@@ -252,10 +437,13 @@ function overlap(mode, cm, a) {
  * coupling; outputs; beater and room parameters.
  */
 export function kickModel(p = {}, fs = 48000) {
-  const sys = kickSystem(p), { P, cav } = sys, a = P.a, h = 1 / fs;
+  const sys = kickSystem(p), { P, cav, lugs } = sys, a = P.a, h = 1 / fs, low = lugs ? lugs.shapes.length : 0;
   // keep batter modes the beater reaches, and any head mode the air reaches
   const airM = new Set(cav.map((c) => c.m));
-  const reach = (md) => airM.has(md.m) && md.w < 2 * Math.PI * 2 * P.fmaxCav;
+  // (with uneven lugs: the batter's low shapes, all of them, and the bottom head's; the air pushes the finer ones too little to hear)
+  const nearAir = (md) => airM.has(md.m) && md.w < 2 * Math.PI * 2 * P.fmaxCav;
+  const cBatter = (2 * Math.PI * a * P.fB) / 2.404825557695773;
+  const reach = lugs ? (md) => (md.head === 0 ? md.j <= LOW : nearAir(md)) : nearAir;
   // the air-reached modes, then batter modes by how strongly the beater drives them, up to maxModes in all; those
   // with few nodal diameters count eightfold: they push the most air at the mics, so the click is in them
   const rank = (md) => md.reach * (md.m < 3 ? 8 : 1);
@@ -269,6 +457,15 @@ export function kickModel(p = {}, fs = 48000) {
   const rows = cav.map(() => []);
   cav.forEach((cm, k) => {
     const sq = Math.sqrt(cm.sk);
+    if (lugs) {   // the low shapes through the lugs' mixing (what is under 1/300 of the row's largest is left out), then the bottom head
+      const c = new Float64Array(low);
+      for (let i = 0; i < low; i++) if (kept[i].m === cm.m && kept[i].sg === cm.sg) c[i] = sq * overlap(kept[i], cm, a);
+      const row = Array.from(mixed(lugs, c), (v, i) => [i, v]);
+      kept.forEach((md, i) => { if (md.head === 1 && md.m === cm.m && md.sg === cm.sg) row.push([i, sq * (-1) ** cm.p * overlap(md, cm, a)]); });
+      const big = row.reduce((x, [, v]) => Math.max(x, Math.abs(v)), 0);
+      for (const e of row) if (Math.abs(e[1]) > big / 300) rows[k].push(e);
+      return;
+    }
     kept.forEach((md, i) => {
       if (md.m !== cm.m) return;
       const face = md.head === 0 ? 1 : (-1) ** cm.p;
@@ -300,17 +497,31 @@ export function kickModel(p = {}, fs = 48000) {
     const f = w / (2 * Math.PI), ka = (w * a) / C_AIR, r = (ka * ka) * (ka * ka);
     return 6.9 / P.t60 + ((P.hfDb / 8.686) * (f / 1000) ** 2) / (1 + f / 500) + (m > 0 ? (P.radOff * r) / (1 + r) : 0);
   };
+  // the whole of it, for mode i: the plastic's own loss, what it radiates, and what the shell takes on its mount
+  const even = lugs ? kept.map((md) => (md.m > 0 ? radiates(md.m, md.j, md.w, md.norm, md.Jm1, a) : 0)) : null;
+  const decays = (w, i) => {
+    const f = w / (2 * Math.PI), f2 = f * f, md = kept[i], [R0, R1, R2] = P.mount;
+    let rad = even[i], shell = md.m === 0 ? R0 : md.m === 1 ? (md.head === 0 ? 0.5 * (R1 + R2) : md.sg ? R2 : R1) : 0;
+    if (i < low) {
+      rad = 0;
+      for (let k = 0; k < low; k++) { const v = lugs.V[i * low + k]; rad += v * v * even[k]; }
+      shell = R0 * lugs.axi[0][i] + R1 * lugs.axi[1][i] + R2 * lugs.axi[2][i];
+    }
+    return 6.9 / P.t60 + ((P.hfDb / 8.686) * f2) / (f2 + P.hfLevel * P.hfLevel) + rad + shell;
+  };
   const A1 = new Float32Array(M), A2 = new Float32Array(M), UD = new Float32Array(M), UDH = new Float32Array(M);
   const K1 = new Float32Array(M), K2 = new Float32Array(M);   // 2 - A1, 1 - A2 from the doubles: small, so float32 keeps the pitch
-  const LAM = new Float32Array(M), KIN = new Float32Array(M), VOL = new Float32Array(M), W = new Float32Array(M), TOP0 = new Float32Array(M);
+  const LAM = new Float32Array(M), KIN = new Float32Array(M), VOL = new Float32Array(M), W = new Float32Array(M), TOP0 = new Float32Array(M), TOS0 = new Float32Array(M);
   kept.forEach((md, i) => {
-    const { s0, Kt } = coefs(md.w, decay(md.w, md.m));
+    const w = i < low ? (cBatter / a) * Math.sqrt(lugs.lam[i]) : md.w;
+    const { s0, Kt } = coefs(w, lugs ? decays(w, i) : decay(w, md.m));
     A1[i] = (2 - Kt) / (1 + s0); A2[i] = (1 - s0) / (1 + s0); K1[i] = (2 * s0 + Kt) / (1 + s0); K2[i] = (2 * s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
     // the head's stretch raises the modes' pitch (LAM), but not those above fs/12 (4 kHz): nobody hears them glide, and a
     // hard stroke on a slack head would raise them past what the step can follow (they rang at half the rate)
-    LAM[i] = md.w < (2 * Math.PI * fs) / 12 ? md.lam : 0; KIN[i] = md.head === 0 ? md.kin : 0; VOL[i] = md.vol; W[i] = md.w;
+    LAM[i] = w < (2 * Math.PI * fs) / 12 ? (i < low ? lugs.jj[i] / (a * a) / P.sigB : md.lam) : 0; KIN[i] = md.head === 0 ? md.kin : 0; VOL[i] = md.vol; W[i] = w;
   });
-  if (P.topMic) closeMic(kept, a, P.topMic, TOP0);
+  if (lugs) { KIN.set(landing(kept, lugs, P, M, P.beatX, 0)); VOL.set(mixed(lugs, VOL)); }
+  if (P.topMic) { if (lugs) travelMic(kept, a, P.topMic, TOP0, TOS0); else closeMic(kept, a, P.topMic, TOP0); }
   if (port) {
     const i = M - 1, wP = 2 * Math.PI * 60, dec = wP / (2 * P.portQ), { s0 } = coefs(0, dec);
     A1[i] = 2 / (1 + s0); A2[i] = (1 - s0) / (1 + s0); K1[i] = (2 * s0) / (1 + s0); K2[i] = (2 * s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
@@ -327,7 +538,7 @@ export function kickModel(p = {}, fs = 48000) {
     // (exact-frequency air modes made a zero-stiffness port or a slack head grow); the frequency error is < 0.2%
     const { s0 } = coefs(cm.w, cm.w / (2 * P.cavQ) + 0.3 + decHi * ((cm.w / wHi) * (cm.w / wHi))), Kt = h * h * cm.w * cm.w;
     CW[k] = cm.w; B1[k] = (2 - Kt) / (1 + s0); B2[k] = (1 - s0) / (1 + s0); CUDH[k] = (h * h) / (1 + s0);
-    const psi = (cm.s === 0 ? 1 : besselJAll((cm.s * mr) / a, cm.m + 1)[cm.m]) * cos(cm.m * mth) * cos((cm.p * Math.PI * mz) / P.L);
+    const psi = (cm.s === 0 ? 1 : besselJAll((cm.s * mr) / a, cm.m + 1)[cm.m]) * turned(cm.sg, cm.m * (mth + P.lugTurn)) * cos((cm.p * Math.PI * mz) / P.L);
     OUT[k] = psi * Math.sqrt(cm.sk);
   });
   // tension modulation: V = beta G^2 per head, G = sum lam u^2, beta = E H / (8 (1 - nu) area)
@@ -336,13 +547,14 @@ export function kickModel(p = {}, fs = 48000) {
   // room: monopole network on the total outward volume velocity, and a network per face (kernel comments)
   const Mm = (RHO * 0.6133) / (Math.PI * a), Rm = (4 * Math.PI * C_AIR * Mm * Mm) / RHO;
   const Rf = (RHO * C_AIR) / area, Mf = Mm, Cf = a / C_AIR / Rf;
+  const mic = micTurn({ kept, lugs, P, M, TOP0, TOS0 }, P.topMic?.[2] ?? 0);
   return {
-    P, fs, h, M, Mb, Mr, port, NC, A1, A2, K1, K2, UD, UDH, LAM, KIN, VOL, W, TOP0, TOP: micTurn(kept, TOP0, P.topMic?.[2] ?? 0), CW, B1, B2, CUDH, OUT, rowPtr, col, val,
-    betaB, betaR, room: { Mm, Rm, Mf, Rf, Cf }, beaterMass: P.beaterMass,
+    P, fs, h, M, Mb, Mr, port, NC, A1, A2, K1, K2, UD, UDH, LAM, KIN, VOL, W, TOP0, TOS0, TOP: mic.slice(0, M), TOS: mic.slice(M), CW, B1, B2, CUDH, OUT, rowPtr, col, val,
+    betaB, betaR, stretch: 1 + (2 * P.friction) / h, room: { Mm, Rm, Mf, Rf, Cf }, beaterMass: P.beaterMass,
     front: { delay: Math.round((P.L / C_AIR) * fs), gain: RHO / (4 * Math.PI * P.frontDist) },
     ...echoBank(P, fs),
-    ids: kept.map((md) => `${md.head}:${md.m}:${md.j.toFixed(6)}`).concat(port ? ['port'] : []),
-    kept, cav,
+    ids: kept.map((md, i) => (i < low ? `lug:${i}` : `${md.head}:${md.m}:${md.j.toFixed(6)}${md.sg ? ':s' : ''}`)).concat(port ? ['port'] : []),
+    kept, cav, lugs,
   };
 }
 
@@ -353,12 +565,17 @@ export function kickModel(p = {}, fs = 48000) {
 export function kickDisplay(model, grid, fmax = 500) {
   const { kept } = model, a = model.P.a, T = J(), G = grid.G, R = grid.R;
   const idx = [];
-  kept.forEach((md, i) => { if (md.head === 0 && md.w < 2 * Math.PI * fmax) idx.push(i); });
+  const { lugs } = model, low = lugs ? lugs.shapes.length : 0;
+  kept.forEach((md, i) => { if (md.head === 0 && model.W[i] < 2 * Math.PI * fmax && (!lugs || i < low)) idx.push(i); });
   const NI = grid.ix.length, basis = new Float32Array(idx.length * NI);
   grid.ix.forEach((k, n) => {
     const x = (k % G) + 0.5 - G / 2, y = Math.floor(k / G) + 0.5 - G / 2;
     const r = Math.min(1, Math.hypot(x, y) / R), th = Math.atan2(y, x);
-    idx.forEach((i, q) => { const md = kept[i]; basis[q * NI + n] = md.norm * T.at(md.m, md.j * r) * cos(md.m * th); });
+    if (lugs) {   // where they lie on the drum
+      const f = new Float64Array(low);
+      for (let i = 0; i < low; i++) { const md = kept[i]; f[i] = md.norm * T.at(md.m, md.j * r) * turned(md.sg, md.m * (th + model.P.lugTurn)); }
+      idx.forEach((i, q) => { let s = 0; for (let e = 0; e < low; e++) s += lugs.V[i * low + e] * f[e]; basis[q * NI + n] = s; });
+    } else idx.forEach((i, q) => { const md = kept[i]; basis[q * NI + n] = md.norm * T.at(md.m, md.j * r) * cos(md.m * th); });
   });
   return { idx: Int32Array.from(idx), basis };
 }

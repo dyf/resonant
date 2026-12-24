@@ -320,13 +320,13 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Snare, its note | 218–268 Hz | 231 Hz (144–303) |
 | Snare, 60 dB down at 250, 500 Hz, 1, 4 kHz | 0.2–2.4, 0.2–2.7, 0.4–0.9, 0.2–0.7 s | 1.2, 1.5, 0.2, 0.2 s |
 | Snare's buzz at 4, 8 kHz, from 0.1 to 0.2 s, under its first 0.3 s | 29–34, 31–39 dB | 28, 29 dB |
-| Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 140, 111, 62 Hz |
-| Toms, 60 dB down at the note | 1.5–5 s | 1.6, 2.0, 3.5 s |
+| Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 137, 110, 57 Hz |
+| Toms, 60 dB down at the note | 1.5–5 s | 2.2, 2.6, 4.4 s |
 | Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 19, 23 dB |
 | Kick's click at 2, 4, 8 kHz, from 10 to 30 ms, under its first 0.3 s | 31–43, 25–58, 30–77 dB | 30, 28, 32 dB |
 | Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 31 |
-| Toms' stick at 4, 8 kHz, under the note (close mics) | 14–24, 18–28 dB | 18–21, 20–24 dB |
-| Toms' highs, 60 dB down at 4, 8 kHz (close mics) | 0.2–0.3, 0.1–0.2 s | 0.25, 0.07–0.09 s |
+| Toms' stick at 4, 8 kHz, under the note (from over the kit) | 20–34, 32–44 dB | 20–26, 25–32 dB |
+| Toms' highs, 60 dB down at 4 kHz (from over the kit) | 0.4–0.46 s | 0.18–0.36 s |
 | Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.35–0.5, 2.4, 3.9 s |
 | Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 61–76 dB |
 | Crash at 1, 4, 8 kHz | 4.7–5, 2.5–3.4, 1.7–2.5 s | 5.1, 3.4, 2.6 s |

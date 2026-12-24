@@ -56,12 +56,23 @@ bool isTom(std::string_view inst) {
   if (inst == "kick") return false;
   throw std::invalid_argument("not a kick or tom: " + std::string(inst));
 }
+/** The two fitted toms (src/instruments/tom.js HIGH and LOW). */
+struct TomHeads {
+  double sigB, sigR, HB, HR, hfDb, hfLevel, friction;
+  std::array<double, 3> mount;
+  double lugTurn;
+};
+constexpr TomHeads HIGH{0.6, 0.419, 0.000268, 0.000261, 191.0, 2223.0, 0.000182, {0.061, 1.86, 0.502}, 1.04};
+constexpr TomHeads LOW{0.597, 0.374, 0.00026, 0.000167, 154.0, 1670.0, 0.0022, {0.0, 3.63, 3.15}, 0.913};
 struct TomSize {
   double d, L, f0, f1;   // diameter, depth (inches); batter fundamental range in vacuo (Hz)
+  TomHeads heads;
+  std::array<double, 3> over;   // where the mic over the kit is to it: m from its axis, m up, angle
 };
+constexpr std::array<double, 3> OVER_HIGH{0.458, 0.417, 0.05}, OVER_LOW{0.281, 0.379, 0.737};
 const TomSize &tomSize(double size) {
   static const std::map<double, TomSize> SIZES = {
-      {10, {10, 8, 130, 260}}, {12, {12, 9, 105, 210}}, {14, {14, 12, 85, 170}}, {16, {16, 16, 65, 135}}};
+      {10, {10, 8, 105, 260, HIGH, OVER_HIGH}}, {12, {12, 7.3, 84, 210, HIGH, OVER_HIGH}}, {14, {14, 12.3, 70, 170, LOW, OVER_LOW}}, {16, {16, 16, 52, 135, LOW, OVER_LOW}}};
   const auto it = SIZES.find(size);
   if (it == SIZES.end()) throw std::invalid_argument("no tom of size " + std::to_string(size));
   return it->second;
@@ -97,45 +108,53 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
   const double a = (s.d * IN) / 2;
   P.a = a;
   P.L = s.L * IN;
-  P.sigB = 0.35;
-  P.sigR = 0.26;
-  P.HB = 0.254e-3;
-  P.HR = 0.19e-3;
+  const TomHeads &H = s.heads;
+  P.sigB = H.sigB;
+  P.sigR = H.sigR;
+  P.HB = H.HB;
+  P.HR = H.HR;
+  P.hfLevel = H.hfLevel;
+  P.friction = H.friction;
+  P.mount = H.mount;
+  P.lugTurn = H.lugTurn;
+  P.whole = 1;
+  P.lugSpread = 0.25;
   P.fB = s.f0 * pm::pow(s.f1 / s.f0, tension);
   P.fR = P.fB * pm::pow(2, 0.5 * ui.num("reso", 0));
-  P.t60 = 6 * pm::pow(0.04, damp);
-  P.radOff = 14;
-  P.hfDb = 60 * pm::pow(10, damp);
+  P.t60 = 6.0 * pm::pow(0.04, damp);
+  P.hfDb = H.hfDb * pm::pow(10, damp);
   P.portR = 0;
-  P.beatX = a / 3;
-  P.beatRad = 0.025;
-  P.beaterMass = 0.025;
+  P.beatX = a * 0.239;
+  P.beatRad = 0.013;
+  P.beaterMass = 0.0146;
   P.strikeAt = {0.05, 0.3, 0.55, 0.8, 0.92};
   P.fmaxB = 8000;
   P.fmaxR = 2500;
   P.fmaxCav = 2000;
-  P.maxModes = 900;
+  P.maxModes = 1200;
   P.mic = {a / 3, 0, 0.1};
   P.frontDist = 1;
-  P.topMic = std::array<double, 3>{0.75, 0.06, 2.2};
+  if (ui.word("kmic", "over") == "top") P.topMic = std::array<double, 3>{0.75, 0.06, 2.2};
+  else P.topMic = std::array<double, 3>{s.over[0] / a, s.over[1], s.over[2]};
   return P;
 }
 
 Beater kickBeater(std::string_view inst, double hard) {
   if (isTom(inst))
-    return {pm::exp((1 - hard) * pm::log(2e7) + hard * pm::log(1.5e9)), 2.2 - 0.7 * hard, 0.25 - 0.15 * hard};
+    return {pm::exp((1 - hard) * pm::log(2e7) + hard * pm::log(1740000000.0)), 2.352 - 0.43 * hard, 0.265 - 0.16 * hard};
   return {pm::exp((1 - hard) * pm::log(3e8) + hard * pm::log(1e9)), 2.3 - 0.8 * hard, 0.3 - 0.2 * hard};
 }
-double kickSpeed(std::string_view inst, double vel) { return (isTom(inst) ? 5 : 3.5) * vel; }
+double kickSpeed(std::string_view inst, double vel) { return (isTom(inst) ? 10.0 : 3.5) * vel; }
 double kickHold(std::string_view inst) { return isTom(inst) ? 15 : 40; }
 double kickOutGain(std::string_view inst, std::string_view mic) {
   const bool tom = isTom(inst);
   if (mic == "inside") return tom ? 1.0 / 400 : 1.0 / 700;
   if (mic == "front") return 1.0 / 24;
   if (mic == "top" && tom) return 1.0 / 440;
+  if (mic == "over" && tom) return 1.0 / 100;
   throw std::invalid_argument("no " + std::string(mic) + " mic on the " + std::string(inst));
 }
-std::string kickMicDefault(std::string_view inst) { return isTom(inst) ? "top" : "inside"; }
+std::string kickMicDefault(std::string_view inst) { return isTom(inst) ? "over" : "inside"; }
 
 /* -------------------------------- strings -------------------------------- */
 

@@ -616,6 +616,7 @@ class GpuKickVoice : public GpuModal<Voice> {
   void call(std::string_view method) override {
     if (method == "setBeater") beater_ = kickBeater(def.id, ui_->num("hard", NAN));
     else if (method == "setKickMic") {
+      if (model_->lugs) update();   // a tom's two mics over the head are the model's (how each mode reaches them)
       gain_ = kickOutGain(def.id, micName());
       ring_->gain(gain_);
     }
@@ -657,7 +658,10 @@ class GpuKickVoice : public GpuModal<Voice> {
     const bool land = e.kin && e.kin->size() == M;
     Lowered l;
     if (land) l.writes.push_back({"okinN", 0, *e.kin});
-    if (land && e.top && e.top->size() == M) l.writes.push_back({"otopN", 0, *e.top});   // the close mic, turned with the stroke
+    if (land && e.top && e.top->size() == 2 * std::size_t(M)) {   // the close mic, turned with the stroke
+      l.writes.push_back({"otopN", 0, {e.top->begin(), e.top->begin() + M}});
+      l.writes.push_back({"otosN", 0, {e.top->begin() + M, e.top->end()}});
+    }
     l.events.push_back(AsmEventAt{"stroke", double(off), {{"sV", e.sV}, {"sHold", e.sHold}, {"land", land ? 1.0 : 0.0}}});
     return l;
   }
@@ -719,8 +723,8 @@ class GpuKickVoice : public GpuModal<Voice> {
   std::string micName() const { return ui_->word("kmic", kickMicDefault(def.id)); }
   Outside outside() const { return micName() == "front" ? Outside{1, 0} : Outside{0, 1}; }
   void landing(std::array<double, 2> u, ModalEvent &e) {
-    view.turn = std::atan2(u[1], u[0]);
-    e.kin = strikeWeights(*model_, hypot(u[0], u[1]));
+    view.turn = model_->lugs ? 0 : std::atan2(u[1], u[0]);   // (with uneven lugs the picture is the drum's own)
+    e.kin = strikeWeights(*model_, hypot(u[0], u[1]), std::atan2(u[1], u[0]));
     e.top = micWeights(*model_, std::atan2(u[1], u[0]));
   }
   /** Load a model into the kernel: at rest, or keeping the motion from the last state read back. */

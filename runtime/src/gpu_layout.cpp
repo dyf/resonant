@@ -203,6 +203,7 @@ GpuLayout kickLayout(const KickModel &m) {
   lay.off["oup"] = lay.off.at("up");
   lay.off["okinN"] = lay.off.at("KINn");
   lay.off["otopN"] = lay.off.at("TOPn");
+  lay.off["otosN"] = lay.off.at("TOSn");
   return lay;
 }
 
@@ -228,15 +229,17 @@ std::vector<float> kickMoveState(const KickModel &oldM, const GpuLayout &oldLay,
       s[o.at("qp") + k] = at(p.at("qp") + k);
     }
   // the close mic's last readings, through the new model's weights
-  double wa = 0, wb = 0;
-  const unsigned top = o.at("TOP");
+  double wa = 0, wb = 0, xa = 0;
+  const unsigned top = o.at("TOP"), tos = o.at("TOS");
   for (unsigned i = 0; i < m.M; i++) {
     const double w = s[top + i];
     wa += w * s[u + i];
     wb += w * s[up + i];
+    xa += double(s[tos + i]) * s[u + i];
   }
   s[KS.at("wm1")] = float(wa);
   s[KS.at("wm2")] = float(wb);
+  s[KS.at("xm1")] = float(xa);
   return s;
 }
 
