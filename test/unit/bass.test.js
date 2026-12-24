@@ -33,7 +33,7 @@ test('bass: each open string and its 12th fret sound in tune (a soft pluck)', { 
 });
 
 test('bass: a hard pluck starts sharp and settles (tension modulation)', { skip }, () => {
-  const e = bass(); e.pluck(0, { force: 10 });
+  const e = bass(); e.pluck(0, { force: 6 });   // about 6 mm: the hardest pluck in the recordings the bass is fitted to
   const x = Float32Array.from(e.run(fs * 3).pickup);
   const early = peakHz(x, 0, 16384, 40, 43), late = peakHz(x, 2 * fs, 32768, 40, 43);
   assert.ok(cents(early, late) > 2, `early ${early.toFixed(3)} Hz, late ${late.toFixed(3)} Hz`);

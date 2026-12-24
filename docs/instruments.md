@@ -293,8 +293,9 @@ modulation (a hard pluck starts a few cents sharp and settles). About 750 modes 
 
 Its values are fitted: an optimizer set the physical parameters so the simulated notes match recordings of a real bass
 straight from its pickups (Karoryfer's Black and Blue Basses, CC0): tensions, stiffness, losses, the neck, the pickups and
-their coils, the action, and where and how hard each note was plucked. The E and A strings are fitted to their own
-notes; the D and G strings share everything but their tension, stiffness and core, which are typical values.
+their coils, the action, and where and how hard each note was plucked. All the strings are fitted together
+(twelve notes, from the real bass's low B to its G), each with its own tension, stiffness, core and height over the
+pickups; the stiffness is held to what the recordings measure. Slap and pop, and the thumb, have no recordings to fit.
 
 - **Losses** per mode: s0 + s1 f + sn n + s2 f² (n: the overtone's number; all but s0 grow with the strings' age, and
   the Strings control's default is the fitted strings). Up and down, the neck also takes energy at its own two resonances,
@@ -304,7 +305,7 @@ notes; the D and G strings share everything but their tension, stiffness and cor
   the neck's slight bow. The sums are skipped while no string can be near a fret.
 - **Hands:** a pluck pulls the string with a force that rises smoothly over a few milliseconds (a pick) to about
   twenty (a finger; the fit's 50 would sound late), spread over the fingertip's or pick's width, at an angle between the two
-  polarizations; then the string slips off it, over 2.5 ms for a finger; while it holds the string it also damps it. Fretting stops the string at the
+  polarizations; then the string slips off it, over 2.6 ms for a finger; while it holds the string it also damps it. Fretting stops the string at the
   fret: the string's tables (frequencies, losses, pickup weights) switch at that sample, its modes keeping
   their motion (a hammer-on). Lifting the finger damps the string (implicitly, so any rate is stable); the
   thumb style rests the palm on the strings.

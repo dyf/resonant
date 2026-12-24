@@ -17,9 +17,9 @@ const hz = (p) => 440 * 2 ** ((p - 69) / 12);
 /** How each plucking style holds the string: width (m), angle from the vertical, how long it pulls (s), force cap (N),
  * how long the string takes to slip off it (s). The fingers' and the pick's fitted to recordings (docs/instruments.md). */
 export const HANDS = {
-  finger: { width: 0.024, angle: 0.61, time: 0.018, cap: 14, slip: 2.46e-3 },
+  finger: { width: 0.0264, angle: 0.48, time: 0.018, cap: 14, slip: 2.6e-3 },
   pick: { width: 0.0031, angle: 1.39, time: 0.0085, cap: 14, slip: 2.65e-5 },   // mostly along the body: pushed at the frets, every note rattles
-  thumb: { width: 0.02, angle: 0.45, time: 0.02, cap: 12, slip: 2.46e-3, palm: 7 },   // the palm resting on the strings at the bridge
+  thumb: { width: 0.02, angle: 0.45, time: 0.02, cap: 12, slip: 2.6e-3, palm: 7 },   // the palm resting on the strings at the bridge
   // slap: the thumb strikes the low strings down onto the frets over the end of the neck; pop: a finger hooks a
   // high string up and lets it snap back onto them. Both hard and short, so the string rattles on the frets.
   slap: { width: 0.018, angle: Math.PI, time: 0.0012, cap: 40, slip: 0, at: 0.27, disp: 6e-3 },
@@ -85,17 +85,17 @@ function stringSpec({ id, name, def, open, prefer, cpuCost, controls, outGain, i
 
 export const bass = stringSpec({
   id: 'bass', name: 'Bass', def: BASS_DEFAULTS, open: [28, 33, 38, 43], prefer: 'cpu', cpuCost: 0.1, ampKind: 'bass',
-  outGain: 0.5, inGain: 4.4, hand: 'finger', spot: 0.74, pickup: 0.66, action: 0.38, tone: 0.3, age: 0.25,
+  outGain: 0.5, inGain: 4.4, hand: 'finger', spot: 0.73, pickup: 0.67, action: 0.34, tone: 0.3, age: 0.25,
   where: (w) => 0.2 - 0.16 * w,                    // 20 cm (over the neck pickup) .. 4 cm from the bridge
   disp: [3e-4, 3e-3],                              // ~0.3 mm (ghost) .. 3 mm (dug in)
   controls: [
     choice('hand', 'Plucking', [['finger', 'Fingers'], ['pick', 'Pick'], ['thumb', 'Thumb, muted'], ['slap', 'Slap and pop']], 'finger',
       { on: 'next', about: 'How the strings are played: fingers, round; a pick, brighter, every note rattling a little on the frets; the thumb with the palm resting by the bridge, short and dark; slap and pop, the thumb hitting the low strings and a finger snapping the high ones onto the frets.' }),
     LEGATO,
-    slider('where', 'Plucking spot', ['over the neck', 'by the bridge'], 0.74,
+    slider('where', 'Plucking spot', ['over the neck', 'by the bridge'], 0.73,
       { on: 'next', about: 'Where the string is plucked: 20 cm from the bridge (over the neck pickup), warm and round, to 4 cm, thin and bright.' }),
-    ACTION_CONTROL(0.38),
-    PICKUPS(0.66),
+    ACTION_CONTROL(0.34),
+    PICKUPS(0.67),
     AGE(0.25),
     slider('tone', 'Tone', ['dark', 'bright'], 0.3, { on: 'setAmp', about: 'The amp\'s treble: dark and thumpy, to bright, with the strings\' zing.' }),
     slider('drive', 'Amp', ['clean', 'driven'], 0.15, { on: 'setAmp', about: 'How hard the amp is driven: clean, to a growl that thickens loud notes.' }),

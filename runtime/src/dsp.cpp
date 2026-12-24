@@ -67,7 +67,7 @@ AmpDesign ampDesign(double fs, AmpKind kind, const AmpKnobs &p) {
   if (kind == AmpKind::bass) {
     const double tone = p.tone.value_or(0.3), drive = p.drive.value_or(0.2);
     // the pickups' coils against the cable and the tone knob: fitted at tone 0.3 (790 Hz, Q 0.92)
-    c.pre = {lp(fs, 424 * std::pow(8, tone), 0.8 + 0.4 * tone)};
+    c.pre = {lp(fs, 400 * std::pow(8, tone), 0.66 + 0.4 * tone)};
     c.g = 1 + 14 * drive * drive; c.bias = 0.15 * drive; c.stages = 1;
     c.post = {hp(fs, 40, 0.7), lp(fs, 4000, 0.7)};
   } else {
