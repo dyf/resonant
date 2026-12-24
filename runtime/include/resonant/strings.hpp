@@ -14,10 +14,14 @@ namespace resonant {
 
 struct StringSpec {
   std::string name;
-  double f, T, B, core;   // open pitch (Hz), tension (N), inharmonicity, steel core's diameter (m)
+  double f, T, B, core, pole;   // open pitch (Hz), tension (N), inharmonicity, steel core's diameter, height over the pickups' poles (m)
 };
 struct Pickups {
-  double neck, bridge, aperture, horizontal;
+  double neck, bridge, aperture, offCentre;   // m from the bridge; how far beside the poles' middle the strings are
+};
+/** One of the neck's resonances, which take energy from the strings. */
+struct NeckMode {
+  double f, Q, kg;
 };
 /** An instrument (src/strings/model.js BASS_DEFAULTS, GUITAR_DEFAULTS). */
 struct StringParams {
@@ -27,6 +31,9 @@ struct StringParams {
   double muRef = 0;
   std::vector<StringSpec> strings;
   double s0 = 0, s1 = 0, sn = 0, s2 = 0, vertical = 0, give = 0, split = 0, fmax = 0;
+  std::vector<NeckMode> necks;
+  int reach = 0;                 // how many frets past the one it is stopped at a string can meet
+  double relief = 0, touch = 60;   // the neck's bow (m); how fast the finger damps the string it holds (1/s)
   Pickups pickups{};
   double E_steel = 2e11;
 };
@@ -35,26 +42,26 @@ StringParams guitarDefaults();
 
 /** The tables' options (the strings instruments' `tables`): the strings' age, the pickup blend, the action. */
 struct TableOpts {
-  double age = 1, pickup = 0.5, action = 1.6e-3, relief = 1.5e-4;
+  double age = 1, pickup = 0.5, action = 1.6e-3;
 };
 
-inline constexpr std::array<const char *, 9> STRING_TABLES = {"K1", "K2", "UD", "UDH", "LAM", "PU", "BZ1", "BZ2", "BR"};
+inline constexpr std::array<const char *, 8> STRING_TABLES = {"K1", "K2", "UD", "UDH", "LAM", "PA", "PB", "BR"};
 /** How many of them an instrument's assembly takes: the last (the bridge) only where the strings share one that gives. */
 inline std::size_t tableCount(const StringParams &P) { return STRING_TABLES.size() - (P.give > 0 ? 0 : 1); }
 /** Per-mode tables, in STRING_TABLES order. */
-using StringTables = std::array<std::vector<float>, 9>;
+using StringTables = std::array<std::vector<float>, 8>;
 
 double fretLength(double fret, double scale);
 std::vector<unsigned> modeCounts(const StringParams &P);
-struct FretGap {
-  double x, gap;
+/** What every string shares at the frets (src/strings/model.js fretTables); row: the most modes a string has. */
+struct FretTables {
+  std::vector<float> SZ, FH, QF, FR, BF, NW;
 };
-std::array<FretGap, 2> fretGaps(const StringParams &P, int fret, double action = 1.6e-3, double relief = 1.5e-4);
-struct FretResult {
-  double beta, g1, g2;
-};
-/** String si's 2N modes' tables stopped at a fret, written at offset o. */
-FretResult stringTables(const StringParams &P, unsigned si, unsigned N, int fret, double fs, StringTables &out,
+FretTables fretTables(const StringParams &P, unsigned row);
+double neckMobility(const StringParams &P, double w);
+double pickupGain(const StringParams &P, unsigned si);
+/** String si's 2N modes' tables stopped at a fret, written at offset o; its beta (scaled by h^2). */
+double stringTables(const StringParams &P, unsigned si, unsigned N, int fret, double fs, StringTables &out,
                         std::size_t o, const TableOpts &opts = {});
 void pluckWeights(const StringParams &P, unsigned si, unsigned N, double L, double x, double width, double angle,
                   std::span<float> out);
@@ -67,14 +74,13 @@ struct StringModel {
   std::vector<unsigned> Ns, starts;
   std::vector<int> frets;
   std::vector<double> betas;
-  std::vector<std::array<double, 2>> gaps;
   StringTables t;
   TableOpts opts;
 };
 StringModel stringModel(const StringParams &P, double fs = 48000, std::vector<int> frets = {}, const TableOpts &opts = {});
 
 /** A stringModel as its assembly's model. */
-AsmModel stringAsm(const StringModel &m, double touch = 60);
+AsmModel stringAsm(const StringModel &m);
 const AssemblyDef &assemblyFor(const StringModel &m);
 double bendTension(const StringModel &m, unsigned s, double semis);
 inline constexpr double MAX_BEND = 4;
@@ -85,7 +91,7 @@ struct SlideStep {
 std::vector<SlideStep> slideSteps(int from, int to, double dur);
 
 struct Pluck {
-  double x = 0.12, width = 0.012, angle = 1.2, force = 5, time = 0.012;
+  double x = 0.12, width = 0.012, angle = 1.2, force = 5, time = 0.012, slip = 0;   // (slip: how long the string takes to slip off the finger, s)
 };
 
 /** A change to a string as its assembly takes it: arrays written (from word `at`), then the event that uses them. */

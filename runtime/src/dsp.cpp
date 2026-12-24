@@ -65,13 +65,15 @@ constexpr int UP_MAX = 8;   // the most output samples per input sample
 AmpDesign ampDesign(double fs, AmpKind kind, const AmpKnobs &p) {
   AmpDesign c;
   if (kind == AmpKind::bass) {
-    const double tone = p.tone.value_or(0.6), drive = p.drive.value_or(0.2);
-    c.pre = {lp(fs, 700 * std::pow(8, tone), 0.9 + 0.8 * tone)};
+    const double tone = p.tone.value_or(0.3), drive = p.drive.value_or(0.2);
+    // the pickups' coils against the cable and the tone knob: fitted at tone 0.3 (790 Hz, Q 0.92)
+    c.pre = {lp(fs, 424 * std::pow(8, tone), 0.8 + 0.4 * tone)};
     c.g = 1 + 14 * drive * drive; c.bias = 0.15 * drive; c.stages = 1;
     c.post = {hp(fs, 40, 0.7), lp(fs, 4000, 0.7)};
   } else {
     const double tone = p.tone.value_or(0.55), drive = p.drive.value_or(0.25), mid = p.mid.value_or(0.5), F = 2 * fs;
-    c.pre = {lp(fs, 2500 + 3500 * tone, 1.6), hp(fs, 90 + 60 * drive, 0.7), peak(fs, 750, 0.8, 9 * drive)};
+    // the pickups' coils: fitted at tone 0.55 (6100 Hz, Q 1.55)
+    c.pre = {lp(fs, 4175 + 3500 * tone, 1.55), hp(fs, 90 + 60 * drive, 0.7), peak(fs, 750, 0.8, 9 * drive)};
     c.os = {lp(F, 0.22 * F, 0.6), lp(F, 0.22 * F, 1.3)};   // around the clipping, at twice the rate
     c.g = 2.5 * std::pow(160, drive); c.bias = 0.12; c.stages = 2;
     c.post = {shelfLo(fs, 120, 3 - 6 * mid), peak(fs, 650, 0.7, 10 * (mid - 0.5)), shelfHi(fs, 3000, -6 + 12 * tone),

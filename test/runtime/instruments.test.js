@@ -98,7 +98,7 @@ for (const spec of [kick, tom]) {
 
 for (const spec of [bass, guitar]) {
   test(`the ${spec.id}'s tables, amp, hands and notes from its controls`, { skip }, () => {
-    const r = rng(spec.id.length * 77), o = rt._malloc(40), nS = spec.open.length;
+    const r = rng(spec.id.length * 77), o = rt._malloc(48), nS = spec.open.length;
     const hands = [...new Set([...spec.controls.find((c) => c.id === 'hand').options.map(([v]) => v), 'thumb', 'slap', 'pop', 'nonsense'])];
     for (let i = 0; i < 1500; i++) {
       const ui = randomUi(spec, r, 0.3);
@@ -107,7 +107,7 @@ for (const spec of [bass, guitar]) {
       const h = settings(ui), where = JSON.stringify(ui);
       withStr([spec.id], (n) => rt._rs_string_tables_for(n, h, o));
       const t = spec.tables(ui);
-      same(f64(o, 4)[0], t.age, `age at ${where}`); same(f64(o, 4)[1], t.pickup, 'pickup'); same(f64(o, 4)[2], t.action, 'action'); same(f64(o, 4)[3], 1.5e-4, 'relief');
+      same(f64(o, 4)[0], t.age, `age at ${where}`); same(f64(o, 4)[1], t.pickup, 'pickup'); same(f64(o, 4)[2], t.action, 'action');
       withStr([spec.id], (n) => rt._rs_string_amp_for(n, h, o));
       const a = spec.amp(ui);
       same(f64(o, 4)[0], a.tone, 'tone'); same(f64(o, 4)[1], a.drive, 'drive'); same(f64(o, 4)[2], a.mid, 'mid'); same(f64(o, 4)[3], a.inGain, 'inGain');
@@ -117,7 +117,7 @@ for (const spec of [bass, guitar]) {
         withStr([spec.id], (n) => rt._rs_string_pluck_how(n, h, s, fret, vel, pull ? 1 : 0, o));
         const p = pull ? spec.pullHow(ui, s, fret) : spec.pluckHow(ui, s, fret, vel), w = `${pull ? 'pull' : 'pluck'} ${s} ${fret} ${vel} at ${where}`;
         same(f64(o, 5)[0], p.x, `${w}: x`); same(f64(o, 5)[1], p.width, 'width'); same(f64(o, 5)[2], p.angle, 'angle');
-        same(f64(o, 5)[3], p.force, `${w}: force`); same(f64(o, 5)[4], p.time, 'time');
+        same(f64(o, 5)[3], p.force, `${w}: force`); same(f64(o, 6)[4], p.time, 'time'); same(f64(o, 6)[5], p.slip, 'slip');
       }
       rt._rs_settings_free(h);
       // a note: any pitch around the range, with the hand anywhere, strings busy, the last one, a legato string

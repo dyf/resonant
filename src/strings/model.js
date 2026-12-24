@@ -6,65 +6,73 @@
  * two polarizations: vertical (towards the frets and the pickups' poles) and horizontal (along the body). The
  * modes are normalised to unit modal mass: displacement u(x) = sum a_n psi_n(x), psi_n = sqrt(2/(mu L)) sin k_n x.
  *
- * Losses per mode: sigma(f) = s0 + s1 f + sn f / f_open + s2 f^2 (air and the bridge, internal friction; all but s0 grow
- * as strings age; sn: by overtone, the same on every string, which is how a guitar's measure), the
- * vertical polarization a little more damped (the bridge gives that way). Tension modulation (Kirchhoff-Carrier):
- * V = EA/(8 L) (int u_x^2)^2 = beta G^2, G = sum LAM_n a_n^2, LAM_n = k_n^2 / mu, beta = EA / (8 L).
+ * Losses per mode: sigma(f) = s0 + s1 f + sn f / f_open + s2 f^2 (air, internal friction, the windings; all but s0 grow as
+ * strings age; sn: by overtone, the same on every string), more up and down (vertical), where the neck also takes energy at
+ * its own two resonances (necks): sigma += (T / L) Re Y(f), Y the neck's mobility at the string's end. Tension modulation
+ * (Kirchhoff-Carrier): V = EA/(8 L) (int u_x^2)^2 = beta G^2, G = sum LAM_n a_n^2, LAM_n = k_n^2 / mu, beta = EA / (8 L).
  *
- * What the engine needs for each string at each fret (stringTables): the update coefficients K1, K2, UD, UDH
- * (as the drum's), LAM, the pickups' weights PU, and where the next two frets towards the bridge are (BZ1, BZ2:
- * the vertical modes' shapes there) and how far below the string they sit (the gaps): a string swinging wide
- * enough meets them and buzzs. For each pluck, the plucking hand's weights PLK.
+ * What the engine needs for each string at each fret (stringTables): the update coefficients K1, K2, UD, UDH (as the
+ * drum's), LAM, and each pickup's weights PA, PB (the string's displacement over its pole). For each pluck, the plucking
+ * hand's weights PLK.
  *
- * The action: how high the string sits above the frets, given at the 12th fret of the open string (a12); the
- * saddle twice that above the fret plane, the string a straight line from the fret it is stopped at (or the nut)
- * to the saddle, plus a little relief (the neck's bow, deepest midway).
+ * The frets (fretTables): a string stopped at a fret has the others at x_j = L 2^(-j/12) from the bridge, j = 1 the next
+ * one up, so mode n's shape there is sin(n pi 2^(-j/12)): one table for every string at every fret. The action is how high
+ * the string sits above the frets, given at the 12th fret of the open string (a12); the saddle twice that above the fret
+ * plane, the string a straight line from the fret it is stopped at (or the nut) to the saddle, plus a little relief (the
+ * neck's bow, deepest midway): gap_j = 2 a12 (1 - 2^(-j/12)) + relief sin(pi x_j / scale).
  *
  * An instrument (BASS_DEFAULTS, GUITAR_DEFAULTS): its scale, strings (open pitch f, tension T (N), open-string
- * inharmonicity B, the steel core's diameter, which is what stretches), losses, pickups, how far up its modes go.
+ * inharmonicity B, the steel core's diameter, which is what stretches, the height of the string over the pickups' poles),
+ * losses, neck, pickups, how far up its modes go. Fitted to recordings of a bass and a guitar straight from the pickups
+ * (docs/instruments.md).
  */
 
 import { cos, exp, pow2, sin } from '../engine/math.js';
 
 export const BASS_DEFAULTS = {
   name: 'bass', scale: 0.864, frets: 20, muRef: 0.02,   // 34" scale
-  // E A D G; tensions of a medium roundwound set
   strings: [
-    { name: 'E', f: 41.203, T: 185, B: 6e-5, core: 0.56e-3 },
-    { name: 'A', f: 55.000, T: 195, B: 9e-5, core: 0.50e-3 },
-    { name: 'D', f: 73.416, T: 190, B: 1.4e-4, core: 0.43e-3 },
-    { name: 'G', f: 97.999, T: 175, B: 2.2e-4, core: 0.36e-3 },
+    { name: 'E', f: 41.203, T: 110, B: 0.000126, core: 0.524e-3, pole: 3.09e-3 },
+    { name: 'A', f: 55.000, T: 152, B: 0.000226, core: 0.425e-3, pole: 1.79e-3 },
+    { name: 'D', f: 73.416, T: 190, B: 1.4e-4, core: 0.43e-3, pole: 2.0e-3 },
+    { name: 'G', f: 97.999, T: 175, B: 2.2e-4, core: 0.36e-3, pole: 2.0e-3 },
   ],
-  s0: 0.6,                // 1/s: the fundamental rings ~10 s
-  s1: 2e-4, sn: 0, s2: 1.7e-6,   // 1/s per Hz and Hz^2: ~2.5 s at 1 kHz on new strings
-  vertical: 1.3,          // the vertical polarization's losses relative to the horizontal's
+  s0: 0.29, s1: 5.35e-05, sn: 0.0434, s2: 7.29e-06,   // 1/s; per Hz; per overtone; per Hz^2
+  vertical: 1.01,         // the vertical polarization's losses relative to the horizontal's
+  necks: [{ f: 133, Q: 28.7, kg: 19.5 }, { f: 86.1, Q: 24.8, kg: 22.8 }],
   give: 0,                // (the guitar's strings ring each other through the bridge)
-  split: 4e-4,            // the horizontal polarization's frequencies, a little higher (the bridge's stiffness)
-  fmax: 5000,             // modes kept up to (Hz, open string)
-  pickups: { neck: 0.20, bridge: 0.09, aperture: 0.02, horizontal: 0.15 },   // m from the bridge
+  split: 0.00131,         // the horizontal polarization's frequencies, a little higher (the bridge's stiffness)
+  fmax: 9000,             // modes kept up to (Hz, open string)
+  reach: 20,              // how many frets past the one it is stopped at a string can meet
+  relief: 0.000281,        // the neck's bow (m)
+  touch: 129,            // how fast the finger damps the string while it holds it (1/s)
+  pickups: { neck: 0.192, bridge: 0.0369, aperture: 0.00728, offCentre: 0.00457 },   // m from the bridge; m beside the poles
   E_steel: 2e11,
 };
 
 export const GUITAR_DEFAULTS = {
   name: 'guitar', scale: 0.648, frets: 22, muRef: 0.002,   // 25.5" scale
-  // E A D G B E, a light (10-46) set: three wound strings, three plain (all of the plain string stretches)
+  // E A D G B E: three wound strings, three plain
   strings: [
-    { name: 'E', f: 82.407, T: 78, B: 1.0e-4, core: 0.43e-3 },
-    { name: 'A', f: 110.00, T: 87, B: 6.8e-5, core: 0.40e-3 },
-    { name: 'D', f: 146.83, T: 82, B: 4.7e-5, core: 0.36e-3 },
-    { name: 'G', f: 196.00, T: 74, B: 1.1e-4, core: 0.43e-3 },
-    { name: 'B', f: 246.94, T: 68, B: 3.9e-5, core: 0.33e-3 },
-    { name: 'e', f: 329.63, T: 72, B: 1.3e-5, core: 0.254e-3 },
+    { name: 'E', f: 82.407, T: 110, B: 0.000138, core: 0.409e-3, pole: 1.5e-3 },
+    { name: 'A', f: 110.00, T: 118, B: 7.95e-05, core: 0.406e-3, pole: 1.97e-3 },
+    { name: 'D', f: 146.83, T: 125, B: 7.25e-05, core: 0.612e-3, pole: 1.72e-3 },
+    { name: 'G', f: 196.00, T: 49, B: 0.000122, core: 0.274e-3, pole: 1.53e-3 },
+    { name: 'B', f: 246.94, T: 78.1, B: 4.17e-05, core: 0.198e-3, pole: 2.73e-3 },
+    { name: 'e', f: 329.63, T: 112, B: 2.18e-05, core: 0.432e-3, pole: 1.56e-3 },
   ],
-  // A note fades fast, then slowly: the up-and-down swing, which the pickups hear best, loses energy to the bridge, and
-  // the swing along the body, which they hear a little, lingers. (Measured: two guitars, all six strings, over 3 s.)
-  s0: 0.2,
-  s1: 0, sn: 0.06, s2: 0,
-  vertical: 2.5,
+  // A note fades fast, then slowly: the up-and-down swing, which the pickups hear best, loses energy fastest, and
+  // the swing along the body, which they hear a little, lingers.
+  s0: 0.168, s1: 9.64e-05, sn: 0.159, s2: 2.34e-09,
+  vertical: 2.75,
+  necks: [{ f: 334, Q: 16.5, kg: 0.75 }, { f: 46.1, Q: 36.7, kg: 43.7 }],
   give: 1e-6,             // the bridge moves 1 um a newton: the strings ring each other, 30 to 45 dB down (judged, not measured)
-  split: 1.5e-4,          // (measured by how unevenly two guitars' notes fade)
-  fmax: 7000,
-  pickups: { neck: 0.165, bridge: 0.045, aperture: 0.014, horizontal: 0.15 },   // a two-humbucker guitar's poles
+  split: 5e-05,
+  fmax: 12000,
+  reach: 6,
+  relief: 0.000151,
+  touch: 27.1,
+  pickups: { neck: 0.165, bridge: 0.034, aperture: 0.013, offCentre: 0.000183 },
   E_steel: 2e11,
 };
 
@@ -94,31 +102,58 @@ export function modeCounts(P) {
 }
 
 const BRIDGE_HZ = 1500;
+const POLE_RADIUS = 3e-3;   // a pole piece's reach: how far off its field has spread (m)
 const sinc = (x) => (Math.abs(x) < 1e-8 ? 1 : sin(x) / x);
 
-/** How far below the string at rest each of the next two frets towards the bridge sits (m; far: none there). */
-export function fretGaps(P, fret, action = 1.6e-3, relief = 1.5e-4) {
-  const L = fretLength(fret, P.scale), hs = 2 * action, far = 1;
-  return [1, 2].map((j) => {
-    if (fret + j > P.frets) return { x: 0, gap: far };
-    const x = fretLength(fret + j, P.scale), bow = relief * sin((Math.PI * x) / P.scale);
-    return { x, gap: hs * (1 - x / L) + bow };
-  });
+/**
+ * What every string shares at the frets (reach of them past the one it is stopped at; the rows' length: the most modes a
+ * string has). SZ: each mode's shape at each; FH: the action's part of the gap there; QF: how far the string can be there
+ * for its stretch (sum SZ^2 / n^2); and by the fret a string is stopped at (0: open): FR, the neck's bow there; BF, 2 L / pi^2
+ * (with QF, the most a string can move at a fret, squared, for its G); NW, how much larger its modes' norm is than open.
+ */
+export function fretTables(P, row) {
+  const SZ = new Float32Array(P.reach * row), FH = new Float32Array(P.frets), QF = new Float32Array(P.frets);
+  const FR = new Float32Array(P.frets + 1), BF = new Float32Array(P.frets + 1), NW = new Float32Array(P.frets + 1);
+  for (let j = 0; j < P.frets; j++) {
+    const at = pow2(-(j + 1) / 12);
+    FH[j] = 2 * (1 - at);
+    if (j >= P.reach) continue;
+    let q = 0;
+    for (let n = 1; n <= row; n++) { const s = sin(n * Math.PI * at); SZ[j * row + n - 1] = s; q += (s * s) / (n * n); }
+    QF[j] = q;
+  }
+  for (let f = 0; f <= P.frets; f++) {
+    const at = pow2(-f / 12);
+    FR[f] = sin(Math.PI * at); BF[f] = (2 * P.scale * at) / (Math.PI * Math.PI); NW[f] = pow2(f / 24);
+  }
+  return { SZ, FH, QF, FR, BF, NW };
 }
 
+/** The neck's mobility at a string's end, its real part (m/s a newton): what takes energy from a string at f. */
+export function neckMobility(P, w) {
+  let y = 0;
+  for (const r of P.necks) {
+    const w0 = 2 * Math.PI * r.f, a = w0 * w0 - w * w, b = (w * w0) / r.Q;
+    y += (w * b) / (r.kg * (a * a + b * b));
+  }
+  return y;
+}
+
+/** What a pickup makes of a string's motion over its poles: a gain that keeps a small swing's level that of its velocity. */
+export function pickupGain(P, si) {
+  const s = stringConsts(P.strings[si], P.scale), d = 3e-3, r2 = d * d + POLE_RADIUS * POLE_RADIUS;
+  return (Math.sqrt(s.mu / P.muRef) * r2 * r2 * Math.sqrt(r2)) / d;
+}
+export const POLE2 = POLE_RADIUS * POLE_RADIUS;
+
 /**
- * One string's tables stopped at a fret (fs: the simulation rate; age scales s2; action, relief: m), written into
+ * One string's tables stopped at a fret (fs: the simulation rate; age scales the losses that grow with it), written into
  * the arrays at offset o (2N modes: N vertical, then N horizontal). Modes above fs/4 or fmax x 2 are made inert
- * (K1 = 2, K2 = 1, UDH = 0: they hold zero). Returns beta (scaled by h^2) for the tension modulation and the two
- * frets' gaps.
+ * (K1 = 2, K2 = 1, UDH = 0: they hold zero). Returns beta (scaled by h^2) for the tension modulation.
  */
-export function stringTables(P, si, N, fret, fs, out, o, { age = 1, pickup = 0.5, action = 1.6e-3, relief = 1.5e-4 } = {}) {
+export function stringTables(P, si, N, fret, fs, out, o, { age = 1 } = {}) {
   const L = fretLength(fret, P.scale), s = stringConsts(P.strings[si], P.scale, P.E_steel), h = 1 / fs, norm = Math.sqrt(2 / (s.mu * L));
-  const frets = fretGaps(P, fret, action, relief);
-  const { neck, bridge, aperture, horizontal } = P.pickups;
-  // how much the string moves the pickup's field: its steel, about its mass (a heavy wound string far more than a
-  // thin plain one, which is why the poles are staggered), relative to the set's middle
-  const mag = Math.sqrt(s.mu / P.muRef);
+  const { neck, bridge, aperture } = P.pickups;
   for (let pol = 0; pol < 2; pol++) {
     for (let n = 1; n <= N; n++) {
       const i = o + pol * N + n - 1, k = (n * Math.PI) / L;
@@ -128,15 +163,13 @@ export function stringTables(P, si, N, fret, fs, out, o, { age = 1, pickup = 0.5
       // modes above a quarter of the rate are inert: there the explicit bend term (a rise in w^2) could tip the
       // step past its limit; below it, bends to 6 semitones stay stable
       if (f > 0.25 * fs || f > 2 * P.fmax) {
-        out.K1[i] = 2; out.K2[i] = 1; out.UD[i] = 0; out.UDH[i] = 0; out.LAM[i] = 0; out.PU[i] = 0; out.BZ1[i] = 0; out.BZ2[i] = 0; out.BR[i] = 0;
+        out.K1[i] = 2; out.K2[i] = 1; out.UD[i] = 0; out.UDH[i] = 0; out.LAM[i] = 0; out.PA[i] = 0; out.PB[i] = 0; out.BR[i] = 0;
         continue;
       }
-      // the frets meet the vertical swing only
-      out.BZ1[i] = pol === 0 && frets[0].x ? norm * sin(k * frets[0].x) : 0;
-      out.BZ2[i] = pol === 0 && frets[1].x ? norm * sin(k * frets[1].x) : 0;
       // how hard the mode pulls on the bridge (N a unit), up to where the body no longer follows (~BRIDGE_HZ); up and down only
       out.BR[i] = pol === 0 && P.give ? (norm * k * P.strings[si].T) / (1 + (f / BRIDGE_HZ) ** 2) : 0;
-      const dec = (P.s0 + age * (P.s1 * f + P.sn * (f / s.f) + P.s2 * f * f)) * (pol === 0 ? P.vertical : 1);
+      const dec = (P.s0 + age * (P.s1 * f + P.sn * (f / s.f) + P.s2 * f * f)) * (pol === 0 ? P.vertical : 1)
+        + (pol === 0 ? (s.T / L) * neckMobility(P, w) : 0);
       // the exact frequency and decay (as the drum's modes), K1 = 2 - A1 and K2 = 1 - A2 from the doubles
       const R = exp(-dec * h), wd = Math.sqrt(Math.max(w * w - dec * dec, 0));
       const s0 = (1 - R * R) / (1 + R * R), Kt = 2 - 2 * R * cos(wd * h) * (1 + s0);
@@ -144,10 +177,10 @@ export function stringTables(P, si, N, fret, fs, out, o, { age = 1, pickup = 0.5
       out.UD[i] = 1 / (1 + s0); out.UDH[i] = (h * h) / (1 + s0);
       out.LAM[i] = (k * k) / s.mu;
       const win = sinc((k * aperture) / 2), at = (x) => (x < L ? sin(k * x) : 0);
-      out.PU[i] = norm * win * mag * ((1 - pickup) * at(neck) + pickup * at(bridge)) * (pol === 0 ? 1 : horizontal);
+      out.PA[i] = norm * win * at(neck); out.PB[i] = norm * win * at(bridge);
     }
   }
-  return { beta: (s.EA / (8 * L)) * h * h, g1: frets[0].gap, g2: frets[1].gap };
+  return (s.EA / (8 * L)) * h * h;
 }
 
 /**
@@ -175,10 +208,10 @@ export function pointStiffness(P, si, L, x) {
 export function stringModel(P, fs = 48000, frets = P.strings.map(() => 0), opts = {}) {
   const Ns = modeCounts(P), M = 2 * Ns.reduce((a, b) => a + b, 0);
   const arr = () => new Float32Array(M);
-  const t = { K1: arr(), K2: arr(), UD: arr(), UDH: arr(), LAM: arr(), PU: arr(), BZ1: arr(), BZ2: arr(), BR: arr() };
+  const t = { K1: arr(), K2: arr(), UD: arr(), UDH: arr(), LAM: arr(), PA: arr(), PB: arr(), BR: arr() };
   const starts = []; let o = 0;
-  const got = Ns.map((N, si) => { starts.push(o); const b = stringTables(P, si, N, frets[si], fs, t, o, opts); o += 2 * N; return b; });
-  return { P, fs, h: 1 / fs, M, Ns, starts, frets: [...frets], betas: got.map((g) => g.beta), gaps: got.map((g) => [g.g1, g.g2]), ...t, opts };
+  const betas = Ns.map((N, si) => { starts.push(o); const b = stringTables(P, si, N, frets[si], fs, t, o, opts); o += 2 * N; return b; });
+  return { P, fs, h: 1 / fs, M, Ns, starts, frets: [...frets], betas, ...t, opts };
 }
 export const bassModel = (p = {}, fs = 48000, frets, opts) => stringModel({ ...BASS_DEFAULTS, ...p }, fs, frets, opts);
 export const guitarModel = (p = {}, fs = 48000, frets, opts) => stringModel({ ...GUITAR_DEFAULTS, ...p }, fs, frets, opts);

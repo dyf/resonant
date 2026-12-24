@@ -126,6 +126,7 @@ struct StringsDef {
   double outGain, inGain;
   std::string hand;   // the plucking style when the settings name none
   double spot;        // the plucking spot control's default
+  double pickup, action, tone, age;   // these controls' defaults
   std::array<double, 2> where, disp;   // where: the spot w plucks at where[0] - where[1] w (m from the bridge); disp: m
 };
 const StringsDef &stringsDef(std::string_view inst);

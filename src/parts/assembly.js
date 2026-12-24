@@ -62,10 +62,11 @@ export const EV_MAX = 16;       // events a batch, sorted by sample (same sample
  *   p1, p2, p3 { acc: [sums], mode: { part | '*': code }, force: { part | '*': expr } (p2: explicit; p3: implicit),
  *                pre: { c, wgsl } (p2: per-mode code before the forces) }
  *   x1, x3     { c, wgsl }: per-target code after P1's and P3's mode loops (before their sums on the GPU)
+ *   x2         { c, wgsl }: per-target code after P2's sums, before S2: may add to the modes' explicit update (F_)
  *   after1     { c, wgsl }: after P1's sums       s1, s2, s3: neutral scalar code
  *   events     { name: { args: [names, at most 4], s: code, acc: [sums], mode: { part: code }, s2: code } }
  *   p3.post    { part: code }: per mode, after the implicit forces, may change un_ (an implicit damping)
- *   workgroup  [{ name, n }] (GPU)                load, store: { wgsl }: per-thread state in and out (GPU)
+ *   workgroup  [{ name, n }] (GPU; no n: one u32)                load, store: { wgsl }: per-thread state in and out (GPU)
  * Components that join the same event are run in order: their s, then all modes, then their s2.
  */
 export function assemble(def) {
@@ -211,6 +212,7 @@ ${target(cs, 'after1', 'c')}
 ${scalar(X, scalars(cs, 's1'), `${a.id} S1`)}
 ${accs(accOf(cs, 'p2'))}
 ${loops((p) => modeBody(a, 'p2', p, X), 'P2')}
+${target(cs, 'x2', 'c')}
 ${scalar(X, scalars(cs, 's2'), `${a.id} S2`)}
 ${accs(accOf(cs, 'p3'))}
 ${loops((p) => modeBody(a, 'p3', p, X) + '\n@ul = 0.0;', 'P3')}
@@ -269,7 +271,7 @@ export function wgslLayout(a) {
 }
 
 export function emitWGSL(a, { WG = 256, subgroups = false } = {}) {
-  const X = context(a, 'wgsl'), O = { WG, subgroups }, L = wgslLayout(a), MX = a.maxModes, J = Math.ceil(MX / WG), RH = subgroups ? WG / 4 : WG, cs = a.components;
+  const X = context(a, 'wgsl'), L = wgslLayout(a), MX = a.maxModes, J = Math.ceil(MX / WG), O = { WG, J, subgroups }, RH = subgroups ? WG / 4 : WG, cs = a.components;
   const fields = [`ev: array<vec4<u32>, ${EV_MAX / 2}>`, `eva: array<vec4f, ${EV_MAX}>`, ...L.u32.map((n) => `${n}: u32`), ...L.f32.map((n) => `${n}: f32`), ...L.offs.map((n) => `${n}: u32`)];
   for (let i = fields.length - 2 + L.head; i < L.words; i++) fields.push(`pad${i}: u32`);
   const regs = [...Object.keys(a.perMode), 'F_'];
@@ -329,7 +331,7 @@ struct Params { ${fields.join(', ')} };
 @group(0) @binding(4) var<storage, read_write> tape: array<f32>;
 var<workgroup> red: array<f32, ${8 * RH}>;
 var<workgroup> ush: array<f32, ${MX}>;
-${cs.flatMap((c) => c.workgroup ?? []).map((w) => `var<workgroup> ${w.name}: array<f32, ${w.n}>;`).join('\n')}
+${cs.flatMap((c) => c.workgroup ?? []).map((w) => `var<workgroup> ${w.name}: ${w.n ? `array<f32, ${w.n}>` : 'u32'};`).join('\n')}
 ${sum8(subgroups, WG)}
 fn step2(u: f32, up: f32, K1: f32, K2: f32, g: f32) -> f32 { return ((u + (u - up)) - K1*u) + K2*up + g; }
 
@@ -358,6 +360,7 @@ ${scalar(X, scalars(cs, 's1'), `${a.id} S1`)}
 ${accs(a2)}
 ${loops((p) => modeBody(a, 'p2', p, X), 'P2')}
 ${reduce(a2)}
+${target(cs, 'x2', 'wgsl', O)}
 ${scalar(X, scalars(cs, 's2'), `${a.id} S2`)}
 ${accs(a3)}
 ${loops((p) => modeBody(a, 'p3', p, X), 'P3', X.names, '\nush[i] = un_;')}

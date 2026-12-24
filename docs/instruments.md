@@ -287,25 +287,36 @@ its stretching crash; what is new is in the engine:
 ## The bass
 
 A 34-inch-scale electric bass (`src/strings`, `instruments/strings.js`): four roundwound strings, E A D G, as modes.
-Each string is pinned at the bridge and at the fret that stops it: a stiff string (inharmonicity B 6e-5 on the
-E to 2.2e-4 on the G, open), in two polarizations (vertical, towards the frets and the pickups, a little more
-damped; horizontal, a hair higher, so the two beat slowly), losses s0 + s1 f + s2 f² per mode (s1 and s2 grow with
-the strings' age; fitted to recorded strings), and Kirchhoff–Carrier tension modulation (a hard pluck starts a few cents sharp and settles).
-About 540 modes in all, up to 5 kHz.
+Each string is pinned at the bridge and at the fret that stops it: a stiff string, in two polarizations (vertical,
+towards the frets and the pickups; horizontal, a hair higher, so the two beat slowly), with Kirchhoff–Carrier tension
+modulation (a hard pluck starts a few cents sharp and settles). About 750 modes in all, up to 9 kHz.
 
-- **Hands:** a pluck pulls the string with a force that rises smoothly over a few milliseconds (a pick) to a
-  dozen or so (a finger), spread over the fingertip's or pick's width, at an angle between the two
-  polarizations, then lets go; while it holds the string it also damps it. Fretting stops the string at the
+Its values are fitted: an optimizer set the physical parameters so the simulated notes match recordings of a real bass
+straight from its pickups (Karoryfer's Black and Blue Basses, CC0): tensions, stiffness, losses, the neck, the pickups and
+their coils, the action, and where and how hard each note was plucked. The E and A strings are fitted to their own
+notes; the D and G strings share everything but their tension, stiffness and core, which are typical values.
+
+- **Losses** per mode: s0 + s1 f + sn n + s2 f² (n: the overtone's number; all but s0 grow with the strings' age, and
+  the Strings control's default is the fitted strings). Up and down, the neck also takes energy at its own two resonances,
+  as a real neck's dead spots do.
+- **The frets:** a string swinging wide enough meets any of the 20 frets past its finger and rattles on them: a stiff
+  one-sided spring, solved at the new step for the frets it meets together. Its height over them is the action plus
+  the neck's slight bow. The sums are skipped while no string can be near a fret.
+- **Hands:** a pluck pulls the string with a force that rises smoothly over a few milliseconds (a pick) to about
+  twenty (a finger; the fit's 50 would sound late), spread over the fingertip's or pick's width, at an angle between the two
+  polarizations; then the string slips off it, over 2.5 ms for a finger; while it holds the string it also damps it. Fretting stops the string at the
   fret: the string's tables (frequencies, losses, pickup weights) switch at that sample, its modes keeping
   their motion (a hammer-on). Lifting the finger damps the string (implicitly, so any rate is stable); the
   thumb style rests the palm on the strings.
 - **Notes:** a note picks a string and fret near where the fretting hand already is (`bass.place`). Click a
   string at a fret (past the frets: the open string); keys Z X C V B N M , . / play E minor pentatonic over
   two octaves; MIDI notes on any channel but 10 (the drums').
-- **Pickups and amp:** two magnetic pickups (neck at 20 cm, bridge at 9 cm from the bridge) read the strings'
-  velocity over their poles, blended; then the pickups' resonance with the cable (the tone knob), a preamp
+- **Pickups and amp:** two magnetic pickups, blended. A pole's field weakens with distance, so the flux through each
+  string depends on how high over the pole it is and how far beside it, and the coil's voltage is how fast that changes: a
+  wide swing sounds brighter, and the strings' heights set their balance. Then the coils' resonance with the cable
+  (the tone knob; its default is the fitted coil), a preamp
   that saturates smoothly, and a cabinet. The amp is C (`dsp/dsp.c`): in a CPU voice's thread, or the audio thread for the GPU.
-- **Engines:** the `bass` assembly (`parts/strings.js`) on the CPU (about 20× real time in a thread) and on
+- **Engines:** the `bass` assembly (`parts/strings.js`) on the CPU (about 24× real time in a thread) and on
   the GPU (in the kit's kernel). The host computes a string's tables for each fret in double precision and
   writes them to the engine's next arrays before the batch whose event switches to them.
 - **Pitch in float32:** every mode advances as u' = 2u − u_prev − K1 u + K2 u_prev, K1 = 2 − 2R cos ωh and
@@ -315,9 +326,9 @@ About 540 modes in all, up to 5 kHz.
 ## The guitar
 
 A 25.5-inch-scale electric guitar with two humbuckers (`instruments/strings.js`, the same `src/strings` as the
-bass): six strings of a light set, three wound and three plain (the plain G is the stiffest), about 500 modes up
-to 7 kHz. Each string's pickup signal is weighted by its steel (about its mass per length), so the thin plain
-strings, which move fastest, don't drown the wound ones, as staggered poles balance a real guitar.
+bass): six strings of a light set, three wound and three plain (the plain G is the stiffest), about 770 modes up
+to 12 kHz. All six are fitted as the bass's are, to a real guitar's open strings straight from the pickups
+(Karoryfer's Black and Green Guitars, CC0). Its strings can meet the six frets past the finger (more made no difference).
 
 - **Chords:** the number row strums chords (at first 1–5 power chords E5 G5 A5 C5 D5, 6–0 open chords Em G C D Am), down
   from the low strings, or up with shift: string by string, 6 to 20 ms apart (closer the harder the strum), never
@@ -330,9 +341,9 @@ strings, which move fastest, don't drown the wound ones, as staggered poles bala
   higher, as behind a capo.
 - **Overtones:** they fade by their number, at the same rate on every string (measured on two guitars), so the thin
   strings stay bright. Each fades fast, then lingers, as theirs do: the up-and-down swing, which the pickups hear best,
-  gives its energy to the bridge 2.5 times faster than the swing along the body, which they hear a little. The pick pushes mostly along the body: an ordinary note clears the frets, one dug in growls on them.
+  loses its energy 2.75 times faster than the swing along the body, which they hear a little. The pick pushes mostly along the body: an ordinary note barely brushes the frets, one dug in growls on them.
 - **The bridge** gives a little (1 µm a newton), so the strings ring each other: a note stopped leaves the open strings
-  it shares overtones with sounding, 30 to 45 dB down. (How much is judged, not measured.)
+  it shares overtones with sounding, 35 to 55 dB down. (How much is judged, not measured.)
 - **Palm mute:** a damping on every played string while it rings, from open to chugging.
 - **Amp:** the pickups' resonance; a high-passed, mid-pushed input (as a drive pedal tightens one); two gain
   stages, soft then harder and a little lopsided, at twice the sample rate so their harmonics don't fold back;

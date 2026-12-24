@@ -142,16 +142,16 @@ std::string kickMicDefault(std::string_view inst) { return isTom(inst) ? "top" :
 namespace {
 /** How each plucking style holds the string (src/instruments/strings.js HANDS). */
 struct Hand {
-  double width, angle, time, cap;
+  double width, angle, time, cap, slip;
   std::optional<double> palm, at, disp;
 };
 const Hand &handOf(std::string_view style) {
   static const std::map<std::string, Hand, std::less<>> HANDS = {
-      {"finger", {0.012, 1.25, 0.012, 12, {}, {}, {}}},
-      {"pick", {0.002, 1.25, 0.003, 14, {}, {}, {}}},
-      {"thumb", {0.02, 0.45, 0.02, 12, 7, {}, {}}},
-      {"slap", {0.018, std::numbers::pi, 0.0012, 40, {}, 0.27, 6e-3}},
-      {"pop", {0.01, 0, 0.004, 30, {}, 0.22, 5e-3}},
+      {"finger", {0.024, 0.61, 0.018, 14, 2.46e-3, {}, {}, {}}},
+      {"pick", {0.0031, 1.39, 0.0085, 14, 2.65e-5, {}, {}, {}}},
+      {"thumb", {0.02, 0.45, 0.02, 12, 2.46e-3, 7, {}, {}}},
+      {"slap", {0.018, std::numbers::pi, 0.0012, 40, 0, {}, 0.27, 6e-3}},
+      {"pop", {0.01, 0, 0.004, 30, 0, {}, 0.22, 5e-3}},
   };
   const auto it = HANDS.find(style);
   return it == HANDS.end() ? HANDS.at("finger") : it->second;
@@ -164,26 +164,26 @@ const Hand *handOrNull(std::string_view style) {
 
 const StringsDef &stringsDef(std::string_view inst) {
   static const StringParams BASS = bassDefaults(), GUITAR = guitarDefaults();
-  static const StringsDef bass{&BASS, {28, 33, 38, 43}, AmpKind::bass, 0.5, 1, "finger", 0.45, {0.2, 0.16}, {3e-4, 3e-3}};
-  static const StringsDef guitar{&GUITAR, {40, 45, 50, 55, 59, 64}, AmpKind::guitar, 0.35, 0.1, "pick", 0.5, {0.16, 0.13},
-                                 {2e-4, 2e-3}};
+  static const StringsDef bass{&BASS, {28, 33, 38, 43}, AmpKind::bass, 0.5, 4.4, "finger", 0.74, 0.66, 0.38, 0.3, 0.25, {0.2, 0.16}, {3e-4, 3e-3}};
+  static const StringsDef guitar{&GUITAR, {40, 45, 50, 55, 59, 64}, AmpKind::guitar, 0.28, 0.05, "pick", 0.46, 0.69, 0.25, 0.55, 0.2, {0.16, 0.13},
+                                 {2e-4, 4.5e-3}};
   if (inst == "bass") return bass;
   if (inst == "guitar") return guitar;
   throw std::invalid_argument("not a string instrument: " + std::string(inst));
 }
 
 TableOpts stringTablesFor(std::string_view inst, const Settings &ui) {
-  stringsDef(inst);
+  const StringsDef &d = stringsDef(inst);
   TableOpts o;
-  o.pickup = ui.num("pickup", 0.4);
-  o.age = 1 + 7 * pm::pow(ui.num("age", 0.25), 1.5);
-  o.action = (0.5 + 2.2 * ui.num("action", 0.45)) * 1e-3;   // 0.5 mm (rattles) .. 2.7 mm (clean) at the 12th fret
+  o.pickup = ui.num("pickup", d.pickup);
+  o.age = pm::pow(8, ui.num("age", d.age) - d.age);   // 1 (the fitted strings') at its default
+  o.action = (0.5 + 2.2 * ui.num("action", d.action)) * 1e-3;   // 0.5 mm (rattles) .. 2.7 mm (clean) at the 12th fret
   return o;
 }
 
 AmpKnobs stringAmpFor(std::string_view inst, const Settings &ui) {
   const StringsDef &d = stringsDef(inst);
-  return {ui.num("tone", 0.6), ui.num("drive", 0.15), ui.num("mid", 0.5), d.inGain};
+  return {ui.num("tone", d.tone), ui.num("drive", 0.15), ui.num("mid", 0.5), d.inGain};
 }
 
 std::optional<Placed> placeNote(std::string_view inst, int pitch, double hand, int last, const std::vector<bool> &busy,
@@ -217,6 +217,7 @@ Pluck pluckHow(std::string_view inst, const Settings &ui, unsigned s, int fret, 
   p.angle = H.angle;
   p.time = H.time * (1.3 - 0.5 * vel);
   p.force = std::min(H.cap, k * disp);
+  p.slip = H.slip;
   return p;
 }
 

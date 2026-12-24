@@ -6,9 +6,13 @@
  */
 import { emitWGSL, gpuLayout, wgslLayout } from '../parts/assembly.js';
 import { BASS, GUITAR } from '../parts/strings.js';
+import { BASS_DEFAULTS, GUITAR_DEFAULTS } from './model.js';
 
-function stringKind(a) {
-  const cap = { M: a.maxModes, ...Object.fromEntries(a.parts.map((_, i) => [`e${i}`, 0])) }, L = wgslLayout(a);
+/** The most a string kernel holds: its modes, the frets' shapes (256 modes a string) and the frets. */
+export const stringCap = (a, reach) => ({ ...Object.fromEntries(a.counts.map((n) => [n, 0])), M: a.maxModes, ZS: 256 * reach, NF: 24 });
+
+function stringKind(a, reach) {
+  const cap = stringCap(a, reach), L = wgslLayout(a);
   return {
     name: a.id, tapes: 1, words: L.words, nWord: L.nWord,
     capacity: (() => { const g = gpuLayout(a, { counts: cap, arrays: {}, params: {} }, cap); return { ...g.capacity, read: g.read }; })(),
@@ -16,5 +20,5 @@ function stringKind(a) {
   };
 }
 
-export const BASS_KIND = stringKind(BASS);
-export const GUITAR_KIND = stringKind(GUITAR);
+export const BASS_KIND = stringKind(BASS, BASS_DEFAULTS.reach);
+export const GUITAR_KIND = stringKind(GUITAR, GUITAR_DEFAULTS.reach);
