@@ -12,9 +12,11 @@
  * engine around the kernels is needed: it checks the C alone. The snare and the cymbals are chaotic (docs/native.md, step
  * 0), so a native replay of the whole second drifts from this one; from each checkpoint, a few calls still match.
  *
- *   node test/native/trace.js       writes dist/native/traces/<id>.bin, <id>.snap.bin and traces.json
+ *   node test/native/trace.js       writes dist/native/traces/<id>.bin, <id>.snap.bin, traces.json, and kit.sha256:
+ *                                   the kernels they are of, so that a replay can tell when they are out of date
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
@@ -32,6 +34,8 @@ export async function record(id) {
   const spec = INSTRUMENTS[id], ui = defaultsFor(spec), grid = buildGrid(spec, spec.grid.cpu.G, spec.grid.cpu.R, ui);
   const core = await coupledCore(spec, grid), lay = layout(spec);
   const P = spec.setParams(ui, RATE, K, grid.R), ex = makeExcitation(); ex.mk = grid.ix[grid.ix.length >> 2];
+  // a silent batch first: the engine puts the cymbal's microphone and stick in the state as it runs, not the kernel
+  core.run(CHUNK, P, Object.assign(makeExcitation(), { mk: ex.mk }), K, RATE);
   const G = grid.G;
   addHit(ex, { x: G / 2 + 2, y: G / 2, w: 1.5, amp: 0.4, durS: 20 }, 0);
   addHit(ex, { x: G / 2 - 3, y: G / 2 + 2, w: 1.2, amp: 0.3, durS: 15 }, Math.round(0.4 * RATE));
@@ -56,4 +60,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`${id}: ${((bytes.length + snaps.length) / 1048576).toFixed(1)} MB`);
   }
   writeFileSync(join(TRACES, 'traces.json'), JSON.stringify(index, null, 1));
+  writeFileSync(join(TRACES, 'kit.sha256'), createHash('sha256').update(readFileSync(join(ROOT, 'dist', 'kit.c'))).digest('hex'));
 }
