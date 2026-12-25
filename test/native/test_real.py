@@ -69,7 +69,7 @@ def ring(x, f0, until=None):
 
 # the drums' notes: where drummers tune them (slack to tight), the default in the middle of it
 @pytest.mark.parametrize('piece,default,slack,tight', [
-    ('kick', (42, 70), (30, 50), (60, 90)), ('snare', (180, 270), (120, 190), (270, 480)),
+    ('snare', (180, 270), (120, 190), (270, 480)),
     ('tom2', (90, 135), (70, 115), (140, 210)), ('floor', (45, 75), (42, 65), (80, 125))])
 def test_tuning(piece, default, slack, tight):
     for rng, ui in ((default, {}), (slack, {'tension': 0}), (tight, {'tension': 1})):
@@ -77,9 +77,22 @@ def test_tuning(piece, default, slack, tight):
         assert rng[0] <= f <= rng[1], f'{piece} {ui}: {f:.0f} Hz'
 
 
-# seconds to fall 60 dB, by octave band
+def test_kick_thump():
+    """the kick's loudest tone in its first 0.2 s: 30 and 39 Hz in the two strokes it was fitted to. The beater rests on the
+    head, so the tuning moves it only a little, but the right way"""
+    def thump(**ui):
+        s = played('kick', **ui)[:int(0.2 * FS)]
+        p, f = np.abs(np.fft.rfft(s * np.hanning(len(s)), 1 << 18)), np.fft.rfftfreq(1 << 18, 1 / FS)
+        p[(f < 20) | (f > 300)] = 0
+        return f[p.argmax()]
+    slack, default, tight = thump(tension=0), thump(), thump(tension=1)
+    assert 30 < default < 40, default
+    assert slack < default < tight, (slack, default, tight)
+
+
+# seconds to fall 60 dB, by octave band (the kick's: four recorded strokes of two kicks, 0.9 to 2.5)
 @pytest.mark.parametrize('piece,band,lo,hi', [
-    ('kick', 63, 0.3, 1.2), ('snare', 250, 0.5, 1.5), ('snare', 500, 0.2, 2.2), ('snare', 4000, 0.2, 0.7),
+    ('kick', 63, 0.9, 2.5), ('snare', 250, 0.5, 1.5), ('snare', 500, 0.2, 2.2), ('snare', 4000, 0.2, 0.7),
     ('tom1', 125, 1.3, 3.5), ('tom2', 125, 1.5, 3.5), ('floor', 63, 1.5, 5.5),
     ('crash', 1000, 2.5, 6), ('crash', 4000, 2, 5), ('crash', 8000, 1.5, 4),
     ('ride', 1000, 6, 25), ('ride', 4000, 3, 9), ('ride', 8000, 1.5, 2.8),
@@ -337,7 +350,7 @@ def test_snare_buzz_dies_as_recorded(band, a, b, lo, hi):
     (8000, 0.005, 0.01, -22), (8000, 0.01, 0.03, -30)])
 def test_kick_click_collapses(band, a, b, hi):
     """the click is over in 5 ms: dB in an octave from a to b seconds, under the first 0.3 s, no more than 3 dB over the
-    louder of two real kicks heard from inside. The air in the shell and its echo rang on 7 to 18 dB over them. (Its
+    louder of two real kicks heard from inside. The air in the shell once rang on 7 to 18 dB over them. (Its
     first 30 ms, blow included, is test_attack's, and what rings after it test_kick_click_rings')"""
     got = []
     for vel in (0.5, 0.7, 0.9):
@@ -366,11 +379,10 @@ def test_cymbals_do_not_boom(piece, band, a, b, hi):
 
 def test_kick_click_rings():
     """the beater's click goes on ringing in the head: from 30 to 100 ms real ones are 15 to 30 dB under the blow's
-    first 30 ms at 8 kHz, not gone (it was 39 under). It rings in the shell's echo (src/parts/components.js
-    shellEcho): without it, once the close mic and the beater stopped aliasing, it fell 37"""
+    first 30 ms at 8 kHz, not gone (it was 39 under)"""
     x = octave(played('kick'), 8000)
     fall = 10 * np.log10(np.mean(x[:int(0.03 * FS)]**2) / np.mean(x[int(0.03 * FS):int(0.1 * FS)]**2))
-    assert 18 < fall < 34, fall
+    assert 15 < fall < 30, fall
 
 
 def test_kick_click_is_not_a_whistle():

@@ -108,61 +108,54 @@ snare the wires touch the bottom head, which the air in the shell drives from th
 
 ## The kick drum
 
-A 22 × 16 inch kick: two Mylar heads, the air in the shell, an optional port in
-the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick.js`).
+A kick about 20 inches across and 13 deep: two Mylar heads, the air in the shell, a pillow, an optional port in
+the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick.js`). Its values were fitted to a
+recorded kick, struck hard twice and heard from inside and out: Naked Drums by Wilkinson Audio
+(https://github.com/sfzinstruments), licensed CC-BY 4.0. One drum's values serve both strokes and both mics; the size is
+what the fit settled on, not a measurement. The recordings themselves are not in this repository.
 
 - **Heads** are the exact modes of a circular membrane fixed at the rim (Bessel
-  functions), up to 5 kHz on the batter and 1.5 kHz on the front head. Only the
-  cos(mθ) half is needed: the beater and port lie on one axis and nothing else
-  breaks the symmetry. The batter modes the beater barely reaches are left out
-  (at most 1,200 modes in all).
-- **Air in the shell** is the cylinder's pressure modes up to 1.2 kHz, including
+  functions), up to 14 kHz on the batter and 2.5 kHz on the front head, with uneven lugs mixing the low ones (as the
+  toms' do, below). Modes the beater barely reaches are left out (at most 1,200 in all).
+- **The air on the heads**: a shape finer than the sound's wavelength holds the air near it, so each head mode is
+  heavier by the air on its two sides (`airMass` in `kick/model.js`), and lower.
+- **Air in the shell** is the cylinder's pressure modes up to 1.5 kHz, including
   the uniform one (the air spring between the heads), coupled to both heads
-  through closed-form overlap integrals in a symmetric form. This gives the
-  kick's two families: the **boom**, both heads moving the same way (little air
-  compressed), and the **punch**, ~120–220 Hz, where both push into the shell
-  together against the air spring. The page shows both frequencies.
-- **Port**: the air plug in the hole is a piston with the plug's inertance.
+  through closed-form overlap integrals in a symmetric form.
+- **Port**: the air plug in the hole is a piston with the plug's inertance and loss.
+- **The pillow** (Muffling) lies against both heads and in the air. It is soft, a dashpot behind a spring: it drags on
+  motion slower than its own rate (80 Hz) and only gives with what is faster, so the highs ring on. In the air its loss
+  grows as the frequency's square.
+- **The foot** stays on the pedal: it catches the beater about a centimetre off the head as it comes back, and leans it on the
+  head again. So the beater's 0.3 kg rides on the head, and its weight sets the thump (about 35 Hz) as much as the
+  tension does: over its whole range the tuning moves it only from 35 to 38 Hz. Before it settles the beater
+  bounces, some 100, 150 and 200 ms after the blow.
+- **Beater**: a nonlinear felt or plastic contact (Hunt–Crossley), solved implicitly each step. A new stroke starts from
+  the head's surface wherever its ringing has it. It lands in the same place every time, as a beater on its pedal does.
+  The finger buries the beater: the foot pushes it into the head and the leg soaks up the motion.
 - **Room**: passive networks on each head's volume velocity give radiation
-  loading and damping: the compressing modes radiate well and die in tens of
-  milliseconds; the boom radiates as a dipole, weakly, and lasts. Without this
-  the model rang at ~190 Hz. The front mic is the far field of both heads
-  (the batter delayed by the shell); the inside mic is the pressure in the shell,
-  and the batter itself at 3 cm (Rayleigh's integral, as the toms' close mic): the beater's click. Its sum over the head
-  takes two rings per radian of the highest mode's ripple, and the beater's push on each mode is its exact mean over
-  the beater's face (the mode's value at the face's centre times 2 J1(k r) / (k r)); both were sampled at fixed
-  points, and aliased into a whistle near 7 kHz.
-- **The shell's echo** (`shellEcho`, `src/parts/components.js`): the air modes above the 1.2 kHz the shell's own
-  model holds (some 18,000 below 12 kHz) as 384 resonators spread in frequency as they are, decaying as Sabine's
-  formula says for the shell's volume and walls (the pillow absorbs more), driven by the pressure by the batter. The
-  inside mic hears them: the click ringing on in the shell for tens of milliseconds, quietly. The walls and pillow take
-  the shell's own modes' sound too, as fast as the echo's at 1.2 kHz and less below. They don't push back on the
-  heads, and the toms (heard from outside) have none.
-- **Radiation off the axis**: the modes with nodal diameters move no net air, so the room's networks miss them; they lose
-  up to 9 per second once the head is no longer small beside the wavelength (the toms: shape by shape, below).
+  loading and damping: the compressing modes radiate well and die fast; the boom radiates as a dipole, weakly, and lasts.
+- **The mic inside**, 17 cm off the batter, hears the pressure in the shell from the air's own modes, and above 1.5 kHz the
+  batter itself (Rayleigh's integral, with the time sound takes from each point of the head). It is a real mic, not a
+  perfect one: its diaphragm stands on a spring and the air leaks round behind it, so it loses the lowest tones, two
+  first-order high-passes at 37 Hz (`mic` in `src/parts/components.js`, `micCut`). That is a fitted property of the microphone, not of
+  the drum: the drum itself pushes more air at 10 to 30 Hz than the recording holds.
+- **The mic in front** is the far field of both heads 1 m away, the batter delayed by the shell and, as it faces the other way,
+  heard only as far as its sound bends round the rim: less by 1/ka.
 - **Pitch glide**: each head's tension rises with its stretch
   (Kirchhoff–Carrier), entered by a scalar auxiliary variable so the energy can
-  only fall; a hard stroke starts up to a few semitones sharp.
-- **Beater**: a nonlinear felt or plastic contact (Hunt–Crossley) on a 60 g
-  beater, solved implicitly each step. A new stroke starts from the head's surface wherever its ringing has it. The finger buries the beater: the foot
-  keeps it on the head and the leg soaks up the motion.
+  only fall; the plastic's friction resists the stretch, as in the toms.
 - **Scheme**: one explicit step per sample; each head mode has its exact
   frequency and decay; the air modes take the plain central-difference stiffness,
   which keeps the coupled quadratic form non-negative (the exact-frequency
   version made a port or a slack head grow).
-- **Cost**: ~4× real time on one CPU core at the slackest tuning (its own worker thread), 1.5× on the GPU
-  alone (part of the kit's kernel there: "Playing a kit", below). On the GPU the inside mic matches the CPU to 0.2% of the
-  peak; the front mic, a second difference of sums over every mode, to a float32 noise floor about 30 dB down.
-- **Checked against** a NumPy prototype (same coupled frequencies to 0.15 Hz;
-  the WebAssembly engine's output correlates 0.97 with the prototype's for the
-  first 50 ms) and, qualitatively, published bass drum measurements (Fletcher &
-  Bassett 1978: mode pairs from the coupled heads, a pitch glide of up to ~10%
-  on hard strokes, fast-decaying upper partials).
+- **Checked against** a NumPy prototype of the simpler drum (even lugs, no pillow or foot: the same coupled frequencies to 0.15 Hz) and,
+  as it is now, the recordings: `docs/headless.md`, "Against real instruments".
 
 ## The toms
 
 The kick's two-head model at tom sizes (`instruments/tom.js`): 10, 12, 14 and 16 inch shells, tuned by the size's
-range, with a drumstick for the beater, and with physics the kick does not have yet (`whole` in `kick/model.js`). The
+range, with a drumstick for the beater, and with the same uneven lugs, losses and mics as the kick (`whole` in `kick/model.js`). The
 values were fitted to a recorded high tom and low tom (Virtuosity Drums), taken as 12 and 14 inches, each struck hard and
 softly with one drum's values for both strokes; the 10 inch takes the high tom's heads, the 16 inch the low one's.
 
@@ -511,10 +504,9 @@ does it for them, so the page does no per-sample work.
   modal hand-off: contact is always possible. Pressed together, the chattering
   rims are chaotic, so the GPU and the CPU agree on a stroke's first samples and
   its level, not every sample (`test/runtime/gpu.test.js`).
-- The kick's click above ~2 kHz is mostly the blow and the shell's echo: the felt stays on the head 10–15 ms, the
-  head's high modes radiate poorly, and the echo is a statistical stand-in, its level fitted to recordings. The
-  beater's own sound and the shell's vibration are not modelled. Exterior air loading is only the room networks,
-  not a full radiation solution, and the heads are perfectly flexible.
+- The kick's shell does not vibrate, and the beater makes no sound of its own. Its front mic hears only the heads' and port's
+  pumping. Exterior air loading is only the room networks and each shape's own air, not a full radiation solution, and
+  the heads are perfectly flexible.
 - The whole kit is about at real time on either engine when everything rings at once (crash, ride, hi-hat,
   snare, toms and kick together): on the GPU the kit's kernel is as slow as its slowest instrument (the
   cymbals and hi-hat); on the CPU a thread each still contends for memory. Sleeping voices make ordinary

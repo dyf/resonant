@@ -79,28 +79,50 @@ const TomSize &tomSize(double size) {
 }
 }  // namespace
 
-constexpr double KICK_ECHO_GAIN = 14;    // the shell's echo's level (src/instruments/kick.js ECHO_GAIN)
-
 KickParams kickModelParams(std::string_view inst, const Settings &ui) {
   KickParams P;
   const double tension = ui.num("tension", NAN), damp = ui.num("damp", NAN);
   if (!isTom(inst)) {
-    // the port in the resonant head: its diameter (inches) to a radius (m)
-    const double port = ui.num("port", 0);
-    P.fB = 46 * pm::pow(2, tension);
-    P.fR = P.fB * pm::pow(2, 0.5 * ui.num("reso", 0.2));
-    P.t60 = 2.5 * pm::pow(0.05, damp);
-    P.hfDb = 40 * pm::pow(10, damp);
-    P.cavQ = 1000 * pm::pow(0.01, damp);
-    P.topMic = std::array<double, 3>{0.18, 0.03, 0};
-    P.mic = {0.05, 0, 0.03};
-    P.beatRad = 0.02;
-    P.fmaxB = 8000;
-    P.portR = port == 4 ? 0.0508 : port == 6 ? 0.0762 : 0;
-    P.strikeAt = {0.05, 0.35, 0.65};
-    P.echoN = 384;                       // the shell's echo above 1.2 kHz, heard by the inside mic (src/instruments/kick.js)
-    P.echoAlpha = 0.05 + 0.16 * damp;
-    P.echoGain = KICK_ECHO_GAIN;
+    // the fitted kick (src/instruments/kick.js, which says what each is)
+    const double port = ui.num("port", 6.7), pillow = pm::pow(damp / 0.45, 2);
+    P.a = 0.252;
+    P.L = 0.3389;
+    P.sigB = 0.3;
+    P.sigR = 0.2653;
+    P.HB = 0.0005;
+    P.HR = 0.0003025;
+    P.whole = 1;
+    P.lugSpread = 0.25;
+    P.lugTurn = 1.828;
+    P.mount = {3.071, 0.3875, 0.08128};
+    P.airMass = 1;
+    P.fB = 95.166 * pm::pow(2, tension);
+    P.fR = P.fB * pm::pow(2, 1.5 * ui.num("reso", 0.67));
+    P.t60 = 6.9 / (6 + 24.55 * pillow);
+    P.t60R = 1.883;
+    P.pillow = {32.52 * pillow, 0.5 * pillow, 80.37};
+    P.airLoss = {10 + 1354 * pillow, 3000 * pillow};
+    P.hfDb = 39.37;
+    P.hfLevel = 210.5;
+    P.friction = 0.002347;
+    P.portR = port == 4 ? 0.0508 : port == 6.7 ? 0.085 : 0;
+    P.portX = 0.137;
+    P.portLoss = 7.714;
+    P.beaterMass = 0.3;
+    P.beatX = 0.00504;
+    P.beatRad = 0.0204;
+    P.strikeAt = {0.02, 0.35, 0.65};
+    P.foot = 8.729;
+    P.leg = 0.3;
+    P.back = 0.00952;
+    P.direct = 1;
+    P.mic = {-0.01506, 0, 0.1691};
+    P.topMic = std::array<double, 3>{0.05977, 0.1691, std::numbers::pi};
+    P.micCut = 37.43;
+    P.fmaxB = 14000;
+    P.fmaxR = 2500;
+    P.fmaxCav = 1500;
+    P.maxModes = 1200;
     return P;
   }
   constexpr double IN = 0.0254;
@@ -142,14 +164,14 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
 Beater kickBeater(std::string_view inst, double hard) {
   if (isTom(inst))
     return {pm::exp((1 - hard) * pm::log(2e7) + hard * pm::log(1740000000.0)), 2.352 - 0.43 * hard, 0.265 - 0.16 * hard};
-  return {pm::exp((1 - hard) * pm::log(3e8) + hard * pm::log(1e9)), 2.3 - 0.8 * hard, 0.3 - 0.2 * hard};
+  return {pm::exp((1 - hard) * pm::log(1e8) + hard * pm::log(2919000000.0)), 2.3 - 1.1429 * hard, 0.1 - 0.0977 * hard};
 }
-double kickSpeed(std::string_view inst, double vel) { return (isTom(inst) ? 10.0 : 3.5) * vel; }
+double kickSpeed(std::string_view inst, double vel) { return (isTom(inst) ? 10.0 : 9.0) * vel; }
 double kickHold(std::string_view inst) { return isTom(inst) ? 15 : 40; }
 double kickOutGain(std::string_view inst, std::string_view mic) {
   const bool tom = isTom(inst);
-  if (mic == "inside") return tom ? 1.0 / 400 : 1.0 / 700;
-  if (mic == "front") return 1.0 / 24;
+  if (mic == "inside") return tom ? 1.0 / 400 : 1.0 / 1000;
+  if (mic == "front") return tom ? 1.0 / 24 : 1.0 / 30;
   if (mic == "top" && tom) return 1.0 / 440;
   if (mic == "over" && tom) return 1.0 / 100;
   throw std::invalid_argument("no " + std::string(mic) + " mic on the " + std::string(inst));

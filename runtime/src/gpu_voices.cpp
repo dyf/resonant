@@ -649,7 +649,7 @@ class GpuKickVoice : public GpuModal<Voice> {
   }
   bool pushing() const override {
     const auto &KS = lay_.L.states;
-    return !events_.empty() || (lastState_ && ((*lastState_)[KS.at("Fc")] > 0 || (*lastState_)[KS.at("hold")] > 0));
+    return !events_.empty() || (lastState_ && ((*lastState_)[KS.at("Fc")] > 2 * model_->P.foot || (*lastState_)[KS.at("hold")] > 0));
   }
   /** A stroke: where it lands (into the next tables, which the stroke switches to), then the stroke. */
   Lowered lower(const ModalEvent &e, int off) override {

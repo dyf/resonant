@@ -756,7 +756,7 @@ Voice *Session::play(const std::string &piece, double vel, std::optional<double>
   Voice *v = voiceFor(piece);
   if (!v) return nullptr;
   const auto [x, y] = where ? *where : resonant::piece(piece)->at.value_or(std::array<double, 2>{0.3, 0.1});
-  constexpr double j = 0.04;
+  const double j = v->def.id == "kick" ? 0 : 0.04;   // a hand never lands twice in one place; a beater on its pedal does
   for (int n = 0; n < 20; n++) {
     const double ux = x + j * (rand() * 2 - 1), uy = y + j * (rand() * 2 - 1);
     if (v->insideAt({ux, uy})) {

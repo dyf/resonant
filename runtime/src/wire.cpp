@@ -157,7 +157,8 @@ template <class A> void io(A &a, GridAct &x) { a(x.z, x.v, x.T, x.w); }
 template <class A> void io(A &a, KickParams &x) {
   a(x.a, x.L, x.sigB, x.sigR, x.HB, x.HR, x.E, x.nu, x.fB, x.fR, x.portR, x.portX, x.fmaxB, x.fmaxR, x.fmaxCav, x.beatX,
     x.beatRad, x.t60, x.hfDb, x.cavQ, x.portQ, x.strikeAt, x.keep, x.maxModes, x.beaterMass, x.mic, x.radOff, x.topMic,
-    x.frontDist, x.echoN, x.echoAlpha, x.echoGain, x.whole, x.lugSpread, x.lugTurn, x.mount, x.hfLevel, x.friction);
+    x.frontDist, x.whole, x.lugSpread, x.lugTurn, x.mount, x.hfLevel, x.friction,
+    x.airMass, x.t60R, x.portLoss, x.direct, x.foot, x.leg, x.back, x.micCut, x.airLoss, x.pillow);
 }
 template <class A> void io(A &a, HeadMode &x) { a(x.head, x.m, x.j, x.w, x.norm, x.Jm1, x.kin, x.reach, x.lam, x.vol, x.sg); }
 template <class A> void io(A &a, AirMode &x) { a(x.m, x.s, x.p, x.w, x.Js, x.sk, x.sg); }
@@ -167,7 +168,6 @@ template <class A> void io(A &a, KickModel &x) {
   a(x.P, x.fs, x.h, x.M, x.Mb, x.Mr, x.port, x.NC);
   a(x.A1, x.A2, x.K1, x.K2, x.UD, x.UDH, x.LAM, x.KIN, x.VOL, x.W, x.TOP0, x.TOS0, x.TOP, x.TOS);
   a(x.CW, x.B1, x.B2, x.CUDH, x.OUT, x.rowPtr, x.col, x.val, x.betaB, x.betaR, x.stretch);
-  a(x.NE, x.EB1, x.EB2, x.EG, x.EO);
   a(x.room.Mm, x.room.Rm, x.room.Mf, x.room.Rf, x.room.Cf, x.beaterMass, x.front.delay, x.front.gain);
   a(x.ids, x.kept, x.cav, x.lugs);
 }

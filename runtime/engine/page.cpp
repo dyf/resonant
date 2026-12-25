@@ -81,7 +81,7 @@ std::string jnum(double x) {
 /**
  * A drum's boom and punch (src/instruments/kick.js tones): the lowest coupled mode in which the heads move together
  * (little air compressed), and the strongest compressing one, from the m = 0 modes below 400 Hz and the axisymmetric
- * air modes (with uneven lugs, whose shapes mix: from every mode).
+ * air modes (with uneven lugs, whose shapes mix: from every mode). A beater the foot leaves on the head rides on it.
  */
 std::pair<std::optional<double>, std::optional<double>> kickTones(const KickModel &model) {
   constexpr double PI = 3.141592653589793;
@@ -90,7 +90,8 @@ std::pair<std::optional<double>, std::optional<double>> kickTones(const KickMode
     if ((model.lugs || model.kept[i].m == 0) && model.W[i] < 2 * PI * 400) sel.push_back(i);
   for (std::size_t k = 0; k < model.cav.size(); k++)
     if (model.lugs || model.cav[k].m == 0) ks.push_back(k);
-  const std::size_t n = sel.size() + ks.size(), ns = sel.size();
+  const bool rests = model.P.foot > 0;
+  const std::size_t ns = sel.size(), b = ns + ks.size(), n = b + (rests ? 1 : 0);
   if (!n) return {};
   std::vector<double> A(n * n, 0.0);
   std::map<std::size_t, std::size_t> pos;
@@ -112,6 +113,16 @@ std::pair<std::optional<double>, std::optional<double>> kickTones(const KickMode
       for (std::size_t s = 0; s < ns; s++) A[r * n + s] += c[r] * c[s];
     }
   }
+  if (rests) {
+    constexpr double LEANT = 3e6;   // N/m: how stiffly it leans on the head
+    const double m = std::sqrt(model.beaterMass);
+    A[b * n + b] = LEANT / model.beaterMass;
+    for (std::size_t r = 0; r < ns; r++) {
+      const double w = model.KIN[sel[r]];
+      A[r * n + b] = A[b * n + r] = -LEANT * w / m;
+      for (std::size_t s = 0; s < ns; s++) A[r * n + s] += LEANT * w * model.KIN[sel[s]];
+    }
+  }
   const Eigen E = eigh(A.data(), unsigned(n));
   std::optional<double> boom, punch;
   double best = 0;
@@ -124,6 +135,7 @@ std::pair<std::optional<double>, std::optional<double>> kickTones(const KickMode
       dv += double(model.VOL[sel[r]]) * x;
       mot += x * x;
     }
+    if (rests) mot += E.vectors[e * n + b] * E.vectors[e * n + b];
     if (mot < 0.2) continue;   // mostly air
     const double comp = std::abs(dv) / std::sqrt(mot);
     if (!boom) boom = f;

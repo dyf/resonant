@@ -202,7 +202,7 @@ resonant pieces [--controls | --json]
 
 `resonant pieces --controls` lists every piece with its gestures and its controls: each control's range and what its
 two ends sound like (or a choice's options), the value the piece starts at, and a sentence on what it does, with real
-units where there are any (the kick's tuning is its note from 37 to 72 Hz; its port, a hole in inches). `--json`
+units where there are any (the kick's tuning moves its thump from 35 to 38 Hz; its port is a hole in inches). `--json`
 gives the same as data: each control's `label`, `ends`, `options` and `option_labels`, `default` (the instrument's),
 `value` (the piece's) and `about`; from Python, `resonant.instruments()` and `resonant.pieces()`. The page shows the
 same sentence when the pointer rests on a control. Each one is the control's `about` in `src/instruments`.
@@ -316,15 +316,16 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 
 | | real | here |
 | --- | --- | --- |
-| Kick, its note | 40–83 Hz | 50 Hz (37–72 over the tuning) |
+| Kick, its loudest tone in the first 0.2 s (the one it was fitted to; Virtuosity's 83–85 Hz) | 30–39 Hz | 35 Hz (35–38 over the tuning) |
+| Kick, 60 dB down at 63 Hz | 0.9–2.5 s | 1.7 s |
 | Snare, its note | 218–268 Hz | 231 Hz (144–303) |
 | Snare, 60 dB down at 250, 500 Hz, 1, 4 kHz | 0.2–2.4, 0.2–2.7, 0.4–0.9, 0.2–0.7 s | 1.2, 1.5, 0.2, 0.2 s |
 | Snare's buzz at 4, 8 kHz, from 0.1 to 0.2 s, under its first 0.3 s | 29–34, 31–39 dB | 28, 29 dB |
 | Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 137, 110, 57 Hz |
 | Toms, 60 dB down at the note | 1.5–5 s | 2.2, 2.6, 4.4 s |
-| Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 19, 23 dB |
-| Kick's click at 2, 4, 8 kHz, from 10 to 30 ms, under its first 0.3 s | 31–43, 25–58, 30–77 dB | 30, 28, 32 dB |
-| Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 31 |
+| Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 26, 27 dB (24, 23 at full force) |
+| Kick's click at 2, 4, 8 kHz, from 10 to 30 ms, under its first 0.3 s | 31–43, 25–58, 30–77 dB | 31, 29, 35 dB |
+| Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 25 |
 | Toms' stick at 4, 8 kHz, under the note (from over the kit) | 20–34, 32–44 dB | 20–26, 25–32 dB |
 | Toms' highs, 60 dB down at 4 kHz (from over the kit) | 0.4–0.46 s | 0.18–0.36 s |
 | Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.35–0.5, 2.4, 3.9 s |
@@ -363,11 +364,12 @@ at 0.7):
 | Sizzle, open (pedal 0.15, 0) | 2.8–7.9, 2.2–3.1, 1.7–1.8, 0.7–1.4 s | 2.7–2.8, 3.6–3.9, 3.3–3.6, 2.1–2.3 s |
 
 Still short of the real ones:
-- The kick's click rings on in the shell through a statistical stand-in for its air above 1.2 kHz (`shellEcho`,
-  `docs/instruments.md`), its level fitted to Naked Drums' and Virtuosity's kicks from 5 to 30 ms. After that it dies
-  too fast: at 8 kHz it is 8 dB under Naked Drums' from 30 to 100 ms.
-- The kick at 1 kHz is still about 6 dB too loud from 5 to 30 ms, and unmuffled (`damp` 0) it rings on there up to 16 dB
-  over the recorded ones, which are all muffled some. Its 250 Hz octave is 5 to 9 dB too quiet after 0.1 s.
+- The kick's beater bounces on the head 100, 150 and 200 ms after the blow, where the recording has one long thump, and
+  after 0.2 s it is too quiet. From 1.4 to 2.8 kHz a hard stroke is about 10 dB short of the recording.
+- The kick's tuning hardly moves its note, since the beater rests on the head and outweighs it; and unmuffled (`damp` 0) it
+  has no recording to compare with: the recorded ones all have something in them.
+- From in front, the kick's middle (above 200 Hz) is stronger than the recorded outside mic's by 10 to 20 dB. That mic was a
+  "sub" mic, very likely a loudspeaker's cone, which hears little up there; the kit's is an ideal one.
 - The snare's buzz is still 3 to 6 dB too loud at 4 and 8 kHz before 0.1 s (after that it dies within a dB or two of recorded ones, since
   its wires lose some of each slap), and round 1 kHz the head falls too fast at first, though its level is right from
   0.2 s on. Struck very softly, its 250 and 500 Hz ring on some 15 to 20 dB louder than in the one recorded snare

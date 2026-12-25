@@ -73,7 +73,7 @@ def test_pieces():
     assert r.returncode == 0, r.stderr
     assert r.stdout.startswith('kick ') and '\nguitar ' in r.stdout and 'tension' in r.stdout
     # what each control does, its ends and its options' names: the kick's tuning in Hz, its port in inches
-    assert 'from 37 to 72 Hz' in r.stdout and '0 slack, low .. 1 tight, high' in r.stdout and '4 (4″)' in r.stdout
+    assert 'from about 35 to 38 Hz' in r.stdout and '0 slack, low .. 1 tight, high' in r.stdout and '4 (4″)' in r.stdout
     # the same as JSON, every control described, at the value each piece starts at (the floor tom is a 16″)
     r = resonant('pieces', '--json')
     assert r.returncode == 0, r.stderr
