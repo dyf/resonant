@@ -270,6 +270,14 @@ void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm
     TOS0[i] = float(k * (y * co + x * si) * md.w);
   }
 }
+/** A set of weights without its dust: what is under 1e-9 of the largest is 0 (src/kick/model.js clean). */
+std::vector<float> clean(std::vector<float> w) {
+  double big = 0;
+  for (const float x : w) big = std::max(big, double(std::fabs(x)));
+  for (float &x : w)
+    if (double(std::fabs(x)) < 1e-9 * big) x = 0;
+  return w;
+}
 /** The close mic's weights, TOP then TOS, for a mic at angle psi from the stroke's direction (src/kick/model.js micTurn). */
 std::vector<float> micTurn(const KickModel &K, double psi) {
   const std::size_t low = K.lugs ? K.lugs->shapes.size() : 0;
@@ -280,7 +288,7 @@ std::vector<float> micTurn(const KickModel &K, double psi) {
       const HeadMode &md = K.kept[i];
       w[i] = float(double(T0[i]) * (i < low ? turned(md.sg, md.m * own) : pm::cos(md.m * psi)));
     }
-    return mixed(K.lugs.get(), std::move(w));
+    return clean(mixed(K.lugs.get(), std::move(w)));
   };
   std::vector<float> w = one(K.TOP0);
   if (K.P.whole != 0) {
@@ -301,7 +309,7 @@ std::vector<float> landing(const KickModel &K, double x0, double phi) {
     const HeadMode &md = K.kept[i];
     if (md.head == 0) w[i] = float(discWeight(T, md.m, md.j, K.P.a, md.norm, disc) * (i < low ? turned(md.sg, md.m * (phi + K.P.lugTurn)) : 1));
   }
-  return mixed(K.lugs.get(), std::move(w));
+  return clean(mixed(K.lugs.get(), std::move(w)));
 }
 
 /** One drum's six lugs: how far each is from the mean tension, in standard deviations. */

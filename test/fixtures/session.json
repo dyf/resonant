@@ -225,17 +225,17 @@
   "sha": "128e3cff9f7f3a342c5fc560d79e844b"
  },
  "kick: left": {
-  "sha": "437824fd0715f9c3ca3e8368edf48d37",
+  "sha": "6f8629a0c5e02c912d890e4952e23d36",
   "n": 57600,
   "peak": 0.9068734049797058
  },
  "kick: right": {
-  "sha": "ae074b39d2ccafea4e089bf6b5e6e2ab",
+  "sha": "23dd9b1cfab0599c30d5b44fcd9aaf2d",
   "n": 57600,
   "peak": 0.9068734049797058
  },
  "kick: stem kick": {
-  "sha": "762708a6c792bb1876c9992b870c6176",
+  "sha": "7b9b20f33096f9ce0ee86f20d2a146fa",
   "n": 57600,
   "peak": 0.982656717300415
  },

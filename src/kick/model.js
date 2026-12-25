@@ -251,11 +251,21 @@ export function strikeWeights(model, f, phi = 0) {
   if (!w) { w = landing(model.kept, model.lugs, P, model.M, fr * a, (q / 64) * 2 * Math.PI); cache.set(key, w); }
   return w;
 }
+/**
+ * A set of weights without its dust: what is under 1e-9 of the largest (180 dB) is a mode the stroke or the mic misses, and
+ * 0. Near a head's centre that is a third of them, some so small (subnormal) that many processors take 100 times longer over each.
+ */
+function clean(w) {
+  let big = 0;
+  for (const x of w) big = Math.max(big, Math.abs(x));
+  for (let i = 0; i < w.length; i++) if (Math.abs(w[i]) < 1e-9 * big) w[i] = 0;
+  return w;
+}
 /** The weights of a stroke x0 metres from the centre at angle phi. */
 function landing(kept, lugs, P, M, x0, phi) {
   const T = J(), disc = beaterDisc(x0, P.beatRad), w = new Float32Array(M), low = lugs ? lugs.shapes.length : 0;
   kept.forEach((md, i) => { if (md.head === 0) w[i] = discWeight(T, md.m, md.j, P.a, md.norm, disc) * (i < low ? turned(md.sg, md.m * (phi + P.lugTurn)) : 1); });
-  return mixed(lugs, w);
+  return clean(mixed(lugs, w));
 }
 /** An angle as 0..63 sixty-fourths of a turn. */
 const turn64 = (x) => ((Math.round((x / (2 * Math.PI)) * 64) % 64) + 64) % 64;
@@ -351,7 +361,7 @@ function micTurn({ kept, lugs, P, M, TOP0, TOS0 }, psi) {
   const one = (T0) => {
     const w = new Float32Array(M), low = lugs ? lugs.shapes.length : 0;
     kept.forEach((md, i) => { w[i] = T0[i] * (i < low ? turned(md.sg, md.m * ((P.topMic?.[2] ?? 0) + P.lugTurn)) : cos(md.m * psi)); });
-    return mixed(lugs, w);
+    return clean(mixed(lugs, w));
   };
   const w = new Float32Array(2 * M);
   w.set(one(TOP0)); if (P.whole) w.set(one(TOS0), M);
