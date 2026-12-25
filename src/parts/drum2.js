@@ -17,7 +17,7 @@ export const DRUM2 = assemble({
     contact({ part: 'batter' }),
     closeMic({ part: 'batter' }),
     shellEcho(),
-    tensionModulation({ batter: 'betaB', reso: 'betaR' }),
+    tensionModulation({ batter: 'betaB', reso: 'betaR' }, { friction: true }),
     farMic({ near: 'batter', far: 'reso' }),
   ],
   outputs: ['inside', 'front'],
@@ -29,4 +29,4 @@ export const DLEN_MAX = 256;
 export const DRUM2_CAP = { M: MMAX, e0: MMAX, e1: MMAX, NC: NC_MAX, NCH: NCH_MAX, nnz: NNZ_MAX, DLEN: DLEN_MAX, NE: NE_MAX };
 
 /** The states that carry over when a drum is retuned (the rest restart): all of them. */
-export const DRUM2_CARRY = ['r_batter', 'r_reso', 'UMm', 'UMf0', 'UMf1', 'Qf0', 'Qf1', 'zb', 'vb', 'hold', 'dprev', 'UnPrev', 'UfPrev', 'wm1', 'wm2', 'Fc', 'topP'];
+export const DRUM2_CARRY = ['r_batter', 'r_reso', 'UMm', 'UMf0', 'UMf1', 'Qf0', 'Qf1', 'zb', 'vb', 'hold', 'dprev', 'UnPrev', 'UfPrev', 'wm1', 'wm2', 'xm1', 'Fc', 'topP'];

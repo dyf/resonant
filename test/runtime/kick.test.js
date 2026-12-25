@@ -96,16 +96,16 @@ function cppParams(p) {
   return h;
 }
 
-const ARRAYS = ['A1', 'A2', 'K1', 'K2', 'UD', 'UDH', 'LAM', 'KIN', 'VOL', 'W', 'TOP0', 'TOP', 'CW', 'B1', 'B2', 'CUDH', 'OUT', 'val'];
+const ARRAYS = ['A1', 'A2', 'K1', 'K2', 'UD', 'UDH', 'LAM', 'KIN', 'VOL', 'W', 'TOP0', 'TOS0', 'TOP', 'TOS', 'CW', 'B1', 'B2', 'CUDH', 'OUT', 'val'];
 function sameModel(m, h, what) {
   const sizes = [m.M, m.Mb, m.Mr, m.NC, m.val.length, m.port ? 1 : 0, m.kept.length, m.ids.length];
   sizes.forEach((v, i) => assert.equal(rt._rs_kick_size(h, i), v, `${what}: size ${i}`));
   for (const n of ARRAYS) { const s = str(n); same(m[n], f32(rt._rs_kick_array(h, s), m[n].length), `${what}: ${n}`); rt._free(s); }
   same(m.rowPtr, i32(rt._rs_kick_index(h, 0), m.NC + 1), `${what}: rowPtr`);
   same(m.col, i32(rt._rs_kick_index(h, 1), m.col.length), `${what}: col`);
-  const sc = { h: m.h, betaB: m.betaB, betaR: m.betaR, ...m.room, beaterMass: m.beaterMass, delay: m.front.delay, gain: m.front.gain };
+  const sc = { h: m.h, betaB: m.betaB, betaR: m.betaR, stretch: m.stretch, ...m.room, beaterMass: m.beaterMass, delay: m.front.delay, gain: m.front.gain };
   for (const [k, v] of Object.entries(sc)) { const s = str(k); assert.ok(Object.is(rt._rs_kick_scalar(h, s), v), `${what}: ${k} ${rt._rs_kick_scalar(h, s)} vs ${v}`); rt._free(s); }
-  const KF = ['head', 'm', 'j', 'w', 'norm', 'Jm1', 'kin', 'reach', 'lam', 'vol'], CF = ['m', 's', 'p', 'w', 'Js', 'sk'];
+  const KF = ['head', 'm', 'j', 'w', 'norm', 'Jm1', 'kin', 'reach', 'lam', 'vol', 'sg'], CF = ['m', 's', 'p', 'w', 'Js', 'sk', 'sg'];
   m.kept.forEach((md, i) => KF.forEach((f, k) => { if (!Object.is(rt._rs_kick_kept(h, i, k), md[f])) assert.fail(`${what}: mode ${i} ${f}: ${rt._rs_kick_kept(h, i, k)} vs ${md[f]}`); }));
   m.cav.forEach((c, i) => CF.forEach((f, k) => { if (!Object.is(rt._rs_kick_cav(h, i, k), c[f])) assert.fail(`${what}: air mode ${i} ${f}: ${rt._rs_kick_cav(h, i, k)} vs ${c[f]}`); }));
   m.ids.forEach((id, i) => assert.equal(rt.UTF8ToString(rt._rs_kick_id(h, i)), id, `${what}: id ${i}`));
@@ -117,6 +117,7 @@ const CASES = [
   ['kick', kick.modelParams(defaultsFor(kick)), 48000],
   ['kick, 6" port, tight, muffled', kick.modelParams({ ...defaultsFor(kick), port: 6, tension: 0.9, damp: 0.8, reso: -0.6 }), 44100],
   ['kick, 4" port, slack', kick.modelParams({ ...defaultsFor(kick), port: 4, tension: 0.05, damp: 0 }), 48000],
+  ['tom 12" with all of its physics', { ...tom.modelParams({ ...defaultsFor(tom), size: 12 }), whole: 1, lugSpread: 0.25, lugTurn: 1.1, mount: [0.07, 2.7, 3.6], hfDb: 120, hfLevel: 1300, friction: 0.002 }, 48000],
   ['tom 10"', tom.modelParams({ ...defaultsFor(tom), size: 10 }), 48000],
   ['tom 16", tight', tom.modelParams({ ...defaultsFor(tom), size: 16, tension: 1, damp: 0.6 }), 44100],
 ];
@@ -138,10 +139,10 @@ test('the kick\'s and toms\' models agree', { skip }, () => {
 test('where strokes land, the close mic\'s turns and the drawing agree', { skip }, () => {
   for (let i = 0; i < CASES.length; i++) {
     const { js, h } = both(i), what = CASES[i][0];
-    for (const f of [0, 0.05, 0.3, 0.3125, 0.37, 0.55, 0.8, 0.92, 1.3, -0.2]) same(strikeWeights(js, f), f32(rt._rs_strike_weights(h, f), js.M), `${what}: stroke at ${f}`);
+    for (const f of [0, 0.05, 0.3, 0.3125, 0.37, 0.55, 0.8, 0.92, 1.3, -0.2]) for (const phi of [0, 2.5, -1.1]) same(strikeWeights(js, f, phi), f32(rt._rs_strike_weights(h, f, phi), js.M), `${what}: stroke at ${f}, ${phi}`);
     for (const phi of [0, 0.5, -2, 3.14159, 7, 2.2]) {
       const w = micWeights(js, phi), p = rt._rs_mic_weights(h, phi);
-      if (!w) assert.equal(p, 0, `${what}: no close mic`); else same(w, f32(p, js.M), `${what}: close mic at ${phi}`);
+      if (!w) assert.equal(p, 0, `${what}: no close mic`); else same(w, f32(p, 2 * js.M), `${what}: close mic at ${phi}`);
     }
     const spec = what.startsWith('tom') ? tom : kick, { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, {});
     const g = cppGrid(grid);
@@ -165,7 +166,7 @@ function block(c) {
 // the engine, frozen: what the JavaScript engine (src/kick/engine.js, now gone) produced for these inputs
 test('the engine plays as the JavaScript did: strokes, holds, retunings, resets', { skip }, () => {
   const check = frozen('kick-engine');
-  for (const [spec, first, second] of [[kick, 1, 2], [tom, 4, 5]]) {
+  for (const [spec, first, second] of [[kick, 1, 2], [tom, 5, 6]]) {
     const c = rt._rs_kicke_new(), A = both(first), B = both(second);
     const ins = rt._malloc(4 * 10000), fro = rt._malloc(4 * 10000);
     let peak = 0, batch = 0;

@@ -22,7 +22,7 @@ constexpr double XMAX = 520;
 constexpr unsigned CHUNK = 32;   // src/parts/components.js: air-coupling entries a GPU subgroup sums
 /** The states that carry over when a drum is retuned (src/parts/drum2.js DRUM2_CARRY). */
 const char *const DRUM2_CARRY[] = {"r_batter", "r_reso", "UMm", "UMf0", "UMf1", "Qf0", "Qf1", "zb",
-                                   "vb", "hold", "dprev", "UnPrev", "UfPrev", "wm1", "wm2", "Fc"};
+                                   "vb", "hold", "dprev", "UnPrev", "UfPrev", "wm1", "wm2", "xm1", "Fc"};
 
 /** JavaScript's Math.round: the nearest integer, halves up. */
 double jsRound(double x) {
@@ -170,10 +170,255 @@ void closeMic(const std::vector<HeadMode> &kept, double a, double fm, double hm,
     TOP0[i] = float((RHO / (2 * PI)) * md.norm * s * dA);
   }
 }
-std::vector<float> micTurn(const std::vector<HeadMode> &kept, const std::vector<float> &TOP0, double psi) {
-  std::vector<float> w(TOP0.size(), 0);
-  for (std::size_t i = 0; i < kept.size(); i++) w[i] = float(double(TOP0[i]) * pm::cos(kept[i].m * psi));
+/** An angular factor: cos(m t), or sin(m t) for the shape turned a quarter wave. */
+double turned(int sg, double x) { return sg ? pm::sin(x) : pm::cos(x); }
+/** An angle as 0..63 sixty-fourths of a turn. */
+int turn64(double x) { return int(std::fmod(std::fmod(jsRound((x / (2 * PI)) * 64), 64) + 64, 64)); }
+
+/** Weights given for the even head's low shapes (the first of w), as the uneven head's shapes see them. */
+template <class T>
+std::vector<T> mixed(const LugShapes *lugs, std::vector<T> w) {
+  if (!lugs) return w;
+  const std::size_t N = lugs->shapes.size();
+  std::vector<T> out = w;
+  for (std::size_t q = 0; q < N; q++) {
+    double s = 0;
+    for (std::size_t i = 0; i < N; i++) s += lugs->V[q * N + i] * double(w[i]);
+    out[q] = T(s);
+  }
+  return out;
+}
+
+/** The close mic with the time sound takes to it from each point of the head (src/kick/model.js travelMic). */
+void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0, std::vector<float> &TOS0) {
+  double jm = 0, wm = 0;
+  unsigned mm = 0;
+  for (const HeadMode &md : kept)
+    if (md.head == 0) {
+      jm = std::max(jm, md.j);
+      wm = std::max(wm, md.w);
+      mm = std::max(mm, md.m);
+    }
+  const BesselTable &T = table();
+  const double dw = 2 * PI * 200, rm = fm * a;
+  const std::size_t NR = std::size_t(std::max(48.0, std::ceil(1.5 * jm))), NT = 80, NF = std::size_t(std::floor(wm / dw)) + 4, nm = mm + 1;
+  std::vector<double> R(NR * NT), ct(NT * nm);
+  double near = 1e300, far = 0;
+  for (std::size_t t = 0; t < NT; t++) {
+    const double th = ((double(t) + 0.5) / double(NT)) * PI, c = pm::cos(th);
+    for (std::size_t m = 0; m < nm; m++) ct[t * nm + m] = pm::cos(double(m) * th);
+    for (std::size_t r = 0; r < NR; r++) {
+      const double x = ((double(r) + 0.5) / double(NR)) * a, y = std::sqrt(x * x + rm * rm - 2 * x * rm * c + hm * hm);
+      R[r * NT + t] = y;
+      near = std::min(near, y);
+      far = std::max(far, y);
+    }
+  }
+  const double mid = 0.5 * (near + far);
+  std::vector<double> A(NF * nm * NR), B(NF * nm * NR), u(nm), v(nm), c(NT), s(NT), dc(NT), ds(NT);
+  for (std::size_t r = 0; r < NR; r++) {
+    for (std::size_t t = 0; t < NT; t++) {
+      const double y = R[r * NT + t], p = (dw * (y - mid)) / C_AIR;
+      dc[t] = pm::cos(p);
+      ds[t] = pm::sin(p);
+      c[t] = dc[t] / y;
+      s[t] = -ds[t] / y;
+    }
+    for (std::size_t q = 0; q < NF; q++) {
+      std::fill(u.begin(), u.end(), 0);
+      std::fill(v.begin(), v.end(), 0);
+      for (std::size_t t = 0; t < NT; t++) {
+        const double x = c[t], y = s[t], *k = &ct[t * nm];
+        for (std::size_t m = 0; m < nm; m++) {
+          u[m] += x * k[m];
+          v[m] += y * k[m];
+        }
+        c[t] = x * dc[t] - y * ds[t];
+        s[t] = y * dc[t] + x * ds[t];
+      }
+      for (std::size_t m = 0; m < nm; m++) {
+        A[(q * nm + m) * NR + r] = u[m];
+        B[(q * nm + m) * NR + r] = v[m];
+      }
+    }
+  }
+  const double dA = (a / double(NR)) * ((2 * PI) / double(NT));
+  const std::size_t n = nm * NR;
+  for (std::size_t i = 0; i < kept.size(); i++) {
+    const HeadMode &md = kept[i];
+    if (md.head != 0) continue;
+    const double z = md.w / dw, l = std::floor(z), e = z - l;
+    const std::size_t o = (std::size_t(l) * nm + md.m) * NR;
+    const double g0 = (-e * (e - 1) * (e - 2)) / 6, g1 = ((e + 1) * (e - 1) * (e - 2)) / 2, g2 = (-(e + 1) * e * (e - 2)) / 2,
+                 g3 = ((e + 1) * e * (e - 1)) / 6;
+    double x = 0, y = 0;
+    for (std::size_t r = 0; r < NR; r++) {
+      const double f = (double(r) + 0.5) / double(NR), k = f * a * T.at(md.m, md.j * f);
+      const std::size_t p = o + r;
+      x += k * (g0 * A[p] + g1 * A[p + n] + g2 * A[p + 2 * n] + g3 * A[p + 3 * n]);
+      y += k * (g0 * B[p] + g1 * B[p + n] + g2 * B[p + 2 * n] + g3 * B[p + 3 * n]);
+    }
+    const double ph = (md.w * (mid - near)) / C_AIR, co = pm::cos(ph), si = pm::sin(ph), k = (RHO / (2 * PI)) * md.norm * dA;
+    TOP0[i] = float(k * (x * co - y * si));
+    TOS0[i] = float(k * (y * co + x * si) * md.w);
+  }
+}
+/** The close mic's weights, TOP then TOS, for a mic at angle psi from the stroke's direction (src/kick/model.js micTurn). */
+std::vector<float> micTurn(const KickModel &K, double psi) {
+  const std::size_t low = K.lugs ? K.lugs->shapes.size() : 0;
+  const double own = (K.P.topMic ? (*K.P.topMic)[2] : 0) + K.P.lugTurn;
+  const auto one = [&](const std::vector<float> &T0) {
+    std::vector<float> w(K.M, 0);
+    for (std::size_t i = 0; i < K.kept.size(); i++) {
+      const HeadMode &md = K.kept[i];
+      w[i] = float(double(T0[i]) * (i < low ? turned(md.sg, md.m * own) : pm::cos(md.m * psi)));
+    }
+    return mixed(K.lugs.get(), std::move(w));
+  };
+  std::vector<float> w = one(K.TOP0);
+  if (K.P.whole != 0) {
+    const std::vector<float> s = one(K.TOS0);
+    w.insert(w.end(), s.begin(), s.end());
+  } else {
+    w.resize(2 * std::size_t(K.M), 0.0f);
+  }
   return w;
+}
+/** The weights of a stroke x0 metres from the centre at angle phi. */
+std::vector<float> landing(const KickModel &K, double x0, double phi) {
+  const BesselTable &T = table();
+  const auto disc = beaterDisc(x0, K.P.beatRad);
+  const std::size_t low = K.lugs ? K.lugs->shapes.size() : 0;
+  std::vector<float> w(K.M, 0);
+  for (std::size_t i = 0; i < K.kept.size(); i++) {
+    const HeadMode &md = K.kept[i];
+    if (md.head == 0) w[i] = float(discWeight(T, md.m, md.j, K.P.a, md.norm, disc) * (i < low ? turned(md.sg, md.m * (phi + K.P.lugTurn)) : 1));
+  }
+  return mixed(K.lugs.get(), std::move(w));
+}
+
+/** One drum's six lugs: how far each is from the mean tension, in standard deviations. */
+constexpr double LUGS[6] = {-0.609318, -0.145514, 1.641788, 0.665156, -1.571396, 0.019285};
+constexpr double LOW = 20;   // shapes with j below this feel the lugs (src/kick/model.js)
+
+/** Gauss-Legendre nodes and weights on 0..1. */
+struct Gauss {
+  std::vector<double> x, w;
+  explicit Gauss(unsigned n) : x(n), w(n) {
+    for (unsigned i = 0; i < n; i++) {
+      double z = pm::cos((PI * (i + 0.75)) / (n + 0.5)), d = 1;
+      for (int it = 0; it < 30; it++) {
+        double p = 1, o = 0;
+        for (unsigned l = 1; l <= n; l++) {
+          const double y = ((2.0 * l - 1) * z * p - (l - 1.0) * o) / l;
+          o = p;
+          p = y;
+        }
+        d = (n * (z * p - o)) / (z * z - 1);
+        z -= p / d;
+      }
+      x[i] = (z + 1) / 2;
+      w[i] = 1 / ((1 - z * z) * d * d);
+    }
+  }
+};
+
+/** The low shapes of a head whose lugs are not equally tight (src/kick/model.js lugShapes); one for each spread, kept. */
+std::shared_ptr<const LugShapes> lugShapes(double spread) {
+  static std::mutex lock;
+  static std::map<double, std::shared_ptr<const LugShapes>> cache;
+  std::lock_guard<std::mutex> hold(lock);
+  auto &have = cache[spread];
+  if (have) return have;
+  auto S = std::make_shared<LugShapes>();
+  const BesselTable &T = table();
+  for (int sg : {0, 1})
+    for (unsigned m = unsigned(sg); m <= MMAX; m++)
+      for (double j : jZeros(m, LOW)) S->shapes.push_back({m, j, sg});
+  const std::size_t N = S->shapes.size();
+  constexpr unsigned NT = 64, NR = 64;
+  const Gauss g(NR);
+  const double dt = (2 * PI) / NT;
+  double f[3][NT];
+  for (int q = 1; q <= 3; q++) {
+    double a = 0, b = 0;
+    for (int l = 0; l < 6; l++) {
+      a += LUGS[l] * pm::cos((q * l * PI) / 3);
+      b += LUGS[l] * pm::sin((q * l * PI) / 3);
+    }
+    const double k = (q < 3 ? 2 : 1) / 6.0;
+    for (unsigned t = 0; t < NT; t++) f[q - 1][t] = k * (a * pm::cos(q * int(t) * dt) + b * pm::sin(q * int(t) * dt));
+  }
+  struct Rad {
+    double dr[NR], dq[NR], c[NT], s[NT];
+  };
+  std::vector<Rad> rad(N);
+  for (std::size_t n = 0; n < N; n++) {
+    const auto &[m, j, sg] = S->shapes[n];
+    const double Jm1 = besselJAll(j, m + 1)[m + 1], no = 1 / std::sqrt(((m == 0 ? 2 * PI : PI) / 2) * Jm1 * Jm1);
+    for (unsigned i = 0; i < NR; i++) {
+      const double x = j * g.x[i], v = T.at(m, x);
+      rad[n].dr[i] = no * j * ((m / x) * v - T.at(m + 1, x));
+      rad[n].dq[i] = no * (m / g.x[i]) * v;
+    }
+    for (unsigned t = 0; t < NT; t++) {
+      rad[n].c[t] = turned(sg, double(m * t) * dt);
+      rad[n].s[t] = sg ? pm::cos(double(m * t) * dt) : -pm::sin(double(m * t) * dt);
+    }
+  }
+  std::vector<double> A(N * N);
+  for (std::size_t i = 0; i < N; i++)
+    for (std::size_t k = i; k < N; k++) {
+      const Rad &x = rad[i], &y = rad[k];
+      double sum = 0;
+      for (int q = 1; q <= 3; q++) {
+        const double *fq = f[q - 1];
+        double ar = 0, aq = 0, br = 0, bq = 0;
+        for (unsigned t = 0; t < NT; t++) {
+          ar += x.c[t] * y.c[t] * fq[t];
+          aq += x.s[t] * y.s[t] * fq[t];
+        }
+        for (unsigned r = 0; r < NR; r++) {
+          double w = g.w[r] * g.x[r];
+          for (int p = 0; p < q; p++) w *= g.x[r];
+          br += w * x.dr[r] * y.dr[r];
+          bq += w * x.dq[r] * y.dq[r];
+        }
+        sum += (ar * br + aq * bq) * dt;
+      }
+      A[i * N + k] = A[k * N + i] = spread * sum + (i == k ? S->shapes[i].j * S->shapes[i].j : 0);
+    }
+  Eigen e = eigh(A.data(), unsigned(N));
+  S->lam.assign(e.values.begin(), e.values.end());
+  S->V.assign(e.vectors.begin(), e.vectors.end());
+  S->jj.assign(N, 0);
+  for (auto &x : S->axi) x.assign(N, 0);
+  for (std::size_t q = 0; q < N; q++)
+    for (std::size_t i = 0; i < N; i++) {
+      const auto &[m, j, sg] = S->shapes[i];
+      const double v = S->V[q * N + i], v2 = v * v;
+      S->jj[q] += v2 * j * j;
+      if (m == 0) S->axi[0][q] += v2;
+      else if (m == 1) S->axi[std::size_t(1 + sg)][q] += v2;
+    }
+  return have = S;
+}
+
+/** What a head's shape m, j, moving at w, loses to the air on its open side, 1/s (src/kick/model.js radiates). */
+double radiates(unsigned m, double j, double w, double norm, double Jm1, double a) {
+  const double k = w / C_AIR;
+  if (k * a < 0.25 * m) return 0;
+  static const Gauss sphere(32);
+  const BesselTable &T = table();
+  double s = 0;
+  for (unsigned i = 0; i < 32; i++) {
+    const double sn = pm::sin((sphere.x[i] * PI) / 2), x = k * a * sn;
+    double dn = j * j - x * x;
+    if (std::fabs(dn) < 1e-3) dn = 1e-3;
+    const double I = (a * a * j * Jm1 * T.at(m, x)) / dn;
+    s += I * I * sn * sphere.w[i];
+  }
+  return ((RHO * C_AIR * k * k) / (8 * PI * PI)) * norm * norm * 4 * PI * PI * (m == 0 ? 2 * PI : PI) * s * (PI / 2);
 }
 
 /** Overlap of a head mode with an air mode's radial profile, times the angular factor (closed form). */
@@ -187,6 +432,7 @@ struct System {
   std::vector<HeadMode> modes;
   std::vector<AirMode> cav;
   double kinMax = 0;
+  std::shared_ptr<const LugShapes> lugs;
 };
 System kickSystem(const KickParams &P) {
   const double a = P.a, L = P.L;
@@ -199,11 +445,20 @@ System kickSystem(const KickParams &P) {
   struct H {
     int head;
     double c, fmax, sig;
+    int sg;
+    double jLo, jHi;
   };
-  for (const H &hd : {H{0, cB, P.fmaxB, P.sigB}, H{1, cR, P.fmaxR, P.sigR}}) {
-    const double jmax = (2 * PI * hd.fmax * a) / hd.c;
-    for (unsigned m = 0; m <= MMAX; m++)
+  // with uneven lugs the batter's low shapes come first (both turns), then its finer ones (one), then the bottom head's (both)
+  if (P.whole != 0) sys.lugs = lugShapes(P.lugSpread);
+  const std::vector<H> lists =
+      sys.lugs ? std::vector<H>{{0, cB, P.fmaxB, P.sigB, 0, 0, LOW}, {0, cB, P.fmaxB, P.sigB, 1, 0, LOW}, {0, cB, P.fmaxB, P.sigB, 0, LOW, XMAX},
+                                {1, cR, P.fmaxR, P.sigR, 0, 0, XMAX}, {1, cR, P.fmaxR, P.sigR, 1, 0, XMAX}}
+               : std::vector<H>{{0, cB, P.fmaxB, P.sigB, 0, 0, XMAX}, {1, cR, P.fmaxR, P.sigR, 0, 0, XMAX}};
+  for (const H &hd : lists) {
+    const double jmax = hd.jHi == LOW ? LOW : (2 * PI * hd.fmax * a) / hd.c;
+    for (unsigned m = unsigned(hd.sg); m <= MMAX; m++)
       for (double j : jZeros(m, std::min(jmax, XMAX - 2))) {
+        if (j <= hd.jLo) continue;
         const double Jm1 = besselJAll(j, m + 1)[m + 1];
         const double norm = 1 / std::sqrt(hd.sig * (m == 0 ? 2 * PI : PI) * (a * a / 2) * Jm1 * Jm1);
         double kin = 0, reach = 0;
@@ -215,11 +470,11 @@ System kickSystem(const KickParams &P) {
         }
         const double ja = j / a;
         sys.modes.push_back({hd.head, m, j, (hd.c * j) / a, norm, Jm1, kin, reach, (ja * ja) / hd.sig,
-                             m == 0 ? norm * 2 * PI * (a * a * Jm1) / j : 0});
+                             m == 0 ? norm * 2 * PI * (a * a * Jm1) / j : 0, hd.sg});
       }
   }
   // air modes
-  for (unsigned m = 0; m <= MMAX; m++) {
+  for (int sg = 0; sg <= (sys.lugs ? 1 : 0); sg++) for (unsigned m = unsigned(sg); m <= MMAX; m++) {
     const double kmax = (2 * PI * P.fmaxCav) / C_AIR;
     std::vector<double> ss;
     if (m == 0) ss.push_back(0);
@@ -231,7 +486,7 @@ System kickSystem(const KickParams &P) {
         const double Js = besselJAll(s, m + 1)[m];
         const double radial = s == 0 ? (a * a) / 2 : ((a * a) / 2) * (1 - double(m * m) / (s * s)) * Js * Js;
         const double N = L * (pp == 0 ? 1 : 0.5) * (m == 0 ? 2 * PI : PI) * radial;
-        sys.cav.push_back({m, s, pp, w, Js, (RHO * C_AIR * C_AIR) / N});
+        sys.cav.push_back({m, s, pp, w, Js, (RHO * C_AIR * C_AIR) / N, sg});
       }
   }
   return sys;
@@ -311,12 +566,18 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   K.P = P;
   K.fs = fs;
   K.h = h;
+  K.lugs = sys.lugs;
+  const LugShapes *lugs = K.lugs.get();
+  const std::size_t low = lugs ? lugs->shapes.size() : 0;
   // keep the head modes the air reaches, then batter modes by how strongly the beater drives them, up to maxModes;
   // those with few nodal diameters count eightfold: they push the most air at the mics
   auto rank = [](const HeadMode &md) { return md.reach * (md.m < 3 ? 8 : 1); };
   std::set<unsigned> airM;
   for (const AirMode &c : sys.cav) airM.insert(c.m);
-  auto reach = [&](const HeadMode &md) { return airM.count(md.m) && md.w < 2 * PI * 2 * P.fmaxCav; };
+  auto reach = [&](const HeadMode &md) {
+    if (lugs && md.head == 0) return md.j <= LOW;   // (src/kick/model.js: the air pushes the finer ones too little to hear)
+    return airM.count(md.m) && md.w < 2 * PI * 2 * P.fmaxCav;
+  };
   std::vector<HeadMode> byAir, rest;
   for (const HeadMode &md : sys.modes)
     if (reach(md)) byAir.push_back(md);
@@ -342,6 +603,22 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   for (unsigned k = 0; k < NC; k++) {
     const AirMode &cm = sys.cav[k];
     const double sq = std::sqrt(cm.sk);
+    if (lugs) {   // the low shapes through the lugs' mixing (what is under 1/300 of the row's largest is left out), then the bottom head
+      std::vector<double> c(low, 0);
+      for (std::size_t i = 0; i < low; i++)
+        if (kept[i].m == cm.m && kept[i].sg == cm.sg) c[i] = sq * overlap(kept[i], cm, a);
+      c = mixed(lugs, std::move(c));
+      std::vector<std::pair<std::int32_t, double>> row;
+      for (std::size_t i = 0; i < low; i++) row.emplace_back(std::int32_t(i), c[i]);
+      for (std::size_t i = 0; i < kept.size(); i++)
+        if (kept[i].head == 1 && kept[i].m == cm.m && kept[i].sg == cm.sg)
+          row.emplace_back(std::int32_t(i), sq * (cm.p % 2 ? -1 : 1) * overlap(kept[i], cm, a));
+      double big = 0;
+      for (const auto &e : row) big = std::max(big, std::fabs(e.second));
+      for (const auto &e : row)
+        if (std::fabs(e.second) > big / 300) rows[k].push_back(e);
+      continue;
+    }
     for (std::size_t i = 0; i < kept.size(); i++) {
       const HeadMode &md = kept[i];
       if (md.m != cm.m) continue;
@@ -374,22 +651,51 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
     const double f = w / (2 * PI), x = f / 1000, ka = (w * a) / C_AIR, r = (ka * ka) * (ka * ka);
     return 6.9 / P.t60 + ((P.hfDb / 8.686) * (x * x)) / (1 + f / 500) + (m > 0 ? (P.radOff * r) / (1 + r) : 0);
   };
-  for (auto *v : {&K.A1, &K.A2, &K.UD, &K.UDH, &K.K1, &K.K2, &K.LAM, &K.KIN, &K.VOL, &K.W, &K.TOP0}) v->assign(M, 0);
+  // the whole of it, for mode i: the plastic's own loss, what it radiates, and what the shell takes on its mount
+  std::vector<double> even;
+  if (lugs)
+    for (const HeadMode &md : kept) even.push_back(md.m > 0 ? radiates(md.m, md.j, md.w, md.norm, md.Jm1, a) : 0);
+  auto decays = [&](double w, std::size_t i) {
+    const double f = w / (2 * PI), f2 = f * f;
+    const HeadMode &md = kept[i];
+    const auto [R0, R1, R2] = P.mount;
+    double rad = even[i], shell = md.m == 0 ? R0 : md.m == 1 ? (md.head == 0 ? 0.5 * (R1 + R2) : md.sg ? R2 : R1) : 0;
+    if (i < low) {
+      rad = 0;
+      for (std::size_t k = 0; k < low; k++) {
+        const double v = lugs->V[i * low + k];
+        rad += v * v * even[k];
+      }
+      shell = R0 * lugs->axi[0][i] + R1 * lugs->axi[1][i] + R2 * lugs->axi[2][i];
+    }
+    return 6.9 / P.t60 + ((P.hfDb / 8.686) * f2) / (f2 + P.hfLevel * P.hfLevel) + rad + shell;
+  };
+  const double cBatter = (2 * PI * a * P.fB) / 2.404825557695773;
+  for (auto *v : {&K.A1, &K.A2, &K.UD, &K.UDH, &K.K1, &K.K2, &K.LAM, &K.KIN, &K.VOL, &K.W, &K.TOP0, &K.TOS0}) v->assign(M, 0);
   for (std::size_t i = 0; i < kept.size(); i++) {
     const HeadMode &md = kept[i];
-    const auto [s0, Kt] = coefs(md.w, decay(md.w, md.m), h);
+    const double w = i < low ? (cBatter / a) * std::sqrt(lugs->lam[i]) : md.w;
+    const auto [s0, Kt] = coefs(w, lugs ? decays(w, i) : decay(w, md.m), h);
     K.A1[i] = float((2 - Kt) / (1 + s0));
     K.A2[i] = float((1 - s0) / (1 + s0));
     K.K1[i] = float((2 * s0 + Kt) / (1 + s0));
     K.K2[i] = float((2 * s0) / (1 + s0));
     K.UD[i] = float(1 / (1 + s0));
     K.UDH[i] = float((h * h) / (1 + s0));
-    K.LAM[i] = md.w < (2 * PI * fs) / 12 ? float(md.lam) : 0.0f;   // (the highest do not glide: src/kick/model.js)
+    K.LAM[i] = w < (2 * PI * fs) / 12 ? float(i < low ? lugs->jj[i] / (a * a) / P.sigB : md.lam) : 0.0f;   // (the highest do not glide: src/kick/model.js)
     K.KIN[i] = float(md.head == 0 ? md.kin : 0);
     K.VOL[i] = float(md.vol);
-    K.W[i] = float(md.w);
+    K.W[i] = float(w);
   }
-  if (P.topMic) closeMic(kept, a, (*P.topMic)[0], (*P.topMic)[1], K.TOP0);
+  K.kept = kept;
+  if (lugs) {
+    K.KIN = landing(K, P.beatX, 0);
+    K.VOL = mixed(lugs, std::move(K.VOL));
+  }
+  if (P.topMic) {
+    if (lugs) travelMic(kept, a, (*P.topMic)[0], (*P.topMic)[1], K.TOP0, K.TOS0);
+    else closeMic(kept, a, (*P.topMic)[0], (*P.topMic)[1], K.TOP0);
+  }
   if (port) {
     const unsigned i = M - 1;
     const double wP = 2 * PI * 60, dec = wP / (2 * P.portQ), s0 = coefs(0, dec, h).s0;
@@ -414,7 +720,7 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
     K.B1[k] = float((2 - Kt) / (1 + s0));
     K.B2[k] = float((1 - s0) / (1 + s0));
     K.CUDH[k] = float((h * h) / (1 + s0));
-    const double psi = (cm.s == 0 ? 1 : besselJAll((cm.s * mr) / a, cm.m + 1)[cm.m]) * pm::cos(cm.m * mth) *
+    const double psi = (cm.s == 0 ? 1 : besselJAll((cm.s * mr) / a, cm.m + 1)[cm.m]) * turned(cm.sg, cm.m * (mth + P.lugTurn)) *
                        pm::cos((cm.p * PI * mz) / P.L);
     K.OUT[k] = float(psi * std::sqrt(cm.sk));
   }
@@ -422,40 +728,37 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   const double area = PI * a * a;
   K.betaB = (P.E * P.HB) / (8 * (1 - P.nu) * area);
   K.betaR = (P.E * P.HR) / (8 * (1 - P.nu) * area);
+  K.stretch = 1 + (2 * P.friction) / h;
   // room: a monopole network on the total outward volume velocity, and one per face
   const double Mm = (RHO * 0.6133) / (PI * a), Rm = (4 * PI * C_AIR * Mm * Mm) / RHO;
   const double Rf = (RHO * C_AIR) / area, Cf = a / C_AIR / Rf;
   K.room = {Mm, Rm, Mm, Rf, Cf};
   K.beaterMass = P.beaterMass;
   K.front = {jsRound((P.L / C_AIR) * fs), RHO / (4 * PI * P.frontDist)};
-  K.TOP = micTurn(kept, K.TOP0, P.topMic ? (*P.topMic)[2] : 0);
+  const std::vector<float> mic = micTurn(K, P.topMic ? (*P.topMic)[2] : 0);
+  K.TOP.assign(mic.begin(), mic.begin() + M);
+  K.TOS.assign(mic.begin() + M, mic.end());
   echoBank(P, fs, K);
-  for (const HeadMode &md : kept) {
+  for (std::size_t i = 0; i < kept.size(); i++) {
+    const HeadMode &md = kept[i];
     char b[64];
-    std::snprintf(b, sizeof b, "%d:%u:%.6f", md.head, md.m, md.j);
+    if (i < low) std::snprintf(b, sizeof b, "lug:%u", unsigned(i));
+    else std::snprintf(b, sizeof b, "%d:%u:%.6f%s", md.head, md.m, md.j, md.sg ? ":s" : "");
     K.ids.push_back(b);
   }
   if (port) K.ids.push_back("port");
-  K.kept = std::move(kept);
   K.cav = sys.cav;
   return out;
 }
 
-std::shared_ptr<const std::vector<float>> strikeWeights(const KickModel &model, double f) {
+std::shared_ptr<const std::vector<float>> strikeWeights(const KickModel &model, double f, double phi) {
   const KickParams &P = model.P;
   const double a = P.a, lim = std::max(0.0, 0.95 - P.beatRad / a);
   const double fr = jsRound(std::min(lim, std::max(0.0, f)) * 40) / 40;
   std::lock_guard<std::mutex> g(model.cacheLock);
-  auto &w = model.strikeCache[fr];
-  if (!w) {
-    const auto disc = beaterDisc(fr * a, P.beatRad);
-    auto v = std::make_shared<std::vector<float>>(model.M, 0.0f);
-    for (std::size_t i = 0; i < model.kept.size(); i++) {
-      const HeadMode &md = model.kept[i];
-      if (md.head == 0) (*v)[i] = float(discWeight(table(), md.m, md.j, a, md.norm, disc));
-    }
-    w = std::move(v);
-  }
+  const int q = model.lugs ? turn64(phi) : 0;
+  auto &w = model.strikeCache[fr * 1000 + q / 100.0];
+  if (!w) w = std::make_shared<std::vector<float>>(landing(model, fr * a, (q / 64.0) * 2 * PI));
   return w;
 }
 
@@ -465,7 +768,7 @@ std::shared_ptr<const std::vector<float>> micWeights(const KickModel &model, dou
   const int q = int(std::fmod(std::fmod(t, 64) + 64, 64));
   std::lock_guard<std::mutex> g(model.cacheLock);
   auto &w = model.micCache[q];
-  if (!w) w = std::make_shared<std::vector<float>>(micTurn(model.kept, model.TOP0, (q / 64.0) * 2 * PI));
+  if (!w) w = std::make_shared<std::vector<float>>(micTurn(model, (q / 64.0) * 2 * PI));
   return w;
 }
 
@@ -473,14 +776,29 @@ KickDisplay kickDisplay(const KickModel &model, const Grid &grid, double fmax) {
   KickDisplay D;
   const BesselTable &T = table();
   const double G = grid.G, R = grid.R;
+  const LugShapes *lugs = model.lugs.get();
+  const std::size_t low = lugs ? lugs->shapes.size() : 0;
   for (std::size_t i = 0; i < model.kept.size(); i++)
-    if (model.kept[i].head == 0 && model.kept[i].w < 2 * PI * fmax) D.idx.push_back(std::int32_t(i));
+    if (model.kept[i].head == 0 && double(model.W[i]) < 2 * PI * fmax && (!lugs || i < low)) D.idx.push_back(std::int32_t(i));
   const std::size_t NI = grid.ix.size();
   D.basis.assign(D.idx.size() * NI, 0);
   for (std::size_t n = 0; n < NI; n++) {
     const unsigned k = grid.ix[n];
     const double x = double(k % grid.G) + 0.5 - G / 2, y = std::floor(k / G) + 0.5 - G / 2;
     const double r = std::min(1.0, hyp(x, y) / R), th = std::atan2(y, x);
+    if (lugs) {   // where they lie on the drum
+      std::vector<double> f(low);
+      for (std::size_t i = 0; i < low; i++) {
+        const HeadMode &md = model.kept[i];
+        f[i] = md.norm * T.at(md.m, md.j * r) * turned(md.sg, md.m * (th + model.P.lugTurn));
+      }
+      for (std::size_t q = 0; q < D.idx.size(); q++) {
+        double s = 0;
+        for (std::size_t e = 0; e < low; e++) s += lugs->V[std::size_t(D.idx[q]) * low + e] * f[e];
+        D.basis[q * NI + n] = float(s);
+      }
+      continue;
+    }
     for (std::size_t q = 0; q < D.idx.size(); q++) {
       const HeadMode &md = model.kept[std::size_t(D.idx[q])];
       D.basis[q * NI + n] = float(md.norm * T.at(md.m, md.j * r) * pm::cos(md.m * th));
@@ -520,13 +838,13 @@ AsmModel drum2Model(const KickModel &m) {
   AsmModel A;
   A.counts = {{"M", M}, {"e0", m.Mb}, {"e1", M}, {"NC", NC}, {"NCH", unsigned(chStart.size())}, {"nnz", nnz}, {"DLEN", DLEN}, {"NE", m.NE}};
   A.arrays = {{"K1", m.K1}, {"K2", m.K2}, {"UD", m.UD}, {"UDH", m.UDH}, {"LAM", m.LAM}, {"VOL", m.VOL}, {"KIN", m.KIN},
-              {"TOP", m.TOP}, {"KINn", m.KIN}, {"TOPn", m.TOP}, {"CW", m.CW}, {"B1", m.B1}, {"B2", m.B2},
+              {"TOP", m.TOP}, {"TOS", m.TOS}, {"KINn", m.KIN}, {"TOPn", m.TOP}, {"TOSn", m.TOS}, {"CW", m.CW}, {"B1", m.B1}, {"B2", m.B2},
               {"CUDH", m.CUDH}, {"OUT", m.OUT}, {"val", m.val}, {"valT", valT},
               {"EB1", m.EB1}, {"EB2", m.EB2}, {"EG", m.EG}, {"EO", m.EO}};
   A.indices = {{"rowPtr", std::vector<std::uint32_t>(m.rowPtr.begin(), m.rowPtr.end())},
                {"col", std::vector<std::uint32_t>(m.col.begin(), m.col.end())},
                {"colPtr", colPtr}, {"rowT", rowT}, {"chStart", chStart}, {"chLen", chLen}, {"rowCh", rowCh}};
-  A.params = {{"h", h}, {"betaB", m.betaB * h * h}, {"betaR", m.betaR * h * h}, {"eps", 1e-12},
+  A.params = {{"h", h}, {"betaB", m.betaB * h * h}, {"betaR", m.betaR * h * h}, {"eps", 1e-12}, {"stretch", m.stretch},
               {"Mm", m.room.Mm}, {"Rm", m.room.Rm}, {"Mf", m.room.Mf}, {"Rf", m.room.Rf}, {"Cf", m.room.Cf},
               {"mb", m.beaterMass}, {"gFront", m.front.gain}, {"gTop", 0}};
   A.init = {{"r_batter", std::sqrt(2e-12)}, {"r_reso", std::sqrt(2e-12)}, {"zb", -0.02}};
@@ -578,9 +896,7 @@ void KickEngine::setModel(std::shared_ptr<const KickModel> m) {
       std::copy(old->qp.begin(), old->qp.end(), c_->array("qp").begin());
     }
     for (const auto &[k, v] : old->s) c_->set(k, v);
-    auto top = c_->array("TOP");
-    const std::vector<float> w(top.begin(), top.end());   // the close mic's history through the new weights
-    setTop(w);
+    setTop(mic());   // the close mic's history through the new weights
   }
 }
 
@@ -591,7 +907,7 @@ void KickEngine::rebuild(std::shared_ptr<const KickModel> m) {
     const auto a = c_->array(n);
     return std::vector<float>(a.begin(), a.end());
   };
-  const std::vector<float> kin = take("KIN"), top = take("TOP"), ye = take("ye"), yep = take("yep"), line = take("dbuf");
+  const std::vector<float> kin = take("KIN"), top = mic(), ye = take("ye"), yep = take("yep"), line = take("dbuf");
   const double pressure = c_->get("topP");
   const std::size_t pos = std::size_t(c_->get("dpos"));
   setModel(std::move(m));
@@ -623,7 +939,16 @@ void KickEngine::rebuild(std::shared_ptr<const KickModel> m) {
   c_->set("dpos", 0);
   // where the last stroke landed, and the close mic as it stands to it
   setKin(was->KIN == model_->KIN ? kin : model_->KIN);
-  setTop(was->TOP0 == model_->TOP0 ? top : model_->TOP);
+  setTop(was->TOP0 == model_->TOP0 && was->TOS0 == model_->TOS0 ? top : mic());
+}
+
+std::vector<float> KickEngine::mic() const {
+  std::vector<float> w;
+  for (const char *n : {"TOP", "TOS"}) {
+    const auto a = c_->array(n);
+    w.insert(w.end(), a.begin(), a.end());
+  }
+  return w;
 }
 
 void KickEngine::setBeater(const Beater &b) {
@@ -641,17 +966,21 @@ void KickEngine::setKin(std::span<const float> w) {
 }
 
 void KickEngine::setTop(std::span<const float> w) {
-  if (!model_ || w.size() != model_->M) return;
+  if (!model_ || w.size() != 2 * std::size_t(model_->M)) return;
+  const std::size_t M = model_->M;
   auto u = c_->array("u"), up = c_->array("up");
-  std::copy(w.begin(), w.end(), c_->array("TOP").begin());
+  std::copy(w.begin(), w.begin() + std::ptrdiff_t(M), c_->array("TOP").begin());
+  std::copy(w.begin() + std::ptrdiff_t(M), w.end(), c_->array("TOS").begin());
   // the mic's last two readings, as the new weights read the head: else its acceleration jumps
-  double a = 0, b = 0;
-  for (std::size_t i = 0; i < w.size(); i++) {
+  double a = 0, b = 0, c = 0;
+  for (std::size_t i = 0; i < M; i++) {
     a += double(w[i]) * double(u[i]);
     b += double(w[i]) * double(up[i]);
+    c += double(w[M + i]) * double(u[i]);
   }
   c_->set("wm1", a);
   c_->set("wm2", b);
+  c_->set("xm1", c);
 }
 
 void KickEngine::setOutside(const Outside &o) {

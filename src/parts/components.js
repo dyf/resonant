@@ -6,7 +6,7 @@
  *   room(faces)                 the room the drum sits in, as seen by two faces: pressures pr_<face> on them
  *   shellAir()                  the air in a closed shell: modes coupled to the parts through a sparse matrix
  *   contact({ part })           a beater or stick: Hunt-Crossley contact, solved implicitly (Newton), with strokes
- *   closeMic({ part })          a mic close to a part (Rayleigh's integral, no travel time): top
+ *   closeMic({ part })          a mic close to a part (Rayleigh's integral): top
  *   farMic({ near, far })       far-field monopoles of two faces, the near one delayed through the shell: front
  *   tensionModulation(betas)    geometric nonlinearity of membranes or strings through a scalar auxiliary variable
  *                               (energy can only fall), per part a beta (scaled by h^2)
@@ -194,16 +194,17 @@ if (hold == 0.0 && zb < -0.01 && vb < 0.0) { vb = 0.0; }`,
 });
 
 /**
- * A close mic over a part: Rayleigh's integral over it, sum TOP_i a_i'' (no travel time), as top. Its weights
- * turn with each stroke that lands somewhere new (TOPn), its last two readings read anew (else a jump).
+ * A close mic over a part: Rayleigh's integral over it, sum TOP_i a_i'', as top. Its weights
+ * turn with each stroke that lands somewhere new (TOPn), its last two readings read anew (else a jump). A mode's travel
+ * time to the mic turns its phase: TOS_i a_i' on top (0 where the model leaves the travel time out).
  */
 export const closeMic = ({ part }) => ({
-  perMode: { TOP: 'state' }, arrays: [{ name: 'TOPn', kind: 'state', size: (c) => c.M, next: true }],
-  params: ['gTop'], states: ['wm1', 'wm2'],
-  p3: { acc: ['wm'], mode: { [part]: 'wm += @TOP*@un;' } },
-  s3: 'let top = (wm - 2.0*wm1 + wm2) / (h*h); wm2 = wm1; wm1 = wm;',
+  perMode: { TOP: 'state', TOS: 'state' }, arrays: ['TOPn', 'TOSn'].map((name) => ({ name, kind: 'state', size: (c) => c.M, next: true })),
+  params: ['gTop'], states: ['wm1', 'wm2', 'xm1'],
+  p3: { acc: ['wm', 'xm'], mode: { [part]: 'wm += @TOP*@un; xm += @TOS*@un;' } },
+  s3: 'let top = (wm - 2.0*wm1 + wm2) / (h*h) + (xm - xm1) / h; wm2 = wm1; wm1 = wm; xm1 = xm;',
   events: {
-    stroke: { args: ['sV', 'sHold', 'land'], acc: ['micA', 'micB'], mode: { [part]: 'if (land > 0.5) { @TOP = TOPn[i]; }\nmicA += @TOP*@u; micB += @TOP*@up;' }, s2: 'if (land > 0.5) { wm1 = micA; wm2 = micB; }' },
+    stroke: { args: ['sV', 'sHold', 'land'], acc: ['micA', 'micB', 'micC'], mode: { [part]: 'if (land > 0.5) { @TOP = TOPn[i]; @TOS = TOSn[i]; }\nmicA += @TOP*@u; micB += @TOP*@up; micC += @TOS*@u;' }, s2: 'if (land > 0.5) { wm1 = micA; wm2 = micB; xm1 = micC; }' },
   },
 });
 
@@ -226,12 +227,15 @@ let front = gFront*(aF_ + aNd_);`,
  * scaled by h^2), r_p ~ sqrt(2 V_p) carried as its own state, so each part's modified energy can only fall however
  * hard it is hit, and no part's pitch glide leaks into another's (one variable for all of them did, a little). The
  * implicit forces (contacts) on a part enter its update: their weights are seen here.
+ * With friction, the stretching material resists being stretched too (Kelvin and Voigt): the force is that of r + s dr/dt,
+ * and param stretch = 1 + 2 s / h weighs the step's change (1: none): solved with the step, so it can only take energy out.
  */
-export const tensionModulation = (betas) => (a) => {
+export const tensionModulation = (betas, { friction = false } = {}) => (a) => {
+  const by = friction ? 'stretch*' : '';
   const parts = Object.keys(betas), fs = a.forces;
   const on = (p) => fs.filter((f) => f.part === p);
   return {
-    perMode: { LAM: 'coef' }, params: ['eps', ...Object.values(betas)], states: parts.map((p) => `r_${p}`),
+    perMode: { LAM: 'coef' }, params: ['eps', ...(friction ? ['stretch'] : []), ...Object.values(betas)], states: parts.map((p) => `r_${p}`),
     p1: { acc: parts.map((p) => `G_${p}`), mode: Object.fromEntries(parts.map((p) => [p, `G_${p} += @LAM*@u*@u;`])) },
     s1: parts.map((p) => `let c_${p} = 4.0*${betas[p]}*G_${p} / sqrt(2.0*(${betas[p]}*G_${p}*G_${p} + eps));`).join('\n'),
     p2: {
@@ -239,8 +243,8 @@ export const tensionModulation = (betas) => (a) => {
       mode: Object.fromEntries(parts.map((p) => [p, `let g = c_${p}*@LAM*@u; sav1_${p} += g*(@ul - @up); sav2_${p} += @UD*g*g;
 ${on(p).map((f) => `savs_${f.name} += g*@UDH*@${f.weight};`).join(' ')}`])),
     },
-    s2: parts.map((p) => `let gy_${p} = sav1_${p}${on(p).map((f) => ` + savs_${f.name}*${f.name}`).join('')} - r_${p}*sav2_${p}; let bt_${p} = gy_${p} / (4.0 + sav2_${p}); let corr_${p} = r_${p} + bt_${p};
-r_${p} = max(0.0, r_${p} + 0.5*(gy_${p} - bt_${p}*sav2_${p}));`).join('\n'),
+    s2: parts.map((p) => `let gy_${p} = sav1_${p}${on(p).map((f) => ` + savs_${f.name}*${f.name}`).join('')} - r_${p}*sav2_${p}; let bt_${p} = gy_${p} / (4.0 + ${by}sav2_${p}); let corr_${p} = r_${p} + ${by}bt_${p};
+r_${p} = max(0.0, r_${p} + 0.5*(gy_${p} - ${by}bt_${p}*sav2_${p}));`).join('\n'),
     p3: { force: Object.fromEntries(parts.map((p) => [p, `-(@UD*c_${p}*@LAM*@u*corr_${p})`])) },
   };
 };

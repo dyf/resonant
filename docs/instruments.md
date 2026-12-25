@@ -139,7 +139,7 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
   the shell's own modes' sound too, as fast as the echo's at 1.2 kHz and less below. They don't push back on the
   heads, and the toms (heard from outside) have none.
 - **Radiation off the axis**: the modes with nodal diameters move no net air, so the room's networks miss them; they lose
-  up to 9 per second (the toms 14) once the head is no longer small beside the wavelength, as recorded toms do.
+  up to 9 per second once the head is no longer small beside the wavelength (the toms: shape by shape, below).
 - **Pitch glide**: each head's tension rises with its stretch
   (Kirchhoff–Carrier), entered by a scalar auxiliary variable so the energy can
   only fall; a hard stroke starts up to a few semitones sharp.
@@ -161,21 +161,32 @@ the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick
 
 ## The toms
 
-The kick's two-head model at tom sizes (`instruments/tom.js`): 10, 12, 14 and 16 inch shells, single-ply
-batters and thinner resonant heads, tuned by the size's range, and a drumstick for the beater (25 g, a stiff
-wooden tip or a soft felt mallet).
+The kick's two-head model at tom sizes (`instruments/tom.js`): 10, 12, 14 and 16 inch shells, tuned by the size's
+range, with a drumstick for the beater, and with physics the kick does not have yet (`whole` in `kick/model.js`). The
+values were fitted to a recorded high tom and low tom (Virtuosity Drums), taken as 12 and 14 inches, each struck hard and
+softly with one drum's values for both strokes; the 10 inch takes the high tom's heads, the 16 inch the low one's.
 
+- **Uneven lugs.** Six lugs are never equally tight. The tension in the head's plane obeys Laplace's equation, so their
+  unevenness reaches inwards as (r/a)^q cos qθ, q = 1, 2, 3. It mixes the round head's shapes and splits each sideways
+  pair in two, a few hertz apart. The mixing is one eigenproblem in units of the mean tension (92 shapes, those with
+  j < 20): the tuning does not enter it, so it is solved once. The finer shapes mix too, but leaving that out changes a
+  stroke by 0.2 to 0.6 dB and no pitch. These low shapes stay where the lugs put them, so where round the drum the stick lands
+  matters a little; the finer ones turn with the stroke. The bottom head and the air have both turns of each shape.
+- **What takes the sound away**: the plastic's own loss, which rises with frequency and levels off towards 2 kHz; each
+  shape's radiation from its open side (Rayleigh's integral in the far field; the room's networks take the m = 0 shapes'
+  part); and the shell giving on its mount, bouncing (m = 0) and rocking two ways (m = 1).
+- **Friction as the head stretches** (Kelvin and Voigt): the tension a stroke adds is that of stretch + s d(stretch)/dt, with
+  s of 0.2 ms in the high tom and 2 ms in the low one. It is solved with the step (`tensionModulation`), so it can only take energy out.
 - **Where the stick lands** (the kick's beater too): the page works out, for each stroke, how hard that spot
   pushes each batter mode (the mode's mean over the stick's tip, `strikeWeights` in `kick/model.js`), and the
-  engine takes them at that stroke's sample. The drum is round, so only the distance from the centre changes the
-  sound: a centre stroke sets only the rings going (the m = 0 modes), one off the centre the nodal-diameter
-  modes too. The model keeps every mode a stroke anywhere could reach. The picture turns to the stroke.
-- **The close mic** (the toms' default; or 1 m in front): Rayleigh's integral over the batter, without the
-  travel time: the pressure is a weighted sum of the modes' accelerations, each weight the mode's shape seen
-  from the mic. The far front mic hears only the heads' pumping (the m = 0 modes), so it can't tell where a
-  stroke landed; the close one hears every mode. The weights are worked out once for the mic at angle 0; for a
-  stroke at angle phi each is that times cos(m (psi - phi)). When they change, the mic's last readings are read
-  again through the new weights, or its acceleration would jump.
+  engine takes them at that stroke's sample. A centre stroke sets mostly the rings going (the m = 0 modes), one off the
+  centre the nodal-diameter modes too. The model keeps every mode a stroke anywhere could reach.
+- **The mics over the head** (over the kit, the default, where the recordings' was; or close): Rayleigh's integral over the
+  batter with the time sound takes from each point to the mic. A mode rings at one frequency, so a delay turns its
+  phase: the pressure is a weighted sum of the modes' accelerations and velocities. The mic 1 m in front hears only the
+  heads' pumping (the m = 0 modes), so it can't tell where a stroke landed; those over the head hear every mode. For a
+  stroke at angle phi each finer mode's weight is that at angle 0 times cos(m (psi - phi)). When the weights change, the
+  mic's last readings are read again through the new ones, or its acceleration would jump.
 
 ## The cymbal's crash
 
@@ -510,7 +521,9 @@ does it for them, so the page does no per-sample work.
   playing much cheaper.
 - The snare has one head with the wires against it (no air-coupled bottom head); the wires are lumped per
   cell, with no tension along them.
-- The kick and toms keep only the modes symmetric about the latest stroke's direction: a stroke at a new angle
-  turns the whole head's motion to it (and the close mic with it), so two strokes at different angles don't
-  ring side by side as they would on a real head. Only the close mic and the picture show the angle.
+- The kick, and the toms' finer shapes (j of 20 and more), keep only the modes symmetric about the latest stroke's
+  direction: a stroke at a new angle turns their motion to it (and the mic over the head with it), so two strokes at
+  different angles don't ring side by side as they would on a real head. The toms' low shapes stay where the lugs put them.
+- The toms' sizes are taken, not measured: the recordings' notes don't give them. Against the recordings, a hard stroke on
+  the high tom fades too slowly (7 dB less by 0.4 s), and the stick is too bright at 8 kHz (up to 10 dB).
 - Tested in Chromium. Safari and Firefox are untested.

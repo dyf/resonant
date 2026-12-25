@@ -81,15 +81,15 @@ std::string jnum(double x) {
 /**
  * A drum's boom and punch (src/instruments/kick.js tones): the lowest coupled mode in which the heads move together
  * (little air compressed), and the strongest compressing one, from the m = 0 modes below 400 Hz and the axisymmetric
- * air modes.
+ * air modes (with uneven lugs, whose shapes mix: from every mode).
  */
 std::pair<std::optional<double>, std::optional<double>> kickTones(const KickModel &model) {
   constexpr double PI = 3.141592653589793;
   std::vector<std::size_t> sel, ks;
   for (std::size_t i = 0; i < model.kept.size(); i++)
-    if (model.kept[i].m == 0 && model.W[i] < 2 * PI * 400) sel.push_back(i);
+    if ((model.lugs || model.kept[i].m == 0) && model.W[i] < 2 * PI * 400) sel.push_back(i);
   for (std::size_t k = 0; k < model.cav.size(); k++)
-    if (model.cav[k].m == 0) ks.push_back(k);
+    if (model.lugs || model.cav[k].m == 0) ks.push_back(k);
   const std::size_t n = sel.size() + ks.size(), ns = sel.size();
   if (!n) return {};
   std::vector<double> A(n * n, 0.0);

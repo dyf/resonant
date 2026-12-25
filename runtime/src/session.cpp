@@ -485,7 +485,10 @@ class KickVoice : public Voice {
   }
   void call(std::string_view method) override {
     if (method == "setBeater") send(KickBeater{kickBeater(def.id, ui_->num("hard", NAN))});
-    else if (method == "setKickMic") sendMic();
+    else if (method == "setKickMic") {
+      if (model_->lugs) sendModel(false);   // a tom's two mics over the head are the model's (how each mode reaches them)
+      sendMic();
+    }
   }
   void clear() override { send(Clear{}); }
 
@@ -533,8 +536,8 @@ class KickVoice : public Voice {
   /** Where a stroke at u lands: the modes' weights for its distance from the centre, and its angle's close mic. */
   void landing(std::array<double, 2> u, KickStroke &s) {
     const double turn = std::atan2(u[1], u[0]);
-    view.turn = turn;
-    s.kin = strikeWeights(*model_, hypot(u[0], u[1]));
+    view.turn = model_->lugs ? 0 : turn;   // (with uneven lugs the picture is the drum's own)
+    s.kin = strikeWeights(*model_, hypot(u[0], u[1]), turn);
     s.top = micWeights(*model_, turn);
   }
   std::shared_ptr<const KickModel> model_;

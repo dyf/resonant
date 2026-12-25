@@ -23,14 +23,14 @@
   "sha": "68f9eee4a2007d756bc560f1fc2c56f1"
  },
  "all: left": {
-  "sha": "becb5e221c3153ab318c494697c62262",
+  "sha": "6251f061b3865d3ef0343608e96a82ce",
   "n": 24000,
-  "peak": 0.9097839593887329
+  "peak": 0.9074949622154236
  },
  "all: right": {
-  "sha": "8db275c93c8cf32d0a52e401af9653b4",
+  "sha": "bfb3b7442296d8114b6b5f628eb29491",
   "n": 24000,
-  "peak": 0.9075351357460022
+  "peak": 0.911939263343811
  },
  "all: stem bass": {
   "sha": "0c2491bb5b0700176133802ea2fc2440",
@@ -48,9 +48,9 @@
   "peak": 0.9185370206832886
  },
  "all: stem floor": {
-  "sha": "5203b28cfa5666f5fea7fe8da19ede0a",
+  "sha": "8025e26f6ab8d59659d0d5c37e69bead",
   "n": 24000,
-  "peak": 0.5643547773361206
+  "peak": 0.45787930488586426
  },
  "all: stem guitar": {
   "sha": "b375d765e801c765e042102386780f02",
@@ -78,22 +78,22 @@
   "peak": 0.4647921323776245
  },
  "all: stem tom1": {
-  "sha": "c29143da9da6fc30f1bf75faf17a2716",
+  "sha": "3ae6b68583832546d52895cab001e585",
   "n": 24000,
-  "peak": 0.8114133477210999
+  "peak": 0.47436073422431946
  },
  "all: stems": {
   "sha": "f84cc431092c95af9feec201800ee3fb"
  },
  "cached: left": {
-  "sha": "62a678c5d96c93dacd24a3cab4792331",
+  "sha": "4aa1ba4e316e7aeb71d29f00445b25d1",
   "n": 115200,
-  "peak": 0.9338909983634949
+  "peak": 0.9839178323745728
  },
  "cached: right": {
-  "sha": "06a98c48db274520b2d57b4b4805b149",
+  "sha": "ef86dc3fc2cb25e090e7394d57f1a751",
   "n": 115200,
-  "peak": 0.8500022292137146
+  "peak": 0.8347394466400146
  },
  "cached: stem crash": {
   "sha": "4d996842dd3f53b37a130e1860e97442",
@@ -106,9 +106,9 @@
   "peak": 2.228362560272217
  },
  "cached: stem floor": {
-  "sha": "f4f5b463e4cddd08e85e06d62248e8fc",
+  "sha": "2e1aa849cbda4aa33725326f5b91ef69",
   "n": 115200,
-  "peak": 0.34635961055755615
+  "peak": 0.27503350377082825
  },
  "cached: stem hihat": {
   "sha": "ec6bcceeb87d8ebb477a864038f45464",
@@ -131,9 +131,9 @@
   "peak": 1.1178295612335205
  },
  "cached: stem tom1": {
-  "sha": "1375faca38dc14816288438504dd57d6",
+  "sha": "1053daab00d4e98f639e362846e1eef7",
   "n": 115200,
-  "peak": 0.49619951844215393
+  "peak": 0.27692756056785583
  },
  "cached: stems": {
   "sha": "7c63ddde3ce83272bd5e42a829ab2248"
@@ -177,12 +177,12 @@
   "sha": "ad6d48dea0e87fffecd5cba351be3805"
  },
  "groove: left": {
-  "sha": "f92581c5187b72787b80a838198d1280",
+  "sha": "2b5f9885e0abe7d0401f6896f09681cd",
   "n": 120000,
-  "peak": 0.9184392094612122
+  "peak": 0.917437732219696
  },
  "groove: right": {
-  "sha": "bdb070ce091c51b20ce7395f456a19d8",
+  "sha": "40294fea769474248242891778e4002f",
   "n": 120000,
   "peak": 0.8963572978973389
  },
@@ -197,9 +197,9 @@
   "peak": 0.6248749494552612
  },
  "groove: stem floor": {
-  "sha": "4a5775f560ff91a83059f9623c8f14e2",
+  "sha": "64a640663d1ba3e07af690a2d92abcd8",
   "n": 120000,
-  "peak": 0.4934213161468506
+  "peak": 0.3865329325199127
  },
  "groove: stem hihat": {
   "sha": "5eef0a8514008d1636fa265f2cbdd842",
@@ -217,22 +217,22 @@
   "peak": 0.5976669788360596
  },
  "groove: stem tom1": {
-  "sha": "7544194c6e0e892b786d9e72851d2930",
+  "sha": "35ee837c800fd33f013b3d13ff453eae",
   "n": 120000,
-  "peak": 0.5879507064819336
+  "peak": 0.32308676838874817
  },
  "groove: stems": {
   "sha": "128e3cff9f7f3a342c5fc560d79e844b"
  },
  "kick: left": {
-  "sha": "756bc86e6762fb685d10600f47524306",
+  "sha": "750b30b42cb7e9665754886514bd69ff",
   "n": 57600,
-  "peak": 0.9039365649223328
+  "peak": 0.90924471616745
  },
  "kick: right": {
-  "sha": "30ca550165225a5ca92d9882fa403be9",
+  "sha": "1a95c5d4920b43ddffb0167a83acc555",
   "n": 57600,
-  "peak": 0.9073213338851929
+  "peak": 0.9065539836883545
  },
  "kick: stem kick": {
   "sha": "b38a86fde6f5f00e9fd23ca36ec73809",
@@ -240,9 +240,9 @@
   "peak": 0.7108114361763
  },
  "kick: stem tom1": {
-  "sha": "b09e810c31100dee661f7ab0d44fabf0",
+  "sha": "b52b4b3eb51bf7a273da836d318be303",
   "n": 57600,
-  "peak": 0.6189082860946655
+  "peak": 0.3476667106151581
  },
  "kick: stems": {
   "sha": "2339dedc95be41ea62c806d38ab7a75c"
