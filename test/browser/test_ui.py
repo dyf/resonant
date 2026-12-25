@@ -171,9 +171,11 @@ def test_cpu_voices_in_threads(page, server):
     for inst, p in peaks.items():
         assert p['where'].startswith('WebAssembly in a thread'), (inst, p)
         assert inst == 'drum' or p['peak'] > 1e-4, (inst, p)   # the drum on show has no key
-    # a thread each when the pool has one per voice (src/cpu/pool.js: the cores less two, at most 12), else shared
+    # a thread each when the pool has one per voice (src/app/pool.js: the cores less two, at most 12), else some share
+    # (which ones goes by what each measures: beside heavy cymbals the drum may have one to itself)
     pool = page.evaluate('Math.max(1, Math.min(12, (navigator.hardwareConcurrency ?? 4) - 2))')
-    assert ('thread of its own' if pool >= len(peaks) else 'thread shared with') in page.inner_text('#stat'), pool
+    shared = [inst for inst, p in peaks.items() if 'thread shared with' in p['where']]
+    assert bool(shared) == (pool < len(peaks)), (pool, peaks)
     assert not page.errors, page.errors
 
 

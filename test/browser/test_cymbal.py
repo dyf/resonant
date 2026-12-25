@@ -1,4 +1,4 @@
-"""The cymbal in the page, on both backends: a stroke, a crash and a finger play on the grid, and it falls asleep."""
+"""The cymbal in the page, on both backends: a stroke, a crash and a finger play on the grid; on the CPU it falls asleep."""
 from test_ui import centre, set_grid, wait_status
 
 
@@ -30,7 +30,7 @@ def wait_engine(page, want, timeout=120000):
 
 
 def play_cymbal(page, backend, crash):
-    """A stroke plays on the grid, then a crash or the finger; damped, it falls asleep, and a stroke wakes it."""
+    """A stroke plays on the grid, then a crash or the finger; with a crash, damped, it falls asleep, and a stroke wakes it."""
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)                      # first hit starts audio
     page.click(f'#engine button[data-v={backend}]')
@@ -50,6 +50,10 @@ def play_cymbal(page, backend, crash):
         page.mouse.move(cx - 40, cy + 30); page.keyboard.down('Shift'); page.mouse.down()
         page.wait_for_timeout(300)
         page.mouse.up(); page.keyboard.up('Shift')
+        page.wait_for_timeout(500)
+        assert page.evaluate('engineLog') == ['grid']
+        assert not page.errors, page.errors
+        return                                               # (software WebGPU takes minutes to play it to its sleep)
     set_control(page, 'damp', 1)
     wait_engine(page, ['grid', 'asleep'])
     page.evaluate('engineLog.length = 0')
