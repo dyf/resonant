@@ -387,7 +387,7 @@ Still short of the real ones:
 - On the 36² grid the page plays them on without a GPU, the crash and ride lose most of their sizzle, above about 8 kHz.
 - The crash's lows ring too long: about 10 s at 500 Hz against 5–7, and 10.3 s at 1 kHz.
 - The ride's stroke has 8 to 14 dB too much from 14 to 18 kHz in its first 10 ms. A fit held to that was nearer in numbers,
-  and to the ear worse. Its 125 Hz octave is 6 dB over the loudest real ride's just after the stroke. 
+  and to the ear worse. Its 125 Hz octave is 6 dB over the loudest real ride's just after the stroke.
 - On 88², the hi-hat's 19 steps a sample leave single floats short: a stroke's first 2 ms differ by −50 dB between
   builds (native, WebAssembly, the GPU), where the ride's differ by −94 and the crash's by −74 (`test/native/test_render.py`).
 

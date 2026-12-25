@@ -1,16 +1,14 @@
-"""Hybrid playing: the cymbal rings on modes and hands crashes and the finger to the grid, on both backends, in the
-page. (The GPU against the CPU across a handover: test/runtime/gpu-offline.test.js.)"""
+"""The cymbal in the page, on both backends: a stroke, a crash and a finger play on the grid, and it falls asleep."""
 from test_ui import centre, set_grid, wait_status
 
 
-def set_wash(page, v):
-    page.evaluate('v => { const w = document.getElementById("wash"); w.value = v; w.dispatchEvent(new Event("input")); }', v)
+def set_control(page, name, v):
+    page.evaluate('([n, v]) => { const w = document.getElementById(n); w.value = v; w.dispatchEvent(new Event("input")); }', [name, v])
 
 
 def record_engine(page, piece):
-    """Log what plays the piece ('modal', 'grid' or 'asleep') at each change, from the voice's own reports, in
-    engineLog. A crash is on the grid for only 0.2 s: a page that paints slowly (software rendering on a 2-core CI
-    runner) never shows it in the meter's title, but a report says grid if the grid ran at all since the last."""
+    """Log what plays the piece ('grid' or 'asleep') at each change, from the voice's own reports, in engineLog: a page
+    that paints slowly (software rendering on a 2-core CI runner) may never show it in the meter's title."""
     page.evaluate("""p => {
       const v = kitVoices.get(p), refresh = v.refresh;
       window.engineLog = [];
@@ -32,40 +30,42 @@ def wait_engine(page, want, timeout=120000):
 
 
 def play_cymbal(page, backend, crash):
-    """Hits ring on modes; the grid takes over (a crash, or the finger) and hands back afterwards."""
+    """A stroke plays on the grid, then a crash or the finger; damped, it falls asleep, and a stroke wakes it."""
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)                      # first hit starts audio
     page.click(f'#engine button[data-v={backend}]')
     page.click('#inst button[data-v=crash]')
-    set_wash(page, 0)                                      # (software WebGPU can't keep up with the crash kernel)
+    set_control(page, 'wash', 0)                            # (software WebGPU can't keep up with the crash kernel)
     wait_status(page, f'Crash on the {backend.upper()}', timeout=120000)
-    set_grid(page, 28)
-    wait_status(page, 'modes for clean ringing', timeout=60000)
+    set_grid(page, 28)                                      # (under its least: it takes 36)
+    wait_status(page, '36×36', timeout=60000)
     record_engine(page, 'crash')
     cx, cy = centre(page)                                  # the panel clicks scrolled the page
     page.mouse.click(cx + 40, cy - 40)
-    wait_engine(page, ['modal'])
-    page.evaluate('engineLog.length = 0')
+    wait_engine(page, ['grid'])
     if crash:
-        set_wash(page, 1)
+        set_control(page, 'wash', 1)
         page.mouse.click(cx - 40, cy + 30)
     else:                                                    # finger press
         page.mouse.move(cx - 40, cy + 30); page.keyboard.down('Shift'); page.mouse.down()
-    wait_engine(page, ['grid'])
-    if not crash:
+        page.wait_for_timeout(300)
         page.mouse.up(); page.keyboard.up('Shift')
-    wait_engine(page, ['grid', 'modal'])
+    set_control(page, 'damp', 1)
+    wait_engine(page, ['grid', 'asleep'])
+    page.evaluate('engineLog.length = 0')
+    page.mouse.click(cx + 40, cy - 40)
+    wait_engine(page, ['grid'])
     assert not page.errors, page.errors
 
 
-def test_cpu_backend_switches_engines(page, server):
+def test_cymbal_on_the_cpu(page, server):
     page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
     play_cymbal(page, 'cpu', crash=True)
 
 
-def test_gpu_backend_switches_engines(page, server):
+def test_cymbal_on_the_gpu(page, server):
     page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
-    # software WebGPU is far too slow for the crash kernel in real time, so the GPU round trip uses the finger
+    # software WebGPU is far too slow for the crash kernel in real time, so the GPU gets the finger
     play_cymbal(page, 'gpu', crash=False)
