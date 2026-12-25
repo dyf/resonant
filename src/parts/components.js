@@ -7,6 +7,7 @@
  *   shellAir()                  the air in a closed shell: modes coupled to the parts through a sparse matrix
  *   contact({ part })           a beater or stick: Hunt-Crossley contact, solved implicitly (Newton), with strokes
  *   closeMic({ part })          a mic close to a part (Rayleigh's integral): top
+ *   mic(heard)                  what a mic makes of the pressure at it: inside
  *   farMic({ near, far })       far-field monopoles of two faces, the near one delayed through the shell: front
  *   tensionModulation(betas)    geometric nonlinearity of membranes or strings through a scalar auxiliary variable
  *                               (energy can only fall), per part a beta (scaled by h^2)
@@ -116,51 +117,33 @@ for (unsigned k = 0; k < NC; k++) {
 });
 
 /**
- * The shell's echo: the air modes above the few shellAir holds, too many to couple one by one (a 22" kick has ~18,000
- * below 12 kHz), as NE resonators spread as they are and decaying as the shell's walls and pillow absorb (Sabine).
- * They hear the pressure the head makes by the batter a sample late (top: the blow, mostly) and the inside mic hears
- * them: the click's ring in the shell. They do not push back on the heads (at these frequencies the heads' own
- * modes radiate next to nothing). The CPU runs them in a loop; on the GPU each thread takes every WG-th one.
+ * The mic inside, as it hears: its diaphragm stands on a spring and the air behind it leaks round, so it loses what is slower
+ * than some 40 Hz, 12 dB an octave (micKeep: how much of a step's change it keeps; 1: all of it, for good). inside.
  */
-export const NE_MAX = 512;
-export const shellEcho = () => ({
-  counts: ['NE'], states: ['topP'],
-  arrays: [
-    ...['EB1', 'EB2', 'EG', 'EO'].map((name) => ({ name, kind: 'coef', size: (c) => c.NE })),
-    ...['ye', 'yep'].map((name) => ({ name, kind: 'state', size: (c) => c.NE })),
-  ],
-  p3: { acc: ['pin'] },
-  x3: {
-    c: `
-for (unsigned k = 0; k < NE; k++) {
-  const float yn = EB1[k]*ye[k] - EB2[k]*yep[k] + EG[k]*topP;
-  yep[k] = ye[k]; ye[k] = yn;
-  pin += EO[k]*yn;
-}`,
-    wgsl: ({ WG }) => `
-    for (var k = li; k < Q.NE; k += ${WG}u) {
-      let y0 = st[Q.o_ye + k];
-      let yn = md[Q.o_EB1 + k]*y0 - md[Q.o_EB2 + k]*st[Q.o_yep + k] + md[Q.o_EG + k]*topP;
-      st[Q.o_yep + k] = y0; st[Q.o_ye + k] = yn;
-      pin += md[Q.o_EO + k]*yn;
-    }`,
-  },
-  s3: 'topP = top;',
+export const mic = (heard) => ({
+  params: ['micKeep'], states: ['mx', 'my1', 'my2'],
+  s3: `
+let mx_ = ${heard};
+var inside = mx_;
+if (micKeep < 1.0) { let y_ = micKeep*(my1 + mx_ - mx); inside = micKeep*(my2 + y_ - my1); my1 = y_; my2 = inside; }
+mx = mx_;`,
 });
 
 /**
  * A beater or stick: F = K d^p (1 + lam d'), d = how far it is into the part under it (the modes' KIN weights),
  * solved at the new step together with where the part and the beater go: d'(F) = d0 - c F (the part gives way
  * through every mode, the beater through its mass), so a stiff face on a tight head cannot destabilise the step.
- * Strokes (sV: speed, sHold: a push held after it, land: switch to the next landing's weights KINn) and releases.
+ * A foot (foot: N, leg: N s/m, what the leg gives) rests on the pedal after each stroke (one at no speed is none): it catches the
+ * beater back m off the head, and leans it there; hold
+ * is a harder push on top. Strokes (sV: speed, sHold: a push held after it, land: switch to the next landing's weights KINn) and releases.
  */
 export const contact = ({ part }) => ({
   perMode: { KIN: 'state' }, arrays: [{ name: 'KINn', kind: 'state', size: (c) => c.M, next: true }],
-  params: ['mb', 'Kb', 'pb', 'lb'], states: ['zb', 'vb', 'hold', 'dprev', 'Fc'],
+  params: ['mb', 'Kb', 'pb', 'lb', 'foot', 'leg', 'back'], states: ['zb', 'vb', 'hold', 'push', 'dprev', 'Fc'],
   forces: [{ name: 'Fc', weight: 'KIN', part }],
   p2: { acc: ['wp', 'ck'], mode: { [part]: 'wp += @KIN*@ul; ck += @KIN*@UDH*@KIN;' } },
   s2: `
-let zp_ = zb + h*vb + h*h*hold/mb; let d0_ = zp_ - wp; let cc_ = ck + h*h/mb;
+let on_ = hold + push; let zp_ = zb + h*vb + h*h*on_/mb; let d0_ = zp_ - wp; let cc_ = ck + h*h/mb;
 var Fx_ = 0.0;
 if (d0_ > 0.0) {
   var lo_ = 0.0; var hi_ = d0_ / cc_;
@@ -182,13 +165,13 @@ if (d0_ > 0.0) {
 Fc = Fx_;
 dprev = d0_ - cc_*Fc;
 var leg_ = 0.0;
-if (hold > 0.0) { leg_ = 150.0*vb; }
-vb += (hold - Fc - leg_) / mb * h; zb += vb*h;
-if (hold == 0.0 && zb < -0.01 && vb < 0.0) { vb = 0.0; }`,
+if (hold > 0.0) { leg_ = 150.0*vb; } else if (push > 0.0) { leg_ = leg*vb; }
+vb += (on_ - Fc - leg_) / mb * h; zb += vb*h;
+if (hold == 0.0 && zb < -back && vb < 0.0) { vb = 0.0; }`,
   p3: { force: { [part]: '@UDH*@KIN*Fc' } },
   events: {
     // a stroke starts at most 1 mm off the part, and never in it, wherever its ringing has it now (wq_)
-    stroke: { args: ['sV', 'sHold', 'land'], s: 'vb = sV; hold = sHold;', acc: ['wq_'], mode: { [part]: 'if (land > 0.5) { @KIN = KINn[i]; }\nwq_ += @KIN*@u;' }, s2: 'zb = min(max(zb, wq_ - 0.001), wq_); dprev = zb - wq_;' },
+    stroke: { args: ['sV', 'sHold', 'land'], s: 'vb = sV; hold = sHold; if (sV > 0.0) { push = foot; }', acc: ['wq_'], mode: { [part]: 'if (land > 0.5) { @KIN = KINn[i]; }\nwq_ += @KIN*@u;' }, s2: 'zb = min(max(zb, wq_ - 0.001), wq_); dprev = zb - wq_;' },
     release: { s: 'hold = 0.0;' },
   },
 });
@@ -208,15 +191,20 @@ export const closeMic = ({ part }) => ({
   },
 });
 
-/** Far-field monopoles of two faces' volume accelerations (1 m), the near face's delayed by DLEN samples: front. */
+/**
+ * Far-field monopoles of two faces' volume accelerations (1 m), the near face's delayed by DLEN samples: front. The near
+ * face looks away: what is short beside the drum beams off that way, and only its rim's share bends round the shell, less by
+ * 1 / ka (the near face's sound follows with the time a / c; shade: how far in one step).
+ */
 export const farMic = ({ near, far }) => ({
-  counts: ['DLEN'], params: ['gFront'], states: ['UnPrev', 'UfPrev', 'dpos'],
+  counts: ['DLEN'], params: ['gFront', 'shade'], states: ['UnPrev', 'UfPrev', 'round', 'dpos'],
   arrays: [{ name: 'dbuf', kind: 'state', size: (c) => c.DLEN }],
   s3: `
 let aN_ = (vel_${near} - UnPrev) / h; let aF_ = (vel_${far} - UfPrev) / h;
 UnPrev = vel_${near}; UfPrev = vel_${far};
 let aNd_ = dbuf[idx(dpos)];
-once { dbuf[idx(dpos)] = aN_; }
+round += shade*(aN_ - round);
+once { dbuf[idx(dpos)] = round; }
 dpos = dpos + 1.0;
 if (dpos >= f(DLEN)) { dpos = 0.0; }
 let front = gFront*(aF_ + aNd_);`,

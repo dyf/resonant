@@ -21,7 +21,7 @@ def test_kick_plays(page, server):
     page.wait_for_function('document.getElementById("gpuPct").textContent.includes("%")', timeout=20000)
     for id, v in [('tension', 0.8), ('reso', -0.5), ('damp', 0.9), ('hard', 1)]:
         set_slider(page, id, v)
-    page.click('#port button[data-v="6"]')
+    page.click('#port button[data-v="6.7"]')
     page.click('#kmic button[data-v=front]')
     page.wait_for_timeout(300)
     page.mouse.click(cx, cy)

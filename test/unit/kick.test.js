@@ -52,11 +52,12 @@ test('kick: the coupled heads-and-air frequencies match the NumPy prototype', { 
 });
 
 test('kick: stable and decaying at every corner of the controls', { skip }, () => {
-  for (const tension of [0, 1]) for (const damp of [0, 1]) for (const hard of [0, 1]) for (const [reso, port] of [[-1, 6], [1, 0]]) {
+  for (const tension of [0, 1]) for (const damp of [0, 1]) for (const hard of [0, 1]) for (const [reso, port] of [[-1, 6.7], [1, 0]]) {
     const ui = { tension, damp, hard, reso, port }, { inside, front } = play(ui, { seconds: 1.5 });
     assert.ok(inside.every(Number.isFinite) && front.every(Number.isFinite), JSON.stringify(ui));
     const a = rms(inside, 0, 4800), b = rms(inside, 64800, 4800);
-    assert.ok(b < a / 30, `${JSON.stringify(ui)}: level ${a.toExponential(2)} -> ${b.toExponential(2)}`);
+    assert.ok(b < a / (damp ? 30 : 10),   // a bare drum, no pillow in it, rings for seconds
+      `${JSON.stringify(ui)}: level ${a.toExponential(2)} -> ${b.toExponential(2)}`);
   }
 });
 

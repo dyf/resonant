@@ -49,12 +49,16 @@ struct KickParams {
   double radOff = 9;    // 1/s: the modes off the axis radiate at most this (src/kick/model.js)
   std::optional<std::array<double, 3>> topMic;   // [distance from the axis / a, height, angle]
   double frontDist = 1.0;
-  double echoN = 0, echoAlpha = 0.3, echoGain = 0;   // the shell's echo above fmaxCav (src/kick/model.js echoBank)
-  // the toms' fuller physics (src/kick/model.js KICK_DEFAULTS whole): uneven lugs, every shape both ways, radiation
+  // the fuller physics the kick and toms are played with (src/kick/model.js KICK_DEFAULTS whole): uneven lugs, every shape both ways, radiation
   // shape by shape, the travel time to the mic; what the mount takes; the plastic's loss and friction
   double whole = 0, lugSpread = 0, lugTurn = 0;
   std::array<double, 3> mount = {0, 0, 0};
   double hfLevel = 1000, friction = 0;
+  // the kick's own share of it: the air's weight on each shape, the bottom head's own T60, the port's and the air's
+  // losses, and topMic as the mic inside the shell (src/kick/model.js)
+  double airMass = 0, t60R = 0, portLoss = 0, direct = 0, foot = 0, leg = 0, back = 0.01, micCut = 0;
+  std::array<double, 2> airLoss = {0, 0};
+  std::array<double, 3> pillow = {0, 0, 100};
 };
 
 /** A head mode: J_m(j r/a) cos(m theta) (sg 1: sin) on head 0 (batter) or 1 (resonant). */
@@ -95,8 +99,6 @@ struct KickModel {
   std::vector<float> CW, B1, B2, CUDH, OUT;                                  // NC each
   std::vector<std::int32_t> rowPtr, col;                                     // the air coupling, by air mode
   std::vector<float> val;
-  unsigned NE = 0;
-  std::vector<float> EB1, EB2, EG, EO;                                       // the shell's echo, NE each
   double betaB, betaR, stretch;
   struct { double Mm, Rm, Mf, Rf, Cf; } room;
   double beaterMass;
@@ -152,7 +154,7 @@ class KickEngine {
 
   /** Load (or replace, keeping the motion of the modes both share). */
   void setModel(std::shared_ptr<const KickModel> m);
-  /** The same drum built again, at another rate say: all of its motion goes on, the shell's echo and the mics' too. */
+  /** The same drum built again, at another rate say: all of its motion goes on, the mics' too. */
   void rebuild(std::shared_ptr<const KickModel> m);
   void setBeater(const Beater &b);
   void setKin(std::span<const float> w);
@@ -171,6 +173,9 @@ class KickEngine {
   void field(const KickDisplay &display, std::span<float> out) const;
   /** Contact force (N) and the beater's position (m, positive into the head). */
   std::pair<double, double> beaterState() const;
+
+  /** N: a beater pressed no harder than this only rests on the head under the foot; the drum may fall silent. */
+  double leaning() const { return model_ ? 2 * model_->P.foot : 0; }
 
   Assembly &assembly() { return *c_; }
 

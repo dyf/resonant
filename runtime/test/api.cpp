@@ -410,7 +410,8 @@ API int rs_kickp_set(KickParams *p, const char *name, double v) {
     : n == "hfDb" ? &p->hfDb : n == "cavQ" ? &p->cavQ : n == "radOff" ? &p->radOff : n == "portQ" ? &p->portQ : n == "keep" ? &p->keep
     : n == "maxModes" ? &p->maxModes : n == "beaterMass" ? &p->beaterMass : n == "frontDist" ? &p->frontDist
     : n == "whole" ? &p->whole : n == "lugSpread" ? &p->lugSpread : n == "lugTurn" ? &p->lugTurn : n == "hfLevel" ? &p->hfLevel : n == "friction" ? &p->friction
-    : n == "echoN" ? &p->echoN : n == "echoAlpha" ? &p->echoAlpha : n == "echoGain" ? &p->echoGain : nullptr;
+    : n == "airMass" ? &p->airMass : n == "t60R" ? &p->t60R : n == "portLoss" ? &p->portLoss : n == "direct" ? &p->direct : n == "foot" ? &p->foot : n == "leg" ? &p->leg : n == "back" ? &p->back
+    : n == "micCut" ? &p->micCut : nullptr;
   if (!f) return 0;
   *f = v;
   return 1;
@@ -421,6 +422,8 @@ API int rs_kickp_list(KickParams *p, const char *name, const double *v, unsigned
   if (s == "strikeAt") p->strikeAt.assign(v, v + n);
   else if (s == "mic") std::copy_n(v, 3, p->mic.begin());
   else if (s == "mount") std::copy_n(v, 3, p->mount.begin());
+  else if (s == "pillow") std::copy_n(v, 3, p->pillow.begin());
+  else if (s == "airLoss") std::copy_n(v, 2, p->airLoss.begin());
   else if (s == "topMic") { if (n) p->topMic = std::array<double, 3>{v[0], v[1], v[2]}; else p->topMic.reset(); }
   else return 0;
   return 1;
@@ -439,8 +442,7 @@ API const float *rs_kick_array(const KickPtr *m, const char *name) {
   const KickModel &k = **m;
   const std::map<std::string, const std::vector<float> *> a = {{"A1", &k.A1}, {"A2", &k.A2}, {"K1", &k.K1}, {"K2", &k.K2},
     {"UD", &k.UD}, {"UDH", &k.UDH}, {"LAM", &k.LAM}, {"KIN", &k.KIN}, {"VOL", &k.VOL}, {"W", &k.W}, {"TOP0", &k.TOP0}, {"TOS0", &k.TOS0}, {"TOS", &k.TOS},
-    {"TOP", &k.TOP}, {"CW", &k.CW}, {"B1", &k.B1}, {"B2", &k.B2}, {"CUDH", &k.CUDH}, {"OUT", &k.OUT}, {"val", &k.val},
-    {"EB1", &k.EB1}, {"EB2", &k.EB2}, {"EG", &k.EG}, {"EO", &k.EO}};
+    {"TOP", &k.TOP}, {"CW", &k.CW}, {"B1", &k.B1}, {"B2", &k.B2}, {"CUDH", &k.CUDH}, {"OUT", &k.OUT}, {"val", &k.val}};
   auto it = a.find(name);
   return it == a.end() ? nullptr : it->second->data();
 }
@@ -884,9 +886,10 @@ API const char *rs_kick_params_json(const char *inst, const Settings *ui) {
         ",\"hfDb\":" + json(P.hfDb) + ",\"cavQ\":" + json(P.cavQ) + ",\"portQ\":" + json(P.portQ) + ",\"strikeAt\":" +
         (P.strikeAt.empty() ? std::string("null") : jsonList(P.strikeAt)) + ",\"keep\":" + json(P.keep) + ",\"maxModes\":" + json(P.maxModes) +
         ",\"beaterMass\":" + json(P.beaterMass) + ",\"mic\":" + jsonList(P.mic) + ",\"radOff\":" + json(P.radOff) + ",\"topMic\":" + (P.topMic ? jsonList(*P.topMic) : "null") +
-        ",\"frontDist\":" + json(P.frontDist) + ",\"echoN\":" + json(P.echoN) + ",\"echoAlpha\":" + json(P.echoAlpha) +
-        ",\"echoGain\":" + json(P.echoGain) + ",\"whole\":" + json(P.whole) + ",\"lugSpread\":" + json(P.lugSpread) + ",\"lugTurn\":" + json(P.lugTurn) +
-        ",\"mount\":" + jsonList(P.mount) + ",\"hfLevel\":" + json(P.hfLevel) + ",\"friction\":" + json(P.friction) + "}";
+        ",\"frontDist\":" + json(P.frontDist) + ",\"micCut\":" + json(P.micCut) + ",\"whole\":" + json(P.whole) + ",\"lugSpread\":" + json(P.lugSpread) + ",\"lugTurn\":" + json(P.lugTurn) +
+        ",\"mount\":" + jsonList(P.mount) + ",\"hfLevel\":" + json(P.hfLevel) + ",\"friction\":" + json(P.friction) +
+        ",\"airMass\":" + json(P.airMass) + ",\"t60R\":" + json(P.t60R) + ",\"portLoss\":" + json(P.portLoss) + ",\"airLoss\":" + jsonList(P.airLoss) +
+        ",\"pillow\":" + jsonList(P.pillow) + ",\"foot\":" + json(P.foot) + ",\"leg\":" + json(P.leg) + ",\"back\":" + json(P.back) + ",\"direct\":" + json(P.direct) + "}";
   return out.c_str();
 }
 // out: K, p, lam; speed; hold; out gain for mic

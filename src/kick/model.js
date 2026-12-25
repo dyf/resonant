@@ -45,49 +45,26 @@ export const KICK_DEFAULTS = {
   radOff: 9,                                // 1/s: what the modes off the axis lose to the room at most (from recorded toms)
   topMic: null,                             // close mic over the batter: [distance from the axis (fraction of a), height (m), angle (rad)]
   frontDist: 1.0,                           // front mic: distance in front of the resonant head
-  echoN: 0, echoAlpha: 0.3, echoGain: 0,    // the shell's echo above fmaxCav (src/parts/components.js shellEcho): how many
-                                            // resonators (0: none), what the walls and pillow absorb, its level
-  // the toms' fuller physics (the kick has the simpler one still): lugs not quite equally tight, so a head's shapes mix
+  // the fuller physics the kick and toms are played with (off here: the NumPy prototype's simpler drum): lugs not quite equally tight, so a head's shapes mix
   // and each sideways one splits in two; the air and the bottom head turned both ways; each shape radiating as it does;
   // the time sound takes from each point of the head to the mic
   whole: 0,
   lugSpread: 0, lugTurn: 0,                 // the lugs' tensions: their spread (standard deviation / mean); how the drum is turned (rad)
   mount: [0, 0, 0],                         // 1/s: what the shell takes, giving on its mount: bouncing, rocking one way and the other
   hfLevel: 1000,                            // Hz: the plastic's loss (hfDb, dB/s) rises as f^2 and levels off round here
+  // the kick's own share of it
+  airMass: 0,                               // 1: the air each shape carries on its two sides weighs on it (what the coupled air modes leave out)
+  t60R: 0,                                  // s: the bottom head's T60 where it is not the batter's (0: it is)
+  portLoss: 0,                              // 1/s: the port's air plug (0: from portQ)
+  airLoss: [0, 0],                          // 1/s: the shell's air modes: at all pitches, and at 1 kHz (~f^2: the pillow) (0: from cavQ)
+  pillow: [0, 0, 100],                      // 1/s, 1/s, Hz: what a pillow against the batter and the bottom head takes. It is soft (a dashpot behind a
+                                            // spring): it drags on motion slower than its own rate, and above it only gives, so the highs ring on
+  foot: 0, leg: 0,                          // N, N s/m: the foot left on the pedal after a stroke, and how the leg gives
+  back: 0.01,                               // m: how far off the head the beater is caught as it bounces back
+  direct: 0,                                // 1: topMic is the mic inside the shell: it hears the air's modes up to fmaxCav, the head itself above
+  micCut: 0,                                // Hz: what the inside mic itself loses at the low end, 6 dB down twice over here (0: nothing)
   friction: 0,                              // s: the plastic's friction as the head stretches: tension = stretch + friction d(stretch)/dt
 };
-
-/** How fast the air in the shell loses its sound to the walls and the pillow, nepers a second (Sabine). */
-function sabine(P) {
-  const V = Math.PI * P.a * P.a * P.L, S = 2 * Math.PI * P.a * P.a + 2 * Math.PI * P.a * P.L;
-  return 6.9 / ((0.161 * V) / (S * P.echoAlpha));
-}
-
-/**
- * The shell's echo (src/parts/components.js shellEcho): N resonators from fmaxCav to 16 kHz (or 0.45 fs), spaced
- * evenly in log frequency with a fixed jitter (no comb), each decaying as Sabine's reverberation time of the shell
- * says (T60 = 0.161 V / (S alpha)). Each one's drive is scaled by its frequency and sqrt(f / 1 kHz), so the bank's
- * response falls as a diffuse field's does: energy per band ~ T60, the same at every frequency. Signs are fixed
- * pseudo-random, so the sum sounds like a room, not a chord. Plain doubles in this order, so the C++ (runtime/src/
- * kick.cpp echoBank) gives the same numbers.
- */
-export function echoBank(P, fs) {
-  const N = Math.round(P.echoN), h = 1 / fs;
-  const EB1 = new Float32Array(N), EB2 = new Float32Array(N), EG = new Float32Array(N), EO = new Float32Array(N);
-  if (N > 0) {
-    const fLo = P.fmaxCav, fHi = Math.min(16000, 0.45 * fs), dec = sabine(P);
-    const frac = (x) => x - Math.floor(x);
-    for (let k = 0; k < N; k++) {
-      const u = (k + 0.5 + 0.8 * (frac(k * 0.6180339887498949) - 0.5)) / N, f = fLo * Math.pow(fHi / fLo, u), w = 2 * Math.PI * f;
-      const R = exp(-dec * h), wd = Math.sqrt(Math.max(w * w - dec * dec, 0)), s0 = (1 - R * R) / (1 + R * R);
-      const Kt = 2 - 2 * R * cos(wd * h) * (1 + s0);
-      EB1[k] = (2 - Kt) / (1 + s0); EB2[k] = (1 - s0) / (1 + s0);
-      EG[k] = (frac(k * 0.7548776662466927) < 0.5 ? -1 : 1) * P.echoGain * ((h * h) / (1 + s0)) * w * Math.sqrt(f / 1000);
-      EO[k] = frac(k * 0.5698402909980532) < 0.5 ? -1 : 1;
-    }
-  }
-  return { NE: N, EB1, EB2, EG, EO };
-}
 
 let table = null, zeroCache = new Map();
 const J = () => (table ??= besselTable(MMAX + 1, XMAX));
@@ -227,6 +204,21 @@ function mixed(lugs, w) {
   return out;
 }
 
+/**
+ * How many times heavier the air makes a head's shape m, j (kg/m2 sig): a shape finer than the sound's wavelength holds
+ * the air near it, rho / k on each side. Inside, the shell's end closes it off (coth) and the coupled air modes below
+ * fmaxCav bring their part of it already; outside, the room's networks bring the fundamental's.
+ */
+function airMass(m, j, sig, { a, L, fmaxCav }) {
+  const k = j / a, kL = k * L, top = (2 * Math.PI * fmaxCav) / C_AIR, e = exp(-2 * kL);
+  let got = 0;
+  for (let p = 0; p < 60; p++) {
+    const kz = (p * Math.PI) / L;
+    if (k * k + kz * kz < top * top) got += (p > 0 ? 2 : 1) / kL / (1 + (kz * kz) / (k * k));
+  }
+  return 1 + ((RHO / k) * ((m === 0 && j < 3 ? 0 : 1) + Math.max(0, (1 + e) / (1 - e) - got))) / sig;
+}
+
 /** What a head's shape m, j, moving at w, loses to the air on its open side: Rayleigh's integral in the far field, 1/s. */
 let sphere = null;
 function radiates(m, j, w, norm, Jm1, a) {
@@ -259,11 +251,21 @@ export function strikeWeights(model, f, phi = 0) {
   if (!w) { w = landing(model.kept, model.lugs, P, model.M, fr * a, (q / 64) * 2 * Math.PI); cache.set(key, w); }
   return w;
 }
+/**
+ * A set of weights without its dust: what is under 1e-9 of the largest (180 dB) is a mode the stroke or the mic misses, and
+ * 0. Near a head's centre that is a third of them, some so small (subnormal) that many processors take 100 times longer over each.
+ */
+function clean(w) {
+  let big = 0;
+  for (const x of w) big = Math.max(big, Math.abs(x));
+  for (let i = 0; i < w.length; i++) if (Math.abs(w[i]) < 1e-9 * big) w[i] = 0;
+  return w;
+}
 /** The weights of a stroke x0 metres from the centre at angle phi. */
 function landing(kept, lugs, P, M, x0, phi) {
   const T = J(), disc = beaterDisc(x0, P.beatRad), w = new Float32Array(M), low = lugs ? lugs.shapes.length : 0;
   kept.forEach((md, i) => { if (md.head === 0) w[i] = discWeight(T, md.m, md.j, P.a, md.norm, disc) * (i < low ? turned(md.sg, md.m * (phi + P.lugTurn)) : 1); });
-  return mixed(lugs, w);
+  return clean(mixed(lugs, w));
 }
 /** An angle as 0..63 sixty-fourths of a turn. */
 const turn64 = (x) => ((Math.round((x / (2 * Math.PI)) * 64) % 64) + 64) % 64;
@@ -300,10 +302,11 @@ function closeMic(kept, a, [fm, hm], TOP0) {
  * The mic over the batter with the time sound takes to it from each point of the head: p(t) = rho / (2 pi) int
  * a''(t - R/c) / R. A mode rings at one frequency, so a delay turns it: the pressure is sum_i TOP_i a_i'' + TOS_i a_i'
  * with TOP the integral of cos(w R/c) / R and TOS w times that of sin(w R/c) / R (R from the head's nearest point: the
- * delay all share is left out). The integral round the head is done at every 200 Hz and read between with a cubic;
+ * delay all share is left out). The mic inside the shell (cut: Hz) hears the head this way only above the coupled air's
+ * modes, which bring what is below: each mode's share fades in round there; and the delay stays, to lie right with them. The integral round the head is done at every 200 Hz and read between with a cubic;
  * its phase is taken from the middle distance, so it turns slowly from one frequency to the next.
  */
-function travelMic(kept, a, [fm, hm], TOP0, TOS0) {
+function travelMic(kept, a, [fm, hm], TOP0, TOS0, cut = 0) {
   let jm = 0, wm = 0, mm = 0;
   for (const md of kept) if (md.head === 0) { jm = Math.max(jm, md.j); wm = Math.max(wm, md.w); mm = Math.max(mm, md.m); }
   const NR = Math.max(48, Math.ceil(1.5 * jm)), NT = 80, dw = 2 * Math.PI * 200, NF = Math.floor(wm / dw) + 4, rm = fm * a, nm = mm + 1, T = J();
@@ -340,9 +343,15 @@ function travelMic(kept, a, [fm, hm], TOP0, TOS0) {
       x += k * (g0 * A[p] + g1 * A[p + n] + g2 * A[p + 2 * n] + g3 * A[p + 3 * n]);
       y += k * (g0 * B[p] + g1 * B[p + n] + g2 * B[p + 2 * n] + g3 * B[p + 3 * n]);
     }
-    const ph = (md.w * (mid - near)) / C_AIR, c = cos(ph), s = sin(ph), k = (RHO / (2 * Math.PI)) * md.norm * dA;
+    const ph = (md.w * (cut > 0 ? mid : mid - near)) / C_AIR, c = cos(ph), s = sin(ph), k = (RHO / (2 * Math.PI)) * md.norm * dA * above(md.w, cut);
     TOP0[i] = k * (x * c - y * s); TOS0[i] = k * (y * c + x * s) * md.w;
   });
+}
+/** How much of a tone at w the inside mic hears straight from the head: none well below cut (Hz), all of it well above. */
+function above(w, cut) {
+  if (!(cut > 0)) return 1;
+  const x = (2 * Math.PI * cut) / w, r = x * x, r3 = r * r * r;
+  return 1 / (1 + r3 * r3);
 }
 /**
  * The close mic's weights when it sits at angle psi from the stroke's direction: the modes are cos(m theta), turning
@@ -352,7 +361,7 @@ function micTurn({ kept, lugs, P, M, TOP0, TOS0 }, psi) {
   const one = (T0) => {
     const w = new Float32Array(M), low = lugs ? lugs.shapes.length : 0;
     kept.forEach((md, i) => { w[i] = T0[i] * (i < low ? turned(md.sg, md.m * ((P.topMic?.[2] ?? 0) + P.lugTurn)) : cos(md.m * psi)); });
-    return mixed(lugs, w);
+    return clean(mixed(lugs, w));
   };
   const w = new Float32Array(2 * M);
   w.set(one(TOP0)); if (P.whole) w.set(one(TOS0), M);
@@ -453,17 +462,21 @@ export function kickModel(p = {}, fs = 48000) {
   kept.sort((x, y) => x.head - y.head);
   const Mb = kept.filter((m) => m.head === 0).length, Mr = kept.length - Mb, port = P.portR > 0;
   const M = kept.length + (port ? 1 : 0);
+  const heavy = kept.map((md) => (P.airMass ? airMass(md.m, md.j, md.head ? P.sigR : P.sigB, P) : 1));   // each shape's mass with its air, over its own
+  if (P.airMass) kept.forEach((md, i) => { md.w /= Math.sqrt(heavy[i]); });
   // coupling c_k entries (sparse rows); the port column
   const rows = cav.map(() => []);
   cav.forEach((cm, k) => {
     const sq = Math.sqrt(cm.sk);
-    if (lugs) {   // the low shapes through the lugs' mixing (what is under 1/300 of the row's largest is left out), then the bottom head
+    if (lugs) {   // the low shapes through the lugs' mixing (what is under 1/300 of the row's largest, or 1/100 in the kick, is left out), then the bottom head
       const c = new Float64Array(low);
       for (let i = 0; i < low; i++) if (kept[i].m === cm.m && kept[i].sg === cm.sg) c[i] = sq * overlap(kept[i], cm, a);
       const row = Array.from(mixed(lugs, c), (v, i) => [i, v]);
       kept.forEach((md, i) => { if (md.head === 1 && md.m === cm.m && md.sg === cm.sg) row.push([i, sq * (-1) ** cm.p * overlap(md, cm, a)]); });
-      const big = row.reduce((x, [, v]) => Math.max(x, Math.abs(v)), 0);
-      for (const e of row) if (Math.abs(e[1]) > big / 300) rows[k].push(e);
+      // the mic inside hears the click through the air, so the batter's finer shapes push it too (they lie as the stroke does, at angle 0)
+      if (P.direct) kept.forEach((md, i) => { if (md.head === 0 && i >= low && md.m === cm.m && md.w < 2 * Math.PI * 2 * P.fmaxCav) row.push([i, sq * turned(cm.sg, cm.m * P.lugTurn) * overlap(md, cm, a)]); });
+      const big = row.reduce((x, [, v]) => Math.max(x, Math.abs(v)), 0) / (P.direct ? 100 : 300);
+      for (const e of row) if (Math.abs(e[1]) > big) rows[k].push(e);
       return;
     }
     kept.forEach((md, i) => {
@@ -477,7 +490,7 @@ export function kickModel(p = {}, fs = 48000) {
     portA = Math.PI * P.portR ** 2; portMass = RHO * portA * 1.5 * P.portR;
     cav.forEach((cm, k) => {
       const Jx = cm.s === 0 ? 1 : besselJAll((cm.s * P.portX) / a, cm.m + 1)[cm.m];
-      rows[k].push([M - 1, (Math.sqrt(cm.sk) * portA * (-1) ** cm.p * Jx) / Math.sqrt(portMass)]);
+      rows[k].push([M - 1, ((Math.sqrt(cm.sk) * portA * (-1) ** cm.p * Jx) / Math.sqrt(portMass)) * turned(cm.sg, cm.m * P.lugTurn)]);
     });
   }
   const nnz = rows.reduce((s, r) => s + r.length, 0);
@@ -498,7 +511,7 @@ export function kickModel(p = {}, fs = 48000) {
     return 6.9 / P.t60 + ((P.hfDb / 8.686) * (f / 1000) ** 2) / (1 + f / 500) + (m > 0 ? (P.radOff * r) / (1 + r) : 0);
   };
   // the whole of it, for mode i: the plastic's own loss, what it radiates, and what the shell takes on its mount
-  const even = lugs ? kept.map((md) => (md.m > 0 ? radiates(md.m, md.j, md.w, md.norm, md.Jm1, a) : 0)) : null;
+  const even = lugs ? kept.map((md, i) => (md.m > 0 ? radiates(md.m, md.j, md.w, md.norm, md.Jm1, a) / heavy[i] : 0)) : null;
   const decays = (w, i) => {
     const f = w / (2 * Math.PI), f2 = f * f, md = kept[i], [R0, R1, R2] = P.mount;
     let rad = even[i], shell = md.m === 0 ? R0 : md.m === 1 ? (md.head === 0 ? 0.5 * (R1 + R2) : md.sg ? R2 : R1) : 0;
@@ -507,36 +520,36 @@ export function kickModel(p = {}, fs = 48000) {
       for (let k = 0; k < low; k++) { const v = lugs.V[i * low + k]; rad += v * v * even[k]; }
       shell = R0 * lugs.axi[0][i] + R1 * lugs.axi[1][i] + R2 * lugs.axi[2][i];
     }
-    return 6.9 / P.t60 + ((P.hfDb / 8.686) * f2) / (f2 + P.hfLevel * P.hfLevel) + rad + shell;
+    return 6.9 / (md.head === 1 && P.t60R > 0 ? P.t60R : P.t60) + ((P.hfDb / 8.686) * f2) / (f2 + P.hfLevel * P.hfLevel) + P.pillow[md.head] / (1 + f2 / (P.pillow[2] * P.pillow[2])) + rad + shell;
   };
   const A1 = new Float32Array(M), A2 = new Float32Array(M), UD = new Float32Array(M), UDH = new Float32Array(M);
   const K1 = new Float32Array(M), K2 = new Float32Array(M);   // 2 - A1, 1 - A2 from the doubles: small, so float32 keeps the pitch
   const LAM = new Float32Array(M), KIN = new Float32Array(M), VOL = new Float32Array(M), W = new Float32Array(M), TOP0 = new Float32Array(M), TOS0 = new Float32Array(M);
   kept.forEach((md, i) => {
-    const w = i < low ? (cBatter / a) * Math.sqrt(lugs.lam[i]) : md.w;
+    let hv = heavy[i];
+    if (i < low && P.airMass) { hv = 0; for (let k = 0; k < low; k++) { const v = lugs.V[i * low + k]; hv += v * v * heavy[k]; } }
+    const w = i < low ? (cBatter / a) * Math.sqrt(lugs.lam[i] / hv) : md.w;
     const { s0, Kt } = coefs(w, lugs ? decays(w, i) : decay(w, md.m));
-    A1[i] = (2 - Kt) / (1 + s0); A2[i] = (1 - s0) / (1 + s0); K1[i] = (2 * s0 + Kt) / (1 + s0); K2[i] = (2 * s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
+    A1[i] = (2 - Kt) / (1 + s0); A2[i] = (1 - s0) / (1 + s0); K1[i] = (2 * s0 + Kt) / (1 + s0); K2[i] = (2 * s0) / (1 + s0); UD[i] = 1 / (1 + s0) / hv; UDH[i] = (h * h) / (1 + s0) / hv;
     // the head's stretch raises the modes' pitch (LAM), but not those above fs/12 (4 kHz): nobody hears them glide, and a
     // hard stroke on a slack head would raise them past what the step can follow (they rang at half the rate)
     LAM[i] = w < (2 * Math.PI * fs) / 12 ? (i < low ? lugs.jj[i] / (a * a) / P.sigB : md.lam) : 0; KIN[i] = md.head === 0 ? md.kin : 0; VOL[i] = md.vol; W[i] = w;
   });
   if (lugs) { KIN.set(landing(kept, lugs, P, M, P.beatX, 0)); VOL.set(mixed(lugs, VOL)); }
-  if (P.topMic) { if (lugs) travelMic(kept, a, P.topMic, TOP0, TOS0); else closeMic(kept, a, P.topMic, TOP0); }
+  if (P.topMic) { if (lugs) travelMic(kept, a, P.topMic, TOP0, TOS0, P.direct ? P.fmaxCav : 0); else closeMic(kept, a, P.topMic, TOP0); }
   if (port) {
-    const i = M - 1, wP = 2 * Math.PI * 60, dec = wP / (2 * P.portQ), { s0 } = coefs(0, dec);
+    const i = M - 1, wP = 2 * Math.PI * 60, dec = P.portLoss > 0 ? P.portLoss : wP / (2 * P.portQ), { s0 } = coefs(0, dec);
     A1[i] = 2 / (1 + s0); A2[i] = (1 - s0) / (1 + s0); K1[i] = (2 * s0) / (1 + s0); K2[i] = (2 * s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
     VOL[i] = portA / Math.sqrt(portMass);
   }
   const NC = cav.length, CW = new Float32Array(NC), B1 = new Float32Array(NC), B2 = new Float32Array(NC), CUDH = new Float32Array(NC), OUT = new Float32Array(NC);
   const [mx, my, mz] = P.mic, mr = Math.hypot(mx, my), mth = Math.atan2(my, mx);
-  // with an echo, the walls and pillow absorb these modes too: at fmaxCav as fast as the echo's just above it, and less
-  // below (~f^2: a pillow is thin beside a long wave). Left out, the air round 1 kHz rang three times too long
-  const decHi = P.echoN > 0 ? sabine(P) : 0, wHi = 2 * Math.PI * P.fmaxCav;
+  const kHz = 2 * Math.PI * 1000;
   cav.forEach((cm, k) => {
     // the air modes take the plain central-difference stiffness h^2 w^2 (not the exact-frequency one): with it the
     // coupled quadratic form is h^2 |w q + C a|^2 + sum Kt a^2, never negative, so the explicit coupling is stable
     // (exact-frequency air modes made a zero-stiffness port or a slack head grow); the frequency error is < 0.2%
-    const { s0 } = coefs(cm.w, cm.w / (2 * P.cavQ) + 0.3 + decHi * ((cm.w / wHi) * (cm.w / wHi))), Kt = h * h * cm.w * cm.w;
+    const { s0 } = coefs(cm.w, P.airLoss[0] > 0 ? P.airLoss[0] + P.airLoss[1] * ((cm.w / kHz) * (cm.w / kHz)) : cm.w / (2 * P.cavQ) + 0.3), Kt = h * h * cm.w * cm.w;
     CW[k] = cm.w; B1[k] = (2 - Kt) / (1 + s0); B2[k] = (1 - s0) / (1 + s0); CUDH[k] = (h * h) / (1 + s0);
     const psi = (cm.s === 0 ? 1 : besselJAll((cm.s * mr) / a, cm.m + 1)[cm.m]) * turned(cm.sg, cm.m * (mth + P.lugTurn)) * cos((cm.p * Math.PI * mz) / P.L);
     OUT[k] = psi * Math.sqrt(cm.sk);
@@ -550,9 +563,8 @@ export function kickModel(p = {}, fs = 48000) {
   const mic = micTurn({ kept, lugs, P, M, TOP0, TOS0 }, P.topMic?.[2] ?? 0);
   return {
     P, fs, h, M, Mb, Mr, port, NC, A1, A2, K1, K2, UD, UDH, LAM, KIN, VOL, W, TOP0, TOS0, TOP: mic.slice(0, M), TOS: mic.slice(M), CW, B1, B2, CUDH, OUT, rowPtr, col, val,
-    betaB, betaR, stretch: 1 + (2 * P.friction) / h, room: { Mm, Rm, Mf, Rf, Cf }, beaterMass: P.beaterMass,
+    betaB, betaR, stretch: 1 + (2 * P.friction) / h, room: { Mm, Rm, Mf, Rf, Cf }, beaterMass: P.beaterMass, foot: P.foot, leg: P.leg, back: P.back,
     front: { delay: Math.round((P.L / C_AIR) * fs), gain: RHO / (4 * Math.PI * P.frontDist) },
-    ...echoBank(P, fs),
     ids: kept.map((md, i) => (i < low ? `lug:${i}` : `${md.head}:${md.m}:${md.j.toFixed(6)}${md.sg ? ':s' : ''}`)).concat(port ? ['port'] : []),
     kept, cav, lugs,
   };

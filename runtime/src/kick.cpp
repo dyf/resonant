@@ -22,7 +22,7 @@ constexpr double XMAX = 520;
 constexpr unsigned CHUNK = 32;   // src/parts/components.js: air-coupling entries a GPU subgroup sums
 /** The states that carry over when a drum is retuned (src/parts/drum2.js DRUM2_CARRY). */
 const char *const DRUM2_CARRY[] = {"r_batter", "r_reso", "UMm", "UMf0", "UMf1", "Qf0", "Qf1", "zb",
-                                   "vb", "hold", "dprev", "UnPrev", "UfPrev", "wm1", "wm2", "xm1", "Fc"};
+                                   "vb", "hold", "push", "dprev", "UnPrev", "UfPrev", "wm1", "wm2", "xm1", "Fc", "mx", "my1", "my2", "round"};
 
 /** JavaScript's Math.round: the nearest integer, halves up. */
 double jsRound(double x) {
@@ -189,8 +189,14 @@ std::vector<T> mixed(const LugShapes *lugs, std::vector<T> w) {
   return out;
 }
 
+/** How much of a tone at w the inside mic hears straight from the head (src/kick/model.js above). */
+double above(double w, double cut) {
+  if (!(cut > 0)) return 1;
+  const double x = (2 * PI * cut) / w, r = x * x, r3 = r * r * r;
+  return 1 / (1 + r3 * r3);
+}
 /** The close mic with the time sound takes to it from each point of the head (src/kick/model.js travelMic). */
-void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0, std::vector<float> &TOS0) {
+void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0, std::vector<float> &TOS0, double cut = 0) {
   double jm = 0, wm = 0;
   unsigned mm = 0;
   for (const HeadMode &md : kept)
@@ -258,10 +264,19 @@ void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm
       x += k * (g0 * A[p] + g1 * A[p + n] + g2 * A[p + 2 * n] + g3 * A[p + 3 * n]);
       y += k * (g0 * B[p] + g1 * B[p + n] + g2 * B[p + 2 * n] + g3 * B[p + 3 * n]);
     }
-    const double ph = (md.w * (mid - near)) / C_AIR, co = pm::cos(ph), si = pm::sin(ph), k = (RHO / (2 * PI)) * md.norm * dA;
+    const double ph = (md.w * (cut > 0 ? mid : mid - near)) / C_AIR, co = pm::cos(ph), si = pm::sin(ph),
+                 k = (RHO / (2 * PI)) * md.norm * dA * above(md.w, cut);
     TOP0[i] = float(k * (x * co - y * si));
     TOS0[i] = float(k * (y * co + x * si) * md.w);
   }
+}
+/** A set of weights without its dust: what is under 1e-9 of the largest is 0 (src/kick/model.js clean). */
+std::vector<float> clean(std::vector<float> w) {
+  double big = 0;
+  for (const float x : w) big = std::max(big, double(std::fabs(x)));
+  for (float &x : w)
+    if (double(std::fabs(x)) < 1e-9 * big) x = 0;
+  return w;
 }
 /** The close mic's weights, TOP then TOS, for a mic at angle psi from the stroke's direction (src/kick/model.js micTurn). */
 std::vector<float> micTurn(const KickModel &K, double psi) {
@@ -273,7 +288,7 @@ std::vector<float> micTurn(const KickModel &K, double psi) {
       const HeadMode &md = K.kept[i];
       w[i] = float(double(T0[i]) * (i < low ? turned(md.sg, md.m * own) : pm::cos(md.m * psi)));
     }
-    return mixed(K.lugs.get(), std::move(w));
+    return clean(mixed(K.lugs.get(), std::move(w)));
   };
   std::vector<float> w = one(K.TOP0);
   if (K.P.whole != 0) {
@@ -294,7 +309,7 @@ std::vector<float> landing(const KickModel &K, double x0, double phi) {
     const HeadMode &md = K.kept[i];
     if (md.head == 0) w[i] = float(discWeight(T, md.m, md.j, K.P.a, md.norm, disc) * (i < low ? turned(md.sg, md.m * (phi + K.P.lugTurn)) : 1));
   }
-  return mixed(K.lugs.get(), std::move(w));
+  return clean(mixed(K.lugs.get(), std::move(w)));
 }
 
 /** One drum's six lugs: how far each is from the mean tension, in standard deviations. */
@@ -404,6 +419,17 @@ std::shared_ptr<const LugShapes> lugShapes(double spread) {
   return have = S;
 }
 
+/** How many times heavier the air makes a head's shape m, j (src/kick/model.js airMass). */
+double airMass(unsigned m, double j, double sig, const KickParams &P) {
+  const double k = j / P.a, kL = k * P.L, top = (2 * PI * P.fmaxCav) / C_AIR, e = pm::exp(-2 * kL);
+  double got = 0;
+  for (int p = 0; p < 60; p++) {
+    const double kz = (p * PI) / P.L;
+    if (k * k + kz * kz < top * top) got += (p > 0 ? 2 : 1) / kL / (1 + (kz * kz) / (k * k));
+  }
+  return 1 + ((RHO / k) * ((m == 0 && j < 3 ? 0 : 1) + std::max(0.0, (1 + e) / (1 - e) - got))) / sig;
+}
+
 /** What a head's shape m, j, moving at w, loses to the air on its open side, 1/s (src/kick/model.js radiates). */
 double radiates(unsigned m, double j, double w, double norm, double Jm1, double a) {
   const double k = w / C_AIR;
@@ -502,31 +528,6 @@ Coefs coefs(double w, double dec, double h) {
   return {s0, 2 - 2 * R * pm::cos(wd * h) * (1 + s0)};
 }
 
-/** How fast the air in the shell loses its sound to the walls and the pillow, nepers a second (Sabine). */
-double sabine(const KickParams &P) {
-  const double V = PI * P.a * P.a * P.L, S = 2 * PI * P.a * P.a + 2 * PI * P.a * P.L;
-  return 6.9 / ((0.161 * V) / (S * P.echoAlpha));
-}
-
-/** The shell's echo: N resonators above fmaxCav (src/kick/model.js echoBank: the same numbers, in its order). */
-void echoBank(const KickParams &P, double fs, KickModel &K) {
-  const unsigned N = unsigned(jsRound(P.echoN));
-  const double h = 1 / fs;
-  K.NE = N;
-  for (auto *v : {&K.EB1, &K.EB2, &K.EG, &K.EO}) v->assign(N, 0);
-  if (N == 0) return;
-  const double fLo = P.fmaxCav, fHi = std::min(16000.0, 0.45 * fs), dec = sabine(P);
-  const auto frac = [](double x) { return x - std::floor(x); };
-  for (unsigned k = 0; k < N; k++) {
-    const double u = (k + 0.5 + 0.8 * (frac(k * 0.6180339887498949) - 0.5)) / N, f = fLo * std::pow(fHi / fLo, u), w = 2 * PI * f;
-    const auto [s0, Kt] = coefs(w, dec, h);
-    K.EB1[k] = float((2 - Kt) / (1 + s0));
-    K.EB2[k] = float((1 - s0) / (1 + s0));
-    K.EG[k] = float((frac(k * 0.7548776662466927) < 0.5 ? -1 : 1) * P.echoGain * ((h * h) / (1 + s0)) * w * std::sqrt(f / 1000));
-    K.EO[k] = frac(k * 0.5698402909980532) < 0.5 ? -1.0f : 1.0f;
-  }
-}
-
 }  // namespace
 
 std::vector<double> besselJAll(double x, unsigned M) {
@@ -592,6 +593,12 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   for (const HeadMode &md : kept) Mb += md.head == 0;
   const bool port = P.portR > 0;
   const unsigned M = unsigned(kept.size()) + (port ? 1 : 0), NC = unsigned(sys.cav.size());
+  std::vector<double> heavy(kept.size(), 1);   // each shape's mass with its air, over its own
+  if (P.airMass != 0)
+    for (std::size_t i = 0; i < kept.size(); i++) {
+      heavy[i] = airMass(kept[i].m, kept[i].j, kept[i].head ? P.sigR : P.sigB, P);
+      kept[i].w /= std::sqrt(heavy[i]);
+    }
   K.M = M;
   K.Mb = Mb;
   K.Mr = unsigned(kept.size()) - Mb;
@@ -603,7 +610,7 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   for (unsigned k = 0; k < NC; k++) {
     const AirMode &cm = sys.cav[k];
     const double sq = std::sqrt(cm.sk);
-    if (lugs) {   // the low shapes through the lugs' mixing (what is under 1/300 of the row's largest is left out), then the bottom head
+    if (lugs) {   // the low shapes through the lugs' mixing (what is under 1/300 of the row's largest, or 1/100 in the kick, is left out), then the bottom head
       std::vector<double> c(low, 0);
       for (std::size_t i = 0; i < low; i++)
         if (kept[i].m == cm.m && kept[i].sg == cm.sg) c[i] = sq * overlap(kept[i], cm, a);
@@ -613,10 +620,14 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
       for (std::size_t i = 0; i < kept.size(); i++)
         if (kept[i].head == 1 && kept[i].m == cm.m && kept[i].sg == cm.sg)
           row.emplace_back(std::int32_t(i), sq * (cm.p % 2 ? -1 : 1) * overlap(kept[i], cm, a));
+      if (P.direct != 0)   // the mic inside hears the click through the air: the batter's finer shapes push it too
+        for (std::size_t i = low; i < kept.size(); i++)
+          if (kept[i].head == 0 && kept[i].m == cm.m && kept[i].w < 2 * PI * 2 * P.fmaxCav)
+            row.emplace_back(std::int32_t(i), sq * turned(cm.sg, cm.m * P.lugTurn) * overlap(kept[i], cm, a));
       double big = 0;
       for (const auto &e : row) big = std::max(big, std::fabs(e.second));
       for (const auto &e : row)
-        if (std::fabs(e.second) > big / 300) rows[k].push_back(e);
+        if (std::fabs(e.second) > big / (P.direct != 0 ? 100 : 300)) rows[k].push_back(e);
       continue;
     }
     for (std::size_t i = 0; i < kept.size(); i++) {
@@ -634,7 +645,7 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
       const AirMode &cm = sys.cav[k];
       const double Jx = cm.s == 0 ? 1 : besselJAll((cm.s * P.portX) / a, cm.m + 1)[cm.m];
       rows[k].emplace_back(std::int32_t(M - 1),
-                           (std::sqrt(cm.sk) * portA * (cm.p % 2 ? -1.0 : 1.0) * Jx) / std::sqrt(portMass));
+                           ((std::sqrt(cm.sk) * portA * (cm.p % 2 ? -1.0 : 1.0) * Jx) / std::sqrt(portMass)) * turned(cm.sg, cm.m * P.lugTurn));
     }
   }
   K.rowPtr.assign(NC + 1, 0);
@@ -654,7 +665,10 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   // the whole of it, for mode i: the plastic's own loss, what it radiates, and what the shell takes on its mount
   std::vector<double> even;
   if (lugs)
-    for (const HeadMode &md : kept) even.push_back(md.m > 0 ? radiates(md.m, md.j, md.w, md.norm, md.Jm1, a) : 0);
+    for (std::size_t i = 0; i < kept.size(); i++) {
+      const HeadMode &md = kept[i];
+      even.push_back(md.m > 0 ? radiates(md.m, md.j, md.w, md.norm, md.Jm1, a) / heavy[i] : 0);
+    }
   auto decays = [&](double w, std::size_t i) {
     const double f = w / (2 * PI), f2 = f * f;
     const HeadMode &md = kept[i];
@@ -668,20 +682,28 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
       }
       shell = R0 * lugs->axi[0][i] + R1 * lugs->axi[1][i] + R2 * lugs->axi[2][i];
     }
-    return 6.9 / P.t60 + ((P.hfDb / 8.686) * f2) / (f2 + P.hfLevel * P.hfLevel) + rad + shell;
+    return 6.9 / (md.head == 1 && P.t60R > 0 ? P.t60R : P.t60) + ((P.hfDb / 8.686) * f2) / (f2 + P.hfLevel * P.hfLevel) + P.pillow[std::size_t(md.head)] / (1 + f2 / (P.pillow[2] * P.pillow[2])) + rad + shell;
   };
   const double cBatter = (2 * PI * a * P.fB) / 2.404825557695773;
   for (auto *v : {&K.A1, &K.A2, &K.UD, &K.UDH, &K.K1, &K.K2, &K.LAM, &K.KIN, &K.VOL, &K.W, &K.TOP0, &K.TOS0}) v->assign(M, 0);
   for (std::size_t i = 0; i < kept.size(); i++) {
     const HeadMode &md = kept[i];
-    const double w = i < low ? (cBatter / a) * std::sqrt(lugs->lam[i]) : md.w;
+    double hv = heavy[i];
+    if (i < low && P.airMass != 0) {
+      hv = 0;
+      for (std::size_t k = 0; k < low; k++) {
+        const double v = lugs->V[i * low + k];
+        hv += v * v * heavy[k];
+      }
+    }
+    const double w = i < low ? (cBatter / a) * std::sqrt(lugs->lam[i] / hv) : md.w;
     const auto [s0, Kt] = coefs(w, lugs ? decays(w, i) : decay(w, md.m), h);
     K.A1[i] = float((2 - Kt) / (1 + s0));
     K.A2[i] = float((1 - s0) / (1 + s0));
     K.K1[i] = float((2 * s0 + Kt) / (1 + s0));
     K.K2[i] = float((2 * s0) / (1 + s0));
-    K.UD[i] = float(1 / (1 + s0));
-    K.UDH[i] = float((h * h) / (1 + s0));
+    K.UD[i] = float(1 / (1 + s0) / hv);
+    K.UDH[i] = float((h * h) / (1 + s0) / hv);
     K.LAM[i] = w < (2 * PI * fs) / 12 ? float(i < low ? lugs->jj[i] / (a * a) / P.sigB : md.lam) : 0.0f;   // (the highest do not glide: src/kick/model.js)
     K.KIN[i] = float(md.head == 0 ? md.kin : 0);
     K.VOL[i] = float(md.vol);
@@ -693,12 +715,12 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
     K.VOL = mixed(lugs, std::move(K.VOL));
   }
   if (P.topMic) {
-    if (lugs) travelMic(kept, a, (*P.topMic)[0], (*P.topMic)[1], K.TOP0, K.TOS0);
+    if (lugs) travelMic(kept, a, (*P.topMic)[0], (*P.topMic)[1], K.TOP0, K.TOS0, P.direct != 0 ? P.fmaxCav : 0);
     else closeMic(kept, a, (*P.topMic)[0], (*P.topMic)[1], K.TOP0);
   }
   if (port) {
     const unsigned i = M - 1;
-    const double wP = 2 * PI * 60, dec = wP / (2 * P.portQ), s0 = coefs(0, dec, h).s0;
+    const double wP = 2 * PI * 60, dec = P.portLoss > 0 ? P.portLoss : wP / (2 * P.portQ), s0 = coefs(0, dec, h).s0;
     K.A1[i] = float(2 / (1 + s0));
     K.A2[i] = float((1 - s0) / (1 + s0));
     K.K1[i] = float((2 * s0) / (1 + s0));
@@ -709,12 +731,12 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   }
   for (auto *v : {&K.CW, &K.B1, &K.B2, &K.CUDH, &K.OUT}) v->assign(NC, 0);
   const double mx = P.mic[0], my = P.mic[1], mz = P.mic[2], mr = hyp(mx, my), mth = std::atan2(my, mx);
-  // with an echo, the walls and pillow absorb these modes too, up to the echo's own loss at fmaxCav (src/kick/model.js)
-  const double decHi = P.echoN > 0 ? sabine(P) : 0, wHi = 2 * PI * P.fmaxCav;
+  const double kHz = 2 * PI * 1000;
   for (unsigned k = 0; k < NC; k++) {
     const AirMode &cm = sys.cav[k];
     // the air modes take the plain central-difference stiffness h^2 w^2: the explicit coupling stays stable
-    const double s0 = coefs(cm.w, cm.w / (2 * P.cavQ) + 0.3 + decHi * ((cm.w / wHi) * (cm.w / wHi)), h).s0,
+    const double s0 = coefs(cm.w, P.airLoss[0] > 0 ? P.airLoss[0] + P.airLoss[1] * ((cm.w / kHz) * (cm.w / kHz))
+                                                 : cm.w / (2 * P.cavQ) + 0.3, h).s0,
                  Kt = h * h * cm.w * cm.w;
     K.CW[k] = float(cm.w);
     K.B1[k] = float((2 - Kt) / (1 + s0));
@@ -738,7 +760,6 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   const std::vector<float> mic = micTurn(K, P.topMic ? (*P.topMic)[2] : 0);
   K.TOP.assign(mic.begin(), mic.begin() + M);
   K.TOS.assign(mic.begin() + M, mic.end());
-  echoBank(P, fs, K);
   for (std::size_t i = 0; i < kept.size(); i++) {
     const HeadMode &md = kept[i];
     char b[64];
@@ -836,17 +857,16 @@ AsmModel drum2Model(const KickModel &m) {
   const unsigned DLEN = unsigned(std::max(1.0, m.front.delay));
   const double h = m.h;
   AsmModel A;
-  A.counts = {{"M", M}, {"e0", m.Mb}, {"e1", M}, {"NC", NC}, {"NCH", unsigned(chStart.size())}, {"nnz", nnz}, {"DLEN", DLEN}, {"NE", m.NE}};
+  A.counts = {{"M", M}, {"e0", m.Mb}, {"e1", M}, {"NC", NC}, {"NCH", unsigned(chStart.size())}, {"nnz", nnz}, {"DLEN", DLEN}};
   A.arrays = {{"K1", m.K1}, {"K2", m.K2}, {"UD", m.UD}, {"UDH", m.UDH}, {"LAM", m.LAM}, {"VOL", m.VOL}, {"KIN", m.KIN},
               {"TOP", m.TOP}, {"TOS", m.TOS}, {"KINn", m.KIN}, {"TOPn", m.TOP}, {"TOSn", m.TOS}, {"CW", m.CW}, {"B1", m.B1}, {"B2", m.B2},
-              {"CUDH", m.CUDH}, {"OUT", m.OUT}, {"val", m.val}, {"valT", valT},
-              {"EB1", m.EB1}, {"EB2", m.EB2}, {"EG", m.EG}, {"EO", m.EO}};
+              {"CUDH", m.CUDH}, {"OUT", m.OUT}, {"val", m.val}, {"valT", valT}};
   A.indices = {{"rowPtr", std::vector<std::uint32_t>(m.rowPtr.begin(), m.rowPtr.end())},
                {"col", std::vector<std::uint32_t>(m.col.begin(), m.col.end())},
                {"colPtr", colPtr}, {"rowT", rowT}, {"chStart", chStart}, {"chLen", chLen}, {"rowCh", rowCh}};
   A.params = {{"h", h}, {"betaB", m.betaB * h * h}, {"betaR", m.betaR * h * h}, {"eps", 1e-12}, {"stretch", m.stretch},
               {"Mm", m.room.Mm}, {"Rm", m.room.Rm}, {"Mf", m.room.Mf}, {"Rf", m.room.Rf}, {"Cf", m.room.Cf},
-              {"mb", m.beaterMass}, {"gFront", m.front.gain}, {"gTop", 0}};
+              {"mb", m.beaterMass}, {"foot", m.P.foot}, {"leg", m.P.leg}, {"back", m.P.back}, {"micKeep", 1 / (1 + 2 * PI * m.P.micCut * h)}, {"gFront", m.front.gain}, {"shade", 1 / (1 + m.P.a / C_AIR / h)}, {"gTop", 0}};
   A.init = {{"r_batter", std::sqrt(2e-12)}, {"r_reso", std::sqrt(2e-12)}, {"zb", -0.02}};
   return A;
 }
@@ -907,8 +927,7 @@ void KickEngine::rebuild(std::shared_ptr<const KickModel> m) {
     const auto a = c_->array(n);
     return std::vector<float>(a.begin(), a.end());
   };
-  const std::vector<float> kin = take("KIN"), top = mic(), ye = take("ye"), yep = take("yep"), line = take("dbuf");
-  const double pressure = c_->get("topP");
+  const std::vector<float> kin = take("KIN"), top = mic(), line = take("dbuf");
   const std::size_t pos = std::size_t(c_->get("dpos"));
   setModel(std::move(m));
   // one step back is as far back as the new step is long
@@ -921,12 +940,6 @@ void KickEngine::rebuild(std::shared_ptr<const KickModel> m) {
     back("u", "up");
     back("q", "qp");
     for (const char *r : {"r_batter", "r_reso"}) c_->set(r, c_->get(r) * ratio);   // ~ G sqrt(2 beta), beta scaled by h^2
-  }
-  if (was->NE == model_->NE) {
-    std::copy(ye.begin(), ye.end(), c_->array("ye").begin());
-    std::copy(yep.begin(), yep.end(), c_->array("yep").begin());
-    if (ratio != 1) back("ye", "yep");
-    c_->set("topP", pressure);
   }
   // the front mic's delay: what is on its way there, at the new spacing (oldest first)
   const auto to = c_->array("dbuf");
@@ -1004,7 +1017,7 @@ bool KickEngine::holding() const {
 
 void KickEngine::reset() {
   if (!model_) return;
-  for (const char *k : {"u", "up", "F_", "q", "qp", "z", "dbuf", "ye", "yep"}) {
+  for (const char *k : {"u", "up", "F_", "q", "qp", "z", "dbuf"}) {
     auto a = c_->array(k);
     std::fill(a.begin(), a.end(), 0.0f);
   }

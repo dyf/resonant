@@ -115,11 +115,12 @@ function sameModel(m, h, what) {
 const CASES = [
   ['defaults', {}, 48000],
   ['kick', kick.modelParams(defaultsFor(kick)), 48000],
-  ['kick, 6" port, tight, muffled', kick.modelParams({ ...defaultsFor(kick), port: 6, tension: 0.9, damp: 0.8, reso: -0.6 }), 44100],
+  ['kick, 6.7" port, tight, muffled', kick.modelParams({ ...defaultsFor(kick), port: 6.7, tension: 0.9, damp: 0.8, reso: -0.6 }), 44100],
   ['kick, 4" port, slack', kick.modelParams({ ...defaultsFor(kick), port: 4, tension: 0.05, damp: 0 }), 48000],
   ['tom 12" with all of its physics', { ...tom.modelParams({ ...defaultsFor(tom), size: 12 }), whole: 1, lugSpread: 0.25, lugTurn: 1.1, mount: [0.07, 2.7, 3.6], hfDb: 120, hfLevel: 1300, friction: 0.002 }, 48000],
   ['tom 10"', tom.modelParams({ ...defaultsFor(tom), size: 10 }), 48000],
   ['tom 16", tight', tom.modelParams({ ...defaultsFor(tom), size: 16, tension: 1, damp: 0.6 }), 44100],
+  ['the simpler drum', { fB: 63, fR: 67, portR: 0.0508, topMic: [0.18, 0.03, 0], mic: [0.05, 0, 0.03] }, 48000],
 ];
 const models = new Map();
 function both(i) {

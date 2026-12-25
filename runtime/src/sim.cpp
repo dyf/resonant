@@ -570,7 +570,7 @@ KickSim::KickSim(Post post, const KickModelMsg &d, Host host) : Sim(std::move(po
   onMessage(d);
 }
 
-bool KickSim::pushing() const { return kick_.beaterState().first > 0 || !due_.empty(); }
+bool KickSim::pushing() const { return kick_.beaterState().first > kick_.leaning() || !due_.empty(); }
 
 void KickSim::onMessage(const KickMsg &msg) {
   if (!std::holds_alternative<KickModelMsg>(msg)) wake();
