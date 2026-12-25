@@ -5,7 +5,7 @@
  * Scores rendered by the C++ and compared to the bit with what the JavaScript's Offline rendered (frozen in test/fixtures/session.json): the mix and every stem. The
  * scores play every piece and every gesture (strokes placed by the seeded scatter and by hand, presses, the hi-hat's
  * pedal and foot, notes with legato, slides and pull-offs, bends, chords down and up) and change settings mid-score
- * in each way a control can (new parameters, a rebuild with its modes cached or not, the pedal, a voice's setters,
+ * in each way a control can (new parameters, a rebuild, the pedal, a voice's setters,
  * the mic, the master, the sample rate). The C++ renders twice: its session beside the mix, and with every message
  * between them crossing the wire as bytes and back (resonant/wire.hpp), as between the page and the audio thread.
  */
@@ -100,7 +100,7 @@ test('session: drum gestures and settings mid-score', { skip, timeout: 900000 },
       { t: 0.7, piece: 'ride', gesture: 'press', on: false },
       { t: 0.55, piece: 'drum', set: { shape: 'heart' } }, hit(0.6, 'drum', 0.8),   // a rebuild
       { t: 0.65, piece: 'snare', set: { mic: [-0.3, 0.3] } }, hit(0.7, 'snare', 0.5),
-      { t: 0.8, piece: 'crash', set: { gridSize: { cpu: 24 } } }, hit(0.85, 'crash'),   // a new grid: no modes this render
+      { t: 0.8, piece: 'crash', set: { gridSize: { cpu: 40 } } }, hit(0.85, 'crash'),   // a new grid
       { t: 0.9, piece: 'drum', set: { vol: 0.8, room: 0.05 } },
       { t: 0.95, piece: 'drum', gesture: 'press', on: true, u: [0, 0] }, { t: 1.1, piece: 'drum', gesture: 'press', on: false },
       { t: 1.15, piece: 'hihat', gesture: 'pedal', value: 0.1 },   // the pedal where the foot left it, kept over the rebuild
@@ -153,14 +153,14 @@ test('session: another output rate, seed and tail', { skip, timeout: 900000 }, a
   await same('44.1', { tail: 0.4, kit: { snare: { simRate: 96000 }, bass: {} }, events: [hit(0, 'snare'), hit(0.1, 'snare', 0.4), { t: 0.12, piece: 'bass', gesture: 'note', on: true, pitch: 36 }] }, { rate: 44100, seed: 77 });
 });
 
-test('session: modes cached for a rebuild mid-score, and ties in time', { skip, timeout: 900000 }, async () => {
-  // the ride rebuilt with a new outline: the same grid, so its modes come at once, and play its ringing
+test('session: cymbals made as the other kind mid-score, and ties in time', { skip, timeout: 900000 }, async () => {
+  // each rebuilt as another plate on a grid of the same size: it starts from rest
   const ties = ['kick', 'snare', 'hihat', 'tom1', 'floor', 'crash', 'drum'].flatMap((p) => [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65].map((v) => hit(0.6, p, v)));
-  await same('cached', {
+  await same('kinds', {
     seconds: 2.4, seed: 21, kit: { ride: {}, crash: {} },
     events: [
-      hit(0, 'ride', 0.6), { t: 0.3, piece: 'ride', set: { shape: 'square' } }, hit(0.35, 'ride', 0.5),
-      { t: 0.5, piece: 'crash', set: { shape: 'heart' } }, hit(0.55, 'crash', 0.4),
+      hit(0, 'ride', 0.6), { t: 0.3, piece: 'ride', set: { shape: 'crash' } }, hit(0.35, 'ride', 0.5),
+      { t: 0.5, piece: 'crash', set: { shape: 'ride' } }, hit(0.55, 'crash', 0.4),
       ...ties,   // events at one time keep the score's order (they draw the scatter in turn)
     ],
   });

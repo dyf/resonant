@@ -78,7 +78,7 @@ WANT = [
     {'t': 0, 'piece': 'kick', 'gesture': 'strike', 'vel': 1},
     {'t': 0, 'piece': 'guitar', 'gesture': 'note', 'on': True, 'pitch': 64, 'vel': 100 / 127},
     {'t': 0.5, 'piece': 'snare', 'gesture': 'strike', 'vel': 64 / 127},
-    {'t': 0.5, 'piece': 'ride', 'gesture': 'strike', 'u': [0.5, 0.1], 'vel': 0.85},
+    {'t': 0.5, 'piece': 'ride', 'gesture': 'strike', 'vel': 0.85},
     {'t': 0.75, 'piece': 'hihat', 'gesture': 'foot', 'down': True},
     {'t': 0.75, 'piece': 'hihat', 'gesture': 'pedal', 'value': 0, 'fast': False, 'follow': True},
     {'t': 0.84, 'piece': 'hihat', 'gesture': 'foot', 'down': False},

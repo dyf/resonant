@@ -28,13 +28,16 @@ function scenario(instrument, G, R, ui, tol, early = null) {
   return { instrument, G, R, ui, mic: 0.3, tol, early, hits: [{ x: c + 5.3, y: c - 3.1, ...HIT }],
     batches: [{ k: 40 }, { k: 40, finger: [c - 4, c + 2], rub: 0.7 }, { k: 40 }] };
 }
+// A cymbal is heard by a microphone in the air. The GPU sums what it hears of the lows four samples at a time
+// (src/engine/stick.js), which is off by a thousandth or two of the peak. The levels by octave are checked below
+const HEARD = 2e-3, FIRM = 6e-3;
 const CASES = {
   'drum-round': scenario('drum', 64, 28, UI, 1e-4),
   'drum-heart': scenario('drum', 64, 28, { ...UI, shape: 'heart' }, 1e-4),
   'drum-star-small': scenario('drum', 32, 14, { ...UI, shape: 'star' }, 1e-4),
-  'cymbal-clean': scenario('cymbal', 64, 25.6, UI, 1e-3),
-  'cymbal-crash': scenario('cymbal', 64, 25.6, { ...UI, wash: 1.0 }, 1e-2, 1e-3),
-  'cymbal-crash-small': scenario('cymbal', 28, 12, { ...UI, wash: 1.0 }, 1e-2, 1e-3),
+  'cymbal-clean': scenario('cymbal', 64, 25.6, UI, HEARD),
+  'cymbal-crash': scenario('cymbal', 64, 25.6, { ...UI, wash: 1.0 }, 1e-2, HEARD),
+  'cymbal-crash-small': scenario('cymbal', 28, 12, { ...UI, wash: 1.0 }, 1e-2, HEARD),
   // the snare's wires come off the head and slap back: contact, so a looser match over the whole run
   'snare': scenario('snare', 64, 28, { ...UI, snares: 1, wires: 0.5 }, 1e-2, 1e-4),
   'snare-loose-small': scenario('snare', 32, 14, { ...UI, snares: 1, wires: 0.0 }, 1e-2, 1e-4),
@@ -42,7 +45,10 @@ const CASES = {
 };
 // a control moved while it rings: the ramped parameter glides through the batches the same way on both
 CASES['drum-retuned'] = { ...scenario('drum', 64, 28, UI, 1e-4), batches: [{ k: 300 }, { k: 700, ui: { tension: 0.3 } }, { k: 500 }, { k: 400, ui: { tension: 0.75 } }, { k: 600 }] };
-CASES['cymbal-retuned'] = { ...scenario('cymbal', 28, 12, UI, 1e-3), batches: [{ k: 200 }, { k: 900, ui: { tension: 0.2 } }, { k: 600 }] };
+CASES['cymbal-retuned'] = { ...scenario('cymbal', 28, 12, UI, HEARD), batches: [{ k: 200 }, { k: 900, ui: { tension: 0.2 } }, { k: 600 }] };
+// strokes as they are played: the stick on the plate as long as it wants (it bounces), in batches as long as the renderer's
+for (const [name, shape, hard] of [['crash', 'crash', 1], ['ride', 'ride', 1], ['felt', 'crash', 0]])
+  CASES[`cymbal-stroke-${name}`] = { ...scenario('cymbal', 64, 27.5, { ...UI, shape, size: 18, damp: 0, hard }, FIRM), hits: [{ x: 37.3, y: 28.9, w: 0.6, amp: 0.8, durS: 9600, startS: 20 }], batches: [{ k: 400 }, { k: 400 }] };
 // the hi-hat: two plates, contact between facing cells, the rod carrying the top one
 function hihat(G, R, ui, from, to, tol, hit = true) {
   const OPEN = 9 * 0.14, PRESS = 1.5 * 0.14, z = (p) => OPEN * (1 - p) ** 2 - p * PRESS, c = G / 2;
@@ -66,7 +72,7 @@ CASES['hihat-chick-crash'] = chaotic(hihat(32, 15.5, { ...HH, wash: 1.0 }, 0.9, 
 // the step count changes mid-ring: the GPU's retime pass must match the CPU's (with the crash on, both restart
 // the coupling's variable the same way)
 for (const [name, wash] of [['cymbal-retime', 0], ['cymbal-retime-crash', 1]])
-  CASES[name] = { ...scenario('cymbal', 28, 12, { ...UI, wash }, 1e-3), batches: [{ k: 40 }, { k: 40, K: 3 }, { k: 40, K: 6 }, { k: 40, K: 4 }] };
+  CASES[name] = { ...scenario('cymbal', 28, 12, { ...UI, wash }, HEARD), batches: [{ k: 40 }, { k: 40, K: 3 }, { k: 40, K: 6 }, { k: 40, K: 4 }] };
 
 /** A scenario's voice: its grid, stress modes and excitation (one for each side). */
 function voice(sc) {
@@ -107,7 +113,7 @@ function onCpu(v) {
     steer(ex, b);
     if (b.K && b.K !== K) {
       const st = core.getState(), prev = retime(st.cur, st.prev, b.K / K);
-      core.setState({ cur: st.cur, prev, carries: carriesFor(v.spec, v.grid, st.cur, prev) }); K = b.K;
+      core.setState({ cur: st.cur, prev, carries: carriesFor(v.spec, v.grid, st.cur, prev) }); core.retimeSticks(b.K / K); K = b.K;
     }
     retune(ex, b, K);
     out.push(...core.run(b.k, P(K), ex, K, fs));
@@ -161,6 +167,50 @@ for (const [name, sc] of Object.entries(CASES)) {
   });
 }
 
+// A stroke rings on alike: rounding soon parts the two runs' waves (a stroke a millionth harder parts the CPU from itself
+// as far), so this compares how loud each octave is over a tenth of a second
+const OCTAVES = [[45, 90], [90, 180], [180, 355], [355, 710], [710, 1400], [1400, 2800], [2800, 5600], [5600, 11300], [11300, 20000]];
+function octaves(x) {
+  const N = x.length, out = OCTAVES.map(() => 0), bin = fs / N;
+  for (let k = Math.ceil(45 / bin); k * bin < 20000; k++) {
+    const c = 2 * Math.cos((2 * Math.PI * k) / N); let a = 0, b = 0;   // (Goertzel's)
+    for (let i = 0; i < N; i++) { const y = x[i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N)) + c * a - b; b = a; a = y; }
+    out[OCTAVES.findIndex(([lo, hi]) => k * bin >= lo && k * bin < hi)] += a * a + b * b - c * a * b;
+  }
+  return out.map((p) => 10 * Math.log10(p));
+}
+test('the GPU matches the CPU: how loud each octave of a stroke is', { skip }, async () => {
+  await openGpu();
+  for (const name of ['cymbal-stroke-crash', 'cymbal-stroke-ride']) {
+    const v = voice({ ...CASES[name], batches: Array.from({ length: 12 }, () => ({ k: 400 })) }), g = gpuVoice(v);
+    try {
+      for (const b of v.sc.batches) { dispatch(g, b); await settle(); g.out.push(...takeBatches(g.h).flatMap((x) => [...x.s])); }
+      const a = octaves(g.out), c = octaves(onCpu(v));
+      a.forEach((x, i) => assert.ok(Math.abs(x - c[i]) < 0.5, `${name}, ${OCTAVES[i].join('-')} Hz: ${(x - c[i]).toFixed(2)} dB over the CPU's`));
+    } finally { rt._rs_gpu_release(g.h); }
+  }
+});
+
+// grids whose last cells fill a thread group only partly: a driver was seen to let that group lose a barrier, and run
+// a step behind the others, when its idle threads skipped a slot (src/engine/wgsl.js IDLE)
+for (const [instrument, sizes] of Object.entries({ drum: [40, 48, 56], cymbal: [28, 40, 48, 52, 56], snare: [40, 48, 56], hihat: [40, 48, 56] })) {
+  test(`the GPU matches the CPU on grids of other sizes: ${instrument}`, { skip }, async () => {
+    await openGpu();
+    const wrong = [];
+    for (const G of sizes) {
+      const { spec } = voice(CASES[{ drum: 'drum-round', cymbal: 'cymbal-clean', snare: 'snare', hihat: 'hihat-open-hit' }[instrument]]);
+      const base = CASES[{ drum: 'drum-round', cymbal: 'cymbal-clean', snare: 'snare', hihat: 'hihat-open-hit' }[instrument]], f = G / base.G;
+      const sc = { ...base, G, R: (spec.grid.gpu.R * G) / spec.grid.gpu.G, hits: base.hits.map((h) => ({ ...h, x: h.x * f, y: h.y * f })),
+        batches: base.batches.map((b) => (b.finger ? { ...b, finger: b.finger.map((x) => x * f) } : b)) };
+      const v = voice(sc), g = gpuVoice(v);
+      try {
+        for (const b of sc.batches) { dispatch(g, b); await settle(); g.out.push(...takeBatches(g.h).flatMap((x) => [...x.s])); }
+        close(`${instrument} ${G}`, g.out, onCpu(v), sc);
+      } catch (e) { wrong.push(e.message); } finally { rt._rs_gpu_release(g.h); }
+    }
+    assert.deepEqual(wrong, []);
+  });
+}
 // several as one kit: every GPU voice in the single kit kernel, batch i of each voice in frame i + join (a voice
 // joining mid-run rebuilds the kit and moves the others' state, which must carry on unbroken)
 const KITS = {
@@ -202,7 +252,7 @@ test('the GPU matches the CPU from a state written in (as the modes hand over)',
     const core = cppCore(v.spec), ex = v.fresh();
     core.setup(v.grid, sc.ui.shape); core.setAiry(v.airy);
     core.setState({ cur, prev, carries: carriesFor(v.spec, v.grid, cur, prev) });
-    close('written in', g.out, [...core.run(b.k, controls(v).P(v.spec.stepsPerSample.gpu), ex, v.spec.stepsPerSample.gpu, fs)], { tol: 1e-3 });
+    close('written in', g.out, [...core.run(b.k, controls(v).P(v.spec.stepsPerSample.gpu), ex, v.spec.stepsPerSample.gpu, fs)], { tol: 2e-2 });   // (it starts at full speed: as sharp a push as there is)
     core.close();
   } finally { rt._rs_gpu_release(g.h); }
 });

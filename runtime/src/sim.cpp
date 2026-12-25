@@ -318,15 +318,8 @@ void GridSim::onMessage(const GridMsg &msg) {
               const std::vector<float> cur(c.begin(), c.end());
               std::vector<float> prev(p.begin(), p.end());
               retime(cur.data(), prev.data(), prev.data(), cur.size(), ratio);
-              std::map<std::string, std::vector<float>> carries;
-              const Grid &g = core_.grid();
-              for (const ModalCarry &mc : spec_.modal.carries) {
-                if (mc.op != "L") continue;
-                std::vector<float> out(g.NN);
-                gridLaplacian(g.G, g.ix.data(), g.ix.size(), (mc.ofPrev ? prev : cur).data(), out.data(), g.NN);
-                carries[mc.name] = std::move(out);
-              }
-              core_.setState(cur, prev, carries);
+              core_.setState(cur, prev, lastLaplacian(prev));
+              core_.retimeSticks(ratio);
               if (modal_) modal_->retime(ratio);
               K_ = d.K;
             }
@@ -358,11 +351,25 @@ void GridSim::onMessage(const GridMsg &msg) {
           },
           [&](const Clear &) {
             core_.reset();
+            bridge_.clear();
+            bridged_ = 0;
             if (modal_) modal_->reset();
           },
       },
       msg);
 }
+
+namespace {
+constexpr std::size_t BRIDGE_FADE = 32;   // samples
+constexpr int SINC = 16;
+/** The i-th sample of what goes on from the old rate, faded into the new rate's x over its last BRIDGE_FADE. */
+float bridgeAt(const std::vector<float> &b, std::size_t i, float x) {
+  const std::size_t left = b.size() - i;
+  if (left > BRIDGE_FADE) return b[i];
+  const float w = float(left) / float(BRIDGE_FADE + 1);
+  return x + w * (b[i] - x);
+}
+}  // namespace
 
 float GridSim::nextRaw() {
   if (asleep_ || P_.empty()) return raw_.back();
@@ -370,7 +377,54 @@ float GridSim::nextRaw() {
   if (engine_ == "modal" && modal_->ready()) return ModalEngine(*modal_).run(1, ex)[0];
   if (!scratch_) scratch_ = std::make_unique<Core>(spec_);
   scratch_->copyFrom(core_);
-  return scratch_->run(1, P_.data(), ex, K_, fs_)[0];
+  const float x = scratch_->run(1, P_.data(), ex, K_, fs_)[0];
+  return bridged_ < bridge_.size() ? bridgeAt(bridge_, bridged_, x) : x;
+}
+
+std::vector<float> GridSim::goesOn(double fs) const {
+  const unsigned reach = core_.reach();
+  const std::size_t n = std::size_t(std::ceil(reach * std::max(1.0, fs / fs_))) + BRIDGE_FADE;
+  const unsigned want = unsigned(std::ceil(double(n) * fs_ / fs)) + SINC + 1;
+  Core plate(spec_);
+  plate.copyFrom(core_);
+  Excitation ex = ex_;
+  std::vector<float> x = raw_;
+  const std::size_t from = x.size();   // the next sample's place
+  while (x.size() < from + want) {
+    const auto y = plate.run(std::min(128u, unsigned(from + want - x.size())), P_.data(), ex, K_, fs_);
+    x.insert(x.end(), y.begin(), y.end());
+  }
+  for (std::size_t i = bridged_; i < bridge_.size() && from + i - bridged_ < x.size(); i++) x[from + i - bridged_] = bridgeAt(bridge_, i, x[from + i - bridged_]);
+  std::vector<float> out(n);
+  const double cut = std::min(1.0, fs / fs_);
+  for (std::size_t i = 0; i < n; i++) {   // between its samples: a windowed sinc
+    const double q = double(from) + double(i) * fs_ / fs;
+    const int mid = int(q);
+    double s = 0, sum = 0;
+    for (int k = mid - SINC + 1; k <= mid + SINC; k++) {
+      if (k < 0 || k >= int(x.size())) continue;
+      const double d = q - k, a = 3.141592653589793 * d * cut, w = 0.5 + 0.5 * pm::cos(3.141592653589793 * d / (SINC + 1));
+      const double h = (std::fabs(a) < 1e-9 ? 1.0 : pm::sin(a) / a) * w;
+      s += h * x[std::size_t(k)];
+      sum += h;
+    }
+    out[i] = float(s / sum);
+  }
+  return out;
+}
+
+void GridSim::overlay(float *x, std::size_t n) {
+  for (std::size_t i = 0; i < n && bridged_ < bridge_.size(); i++, bridged_++) x[i] = bridgeAt(bridge_, bridged_, x[i]);
+  if (bridged_ >= bridge_.size()) { bridge_.clear(); bridged_ = 0; }
+}
+
+/** The carried Laplacian of a step ago (lp), for a state whose previous step was moved to `prev`. */
+std::map<std::string, std::vector<float>> GridSim::lastLaplacian(const std::vector<float> &prev) const {
+  if (std::find(spec_.carries.begin(), spec_.carries.end(), "lp") == spec_.carries.end()) return {};
+  const Grid &g = core_.grid();
+  std::vector<float> out(g.NN);
+  gridLaplacian(g.G, g.ix.data(), g.ix.size(), prev.data(), out.data(), g.NN);
+  return {{"lp", std::move(out)}};
 }
 
 /** Another rate and step count on the same grid: all of its motion goes on. */
@@ -380,26 +434,27 @@ void GridSim::newStep(double fs, unsigned K) {
   std::vector<float> line = raw_;
   line.push_back(nextRaw());
   float two[2] = {before(line, 2 * was / fs), before(line, was / fs)};
+  if (spec_.stick && fs != was) {   // what is in the air is laid out by the old samples: the old rate plays it out
+    std::vector<float> on;
+    if (!asleep_ && !P_.empty() && engine_ == "grid") on = goesOn(fs);
+    bridge_ = std::move(on);
+    bridged_ = 0;
+    core_.hush();
+  }
   if (ratio != 1) {
     const auto cur = core_.cur(), prev = core_.prev();
     std::vector<float> c(cur.begin(), cur.end()), p(cur.size());
     retime(c.data(), prev.data(), p.data(), p.size(), ratio);
-    std::map<std::string, std::vector<float>> carries;
     const auto &names = spec_.carries;
     const auto find = [&](const char *n) { return std::size_t(std::find(names.begin(), names.end(), n) - names.begin()); };
-    if (find("lp") < names.size()) {   // the Laplacian a step ago
-      const Grid &g = core_.grid();
-      std::vector<float> out(g.NN);
-      gridLaplacian(g.G, g.ix.data(), g.ix.size(), p.data(), out.data(), g.NN);
-      carries["lp"] = std::move(out);
-    }
     if (find("wo") < names.size()) {   // the snare's wires, now and a step ago
       const auto w = core_.carry(find("w")), wo = core_.carry(find("wo"));
       retime(w.data(), wo.data(), wo.data(), w.size(), ratio);
     }
-    core_.setState(c, p, carries);
+    core_.setState(c, p, lastLaplacian(p));
     if (modal_) modal_->retime(ratio);
   }
+  core_.retimeSticks(ratio);
   const double k = fs / was;   // the hits, in samples
   for (Hit &h : ex_.hits) {
     h.startS = ex_.samp + (h.startS - ex_.samp) * k;
@@ -439,6 +494,8 @@ void GridSim::rebuild(const GridSetup &d) {
   engine_ = "grid";
   since_ = 0;
   newStep(d.fs, d.K);
+  bridge_.clear();
+  bridged_ = 0;
   const double z = d.R / R_;
   const auto to = [&](double x) { return (x - G / 2.0) * z + d.G / 2.0; };
   for (Hit &h : ex_.hits) {
@@ -462,10 +519,11 @@ void GridSim::rebuild(const GridSetup &d) {
 std::span<const float> GridSim::produce(unsigned n) {
   const auto x = step(n);
   if (x.size() > obuf_.size()) obuf_.assign(2 * x.size(), 0.0f);
+  std::copy(x.begin(), x.end(), obuf_.begin());
+  overlay(obuf_.data(), x.size());
   const std::size_t old = raw_.size(), k = std::min(old, x.size());
   std::copy(raw_.begin() + std::ptrdiff_t(k), raw_.end(), raw_.begin());
-  std::copy(x.end() - std::ptrdiff_t(k), x.end(), raw_.end() - std::ptrdiff_t(k));
-  std::copy(x.begin(), x.end(), obuf_.begin());
+  std::copy(obuf_.begin() + std::ptrdiff_t(x.size() - k), obuf_.begin() + std::ptrdiff_t(x.size()), raw_.end() - std::ptrdiff_t(k));
   pickup_.run(obuf_.data(), unsigned(x.size()));
   return {obuf_.data(), x.size()};
 }

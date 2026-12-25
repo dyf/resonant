@@ -39,7 +39,7 @@ void maskTexture(Grid &g) {
 
 Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape) {
   const Outline &o = outlineOf(spec, shape);
-  return buildGrid(o.inside, spec.fieldFns, G, R, o.freeEdge);
+  return buildGrid(o.inside, o.fields, G, R, o.freeEdge);
 }
 
 Grid roundGrid(unsigned G, double R) {

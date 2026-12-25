@@ -7,7 +7,8 @@
  *
  * spec.control = {
  *   inputs: { name: default },   the controls (ui.name) the bodies read, in order; a missing or null one takes
- *                                its default (null: the control's own default, spec.controls)
+ *                                its default (null: the control's own default, spec.controls). A choice whose values
+ *                                are words reads as its option's place in the list (0, 1, ...)
  *   steps: body,                 of the inputs, fs and R; ends in `return <steps>;` (rounded to a whole number)
  *   params: body,                of the inputs, fs, K and R; assigns every one of spec.params and extra once:
  *                                `$c2 = c * c;`
@@ -17,11 +18,18 @@
 import { parse, emit } from './lang.js';
 import { exp, sin, cos, pow } from '../engine/math.js';
 
+/** A setting as the number the physics reads: a choice's word is its option's place in the list. */
+const numberOf = (spec, n, v) => {
+  if (typeof v !== 'string') return v;
+  const i = (spec.controls?.find((x) => x.id === n)?.options ?? []).findIndex(([w]) => w === v);
+  return i < 0 ? undefined : i;
+};
+
 /** The inputs' defaults, in order: [[name, value]]. */
 export function controlInputs(spec) {
   const c = spec.control;
   return Object.entries(c.inputs).map(([n, d]) => {
-    const v = d ?? spec.controls?.find((x) => x.id === n)?.def;
+    const v = numberOf(spec, n, d ?? spec.controls?.find((x) => x.id === n)?.def);
     if (typeof v !== 'number') throw new Error(`${spec.name}: control input ${n} has no default`);
     return [n, v];
   });
@@ -74,7 +82,7 @@ export function controlOf(spec) {
   if (cache.has(spec)) return cache.get(spec);
   const made = new Function('exp', 'sin', 'cos', 'pow', sourceOf(spec))(exp, sin, cos, pow);
   const defaults = controlInputs(spec);
-  const inputs = (ui) => defaults.map(([n, d]) => ui?.[n] ?? d);
+  const inputs = (ui) => defaults.map(([n, d]) => numberOf(spec, n, ui?.[n]) ?? d);
   const out = {
     steps: (ui, fs, R) => made.steps(inputs(ui), fs, R),
     setParams: (ui, fs, K, R) => made.params(inputs(ui), fs, K, R),

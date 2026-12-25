@@ -1,7 +1,7 @@
 /**
  * The parameter block shared by both backends. Its byte layout is identical in
  * the WGSL uniform struct and the C struct:
- *   hit[16]  four hits: x, y, width, peak force per step
+ *   hit[16]  four hits: x, y, width, peak force per step (a stick's: how hard, 0 to 1)
  *   ht[16]   four hits: start step (relative to this batch), duration in steps
  *   steps K mk seed  (u32)
  *   fx fy fdamp frad pl0 pl1 rb0 rb1 edec  (f32)  finger and display
@@ -71,7 +71,14 @@ export function makeExcitation() {
  */
 export function packParams(spec, lay, ex, P, K, k, fs, f32, u32) {
   f32.fill(0);
-  for (let h = 0; h < 4; h++) {
+  // a stick stays in the place it landed in (its state is kept there from batch to batch: src/engine/stick.js)
+  if (spec.stick) {
+    for (let h = 0; h < 4; h++) f32.set([-1e9, 1], 16 + h * 4);
+    for (const x of ex.hits) {
+      f32.set([x.x, x.y, Math.max(0.6, x.w), x.amp], x.slot * 4);
+      f32.set([(x.startS - ex.samp) * K, x.durS * K], 16 + x.slot * 4);
+    }
+  } else for (let h = 0; h < 4; h++) {
     const x = ex.hits[h];
     if (x) {
       const steps = x.durS * K;
@@ -84,10 +91,10 @@ export function packParams(spec, lay, ex, P, K, k, fs, f32, u32) {
   u32[O.steps] = k * K; u32[O.K] = K; u32[O.mk] = ex.mk; u32[O.seed] = ex.seed;
   const { press1, rub1 } = fingerAfter(ex, k, fs);
   f32[O.fx] = ex.fpos[0]; f32[O.fy] = ex.fpos[1];
-  const r = stepScale(K, fs);
+  const r = stepScale(K, fs), push = spec.finger.push ?? 1;
   f32[O.fdamp] = ex.finger ? spec.finger.damp / r : 0; f32[O.frad] = ex.frad;
-  f32[O.pl0] = (ENGINE.pressForce * ex.press) / (r * r); f32[O.pl1] = (ENGINE.pressForce * press1) / (r * r);
-  f32[O.rb0] = (ENGINE.rubForce * ex.rub) / r ** 1.5; f32[O.rb1] = (ENGINE.rubForce * rub1) / r ** 1.5;
+  f32[O.pl0] = (ENGINE.pressForce * push * ex.press) / (r * r); f32[O.pl1] = (ENGINE.pressForce * push * press1) / (r * r);
+  f32[O.rb0] = (ENGINE.rubForce * push * ex.rub) / r ** 1.5; f32[O.rb1] = (ENGINE.rubForce * push * rub1) / r ** 1.5;
   f32[O.edec] = Math.exp(-1 / (ENGINE.glowTime * fs * K));
   const a = ex.act ?? { z: 0, v: 0, T: 0, w: 0 };
   f32[O.az0] = a.z; f32[O.av0] = a.v; f32[O.aT] = a.T; f32[O.aw] = a.w; f32[O.ah] = 1 / (fs * K);
@@ -124,8 +131,9 @@ export const fingerActive = (ex) => ex.finger || ex.press > 1e-4 || ex.rub > 1e-
 
 /** Add a hit; keeps at most four. `h` is {x, y, w, amp, durS} in grid units. */
 export function addHit(ex, h, startS) {
-  ex.hits.push({ ...h, startS }); ex.lastHit = Math.max(ex.lastHit ?? -1e9, startS);
-  if (ex.hits.length > 4) ex.hits.shift();
+  if (ex.hits.length > 3) ex.hits.shift();
+  const slot = [0, 1, 2, 3].find((i) => !ex.hits.some((o) => o.slot === i));
+  ex.hits.push({ ...h, startS, slot }); ex.lastHit = Math.max(ex.lastHit ?? -1e9, startS);
 }
 
 /**
@@ -165,9 +173,5 @@ export function gridLaplacian(grid, v) {
   return o;
 }
 
-/** Carried values for a grid state (src/modal: spec.modal.carries), e.g. the previous step's Laplacian. */
-export function carriesFor(spec, grid, cur, prev) {
-  const out = {};
-  for (const [name, c] of Object.entries(spec.modal?.carries ?? {})) if (c.op === 'L') out[name] = gridLaplacian(grid, c.of === 'prev' ? prev : cur);
-  return out;
-}
+/** Carried values for a grid state: the previous step's Laplacian, for an instrument that keeps it (as the engine's lastLaplacian). */
+export const carriesFor = (spec, grid, cur, prev) => (spec.carries.includes('lp') ? { lp: gridLaplacian(grid, prev) } : {});

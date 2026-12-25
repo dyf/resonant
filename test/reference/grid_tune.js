@@ -22,10 +22,10 @@ import { cppCore } from '../engine.js';
 import { ROOT } from '../unit/helpers.js';
 
 export const N_TONES = 16;
-export const SIZES = { hihat: [24, 28, 32, 36, 40, 42, 44, 48, 52, 56, 60, 64, 72, 80, 88], cymbal: [20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64] };
-// the cymbal's is its own (spec.modal.operators.B); the hi-hat's contact off (no stiffness), its squeeze film's
+export const SIZES = { hihat: [24, 28, 32, 36, 40, 42, 44, 48, 52, 56, 60, 64, 72, 80, 88], cymbal: [36, 40, 44, 48, 52, 56, 60, 64] };
+// the cymbal's stiffness alone; the hi-hat's contact off (no stiffness), its squeeze film's
 // narrowest gap kept above 0 (it divides by it)
-const B_PROBE = { hihat: { params: { mu2: 1, sm: 1 }, sign: -1 } };
+const B_PROBE = { cymbal: { params: { mu2: 1, stm: 1 }, sign: -1 }, hihat: { params: { mu2: 1, sm: 1 }, sign: -1 } };
 // no stiffer than this: the most that lets the page's CPU hi-hat (42²) run at 3 steps a sample at its own thickness
 // (0.68 * 4.7 (R / R_tuned)^2 factor / 0.2375: src/instruments/hihat.js steps), for tones some 70 cents low; a fourth
 // step would cost it a third more
@@ -36,12 +36,14 @@ export const tunedG = (spec) => spec.grid.tuned ?? spec.grid.gpu.G;
 /** The lowest n tones of an instrument's plate on a G² grid, as sqrt(lambda) (R / R_tuned)^2: proportional to Hz. */
 export function tones(spec, G, n = N_TONES) {
   const ref = spec.grid.gpu, R = (G * ref.R) / ref.G, grid = buildGrid(spec, G, R, defaultsFor(spec));
-  const B = B_PROBE[spec.id] ?? spec.modal.operators.B;
+  const B = B_PROBE[spec.id];
   const probe = cppCore(spec);
   const { B: op } = probeOperators(probe, { ...spec, modal: { operators: { B } } }, grid);
   probe.close();
-  // the cells the clamp holds at 0 are not the plate's: their rows and columns go
-  const held = spec.fields.includes('clamp') ? Array.from(grid.ix, (k) => grid.fields.clamp[k] > 0.5) : null;
+  // the cells the hi-hat's clamp holds at 0 are not the plate's: their rows and columns go. The cymbal's felts give:
+  // its plate is taken free, without its three lowest tones (moving and tilting as a whole: none at all)
+  const loose = spec.id === 'cymbal' ? 3 : 0;
+  const held = !loose && spec.fields.includes('clamp') ? Array.from(grid.ix, (k) => grid.fields.clamp[k] > 0.5) : null;
   const keep = []; for (let i = 0; i < op.n; i++) if (!held?.[i]) keep.push(i);
   const at = new Int32Array(op.n).fill(-1); keep.forEach((i, m) => { at[i] = m; });
   const m = keep.length, A = new Float64Array(m * m);
@@ -50,7 +52,7 @@ export function tones(spec, G, n = N_TONES) {
   }
   for (let v = 0; v < A.length; v++) if (!Number.isFinite(A[v])) throw new Error(`${spec.id} ${G}: the probe gave ${A[v]}`);
   const { values } = eigh(A, m);
-  return Array.from(values.slice(0, n), (l) => Math.sqrt(Math.max(l, 0)) * (R / ref.R) ** 2);
+  return Array.from(values.slice(loose, loose + n), (l) => Math.sqrt(Math.max(l, 0)) * (R / ref.R) ** 2);
 }
 
 /** The factor on mu for each size: { G: factor }. */

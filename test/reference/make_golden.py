@@ -19,6 +19,7 @@ import reference  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FS = 48000
 UI = {'tension': 0.4, 'damp': 0.3, 'wash': 0.0, 'shape': 'round'}
+CYMBAL = {'size': 18, 'tension': 0.6, 'damp': 0.0, 'hard': 1.0}
 
 SCENARIOS = [
     dict(name='drum-round-64', instrument='drum', G=64, R=28, ui=UI, samples=480,
@@ -26,21 +27,25 @@ SCENARIOS = [
     dict(name='drum-square-48', instrument='drum', G=48, R=21, ui={**UI, 'shape': 'square', 'tension': 0.8}, samples=480,
          hits=[dict(x=20.2, y=30.4, w=0.9, amp=0.8, durS=4, startS=0), dict(x=30.0, y=18.0, w=1.2, amp=0.4, durS=8, startS=150)],
          mic=(17, 31)),
-    dict(name='cymbal-clean-64', instrument='cymbal', G=64, R=25.6, ui={**UI, 'tension': 0.6}, samples=160,
-         hits=[dict(x=42.0, y=28.0, w=0.7, amp=1.5, durS=3, startS=0)], mic=(24, 42)),
-    # The crash (von Karman coupling) is chaotic: rounding differences grow exponentially, so this
-    # scenario is short and gets a looser tolerance.
-    dict(name='cymbal-crash-28', instrument='cymbal', G=28, R=12, ui={**UI, 'tension': 0.6, 'wash': 1.0}, samples=120, tolerance=1e-3,
-         hits=[dict(x=19.5, y=12.0, w=0.7, amp=0.5, durS=3, startS=0)], mic=(9, 18)),
+    dict(name='cymbal-clean-64', instrument='cymbal', G=64, R=27.5, ui={**CYMBAL, 'shape': 'ride', 'wash': 0.0}, samples=160,
+         hits=[dict(x=42.0, y=28.0, w=0.7, amp=1.0, durS=12000, startS=0)], mic=(24, 42)),
+    # stretching as it bends, a full stroke and a second one on the moving plate (200 samples: from 210 on the engine
+    # lets go of the first of the lows' last faint tail, 50 dB down, which the reference keeps)
+    dict(name='cymbal-crash-28', instrument='cymbal', G=28, R=11.0, ui={**CYMBAL, 'shape': 'crash', 'wash': 1.0}, samples=200, tolerance=1e-3,
+         hits=[dict(x=19.5, y=12.0, w=0.7, amp=1.0, durS=12000, startS=0), dict(x=9.0, y=17.0, w=0.7, amp=0.6, durS=12000, startS=110)], mic=(9, 18)),
 ]
 
 
 def js_params(sc):
     """Physical parameters from the instrument definition, via node."""
-    code = (f"const {{INSTRUMENTS}} = await import('{ROOT.as_uri()}/src/instruments/index.js');"
+    code = (f"const {{SHAPES}} = await import('{ROOT.as_uri()}/src/instruments/cymbal.js');"
+            f"const {{SPOTS}} = await import('{ROOT.as_uri()}/src/instruments/hammered.js');"
+            f"const {{STICK}} = await import('{ROOT.as_uri()}/src/engine/stick.js');"
+            f"const {{INSTRUMENTS}} = await import('{ROOT.as_uri()}/src/instruments/index.js');"
             f"const s = INSTRUMENTS['{sc['instrument']}'];"
             f"const p = s.setParams({json.dumps(sc['ui'])}, {FS}, s.stepsPerSample.cpu, {sc['R']});"
-            f"console.log(JSON.stringify({{K: s.stepsPerSample.cpu, coupling: s.coupling?.kind ?? null, params: Object.fromEntries(s.params.map(n => [n, p[n]]))}}));")
+            f"console.log(JSON.stringify({{K: s.stepsPerSample.cpu, params: Object.fromEntries(s.params.map(n => [n, p[n]])),"
+            f"...(s.id === 'cymbal' ? {{stick: STICK, spots: SPOTS, shape_values: SHAPES[{json.dumps(sc['ui'].get('shape'))}]}} : {{}})}}));")
     return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', code], text=True))
 
 
@@ -52,10 +57,11 @@ def main():
         sc.update(js_params(sc))
         row, col = sc.pop('mic')
         sc['mic'] = row * sc['G'] + col
-        sc['shape'] = sc['ui'].get('shape', 'round')
+        sc['shape'], sc['fs'] = sc['ui'].get('shape', 'round'), FS
         samples, cells = reference.run(sc)
+        for k in ('stick', 'spots', 'shape_values'): sc.pop(k, None)   # (only the reference reads them)
         assert np.all(np.isfinite(samples)), sc['name']
-        sc.update(cells=cells, expected=[float(v) for v in samples], fs=FS)
+        sc.update(cells=cells, expected=[float(v) for v in samples])
         (out_dir / f"{sc['name']}.json").write_text(json.dumps(sc))
         print(f"{sc['name']}: {cells} cells, {len(samples)} samples, peak {np.abs(samples).max():.4g}")
 

@@ -269,6 +269,7 @@ API void rs_core_set_state(Core *c, const float *cur, const float *prev, const f
   if (carry && !c->spec().carries.empty()) carries[c->spec().carries[0]] = std::vector<float>(carry, carry + NN);
   c->setState({cur, NN}, {prev, NN}, carries, e ? std::span<const float>(e, NN) : std::span<const float>());
 }
+API void rs_core_retime_sticks(Core *c, double ratio) { c->retimeSticks(ratio); }
 
 // ---- module 5: mode shapes, the bank, the policy, the modal engine
 #include <cstdlib>

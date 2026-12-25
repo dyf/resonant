@@ -41,16 +41,15 @@ export const PIECES = {
     gm: { 43: [null, 1], 41: [null, 1] },                    // high floor tom, low floor tom
   },
   crash: {
-    inst: 'cymbal', name: 'Crash', preset: { size: 17, tension: 0.05, wash: 0.4, damp: 0.3 },   // thin, as crashes are
-    mic: [0.55, -0.3], gain: 0.8, pan: -0.25, key: 'Semicolon', at: [0.75, -0.1],
+    inst: 'cymbal', name: 'Crash', preset: { shape: 'crash', size: 17, tension: 0.2742 },   // 0.73 mm of bronze
+    mic: [0.442, 0.769], gain: 0.8, pan: -0.25, key: 'Semicolon', at: [-0.970, 0],   // struck and heard as the recorded one
     gm: { 49: [null, 1], 57: [null, 1], 52: [null, 1], 55: [[0.7, 0.1], 0.8] },   // crash 1 and 2, china, splash
   },
   ride: {
-    inst: 'cymbal', name: 'Ride', preset: { size: 21, tension: 0.8, wash: 0.05, damp: 0.08, hard: 1 },   // heavy: it rings ~15 s; the mic near the stick: the ping over the wash
-    // (0.12 was set while the CPU's coarse ride played 5.5 dB loud; on its tuned plate that left it 6 dB under the
-    // hi-hat, where a ride keeping time sits about level with it)
-    mic: [0.55, 0.1], gain: 0.21, pan: 0.5, key: 'Quote', at: [0.5, 0.1],
-    gm: { 51: [[0.5, 0.1], 0.85], 59: [[0.5, 0.1], 0.85], 53: [[0.12, 0.05], 0.9] },   // ride, ride 2, bell
+    inst: 'cymbal', name: 'Ride', preset: { shape: 'ride', size: 21, tension: 0.856 },   // 1.64 mm
+    // (the gain: 2 dB under the hi-hat, near where a ride keeping time sits; louder, its click drives the master's limiter)
+    mic: [0.112, 0.195], gain: 1, pan: 0.5, key: 'Quote', at: [-0.481, 0],
+    gm: { 51: [null, 0.85], 59: [null, 0.85], 53: [[0.12, 0.05], 0.9] },   // ride, ride 2, bell
   },
   drum: {   // the shaped drum: no key, no notes: for playing with on its own
     inst: 'drum', name: 'Drum', mic: [0.3, -0.15], gain: 0.9, pan: 0,

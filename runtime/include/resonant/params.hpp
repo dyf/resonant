@@ -44,6 +44,7 @@ Layout layout(const Spec &spec);
 struct Hit {
   double x, y, w, amp, durS, startS;
   std::optional<double> at = std::nullopt;   // the audio time (s) it was asked for, if one was
+  int slot = 0;                              // which of the four it is (addHit): a stick's state stays there
 };
 /** A ramp, in samples: from `from` at t0 to `to` at t1. */
 struct Ramp {

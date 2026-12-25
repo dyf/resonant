@@ -4,8 +4,7 @@ an assembly's arrays), taken on a copy of its sim run up to that sample from the
     npm run runtime && uv run pytest test/native/test_inspect.py
 
 What makes it right: the sound is the same with it as without; on the snare and the shaped drum (one grid step a
-sample) each state's displacement is the next one's step before, to the bit, across the sims' batches; a cymbal's
-modes follow their per-sample recurrence from one state to the next; a stroke due inside a batch shows at its sample.
+sample) each state's displacement is the next one's step before, to the bit, across the sims' batches; a stroke due inside a batch shows at its sample.
 """
 import sys
 
@@ -60,44 +59,6 @@ def test_every_sample_on_the_grid(piece):
         assert np.array_equal(a.u, b.up), f'{piece}: sample {a.sample}: its displacement is not the next one\'s step before'
     assert np.abs(ins[0].u).max() > 0 and np.abs(ins[0].e).max() > 0
     assert ins[0].u.shape == (ins[0].u.shape[0],) * 2
-
-
-@pytest.mark.parametrize('piece', ['crash', 'ride'])
-def test_every_sample_on_the_modes(piece):
-    """a cymbal ringing on its modes: each mode's per-sample recurrence, fitted over the states (least squares: three
-    in a row are too few for a 50 Hz mode in float32), predicts every next state (to float rounding); its angle is the mode's frequency as reported"""
-    import resonant
-    s = resonant.Session().add(piece).strike(piece, at=0.0, velocity=0.3)
-    s.render(seconds=1.02, inspect=samples(1.0, 400))
-    ins = s.last.inspections
-    assert {o.engine for o in ins} == {'modal'}
-    X = np.array([o.x for o in ins], dtype=np.float64)
-    Y = np.array([o.y for o in ins], dtype=np.float64)
-    M = X.shape[1]
-    assert M == len(ins[0].freqs) > 100
-    A = np.zeros((M, 2, 2))
-    for m in range(M):
-        S = np.stack([X[:-1, m], Y[:-1, m]], -1)
-        if np.abs(S).max() > 1e-15:
-            A[m] = np.linalg.lstsq(S / np.abs(S).max(), np.stack([X[1:, m], Y[1:, m]], -1) / np.abs(S).max(), rcond=None)[0].T
-    P = np.einsum('mij,smj->smi', A, np.stack([X[:-1], Y[:-1]], -1))[:, :, 0]
-    err = np.linalg.norm(P - X[1:], axis=1) / np.linalg.norm(X[1:], axis=1)
-    assert err[2:].max() < 1e-4, f'{piece}: a state off its modes\' recurrence by {err[2:].max():.2e} at {2 + err[2:].argmax()}'
-    f = np.abs(np.angle(np.linalg.eigvals(A)[:, 0])) * RATE / (2 * np.pi)
-    loud = np.abs(X).max(0) > 1e-3 * np.abs(X).max()
-    # (a bank's recurrence is kept in float32, which moves the lowest modes by up to 2%: the ride's 39 Hz and its 55 Hz
-    # pair by about half a hertz)
-    off = np.abs(f - ins[0].freqs) / ins[0].freqs / np.where(ins[0].freqs < 60, 0.025, 0.01)
-    assert off[loud].max() < 1, off[loud].max()
-
-
-def test_on_the_grid_the_modes_too():
-    """a cymbal on its grid: the grid's motion projected on its modes"""
-    import resonant
-    s = resonant.Session().add('crash').strike('crash', at=0.0)
-    s.render(seconds=0.05, inspect=[0.02])
-    o = s.last.inspections[0]
-    assert o.engine == 'grid' and o.x is not None and np.abs(o.x).max() > 0 and o.up is not None
 
 
 def test_a_stroke_inside_a_batch():

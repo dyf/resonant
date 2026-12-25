@@ -67,6 +67,19 @@ def test_one_voice_split_the_same():
         assert out == ref, f'the hi-hat alone on {n} threads differs from one thread\'s'
 
 
+@pytest.mark.parametrize('piece', ['crash', 'ride'])
+def test_one_cymbal_split_the_same(piece):
+    """a cymbal alone, its rows on several threads: the same bytes as one thread's. Its microphone hears every cell of
+    the plate, so it must have read them all before any thread moves its own (once it had not: loud, false highs)"""
+    for G in (64, 52, 36):
+        score = {'seconds': 0.6, 'seed': 5, 'kit': {piece: {'gridSize': {'cpu': G}}},
+                 'events': [{'t': 0.02, 'piece': piece, 'gesture': 'strike', 'vel': 0.8}, {'t': 0.3, 'piece': piece, 'gesture': 'strike', 'vel': 0.5}]}
+        ref, _ = render_bytes(score, 1)
+        for n in sorted({2, 3, 4, 5, 8, *THREADS[1:]}):   # 3 and 5: shares that are not whole vectors
+            out, _ = render_bytes(score, n)
+            assert out == ref, f'the {piece} alone on {n} threads differs from one thread\'s on a grid of {G}'
+
+
 @pytest.mark.skipif((os.cpu_count() or 1) < 4, reason='needs 4 hardware threads')
 def test_one_voice_split_faster():
     """the hi-hat alone takes clearly less time on 4 threads than on 1: its rows were split (measured: 0.63x)"""

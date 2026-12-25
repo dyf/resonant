@@ -3,9 +3,7 @@
  * runtime.
  *
  * The audio over the wire is session.test.js's (every score there renders over the wire too, to the bit). Here: the
- * voices' reports, which become what the page draws (View), are the same over the wire as beside the mix; and modes
- * solved elsewhere (as the page's modes worker will) load when they arrive, and only into the grid they were asked
- * for.
+ * voices' reports, which become what the page draws (View), are the same over the wire as beside the mix.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,10 +16,10 @@ const MOD = join(ROOT, 'dist', 'runtime', 'runtime_test.mjs');
 const skip = existsSync(MOD) ? false : 'needs the runtime built by Emscripten: npm run runtime';
 const rt = skip ? null : await (await import('file://' + MOD.replace(/\\/g, '/'))).default();
 
-/** Each piece's view after the score; wire: over the wire; delay: modes answered that many chunks late (-1: at once). */
-function views(score, { wire = false, delay = -1 } = {}) {
+/** Each piece's view after the score; wire: over the wire. */
+function views(score, { wire = false } = {}) {
   const sp = rt.stringToNewUTF8(JSON.stringify(score));
-  const r = rt._rs_views(sp, 48000, score.seed ?? 1, wire ? 1 : 0, delay);
+  const r = rt._rs_views(sp, 48000, score.seed ?? 1, wire ? 1 : 0, -1);
   rt._free(sp);
   try {
     const v = JSON.parse(rt.UTF8ToString(r));
@@ -50,27 +48,6 @@ test('wire: every voice reports the same over the wire', { skip, timeout: 600000
   }
   const a = views(ALL);
   assert.ok(a.kick.beater && a.tom1.beater, 'the kick and tom draw their beaters');
-  assert.ok(a.crash.modes > 0 && a.kick.modes > 0 && a.bass.modes > 0, 'the voices report their modes');
-});
-
-test('wire: modes solved elsewhere load when they arrive', { skip, timeout: 600000 }, () => {
-  const now = views(ALL), late = views(ALL, { wire: true, delay: 8 }), never = views(ALL, { wire: true, delay: 1e6 });
-  assert.deepEqual(late.crash.engines, ['grid', 'modal'], 'the crash moves to its modes once they come');
-  assert.equal(late.crash.modes, now.crash.modes);
-  assert.deepEqual(never.crash.engines, ['grid'], 'without its modes the crash stays on the grid');
-  assert.equal(never.crash.modes, 0);
-  for (const p of ['kick', 'tom1', 'bass', 'guitar', 'snare', 'drum', 'hihat'])
-    assert.deepEqual(late[p], now[p], `${p} needs no solved modes`);
-});
-
-test('wire: modes asked for a grid since rebuilt are not loaded into the new one', { skip, timeout: 600000 }, () => {
-  // the crash rebuilt to another grid while its first modes are on their way: those are dropped, the new grid's load
-  // (2.5 s: the struck crash quiet enough for its modes some time after it, as on any grid)
-  const score = { ...ALL, seconds: 2.5, events: [...ALL.events, { t: 0.05, piece: 'crash', set: { gridSize: { cpu: 24 } } }, { t: 0.3, piece: 'crash', gesture: 'strike', vel: 1 }] };
-  // (offline, a rebuild after the start gets only modes already solved: the reference has the new grid from the start)
-  const small = views({ ...ALL, kit: { ...ALL.kit, crash: { gridSize: { cpu: 24 } } } }), late = views(score, { wire: true, delay: 8 });
-  assert.equal(late.crash.n, small.crash.n, 'the new grid');
-  assert.equal(late.crash.modes, small.crash.modes, 'its own modes');
-  assert.ok(late.crash.engines.includes('modal'));
-  assert.notEqual(small.crash.modes, views(ALL).crash.modes, 'another grid has other modes');
+  assert.ok(a.kick.modes > 0 && a.bass.modes > 0, 'the voices with modes report them');
+  assert.deepEqual(a.crash.engines, ['grid'], 'a cymbal plays on its grid alone');
 });

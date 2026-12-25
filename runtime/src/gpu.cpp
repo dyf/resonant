@@ -7,12 +7,16 @@
 #include <stdexcept>
 
 #include "resonant/coupling.hpp"
+#include "resonant/ears.hpp"
 #include "resonant/params.hpp"
+#include "resonant/shell.hpp"
 
 namespace resonant {
 
 namespace {
 constexpr unsigned MAX_IN_FLIGHT = 3;
+// an instrument with a stick (src/engine/stick.js wgslStick: STICK_AT, SHELL_WAS, STICK_STATE, GPU_RING, LOW_RING, EAR_BATCH, EAR_ENTRIES)
+constexpr unsigned STICK_AT = 8, SHELL_WAS = 4 * 24 + STICK_SHAPES + 6, STICK_STATE = SHELL_WAS + 1, GPU_RING = 512, LOW_RING = 1024, EAR_BATCH = 128, EAR_ENTRIES = 5, STICK_ROWS = 512;
 constexpr unsigned MAX_FRAME_JOBS = 16;   // batches a frame can time (the kit's share one)
 // natively callbacks run inside process(); in the browser they come from the event loop
 #ifdef __EMSCRIPTEN__
@@ -193,7 +197,7 @@ WGPUBuffer GpuEngine::buffer(std::size_t bytes, WGPUBufferUsage usage) const {
 /* ------------------------------ sizes ------------------------------ */
 
 namespace {
-unsigned sumsPerStep(const Spec &s) { return s.coupling == CouplingKind::stretch ? 3 : s.airyModes + 2; }
+unsigned sumsPerStep(const Spec &s) { return s.shell ? SHELL_SHAPES : s.coupling == CouplingKind::stretch ? 3 : s.airyModes + 2; }
 }  // namespace
 
 unsigned GpuEngine::wgFor(const Spec &spec) const { return spec.coupling != CouplingKind::none ? std::min(512u, WG) : WG; }
@@ -231,19 +235,22 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   } else {
     k->order = grid.ix;
   }
+  if (spec.stick) k->grid = grid;
   const Layout lay = layout(spec);
   k->block.assign(lay.size, 0);
   k->stepsWord = unsigned(lay.off("steps"));
   const unsigned NN = k->NN, NI = k->NI;
   const bool coupled = spec.coupling != CouplingKind::none;
   using namespace wgsl;
-  k->words[ST] = NN * 3 + 8;
+  k->words[ST] = NN * 3 + STICK_AT + (spec.stick ? STICK_STATE : 0);
   k->words[TAPE] = TAPE_CAPACITY;
   k->words[CR] = unsigned(spec.carries.size()) * NI;
-  k->words[CP] = coupled ? 3 * NN : 0;
+  const unsigned ears = spec.stick ? EAR_ENTRIES * NN : 0;   // the most entries earTable makes: two a cell, and a block's from every direction
+  k->words[CP] = spec.stick ? GPU_RING * (NN + NN / 4) + LOW_RING / 4 * EAR_SHAPES + (EAR_BATCH / 4 + 1) * (NN / 4) + STICK_ROWS * STICK_SHAPES : coupled ? 3 * NN : 0;
   k->words[FLD] = unsigned(spec.fields.size()) * NN;
   k->words[PSI] = !coupled ? 0 : spec.coupling == CouplingKind::stretch ? NN : (spec.airyModes + 2) * NI;
-  k->words[IX] = NI;
+  if (ears) k->words[PSI] += ears + EAR_SHAPES * NN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES + SHELL_SHAPES * SHELL_SHAPES;
+  k->words[IX] = NI + (ears ? 3 + ears : 0);
   k->words[XB] = k->split ? 4 + 4 * NN : 0;
   for (int r = 0; r < 9; r++) {
     k->has[r] = r != MD;
@@ -261,6 +268,10 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
     put(raw, FLD, 0, f.data(), f.size() * 4);
   }
   put(raw, IX, 0, raw->order.data(), raw->order.size() * 4);
+  if (spec.shell) {
+    const std::vector<float> inv = shellInverse(grid);
+    put(raw, PSI, std::size_t(NN + ears + EAR_SHAPES * NN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES) * 4, inv.data(), inv.size() * 4);
+  }
   writeCoupling(raw, float(std::sqrt(2 * VK_EPS)));
   return raw;
 }
@@ -467,10 +478,39 @@ void GpuEngine::setAiry(GpuKernel *k, const float *psi, std::size_t n, unsigned 
   writeCoupling(k, float(std::sqrt(2 * VK_EPS)));
 }
 
+void GpuEngine::listen(GpuKernel *k) {
+  const Layout lay = layout(*k->spec);
+  std::uint32_t mk = 0;
+  float height = 0, travel = 0, strike = 0, ah = 0;
+  std::uint32_t K = 1;
+  std::memcpy(&mk, k->block.data() + 4 * lay.off("mk"), 4);
+  std::memcpy(&height, k->block.data() + 4 * lay.off("eh"), 4);
+  std::memcpy(&travel, k->block.data() + 4 * lay.off("er"), 4);
+  std::memcpy(&strike, k->block.data() + 4 * lay.off("es"), 4);
+  std::memcpy(&ah, k->block.data() + 4 * lay.off("ah"), 4);
+  std::memcpy(&K, k->block.data() + 4 * lay.off("K"), 4);
+  const double fs = std::round(1 / (double(ah) * K));
+  if (k->ear[0] == mk && k->ear[1] == height && k->ear[2] == travel && k->ear[3] == strike && k->ear[4] == fs) return;
+  const EarTable t = earTable(k->grid, mk, height, travel);
+  std::vector<std::uint32_t> what{std::uint32_t(t.source.size())};
+  for (std::uint32_t g = 0; g + 1 < t.start.size(); g++)
+    for (std::uint32_t e = t.start[g]; e < t.start[g + 1]; e++) what.push_back(std::min(g, GPU_RING - EAR_BATCH) << 20 | t.source[e]);
+  put(k, wgsl::IX, std::size_t(k->NI) * 4, what.data(), what.size() * 4);
+  put(k, wgsl::PSI, std::size_t(k->NN) * 4, t.weight.data(), t.weight.size() * 4);
+  put(k, wgsl::IX, std::size_t(k->NI + 1 + EAR_ENTRIES * k->NN) * 4, &t.taps, 4);
+  put(k, wgsl::PSI, std::size_t((1 + EAR_ENTRIES) * k->NN) * 4, t.shape.data(), t.shape.size() * 4);
+  put(k, wgsl::PSI, std::size_t((1 + EAR_ENTRIES) * k->NN) * 4 + t.shape.size() * 4, t.late4.data(), t.late4.size() * 4);
+  const StickSound s = stickSound(k->grid, mk, height, travel, strike, fs, t.first);
+  put(k, wgsl::IX, std::size_t(k->NI + 2 + EAR_ENTRIES * k->NN) * 4, &s.taps, 4);
+  put(k, wgsl::PSI, (std::size_t((1 + EAR_ENTRIES) * k->NN) + t.shape.size() + EAR_LATE * EAR_SHAPES) * 4, s.sound.data(), s.sound.size() * 4);
+  k->ear[0] = mk; k->ear[1] = height; k->ear[2] = travel; k->ear[3] = strike; k->ear[4] = fs;
+}
+
 void GpuEngine::clear(GpuKernel *k) {
   if (!k || k->kind) return;
   const std::vector<float> z(std::size_t(k->NN) * 3, 0.f);
   put(k, wgsl::ST, 0, z.data(), z.size() * 4);
+  if (k->spec->stick) put(k, wgsl::ST, std::size_t(3 * k->NN + STICK_AT) * 4, z.data(), STICK_STATE * 4);   // (and with it, the ring counts as empty)
   writeCoupling(k, float(std::sqrt(2 * VK_EPS)));
   const std::vector<float> c(std::max<std::size_t>(4, k->spec->carries.size() * k->NI), 0.f);
   put(k, wgsl::CR, 0, c.data(), c.size() * 4);
@@ -486,6 +526,8 @@ void GpuEngine::writeState(GpuKernel *k, const float *cur, const float *prev, co
   std::copy(prev, prev + NN, st.begin() + NN);
   if (e) std::copy(e, e + NN, st.begin() + 2 * NN);
   put(k, wgsl::ST, 0, st.data(), st.size() * 4);
+  const float none = 0;   // (a curved plate's sample before this was another state's)
+  if (k->spec->shell) put(k, wgsl::ST, (3 * NN + STICK_AT + SHELL_WAS) * 4, &none, 4);
   std::vector<float> cr(std::max<std::size_t>(4, k->spec->carries.size() * NI), 0.f);
   for (std::size_t ci = 0; ci < k->spec->carries.size(); ci++) {
     const auto g = carries.find(k->spec->carries[ci]);
@@ -542,6 +584,7 @@ bool GpuEngine::dispatch(GpuKernel *k, unsigned samples, const void *block, std:
   const bool own = !frame_;
   if (own) beginFrame();
   std::memcpy(k->block.data(), block, std::min(bytes, k->block.size()));
+  if (k->spec && k->spec->stick) listen(k);
   wgpuQueueWriteBuffer(queue_, k->params, 0, k->block.data(), k->block.size());   // lands before the submit
   std::size_t rb = 0;
   while (rb < k->pool.size() && k->pool[rb].busy) rb++;

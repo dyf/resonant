@@ -63,21 +63,32 @@ test('cymbal: changing the step count mid-ring keeps the sound going smoothly', 
   const spec = INSTRUMENTS.cymbal, ui = { tension: 0.4, damp: 0.3, wash: 0.6 }, fs = 48000;
   // the grid this was written on: its levels either side of a switch, 512 samples each, are steady here (where the
   // stroke and mic sit on another grid, two tones beating in them can move them by more than a click would)
-  const G = 28, R = 12, grid = buildGrid(spec, G, R, ui), core = await coupledCore(spec, grid);
-  const ex = makeExcitation(); ex.mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
-  addHit(ex, { x: G / 2 + 6, y: G / 2 + 1, w: 1.5, amp: 0.4, durS: 40 }, 0);
-  let K = 3; const a = [];
-  const run = (n) => { const P = spec.setParams(ui, fs, K, R); for (let i = 0; i < n; i++) a.push(...core.run(128, P, ex, K, fs)); };
-  run(60);
-  for (const K2 of [5, 3]) {
-    const st = core.getState(), prev = retime(st.cur, st.prev, K2 / K);
-    core.setState({ cur: st.cur, prev, carries: carriesFor(spec, grid, st.cur, prev) });
-    K = K2; run(60);
+  const G = 28, R = 12, grid = buildGrid(spec, G, R, ui);
+  // K for each 60 blocks: the sound of a stroke through them
+  const play = async (Ks) => {
+    const c = await coupledCore(spec, grid), ex = makeExcitation(), out = [];
+    ex.mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
+    addHit(ex, { x: G / 2 + 6, y: G / 2 + 1, w: 1.5, amp: 0.4, durS: 40 }, 0);
+    let K = Ks[0];
+    for (const K2 of Ks) {
+      if (K2 !== K) {
+        const st = c.getState(), prev = retime(st.cur, st.prev, K2 / K);
+        c.setState({ cur: st.cur, prev, carries: carriesFor(spec, grid, st.cur, prev) });
+        c.retimeSticks(K2 / K);
+        K = K2;
+      }
+      const P = spec.setParams(ui, fs, K, R);
+      for (let i = 0; i < 60; i++) out.push(...c.run(128, P, ex, K, fs));
+    }
+    return out;
+  };
+  // no click at a switch: just after it, it is as loud as the same run without that switch (as just before, it need not
+  // be: a few low tones beat, up to 3 times as loud from one 5 ms to the next; nor, later, as a run of another step
+  // count all along, whose tones have drifted from its by then)
+  const [none, one, two] = await Promise.all([play([3, 3]), play([3, 5, 5]), play([3, 5, 3])]);
+  for (const [at, without, w] of [[60 * 128, none, one], [120 * 128, one, two]]) {
+    const want = rms(without, at, 512), after = rms(w, at, 512);
+    assert.ok(Math.abs(Math.log(after / want)) < Math.log(1.1), `level ${want.toExponential(2)} without the switch, ${after.toExponential(2)} with it`);
   }
-  // no click at the switches: the level just after each matches the level just before
-  for (const at of [60 * 128, 120 * 128]) {
-    const before = rms(a, at - 512, 512), after = rms(a, at, 512);
-    assert.ok(Math.abs(Math.log(after / before)) < Math.log(1.25), `level ${before.toExponential(2)} → ${after.toExponential(2)}`);
-  }
-  assert.ok(a.every(Number.isFinite));
+  assert.ok(two.every(Number.isFinite));
 });

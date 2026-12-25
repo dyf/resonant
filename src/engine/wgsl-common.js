@@ -5,14 +5,15 @@
 import { emit } from '../lang/lang.js';
 import { layout } from './params.js';
 import { VK_EPS, RELAX } from './coupling.js';
+import { SHELL_SHAPES } from './shell.js';
 
 /**
  * Floats of the 'red' workgroup array for NA sums at once: one partial per subgroup and sum, and at least one slot
  * per thread, which the path without subgroups writes before folding.
  */
 export const redFloats = (NA, WG) => Math.max(NA * Math.max(WG / 4, 32), WG);
-/** Sums per step: stretching crash 3 (two SAV dot products and sum q^2), von Karman its stress modes + 2. */
-export const sumsPerStep = (spec) => (spec.coupling.kind === 'stretch' ? 3 : spec.coupling.airyModes + 2);
+/** The most sums at once: stretching crash 3 (two SAV dot products and sum q^2), a shell its smooth shapes, von Karman its stress modes + 2. */
+export const sumsPerStep = (spec) => (spec.shell ? SHELL_SHAPES : spec.coupling.kind === 'stretch' ? 3 : spec.coupling.airyModes + 2);
 
 /** Bindings every kernel declares (8, the split kernels' exchange, is added by them). */
 export const BINDINGS_WGSL = `@group(0) @binding(0) var<uniform> Q: Params;
@@ -52,11 +53,15 @@ fn hsh(x: u32) -> f32 {
 }`;
 
 /** The stretching crash's slope terms (A: displacement in workgroup memory, row length G; mask bits MB). */
-export const STRETCH_WGSL = `
-fn inside(n: u32) -> f32 { return f32((MB[n >> 5u] >> (n & 31u)) & 1u); }
-fn sq(n: u32) -> f32 { let gx = 0.5 * (A[n + 1u] - A[n - 1u]); let gy = 0.5 * (A[n + G] - A[n - G]); return inside(n) * 0.5 * (gx * gx + gy * gy); }
+export const STRETCH_WGSL = stretchWGSL();
+/** metal: MT holds the cells that stretch, not all those inside (src/engine/coupling.js cStretch). */
+export function stretchWGSL(metal) {
+  return `fn inside(n: u32) -> f32 { return f32((MB[n >> 5u] >> (n & 31u)) & 1u); }${metal ? `
+fn metal(n: u32) -> f32 { return f32((MT[n >> 5u] >> (n & 31u)) & 1u); }` : ''}
+fn sq(n: u32) -> f32 { let gx = 0.5 * (A[n + 1u] - A[n - 1u]); let gy = 0.5 * (A[n + G] - A[n - G]); return ${metal ? 'metal' : 'inside'}(n) * 0.5 * (gx * gx + gy * gy); }
 fn sqx(n: u32) -> f32 { return sq(n) * 0.5 * (A[n + 1u] - A[n - 1u]); }
 fn sqy(n: u32) -> f32 { return sq(n) * 0.5 * (A[n + G] - A[n - G]); }`;
+}
 
 /** The instrument's helper functions, prefixed h_. */
 export const helpersWGSL = (prog) => prog.helpers.map((h) =>
@@ -66,15 +71,19 @@ export const helpersWGSL = (prog) => prog.helpers.map((h) =>
  * Per step, before the cells: the four hits' force envelopes (hf0..3, hitOn), the rod (actZ, actA) and the
  * finger's force (fF). s: the step in this batch.
  */
-export const STEP_INPUTS_WGSL = `
+export const STEP_INPUTS_WGSL = stepInputsWGSL();
+/** The same with the hits' forces from elsewhere (a stick's: src/engine/stick.js). */
+export function stepInputsWGSL(force) {
+  return `
     let fs = f32(s); var hitOn = false;
-    ${[0, 1, 2, 3].map((h) => `var hf${h} = 0.0; { let t = Q.ht[${h}]; let ph = (fs - t.x) / max(t.y, 1.0); if (ph >= 0.0 && ph < 1.0) { let q = sin_acc(3.14159265 * ph); hf${h} = Q.hit[${h}].w * q * q; hitOn = true; } }`).join('\n    ')}
+    ${force ?? [0, 1, 2, 3].map((h) => `var hf${h} = 0.0; { let t = Q.ht[${h}]; let ph = (fs - t.x) / max(t.y, 1.0); if (ph >= 0.0 && ph < 1.0) { let q = sin_acc(3.14159265 * ph); hf${h} = Q.hit[${h}].w * q * q; hitOn = true; } }`).join('\n    ')}
     let fr = fs / f32(Q.steps);
     let at = fs * Q.ah; let aA = Q.az0 - Q.aT; let aB = Q.av0 + Q.aw * aA; let ae = exp_acc(-Q.aw * at);
     let actZ = Q.aT + (aA + aB * at) * ae;   // actuator (hi-hat rod) position and acceleration per step^2
     let actA = ae * (Q.aw * Q.aw * (aA + aB * at) - 2.0 * Q.aw * aB) * Q.ah * Q.ah;
     var fF = 0.0;
     if (fingerOn) { fF = mix(Q.pl0, Q.pl1, fr) + mix(Q.rb0, Q.rb1, fr) * hsh(Q.seed + s); }`;
+}
 
 /** Per cell: hitF, fingerDamp, fingerForce at the cell whose global index is kg (row length row). */
 export const cellForcesWGSL = (kg, row) => `

@@ -29,7 +29,7 @@ test('every instrument declares well-formed controls', () => {
 
 test('the defaults are the settings the instruments were tuned with', () => {
   assert.deepEqual(defaultsFor(INSTRUMENTS.drum), { shape: 'round', tension: 0.4, damp: 0.3, hard: 0.55 });
-  assert.deepEqual(defaultsFor(INSTRUMENTS.cymbal), { shape: 'round', size: 18, tension: 0.4, wash: 0.6, damp: 0.3, hard: 0.55 });
+  assert.deepEqual(defaultsFor(INSTRUMENTS.cymbal), { shape: 'crash', size: 18, tension: 0.4, wash: 0.5, damp: 0, hard: 1 });
   assert.deepEqual(defaultsFor(INSTRUMENTS.hihat), { shape: 'round', tension: 0.4, wash: 0.6, pedal: 0.15, damp: 0.3, hard: 0.55 });
   assert.deepEqual(defaultsFor(kick), { shape: 'round', tension: 0.45, reso: 0.67, port: 6.7, kmic: 'inside', damp: 0.45, hard: 0.7 });
 });

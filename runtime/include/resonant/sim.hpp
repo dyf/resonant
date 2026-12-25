@@ -259,6 +259,10 @@ class GridSim : public Sim {
  private:
   std::span<const float> step(unsigned L);
   void newStep(double fs, unsigned K);
+  /** What the plate at the rate it leaves would go on to sound, at the new one's samples (see bridge_). */
+  std::vector<float> goesOn(double fs) const;
+  void overlay(float *x, std::size_t n);
+  std::map<std::string, std::vector<float>> lastLaplacian(const std::vector<float> &prev) const;
   /** The mic's sample a step after the last (the next one made), worked out on a copy. */
   float nextRaw();
   const Spec &spec_;
@@ -269,7 +273,11 @@ class GridSim : public Sim {
   Excitation ex_;
   Pickup pickup_;
   std::vector<float> obuf_;
-  std::vector<float> raw_ = std::vector<float>(8);   // the last samples before the pickup
+  std::vector<float> raw_ = std::vector<float>(32);   // the last samples before the pickup
+  // after a change of rate, until the sound that leaves the plate from then on has all reached the microphone, and a
+  // little over which it fades: the same plate at the old rate
+  std::vector<float> bridge_;
+  std::size_t bridged_ = 0;
   double R_;
   std::string shape_;
   std::vector<double> P_;

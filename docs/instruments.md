@@ -62,33 +62,8 @@ two batches, so nothing waits and there is no gap.
 The stable step length of a stiff plate is fixed in seconds, so a lower rate
 does not make the cymbal cheaper: it needs about 140,000 steps a second at the
 default thickness whatever the rate, and whole steps per sample only round that
-up. Measured on an RTX 2080 Ti, crash at 64×64: 1.59× real time at 48 kHz
-(3 steps), 1.44× at 40 kHz (4 steps), 1.44× at 32 kHz (5 steps). The drum takes
+up. The drum takes
 one step per sample, so for it a lower rate is proportionally cheaper.
-
-## Hybrid playing: modes and grid
-
-The cymbal has a second engine. While it is behaving linearly it is played as a
-bank of modes, 15–60 times cheaper than the grid; the grid takes over for
-anything local or nonlinear and hands back afterwards (`runtime/src/modal.cpp`):
-
-- **Modes from the instrument itself.** `probeOperators` runs single explicit
-  steps of the compiled CPU engine on spaced impulses and reads off the plate's
-  stiffness and loss operators, so there is no second copy of the physics.
-  The grid's mirror symmetries split the eigenproblem into blocks a quarter to an
-  eighth the size (under a second for 64×64, in a Web Worker; cached).
-- **Exact per mode.** Each mode follows the explicit scheme's own step
-  recursion, raised to K steps per sample, with matching hit and mic tables, so
-  the two engines agree to a few per cent (the rest is modes above 20 kHz,
-  which are dropped) and handovers are seamless in both directions.
-- **When the grid plays:** the finger; and, with wash above zero, every hit and
-  the crash afterwards until the stretching energy is below 0.3% of the linear
-  vibration energy (well under a second after a hard crash at high wash, sooner
-  for lighter playing). With wash at zero the cymbal never needs the grid except
-  for the finger.
-- On the GPU backend the modes run on the page (WebAssembly) and the grid on the
-  GPU; on the CPU backend both run in the audio worklet. The load meter's title
-  says which engine is sounding.
 
 ## The snare
 
@@ -181,26 +156,54 @@ softly with one drum's values for both strokes; the 10 inch takes the high tom's
   stroke at angle phi each finer mode's weight is that at angle 0 times cos(m (psi - phi)). When the weights change, the
   mic's last readings are read again through the new ones, or its acceleration would jump.
 
-## The cymbal's crash
+## The crash and the ride
 
-The crash (the Wash control) is a stretching energy added to the plate,
+Two hammered bronze plates (`instruments/cymbal.js`), each with values fitted to recorded strokes (`SHAPES` there), on
+one update. The Kind control picks which.
+
+- **The plate** is stiff at the bell and softer from its edge out to the rim, unevenly: a fixed draw of thick and thin
+  spots (`instruments/hammered.js`) stands for the hammering, so every grid plays the same cymbal. Its middle rests on
+  a soft felt, which holds it up and rubs it; its rim is free (a ring of cells outside the plate, `edge: 'free'`), with
+  bronze's Poisson ratio in the bending. Once the stick has left, only the stand
+  pushes the plate as a whole: the felt under its middle, and a spring that brings it back level at 3 Hz, below hearing. (Freer, it
+  swung so far that single floats rounded its highs into a hiss, loud with the Wash at 0.)
+- **It is dished** (`engine/shell.js`). A cap of height H and radius a has to stretch to bend, except in the shapes
+  r^n cos nθ, which it bends in freely. So all its other motion is held by a spring, at c · 2H/a² radians a second (c:
+  sound in bronze, 3600 m/s). The free shapes up to n = 10 are found once a sample and carried on in a straight line
+  between.
+- **What it loses:** a little at every frequency, to the metal and the air more as the frequency rises, and to heat
+  flowing between the face that is squeezed and the one that is stretched, which levels off once a bend is too quick
+  for the heat to cross.
+- **The stick** (`engine/stick.js`) is a hickory 5A: a tip that lands at a speed and presses the plate through a spring
+  that stiffens as it squashes, on a stick with eleven bending shapes of its own, which ring on after it and are heard,
+  each length of the stick after its own travel time to the microphone.
+  The contact is solved with the plate every step, so a harder stroke is shorter as well as louder, and the plate can
+  throw the stick off or meet it again.
+- **The microphone** stands in the air over the plate (`runtime/src/ears.cpp`). Waves shorter than the plate come to it
+  from each cell after the sound's travel time, and once more, upside down, from the plate's other face round the rim.
+  For longer ones, whose two faces all but cancel, it hears the exact sound of a moving disc in free air, found from 16
+  smooth shapes. The two meet at wavenumber times radius = 5, by a fourth-order Linkwitz-Riley filter. No tone is cut:
+  the lowest hardly sound because a bare plate hardly sounds them. The paths are within about 1 dB for a microphone
+  30° or more above the plate, and too loud nearer its plane.
+
+The kernels step each cell by how far it moves, not as twice its place less its last one: in single floats that
+rounded enough for a plate free to tilt to tip slowly over, and a fit made with it was fitted to the rounding.
+`test/reference/reference.py` is the same physics written again in NumPy in double floats; the engine matches it.
+
+The Wash control sets the stretching: an energy added to the plate,
 time-stepped so that it can never make the plate unstable
 (`src/engine/coupling.js`):
 
 - **Local stretching.** Each cell stores membrane strain energy from its own
-  slope: V = γ/2 · Σ q², q = |∇w|²/2 with central differences. Because V is a
+  slope: V = γ/2 · Σ q², q = |∇w|²/2 with central differences. Only the metal stretches, not the ring of cells outside a cymbal's
+  free rim (`coupling.metal`), or the rim would hang on springs to thin air. Because V is a
   sum of squares, a scalar auxiliary variable (SAV) step keeps a modified energy
   that can only fall, however hard the plate is hit. Central differences see the
   grid-scale ripples as flat, which keeps the SAV variable in step with the
   motion; the variable is also restarted when the strength changes, kept
   non-negative, and pulled down if it drifts high (each guard only removes energy).
 - **Cost.** One workgroup-wide sum per step on the GPU, everything else from
-  workgroup memory: 1.6× real time at 64×64 on an RTX 2080 Ti (512 threads,
-  3 steps per 48 kHz sample at the default thickness).
-- **Von Kármán variant.** The full in-plane stress coupling (8 stress modes,
-  smoothed curvature) is also implemented: `VK_KIND=vk npm run build`. It sounds
-  about the same but costs ~5× more on the GPU (0.17× real time on the same card),
-  so it is for offline experiments.
+  workgroup memory.
 
 ## The hi-hat
 
@@ -380,7 +383,7 @@ drums, the strings) on either. Every kind has a CPU and a GPU voice (`runtime/sr
 share one batching core (`GpuModal`): events at their samples, lowered into table writes and kernel events, a
 batch cut short where two events would write the same tables.
 The kit's pieces are listed in `src/core/kit.js`: each is an instrument with a preset (the crash and ride are both
-the cymbal, at 17" thin and washy and 21" thick and dry), a mic, a level and pan, a key and its General MIDI
+the cymbal, a 17" one 0.7 mm thick and a 21" one of 1.6 mm), a mic, a level and pan, a key and its General MIDI
 notes; the picker, the key hint and the MIDI map all come from it. The page's view is the whole kit
 (`app/kit-view.js`: each piece's own picture, laid out as the drummer sees it, with where it runs; a click plays
 the piece under it and selects it) or one piece large (a click on its name, or `#view=piece` in the address). The
@@ -480,16 +483,15 @@ does it for them, so the page does no per-sample work.
   (measured against the offline renders, a whistle counted against it) and the
   room the CPU and GPU have, and steps sizes, backends and then the simulation
   rate down when overloaded (docs/native.md steps 14 and 15).
-- The cymbal is a flat plate held at its edge, and its crash is a local
-  stretching model, not full von Kármán plate theory (that variant exists but is
-  too slow for real time). On one CPU thread in the page the crash or ride takes
-  about 0.3 of it on 36×36 and 0.5 on 52×52 (Chrome on a Ryzen 9 9900X). The
+- The crash and the ride stretch by a local model, not full von Kármán plate theory,
+  and their dish is a cap curved the same all over, which holds all its stiff motion by one spring. Real ones curve
+  unevenly: dished as deep as they are, ours would gather its tones at one pitch, so the fits chose plates only 3 to 4
+  mm deep. The bell bends the plate's stiffness, not its shape in the air. One native thread
+  (Ryzen 9 9900X) plays the crash at 2.8, 1.4, 1.1 and 0.7 times real time on 36², 48², 56² and 64², the ride at 2.9, 1.4, 0.9 and 0.6;
+  the GPU (an RTX 5070 Ti) takes about 14 ms for 10.7 ms of a 64² cymbal, so live the page plays them on 48², where the
+  whole kit takes 7.2. The
   hi-hat, since its free rims, about 0.3 of a native thread on 42×42, 0.45 on
   48×48 and 0.9 on 56×56.
-- The crash's and ride's rims are still pinned: unlike the hi-hat's, they do
-  not swing free (tried: no nearer real ones, at about twice the cost).
-- The crash runs at about 1.6× real time on an RTX 2080 Ti with the GPU to itself;
-  heavy other GPU work (training) can push it under.
 - A native render whose grid is split across threads slows badly when other programs hold some of the
   cores: the threads wait for each other by spinning, and a descheduled one stalls the rest every step. With a
   game running, a 4 s score took minutes at the default thread count and 8.5 s on one thread
