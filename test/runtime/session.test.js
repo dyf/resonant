@@ -83,7 +83,7 @@ test('session: the groove example', { skip, timeout: 900000 }, async () => {
 test('session: drum gestures and settings mid-score', { skip, timeout: 900000 }, async () => {
   await same('drums', {
     seconds: 1.6, seed: 11, master: { volume: 0.5, room: 0.3 },
-    kit: { snare: { tension: 0.3, mic: [0.1, -0.2] }, hihat: { pedal: 0.2 }, drum: { shape: 'star' }, ride: { hard: 0.2 } },
+    kit: { snare: { tension: 0.3 }, hihat: { pedal: 0.2 }, drum: { shape: 'star', mic: [0.1, -0.2] }, ride: { hard: 0.2 } },
     events: [
       hit(0, 'snare', 0.9), hit(0.02, 'drum', 1, { u: [0.1, 0.05] }), hit(0.03, 'ride', 0.7, { where: [0.5, 0.2] }),
       hit(0.06, 'drum', 0.7, { where: [0.62, 0] }),   // near the star's edge: the scatter tries again
@@ -99,7 +99,7 @@ test('session: drum gestures and settings mid-score', { skip, timeout: 900000 },
       { t: 0.5, piece: 'ride', gesture: 'press', on: true, u: [0.4, 0.1], rub: 0.5 },
       { t: 0.7, piece: 'ride', gesture: 'press', on: false },
       { t: 0.55, piece: 'drum', set: { shape: 'heart' } }, hit(0.6, 'drum', 0.8),   // a rebuild
-      { t: 0.65, piece: 'snare', set: { mic: [-0.3, 0.3] } }, hit(0.7, 'snare', 0.5),
+      { t: 0.65, piece: 'drum', set: { mic: [-0.3, 0.3] } }, hit(0.7, 'snare', 0.5),
       { t: 0.8, piece: 'crash', set: { gridSize: { cpu: 40 } } }, hit(0.85, 'crash'),   // a new grid
       { t: 0.9, piece: 'drum', set: { vol: 0.8, room: 0.05 } },
       { t: 0.95, piece: 'drum', gesture: 'press', on: true, u: [0, 0] }, { t: 1.1, piece: 'drum', gesture: 'press', on: false },

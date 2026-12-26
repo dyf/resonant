@@ -3,7 +3,7 @@ an assembly's arrays), taken on a copy of its sim run up to that sample from the
 
     npm run runtime && uv run pytest test/native/test_inspect.py
 
-What makes it right: the sound is the same with it as without; on the snare and the shaped drum (one grid step a
+What makes it right: the sound is the same with it as without; on the shaped drum (one grid step a
 sample) each state's displacement is the next one's step before, to the bit, across the sims' batches; a stroke due inside a batch shows at its sample.
 """
 import sys
@@ -45,8 +45,7 @@ def test_the_sound_is_the_same(threads):
         assert abs(o.taken - o.t) * o.fs < 0.51, (o.piece, o.t, o.taken)
 
 
-@pytest.mark.parametrize('piece', ['snare', 'drum'])
-def test_every_sample_on_the_grid(piece):
+def test_every_sample_on_the_grid(piece='drum'):
     """one grid step a sample: the displacement at each sample is the next sample's step before, exactly, over
     400 samples (three of the sim's batches and more: states taken on copies and at the batches' starts)"""
     import resonant
@@ -118,7 +117,7 @@ def test_asleep_and_errors():
     with pytest.raises(ValueError, match='0 or more'):
         s.render(seconds=1, inspect=[-1])
     if resonant.has_gpu:
-        g = resonant.Session(backend='gpu').add('snare')
+        g = resonant.Session(backend='gpu').add('drum')
         try:
             with pytest.raises(ValueError, match='CPU'):
                 g.render(seconds=0.5, inspect=[0.1])

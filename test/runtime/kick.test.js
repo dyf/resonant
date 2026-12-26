@@ -2,9 +2,9 @@
  * The C++ runtime's assemblies and kick (runtime/src/assembly.cpp, kick.cpp) against src/parts and src/kick
  * (docs/native.md, step 3, module 6). Needs npm run runtime.
  *
- * Bit for bit: every assembly's block layout, the Bessel functions, the kick's and toms' models (modes, air,
- * coupling, coefficients, mics, room) over their controls, where strokes land, the close mic's turns, the drawing's
- * shapes, and the engine (the drum2 assembly's whole block) through strokes, held strokes, releases, retunings
+ * Bit for bit: every assembly's block layout, the Bessel functions, the kick's, toms' and snare's models (modes, air,
+ * coupling, coefficients, mics, room, the wires) over their controls, where strokes land, the close mic's turns, the drawing's
+ * shapes, and the engine (the whole block of the drum2 assembly, or the snare's snare2) through strokes, held strokes, releases, retunings
  * that carry the motion over, and resets: the engine as the JavaScript's played it, frozen (test/fixtures).
  */
 import { test } from 'node:test';
@@ -19,6 +19,7 @@ import { sin, cos, exp } from '../../src/engine/math.js';
 import { kickModel, KICK_DEFAULTS, strikeWeights, micWeights, kickDisplay } from '../../src/kick/model.js';
 import { kick } from '../../src/instruments/kick.js';
 import { tom } from '../../src/instruments/tom.js';
+import { snare } from '../../src/instruments/snare.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { frozen } from '../fixtures/frozen.js';
@@ -109,6 +110,13 @@ function sameModel(m, h, what) {
   m.kept.forEach((md, i) => KF.forEach((f, k) => { if (!Object.is(rt._rs_kick_kept(h, i, k), md[f])) assert.fail(`${what}: mode ${i} ${f}: ${rt._rs_kick_kept(h, i, k)} vs ${md[f]}`); }));
   m.cav.forEach((c, i) => CF.forEach((f, k) => { if (!Object.is(rt._rs_kick_cav(h, i, k), c[f])) assert.fail(`${what}: air mode ${i} ${f}: ${rt._rs_kick_cav(h, i, k)} vs ${c[f]}`); }));
   m.ids.forEach((id, i) => assert.equal(rt.UTF8ToString(rt._rs_kick_id(h, i)), id, `${what}: id ${i}`));
+  // the snare's own: the floor and the wires
+  const scalar = (k) => { const s = str(k); try { return rt._rs_kick_scalar(h, s); } finally { rt._free(s); } }, w = m.wires;
+  assert.equal(scalar('floorDelay'), m.floorDelay, `${what}: floorDelay`);
+  assert.deepEqual([8, 9, 10, 11, 12, 13].map((i) => rt._rs_kick_size(h, i)), w ? [w.QP, w.NV, ...w.ends] : [0, 0, 0, 0, 0, 0], `${what}: the wires' sizes`);
+  if (!w) return;
+  for (const n of ['WV', 'FQ', 'GG', 'GS', 'wc', 'wp']) { const s = str(n); same(w[n], f32(rt._rs_kick_array(h, s), w[n].length), `${what}: the wires' ${n}`); rt._free(s); }
+  for (const k of ['im', 'kc', 'dck', 'wloss', 'wbend']) assert.ok(Object.is(scalar(k), w[k]), `${what}: the wires' ${k} ${scalar(k)} vs ${w[k]}`);
 }
 
 /** Kick and tom models over their controls (and two rates), each built on both sides. */
@@ -120,6 +128,9 @@ const CASES = [
   ['tom 12" with all of its physics', { ...tom.modelParams({ ...defaultsFor(tom), size: 12 }), whole: 1, lugSpread: 0.25, lugTurn: 1.1, mount: [0.07, 2.7, 3.6], hfDb: 120, hfLevel: 1300, friction: 0.002 }, 48000],
   ['tom 10"', tom.modelParams({ ...defaultsFor(tom), size: 10 }), 48000],
   ['tom 16", tight', tom.modelParams({ ...defaultsFor(tom), size: 16, tension: 1, damp: 0.6 }), 44100],
+  ['snare', snare.modelParams(defaultsFor(snare)), 48000],
+  ['snare, as the page plays it, loose wires', { ...snare.modelParams({ ...defaultsFor(snare), wires: 0, reso: 0.1, kmic: 'top' }), fmaxR: 6000 }, 44100],
+  ['snare, thrown off, tight', snare.modelParams({ ...defaultsFor(snare), snares: 0, tension: 1, damp: 0.5 }), 48000],
   ['the simpler drum', { fB: 63, fR: 67, portR: 0.0508, topMic: [0.18, 0.03, 0], mic: [0.05, 0, 0.03] }, 48000],
 ];
 const models = new Map();
@@ -145,7 +156,7 @@ test('where strokes land, the close mic\'s turns and the drawing agree', { skip 
       const w = micWeights(js, phi), p = rt._rs_mic_weights(h, phi);
       if (!w) assert.equal(p, 0, `${what}: no close mic`); else same(w, f32(p, 2 * js.M), `${what}: close mic at ${phi}`);
     }
-    const spec = what.startsWith('tom') ? tom : kick, { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, {});
+    const spec = what.startsWith('tom') ? tom : what.startsWith('snare') ? snare : kick, { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, {});
     const g = cppGrid(grid);
     for (const fmax of [500, 900]) {
       const d = kickDisplay(js, grid, fmax), hd = rt._rs_kick_display(h, g, fmax), n = rt._rs_kick_display_count(hd);
@@ -157,7 +168,7 @@ test('where strokes land, the close mic\'s turns and the drawing agree', { skip 
   }
 });
 
-/** The engine's whole block (the drum2 assembly's), to check. */
+/** The engine's whole block (its assembly's), to check. */
 function block(c) {
   const words = rt._malloc(4), p = rt._rs_kicke_block(c, words), n = u32(words, 1)[0];
   rt._free(words);
@@ -167,12 +178,13 @@ function block(c) {
 // the engine, frozen: what the JavaScript engine (src/kick/engine.js, now gone) produced for these inputs
 test('the engine plays as the JavaScript did: strokes, holds, retunings, resets', { skip }, () => {
   const check = frozen('kick-engine');
-  for (const [spec, first, second] of [[kick, 1, 2], [tom, 5, 6]]) {
-    const c = rt._rs_kicke_new(), A = both(first), B = both(second);
+  let run = 0;
+  for (const [spec, first, second] of [[kick, 1, 2], [tom, 5, 6], [snare, 7, 8], [snare, 8, 9]]) {
+    const c = rt._rs_kicke_new(), A = both(first), B = both(second), id = run++ < 3 ? spec.id : `${spec.id}, its wires then thrown off`;
     const ins = rt._malloc(4 * 10000), fro = rt._malloc(4 * 10000);
     let peak = 0, batch = 0;
     const play = (n) => {
-      const what = `${spec.id} batch ${batch++} (${n})`;
+      const what = `${id} batch ${batch++} (${n})`;
       rt._rs_kicke_run(c, n, ins, fro);
       const inside = f32(ins, n).slice();
       for (const x of inside) peak = Math.max(peak, Math.abs(x));
@@ -183,7 +195,7 @@ test('the engine plays as the JavaScript did: strokes, holds, retunings, resets'
     };
     const weights = (w, set) => { if (!w) return; const p = put(w); set(p, w.length); rt._free(p); };
     rt._rs_kicke_set_model(c, A.h);
-    check(`${spec.id}: loaded`, block(c));
+    check(`${id}: loaded`, block(c));
     const b = spec.beater(0.55);
     rt._rs_kicke_set_beater(c, b.K, b.p, b.lam);
     rt._rs_kicke_stroke(c, spec.speed(1), 0);
@@ -198,7 +210,7 @@ test('the engine plays as the JavaScript did: strokes, holds, retunings, resets'
     for (let i = 0; i < 4; i++) play(700);
     // retuned while it rings: the motion carries over
     rt._rs_kicke_set_model(c, B.h);
-    check(`${spec.id}: retuned`, block(c));
+    check(`${id}: retuned`, block(c));
     for (let i = 0; i < 6; i++) play(333);
     rt._rs_kicke_stroke(c, spec.speed(0.3), 0);
     rt._rs_kicke_release(c);
@@ -209,14 +221,14 @@ test('the engine plays as the JavaScript did: strokes, holds, retunings, resets'
     {
       const hd = rt._rs_kick_display(B.h, g, 500), out = rt._malloc(4 * NI);
       rt._rs_kicke_field(c, hd, out, NI);
-      check(`${spec.id}: field`, f32(out, NI).slice());
+      check(`${id}: field`, f32(out, NI).slice());
       rt._free(out); rt._rs_kick_display_free(hd); rt._rs_grid_free(g);
     }
     rt._rs_kicke_reset(c);
-    check(`${spec.id}: reset`, block(c));
+    check(`${id}: reset`, block(c));
     rt._rs_kicke_stroke(c, spec.speed(0.8), 0);
     for (let i = 0; i < 3; i++) play(1024);
-    assert.ok(peak > 1 && Number.isFinite(peak), `${spec.id} made a sound (${peak} Pa)`);
+    assert.ok(peak > 1 && Number.isFinite(peak), `${id} made a sound (${peak} Pa)`);
     rt._rs_kicke_free(c); rt._free(ins); rt._free(fro);
   }
 });

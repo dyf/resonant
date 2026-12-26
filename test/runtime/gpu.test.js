@@ -38,10 +38,6 @@ const CASES = {
   'cymbal-clean': scenario('cymbal', 64, 25.6, UI, HEARD),
   'cymbal-crash': scenario('cymbal', 64, 25.6, { ...UI, wash: 1.0 }, 1e-2, HEARD),
   'cymbal-crash-small': scenario('cymbal', 28, 12, { ...UI, wash: 1.0 }, 1e-2, HEARD),
-  // the snare's wires come off the head and slap back: contact, so a looser match over the whole run
-  'snare': scenario('snare', 64, 28, { ...UI, snares: 1, wires: 0.5 }, 1e-2, 1e-4),
-  'snare-loose-small': scenario('snare', 32, 14, { ...UI, snares: 1, wires: 0.0 }, 1e-2, 1e-4),
-  'snare-off': scenario('snare', 64, 28, { ...UI, snares: 0 }, 1e-4),
 };
 // a control moved while it rings: the ramped parameter glides through the batches the same way on both
 CASES['drum-retuned'] = { ...scenario('drum', 64, 28, UI, 1e-4), batches: [{ k: 300 }, { k: 700, ui: { tension: 0.3 } }, { k: 500 }, { k: 400, ui: { tension: 0.75 } }, { k: 600 }] };
@@ -192,13 +188,13 @@ test('the GPU matches the CPU: how loud each octave of a stroke is', { skip }, a
 
 // grids whose last cells fill a thread group only partly: a driver was seen to let that group lose a barrier, and run
 // a step behind the others, when its idle threads skipped a slot (src/engine/wgsl.js IDLE)
-for (const [instrument, sizes] of Object.entries({ drum: [40, 48, 56], cymbal: [28, 40, 48, 52, 56], snare: [40, 48, 56], hihat: [72, 80, 96] })) {
+for (const [instrument, sizes] of Object.entries({ drum: [40, 48, 56], cymbal: [28, 40, 48, 52, 56], hihat: [72, 80, 96] })) {
   test(`the GPU matches the CPU on grids of other sizes: ${instrument}`, { skip }, async () => {
     await openGpu();
     const wrong = [];
     for (const G of sizes) {
-      const { spec } = voice(CASES[{ drum: 'drum-round', cymbal: 'cymbal-clean', snare: 'snare', hihat: 'hihat-open-hit' }[instrument]]);
-      const base = CASES[{ drum: 'drum-round', cymbal: 'cymbal-clean', snare: 'snare', hihat: 'hihat-open-hit' }[instrument]], f = G / base.G;
+      const { spec } = voice(CASES[{ drum: 'drum-round', cymbal: 'cymbal-clean', hihat: 'hihat-open-hit' }[instrument]]);
+      const base = CASES[{ drum: 'drum-round', cymbal: 'cymbal-clean', hihat: 'hihat-open-hit' }[instrument]], f = G / base.G;
       const sc = { ...base, G, R: (spec.grid.gpu.R * G) / spec.grid.gpu.G, hits: base.hits.map((h) => ({ ...h, x: h.x * f, y: h.y * f })),
         batches: base.batches.map((b) => (b.finger ? { ...b, finger: b.finger.map((x) => x * f) } : b)) };
       const v = voice(sc), g = gpuVoice(v);
@@ -214,7 +210,7 @@ for (const [instrument, sizes] of Object.entries({ drum: [40, 48, 56], cymbal: [
 // joining mid-run rebuilds the kit and moves the others' state, which must carry on unbroken)
 const KITS = {
   'drum-cymbal-hihat': [CASES['drum-round'], CASES['cymbal-clean'], CASES['hihat-chick']],
-  'snare-hihat-crash': [CASES.snare, CASES['hihat-open-hit'], CASES['cymbal-crash-small']],
+  'drum-hihat-crash': [CASES['drum-star-small'], CASES['hihat-open-hit'], CASES['cymbal-crash-small']],
   'join-mid-run': [CASES['drum-star-small'], { ...CASES['hihat-open-hit'], join: 1 }, { ...CASES['cymbal-retime'], join: 2 }],
   'crash-and-chick': [CASES['cymbal-crash-small'], CASES['hihat-chick-crash']],
 };

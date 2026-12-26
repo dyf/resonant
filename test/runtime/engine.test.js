@@ -222,8 +222,8 @@ test('engine: a snare and cymbals built again play their stroke and ring on: bef
         near(got, name === 'ringing' ? alone : at[rate], `${piece}, ${name}, ${rate} Hz`);
         if (name === 'ringing') assert.ok(got.jump < 1.2 * alone.jump, `${piece}, ${rate} Hz: a corner of ${got.jump}, ${alone.jump} alone`);
       }
-    // another grid: what rings is cut (its motion is that grid's), but a late stroke still comes, where it was
-    const grid = 44, there = await rebuiltAt({ piece, gestures, at: 0, grid });
+    // another grid (the snare: its bottom head to another pitch, kHz): what rings is cut (its motion is that grid's), but a late stroke still comes, where it was
+    const grid = piece === 'snare' ? 8 : 44, there = await rebuiltAt({ piece, gestures, at: 0, grid });
     near(await rebuiltAt({ piece, gestures, lag: 0.15, at: 0.3, grid }), there, `${piece}, late, on a grid of ${grid}`);
   }
 });

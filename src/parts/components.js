@@ -213,12 +213,13 @@ if (fpos >= f(FDL)) { fpos = 0.0; }`,
  * Snare wires on a part (src/kick/model.js wireModel): WIRES strings of POINTS points, their ends held WP past the head by the
  * strainer. A point that would end the step beyond the head is pushed back: force = touch x depth + its loss, never a pull, all of
  * them at the step's end together, since a push at one point moves the head under the rest. That is solved in PASSES passes, each
- * stepping every force towards what its own depth asks (GS: small enough steps to settle), then a share MOMENTUM of the
- * way on again: 4 such passes come as near as 12 plain ones. Four classes of shapes and a quarter of the points: +x +y, -x +y, +x -y, -x -y.
+ * stepping every force towards what its own depth asks (GS: small enough steps to settle), then on again by a share of the
+ * way it came (MOMENTUM, pass by pass): 5 such passes come as near as 12 plain ones. These shares stop every shape short of its true
+ * force: one that passes it (0.7 each time did, by up to 14%) can put energy in, and the drum at rest whistled faintly at 10.6 kHz for ever. Four classes of shapes and a quarter of the points: +x +y, -x +y, +x -y, -x -y.
  * The head at the points and the pushes on it go through NV combinations of the rows (WV), which say all of them.
  * wset: a loss that stills the wires as they are first laid on the head (0: they play). QP 0: thrown off.
  */
-export const PASSES = 4, MOMENTUM = 0.7;
+export const MOMENTUM = [1, 0, 0.4, 1, 0], PASSES = MOMENTUM.length;
 export const wires = ({ WIRES, POINTS }) => {
   const HP = POINTS / 2, QP = (WIRES / 2) * HP, MV = WIRES / 2, RP = MV * HP, HALF = HP / 2, ROW = 4 * Math.ceil(HP / 4), QR = (WIRES / 2) * ROW, S = POINTS + 2, f = (x) => `${x}f`;
   const half = (code, by = ' ') => Array.from({ length: HALF }, (_, j) => code(j)).join(by);
@@ -307,7 +308,8 @@ if (QP) {
         }
         for (unsigned q = 0; q < ${QR}; q++) FOUR(hd, gf, q)
       } else for (unsigned e = 0; e < 4; e++) for (unsigned q = 0; q < ${QR}; q++) hd[e][q] = 0;
-      const float on = it + 1 < ${PASSES} ? ${f(MOMENTUM)} : 0.0f;
+      static const float MO[${PASSES}] = { ${MOMENTUM.map((m) => f(m.toFixed(1))).join(', ')} };
+      const float on = MO[it];
       for (unsigned e = 0; e < 4; e++) for (unsigned q = 0; q < ${QR}; q++) {
         const float d = de[e][q] - wim*ff[e][q] - hd[e][q], want = d > 0.0f ? kk*d - wq[e][q] : 0.0f;
         const float n_ = pa_max(0.0f, ff[e][q] + (want - ff[e][q])*st[q]);

@@ -158,18 +158,21 @@ template <class A> void io(A &a, KickParams &x) {
   a(x.a, x.L, x.sigB, x.sigR, x.HB, x.HR, x.E, x.nu, x.fB, x.fR, x.portR, x.portX, x.fmaxB, x.fmaxR, x.fmaxCav, x.beatX,
     x.beatRad, x.t60, x.hfDb, x.cavQ, x.portQ, x.strikeAt, x.keep, x.maxModes, x.beaterMass, x.mic, x.radOff, x.topMic,
     x.frontDist, x.whole, x.lugSpread, x.lugTurn, x.mount, x.hfLevel, x.friction,
-    x.airMass, x.t60R, x.portLoss, x.direct, x.foot, x.leg, x.back, x.micCut, x.airLoss, x.pillow);
+    x.airMass, x.t60R, x.portLoss, x.direct, x.foot, x.leg, x.back, x.micCut, x.airLoss, x.pillow, x.floor, x.wires);
 }
 template <class A> void io(A &a, HeadMode &x) { a(x.head, x.m, x.j, x.w, x.norm, x.Jm1, x.kin, x.reach, x.lam, x.vol, x.sg); }
 template <class A> void io(A &a, AirMode &x) { a(x.m, x.s, x.p, x.w, x.Js, x.sk, x.sg); }
 template <class A> void io(A &a, LugShapes::Shape &x) { a(x.m, x.j, x.sg); }
 template <class A> void io(A &a, LugShapes &x) { a(x.shapes, x.V, x.lam, x.jj, x.axi); }
+template <class A> void io(A &a, WireModel &x) {
+  a(x.QP, x.NV, x.ends, x.WV, x.FQ, x.GG, x.GS, x.wc, x.wp, x.im, x.kc, x.dck, x.wloss, x.wbend);
+}
 template <class A> void io(A &a, KickModel &x) {
   a(x.P, x.fs, x.h, x.M, x.Mb, x.Mr, x.port, x.NC);
   a(x.A1, x.A2, x.K1, x.K2, x.UD, x.UDH, x.LAM, x.KIN, x.VOL, x.W, x.TOP0, x.TOS0, x.TOP, x.TOS);
   a(x.CW, x.B1, x.B2, x.CUDH, x.OUT, x.rowPtr, x.col, x.val, x.betaB, x.betaR, x.stretch);
   a(x.room.Mm, x.room.Rm, x.room.Mf, x.room.Rf, x.room.Cf, x.beaterMass, x.front.delay, x.front.gain);
-  a(x.ids, x.kept, x.cav, x.lugs);
+  a(x.ids, x.kept, x.cav, x.lugs, x.floorDelay, x.wires);
 }
 template <class A> void io(A &a, KickDisplay &x) { a(x.idx, x.basis); }
 template <class A> void io(A &a, KickShow &x) { a(x.display, x.ix, x.scale, x.NN); }

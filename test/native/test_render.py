@@ -5,7 +5,7 @@ natively the kernels round differently (FMA, vectors of 8: test_kernels.py), so 
     cmake --build build-native && uv run pytest test/native/test_render.py
 
 - each piece alone, one stroke: its first 2 ms within -75 dB (measured -82 at worst: the crash, the ride; chaos
-  grows from there, to -36 dB by 50 ms for the crash). The kick and the toms within -50 dB: the beater's or stick's
+  grows from there, to -36 dB by 50 ms for the crash). The kick, snare and toms within -50 dB: the beater's or stick's
   contact amplifies the kernels' rounding while it lasts (a tom: 4e-7 of the peak at the first sample that differs,
   2e-4 by the contact's end, steady after), -59 measured;
 - the pieces that are not chaotic (the shaped drum, kick, toms, bass, guitar): every stem of whole scores within -40
@@ -30,7 +30,7 @@ import renders as R
 pytestmark = pytest.mark.skipif(not R.EXE.exists() or not (R.ROOT / 'dist' / 'runtime' / 'runtime_test.mjs').exists(),
                                 reason='needs the native runtime and the engine: cmake --build build-native && npm run runtime')
 ONSET_LIMIT, CONTACT_LIMIT, LINEAR_LIMIT = -75, -50, -40
-CONTACT = {'kick', 'tom1', 'floor'}
+CONTACT = {'kick', 'snare', 'tom1', 'floor'}
 CHAOTIC = {'snare', 'hihat', 'crash', 'ride'}
 CHAOS_LIMIT, MIX_LIMIT = {'spectrum': 1.5, 'envelope': 1.5}, {'spectrum': 1.2, 'envelope': 0.6}
 

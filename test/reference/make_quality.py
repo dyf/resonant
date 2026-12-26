@@ -5,7 +5,7 @@ simulation rate). The reference is what the offline renders play: the CPU on the
 the grids the defaults were tuned on against recordings (docs/headless.md, "Against real instruments").
 
 For each option: err, the RMS over octave bands (125 Hz to 8 kHz) and two windows (the stroke's first half second,
-then to 2 s) of its level's difference from the reference's in dB, each band's difference capped at 20 dB (a band
+then to 2 s; the snare's shorter: QUICK) of its level's difference from the reference's in dB, each band's difference capped at 20 dB (a band
 the grid can't play at all counts as 20, not 45), together with how much more tonal it rings than the reference (dB:
 flatness, the spectrum's geometric over its arithmetic mean from 1 to 6 kHz while it rings, 0.3-1.5 s; a plate that
 rings as a few bare tones, a whistle, can have the right level in every octave), a cymbal's the mean of STROKES
@@ -33,7 +33,10 @@ import resonant  # noqa: E402
 FS = 48000
 BANDS = (125, 250, 500, 1000, 2000, 4000, 8000)
 WINDOWS = ((0.0, 0.5), (0.5, 2.0))
+QUICK = {'snare': ((0.0, 0.03), (0.03, 0.1), (0.1, 0.2), (0.2, 0.3))}   # a sound that is over sooner: its options differ in how its buzz fades
 CAP = 20
+FLOOR = 60   # dB under the reference's loudest octave as it is struck: quieter than this is not heard, so it doesn't count
+TOP = {'snare': (16000,)}   # octaves counted besides BANDS: the snare's options differ most in its buzz's top
 # the options: grid sizes on each backend, coarsest first
 PLANS = {
     # (the GPU's 64² runs under real time with a real cymbal's losses and air: src/instruments/cymbal.js)
@@ -49,14 +52,14 @@ PLANS = {
 DEFAULT = {'cpu': {'crash': 36, 'ride': 36, 'hihat': 72, 'snare': 6, 'drum': 64},
            'gpu': {'crash': 48, 'ride': 48, 'hihat': 72, 'drum': 64}}
 # costs measured in the page's WebAssembly instead (on a 9900X, the kernel alone): 4 cells to a vector there, 8 natively
-PAGE_COST = {'hihat': {80: 1.28}}
+PAGE_COST = {'hihat': {80: 1.28}, 'snare': {4: 0.93, 6: 1.0, 8: 1.2, 10: 1.55, 12: 1.71, 14: 2.07}}
 RATES = (40000, 32000)
 RATE_PIECES = ('kick', 'snare', 'hihat', 'tom1', 'tom2', 'floor', 'crash', 'ride', 'drum', 'bass', 'guitar')
 
 
 # (of 8, the GPU's hi-hat came out anywhere from 2.9 to 4.3 dB, enough to move it to a CPU too slow for it; of 24,
 # within the solver's margin of the CPU's on the same grid. The rest ring alike from strokes a hair apart: one)
-STROKES = {'hihat': 24, 'crash': 8, 'ride': 8}
+STROKES = {'hihat': 24, 'crash': 8, 'ride': 8, 'snare': 8}
 
 
 def render(piece, backend='cpu', grid=None, rate=None, seconds=2.2, vel=0.7):
@@ -94,10 +97,10 @@ def flatness(x, a=0.3, b=1.5, lo=1000, hi=6000, n=4096):
     return float(np.median(vals))
 
 
-def levels(x):
+def levels(x, piece=None):
     """what err compares: the octave bands' levels by window, and the ring's flatness"""
-    oct_ = [octave(x, f) for f in BANDS]
-    return (np.array([[10 * np.log10(np.mean(o[int(a * FS):int(b * FS)]**2) + 1e-20) for o in oct_] for a, b in WINDOWS]),
+    oct_ = [octave(x, f) for f in BANDS + TOP.get(piece, ())]
+    return (np.array([[10 * np.log10(np.mean(o[int(a * FS):int(b * FS)]**2) + 1e-20) for o in oct_] for a, b in QUICK.get(piece, WINDOWS)]),
             flatness(x))
 
 
@@ -106,7 +109,7 @@ def heard(piece, backend='cpu', grid=None, rate=None):
     n = STROKES.get(piece, 1)
     vels = [0.7 + 0.001 * (i - n // 2) for i in range(n)]
     with ThreadPoolExecutor(8 if backend == 'cpu' else 1) as ex:
-        got = list(ex.map(lambda v: levels(render(piece, backend, grid, rate, vel=v)[0]), vels))
+        got = list(ex.map(lambda v: levels(render(piece, backend, grid, rate, vel=v)[0], piece), vels))
     return np.mean([L for L, _ in got], 0), float(np.exp(np.mean([np.log(f + 1e-12) for _, f in got])))
 
 
@@ -119,8 +122,11 @@ def cost(piece, grid):
 def err(got, ref):
     """dB: the octave bands' RMS difference, and how much more tonal it rings than ref (none if as noisy or more)"""
     L, flat = got
-    d = np.clip(L - ref[0], -CAP, CAP)
+    low = ref[0][0].max() - FLOOR
+    d = np.clip(np.maximum(L, low) - np.maximum(ref[0], low), -CAP, CAP)
     tone = float(np.clip(10 * np.log10((ref[1] + 1e-12) / (flat + 1e-12)), 0, CAP))
+    if ref[0][-1].max() < low or len(ref[0]) > len(WINDOWS):
+        tone = 0.0   # (it has rung out before then)
     return float(np.sqrt(np.mean(d**2) + tone**2))
 
 

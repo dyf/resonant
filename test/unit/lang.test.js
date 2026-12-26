@@ -74,6 +74,6 @@ test('controls: outputs set once, unconditionally, never read; the portable buil
   assert.match(emit(ast, 'cpp', { control: true, output: (n) => `out[${n === 'a' ? 0 : 1}]` }), /out\[0\] = resonant::pm::pow\(t, 1\.5\);\nout\[1\] = resonant::pm::exp\(std::ceil\(t\)\);/);
   // every instrument's compile; an unset or null setting takes its input's default
   for (const spec of Object.values(INSTRUMENTS)) assert.doesNotThrow(() => compileControl(spec), spec.name);
-  const s = INSTRUMENTS.snare, ui = { tension: 0.5, damp: 0.3 };
-  assert.deepEqual(controlOf(s).setParams(ui, 48000, 2, 30), controlOf(s).setParams({ ...ui, wires: 0.5, snares: null }, 48000, 2, 30));
+  const s = INSTRUMENTS.cymbal, ui = { shape: 'crash', tension: 0.5, damp: 0.3 };
+  assert.deepEqual(controlOf(s).setParams(ui, 48000, 2, 30), controlOf(s).setParams({ ...ui, wash: 0.5, size: null }, 48000, 2, 30));
 });

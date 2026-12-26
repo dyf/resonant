@@ -3,7 +3,7 @@
  * src/instruments and src/core/kit.js (docs/native.md, step 3, module 9). Needs npm run runtime.
  *
  * Every instrument's controls and the kit's pieces as emitted; each instrument's defaults; and over random
- * settings (some unset, taking the formulas' own defaults), to the bit: the kick's and toms' model parameters,
+ * settings (some unset, taking the formulas' own defaults), to the bit: the kick's, toms' and snare's model parameters,
  * beaters, speeds, holds and mic gains; the strings' tables, amps, plucks and pull-offs on every string and fret,
  * hold damping and where notes are placed; the chords and the pedal's rates.
  */
@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { kick } from '../../src/instruments/kick.js';
+import { snare } from '../../src/instruments/snare.js';
 import { tom } from '../../src/instruments/tom.js';
 import { bass, guitar, CHORDS } from '../../src/instruments/strings.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
@@ -26,7 +27,7 @@ const skip = existsSync(MOD) ? false : 'needs the runtime built by Emscripten: n
 const rt = skip ? null : await (await import('file://' + MOD.replace(/\\/g, '/'))).default();
 const str = (s) => rt.stringToNewUTF8(s);
 const f64 = (p, n) => new Float64Array(rt.HEAPU8.buffer, p, n);
-const ALL = [...Object.values(INSTRUMENTS), kick, tom, bass, guitar];
+const ALL = [...Object.values(INSTRUMENTS), snare, kick, tom, bass, guitar];
 
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /** Calls f with C strings for each argument that is a string, freeing them after. */
@@ -56,7 +57,7 @@ const same = (a, b, what) => assert.ok(Object.is(a, b), `${what}: ${a} (C++) vs 
 test('the controls and the pieces, as emitted', { skip }, () => {
   const got = JSON.parse(rt.UTF8ToString(rt._rs_instruments_json()));
   assert.deepEqual(got.instruments, ALL.map((s) => ({
-    id: s.id, name: s.name, kind: s.kind ?? 'grid',
+    id: s.id, name: s.name, kind: s.kind ?? 'grid', cpuOnly: s.cpuOnly ?? false, detail: s.detail ? [s.detail.live, s.detail.fine, s.detail.min, s.detail.max] : null,
     controls: (s.controls ?? []).map((c) => ({ kind: c.kind, id: c.id, def: c.def ?? null, on: c.on ?? '', min: c.min ?? 0, max: c.max ?? 1, options: (c.options ?? []).map(([v]) => v) })),
   })));
   assert.deepEqual(got.pieces, Object.entries(PIECES).map(([id, p]) => ({ id, inst: p.inst, name: p.name, preset: p.preset ?? {}, mic: p.mic ?? null, at: p.at ?? null, gain: p.gain ?? 1, pan: p.pan ?? 0 })));
@@ -71,12 +72,12 @@ test('the controls and the pieces, as emitted', { skip }, () => {
   rt._free(o);
 });
 
-for (const spec of [kick, tom]) {
+for (const spec of [kick, tom, snare]) {
   test(`the ${spec.id}'s model, beater and mics from its controls`, { skip }, () => {
     const r = rng(spec.id.length * 31), o = rt._malloc(24);
     for (let i = 0; i < 3000; i++) {
-      // the formulas' own fallbacks are only for some settings (reso, port, size): leave those unset now and then
-      const ui = randomUi(spec, r, 0), opt = ['reso', 'port', 'size'];
+      // the formulas' own fallbacks are only for some settings (reso, port, size, the snare's wires): leave those unset now and then
+      const ui = randomUi(spec, r, 0), opt = ['reso', 'port', 'size', 'snares', 'wires'];
       for (const k of opt) if (r() < 0.2) delete ui[k];
       const h = settings(ui);
       const want = { ...KICK_DEFAULTS, ...spec.modelParams(ui) };

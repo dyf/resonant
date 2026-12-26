@@ -255,10 +255,11 @@ stems (with `stems=True`), the observations and inspections asked for, the rate,
 (GPU batches that came late). A mistake in the score (above) is a `ValueError` where it is made (`add`,
 `set`, `strike`, ..., `load_score`), not at the render, but for a stroke off its instrument: a piece's settings are its instrument's controls
 (`resonant pieces --controls`) and `backend`, `mic`, `gridSize`, `simRate`; a `set` event may name the
-master's `vol` and `room` too. On the CPU an offline render gives the snare and the cymbals finer grids than the
-page plays live (`grid.fine` in `src/instruments`, else the GPU's grid: snare 88, hi-hat 88, crash and ride 64; the GPU plays the
+master's `vol` and `room` too. On the CPU an offline render gives the cymbals finer grids than the
+page plays live (`grid.fine` in `src/instruments`, else the GPU's grid: hi-hat 88, crash and ride 64; the GPU plays the
 hi-hat and the cymbals on 48 live, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
-`gridSize={"cpu": 32}` chooses another. An observation is a piece's
+`gridSize={"cpu": 44}` chooses another. The snare has no grid: its size is how high its bottom head goes, in kHz (17 offline, 6 live to
+begin with; `gridSize={"cpu": 8}`: 8), and it plays on the CPU even with `backend="gpu"`. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
 modes, a string instrument's strings, the kick's beater. Sims send one every 12 blocks (32 ms at 48 kHz); an
 observation is the latest by the end of the block its time falls in.
@@ -318,9 +319,10 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | --- | --- | --- |
 | Kick, its loudest tone in the first 0.2 s (the one it was fitted to; Virtuosity's 83–85 Hz) | 30–39 Hz | 35 Hz (35–38 over the tuning) |
 | Kick, 60 dB down at 63 Hz | 0.9–2.5 s | 1.7 s |
-| Snare, its note | 218–268 Hz | 231 Hz (144–303) |
-| Snare, 60 dB down at 250, 500 Hz, 1, 4 kHz | 0.2–2.4, 0.2–2.7, 0.4–0.9, 0.2–0.7 s | 1.2, 1.5, 0.2, 0.2 s |
-| Snare's buzz at 4, 8 kHz, from 0.1 to 0.2 s, under its first 0.3 s | 29–34, 31–39 dB | 28, 29 dB |
+| Snare, its two lowest tones (from over the kit, as all of its rows) | 181, 227–233 Hz | 228 Hz (169–304 over the tuning) |
+| Snare, 60 dB down at 250, 500 Hz, 1, 4 kHz | 0.4, 0.3–0.8, 0.4–0.9, 0.4–0.5 s | 0.1, 0.4, 0.3, 0.5 s |
+| Snare's buzz at 4, 8 kHz, from 0.1 to 0.2 s, under its first 0.3 s | 27–30, 32–34 dB | 28, 34 dB |
+| Snare's buzz at 4, 8 kHz, from 0.2 to 0.3 s, the same | 39–41, 44–46 dB | 41, 47 dB |
 | Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 137, 110, 57 Hz |
 | Toms, 60 dB down at the note | 1.5–5 s | 2.2, 2.6, 4.4 s |
 | Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 26, 27 dB (24, 23 at full force) |
@@ -361,12 +363,10 @@ Still short of the real ones:
   has no recording to compare with: the recorded ones all have something in them.
 - From in front, the kick's middle (above 200 Hz) is stronger than the recorded outside mic's by 10 to 20 dB. That mic was a
   "sub" mic, very likely a loudspeaker's cone, which hears little up there; the kit's is an ideal one.
-- The snare's buzz is still 3 to 6 dB too loud at 4 and 8 kHz before 0.1 s (after that it dies within a dB or two of recorded ones, since
-  its wires lose some of each slap), and round 1 kHz the head falls too fast at first, though its level is right from
-  0.2 s on. Struck very softly, its 250 and 500 Hz ring on some 15 to 20 dB louder than in the one recorded snare
-  we have soft strokes of. On the 64² grid the page plays, there is almost nothing at 16 kHz. With the snares off, its head has
-  too little above 2 kHz and rings too long at 250 Hz to 1 kHz. Real wires lie on the bottom head; ours press on the
-  one the stick hits.
+- The snare's low note fades too fast: from 0.1 to 0.2 s its 250 Hz octave is 9 dB short, and round 1 kHz it is 13 dB short from 0.3 to 0.5 s.
+  The recorded drum also has a second tone at 181 Hz that ours lacks. With the snares off its top falls 5 dB further by 0.2 s, 15 by 0.3.
+- Live, the page's snare has less of its highs: its bottom head goes to 6 kHz to begin with (8 to 14 where there is room), 17 offline. At 6 it
+  is 7 dB short from 8 kHz up.
 - The guitar's low strings lose their highest overtones a little early.
 - The open hi-hat's highs fade too early: 9 to 12 dB too quiet above 5.6 kHz from 0.6 to 1.1 s.
 - The closed hi-hat, the weakest of its four, has too much below 5 kHz: over its first 0.3 s its spectrum centres on 5.3 kHz,

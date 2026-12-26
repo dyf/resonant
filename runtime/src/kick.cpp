@@ -1055,7 +1055,12 @@ void KickEngine::setModel(std::shared_ptr<const KickModel> m) {
   }
   static const AssemblyDef &DRUM2 = *resonant::assembly("drum2"), &SNARE2 = *resonant::assembly("snare2");
   const bool wired = old && model_->wires && m->wires;
-  std::vector<float> w0, w1, wd;   // the wires go on as they lie
+  std::vector<float> w0, w1, wd, fbuf;   // the wires go on as they lie, and what is on its way off the floor
+  const double fpos = old && snare() && model_->floorDelay == m->floorDelay ? c_->get("fpos") : -1;
+  if (fpos >= 0) {
+    const auto a = c_->array("fbuf");
+    fbuf.assign(a.begin(), a.end());
+  }
   if (wired)
     for (auto [name, v] : {std::pair{"w0", &w0}, {"w1", &w1}, {"wd", &wd}}) {
       const auto a = c_->array(name);
@@ -1082,6 +1087,10 @@ void KickEngine::setModel(std::shared_ptr<const KickModel> m) {
     for (const auto &[k, v] : old->s) c_->set(k, v);
     if (wired)
       for (auto [name, v] : {std::pair{"w0", &w0}, {"w1", &w1}, {"wd", &wd}}) std::copy(v->begin(), v->end(), c_->array(name).begin());
+    if (fpos >= 0) {
+      std::copy(fbuf.begin(), fbuf.end(), c_->array("fbuf").begin());
+      c_->set("fpos", fpos);
+    }
     setTop(mic());   // the close mic's history through the new weights
   } else if (model_->wires) {
     settle();
@@ -1091,7 +1100,11 @@ void KickEngine::setModel(std::shared_ptr<const KickModel> m) {
 void KickEngine::settle() {
   // laid flat across the head they pull it up and rattle on it for a moment: that moment, played ahead of time with a loss that stills them
   c_->set("wset", 300 * model_->h);
-  c_->run(unsigned(jsRound(0.075 * model_->fs)));
+  for (unsigned left = unsigned(jsRound(0.075 * model_->fs)); left;) {
+    const unsigned n = std::min(OUT_MAX, left);
+    c_->run(n);
+    left -= n;
+  }
   c_->set("wset", 0);
   auto buf = c_->array("fbuf"), line = c_->array("dbuf");
   std::fill(buf.begin(), buf.end(), 0.0f);
@@ -1107,8 +1120,9 @@ void KickEngine::rebuild(std::shared_ptr<const KickModel> m) {
     const auto a = c_->array(n);
     return std::vector<float>(a.begin(), a.end());
   };
-  const std::vector<float> kin = take("KIN"), top = mic(), line = take("dbuf");
-  const std::size_t pos = std::size_t(c_->get("dpos"));
+  const std::vector<float> kin = take("KIN"), top = mic(), line = take("dbuf"), under = snare() ? take("fbuf") : std::vector<float>{};
+  const std::size_t pos = std::size_t(c_->get("dpos")), upos = snare() ? std::size_t(c_->get("fpos")) : 0;
+  const bool wired = was->wires && m->wires;
   setModel(std::move(m));
   // one step back is as far back as the new step is long
   const double ratio = was->fs / model_->fs;   // the new step over the old
@@ -1119,17 +1133,22 @@ void KickEngine::rebuild(std::shared_ptr<const KickModel> m) {
   if (ratio != 1) {
     back("u", "up");
     back("q", "qp");
+    if (wired) back("w0", "w1");
     for (const char *r : {"r_batter", "r_reso"}) c_->set(r, c_->get(r) * ratio);   // ~ G sqrt(2 beta), beta scaled by h^2
   }
-  // the front mic's delay: what is on its way there, at the new spacing (oldest first)
-  const auto to = c_->array("dbuf");
-  const std::size_t D = line.size(), N = to.size();
-  for (std::size_t j = 0; j < N; j++) {
-    const double x = std::clamp((double(j) + 0.5) * double(D) / double(N) - 0.5, 0.0, double(D - 1)), f = x - std::floor(x);
-    const std::size_t i = std::size_t(x);
-    to[j] = float((1 - f) * line[(pos + i) % D] + f * line[(pos + std::min(i + 1, D - 1)) % D]);
-  }
-  c_->set("dpos", 0);
+  // what is on its way to the front mic, and off the floor: at the new spacing (oldest first)
+  const auto onWay = [&](const char *buf, const char *at, const std::vector<float> &line, std::size_t pos) {
+    const auto to = c_->array(buf);
+    const std::size_t D = line.size(), N = to.size();
+    for (std::size_t j = 0; j < N; j++) {
+      const double x = std::clamp((double(j) + 0.5) * double(D) / double(N) - 0.5, 0.0, double(D - 1)), f = x - std::floor(x);
+      const std::size_t i = std::size_t(x);
+      to[j] = float((1 - f) * line[(pos + i) % D] + f * line[(pos + std::min(i + 1, D - 1)) % D]);
+    }
+    c_->set(at, 0);
+  };
+  onWay("dbuf", "dpos", line, pos);
+  if (!under.empty() && snare()) onWay("fbuf", "fpos", under, upos);
   // where the last stroke landed, and the close mic as it stands to it
   setKin(was->KIN == model_->KIN ? kin : model_->KIN);
   setTop(was->TOP0 == model_->TOP0 && was->TOS0 == model_->TOS0 ? top : mic());
@@ -1213,6 +1232,12 @@ void KickEngine::reset() {
     setBeater(*beater_);
     events_.clear();
     return;
+  }
+  if (snare()) {   // retuned since: its wires laid on it afresh
+    const auto m = std::move(model_);
+    model_.reset();
+    events_.clear();
+    return setModel(m);
   }
   for (const char *k : {"u", "up", "F_", "q", "qp", "z", "dbuf"}) {
     auto a = c_->array(k);

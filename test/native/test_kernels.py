@@ -5,13 +5,13 @@ Needs the native build and the traces:
     node build/native.js && node test/native/trace.js
     uv run pytest test/native
 
-The two builds round differently (FMA, vectors of 8 rather than 4), and the snare and the cymbals are chaotic, so a
+The two builds round differently (FMA, vectors of 8 rather than 4), and the cymbals are chaotic, so a
 replayed second drifts apart (kernels.py prints how far). The checks:
 
 - from each checkpoint (every 25 calls), one call: the waveform within -60 dB of the voice's loudest, an error of
   0.1% of the stroke. Calibrated: native measured -69 dB at worst (the cymbal), and a 1e-7 nudge of native against
-  itself moves as much; a 0.1% error at a stroke reads -60. (Two calls were too long: the snare's wires are a
-  threshold, and one cell flipping between touching and not jumps the sound by ~-20 dB within ~100 samples.)
+  itself moves as much; a 0.1% error at a stroke reads -60. (Two calls are too long where plates
+  touch: one cell flipping between touching and not jumps the sound by ~-20 dB within ~100 samples.)
 - the drum, which is not chaotic: its whole second within -70 dB (-77 measured).
 """
 import hashlib
@@ -39,7 +39,7 @@ def traces():
     return K.traces()
 
 
-@pytest.mark.parametrize('id', ['drum', 'snare', 'cymbal', 'hihat'])
+@pytest.mark.parametrize('id', ['drum', 'cymbal', 'hihat'])
 def test_checkpoints(lib, traces, id):
     t, data = traces[id]
     pairs = K.checkpoints(lib, id, t, data, 1)
@@ -56,7 +56,7 @@ def signless(state):
     return w
 
 
-@pytest.mark.parametrize('id', ['drum', 'snare', 'cymbal', 'hihat'])
+@pytest.mark.parametrize('id', ['drum', 'cymbal', 'hihat'])
 def test_parts_same_bits(lib, traces, id):
     """a batch as 2, 3, 4 or 6 parts at once (runPart, each on a thread of its own: step 12) gives the bits one part
     gives: the samples and the whole state after, from two checkpoints, two calls each (the first hit ringing, the

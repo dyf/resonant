@@ -60,7 +60,7 @@ test('the build\'s templates are the ones made on demand, and carry nothing but 
   for (const kind of KINDS) for (const WG of KIT_WG) assert.equal(T.modal[kind.name][WG].length, 2);
   // JSON round trip: what the page's bundle carries works the same
   const J = JSON.parse(JSON.stringify(T));
-  const spec = INSTRUMENTS.snare, grid = gridOf(spec, 40), voices = [{ spec, grid, bases: B(1) }];
+  const spec = INSTRUMENTS.drum, grid = gridOf(spec, 40), voices = [{ spec, grid, bases: B(1) }];
   globalThis.__RESONANT_WGSL_BUILT__ = true; globalThis.__RESONANT_WGSL__ = J;
   try { assert.equal(kitFromTemplates(voices, 256).code, genWGSLKit(voices, 256).code); } finally { delete globalThis.__RESONANT_WGSL_BUILT__; delete globalThis.__RESONANT_WGSL__; }
 });

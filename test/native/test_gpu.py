@@ -94,7 +94,7 @@ def windows_db(x, rate=48000, win=0.125):
     return np.array([20 * np.log10(np.abs(x[i:i + n]).max() + 1e-12) for i in range(0, len(x), n)])
 
 
-SPEC_OF = {'drum': 'drum', 'snare': 'snare', 'hihat': 'hihat', 'crash': 'cymbal', 'ride': 'cymbal'}
+SPEC_OF = {'drum': 'drum', 'hihat': 'hihat', 'crash': 'cymbal', 'ride': 'cymbal'}
 
 
 def on_gpu_grids(score):
@@ -133,7 +133,7 @@ def test_render_matches_the_cpu(name):
 # and 0.28; the others (their contacts amplify it) stayed within -50 dB. A stroke 10% softer moved the crash, ride,
 # snare and hi-hat 0.90 to 1.46 dB in spectrum (their envelopes 0.41-0.72: no use) and a tom to -9 dB.
 GPU_LINEAR_DB = -40                               # the pieces that are not chaotic: their waveform
-GPU_CHAOS = {'spectrum': 0.6, 'envelope': 1.0}    # the snare, hi-hat, crash, ride
+GPU_CHAOS = {'spectrum': 0.6, 'envelope': 1.0}    # the snare (on the CPU, as everywhere), hi-hat, crash, ride
 GPU_MIX = {'spectrum': 0.5, 'envelope': 0.6}      # the groove
 CHAOTIC = {'snare', 'hihat', 'crash', 'ride'}
 
