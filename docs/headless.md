@@ -384,12 +384,13 @@ Still short of the real ones:
 
 ## Speed
 
-The groove (8 s) renders natively in 1.01 s on all threads (about 8 times real time), against 1.50 s with a
-thread a voice: step 12 splits the slowest voice, the hi-hat, by rows (`docs/native.md`, step 12, measured on a
-Ryzen 9 9900X). Those are at the grids the page plays live, before the hi-hat was stiffened (above): it takes
-2.1 times the work since. `examples/groove.json` run to 8 s on those grids went from 1.39 s on all threads to 1.98
-(3.05 to 4.65 s on one), and the hi-hat alone from 1.34 to 2.87 s, best of 3. An offline render now takes the finer ones (above),
-at about a third of the speed: `examples/groove.json` (6 s) in 2.9 s, against 1.0 s; `gridSize` has the old ones back.
-Since the hi-hat's rims were set free and it was stiffened 4.7 times (December 2026: 19 steps a sample on its offline
-88²), the groove takes 13.2 s offline (best of 2, 24 threads); `gridSize={"cpu": 48}` on the hi-hat plays it at the
-GPU's live size.
+On a Ryzen 9 9900X (24 threads), best of 2, `examples/groove.json` (6 s) renders natively:
+
+| | all threads | one |
+| --- | --- | --- |
+| At the grids the page plays on a CPU (hi-hat 72², crash 36²) | 3.3 s | 10.0 s |
+| Its hi-hat alone | 2.5 s | 5.7 s |
+| Offline (the default) | 12.0 s | |
+| Offline, `gridSize={"cpu": 72}` on the hi-hat | 6.3 s | |
+
+The hi-hat is the slowest voice, so its rows are split across threads (`docs/native.md`, step 12).
