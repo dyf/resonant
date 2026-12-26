@@ -96,89 +96,6 @@ class GpuTimed : public Base {
   unsigned frames_ = 0;
 };
 
-/* ------------------------------ the hi-hat's schedule ------------------------------ */
-
-constexpr double MM = 0.14;   // the hi-hat's displacement units per millimetre
-
-/** The run's memory (src/instruments/hihat.js schedule's mem): the facing pairs, the running average. */
-struct HatMemory {
-  const Grid *grid = nullptr;
-  unsigned off = 0;
-  std::vector<std::uint32_t> pairs;
-  double gapMin = INFINITY;
-  std::vector<float> mean;
-  std::uint64_t vis = 0;
-  bool off_ = false;
-};
-
-int paramIndex(const Spec &spec, std::string_view name) {
-  const auto it = std::find(spec.params.begin(), spec.params.end(), name);
-  return it == spec.params.end() ? -1 : int(it - spec.params.begin());
-}
-
-/**
- * GPU work the hi-hat can skip for the next batch: cx 0 (no edge exchange) while the cymbals can't meet during it;
- * vk 0 (no crash) while the vibration's stretching is small and no hit is starting. v: the latest state read back.
- */
-void hatSchedule(const Spec &spec, std::vector<double> &P, const Grid &grid, const Excitation &ex, const float *u,
-                 std::uint64_t visSeq, double fs, HatMemory &c) {
-  if (!u) return;
-  if (c.grid != &grid) {
-    c = HatMemory{};
-    c.grid = &grid;
-    c.off = grid.G / 2;
-    const auto gi = std::find(spec.fields.begin(), spec.fields.end(), "gap") - spec.fields.begin();
-    const std::vector<float> &gap = grid.fields[std::size_t(gi)];
-    for (std::uint32_t k : grid.ix)
-      if (gap[k] < 1e8 && grid.inside[k + c.off]) {
-        c.pairs.push_back(k);
-        c.gapMin = std::min(c.gapMin, double(gap[k]));
-      }
-  }
-  const double since = (ex.samp - ex.lastHit) / fs;
-  const double hitBound = since < 0.3 ? 0.6 : 0;
-  const Actuator &a = ex.act;
-  const bool moving = std::abs(a.v) > 0.05 || std::abs(a.T - a.z) > 0.01;
-  double At = 0, Ab = 0;
-  for (std::uint32_t k : c.pairs) {
-    At = std::max(At, double(std::abs(u[k])));
-    Ab = std::max(Ab, double(std::abs(u[k + c.off])));
-  }
-  const bool open = !moving && c.gapMin + std::min(a.z, a.T) - (At + Ab + hitBound) > 1 * MM;
-  // the crash is only dropped while the cymbals are apart and quiet; once dropped it stays off until the next hit
-  // or until they come together
-  if (!open || since < 0.05) c.off_ = false;
-  bool crash = !open || since < 0.05;
-  const int vk = paramIndex(spec, "vk"), mu2 = paramIndex(spec, "mu2"), cx = paramIndex(spec, "cx");
-  // the running average follows every state read back, not only those the test below sees: started from the state
-  // it was tested against and moved only there, the vibration read nothing at the first test
-  if (c.mean.empty()) c.mean.assign(u, u + grid.NN);
-  if (c.vis != visSeq) {
-    c.vis = visSeq;
-    for (std::uint32_t k : grid.ix) c.mean[k] = float(0.8 * c.mean[k] + 0.2 * u[k]);
-  }
-  if (!crash && !c.off_ && P[std::size_t(vk)] > 0) {
-    const long G = long(grid.G);
-    // under 0.1% of the bending stiffness (as src/instruments/hihat.js: the reasons there)
-    // (slopes per cell: a coarser grid's are larger for the same motion, by its cells' size against the tuned
-    // grid's: src/instruments/hihat.js R_TUNED, not the GPU's default since that is a smaller grid than the tuned)
-    const double cell = spec.tunedR / grid.R;
-    const double lim = (0.001 * P[std::size_t(mu2)]) / P[std::size_t(vk)] * cell * cell;
-    const auto d = [&](long k) { return double(u[k]) - double(c.mean[std::size_t(k)]); };
-    for (std::uint32_t k : grid.ix) {
-      const long q = long(k);
-      const double gx = 0.5 * (d(q + 1) - d(q - 1)), gy = 0.5 * (d(q + G) - d(q - G));
-      if (0.5 * (gx * gx + gy * gy) > lim) {
-        crash = true;
-        break;
-      }
-    }
-    if (!crash) c.off_ = true;
-  }
-  P[std::size_t(cx)] = open ? 0 : 1;
-  if (!crash) P[std::size_t(vk)] = 0;
-}
-
 /* ------------------------------ a grid instrument ------------------------------ */
 
 /** Grid on the GPU, modes beside it; both send their samples to the ring voice (which applies the pickup). */
@@ -193,7 +110,6 @@ class GpuGridVoice : public GpuTimed<Voice> {
     setup(std::move(ui), mic);
     draining_ = false;
     lastVis_.reset();
-    hat_ = HatMemory{};
     produced_.reset();
     frames_ = 0;
     GpuKernel *k = gpu_.addVoice(spec_, grid_);   // part of the kit: one dispatch for every GPU voice
@@ -392,12 +308,9 @@ class GpuGridVoice : public GpuTimed<Voice> {
     }
     const unsigned Kd = K_;
     const bool send = clock.running;
-    // instruments that know when parts of the GPU work don't matter (the hi-hat) say so per batch
-    std::vector<double> P = P_;
-    if (spec_.id == "hihat") hatSchedule(spec_, P, grid_, ex_, lastVis_ ? lastVis_->v.data() : nullptr, lastVis_ ? lastVis_->seq : 0, fs_, hat_);
     Excitation ex = ex_;
     std::vector<std::uint8_t> block(lay_.size);
-    packParams(spec_, lay_, ex, P.data(), K_, k, fs_, block.data());
+    packParams(spec_, lay_, ex, P_.data(), K_, k, fs_, block.data());
     GpuOn on;
     on.samples = [this, send](std::vector<float> &&s) {
       if (send) ring_->samples(s, fs_);
@@ -434,7 +347,6 @@ class GpuGridVoice : public GpuTimed<Voice> {
   std::optional<Vis> lastVis_;
   std::uint64_t visSeq_ = 0;
   std::optional<double> gridSince_;
-  HatMemory hat_;
   Pickup pickup_{0, 1};         // for telling silence: the ring has its own
   std::vector<float> heard_;
   int modesFor_ = 0;

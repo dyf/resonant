@@ -48,7 +48,7 @@ int main(int argc, char **argv) {   // the instruments to run (none: all of them
     v->P = paramsFor(s, none, fs, v->K, R);
     v->ex.mk = v->grid.ix[v->grid.ix.size() / 2];
     v->ex.frad = 0.05 * R;
-    addHit(v->ex, {G / 2.0 + 1.3, G / 2.0 - 2.1, 0.06 * R, 1.0, 24, 3});
+    addHit(v->ex, {G / (s.plate > 0 ? 4.0 : 2.0) + 1.3, G / 2.0 - 2.1, 0.06 * R, 1.0, 24, 3});
     voices.push_back(std::move(v));
   }
   GpuKernel *kick = gpu->addModalVoice("kick", "drum2");   // in the kit, idle (nothing loaded: its sample count stays 0)

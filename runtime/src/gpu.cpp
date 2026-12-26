@@ -16,7 +16,10 @@ namespace resonant {
 namespace {
 constexpr unsigned MAX_IN_FLIGHT = 3;
 // an instrument with a stick (src/engine/stick.js wgslStick: STICK_AT, SHELL_WAS, STICK_STATE, GPU_RING, LOW_RING, EAR_BATCH, EAR_ENTRIES)
-constexpr unsigned STICK_AT = 8, SHELL_WAS = 4 * 24 + STICK_SHAPES + 6, STICK_STATE = SHELL_WAS + 1, GPU_RING = 512, LOW_RING = 1024, EAR_BATCH = 128, EAR_ENTRIES = 5, STICK_ROWS = 512;
+constexpr unsigned STICK_AT = 8, SHELL_WAS = 4 * 24 + STICK_SHAPES + 6, STICK_STATE = SHELL_WAS + 1, GPU_RING = 512, LOW_RING = 1024, EAR_BATCH = 128, STICK_ROWS = 512;
+constexpr unsigned AIR_KEPT = 6;   // what a cell of two facing plates keeps of the air (wgsl-split.js)
+/** The most entries earTable makes a cell: two, and a block's from every direction; of two plates, two more for each of pairTable's. */
+unsigned earEntries(const Spec &s) { return s.plate > 0 ? 8 : 5; }
 constexpr unsigned MAX_FRAME_JOBS = 16;   // batches a frame can time (the kit's share one)
 // natively callbacks run inside process(); in the browser they come from the event loop
 #ifdef __EMSCRIPTEN__
@@ -235,7 +238,7 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   } else {
     k->order = grid.ix;
   }
-  if (spec.stick) k->grid = grid;
+  if (spec.stick) k->grid = spec.plate > 0 ? plateGrid(grid, spec.plate) : grid;   // what the microphone's tables are for
   const Layout lay = layout(spec);
   k->block.assign(lay.size, 0);
   k->stepsWord = unsigned(lay.off("steps"));
@@ -244,13 +247,13 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   using namespace wgsl;
   k->words[ST] = NN * 3 + STICK_AT + (spec.stick ? STICK_STATE : 0);
   k->words[TAPE] = TAPE_CAPACITY;
-  k->words[CR] = unsigned(spec.carries.size()) * NI;
-  const unsigned ears = spec.stick ? EAR_ENTRIES * NN : 0;   // the most entries earTable makes: two a cell, and a block's from every direction
-  k->words[CP] = spec.stick ? GPU_RING * (NN + NN / 4) + LOW_RING / 4 * EAR_SHAPES + (EAR_BATCH / 4 + 1) * (NN / 4) + STICK_ROWS * STICK_SHAPES : coupled ? 3 * NN : 0;
+  k->words[CR] = unsigned(spec.carries.size() + (k->split ? AIR_KEPT : 0)) * NI;
+  const unsigned EN = unsigned(k->grid.NN), ears = spec.stick ? earEntries(spec) * EN : 0;
+  k->words[CP] = spec.stick ? GPU_RING * (EN + EN / 4 + (k->split ? 2 * EN : 0)) + LOW_RING / 4 * EAR_SHAPES + (EAR_BATCH / 4 + 1) * (EN / 4) + STICK_ROWS * STICK_SHAPES : coupled ? 3 * NN : 0;
   k->words[FLD] = unsigned(spec.fields.size()) * NN;
   k->words[PSI] = !coupled ? 0 : spec.coupling == CouplingKind::stretch ? NN : (spec.airyModes + 2) * NI;
-  if (ears) k->words[PSI] += ears + EAR_SHAPES * NN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES + SHELL_SHAPES * SHELL_SHAPES;
-  k->words[IX] = NI + (ears ? 3 + ears : 0);
+  if (ears) k->words[PSI] += ears + EAR_SHAPES * EN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES + SHELL_SHAPES * SHELL_SHAPES;
+  k->words[IX] = NI + (ears ? 4 + ears : 0);
   k->words[XB] = k->split ? 4 + 4 * NN : 0;
   for (int r = 0; r < 9; r++) {
     k->has[r] = r != MD;
@@ -269,8 +272,9 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   }
   put(raw, IX, 0, raw->order.data(), raw->order.size() * 4);
   if (spec.shell) {
-    const std::vector<float> inv = shellInverse(grid);
-    put(raw, PSI, std::size_t(NN + ears + EAR_SHAPES * NN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES) * 4, inv.data(), inv.size() * 4);
+    const Grid &k_grid = raw->grid;
+    const std::vector<float> inv = shellInverse(k_grid);
+    put(raw, PSI, std::size_t(NN + ears + EAR_SHAPES * EN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES) * 4, inv.data(), inv.size() * 4);
   }
   writeCoupling(raw, float(std::sqrt(2 * VK_EPS)));
   return raw;
@@ -491,19 +495,36 @@ void GpuEngine::listen(GpuKernel *k) {
   std::memcpy(&K, k->block.data() + 4 * lay.off("K"), 4);
   const double fs = std::round(1 / (double(ah) * K));
   if (k->ear[0] == mk && k->ear[1] == height && k->ear[2] == travel && k->ear[3] == strike && k->ear[4] == fs) return;
-  const EarTable t = earTable(k->grid, mk, height, travel);
+  const std::uint32_t key = mk;
+  const bool two = k->spec->plate > 0;
+  if (two) {   // the microphone's cell on one plate's own grid (as grid.cpp plateCell)
+    const unsigned G = k->G, H = G / 2;
+    mk = (std::clamp(mk / G, H / 2, H / 2 + H - 1) - H / 2) * H + mk % G % H;
+  }
+  const std::size_t EN = k->grid.NN, room = earEntries(*k->spec) * EN;
+  EarTable t = earTable(k->grid, mk, height, travel);
+  std::uint32_t pairs = 0;
   std::vector<std::uint32_t> what{std::uint32_t(t.source.size())};
   for (std::uint32_t g = 0; g + 1 < t.start.size(); g++)
     for (std::uint32_t e = t.start[g]; e < t.start[g + 1]; e++) what.push_back(std::min(g, GPU_RING - EAR_BATCH) << 20 | t.source[e]);
+  if (two) {   // behind it, what the plates' difference sends
+    const PairTable q = pairTable(k->grid, mk, height, travel, t.first);
+    for (std::uint32_t g = 0; g + 1 < q.start.size(); g++)
+      for (std::uint32_t e = q.start[g]; e < q.start[g + 1]; e++) what.push_back(std::min(g, GPU_RING - EAR_BATCH) << 20 | q.source[e]);
+    t.weight.insert(t.weight.end(), q.weight.begin(), q.weight.end());
+    pairs = std::uint32_t(t.weight.size());
+  }
+  if (t.weight.size() > room) throw std::runtime_error("the microphone's table is longer than the GPU's room for it");
   put(k, wgsl::IX, std::size_t(k->NI) * 4, what.data(), what.size() * 4);
+  put(k, wgsl::IX, (k->NI + 3 + room) * 4, &pairs, 4);
   put(k, wgsl::PSI, std::size_t(k->NN) * 4, t.weight.data(), t.weight.size() * 4);
-  put(k, wgsl::IX, std::size_t(k->NI + 1 + EAR_ENTRIES * k->NN) * 4, &t.taps, 4);
-  put(k, wgsl::PSI, std::size_t((1 + EAR_ENTRIES) * k->NN) * 4, t.shape.data(), t.shape.size() * 4);
-  put(k, wgsl::PSI, std::size_t((1 + EAR_ENTRIES) * k->NN) * 4 + t.shape.size() * 4, t.late4.data(), t.late4.size() * 4);
+  put(k, wgsl::IX, (k->NI + 1 + room) * 4, &t.taps, 4);
+  put(k, wgsl::PSI, (k->NN + room) * 4, t.shape.data(), t.shape.size() * 4);
+  put(k, wgsl::PSI, (k->NN + room) * 4 + t.shape.size() * 4, t.late4.data(), t.late4.size() * 4);
   const StickSound s = stickSound(k->grid, mk, height, travel, strike, fs, t.first);
-  put(k, wgsl::IX, std::size_t(k->NI + 2 + EAR_ENTRIES * k->NN) * 4, &s.taps, 4);
-  put(k, wgsl::PSI, (std::size_t((1 + EAR_ENTRIES) * k->NN) + t.shape.size() + EAR_LATE * EAR_SHAPES) * 4, s.sound.data(), s.sound.size() * 4);
-  k->ear[0] = mk; k->ear[1] = height; k->ear[2] = travel; k->ear[3] = strike; k->ear[4] = fs;
+  put(k, wgsl::IX, (k->NI + 2 + room) * 4, &s.taps, 4);
+  put(k, wgsl::PSI, (k->NN + room + t.shape.size() + EAR_LATE * EAR_SHAPES) * 4, s.sound.data(), s.sound.size() * 4);
+  k->ear[0] = key; k->ear[1] = height; k->ear[2] = travel; k->ear[3] = strike; k->ear[4] = fs;
 }
 
 void GpuEngine::clear(GpuKernel *k) {
@@ -512,7 +533,7 @@ void GpuEngine::clear(GpuKernel *k) {
   put(k, wgsl::ST, 0, z.data(), z.size() * 4);
   if (k->spec->stick) put(k, wgsl::ST, std::size_t(3 * k->NN + STICK_AT) * 4, z.data(), STICK_STATE * 4);   // (and with it, the ring counts as empty)
   writeCoupling(k, float(std::sqrt(2 * VK_EPS)));
-  const std::vector<float> c(std::max<std::size_t>(4, k->spec->carries.size() * k->NI), 0.f);
+  const std::vector<float> c(std::max<std::size_t>(4, (k->spec->carries.size() + (k->split ? AIR_KEPT : 0)) * k->NI), 0.f);
   put(k, wgsl::CR, 0, c.data(), c.size() * 4);
 }
 

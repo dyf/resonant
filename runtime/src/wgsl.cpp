@@ -4,13 +4,19 @@
 #include <stdexcept>
 
 #include "resonant/json.hpp"
+#include "resonant/shell.hpp"
 
 namespace resonant::wgsl {
 
 namespace {
 #include "kit_wgsl.inc"
 
-constexpr std::int64_t SPLIT_PAD = 3;   // a split kernel's window: rows above and below G/2 (wgsl-template.js)
+// a split kernel's window, and the part of it the air is kept for (wgsl-template.js splitWindow)
+struct Window { std::int64_t PAD, CROP, NW, AW; };
+Window splitWindow(std::int64_t G) {
+  const std::int64_t PAD = G >= 88 ? 0 : 1, CROP = G >= 88 ? 2 : 1;
+  return {PAD, CROP, (G / 2) * (G / 2 + 2 * PAD), (G / 2 - 2 * CROP) * (G / 2 + 2 * PAD - 2 * CROP)};
+}
 
 bool word(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; }
 
@@ -69,9 +75,10 @@ Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned N
             {"RED", redFloats(NA, WG)}, {"NSG", NSG}, {"MBN", ceilDiv(NN, 32)}};
   if (kind == "split") {
     if (G % 4) throw std::runtime_error("a split kernel's grid side must be a multiple of 4");
-    const std::int64_t GW = G / 2, NW = GW * (GW + 2 * SPLIT_PAD);   // (wgsl-template.js SPLIT_PAD)
-    return {{"GG", G}, {"G", GW}, {"NN", NN}, {"NW", NW}, {"J0", std::int64_t(G / 4) - SPLIT_PAD}, {"NI", NI}, {"NI0", NI0}, {"NI1", NI1}, {"WG", WG},
-            {"CPT", ceilDiv(std::max(NI0, NI1), WG)}, {"RED", redFloats(3, WG)}, {"NSG", NSG}, {"MBN", ceilDiv(NW, 32)}, {"OFF", G / 2}};
+    const Window w = splitWindow(G);
+    return {{"GG", G}, {"G", G / 2}, {"NN", NN}, {"NW", w.NW}, {"J0", std::int64_t(G / 4) - w.PAD}, {"NI", NI}, {"NI0", NI0}, {"NI1", NI1}, {"WG", WG},
+            {"CPT", ceilDiv(std::max(NI0, NI1), WG)}, {"RED", redFloats(3, WG)}, {"NSG", NSG}, {"MBN", ceilDiv(w.NW, 32)}, {"OFF", G / 2},
+            {"PAD", w.PAD}, {"CROP", w.CROP}, {"AW", w.AW}, {"HN", std::max<std::int64_t>(w.AW, redFloats(SHELL_SHAPES, WG))}};
   }
   if (kind == "retime") return {{"G", G}, {"NN", NN}, {"NI", NI}};
   throw std::runtime_error("no kind of kernel " + std::string(kind));
@@ -112,7 +119,10 @@ Split splitCounts(const Grid &grid) {
   r.order.insert(r.order.end(), bot.begin(), bot.end());
   return r;
 }
-double splitFloats(unsigned G, unsigned WG) { return double(G / 2.0) * (G / 2.0 + 2 * SPLIT_PAD) * (1 + 1.0 / 32) + redFloats(3, WG) + 8; }
+double splitFloats(unsigned G, unsigned WG) {
+  const Window w = splitWindow(G);
+  return double(w.NW + 2 * ((w.NW + 31) / 32) + w.AW + std::max<std::int64_t>(w.AW, redFloats(SHELL_SHAPES, WG)) + redFloats(3, WG) + 460);
+}
 
 namespace {
 struct Filled {

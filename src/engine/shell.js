@@ -129,13 +129,13 @@ export function wgslShell(spec, { was, inverse, subgroups, reduce, perSlot, NSG 
       if (li < ${N}u) { for (var j = 0u; j < ${N}u; j++) { now += sw[j] * psi[${inverse} + li * ${N}u + j]; } }`;
   return {
     decl: `var<workgroup> smooth_now: array<f32, ${N}>;   // each smooth shape's strength
-var<workgroup> smooth_was: array<f32, 1>;       // 1: there was a sample before`,
+var<workgroup> smooth_was: array<f32, 1>;       // 1: there was a sample before${spec.plate ? '' : '\nconst ROWS: u32 = G;'}`,
     // each sample's first step, before the cells
     pre: `
     if (s % Q.K == 0u && ${Q} > 0.0) {
       var sc = 0.0; var ss = 0.0; var now = 0.0;
-      ${each((m) => `let zx${m} = (f32(k${m} % G) + 0.5 - 0.5 * f32(G)) / (${SHELL_UNIT} * f32(G)); let zy${m} = (f32(k${m} / G) + 0.5 - 0.5 * f32(G)) / (${SHELL_UNIT} * f32(G)); var zr${m} = 1.0; var zi${m} = 0.0; let zu${m} = A[k${m}]; sc += zu${m};`)}${sums}
-      if (li < ${N}u) { smooth_now[li] = select(now, now * (1.0 - Q.kr), li < 3u); }
+      ${each((m) => `let zx${m} = (f32(k${m} % G) + 0.5 - 0.5 * f32(G)) / (${SHELL_UNIT} * f32(G)); let zy${m} = (f32(k${m} / G) + 0.5 - 0.5 * f32(ROWS)) / (${SHELL_UNIT} * f32(G)); var zr${m} = 1.0; var zi${m} = 0.0; let zu${m} = A[k${m}]; sc += zu${m};`)}${sums}
+      if (li < ${N}u) { smooth_now[li] = ${spec.params.includes('kr') ? 'select(now, now * (1.0 - Q.kr), li < 3u)' : 'now'}; }
       if (li == 0u) { smooth_was[0] = SK[${was}u]; SK[${was}u] = 1.0; }
       workgroupBarrier();
       let grow = smooth_was[0] / f32(Q.K);
