@@ -35,10 +35,22 @@ jobs:
       - name: Engine tests
         run: npm run test:runtime
 
+  # In three parts: the machines' speeds differ so much that all of it in one took from 30 minutes to over 60.
+  # The last part is every file the others don't name, so a new one can't be missed.
   native:
-    name: Native tests
+    name: Native tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: python
+            files: test/native/test_python.py
+          - part: real
+            files: test/native/test_real.py
+          - part: rest
+            files: test/native --ignore=test/native/test_python.py --ignore=test/native/test_real.py
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build
@@ -46,7 +58,7 @@ jobs:
           native: 'true'
 
       - name: Native tests
-        run: uv run pytest -q test/native
+        run: uv run pytest -q ${{ matrix.files }}
         env:
           RESONANT_KEEP_RENDERS: ${{ runner.temp }}/renders
 
@@ -54,7 +66,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: native-renders-${{ github.run_attempt }}
+          name: native-renders-${{ matrix.part }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/renders
           if-no-files-found: ignore
           retention-days: 14
