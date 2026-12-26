@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <numbers>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 
@@ -196,11 +197,12 @@ double above(double w, double cut) {
   return 1 / (1 + r3 * r3);
 }
 /** The close mic with the time sound takes to it from each point of the head (src/kick/model.js travelMic). */
-void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0, std::vector<float> &TOS0, double cut = 0) {
+void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0, std::vector<float> &TOS0, double cut = 0, int head = 0,
+               double share = 1) {
   double jm = 0, wm = 0;
   unsigned mm = 0;
   for (const HeadMode &md : kept)
-    if (md.head == 0) {
+    if (md.head == head) {
       jm = std::max(jm, md.j);
       wm = std::max(wm, md.w);
       mm = std::max(mm, md.m);
@@ -252,7 +254,7 @@ void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm
   const std::size_t n = nm * NR;
   for (std::size_t i = 0; i < kept.size(); i++) {
     const HeadMode &md = kept[i];
-    if (md.head != 0) continue;
+    if (md.head != head) continue;
     const double z = md.w / dw, l = std::floor(z), e = z - l;
     const std::size_t o = (std::size_t(l) * nm + md.m) * NR;
     const double g0 = (-e * (e - 1) * (e - 2)) / 6, g1 = ((e + 1) * (e - 1) * (e - 2)) / 2, g2 = (-(e + 1) * e * (e - 2)) / 2,
@@ -265,7 +267,7 @@ void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm
       y += k * (g0 * B[p] + g1 * B[p + n] + g2 * B[p + 2 * n] + g3 * B[p + 3 * n]);
     }
     const double ph = (md.w * (cut > 0 ? mid : mid - near)) / C_AIR, co = pm::cos(ph), si = pm::sin(ph),
-                 k = (RHO / (2 * PI)) * md.norm * dA * above(md.w, cut);
+                 k = (RHO / (2 * PI)) * md.norm * dA * above(md.w, cut) * share;
     TOP0[i] = float(k * (x * co - y * si));
     TOS0[i] = float(k * (y * co + x * si) * md.w);
   }
@@ -286,7 +288,7 @@ std::vector<float> micTurn(const KickModel &K, double psi) {
     std::vector<float> w(K.M, 0);
     for (std::size_t i = 0; i < K.kept.size(); i++) {
       const HeadMode &md = K.kept[i];
-      w[i] = float(double(T0[i]) * (i < low ? turned(md.sg, md.m * own) : pm::cos(md.m * psi)));
+      w[i] = float(double(T0[i]) * (i < low || (md.head == 1 && K.P.floor[1] > 0) ? turned(md.sg, md.m * own) : pm::cos(md.m * psi)));
     }
     return clean(mixed(K.lugs.get(), std::move(w)));
   };
@@ -460,7 +462,7 @@ struct System {
   double kinMax = 0;
   std::shared_ptr<const LugShapes> lugs;
 };
-System kickSystem(const KickParams &P) {
+System kickSystem(const KickParams &P, double fs) {
   const double a = P.a, L = P.L;
   const BesselTable &T = table();
   const double cB = (2 * PI * a * P.fB) / 2.404825557695773, cR = (2 * PI * a * P.fR) / 2.404825557695773;
@@ -476,9 +478,10 @@ System kickSystem(const KickParams &P) {
   };
   // with uneven lugs the batter's low shapes come first (both turns), then its finer ones (one), then the bottom head's (both)
   if (P.whole != 0) sys.lugs = lugShapes(P.lugSpread);
+  const double topR = P.wires[0] > 0 ? std::min(P.fmaxR, 0.4 * fs) : P.fmaxR;   // (no shape the simulation's rate can't follow)
   const std::vector<H> lists =
       sys.lugs ? std::vector<H>{{0, cB, P.fmaxB, P.sigB, 0, 0, LOW}, {0, cB, P.fmaxB, P.sigB, 1, 0, LOW}, {0, cB, P.fmaxB, P.sigB, 0, LOW, XMAX},
-                                {1, cR, P.fmaxR, P.sigR, 0, 0, XMAX}, {1, cR, P.fmaxR, P.sigR, 1, 0, XMAX}}
+                                {1, cR, topR, P.sigR, 0, 0, XMAX}, {1, cR, topR, P.sigR, 1, 0, XMAX}}
                : std::vector<H>{{0, cB, P.fmaxB, P.sigB, 0, 0, XMAX}, {1, cR, P.fmaxR, P.sigR, 0, 0, XMAX}};
   for (const H &hd : lists) {
     const double jmax = hd.jHi == LOW ? LOW : (2 * PI * hd.fmax * a) / hd.c;
@@ -528,6 +531,138 @@ Coefs coefs(double w, double dec, double h) {
   return {s0, 2 - 2 * R * pm::cos(wd * h) * (1 + s0)};
 }
 
+/** The main axes of a symmetric n x n matrix and their sizes (src/kick/model.js mainAxes). */
+struct Axes {
+  std::vector<double> V, size;
+};
+Axes mainAxes(std::vector<double> C, unsigned n) {
+  std::vector<double> V(n * n, 0);
+  for (unsigned i = 0; i < n; i++) V[i * n + i] = 1;
+  const auto turn = [](double &a, double &b, double c, double s) {
+    const double x = a, y = b;
+    a = c * x - s * y;
+    b = s * x + c * y;
+  };
+  for (unsigned sweep = 0; sweep < 12; sweep++)
+    for (unsigned p = 0; p < n; p++)
+      for (unsigned q = p + 1; q < n; q++) {
+        const double c0 = C[p * n + q];
+        if (c0 == 0) continue;
+        const double z = (C[q * n + q] - C[p * n + p]) / (2 * c0), t = (z < 0 ? -1 : 1) / (std::fabs(z) + std::sqrt(1 + z * z)),
+                     c = 1 / std::sqrt(1 + t * t), s = t * c;
+        for (unsigned i = 0; i < n; i++) turn(C[i * n + p], C[i * n + q], c, s);
+        for (unsigned i = 0; i < n; i++) turn(C[p * n + i], C[q * n + i], c, s);
+        for (unsigned i = 0; i < n; i++) turn(V[i * n + p], V[i * n + q], c, s);
+      }
+  std::vector<unsigned> by(n);
+  std::iota(by.begin(), by.end(), 0u);
+  std::stable_sort(by.begin(), by.end(), [&](unsigned x, unsigned y) { return C[x * n + x] > C[y * n + y]; });
+  Axes out{std::vector<double>(n * n), {}};
+  for (unsigned i = 0; i < n; i++)
+    for (unsigned j = 0; j < n; j++) out.V[i * n + j] = V[i * n + by[j]];
+  for (unsigned i : by) out.size.push_back(C[i * n + i]);
+  return out;
+}
+
+/** Which class of shapes, by how they are even or odd about the wires' axes. */
+unsigned wireClass(const HeadMode &md) { return 2 * unsigned(md.sg) + ((md.m + unsigned(md.sg)) & 1); }
+
+/** The snare wires (src/kick/model.js wireModel). */
+WireModel wireModel(const KickParams &P, const std::vector<HeadMode> &kept, const std::vector<float> &UDH, double h) {
+  constexpr double WIRE_GAP = 0.0022;
+  const auto [mass, hz, pull, touch, touchLoss, loss, bendLoss, uneven, len] = P.wires;
+  const BesselTable &T = table();
+  std::size_t first = 0;
+  while (first < kept.size() && kept[first].head != 1) first++;
+  constexpr unsigned HW = WIRES / 2, HP = POINTS / 2, QP = HW * HP;
+  const double a = P.a, dx = len / (POINTS + 1);
+  std::size_t n[4] = {0, 0, 0, 0};
+  for (std::size_t i = first; i < kept.size(); i++) n[wireClass(kept[i])]++;
+  WireModel W;
+  W.QP = QP;
+  std::vector<double> sum(QP, 0);
+  std::vector<float> shapes[4];
+  Axes axes[4];
+  unsigned NV = 0;
+  std::size_t at = first;
+  for (unsigned g = 0; g < 4; g++) {
+    const std::size_t N = n[g], row = HP * N;
+    std::vector<float> &A = shapes[g];
+    A.assign(QP * N, 0);
+    std::vector<double> C(HW * HW, 0);
+    for (unsigned q = 0; q < QP; q++) {
+      const double x = (HP + (q % HP) + 1) * dx - len / 2, y = (0.5 + q / HP) * WIRE_GAP, r = std::sqrt(x * x + y * y) / a, th = std::atan2(y, x);
+      for (std::size_t i = 0; i < N; i++) {
+        const HeadMode &md = kept[at + i];
+        A[q * N + i] = float(md.norm * T.at(md.m, md.j * r) * turned(md.sg, md.m * th));
+      }
+    }
+    for (unsigned l = 0; l < HW; l++)
+      for (unsigned k = 0; k <= l; k++) {
+        double z = 0;
+        for (std::size_t i = 0; i < row; i++) z += double(A[l * row + i]) * double(A[k * row + i]);
+        C[l * HW + k] = C[k * HW + l] = z;
+      }
+    axes[g] = mainAxes(std::move(C), HW);
+    const std::vector<double> &size = axes[g].size;
+    NV = std::max(NV, unsigned(std::count_if(size.begin(), size.end(), [&](double s) { return s > 1e-4 * size[0]; })));
+    at += N;
+    W.ends[g] = unsigned(at);
+  }
+  const unsigned RP = NV * HP;
+  W.NV = NV;
+  W.FQ.assign(RP * (kept.size() - first), 0);
+  W.GG.assign(std::size_t(4) * RP * RP, 0);
+  W.WV.assign(std::size_t(4) * HW * NV, 0);
+  at = first;
+  for (unsigned g = 0; g < 4; g++) {
+    const std::size_t N = n[g], o = RP * (at - first), row = HP * N;
+    const std::vector<float> &A = shapes[g];
+    const std::vector<double> &V = axes[g].V;
+    for (unsigned l = 0; l < HW; l++)
+      for (unsigned v = 0; v < NV; v++) {
+        const double c = V[l * HW + v];
+        W.WV[(g * HW + l) * NV + v] = float(c);
+        for (std::size_t i = 0; i < row; i++) W.FQ[o + v * row + i] = float(double(W.FQ[o + v * row + i]) + c * double(A[l * row + i]));
+      }
+    float *G = W.GG.data() + std::size_t(g) * RP * RP;
+    for (unsigned q = 0; q < RP; q++)
+      for (unsigned r = 0; r <= q; r++) {
+        double z = 0;
+        for (std::size_t i = 0; i < N; i++) z += double(W.FQ[o + q * N + i]) * double(UDH[at + i]) * double(W.FQ[o + r * N + i]);
+        G[q * RP + r] = G[r * RP + q] = float(z);
+      }
+    for (unsigned q = 0; q < QP; q++)
+      for (unsigned r = 0; r <= q; r++) {   // the same between the points themselves
+        double z = 0;
+        for (unsigned v = 0; v < NV; v++)
+          for (unsigned u = 0; u < NV; u++) z += V[(q / HP) * HW + v] * V[(r / HP) * HW + u] * double(G[(v * HP + (q % HP)) * RP + u * HP + (r % HP)]);
+        sum[q] += std::fabs(z);
+        if (r != q) sum[r] += std::fabs(z);
+      }
+    at += N;
+  }
+  constexpr unsigned ROW = 4 * ((HP + 3) / 4);   // (rows ROW apart, as the solver has them: whole vectors)
+  W.GS.assign(HW * ROW, 0);
+  for (unsigned q = 0; q < QP; q++) W.GS[(q / HP) * ROW + (q % HP)] = float(sum[q]);
+  std::uint32_t seed = 12345;
+  const auto some = [&] {
+    seed = seed * 1664525u + 1013904223u;
+    return ((seed >> 8) / 16777216.0) * 2 - 1;
+  };
+  for (unsigned l = 0; l < WIRES; l++) {
+    const double c = std::min(0.95, (2 * len * hz * (1 + uneven * some()) * h) / dx);
+    W.wc.push_back(float(c * c));
+    W.wp.push_back(float(pull * (1 + uneven * some())));
+  }
+  W.im = (h * h * WIRES * POINTS) / mass;
+  W.kc = touch;
+  W.dck = (touchLoss * touch) / h;
+  W.wloss = loss * h;
+  W.wbend = (bendLoss * h) / (dx * dx);
+  return W;
+}
+
 }  // namespace
 
 std::vector<double> besselJAll(double x, unsigned M) {
@@ -560,7 +695,7 @@ std::vector<double> besselJAll(double x, unsigned M) {
 }
 
 std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
-  const System sys = kickSystem(P);
+  const System sys = kickSystem(P, fs);
   const double a = P.a, h = 1 / fs;
   auto out = std::make_shared<KickModel>();
   KickModel &K = *out;
@@ -575,7 +710,9 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   auto rank = [](const HeadMode &md) { return md.reach * (md.m < 3 ? 8 : 1); };
   std::set<unsigned> airM;
   for (const AirMode &c : sys.cav) airM.insert(c.m);
+  const bool wired = P.wires[0] > 0;   // (the wires rattle on the bottom head at every pitch: all of its shapes, class by class)
   auto reach = [&](const HeadMode &md) {
+    if (wired && md.head == 1) return true;
     if (lugs && md.head == 0) return md.j <= LOW;   // (src/kick/model.js: the air pushes the finer ones too little to hear)
     return airM.count(md.m) && md.w < 2 * PI * 2 * P.fmaxCav;
   };
@@ -588,7 +725,9 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   std::vector<HeadMode> kept = byAir;
   const double room = std::max(0.0, P.maxModes - double(byAir.size()));
   for (std::size_t i = 0; i < rest.size() && double(i) < room; i++) kept.push_back(rest[i]);
-  std::stable_sort(kept.begin(), kept.end(), [](const HeadMode &x, const HeadMode &y) { return x.head < y.head; });
+  std::stable_sort(kept.begin(), kept.end(), [&](const HeadMode &x, const HeadMode &y) {
+    return x.head != y.head ? x.head < y.head : wired && x.head && wireClass(x) < wireClass(y);
+  });
   unsigned Mb = 0;
   for (const HeadMode &md : kept) Mb += md.head == 0;
   const bool port = P.portR > 0;
@@ -718,6 +857,12 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
     if (lugs) travelMic(kept, a, (*P.topMic)[0], (*P.topMic)[1], K.TOP0, K.TOS0, P.direct != 0 ? P.fmaxCav : 0);
     else closeMic(kept, a, (*P.topMic)[0], (*P.topMic)[1], K.TOP0);
   }
+  const double under = P.L + 2 * P.floor[0];   // m: how much further the bottom head's sound goes to the mic, by the floor
+  if (P.floor[1] > 0) {
+    travelMic(kept, a, (*P.topMic)[0], (*P.topMic)[1] + under, K.TOP0, K.TOS0, 0, 1, P.floor[1]);
+    K.floorDelay = jsRound((under / C_AIR) * fs);
+  }
+  if (wired) K.wires = wireModel(P, kept, K.UDH, h);
   if (port) {
     const unsigned i = M - 1;
     const double wP = 2 * PI * 60, dec = P.portLoss > 0 ? P.portLoss : wP / (2 * P.portQ), s0 = coefs(0, dec, h).s0;
@@ -868,6 +1013,17 @@ AsmModel drum2Model(const KickModel &m) {
               {"Mm", m.room.Mm}, {"Rm", m.room.Rm}, {"Mf", m.room.Mf}, {"Rf", m.room.Rf}, {"Cf", m.room.Cf},
               {"mb", m.beaterMass}, {"foot", m.P.foot}, {"leg", m.P.leg}, {"back", m.P.back}, {"micKeep", 1 / (1 + 2 * PI * m.P.micCut * h)}, {"gFront", m.front.gain}, {"shade", 1 / (1 + m.P.a / C_AIR / h)}, {"gTop", 0}};
   A.init = {{"r_batter", std::sqrt(2e-12)}, {"r_reso", std::sqrt(2e-12)}, {"zb", -0.02}};
+  if (m.floorDelay > 0) A.counts["FDL"] = unsigned(m.floorDelay);
+  if (m.wires) {
+    const WireModel &W = *m.wires;
+    A.counts.insert({{"QP", W.QP}, {"NV", W.NV}, {"ce0", W.ends[0]}, {"ce1", W.ends[1]}, {"ce2", W.ends[2]}, {"nFQ", unsigned(W.FQ.size())}, {"nGG", unsigned(W.GG.size())},
+                     {"nWR", WIRES}, {"nWV", unsigned(W.WV.size())}, {"nWS", WIRES * (POINTS + 2)}, {"nWP", WIRES * POINTS}});
+    A.arrays.insert({{"WV", W.WV}, {"FQ", W.FQ}, {"GG", W.GG}, {"GS", W.GS}, {"WC", W.wc}, {"WP", W.wp}});
+    std::vector<float> w(std::size_t(WIRES) * (POINTS + 2), 0);   // flat across the head, but for their ends
+    for (unsigned l = 0; l < WIRES; l++) w[l * (POINTS + 2)] = w[l * (POINTS + 2) + POINTS + 1] = W.wp[l];
+    A.arrays["w0"] = A.arrays["w1"] = w;
+    for (const auto &p : {std::pair{"wim", W.im}, {"wkc", W.kc}, {"wdck", W.dck}, {"wloss", W.wloss}, {"wbend", W.wbend}, {"wset", 0.0}}) A.params.push_back(p);
+  }
   return A;
 }
 
@@ -897,8 +1053,21 @@ void KickEngine::setModel(std::shared_ptr<const KickModel> m) {
     for (const char *k : DRUM2_CARRY) o.s.emplace_back(k, c_->get(k));
     old = std::move(o);
   }
-  static const AssemblyDef &DRUM2 = *resonant::assembly("drum2");
-  c_ = std::make_unique<Assembly>(DRUM2, drum2Model(*m));
+  static const AssemblyDef &DRUM2 = *resonant::assembly("drum2"), &SNARE2 = *resonant::assembly("snare2");
+  const bool wired = old && model_->wires && m->wires;
+  std::vector<float> w0, w1, wd, fbuf;   // the wires go on as they lie, and what is on its way off the floor
+  const double fpos = old && snare() && model_->floorDelay == m->floorDelay ? c_->get("fpos") : -1;
+  if (fpos >= 0) {
+    const auto a = c_->array("fbuf");
+    fbuf.assign(a.begin(), a.end());
+  }
+  if (wired)
+    for (auto [name, v] : {std::pair{"w0", &w0}, {"w1", &w1}, {"wd", &wd}}) {
+      const auto a = c_->array(name);
+      v->assign(a.begin(), a.end());
+    }
+  c_ = std::make_unique<Assembly>(m->wires || m->floorDelay > 0 ? SNARE2 : DRUM2, drum2Model(*m));
+  still_.clear();
   model_ = std::move(m);
   setBeater(beater_ ? *beater_ : Beater{3e8, 2.3, 0.3});
   if (old) {   // keep the motion: the same modes by identity, the air, the beater, the room and r
@@ -916,8 +1085,32 @@ void KickEngine::setModel(std::shared_ptr<const KickModel> m) {
       std::copy(old->qp.begin(), old->qp.end(), c_->array("qp").begin());
     }
     for (const auto &[k, v] : old->s) c_->set(k, v);
+    if (wired)
+      for (auto [name, v] : {std::pair{"w0", &w0}, {"w1", &w1}, {"wd", &wd}}) std::copy(v->begin(), v->end(), c_->array(name).begin());
+    if (fpos >= 0) {
+      std::copy(fbuf.begin(), fbuf.end(), c_->array("fbuf").begin());
+      c_->set("fpos", fpos);
+    }
     setTop(mic());   // the close mic's history through the new weights
+  } else if (model_->wires) {
+    settle();
   }
+}
+
+void KickEngine::settle() {
+  // laid flat across the head they pull it up and rattle on it for a moment: that moment, played ahead of time with a loss that stills them
+  c_->set("wset", 300 * model_->h);
+  for (unsigned left = unsigned(jsRound(0.075 * model_->fs)); left;) {
+    const unsigned n = std::min(OUT_MAX, left);
+    c_->run(n);
+    left -= n;
+  }
+  c_->set("wset", 0);
+  auto buf = c_->array("fbuf"), line = c_->array("dbuf");
+  std::fill(buf.begin(), buf.end(), 0.0f);
+  std::fill(line.begin(), line.end(), 0.0f);
+  setTop(mic());
+  still_.assign(c_->block().begin(), c_->block().end());
 }
 
 void KickEngine::rebuild(std::shared_ptr<const KickModel> m) {
@@ -927,8 +1120,9 @@ void KickEngine::rebuild(std::shared_ptr<const KickModel> m) {
     const auto a = c_->array(n);
     return std::vector<float>(a.begin(), a.end());
   };
-  const std::vector<float> kin = take("KIN"), top = mic(), line = take("dbuf");
-  const std::size_t pos = std::size_t(c_->get("dpos"));
+  const std::vector<float> kin = take("KIN"), top = mic(), line = take("dbuf"), under = snare() ? take("fbuf") : std::vector<float>{};
+  const std::size_t pos = std::size_t(c_->get("dpos")), upos = snare() ? std::size_t(c_->get("fpos")) : 0;
+  const bool wired = was->wires && m->wires;
   setModel(std::move(m));
   // one step back is as far back as the new step is long
   const double ratio = was->fs / model_->fs;   // the new step over the old
@@ -939,17 +1133,22 @@ void KickEngine::rebuild(std::shared_ptr<const KickModel> m) {
   if (ratio != 1) {
     back("u", "up");
     back("q", "qp");
+    if (wired) back("w0", "w1");
     for (const char *r : {"r_batter", "r_reso"}) c_->set(r, c_->get(r) * ratio);   // ~ G sqrt(2 beta), beta scaled by h^2
   }
-  // the front mic's delay: what is on its way there, at the new spacing (oldest first)
-  const auto to = c_->array("dbuf");
-  const std::size_t D = line.size(), N = to.size();
-  for (std::size_t j = 0; j < N; j++) {
-    const double x = std::clamp((double(j) + 0.5) * double(D) / double(N) - 0.5, 0.0, double(D - 1)), f = x - std::floor(x);
-    const std::size_t i = std::size_t(x);
-    to[j] = float((1 - f) * line[(pos + i) % D] + f * line[(pos + std::min(i + 1, D - 1)) % D]);
-  }
-  c_->set("dpos", 0);
+  // what is on its way to the front mic, and off the floor: at the new spacing (oldest first)
+  const auto onWay = [&](const char *buf, const char *at, const std::vector<float> &line, std::size_t pos) {
+    const auto to = c_->array(buf);
+    const std::size_t D = line.size(), N = to.size();
+    for (std::size_t j = 0; j < N; j++) {
+      const double x = std::clamp((double(j) + 0.5) * double(D) / double(N) - 0.5, 0.0, double(D - 1)), f = x - std::floor(x);
+      const std::size_t i = std::size_t(x);
+      to[j] = float((1 - f) * line[(pos + i) % D] + f * line[(pos + std::min(i + 1, D - 1)) % D]);
+    }
+    c_->set(at, 0);
+  };
+  onWay("dbuf", "dpos", line, pos);
+  if (!under.empty() && snare()) onWay("fbuf", "fpos", under, upos);
   // where the last stroke landed, and the close mic as it stands to it
   setKin(was->KIN == model_->KIN ? kin : model_->KIN);
   setTop(was->TOP0 == model_->TOP0 && was->TOS0 == model_->TOS0 ? top : mic());
@@ -985,8 +1184,14 @@ void KickEngine::setTop(std::span<const float> w) {
   std::copy(w.begin(), w.begin() + std::ptrdiff_t(M), c_->array("TOP").begin());
   std::copy(w.begin() + std::ptrdiff_t(M), w.end(), c_->array("TOS").begin());
   // the mic's last two readings, as the new weights read the head: else its acceleration jumps
-  double a = 0, b = 0, c = 0;
-  for (std::size_t i = 0; i < M; i++) {
+  double a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
+  const std::size_t top = snare() ? model_->Mb : M;
+  for (std::size_t i = top; i < M; i++) {
+    d += double(w[i]) * double(u[i]);
+    e += double(w[i]) * double(up[i]);
+    f += double(w[M + i]) * double(u[i]);
+  }
+  for (std::size_t i = 0; i < top; i++) {
     a += double(w[i]) * double(u[i]);
     b += double(w[i]) * double(up[i]);
     c += double(w[M + i]) * double(u[i]);
@@ -994,6 +1199,11 @@ void KickEngine::setTop(std::span<const float> w) {
   c_->set("wm1", a);
   c_->set("wm2", b);
   c_->set("xm1", c);
+  if (snare()) {   // the bottom head's, off the floor
+    c_->set("fm1", d);
+    c_->set("fm2", e);
+    c_->set("fx1", f);
+  }
 }
 
 void KickEngine::setOutside(const Outside &o) {
@@ -1017,6 +1227,18 @@ bool KickEngine::holding() const {
 
 void KickEngine::reset() {
   if (!model_) return;
+  if (!still_.empty()) {   // the snare's wires as they first lay
+    c_->restore(still_);
+    setBeater(*beater_);
+    events_.clear();
+    return;
+  }
+  if (snare()) {   // retuned since: its wires laid on it afresh
+    const auto m = std::move(model_);
+    model_.reset();
+    events_.clear();
+    return setModel(m);
+  }
   for (const char *k : {"u", "up", "F_", "q", "qp", "z", "dbuf"}) {
     auto a = c_->array(k);
     std::fill(a.begin(), a.end(), 0.0f);

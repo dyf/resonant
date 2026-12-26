@@ -451,7 +451,6 @@ class GridVoice : public Voice {
   }
   void send(GridMsg m) { audio().to(id, VoiceMsg{std::move(m)}); }
   void sendParams() { send(GridParams{K_, std::vector<double>(P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size()))}); }
-  std::string pieceOf() const;
 
   const Spec &spec_;
   std::vector<double> P_;
@@ -519,8 +518,14 @@ class KickVoice : public Voice {
   }
   /** Build the model for the settings and send it (the sim keeps the motion). */
   void sendModel(bool first) {
-    model_ = kickModel(kickModelParams(def.id, *ui_), fs_);
-    const KickDisplay display = kickDisplay(*model_, grid_, def.id == "tom" ? 900 : 500);
+    KickParams P = kickModelParams(def.id, *ui_);
+    if (def.detail) {
+      const auto [live, fine, least, most] = *def.detail;
+      view.detail = std::clamp(session_.gridSizeOf(pieceOf()).value_or(session_.fine ? fine : live), least, most);
+      P.fmaxR = std::min(P.fmaxR, 1000.0 * view.detail);
+    }
+    model_ = kickModel(P, fs_);
+    const KickDisplay display = kickDisplay(*model_, grid_, def.id == "kick" ? 500 : 900);
     constexpr double dmax = 2e-3;   // draw 2 mm of head motion as full scale
     const std::string mic = micName();
     KickModelMsg m{model_, kickBeater(def.id, ui_->num("hard", NAN)), kickOutGain(def.id, mic),
@@ -611,7 +616,7 @@ std::array<double, 2> &Session::micOf(const std::string &piece) {
   return mic_[piece];
 }
 
-std::string GridVoice::pieceOf() const {
+std::string Voice::pieceOf() const {
   for (const std::string &p : session_.pieces())
     if (session_.voice(p) == this) return p;
   return {};
@@ -634,9 +639,10 @@ Voice *Session::build(const std::string &piece, std::optional<std::string> place
   // the page places by its own Auto
   const bool onGpu = placed ? *placed == "gpu" : s.word("backend", "cpu") == "gpu";
   if (onGpu && !gpu_) throw std::invalid_argument(piece + ": the GPU engine was asked for, but there is no GPU");
-  const std::string backend = onGpu ? "gpu" : "cpu";
   const Piece &k = *resonant::piece(piece);
   const InstrumentDef &def = *instrument(k.inst);
+  const bool there = onGpu && !def.cpuOnly;   // (the snare plays on the CPU wherever the rest does)
+  const std::string backend = there ? "gpu" : "cpu";
   Voice *v = voice(piece);
   // every build starts a new simulation: the gestures sent ahead that are not due yet are played again on it, in
   // their order, or they would never sound (the page's Auto rebuilds a voice at any time; a slow machine's strokes
@@ -647,7 +653,7 @@ Voice *Session::build(const std::string &piece, std::optional<std::string> place
     if (v) v->drop();
     std::unique_ptr<Voice> made;
     const std::string id = "v" + std::to_string(++vid_);
-    if (onGpu) made = gpu_->make(id, def, *this);
+    if (there) made = gpu_->make(id, def, *this);
     else if (def.kind == "grid") made = std::make_unique<GridVoice>(id, def, *this, *spec(def.id));
     else if (def.kind == "kick") made = std::make_unique<KickVoice>(id, def, *this);
     else if (def.kind == "strings") made = std::make_unique<StringVoice>(id, def, *this);

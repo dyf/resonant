@@ -41,7 +41,7 @@ const stringLook = (spec) => ({ n: spec.open.length, names: spec.stringNames, sc
 let shownGrid = null;
 function showVoice(v) {
   shownGrid = v.grid;
-  if (v.grid) { renderer.setGrid(v.grid); const slider = $('gridsz'); slider.step = v.backend === 'gpu' ? 4 : 2; slider.min = v.spec.grid?.min ?? 16; slider.max = v.maxG; slider.value = v.grid.G; }
+  if (v.grid) { renderer.setGrid(v.grid); const slider = $('gridsz'); const d = v.spec.detail; slider.step = d ? 1 : v.backend === 'gpu' ? 4 : 2; slider.min = d?.min ?? v.spec.grid?.min ?? 16; slider.max = d?.max ?? v.maxG; slider.value = v.size; }
   else renderer.setGrid(null);
   $('gridsz').closest('label').style.display = v.grid ? '' : 'none';
 }
@@ -84,7 +84,7 @@ const env = {
     if (v.backend === 'cpu' && Number.isFinite(wall)) v.cpuLoad = v.cpuLoad == null ? wall : 0.8 * v.cpuLoad + 0.2 * wall;
     // what the solver goes by: a voice's busiest while it plays (and that it is being played); the GPU's batches
     if (!session.capture) {
-      if (!v.asleep) solver.sample(v.piece, v.backend, v.info.G || null, wall);
+      if (!v.asleep) solver.sample(v.piece, v.backend, v.size, wall);
       if (v.backend === 'gpu') solver.gpuSample(wall);
     }
     if (v === voice) meter.sample(wall, gpuFrac);
@@ -120,6 +120,7 @@ let strikes = 0;
 const rebuild = (inst) => build(inst).then((v) => { if (v && inst === shared.inst) { voice = v; showVoice(v); describe(); } });
 const ownGrid = (inst) => settingsFor(inst).gridSize ?? {};
 const nameOf = (i) => PIECES[i]?.name ?? i;
+const sizeText = (i, G) => (specOf(i).detail ? `${G} kHz` : `a ${G}² grid`);
 /** A CPU voice's share of its thread: 1 alone, 1/n shared with others, 0 in the audio thread. */
 const shareOf = (v) => { const t = session.threads.get(v.id); return t ? 1 / (t.thread?.slots.size ?? 1) : 0; };
 /** Nothing left to step down or move: the whole kit's simulation rate a step down, unless it is the page's own. */
@@ -134,7 +135,7 @@ setInterval(() => {
   const all = [...voices];
   // the GPU overloaded for a while: its finest grid a size down, else the rate
   if (solver.second()) {
-    const g = solver.gpuToStep(all.filter(([, v]) => v.backend === 'gpu' && !v.busy).map(([i, v]) => ({ piece: i, G: v.info.G, own: ownGrid(i) })));
+    const g = solver.gpuToStep(all.filter(([, v]) => v.backend === 'gpu' && !v.busy).map(([i, v]) => ({ piece: i, G: v.size, own: ownGrid(i) })));
     if (g && solver.down(g.piece, 'gpu')) {
       console.info(`Auto: the GPU is overloaded; ${nameOf(g.piece)} goes to a ${solver.option(g.piece, 'gpu').G}² grid`);
       rebuild(g.piece);
@@ -151,9 +152,9 @@ setInterval(() => {
     if (!worst) return;
     const [i] = worst, why = `the CPU is overloaded (busiest thread ${(100 * u.busiest).toFixed(0)}%)`;
     if (ownGrid(i).cpu == null && solver.down(i, 'cpu')) {
-      console.info(`Auto: ${why}; ${nameOf(i)} goes to a ${solver.option(i, 'cpu').G}² grid`);
+      console.info(`Auto: ${why}; ${nameOf(i)} goes to ${sizeText(i, solver.option(i, 'cpu').G)}`);
       rebuild(i);
-    } else if (shared.backend === 'auto' && gpu) {
+    } else if (shared.backend === 'auto' && gpu && !worst[1].spec.cpuOnly) {
       solver.move(i, 'gpu');
       console.info(`Auto: ${why}; ${nameOf(i)} moves to the GPU`);
       rebuild(i);
@@ -162,19 +163,19 @@ setInterval(() => {
   }
   // room to spare: the move that buys the most (one a second)
   const size = u?.size ?? 0, cpuVoices = all.filter(([, v]) => v.backend === 'cpu').length;
-  const m = solver.best(all.map(([i, v]) => ({ piece: i, spec: v.spec, backend: v.backend, G: v.info.G, asleep: v.asleep, busy: v.busy,
+  const m = solver.best(all.map(([i, v]) => ({ piece: i, spec: v.spec, backend: v.backend, G: v.size, asleep: v.asleep, busy: v.busy,
     own: ownGrid(i), fixed: shared.backend !== 'auto', share: shareOf(v) })),
   { used: u?.total ?? 0, cap: CPU_SHARE * size, threads: size, spare: threadsAllowed() ? size - cpuVoices : 0 }, !!gpu);
   if (!m) return;
   const was = voices.get(m.piece)?.backend;
   solver.take(m);
   const where = m.backend !== was ? ` on the ${m.backend.toUpperCase()}` : '';
-  console.info(`Auto: room for it; ${nameOf(m.piece)} goes to ${m.G ? `a ${m.G}² grid` : 'its best'}${where} (${m.from.err} dB from the reference to ${solver.option(m.piece, m.backend).err})`);
+  console.info(`Auto: room for it; ${nameOf(m.piece)} goes to ${m.G ? sizeText(m.piece, m.G) : 'its best'}${where} (${m.from.err} dB from the reference to ${solver.option(m.piece, m.backend).err})`);
   rebuild(m.piece);
 }, 1000);
 window.cpuUsage = () => ({ ...(pool?.usage() ?? {}), moved: [...solver.moved.keys()] });   // for tests
 window.autoGrids = () => Object.fromEntries([...voices].map(([i, v]) => [i, {   // for tests
-  backend: v.backend, G: v.info.G, auto: solver.sizes(i, ownGrid(i)), engine: v.engine, asleep: v.asleep, share: shareOf(v),
+  backend: v.backend, G: v.size, auto: solver.sizes(i, ownGrid(i)), engine: v.engine, asleep: v.asleep, share: shareOf(v),
   seen: solver.seen.get(i) ?? null, err: solver.option(i, v.backend).err }]));
 
 /** Show an instrument: its picture, controls and readouts (building its voice the first time). */
@@ -755,7 +756,7 @@ $('room').addEventListener('input', (e) => { shared.room = +e.target.value; sess
 document.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !typing(e.target)) setFoot(true); });
 document.addEventListener('keyup', (e) => { if (e.code === 'KeyF') setFoot(false); });
 const gridSlider = $('gridsz');
-gridSlider.addEventListener('input', () => { $('gridLab').textContent = `${gridSlider.value}×${gridSlider.value} · release to rebuild`; });
+gridSlider.addEventListener('input', () => { const G = gridSlider.value; $('gridLab').textContent = `${voice?.spec.detail ? `${G} kHz` : `${G}×${G}`} · release to rebuild`; });
 gridSlider.addEventListener('change', () => { (ui.gridSize ??= {})[voice.backend] = +gridSlider.value; configure(); });
 $('clear').addEventListener('click', () => {
   voice?.clear();

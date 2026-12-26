@@ -19,12 +19,13 @@ import createPage from '../../dist/runtime/engine-page.mjs';
 import { INSTRUMENTS } from '../instruments/index.js';
 import { kick } from '../instruments/kick.js';
 import { tom } from '../instruments/tom.js';
+import { snare } from '../instruments/snare.js';
 import { bass, guitar } from '../instruments/strings.js';
 import { defaultsFor } from '../instruments/controls.js';
 import { PIECES } from '../core/kit.js';
 import { Engine, head, MIX } from '../engine/host.js';
 
-export const ALL_INSTRUMENTS = { ...INSTRUMENTS, kick, tom, bass, guitar };
+export const ALL_INSTRUMENTS = { ...INSTRUMENTS, snare, kick, tom, bass, guitar };
 export const specOf = (piece) => {
   const p = PIECES[piece];
   if (!p) throw new Error(`no piece ${piece} in the kit (${Object.keys(PIECES).join(', ')})`);
@@ -156,6 +157,7 @@ export class Band {
   /** Where a piece's voice runs. */
   placeOf(piece) {
     const spec = specOf(piece);
+    if (spec.cpuOnly) return 'cpu';
     if (this.env.place) return this.env.place(piece, spec);
     return this.settingsFor(piece).backend === 'gpu' ? 'gpu' : 'cpu';
   }
@@ -366,6 +368,8 @@ class Voice {
   get engine() { return this.info.engine || 'grid'; }
   get asleep() { return !!this.info.asleep; }
   get maxG() { return this.info.maxG; }
+  /** How finely it runs, as Auto's options count it: its grid's cells across, or its detail in kHz (spec.detail). */
+  get size() { return this.info.detail || this.info.G || null; }
   get fs() { return this.info.fs; }
   get mic() { return this.ui.mic; }
   /** A new picture since the last look, or null (the page sets it to null once drawn). */
@@ -472,6 +476,7 @@ class Voice {
       `${(i.fs * i.K).toLocaleString()} steps a second` + (modes ? `; ${modes} for clean ringing (the grid plays crashes and the finger).` : '.') + crash + gpuNote;
   }
   gridLabel() {
+    if (this.spec.detail) return `bottom head to ${this.size} kHz`;
     if (this.spec.kind === 'kick') return 'drawing only';
     if (this.spec.kind === 'strings') return `${this.spec.open.length} strings`;
     return `${this.info.G}×${this.info.G} · ${this.info.cells.toLocaleString()} cells`;

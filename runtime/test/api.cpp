@@ -425,6 +425,8 @@ API int rs_kickp_list(KickParams *p, const char *name, const double *v, unsigned
   else if (s == "mount") std::copy_n(v, 3, p->mount.begin());
   else if (s == "pillow") std::copy_n(v, 3, p->pillow.begin());
   else if (s == "airLoss") std::copy_n(v, 2, p->airLoss.begin());
+  else if (s == "floor") std::copy_n(v, 2, p->floor.begin());
+  else if (s == "wires") std::copy_n(v, 9, p->wires.begin());
   else if (s == "topMic") { if (n) p->topMic = std::array<double, 3>{v[0], v[1], v[2]}; else p->topMic.reset(); }
   else return 0;
   return 1;
@@ -433,10 +435,11 @@ API int rs_kickp_list(KickParams *p, const char *name, const double *v, unsigned
 using KickPtr = std::shared_ptr<const KickModel>;
 API KickPtr *rs_kick_model(const KickParams *p, double fs) { return new KickPtr(kickModel(*p, fs)); }
 API void rs_kick_free(KickPtr *m) { delete m; }
-// what: 0 M, 1 Mb, 2 Mr, 3 NC, 4 nnz, 5 port, 6 kept, 7 ids
+// what: 0 M, 1 Mb, 2 Mr, 3 NC, 4 nnz, 5 port, 6 kept, 7 ids; the wires': 8 QP (0: none), 9 NV, 10 to 13 ends
 API unsigned rs_kick_size(const KickPtr *m, int what) {
   const KickModel &k = **m;
   const unsigned v[] = {k.M, k.Mb, k.Mr, k.NC, unsigned(k.val.size()), k.port, unsigned(k.kept.size()), unsigned(k.ids.size())};
+  if (what >= 8) return !k.wires ? 0 : what == 8 ? k.wires->QP : what == 9 ? k.wires->NV : k.wires->ends[std::size_t(what - 10)];
   return v[what];
 }
 API const float *rs_kick_array(const KickPtr *m, const char *name) {
@@ -444,6 +447,10 @@ API const float *rs_kick_array(const KickPtr *m, const char *name) {
   const std::map<std::string, const std::vector<float> *> a = {{"A1", &k.A1}, {"A2", &k.A2}, {"K1", &k.K1}, {"K2", &k.K2},
     {"UD", &k.UD}, {"UDH", &k.UDH}, {"LAM", &k.LAM}, {"KIN", &k.KIN}, {"VOL", &k.VOL}, {"W", &k.W}, {"TOP0", &k.TOP0}, {"TOS0", &k.TOS0}, {"TOS", &k.TOS},
     {"TOP", &k.TOP}, {"CW", &k.CW}, {"B1", &k.B1}, {"B2", &k.B2}, {"CUDH", &k.CUDH}, {"OUT", &k.OUT}, {"val", &k.val}};
+  if (const WireModel *w = k.wires ? &*k.wires : nullptr) {
+    const std::map<std::string, const std::vector<float> *> b = {{"WV", &w->WV}, {"FQ", &w->FQ}, {"GG", &w->GG}, {"GS", &w->GS}, {"wc", &w->wc}, {"wp", &w->wp}};
+    if (auto it = b.find(name); it != b.end()) return it->second->data();
+  }
   auto it = a.find(name);
   return it == a.end() ? nullptr : it->second->data();
 }
@@ -451,6 +458,12 @@ API const std::int32_t *rs_kick_index(const KickPtr *m, int what) { return what 
 API double rs_kick_scalar(const KickPtr *m, const char *name) {
   const KickModel &k = **m;
   const std::string n = name;
+  if (k.wires) {
+    const WireModel &w = *k.wires;
+    const std::map<std::string, double> b = {{"im", w.im}, {"kc", w.kc}, {"dck", w.dck}, {"wloss", w.wloss}, {"wbend", w.wbend}};
+    if (auto it = b.find(n); it != b.end()) return it->second;
+  }
+  if (n == "floorDelay") return k.floorDelay;
   return n == "h" ? k.h : n == "betaB" ? k.betaB : n == "betaR" ? k.betaR : n == "stretch" ? k.stretch : n == "Mm" ? k.room.Mm : n == "Rm" ? k.room.Rm
     : n == "Mf" ? k.room.Mf : n == "Rf" ? k.room.Rf : n == "Cf" ? k.room.Cf : n == "beaterMass" ? k.beaterMass
     : n == "delay" ? k.front.delay : n == "gain" ? k.front.gain : -12345;
@@ -848,7 +861,8 @@ thread_local std::string out;
 API const char *rs_instruments_json() {
   out = "{\"instruments\":[";
   for (const InstrumentDef &i : instruments()) {
-    out += (out.back() == '[' ? "" : ",") + std::string("{\"id\":") + json(i.id) + ",\"name\":" + json(i.name) + ",\"kind\":" + json(i.kind) + ",\"controls\":[";
+    out += (out.back() == '[' ? "" : ",") + std::string("{\"id\":") + json(i.id) + ",\"name\":" + json(i.name) + ",\"kind\":" + json(i.kind) + ",\"cpuOnly\":" + (i.cpuOnly ? "true" : "false") + ",\"detail\":" +
+           (i.detail ? jsonList(std::array<double, 4>{double(i.detail->live), double(i.detail->fine), double(i.detail->min), double(i.detail->max)}) : std::string("null")) + ",\"controls\":[";
     for (const ControlDef &c : i.controls)
       out += (out.back() == '[' ? "" : ",") + std::string("{\"kind\":") + json(c.kind) + ",\"id\":" + json(c.id) + ",\"def\":" + (c.def ? json(*c.def) : "null") +
              ",\"on\":" + json(c.on) + ",\"min\":" + json(c.min) + ",\"max\":" + json(c.max) + ",\"options\":" + jsonList(c.options) + "}";
@@ -890,7 +904,8 @@ API const char *rs_kick_params_json(const char *inst, const Settings *ui) {
         ",\"frontDist\":" + json(P.frontDist) + ",\"micCut\":" + json(P.micCut) + ",\"whole\":" + json(P.whole) + ",\"lugSpread\":" + json(P.lugSpread) + ",\"lugTurn\":" + json(P.lugTurn) +
         ",\"mount\":" + jsonList(P.mount) + ",\"hfLevel\":" + json(P.hfLevel) + ",\"friction\":" + json(P.friction) +
         ",\"airMass\":" + json(P.airMass) + ",\"t60R\":" + json(P.t60R) + ",\"portLoss\":" + json(P.portLoss) + ",\"airLoss\":" + jsonList(P.airLoss) +
-        ",\"pillow\":" + jsonList(P.pillow) + ",\"foot\":" + json(P.foot) + ",\"leg\":" + json(P.leg) + ",\"back\":" + json(P.back) + ",\"direct\":" + json(P.direct) + "}";
+        ",\"pillow\":" + jsonList(P.pillow) + ",\"foot\":" + json(P.foot) + ",\"leg\":" + json(P.leg) + ",\"back\":" + json(P.back) + ",\"direct\":" + json(P.direct) +
+        ",\"floor\":" + jsonList(P.floor) + ",\"wires\":" + jsonList(P.wires) + "}";
   return out.c_str();
 }
 // out: K, p, lam; speed; hold; out gain for mic

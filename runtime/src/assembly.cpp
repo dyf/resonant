@@ -105,6 +105,7 @@ std::size_t Assembly::size(std::string_view name) const { return sz_.find(name)-
 
 std::vector<std::span<const float>> Assembly::run(unsigned n, const std::vector<AsmEventAt> &events) {
   if (events.size() > EV_MAX) throw std::invalid_argument(a_.id + ": too many events in one batch");
+  if (n > OUT_MAX) throw std::invalid_argument(a_.id + ": too many samples in one batch");
   // slots in sample order (same sample: as given)
   std::vector<std::size_t> order(events.size());
   for (std::size_t i = 0; i < order.size(); i++) order[i] = i;

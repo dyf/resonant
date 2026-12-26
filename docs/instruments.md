@@ -67,19 +67,24 @@ one step per sample, so for it a lower rate is proportionally cheaper.
 
 ## The snare
 
-A 14" head with snare wires lying against it (`instruments/snare.js`), on both engines from the one update.
-Each cell under the wires (the middle band of the head) carries a bit of wire: a light mass that the strainer
-holds up against the head (a spring towards a rest just past the head) and that can push the head but never pull
-it. A soft stroke moves the head less than that preload, and the wires ride along with it. A firm one throws the
-head away faster than the wires can follow, and they slap back, over and over and out of step from cell to cell:
-the buzz, louder and longer the harder the stroke, and longer with a loose strainer. Each cell's bit of wire
-rings at its own frequency (spread over a factor of six), so the slaps land out of step and make a noise above
-2 kHz rather than a thud on the head's tone; the head keeps its high partials longer than a tom's for them.
-A slap loses some of its energy (`dc`, a loss while a wire is pressed into the head) and the strainer presses
-firmly, so the wires settle within a few tenths of a second, before the head's note has died.
-Snares off removes them.
-The mic hears the head's velocity (a close mic), which carries the buzz. One head stands for both: on a real
-snare the wires touch the bottom head, which the air in the shell drives from the struck one.
+The kick's two-head model (below) at a 14" snare's size (`instruments/snare.js`): a struck head, a bottom head of thin
+film (0.07 mm), the air between them, and 20 steel wires lying across the bottom one. Its values were fitted to one recorded snare
+(Virtuosity Drums), struck hard and softly with its wires on and thrown off: one drum for all four strokes.
+
+- **Wires** (`wires` in `src/parts/components.js`, `wireModel` in `src/kick/model.js`). Each is a string of its own, 24 cm long with 28
+  points along it, tuned to about 29 Hz and a little unlike its neighbours, its ends held 0.03 mm past the head by the strainer, so that it
+  presses on the head. A point can push the head but never pull it. The head throws the wires off and they slap back, all along their
+  length and never quite together: the buzz, louder and longer the harder the stroke. Nothing adds noise: it is all contact.
+- **The bottom head** is what the wires play, so its shapes run to 17 kHz (the toms' stop at 4). Offline it has them all; live the
+  page takes it as far as there is room, 4 to 14 kHz, 6 to begin with (the detail slider, and Auto's steps). Below 17 kHz the buzz loses
+  its top: at 8 kHz it is a little darker, at 4 clearly so.
+- **The contact** is solved at each step's end for all 560 points together, since a push at one moves the head under the rest: five
+  passes, in a quarter of the points at a time by symmetry, on six combinations of the wires' rows that say all 20 of them.
+- **Snares off** lifts the wires away: a high, ringing tom, for about a tenth of the work.
+- **The mic** hangs over the kit, a metre above the head and off to one side, and hears the bottom head's sound (the wires' buzz) off the
+  floor, 3.8 ms later (`floorMic`). Close, 6 cm over the head, or a metre in front are the other two.
+- **On the CPU only.** The wires' tables, three quarters of a megabyte read every sample, are more than a GPU's workgroup holds, so the snare stays on a
+  CPU thread wherever the rest of the kit runs. Offline at full detail it takes about as long as it sounds, on one thread.
 
 ## The kick drum
 
@@ -466,11 +471,11 @@ does it for them, so the page does no per-sample work.
   snare, toms and kick together): on the GPU the kit's kernel is as slow as its slowest instrument (the
   cymbals and hi-hat); on the CPU a thread each still contends for memory. Sleeping voices make ordinary
   playing much cheaper.
-- The snare has one head with the wires against it (no air-coupled bottom head); the wires are lumped per
-  cell, with no tension along them.
-- The kick, and the toms' finer shapes (j of 20 and more), keep only the modes symmetric about the latest stroke's
+- The snare's wires move up and down only, and lie on the head's own motion: they neither slide along it nor weigh it down between
+  strokes. Their buzz changes with how high the bottom head goes, so the page's live snare is darker than an offline render.
+- The kick, and the toms' and snare's finer shapes (j of 20 and more), keep only the modes symmetric about the latest stroke's
   direction: a stroke at a new angle turns their motion to it (and the mic over the head with it), so two strokes at
-  different angles don't ring side by side as they would on a real head. The toms' low shapes stay where the lugs put them.
+  different angles don't ring side by side as they would on a real head. The toms' and snare's low shapes stay where the lugs put them.
 - The toms' sizes are taken, not measured: the recordings' notes don't give them. Against the recordings, a hard stroke on
   the high tom fades too slowly (7 dB less by 0.4 s), and the stick is too bright at 8 kHz (up to 10 dB).
 - Tested in Chromium. Safari and Firefox are untested.

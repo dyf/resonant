@@ -4,7 +4,8 @@
  * three mics (inside; close over the batter; far in front). kickModel (src/kick/model.js) gives its numbers.
  */
 import { assemble } from './assembly.js';
-import { volumeVelocity, room, shellAir, contact, closeMic, mic, farMic, tensionModulation, NC_MAX, NCH_MAX, NNZ_MAX } from './components.js';
+import { WIRES, POINTS } from '../kick/model.js';
+import { volumeVelocity, room, shellAir, contact, closeMic, floorMic, wires, mic, farMic, tensionModulation, NC_MAX, NCH_MAX, NNZ_MAX } from './components.js';
 import { MMAX } from './assembly.js';
 
 export const DRUM2 = assemble({
@@ -22,6 +23,27 @@ export const DRUM2 = assemble({
   ],
   outputs: ['inside', 'front'],
   out: 'let out_inside = inside; let out_front = front + gTop*top;',
+});
+
+/** The snare: the same drum with wires on its bottom head, heard off the floor too. On the CPU only: a GPU workgroup can't read the wires' tables fast enough. */
+export const SNARE2 = assemble({
+  id: 'snare2',
+  parts: ['batter', 'reso'],
+  components: [
+    volumeVelocity(['batter', 'reso']),
+    room(['batter', 'reso']),
+    shellAir(),
+    wires({ WIRES, POINTS }),
+    contact({ part: 'batter' }),
+    closeMic({ part: 'batter' }),
+    floorMic({ part: 'reso' }),
+    mic('pin + gTop*(top + bounce)'),
+    tensionModulation({ batter: 'betaB', reso: 'betaR' }, { friction: true }),
+    farMic({ near: 'batter', far: 'reso' }),
+  ],
+  maxModes: 4096,
+  outputs: ['inside', 'front'],
+  out: 'let out_inside = inside; let out_front = front + gTop*(top + bounce);',
 });
 
 export const DLEN_MAX = 256;

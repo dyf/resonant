@@ -53,8 +53,49 @@ void defaultsFor(const InstrumentDef &inst, Settings &s) {
 namespace {
 bool isTom(std::string_view inst) {
   if (inst == "tom") return true;
-  if (inst == "kick") return false;
-  throw std::invalid_argument("not a kick or tom: " + std::string(inst));
+  if (inst == "kick" || inst == "snare") return false;
+  throw std::invalid_argument("not a kick, tom or snare: " + std::string(inst));
+}
+bool isSnare(std::string_view inst) { return inst == "snare"; }
+/** The fitted snare (src/instruments/snare.js, which says what each is). */
+KickParams snareParams(const Settings &ui) {
+  KickParams P;
+  const double damp = ui.num("damp", NAN);
+  const bool on = ui.num("snares", 1) > 0;
+  const double a = 0.1681;
+  P.a = a;
+  P.L = 0.1004;
+  P.sigB = 0.6;
+  P.sigR = 0.09369;
+  P.HB = 0.0002423;
+  P.HR = 0.00007311;
+  P.whole = 1;
+  P.lugSpread = 0.25;
+  P.lugTurn = 3.563;
+  P.mount = {0.2822, 36.46, 0.129};
+  P.airMass = 1;
+  P.fB = 255.3 * pm::pow(1.889, ui.num("tension", NAN) - 0.55);
+  P.fR = P.fB * 1.513 * pm::pow(1.5, ui.num("reso", 0.5) - 0.5);
+  P.t60 = 3.418 * pm::pow(0.04, damp);
+  P.hfDb = 290.9 * pm::pow(10, damp);
+  P.hfLevel = 2885;
+  P.friction = 0.0007958;
+  P.portR = 0;
+  P.beatX = a * 0.264;
+  P.beatRad = 0.00557;
+  P.beaterMass = 0.01266;
+  P.strikeAt = {0.05, 0.3, 0.55, 0.8, 0.92};
+  P.fmaxB = 14000;
+  P.fmaxR = on ? 17000 : 4000;
+  P.fmaxCav = 2000;
+  P.maxModes = 4000;
+  P.mic = {a / 3, 0, 0.1};
+  P.frontDist = 1;
+  if (ui.word("kmic", "over") == "top") P.topMic = std::array<double, 3>{0.75, 0.06, 2.2};
+  else P.topMic = std::array<double, 3>{1.824, 0.958, 0.911};
+  P.floor = {0.594, 0.9292};
+  if (on) P.wires = {0.02866, 28.9 * pm::pow(4, ui.num("wires", 0.5) - 0.5), 0.00002973, 23400, 4.076e-7, 0.5, 0.0003199, 0.5304, 0.2419};
+  return P;
 }
 /** The two fitted toms (src/instruments/tom.js HIGH and LOW). */
 struct TomHeads {
@@ -80,6 +121,7 @@ const TomSize &tomSize(double size) {
 }  // namespace
 
 KickParams kickModelParams(std::string_view inst, const Settings &ui) {
+  if (isSnare(inst)) return snareParams(ui);
   KickParams P;
   const double tension = ui.num("tension", NAN), damp = ui.num("damp", NAN);
   if (!isTom(inst)) {
@@ -162,21 +204,23 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
 }
 
 Beater kickBeater(std::string_view inst, double hard) {
+  if (isSnare(inst))
+    return {pm::exp((1 - hard / 0.8) * pm::log(2e7) + (hard / 0.8) * pm::log(1767000000.0)), 2.3 - std::min(hard, 0.8), 0.265 - 0.114375 * hard};
   if (isTom(inst))
     return {pm::exp((1 - hard) * pm::log(2e7) + hard * pm::log(1740000000.0)), 2.352 - 0.43 * hard, 0.265 - 0.16 * hard};
   return {pm::exp((1 - hard) * pm::log(1e8) + hard * pm::log(2919000000.0)), 2.3 - 1.1429 * hard, 0.1 - 0.0977 * hard};
 }
-double kickSpeed(std::string_view inst, double vel) { return (isTom(inst) ? 10.0 : 9.0) * vel; }
-double kickHold(std::string_view inst) { return isTom(inst) ? 15 : 40; }
+double kickSpeed(std::string_view inst, double vel) { return (isSnare(inst) ? 12.0 : isTom(inst) ? 10.0 : 9.0) * vel; }
+double kickHold(std::string_view inst) { return isTom(inst) || isSnare(inst) ? 15 : 40; }
 double kickOutGain(std::string_view inst, std::string_view mic) {
-  const bool tom = isTom(inst);
+  const bool tom = isTom(inst) || isSnare(inst);
   if (mic == "inside") return tom ? 1.0 / 400 : 1.0 / 1000;
   if (mic == "front") return tom ? 1.0 / 24 : 1.0 / 30;
   if (mic == "top" && tom) return 1.0 / 440;
   if (mic == "over" && tom) return 1.0 / 100;
   throw std::invalid_argument("no " + std::string(mic) + " mic on the " + std::string(inst));
 }
-std::string kickMicDefault(std::string_view inst) { return isTom(inst) ? "over" : "inside"; }
+std::string kickMicDefault(std::string_view inst) { return isTom(inst) || isSnare(inst) ? "over" : "inside"; }
 
 /* -------------------------------- strings -------------------------------- */
 

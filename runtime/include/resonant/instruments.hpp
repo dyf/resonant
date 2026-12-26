@@ -39,6 +39,10 @@ struct ControlDef {
 struct HitShape {
   double w0, w1, d0, d1, amp;
 };
+/** How high a drum's bottom head goes, in kHz (the snare): live and offline by default, and what a piece may choose (its gridSize). */
+struct KhzDetail {
+  unsigned live, fine, min, max;
+};
 /**
  * An instrument as the session sees it: its kind (grid, kick, strings), its controls, the gestures it takes, a grid
  * instrument's hit, the grid it is drawn on (the kick's and toms'), the hi-hat's rod (open, press: the rod's target
@@ -51,6 +55,8 @@ struct InstrumentDef {
   std::optional<HitShape> hit;
   GridSize grid;
   std::optional<std::array<double, 2>> rod;
+  bool cpuOnly = false;   // no GPU engine for it (the snare): it plays on the CPU wherever the rest does
+  std::optional<KhzDetail> detail;
 };
 const std::vector<InstrumentDef> &instruments();
 const InstrumentDef *instrument(std::string_view id);

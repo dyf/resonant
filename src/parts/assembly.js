@@ -199,7 +199,7 @@ ${evCode(e, acc)}
   }).join('\n') + '\n}';
   return `
 /* ===== assembly ${a.id} (src/parts) ===== */
-EXPORT void ${a.id}_run(unsigned *H, unsigned n) {
+${cs.map((c) => c.helpers ?? '').join('')}EXPORT void ${a.id}_run(unsigned *H, unsigned n) {
   float *Hf = (float *)H, *base = (float *)H;
   ${decl.join('\n  ')}
   ${decl.map((d) => `(void)${/(\w+) =/.exec(d)[1]};`).join(' ')}   /* not every target uses everything */

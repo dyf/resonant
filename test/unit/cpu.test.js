@@ -74,7 +74,7 @@ test('drum: rolls stay stable and the finger mutes the ring', () => {
 });
 
 test('two cores of one instrument, run in turns, do not touch each other', () => {
-  const spec = INSTRUMENTS.snare, ui = { tension: 0.5, damp: 0.3 }, G = 48, R = (28 * G) / 64, K = 2;
+  const spec = INSTRUMENTS.drum, ui = { tension: 0.5, damp: 0.3 }, G = 48, R = (28 * G) / 64, K = 2;
   const grid = buildGrid(spec, G, R, ui), P = spec.setParams(ui, 48000, K, R);
   const play = (core, hit) => {
     const ex = makeExcitation(); ex.mk = grid.ix[grid.ix.length >> 2];
@@ -88,7 +88,7 @@ test('two cores of one instrument, run in turns, do not touch each other', () =>
     core.close();
     return out;
   };
-  const want = solo(true), still = solo(false);   // (unstruck, the snare's wires settle on the head: a whisper)
+  const want = solo(true), still = solo(false);
   // two at once, run in turns: one struck, one not
   const a = cpuCore(spec), b = cpuCore(spec);
   a.setup(grid); b.setup(grid);

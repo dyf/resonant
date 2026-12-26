@@ -9,7 +9,7 @@
  *   <id>.snap.bin: the state again before every SNAP-th call, the checkpoints.
  *
  * A replay copies a state into a struct of its own, and for each call writes the block and runs. Nothing of the
- * engine around the kernels is needed: it checks the C alone. The snare and the cymbals are chaotic (docs/native.md, step
+ * engine around the kernels is needed: it checks the C alone. The cymbals are chaotic (docs/native.md, step
  * 0), so a native replay of the whole second drifts from this one; from each checkpoint, a few calls still match.
  *
  *   node test/native/trace.js       writes dist/native/traces/<id>.bin, <id>.snap.bin, traces.json, and kit.sha256:
@@ -27,7 +27,7 @@ import { coupledCore } from '../unit/helpers.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const TRACES = join(ROOT, 'dist', 'native', 'traces');
-export const GRID = ['drum', 'snare', 'cymbal', 'hihat'];
+export const GRID = ['drum', 'cymbal', 'hihat'];
 const RATE = 48000, CHUNK = 128, CALLS = 375, K = 4, SNAP = 25;   // 1 s, a checkpoint every 67 ms
 
 export async function record(id) {

@@ -4,7 +4,7 @@
  * browser harness's test_offline, and the voice-level half of its GPU tests). Every piece alone, after a rest, the
  * strings, and the kit with gestures and settings mid-score: no GPU voice falls behind, every stem sounds where the
  * CPU's does and as loud. The linear pieces (the drum, the two-head drums, the strings) must also follow the CPU
- * sample by sample, within a tolerance; the snare's wires, the cymbals and the hi-hat are nonlinear (contact, the
+ * sample by sample, within a tolerance; the cymbals and the hi-hat are nonlinear (contact, the
  * crash), so their samples part ways as they ring, and only where and how loud they sound is compared (as for the\n * kit's score, whose rebuilds and retunings land on each backend's own batch). The grid
  * pieces are given one grid on both backends.
  * Skipped without the webgpu package, without a GPU, or without the runtime's GPU build (npm run runtime).
@@ -73,9 +73,9 @@ async function compare(name, score, { seed = score.seed ?? 1, follow = true } = 
 }
 const hit = (t, piece, vel = 1, more = {}) => ({ t, piece, gesture: 'strike', vel, ...more });
 const GRID = { gridSize: { cpu: 48, gpu: 48 } }, HATS = { gridSize: { cpu: 72, gpu: 72 } };   // (two cymbals: at least 72)
-const settingsFor = (p) => (p === 'hihat' ? HATS : ['drum', 'snare', 'crash', 'ride'].includes(p) ? GRID : {});
+const settingsFor = (p) => (p === 'hihat' ? HATS : ['drum', 'crash', 'ride'].includes(p) ? GRID : {});
 
-for (const piece of ['drum', 'snare', 'crash', 'ride', 'hihat', 'kick', 'tom1']) {
+for (const piece of ['drum', 'crash', 'ride', 'hihat', 'kick', 'tom1']) {
   test(`GPU voices sound as the CPU's: ${piece} alone`, { skip, timeout: 300000 }, async () => {
     await compare(piece, { seconds: 1, seed: 2, kit: { [piece]: settingsFor(piece) }, events: [hit(0.01, piece), hit(0.3, piece, 0.6)] });
   });
@@ -130,7 +130,7 @@ test('GPU voices sound as the CPU\'s: the corners the kernels have', { skip, tim
 test('GPU voices sound as the CPU\'s: the kit with gestures and settings mid-score', { skip, timeout: 900000 }, async () => {
   await compare('drums', {
     seconds: 1.6, seed: 11, master: { volume: 0.5, room: 0.3 },
-    kit: { snare: { ...GRID, tension: 0.3, mic: [0.1, -0.2] }, hihat: { ...HATS, pedal: 0.2 }, drum: { ...GRID, shape: 'star' }, ride: { ...GRID, hard: 0.2 }, kick: { kmic: 'front' }, tom1: {} },
+    kit: { snare: { tension: 0.3 }, hihat: { ...HATS, pedal: 0.2 }, drum: { ...GRID, shape: 'star', mic: [0.1, -0.2] }, ride: { ...GRID, hard: 0.2 }, kick: { kmic: 'front' }, tom1: {} },
     events: [
       hit(0, 'snare', 0.9), hit(0.02, 'drum', 1, { u: [0.1, 0.05] }), hit(0.03, 'ride', 0.7, { where: [0.5, 0.2] }), hit(0.04, 'kick'), hit(0.3, 'tom1', 0.9),
       { t: 0.1, piece: 'hihat', gesture: 'strike', vel: 0.8 },
@@ -144,9 +144,9 @@ test('GPU voices sound as the CPU\'s: the kit with gestures and settings mid-sco
       { t: 0.55, piece: 'drum', set: { shape: 'heart' } }, hit(0.6, 'drum', 0.8),   // a rebuild
       { t: 0.5, piece: 'kick', gesture: 'press', on: true, u: [0.1, 0] }, { t: 0.6, piece: 'kick', gesture: 'press', on: false },
       { t: 0.65, piece: 'tom1', set: { size: 12 } }, hit(0.7, 'tom1', 0.8),   // a retuning: the motion carried over
-      { t: 0.65, piece: 'snare', set: { mic: [-0.3, 0.3] } }, hit(0.7, 'snare', 0.5),
+      { t: 0.65, piece: 'drum', set: { mic: [-0.3, 0.3] } }, hit(0.7, 'snare', 0.5),
       { t: 0.95, piece: 'drum', gesture: 'press', on: true, u: [0, 0] }, { t: 1.1, piece: 'drum', gesture: 'press', on: false },
       { t: 1.2, piece: 'snare', set: { tension: 0.5 } }, hit(1.25, 'snare'), hit(1.3, 'hihat', 0.9),
     ],
-  }, { follow: false });   // rebuilds and retunings land on each backend's own batch: where and how loud only
+  }, { follow: false });   // (the snare is on the CPU in both: it has no GPU engine.) Rebuilds and retunings land on each backend's own batch: where and how loud only
 });

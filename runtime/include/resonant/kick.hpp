@@ -59,7 +59,12 @@ struct KickParams {
   double airMass = 0, t60R = 0, portLoss = 0, direct = 0, foot = 0, leg = 0, back = 0.01, micCut = 0;
   std::array<double, 2> airLoss = {0, 0};
   std::array<double, 3> pillow = {0, 0, 100};
+  // the snare's own: the floor under it (m down, what share comes back off it) and its wires (kg, Hz, m, N/m, s, 1/s, m2/s, share, m)
+  std::array<double, 2> floor = {0, 0};
+  std::array<double, 9> wires = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 };
+/** The snare wires: how many, and the points along each (src/kick/model.js). */
+inline constexpr unsigned WIRES = 20, POINTS = 28;
 
 /** A head mode: J_m(j r/a) cos(m theta) (sg 1: sin) on head 0 (batter) or 1 (resonant). */
 struct HeadMode {
@@ -89,6 +94,14 @@ struct LugShapes {
   std::array<std::vector<double>, 3> axi;    // how much of each is m = 0, m = 1 along x, m = 1 along y
 };
 
+/** The snare wires on the bottom head (src/kick/model.js wireModel). */
+struct WireModel {
+  unsigned QP = 0, NV = 0;           // the points of a quarter, and the combinations of its rows that say them all
+  std::array<unsigned, 4> ends{};    // where each class of the bottom head's shapes ends, among all the modes
+  std::vector<float> WV, FQ, GG, GS, wc, wp;
+  double im = 0, kc = 0, dck = 0, wloss = 0, wbend = 0;
+};
+
 struct KickModel {
   KickParams P;
   double fs, h;
@@ -103,6 +116,8 @@ struct KickModel {
   struct { double Mm, Rm, Mf, Rf, Cf; } room;
   double beaterMass;
   struct { double delay, gain; } front;
+  double floorDelay = 0;
+  std::optional<WireModel> wires;
   std::vector<std::string> ids;   // each mode's identity, to carry motion over a retuning
   std::vector<HeadMode> kept;
   std::vector<AirMode> cav;
@@ -131,7 +146,7 @@ KickDisplay kickDisplay(const KickModel &model, const Grid &grid, double fmax = 
 
 /* ------------------------------ engine ------------------------------ */
 
-/** The model as the drum2 assembly's model (src/parts/drum2.js drum2Model). */
+/** The model as its assembly's model: drum2's, or with a floor or wires snare2's (src/parts/drum2.js). */
 AsmModel drum2Model(const KickModel &m);
 
 /** Contact law F = K delta^p (1 + lam delta'). */
@@ -181,6 +196,9 @@ class KickEngine {
 
  private:
   std::vector<float> mic() const;   // the close mic's weights as they stand
+  bool snare() const { return model_ && (model_->wires || model_->floorDelay > 0); }
+  void settle();                     // the wires laid on the head, and still
+  std::vector<std::uint32_t> still_;   // the assembly's block once they are
   std::shared_ptr<const KickModel> model_;
   std::unique_ptr<Assembly> c_;
   std::vector<AsmEventAt> events_;

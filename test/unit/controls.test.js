@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { kick } from '../../src/instruments/kick.js';
 import { tom } from '../../src/instruments/tom.js';
+import { snare } from '../../src/instruments/snare.js';
 import { bass, guitar } from '../../src/instruments/strings.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
 import { GRID_TUNE } from '../../src/instruments/grid-tune.js';
 
-const ALL = { ...INSTRUMENTS, kick, tom, bass, guitar };
+const ALL = { ...INSTRUMENTS, snare, kick, tom, bass, guitar };
 const ON = new Set(['params', 'rebuild', 'next', 'rod']);
 
 test('every instrument declares well-formed controls', () => {
@@ -32,6 +33,7 @@ test('the defaults are the settings the instruments were tuned with', () => {
   assert.deepEqual(defaultsFor(INSTRUMENTS.cymbal), { shape: 'crash', size: 18, tension: 0.4, wash: 0.5, damp: 0, hard: 1 });
   assert.deepEqual(defaultsFor(INSTRUMENTS.hihat), { shape: 'round', tension: 0.4, wash: 0.5, pedal: 0.58, damp: 0, hard: 1 });
   assert.deepEqual(defaultsFor(kick), { shape: 'round', tension: 0.45, reso: 0.67, port: 6.7, kmic: 'inside', damp: 0.45, hard: 0.7 });
+  assert.deepEqual(defaultsFor(snare), { shape: 'round', tension: 0.55, reso: 0.5, snares: 1, wires: 0.5, damp: 0, hard: 0.8, kmic: 'over' });
 });
 
 test("each instrument's physics runs on its defaults alone", () => {
@@ -40,8 +42,7 @@ test("each instrument's physics runs on its defaults alone", () => {
     const P = spec.setParams(ui, 48000, K, R);
     for (const [k, v] of Object.entries(P)) if (typeof v === 'number') assert.ok(Number.isFinite(v), `${spec.id}.${k} = ${v}`);
   }
-  const m = kick.build(defaultsFor(kick), 48000);
-  assert.ok(m.M > 0);
+  for (const spec of [kick, tom, snare]) assert.ok(spec.build(defaultsFor(spec), 48000).M > 0, spec.id);
 });
 
 test("the kit's pieces: each is an instrument with settings its controls have", async () => {
