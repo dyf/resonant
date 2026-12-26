@@ -402,7 +402,8 @@ def test_a_rebuild_keeps_what_is_not_yet_played(page, server, piece):
     page.wait_for_function('kitVoices.get("snare").band.env.audio?.ready === true', timeout=30000)
     page.wait_for_timeout(2500)                            # the click's stroke has died away
     play = """async ([piece, rebuild]) => {
-      const band = kitVoices.get(piece).band, a = band.env.audio, size = () => kitVoices.get(piece).size, G = size();
+      const band = kitVoices.get(piece).band, a = band.env.audio, size = () => kitVoices.get(piece).size;
+      let rebuilt = false, other = null;
       // the last play's ring died away first (a rebuild keeps it), or it would pass for this one
       for (let i = 0, quiet = 0; i < 100 && quiet < 3; i++) {
         await new Promise((r) => setTimeout(r, 150));
@@ -411,7 +412,11 @@ def test_a_rebuild_keeps_what_is_not_yet_played(page, server, piece):
       const t = a.now + 1.5;
       if (piece === 'snare') {
         await band.perform(piece, { gesture: 'strike', u: [0.1, 0.1], vel: 1, at: t });
-        if (rebuild) await band.set(piece, { gridSize: { cpu: 4 } });   // rebuilt before it is due
+        if (rebuild) {   // before it is due, at a size it isn't (a slow machine's Auto may have it at 4, and may put its own back after)
+          other = size() === 4 ? 6 : 4;
+          await band.set(piece, { gridSize: { cpu: other } });
+          rebuilt = size() === other;
+        }
       } else {
         await band.perform(piece, { gesture: 'note', on: true, pitch: 40, vel: 0.9, at: t });
         await band.perform(piece, { gesture: 'note', on: false, pitch: 40, at: t + 1 });
@@ -420,15 +425,16 @@ def test_a_rebuild_keeps_what_is_not_yet_played(page, server, piece):
       let peak = 0;   // until it has sounded and rung for a while
       for (let i = 0, heard = -1; i < 60 && (heard < 0 || i < heard + 8); i++) {
         await new Promise((r) => setTimeout(r, 150));
+        rebuilt ||= size() === other;
         peak = Math.max(peak, (await kitPeaks())[piece].peak);
         if (heard < 0 && peak > 1e-2 && a.now >= t) heard = i;
       }
-      return { before: G, after: size(), peak };
+      return { rebuilt, other, after: size(), peak };
     }"""
     alone = page.evaluate(play, [piece, False])
     out = page.evaluate(play, [piece, True])
     if piece == 'snare':
-        assert out['after'] == 4 != out['before'], out       # it was rebuilt
+        assert out['rebuilt'], out
     assert alone['peak'] > 0.05, alone
     # sounded on the new simulation (lost: ~0), once (twice: about double)
     assert 0.6 * alone['peak'] < out['peak'] < 1.5 * alone['peak'], (alone, out)
