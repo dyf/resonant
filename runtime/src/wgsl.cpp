@@ -116,7 +116,6 @@ Split splitCounts(const Grid &grid) {
   const unsigned half = grid.G / 2;
   for (std::uint32_t k : grid.ix) ((k % grid.G) < half ? r.order : bot).push_back(k);
   r.NI0 = unsigned(r.order.size());
-  r.NI1 = unsigned(bot.size());
   r.order.insert(r.order.end(), bot.begin(), bot.end());
   return r;
 }
@@ -160,17 +159,14 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
   std::int64_t WF = 1;
   for (const Filled &p : parts) WF = std::max(WF, p.wf);
   std::string calls;
-  unsigned first = 0;
   for (std::size_t i = 0; i < parts.size(); i++) {
-    const unsigned lo = first;
-    first += voices[i].groups;
     std::string args;
     for (std::string_view a : *parts[i].params) {
       if (!args.empty()) args += ", ";
-      args += a == "wid" ? "vec3u(w - " + std::to_string(lo) + "u, 0u, 0u)" : std::string(a);
+      args += a;
     }
     if (i) calls += "\n  ";
-    calls += std::string(i ? "else " : "") + "if (w < " + std::to_string(first) + "u) { " + parts[i].run + "(" + args + "); }";
+    calls += std::string(i ? "else " : "") + "if (w == " + std::to_string(i) + "u) { " + parts[i].run + "(" + args + "); }";
   }
   std::string label;
   for (std::size_t i = 0; i < voices.size(); i++) {
@@ -189,7 +185,6 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
   c += "\n@group(0) @binding(" + std::to_string(n) + ") var<storage, read_write> rw: array<f32>;\n";
   c += "@group(0) @binding(" + std::to_string(n + 1) + ") var<storage, read> ro: array<f32>;\n";
   c += "@group(0) @binding(" + std::to_string(n + 2) + ") var<storage, read> rou: array<u32>;\n";
-  c += "@group(0) @binding(" + std::to_string(n + 3) + ") var<storage, read_write> xba: array<atomic<u32>>;\n";
   c += "var<workgroup> W: array<f32, " + std::to_string(WF) + ">;\n";
   c += KIT_MATH;
   c += "\n";
@@ -198,7 +193,7 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
   c += "fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: vec3u";
   if (subgroups) c += ", @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32";
   c += ") {\n  let w = wid.x;\n  " + calls + "\n}\n";
-  return {std::move(c), first, unsigned(WF)};
+  return {std::move(c), unsigned(WF)};
 }
 
 std::string retimeWGSL(const GridTemplate &t, unsigned G, unsigned NI, const Bases &bases) {

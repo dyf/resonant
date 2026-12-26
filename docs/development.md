@@ -61,13 +61,14 @@ src/
     grid.js             masks, per-cell fields, inside-cell lists, draw mask
     params.js           the parameter block shared by both backends; hits, finger, output stage
     wgsl.js             GPU kernel generators: plain, and with a plate coupling (one workgroup)
-    wgsl-split.js       GPU kernel for two plates in contact (the hi-hat: one workgroup per plate)
+    wgsl-split.js       GPU kernel for two plates in contact (the hi-hat)
     wgsl-kit.js         one GPU kernel for every GPU voice: the instruments' kernels side by side
     wgsl-tokens.js      WGSL as tokens and top-level declarations, for that rewrite
     wgsl-common.js      WGSL pieces all three kernels share (parameters, hits, rod, sums, SAV step)
     coupling.js         the cymbal crash (stretching, or von Kármán stress modes): JS, C and WGSL
-    shell.js            a dished plate's stiffness (the crash and ride)
-    stick.js            a wooden stick, and a microphone in the air (the crash and ride)
+    shell.js            a dished plate's stiffness (the crash, ride and hi-hat)
+    stick.js            a wooden stick, and a microphone in the air (the crash, ride and hi-hat)
+    air.js              the air between two plates that face each other (the hi-hat)
     contact.js          the contact force solve between facing cells, for C and WGSL
     c.js                C generator (compiled into the engine by the build)
     host.js             the engine's WebAssembly in a thread of the page: load it, move bytes in and out
@@ -141,13 +142,10 @@ test/
   and the cymbal have the same strongest partial (within 2%), loudness and decay
   at 40 kHz as at 48 kHz; changing the cymbal's step count mid-ring makes no click.
 - **Hi-hat:** the GPU kernel matches the CPU engine open, closed, through a
-  chick and with the crash on; open, the bottom cymbal stays still (only the
-  air couples them); open rings longer than half-open or closed; the foot
-  makes a chick and the cymbals never overlap more than 0.35 mm; stable at
-  every corner of thickness, wash and damping with slams and clamped crashes;
-  the GPU schedule skips the exchange only while the cymbals are apart and the
-  crash only once open and quiet; plays on the page on both engines with the
-  pedal and foot.
+  chick and with the crash on; open, only the air reaches the bottom cymbal;
+  open rings longer than half-open or closed; the foot makes a chick; stable
+  at every corner of thickness, wash and damping with slams and clamped
+  crashes; plays on the page on both engines with the pedal and foot.
 - **Kick:** Bessel functions and zeros; coupled frequencies equal to the NumPy
   prototype's; stable and decaying at every corner of the controls; a harder
   stroke starts sharp and glides to the same boom; same boom and level at

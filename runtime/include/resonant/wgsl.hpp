@@ -66,18 +66,18 @@ std::string expand(std::string_view code, const Numbers &numbers);
 /** Two plates side by side (the hi-hat, wgsl-split.js splitCounts): the inside cells, the left plate's first. */
 struct Split {
   std::vector<std::uint32_t> order;
-  unsigned NI0 = 0, NI1 = 0;
+  unsigned NI0 = 0;   // the left plate's
 };
 Split splitCounts(const Grid &grid);
 /** Workgroup floats a split kernel needs (wgsl-split.js splitFloats). */
 double splitFloats(unsigned G, unsigned WG);
 
 /** Where a kit voice's regions sit in the shared buffers, in 4-byte words (wgsl-kit.js STORAGE's order). */
-inline constexpr std::array<std::string_view, 9> REGIONS = {"st", "tape", "cr", "cp", "fld", "psi", "md", "ix", "xb"};
-enum Region { ST, TAPE, CR, CP, FLD, PSI, MD, IX, XB };
-/** Which shared buffer each region is in: rw, ro, rou, xba. */
-inline constexpr std::array<int, 9> ARENA_OF = {0, 0, 0, 0, 1, 1, 1, 2, 3};
-using Bases = std::array<std::uint32_t, 9>;
+inline constexpr std::array<std::string_view, 8> REGIONS = {"st", "tape", "cr", "cp", "fld", "psi", "md", "ix"};
+enum Region { ST, TAPE, CR, CP, FLD, PSI, MD, IX };
+/** Which shared buffer each region is in: rw, ro, rou. */
+inline constexpr std::array<int, 8> ARENA_OF = {0, 0, 0, 0, 1, 1, 1, 2};
+using Bases = std::array<std::uint32_t, REGIONS.size()>;
 
 /** A voice of the kit: a grid instrument (its template, its grid) or a modal kind (name: the voice's own). */
 struct KitVoice {
@@ -86,13 +86,12 @@ struct KitVoice {
   std::string name;         // a modal voice's name (the kit's header line)
   unsigned G = 0, NI = 0, NI0 = 0;
   Bases bases{};
-  unsigned groups = 1;
 };
 struct Kit {
   std::string code;
-  unsigned groups = 0, workgroupWords = 0;
+  unsigned workgroupWords = 0;
 };
-/** The kit's kernel for its voices, in workgroup order (wgsl-kit.js kitFromTemplates). */
+/** The kit's kernel for its voices, a workgroup each, in order (wgsl-kit.js kitFromTemplates). */
 Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups);
 /** A grid voice's step-change pass in the kit (wgsl-kit.js retimeFromTemplate). */
 std::string retimeWGSL(const GridTemplate &t, unsigned G, unsigned NI, const Bases &bases);

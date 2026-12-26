@@ -79,12 +79,14 @@ export const hihat = {
     { ...about(DAMPING, 'A hand on the metal: at 0 nothing touches it, and open its lowest tones ring (60 dB down) for about 30 s; 0.4 s at 1.'), def: 0 },
     { ...about(MALLET, 'What strikes it: a wood stick touches it for a fifth of a millisecond, a bright tick; a felt tip for twelve times as long.'), def: 1, on: 'params' }],
   look: 2,
-  prefer: 'gpu', cpuCost: 0.4,   // where Auto runs it: a big grid for the plates
+  prefer: 'gpu', cpuCost: 1.8,   // where Auto runs it: on the page a CPU thread plays it at half real time, threads together or the GPU in time
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
   stick: { hand: 0.04 },          // struck by a stick (its own ring stopped within 40 ms: held firmly) and heard by a microphone in the air
   shell: 'sh',
   plate: RD,                      // two plates, each of this radius
-  output: { pickup: 'velocity', gain: 88000 },   // the kernel's microphone gives a speed; the air's pressure goes as its change
+  // the kernel's microphone gives a speed; the air's pressure goes as its change. The gain sets the closed hat about level
+  // with the ride (test/native/test_real.py, test_balance): a quarter of the cymbals', whose microphones are further off
+  output: { pickup: 'velocity', gain: 22000 },
   // half the grid's side holds one cymbal: 128 is the 64 cells it was fitted on (and what offline renders take)
   grid: { gpu: { G: 72, R: 34.875 }, cpu: { G: 72, R: 34.875 }, min: 72, fine: 128, tuned: 128 },
   draw: { xc: XC, rd: RD },

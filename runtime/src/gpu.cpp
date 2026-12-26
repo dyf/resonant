@@ -210,7 +210,7 @@ unsigned GpuEngine::wgFor(const Spec &spec) const { return spec.coupling != Coup
 unsigned GpuEngine::maxGrid(const Spec &spec) const {
   const double floats = workgroupBytes / 4.0;
   const wgsl::GridTemplate *t = wgsl::gridTemplate(spec.id);
-  if (t && t->kind == "split") {   // two plates, one workgroup each: each holds a (G/2)^2 window
+  if (t && t->kind == "split") {   // two plates: a window round each
     unsigned G = 4;
     while (G + 4 <= 160 && wgsl::splitFloats(G + 4, wgFor(spec)) <= floats) G += 4;
     return G;
@@ -254,8 +254,7 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   k->words[PSI] = !coupled ? 0 : spec.coupling == CouplingKind::stretch ? NN : (spec.airyModes + 2) * NI;
   if (ears) k->words[PSI] += ears + EAR_SHAPES * EN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES + SHELL_SHAPES * SHELL_SHAPES;
   k->words[IX] = NI + (ears ? 4 + ears : 0);
-  k->words[XB] = 0;
-  for (int r = 0; r < 9; r++) {
+  for (int r = 0; r < int(wgsl::REGIONS.size()); r++) {
     k->has[r] = r != MD;
     if (k->has[r]) k->words[r] = std::max(4u, (k->words[r] + 3) / 4 * 4);   // at least 4: clear() writes 4
   }
@@ -318,24 +317,20 @@ void GpuEngine::ensureKit() {
 }
 
 void GpuEngine::rebuildKit() {
-  // two-plate voices first: their two workgroups wait for each other every step, so they must run at the same
-  // time, and GPUs start workgroups roughly in order
   std::vector<GpuKernel *> order;
   for (auto &s : slots_) order.push_back(s.get());
-  std::stable_sort(order.begin(), order.end(), [](const GpuKernel *a, const GpuKernel *b) { return a->groups > b->groups; });
   if (bind_) { wgpuBindGroupRelease(bind_); bind_ = nullptr; }
   if (pipeline_) { wgpuComputePipelineRelease(pipeline_); pipeline_ = nullptr; }
   order_ = order;
   if (order.empty()) {
     for (WGPUBuffer &b : arena_) if (b) { wgpuBufferRelease(b); b = nullptr; }
-    groups_ = 0;
     return;
   }
-  // lay the regions out in the four shared buffers
-  std::array<std::uint32_t, 4> size{};
+  // lay the regions out in the shared buffers
+  std::array<std::uint32_t, 3> size{};
   std::vector<wgsl::Bases> bases(order.size());
   for (std::size_t i = 0; i < order.size(); i++)
-    for (int r = 0; r < 9; r++) {
+    for (int r = 0; r < int(wgsl::REGIONS.size()); r++) {
       if (!order[i]->has[r]) continue;
       bases[i][r] = size[wgsl::ARENA_OF[r]];
       size[wgsl::ARENA_OF[r]] += order[i]->words[r];
@@ -347,7 +342,6 @@ void GpuEngine::rebuildKit() {
     if (k.kind) { v.modal = std::string(k.kind->kind); v.name = k.name; }
     else { v.grid = k.tmpl; v.G = k.G; v.NI = k.NI; v.NI0 = k.NI0; }
     v.bases = bases[i];
-    v.groups = k.groups;
     voices.push_back(std::move(v));
   }
   const wgsl::Kit kit = wgsl::kitWGSL(voices, kitWG(), subgroups);
@@ -358,12 +352,12 @@ void GpuEngine::rebuildKit() {
   md.nextInChain = &src.chain;
   WGPUShaderModule module = wgpuDeviceCreateShaderModule(device_, &md);
   const std::size_t n = order.size();
-  std::vector<WGPUBindGroupLayoutEntry> le(n + 4, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT);
-  for (std::size_t i = 0; i < n + 4; i++) {
+  std::vector<WGPUBindGroupLayoutEntry> le(n + arena_.size(), WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT);
+  for (std::size_t i = 0; i < n + arena_.size(); i++) {
     le[i].binding = std::uint32_t(i);
     le[i].visibility = WGPUShaderStage_Compute;
     le[i].buffer.type = i < n ? WGPUBufferBindingType_Uniform
-                        : (i == n || i == n + 3) ? WGPUBufferBindingType_Storage : WGPUBufferBindingType_ReadOnlyStorage;
+                        : i == n ? WGPUBufferBindingType_Storage : WGPUBufferBindingType_ReadOnlyStorage;
   }
   WGPUBindGroupLayoutDescriptor bld = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
   bld.entryCount = le.size();
@@ -381,14 +375,14 @@ void GpuEngine::rebuildKit() {
   wgpuPipelineLayoutRelease(pl);
   wgpuShaderModuleRelease(module);
 
-  std::array<WGPUBuffer, 4> arena{};
-  for (int a = 0; a < 4; a++) arena[a] = buffer(std::size_t(size[a]) * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
+  std::array<WGPUBuffer, 3> arena{};
+  for (std::size_t a = 0; a < arena.size(); a++) arena[a] = buffer(std::size_t(size[a]) * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
   // the voices already playing keep their state, fields and modes: copy their regions across
   WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(device_, nullptr);
   for (std::size_t i = 0; i < n; i++) {
     const GpuKernel &k = *order[i];
     if (!k.placed) continue;
-    for (int r = 0; r < 9; r++)
+    for (int r = 0; r < int(wgsl::REGIONS.size()); r++)
       if (k.has[r]) {
         const int a = wgsl::ARENA_OF[r];
         wgpuCommandEncoderCopyBufferToBuffer(enc, arena_[a], std::uint64_t(k.bases[r]) * 4, arena[a], std::uint64_t(bases[i][r]) * 4, std::uint64_t(k.words[r]) * 4);
@@ -435,8 +429,8 @@ void GpuEngine::rebuildKit() {
     k.rtBind = wgpuDeviceCreateBindGroup(device_, &rbd);
     wgpuBindGroupLayoutRelease(rl);
   }
-  std::vector<WGPUBindGroupEntry> be(n + 4, WGPU_BIND_GROUP_ENTRY_INIT);
-  for (std::size_t i = 0; i < n + 4; i++) {
+  std::vector<WGPUBindGroupEntry> be(n + arena_.size(), WGPU_BIND_GROUP_ENTRY_INIT);
+  for (std::size_t i = 0; i < n + arena_.size(); i++) {
     be[i].binding = std::uint32_t(i);
     be[i].buffer = i < n ? order[i]->params : arena_[i - n];
     be[i].size = WGPU_WHOLE_SIZE;
@@ -447,7 +441,6 @@ void GpuEngine::rebuildKit() {
   bd.entries = be.data();
   bind_ = wgpuDeviceCreateBindGroup(device_, &bd);
   wgpuBindGroupLayoutRelease(bgl);
-  groups_ = kit.groups;
 }
 
 /* ------------------------------ data ------------------------------ */
@@ -658,7 +651,7 @@ void GpuEngine::endFrame() {
   WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(f->enc, &pd);
   wgpuComputePassEncoderSetPipeline(pass, pipeline_);
   wgpuComputePassEncoderSetBindGroup(pass, 0, bind_, 0, nullptr);
-  wgpuComputePassEncoderDispatchWorkgroups(pass, groups_, 1, 1);
+  wgpuComputePassEncoderDispatchWorkgroups(pass, std::uint32_t(order_.size()), 1, 1);
   wgpuComputePassEncoderEnd(pass);
   wgpuComputePassEncoderRelease(pass);
   if (timed) {

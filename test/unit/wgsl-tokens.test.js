@@ -32,7 +32,7 @@ test('wgsl tokens: written back exactly; a module split into its declarations', 
 
 test('kit: an instrument rewritten by its structure: regions, W, suffixes, fields and comments left alone', () => {
   const kind = { wgsl: () => SRC };
-  const { code } = genWGSLKit([{ modal: true, kind, name: 'x', bases: { st: 100 }, groups: 1 }], 64);
+  const { code } = genWGSLKit([{ modal: true, kind, name: 'x', bases: { st: 100 } }], 64);
   assert.match(code, /struct Params_0 \{ n: u32, st: f32 \};/);                  // the field called st stays
   assert.match(code, /let a = Q_0\.st \+ rw\[100u \+ \(li \+ K_0\)\];/);
   assert.match(code, /W\[0u \+ \(li\)\] = helper_0\(a\);/);                      // a workgroup array: a region of W
@@ -46,8 +46,8 @@ test('kit: an instrument rewritten by its structure: regions, W, suffixes, field
 
 test('kit: two assemblies in one kernel, each with its own names', () => {
   const B = { st: 0, tape: 10, md: 20, ix: 30 };
-  const { code, groups } = genWGSLKit([{ modal: true, kind: DRUM2_KIND, name: 'kick', bases: B, groups: 1 }, { modal: true, kind: GUITAR_KIND, name: 'guitar', bases: { st: 1000, tape: 2000, md: 3000, ix: 4000 }, groups: 1 }], 256);
-  assert.equal(groups, 2);
+  const { code } = genWGSLKit([{ modal: true, kind: DRUM2_KIND, name: 'kick', bases: B }, { modal: true, kind: GUITAR_KIND, name: 'guitar', bases: { st: 1000, tape: 2000, md: 3000, ix: 4000 } }], 256);
+  assert.match(code, /if \(w == 1u\)/);
   assert.match(code, /fn run_0\(/); assert.match(code, /fn run_1\(/);
   assert.match(code, /struct Params_0 \{/); assert.match(code, /struct Params_1 \{/);
   assert.doesNotMatch(code, /[^\w]Q\./);                                             // every block is Q_i

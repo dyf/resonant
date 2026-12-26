@@ -32,9 +32,13 @@ inline constexpr double SLEEP_AFTER = 0.5;  // seconds of silence, with nothing 
 /** The loudest of x's samples. */
 double peakOf(std::span<const float> x);
 /** Seconds of silence after `seconds` more output whose peak was `peak` (back to 0 on any sound or push). */
-inline double quietAfter(double quiet, double peak, double seconds, bool pushing) {
-  return peak < SILENT && !pushing ? quiet + seconds : 0;
+inline double quietAfter(double quiet, double peak, double seconds, bool pushing, double silent = SILENT) {
+  return peak < silent && !pushing ? quiet + seconds : 0;
 }
+/** What counts as silence from two cymbals whose rod is at `rod` (0: they just touch; below it, pressed). Held bent
+ * against each other they hiss for ever: single floats round every cell's place, the coarser the further it is from 0,
+ * up to 0.0014 a millimetre (0.14 displacement units) pressed, for the thickest on the finest grid the page plays. */
+inline double silenceAt(double rod) { return SILENT + 0.01 * std::max(0.0, -rod); }
 
 /* ------------------------------ the voices ------------------------------ */
 
@@ -144,6 +148,7 @@ class Sim : public Source {
  protected:
   Sim(Post post, double fs, Host host);
   virtual bool pushing() const = 0;
+  virtual double silence() const { return SILENT; }
   virtual std::span<const float> produce(unsigned n) = 0;
   /** The state a samples into the batch of n about to be produced, taken on a copy (engine, arrays, ...). */
   virtual Inspection stateAt(unsigned a, unsigned n) = 0;
@@ -250,6 +255,7 @@ class GridSim : public Sim {
 
  protected:
   bool pushing() const override;
+  double silence() const override { return silenceAt(ex_.act.z); }
   std::span<const float> produce(unsigned n) override;
   void report(unsigned L) override;
   Inspection stateAt(unsigned a, unsigned n) override;

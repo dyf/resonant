@@ -1,5 +1,5 @@
-// A port of the GPU half of src/core/voices.js (GpuTimed, GpuVoice, GpuModal, GpuKickVoice, GpuStringVoice) and the
-// hi-hat's batch schedule (src/instruments/hihat.js schedule): see resonant/gpu_voices.hpp.
+// A port of the GPU half of src/core/voices.js (GpuTimed, GpuVoice, GpuModal, GpuKickVoice, GpuStringVoice):
+// see resonant/gpu_voices.hpp.
 #include "resonant/gpu_voices.hpp"
 
 #include <algorithm>
@@ -250,7 +250,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
   void listen(std::span<const float> s) {
     heard_.assign(s.begin(), s.end());
     pickup_.run(heard_.data(), unsigned(heard_.size()));
-    quiet_ = quietAfter(quiet_, peakOf(heard_), double(s.size()) / fs_, pushing());
+    quiet_ = quietAfter(quiet_, peakOf(heard_), double(s.size()) / fs_, pushing(), silenceAt(ex_.act.z));
     if (quiet_ > SLEEP_AFTER && !asleep_) {
       asleep_ = true;
       ring_->idle();

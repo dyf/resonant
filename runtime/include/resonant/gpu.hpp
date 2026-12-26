@@ -47,14 +47,14 @@ struct GpuKernel {
   const wgsl::GridTemplate *tmpl = nullptr;
   const wgsl::ModalKindInfo *kind = nullptr;   // a modal voice
   std::string name;
-  unsigned G = 0, NN = 0, NI = 0, NI0 = 0, groups = 1;
+  unsigned G = 0, NN = 0, NI = 0, NI0 = 0;
   bool split = false, dropped = false;
   Grid grid;                             // an instrument with a stick: its grid, for the microphone's table,
   double ear[5] = {-1, 0, 0, 0, 0};      // and the microphone's cell, height, travel, stick's place and rate that is for
   float na = 0;                          // stress modes (the coupling's; 1 for the stretching crash's mask)
   std::vector<std::uint32_t> order;      // the inside cells in the kernel's order
-  std::array<std::uint32_t, 9> words{};  // each region's size, 4-byte words (0: none)
-  std::array<bool, 9> has{};
+  std::array<std::uint32_t, 8> words{};  // each region's size, 4-byte words (0: none)
+  std::array<bool, 8> has{};
   wgsl::Bases bases{};
   std::vector<std::uint8_t> block;       // the parameter block last written
   unsigned stepsWord = 0;                // where the block says how many steps (a modal kind: its sample count)
@@ -159,10 +159,9 @@ class GpuEngine {
   WGPUBuffer queryBuf_ = nullptr;
   std::vector<std::shared_ptr<GpuKernel>> slots_;   // the kit's voices, as added
   std::vector<GpuKernel *> order_;                   // in workgroup order
-  std::array<WGPUBuffer, 4> arena_{};                // rw, ro, rou, xba
+  std::array<WGPUBuffer, 3> arena_{};                // rw, ro, rou
   WGPUComputePipeline pipeline_ = nullptr;
   WGPUBindGroup bind_ = nullptr;
-  unsigned groups_ = 0;
   bool dirty_ = false;   // voices came or went: the kit is rebuilt at the next frame (ensureKit)
   std::unique_ptr<Frame> frame_;
   std::size_t reading_ = 0;

@@ -101,8 +101,8 @@ test('sleep: peaks and quiet time', { skip }, () => {
 });
 
 /** A grid instrument's setup and parameters. */
-function gridSetup(id, fs) {
-  const spec = INSTRUMENTS[id], s = specIndex(id), ui = defaultsFor(spec), { G, R } = spec.grid.cpu;
+function gridSetup(id, fs, set = {}) {
+  const spec = INSTRUMENTS[id], s = specIndex(id), ui = { ...defaultsFor(spec), ...set }, { G, R } = spec.grid.cpu;
   const grid = buildGrid(spec, G, R, { shape: ui.shape }), K = spec.steps(ui, fs, R), P = spec.setParams(ui, fs, K, R);
   const out = { spec, s, ui, grid, G, R, K, P, mk: grid.ix[Math.floor(grid.ix.length * 0.41)], frad: ENGINE.fingerRadius * R };
   return out;
@@ -162,14 +162,14 @@ test('the cymbal plays as it did: hits, the finger, new steps, a clear, sleep an
 });
 
 test('the hi-hat plays as it did: its rod moved by the pedal', { skip }, () => {
-  const fs = 44100, S = gridSetup('hihat', fs), T0 = S.spec.rodTarget(S.ui.pedal), G = S.G;
+  const fs = 44100, S = gridSetup('hihat', fs, { damp: 1 }), T0 = S.spec.rodTarget(S.ui.pedal), G = S.G;
   const v = gridVoice(S, fs, { z: T0, v: 0, T: T0, w: 300 });
   v.params(S.K, S.P);
-  v.hit({ x: G / 2 + 4, y: G / 2 - 2, w: 1.5, amp: 0.8, durS: 90 });
+  v.hit({ x: G / 8, y: G / 2 - 2, w: 0.6, amp: 0.8, durS: 9000 });
   v.mix(60, 'open');
   const closed = S.spec.rodTarget(0.95);
   v.act({ T: closed, w: 400 }); v.mix(80, 'closing');
-  v.hit({ x: G / 2 - 3, y: G / 2 + 1, w: 1.5, amp: 0.5, durS: 70 }, v.clock.t + 0.02); v.mix(80, 'closed');
+  v.hit({ x: G / 4 + 4, y: G / 2 + 9, w: 0.6, amp: 0.5, durS: 7000 }, v.clock.t + 0.02); v.mix(80, 'closed');
   // silent, then the rod nudged a hair, slowly: awake while it creeps, asleep once it settles
   v.clear();
   for (let i = 0; i < 2000 && !v.asleep(); i++) v.mix(1, 'settling');

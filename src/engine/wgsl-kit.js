@@ -1,12 +1,12 @@
 /**
  * One GPU kernel for a whole kit. Each instrument's own kernel (genWGSL) is rewritten into a function, run_i, and
- * one entry point hands each workgroup to its instrument: instrument i owns workgroups [first_i, first_i + groups_i).
+ * one entry point hands each workgroup to its instrument: instrument i is workgroup i.
  * One dispatch then runs every instrument side by side, on separate compute units, where separate dispatches
  * (even in one pass) run one after another.
  *
  * What the rewrite changes, per instrument:
- *   - its storage buffers become regions of four shared ones: rw (state, tape, carries, stress-weighted fields),
- *     ro (fields, stress modes / mask), rou (the inside-cell list), xba (the hi-hat's exchange); bases are constants
+ *   - its storage buffers become regions of three shared ones: rw (state, tape, carries, stress-weighted fields),
+ *     ro (fields, stress modes / mask), rou (the inside-cell list); bases are constants
  *   - its parameter block becomes its own uniform binding, Q_i
  *   - its workgroup memory becomes a region of one shared array W: only one instrument runs in a workgroup, so they
  *     overlap, and the kit needs only the largest instrument's (the drum's two grids fill all 32 KB). The u32
@@ -22,13 +22,13 @@ import { tokens, text, closing, declarations, isName } from './wgsl-tokens.js';
 import { ph, expand, kernelNumbers } from './wgsl-template.js';
 
 /** Where an instrument's data sits in the shared buffers (in 4-byte words). */
-export const KIT_BUFFERS = ['rw', 'ro', 'rou', 'xba'];
-export const STORAGE = { st: 'rw', tape: 'rw', cr: 'rw', cp: 'rw', fld: 'ro', psi: 'ro', md: 'ro', ix: 'rou', xb: 'xba' };   // md, ix: a kick's model
+export const KIT_BUFFERS = ['rw', 'ro', 'rou'];
+export const STORAGE = { st: 'rw', tape: 'rw', cr: 'rw', cp: 'rw', fld: 'ro', psi: 'ro', md: 'ro', ix: 'rou' };   // md, ix: a kick's model
 
 const MATH_NAMES = new Set(declarations(tokens(MATH_WGSL)).map((d) => d.name));
 
 /**
- * Rewrite one instrument's kernel. bases: word offsets of its regions ({st, tape, cr, cp, fld, psi, ix, xb});
+ * Rewrite one instrument's kernel. bases: word offsets of its regions ({st, tape, cr, cp, fld, psi, md, ix});
  * i: its index (names and binding). Returns { code, struct, run, params, wf }: the rewritten code, its parameter
  * struct, its run function's name and parameter names, and the workgroup words it needs (wf). It works on the
  * kernel's tokens and top-level declarations (src/engine/wgsl-tokens.js), not on patterns in its text.
@@ -121,9 +121,8 @@ function renamer({ arrays, wu, suffixed, i }) {
 }
 
 /**
- * The kit's kernel. voices: [{ spec, grid, bases, groups }] in workgroup order; a two-head drum (kick, tom) is
- * { modal: true, name, bases, groups: 1 }: its modal kernel (src/kick/wgsl.js) in one workgroup. Returns { code, groups } where
- * groups is the total workgroup count to dispatch.
+ * The kit's kernel. voices: [{ spec, grid, bases }] in workgroup order; a two-head drum (kick, tom) is
+ * { modal: true, name, bases }: its modal kernel (src/kick/wgsl.js). Returns { code, workgroupWords }; dispatch a workgroup a voice.
  */
 export function genWGSLKit(voices, WG, { subgroups = false } = {}) {
   const parts = voices.map((v, i) => rewrite(v.modal ? v.kind.wgsl({ subgroups, WG, kit: true }) : genWGSL(v.spec, v.grid, WG, { subgroups }), i, v.bases));
@@ -133,12 +132,7 @@ export function genWGSLKit(voices, WG, { subgroups = false } = {}) {
 /** The kit's kernel around its voices' rewritten kernels (parts: { code, struct, run, params, wf }). */
 function assembleKit(voices, parts, WG, subgroups) {
   const WF = Math.max(1, ...parts.map((p) => p.wf));
-  let first = 0;
-  const calls = parts.map((p, i) => {
-    const lo = first; first += voices[i].groups;
-    const args = p.params.map((a) => (a === 'wid' ? `vec3u(w - ${lo}u, 0u, 0u)` : a));
-    return `${i ? 'else ' : ''}if (w < ${first}u) { ${p.run}(${args.join(', ')}); }`;
-  });
+  const calls = parts.map((p, i) => `${i ? 'else ' : ''}if (w == ${i}u) { ${p.run}(${p.params.join(', ')}); }`);
   const sg = subgroups ? ', @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32' : '';
   const code = `${subgroups ? 'enable subgroups;\n' : ''}// the kit: ${voices.map((v) => (v.modal ? `${v.name} (modes)` : `${v.spec.name} ${v.grid.G}x${v.grid.G}`)).join(', ')}; ${WG} threads a workgroup
 ${parts.map((p) => p.struct).join('\n')}
@@ -146,7 +140,6 @@ ${parts.map((_p, i) => `@group(0) @binding(${i}) var<uniform> Q_${i}: Params_${i
 @group(0) @binding(${parts.length}) var<storage, read_write> rw: array<f32>;
 @group(0) @binding(${parts.length + 1}) var<storage, read> ro: array<f32>;
 @group(0) @binding(${parts.length + 2}) var<storage, read> rou: array<u32>;
-@group(0) @binding(${parts.length + 3}) var<storage, read_write> xba: array<atomic<u32>>;
 var<workgroup> W: array<f32, ${WF}>;
 ${MATH_WGSL}
 ${parts.map((p) => p.code).join('\n')}
@@ -157,7 +150,7 @@ fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: ve
   ${calls.join('\n  ')}
 }
 `;
-  return { code, groups: first, workgroupWords: WF };
+  return { code, workgroupWords: WF };
 }
 
 /** The step-length change pass for one instrument of the kit (its own small pipeline, on the shared buffers). */

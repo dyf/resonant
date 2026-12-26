@@ -207,89 +207,43 @@ time-stepped so that it can never make the plate unstable
 
 ## The hi-hat
 
-Two 14 inch cymbals facing each other, drawn side by side (top left, bottom
-right), in one grid (`instruments/hihat.js`). Each is the cymbal's plate with
-its stretching crash; what is new is in the engine:
+Two 14 inch cymbals facing each other, drawn side by side in one grid (top left, bottom right; `instruments/hihat.js`).
+Each is the crash's plate (above): dished, hammered bronze, its rim free, its splash the metal stretching. Its values were
+fitted to recorded strokes, one hat for open, half-open, closed and the foot: Naked Drums by Wilkinson Audio
+(https://github.com/sfzinstruments), licensed CC-BY 4.0. The recordings themselves are not in this repository. Nothing
+is filtered and no tone is set: where the cymbals sit is all that differs between open and closed. What the pair adds:
 
-- **Contact.** The top cymbal's cell (i, j) faces the bottom one's at
-  (i + G/2, j) (`spec.contact`). After each step's update, every facing pair
-  whose cells would overlap is pushed apart by a stiff Hertz-like force
-  (F ∝ overlap^1.5, plus a small viscous part), solved implicitly per pair:
-  Newton on the overlap, which comes down onto the root without overshooting
-  (the equation is convex), a fixed 4 steps in both backends. Overlap stays a
-  fraction of a millimetre under full pedal pressure. The contact has to be
-  solved every step: once a sample (one third as often) went unstable when
-  pressed, at any stiffness that still sounded right.
-- **Losses where they meet:** a rubbing loss on touching cells, and the air
-  squeezed between the cymbals (squeeze film), which damps their relative
-  motion roughly as 1/gap³ — negligible when open, strong when half-open. It
-  counts no gap as narrower than 0.8 mm: the rims aren't true, so the air always
-  has a way out. Felt washers damp the plates near the clamp.
-- **Shut**, from where the edges touch to half a millimetre below, the trapped air
-  leaking out and the squashed felts stop the whole face, low tones too: 60 dB
-  in 0.7 s. And the cymbals are held together: solved after the step, the
-  contact's spring drains what moves against it, and cells rattling on it lost
-  their highs in under 0.2 s, where real closed hats' ring 0.3–0.45. So shut it is
-  100 times as stiff (`shutK`: held cells move as one and lose nothing), and the
-  rubbing, viscosity and squeeze film fade out (`engine/contact.js`). Reading the
-  spring before the step instead drains nothing either, but on coarse grids the
-  hat then whistled on by itself. All of it is 0 until the edges touch: open and
-  half-open play the same samples as before.
-- **A pedal already down** when a voice starts presses the cymbals from where they
-  just touch. Begun pressed, at rest and so through each other, they sprang apart
-  with a bang louder than any stroke.
-- **Pedal.** The top cymbal is clamped at its centre to the rod; the bottom
-  one sits on the stand. The rod is an actuator in the parameter block
-  (critically damped towards the pedal's target, evaluated per step in both
-  kernels). The top cymbal is simulated in the rod's frame: it feels the rod's
-  acceleration as a body force, and the rod's position enters the gap. The
-  rest gap follows the cymbals' bow towards each other, and the bottom one is
-  tilted, so the edges meet first on one side (half-open slosh).
-- **GPU: one workgroup per cymbal** (`engine/wgsl-split.js`), each holding a
-  half of the grid (and three rows more above and below, for the free rims'
-  ring), so a grid can be 88 rather than the 64 one workgroup could hold (with
-  pinned rims, 64 sounded much too clean). The two workgroups meet at a barrier
-  every step, a few µs whatever the grid, so the step count sets the cost, and
-  the stiffened hat needs 19 steps a sample on 88², 10 on 64², 6 on 48². On an
-  RTX 5070 Ti the GPU kit with a hat stroke every quarter second ran half-open
-  (the plates touching, so every step swaps and solves the contact) at 0.64×
-  real time with the hat on 64², 0.78× on 56², 1.21× on 48². So offline renders
-  take 88² and the GPU plays 48² live, 2.9 dB from the offline render by Auto's
-  measure (`src/app/quality.js`), as near as the CPU's 48². Each step the
-  facing cells' values are swapped through a storage buffer, with a spin
-  barrier between the two workgroups — about 2 µs a step, whatever the grid.
-- **Skipping work that can't matter** (`spec.schedule`, decided per batch from
-  the last state read back): the swap and contact while the cymbals can't come
-  within 1 mm of each other, and the crash while they are apart and its
-  stretching is under 0.1% of the bending stiffness (0.3% until the hat was
-  stiffened, which then cut the wash so early that the 48² GPU hat rang as bare
-  tones) (the crash stays on whenever
-  they touch: a closed hat's pressed shape is stiffened by it). On an RTX 2080
-  Ti at 48 kHz and grid 88 (GPU time alone, measured at 4 steps a sample, before
-  the hat was stiffened: it takes 19 now): pressed shut 1.15×
-  real time, half-open with everything on 1.4×, open and ringing 2×, idle 4×.
-  48 kHz is the hi-hat's cheapest rate: its step rate is fixed by its highest
-  frequencies, and lower rates round up to more steps per sample (at 4 steps
-  a sample at 48 kHz, 40 kHz took 6 and 32 kHz 8).
-- **Free rims.** Each plate is held only at its middle: the bottom's centre on
-  the stand, the top's on the clutch's felts (a soft spring, `FELT`), so the top
-  rocks and both rims swing. The grid keeps a ring of zero-stiffness cells round
-  each plate (`edge: 'free'` in its geometry) and the bending has brass's
-  Poisson ratio (0.3, the twisting term `gauss` in the update): without it a
-  free rim sags at no cost. The rims are a few tenths of a millimetre uneven
-  round their circle (`RIM_WAVE`). So a stroke swings the top's rim about 3 mm
-  into the bottom's, and half-open they chatter in scattered places: the sizzle,
-  which rings on after a crash's wash would have gone.
-- **Stiffness:** set free, the plates' tones fell 1.4 octaves, so they are 4.7
-  times as stiff as the cymbal's (`STIFF` in `instruments/hihat.js`): their
-  lowest tones are two-lobed bends at 180–250 Hz, then a group at 400–450 Hz.
-  The wash (`vk`) and the stiffness's own loss (`s1`) were raised with it. It
-  takes 19 steps a sample on 88², 6 on 48².
-- **Controls:** Pedal (open … pressed), the Foot (button or hold F) for a fast
-  close: the chick. Thickness, Wash, Damping as for the cymbal.
-- **Units:** displacement 0.14 per mm, set so a full stick hit moves the edge
-  about 1.5 mm; the open gap is 9 mm and full pedal presses 2 mm past touching. The gap
-  closes fast at first (as (1 − pedal)²): half-open, where they sizzle, is about 0.6, and from 0.75 they are shut.
+- **They meet** (`engine/contact.js`). The top cymbal's cell (i, j) faces the bottom one's at (i + G/2, j) (`spec.contact`).
+  After each step's update, a facing pair whose cells would overlap is pushed apart by a Hertz-like force (overlap^1.5, and
+  a little viscous part), solved implicitly per pair: Newton on the overlap, which comes down onto the root without
+  overshooting (the equation is convex), a fixed 4 steps on every backend. Where they touch they also rub. The rims are a
+  few tenths of a millimetre uneven (`RIM_WAVE`), so they meet in scattered places: half-open they chatter there, which
+  is the sizzle.
+- **The air between them** (`engine/air.js`) is a layer millimetres thin and as wide as the cymbals. Each cell has a pressure
+  and the air's speed through its four faces; the walls drag on it (12 viscosity / gap²), and at the rim it leaves
+  through a slit, losing the speed it had. It pushes the cymbals apart as they shut, damps whatever pumps it, and is heard
+  as it is blown out.
+- **The pedal.** The top cymbal sits on the clutch's felts, a stiff spring that gives a little late, and the clutch on the
+  rod. The rod is an actuator in the parameter block (critically damped towards the pedal's target, evaluated per step in
+  every kernel). The top cymbal is simulated in the rod's frame: it feels the rod's acceleration as a body force, and the
+  rod's place enters the gap.
+- **The stick and the microphone** are the cymbals' (`engine/stick.js`). The microphone hears the two together: what they do
+  alike as one bare disc, half of how they differ as a disc in an endless wall (the air between them has nowhere to go but
+  out), and what is blown out at the rim.
+- **On the GPU** both are in one workgroup (`engine/wgsl-split.js`), each thread working pairs of facing cells. (With a
+  workgroup for each cymbal they swapped their cells through the GPU's memory every step, about a third of the time.) A
+  workgroup's memory holds up to 96². On an RTX 5070 Ti the live 72² takes 8.9 ms for each 10.7 ms of sound (the whole
+  kit together 9.4), 80² 12 ms.
+- **On a CPU** 72², 36 cells a cymbal, is the least, as the crash's. On a Ryzen 9 9900X it takes about its own time to play on
+  one thread natively and half that on four; the page's WebAssembly takes 1.8 times real time on one thread. Offline
+  renders take 128².
+- **Pressed, it hisses:** single floats round each cell's place, the coarser the further it is from 0, so a pair held bent
+  1.5 mm against each other never quite stops: 53 dB under a stroke on 128², 63 on 72². So with the rod below where they
+  touch, that much counts as silence (`silenceAt` in `runtime/include/resonant/sim.hpp`), and the voice goes to sleep.
+- **Controls:** Pedal (0 the foot up, 6 mm apart; 0.58, the default, a fifth of a millimetre, open as it is mostly played;
+  0.61 half-open; closed from about 0.7; 1 pressed 1.5 mm together), the Foot (button or hold F) for a fast close, the
+  chick. Thickness, Wash, Damping and Mallet as for the cymbal.
+- **Units:** displacement 0.14 per mm.
 
 ## The bass
 
