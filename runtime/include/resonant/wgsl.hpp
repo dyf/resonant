@@ -59,7 +59,7 @@ inline unsigned redFloats(unsigned NA, unsigned WG) {
   return r > WG ? r : WG;
 }
 /** The numbers a kind of kernel's text depends on (wgsl-template.js kernelNumbers). */
-Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned NI0, unsigned NI1, unsigned WG, unsigned NA);
+Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned NI0, unsigned WG, unsigned NA);
 /** A template with its numbers: slot blocks repeated CPT times, placeholders replaced (wgsl-template.js expand). */
 std::string expand(std::string_view code, const Numbers &numbers);
 
@@ -84,7 +84,7 @@ struct KitVoice {
   const GridTemplate *grid = nullptr;
   std::string modal;        // the kind, for a modal voice
   std::string name;         // a modal voice's name (the kit's header line)
-  unsigned G = 0, NI = 0, NI0 = 0, NI1 = 0;
+  unsigned G = 0, NI = 0, NI0 = 0;
   Bases bases{};
   unsigned groups = 1;
 };

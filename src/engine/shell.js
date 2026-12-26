@@ -18,6 +18,8 @@
  * rounding of single floats, a hiss that swelled and faded with it.
  */
 export const SHELL_SHAPES = 21;   // up to ten nodal lines: 1 + 2 x 10
+/** The most subgroups two plates' kernel allows for (the host keeps to it: runtime/src/gpu.cpp). */
+export const PAIR_NSG = 32;
 export const SHELL_UNIT = 0.43;   // of the grid's side: the length the GPU's powers of x + i y are taken in (about the radius)
 
 /** The C pieces (src/engine/c.js genC). */
@@ -106,19 +108,20 @@ export function wgslShell(spec, { was, inverse, subgroups, reduce, perSlot, NSG 
   const sums = subgroups ? `
       let sg = li / sgs; let nsg = WG / sgs;
       { let t = subgroupAdd(sc); if (sgi == 0u) { red[sg] = t; } }
-      for (var n = 1u; n <= ${TOP}u; n++) {
-        sc = 0.0; ss = 0.0;
-        ${each((m) => `{ let t = zr${m} * zx${m} - zi${m} * zy${m}; zi${m} = zr${m} * zy${m} + zi${m} * zx${m}; zr${m} = t; sc += t * zu${m}; ss += zi${m} * zu${m}; }`)}
-        let t = subgroupAdd(sc); let v = subgroupAdd(ss);
-        if (sgi == 0u) { red[(2u * n - 1u) * ${NSG}u + sg] = t; red[2u * n * ${NSG}u + sg] = v; }
+      for (var n = 1u; n <= ${TOP}u; n += 2u) {   // two powers' sums at a time
+        var four = vec4f(0.0);
+        ${each((m) => `{ let a = zr${m} * zx${m} - zi${m} * zy${m}; let b = zr${m} * zy${m} + zi${m} * zx${m}; zr${m} = a * zx${m} - b * zy${m}; zi${m} = a * zy${m} + b * zx${m}; four += vec4f(a, b, zr${m}, zi${m}) * zu${m}; }`)}
+        let t = subgroupAdd(four);
+        if (sgi == 0u) { red[(2u * n - 1u) * ${NSG}u + sg] = t.x; red[2u * n * ${NSG}u + sg] = t.y; red[(2u * n + 1u) * ${NSG}u + sg] = t.z; red[(2u * n + 2u) * ${NSG}u + sg] = t.w; }
       }
+      workgroupBarrier();
+      if (li < ${N}u) { var t = 0.0; for (var q = 0u; q < nsg; q++) { t += red[li * ${NSG}u + q]; } smooth_now[li] = t; }
       workgroupBarrier();
       if (li < ${N}u) {   // (words asked for together: one at a time, a thread waits for each)
         ${all((j) => `let p${j} = psi[${inverse} + li * ${N}u + ${j}u];`)}
-        ${all((j) => `var t${j} = 0.0;`)}
-        for (var q = 0u; q < nsg; q++) { ${all((j) => `t${j} += red[${j}u * ${NSG}u + q];`)} }
-        now = ${Array.from({ length: N }, (_, j) => `t${j} * p${j}`).join(' + ')};
-      }` : `
+        now = ${Array.from({ length: N }, (_, j) => `smooth_now[${j}u] * p${j}`).join(' + ')};
+      }
+      workgroupBarrier();` : `
       var sv: array<f32, ${N}>; var sw: array<f32, ${N}>; sv[0] = sc;
       for (var n = 1u; n <= ${TOP}u; n++) {
         sc = 0.0; ss = 0.0;
@@ -129,13 +132,13 @@ export function wgslShell(spec, { was, inverse, subgroups, reduce, perSlot, NSG 
       if (li < ${N}u) { for (var j = 0u; j < ${N}u; j++) { now += sw[j] * psi[${inverse} + li * ${N}u + j]; } }`;
   return {
     decl: `var<workgroup> smooth_now: array<f32, ${N}>;   // each smooth shape's strength
-var<workgroup> smooth_was: array<f32, 1>;       // 1: there was a sample before${spec.plate ? '' : '\nconst ROWS: u32 = G;'}`,
+var<workgroup> smooth_was: array<f32, 1>;       // 1: there was a sample before`,
     // each sample's first step, before the cells
     pre: `
     if (s % Q.K == 0u && ${Q} > 0.0) {
       var sc = 0.0; var ss = 0.0; var now = 0.0;
-      ${each((m) => `let zx${m} = (f32(k${m} % G) + 0.5 - 0.5 * f32(G)) / (${SHELL_UNIT} * f32(G)); let zy${m} = (f32(k${m} / G) + 0.5 - 0.5 * f32(ROWS)) / (${SHELL_UNIT} * f32(G)); var zr${m} = 1.0; var zi${m} = 0.0; let zu${m} = A[k${m}]; sc += zu${m};`)}${sums}
-      if (li < ${N}u) { smooth_now[li] = ${spec.params.includes('kr') ? 'select(now, now * (1.0 - Q.kr), li < 3u)' : 'now'}; }
+      ${each((m) => `let zx${m} = (f32(k${m} % G) + 0.5 - 0.5 * f32(G)) / (${SHELL_UNIT} * f32(G)); let zy${m} = (f32(k${m} / G) + 0.5 - 0.5 * f32(G)) / (${SHELL_UNIT} * f32(G)); var zr${m} = 1.0; var zi${m} = 0.0; let zu${m} = A[k${m}]; sc += zu${m};`)}${sums}
+      if (li < ${N}u) { smooth_now[li] = select(now, now * (1.0 - Q.kr), li < 3u); }
       if (li == 0u) { smooth_was[0] = SK[${was}u]; SK[${was}u] = 1.0; }
       workgroupBarrier();
       let grow = smooth_was[0] / f32(Q.K);
@@ -149,3 +152,61 @@ var<workgroup> smooth_was: array<f32, 1>;       // 1: there was a sample before$
     }`,
   };
 }
+
+/**
+ * The same for two plates in one kernel (wgsl-split.js), side by side: where a pair of cells is, is the same on both, so
+ * the powers are worked out once. each: a slot's code, once per slot; the top cell's names end in t, the bottom one's in b.
+ * scratch: workgroup memory for the sums, 2 SHELL_SHAPES PAIR_NSG words.
+ */
+export const wgslShellPair = {
+  decl: `var<workgroup> smooth_now: array<f32, ${2 * SHELL_SHAPES}>;   // each smooth shape's strength, the top plate's first
+var<workgroup> smooth_was: array<f32, 1>;       // 1: there was a sample before`,
+  pre(spec, { was, inverse, subgroups, reduce, each, scratch }) {
+    const N = SHELL_SHAPES, TOP = (N - 1) / 2, W = scratch, all = (g) => Array.from({ length: N }, (_, j) => g(j));
+    const next = (m) => `let a = zr${m} * zx${m} - zi${m} * zy${m}; let b = zr${m} * zy${m} + zi${m} * zx${m}; zr${m} = a * zx${m} - b * zy${m}; zi${m} = a * zy${m} + b * zx${m}; let q = vec4f(a, b, zr${m}, zi${m}); up += q * zu${m}.x; low += q * zu${m}.y;`;
+    const keep = (at, v) => `${W}[(${at}) * ${PAIR_NSG}u + sg] = ${v};`;
+    const sums = subgroups ? `
+      let sg = li / sgs; let nsg = WG / sgs;
+      { let t = subgroupAdd(first); if (sgi == 0u) { ${keep('0u', 't.x')} ${keep(`${N}u`, 't.y')} } }
+      for (var n = 1u; n <= ${TOP}u; n += 2u) {   // two powers' sums at a time, for both plates
+        var up = vec4f(0.0); var low = vec4f(0.0);
+        ${each((m) => `{ ${next(m)} }`, ' ')}
+        let t = subgroupAdd(up); let v = subgroupAdd(low); let j = 2u * n - 1u;
+        if (sgi == 0u) { ${['x', 'y', 'z', 'w'].map((c, i) => `${keep(`j + ${i}u`, `t.${c}`)} ${keep(`j + ${N + i}u`, `v.${c}`)}`).join(' ')} }
+      }
+      workgroupBarrier();
+      if (li < ${2 * N}u) { var t = 0.0; for (var q = 0u; q < nsg; q++) { t += ${W}[li * ${PAIR_NSG}u + q]; } smooth_now[li] = t; }` : `
+      var sv: array<f32, ${2 * N}>; var sw: array<f32, ${2 * N}>; sv[0] = first.x; sv[${N}] = first.y;
+      for (var n = 1u; n <= ${TOP}u; n += 2u) {
+        var up = vec4f(0.0); var low = vec4f(0.0);
+        ${each((m) => `{ ${next(m)} }`, ' ')}
+        let j = 2u * n - 1u;
+        ${['x', 'y', 'z', 'w'].map((c, i) => `sv[j + ${i}u] = up.${c}; sv[j + ${N + i}u] = low.${c};`).join(' ')}
+      }
+      ${reduce(2 * N, 'sv', 'sw')}
+      if (li < ${2 * N}u) { smooth_now[li] = sw[li]; }`;
+    return `
+    if (s % Q.K == 0u && Q.${spec.shell} > 0.0) {
+      var first = vec2f(0.0); var now = 0.0;
+      ${each((m) => `let zx${m} = (f32(k${m}t % G) + 0.5 - 0.5 * f32(G)) / (${SHELL_UNIT} * f32(G)); let zy${m} = (f32(k${m}t / G) + 0.5 - 0.5 * f32(ROWS)) / (${SHELL_UNIT} * f32(G)); var zr${m} = 1.0; var zi${m} = 0.0; let zu${m} = vec2f(A[k${m}t], A[k${m}b]); first += zu${m};`, ' ')}${sums}
+      workgroupBarrier();
+      if (li < ${2 * N}u) {   // (words asked for together: one at a time, a thread waits for each)
+        let i = li % ${N}u; let o = li - i;
+        ${all((j) => `let p${j} = psi[${inverse} + i * ${N}u + ${j}u];`).join(' ')}
+        now = ${all((j) => `smooth_now[o + ${j}u] * p${j}`).join(' + ')};
+      }
+      workgroupBarrier();
+      if (li < ${2 * N}u) { smooth_now[li] = now; }
+      if (li == 0u) { smooth_was[0] = SK[${was}u]; SK[${was}u] = 1.0; }
+      workgroupBarrier();
+      let grow = smooth_was[0] / f32(Q.K);
+      ${each((m) => `var hr${m} = vec2f(0.0); var hi${m} = vec2f(0.0);`, ' ')}
+      for (var n = ${TOP}u; n > 0u; n--) {
+        let ar = vec2f(smooth_now[2u * n - 1u], smooth_now[2u * n + ${N - 1}u]); let ai = -vec2f(smooth_now[2u * n], smooth_now[2u * n + ${N}u]);
+        ${each((m) => `{ let x = zx${m}; let y = zy${m}; hr${m} += ar; hi${m} += ai; let t = hr${m} * x - hi${m} * y; hi${m} = hr${m} * y + hi${m} * x; hr${m} = t; }`, ' ')}
+      }
+      ${each((m) => `{ let w = hr${m} + vec2f(smooth_now[0], smooth_now[${N}u]); ${['t', 'b'].map((c, i) => `c_dw${m}${c} = (w.${'xy'[i]} - (c_wh${m}${c} - f32(Q.K) * c_dw${m}${c})) * grow; c_wh${m}${c} = w.${'xy'[i]};`).join(' ')} }`, ' ')}
+      workgroupBarrier();
+    }`;
+  },
+};

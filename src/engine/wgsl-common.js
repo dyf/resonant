@@ -55,9 +55,32 @@ fn hsh(x: u32) -> f32 {
 /** The stretching crash's slope terms (A: displacement in workgroup memory, row length G; mask bits MB). */
 export const STRETCH_WGSL = stretchWGSL();
 /** metal: MT holds the cells that stretch, not all those inside (src/engine/coupling.js cStretch). */
-export function stretchWGSL(metal) {
-  return `fn inside(n: u32) -> f32 { return f32((MB[n >> 5u] >> (n & 31u)) & 1u); }${metal ? `
-fn metal(n: u32) -> f32 { return f32((MT[n >> 5u] >> (n & 31u)) & 1u); }` : ''}
+/**
+ * The cells a stretching plate's step reads, each read once and kept in registers: a workgroup's memory is what its threads
+ * wait for. near(m)(dx, dy): the register's name in slot m, undefined for a cell further off. nearWGSL: the reads.
+ */
+const NEAR = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const nearName = (m, dx, dy) => `at_${dx}_${dy}${m}`.replace(/-/g, 'm');
+export const near = (m) => (dx, dy) => (NEAR.some(([x, y]) => x === dx && y === dy) ? nearName(m, dx, dy) : undefined);
+export const nearWGSL = (m, k) => NEAR.map(([x, y]) => `let ${nearName(m, x, y)} = A[${k}${y ? ` ${y < 0 ? '-' : '+'} ${Math.abs(y)}u*G` : ''}${x ? ` ${x < 0 ? '-' : '+'} ${Math.abs(x)}u` : ''}];`).join(' ');
+/** The masks of a cell k and its four neighbours, bits of one word: 0-4 what stretches (k, right, left, below, above), 5-8 inside (those four). */
+const FOUR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export const MASK_WGSL = `fn bit(w: u32, i: u32) -> f32 { return f32((w >> i) & 1u); }`;
+export const maskWGSL = (metal, k) => `(u32(${metal ? 'metal' : 'inside'}(${k})) | ${['+ 1u', '- 1u', '+ G', '- G'].map((o, i) => `(u32(${metal ? 'metal' : 'inside'}(${k} ${o})) << ${i + 1}u) | (u32(inside(${k} ${o})) << ${i + 5}u)`).join(' | ')})`;
+/** gv, the stretching's push on slot m's cell (two_r: that plate's), and q, its |grad u|^2 / 2; mask: maskWGSL's word. */
+export function stretchCellWGSL(m, two_r, mask) {
+  const u = near(m), s = (x, y, i) => {   // (sq, at a cell of the five)
+    const at = (dx, dy) => u(x + dx, y + dy);
+    return `let gx${i} = 0.5 * (${at(1, 0)} - ${at(-1, 0)}); let gy${i} = 0.5 * (${at(0, 1)} - ${at(0, -1)}); let q${i} = bit(${mask}, ${i}u) * 0.5 * (gx${i} * gx${i} + gy${i} * gy${i});`;
+  };
+  return `${[[0, 0], ...FOUR].map(([x, y], i) => s(x, y, i)).join('\n        ')}
+        gv${m} = ${two_r} * (0.5 * (q1 * gx1 - q2 * gx2) + 0.5 * (q3 * gy3 - q4 * gy4)); let q = q0;`;
+}
+export function stretchWGSL(metal, two) {
+  // two: a second plate's cells this far behind the first's, with the same masks
+  const own = two ? `let n = select(k, k - ${two}, k >= ${two}); ` : '', arg = two ? 'k' : 'n';
+  return `fn inside(${arg}: u32) -> f32 { ${own}return f32((MB[n >> 5u] >> (n & 31u)) & 1u); }${metal ? `
+fn metal(${arg}: u32) -> f32 { ${own}return f32((MT[n >> 5u] >> (n & 31u)) & 1u); }` : ''}
 fn sq(n: u32) -> f32 { let gx = 0.5 * (A[n + 1u] - A[n - 1u]); let gy = 0.5 * (A[n + G] - A[n - G]); return ${metal ? 'metal' : 'inside'}(n) * 0.5 * (gx * gx + gy * gy); }
 fn sqx(n: u32) -> f32 { return sq(n) * 0.5 * (A[n + 1u] - A[n - 1u]); }
 fn sqy(n: u32) -> f32 { return sq(n) * 0.5 * (A[n + G] - A[n - G]); }`;

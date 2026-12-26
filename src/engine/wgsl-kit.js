@@ -219,7 +219,7 @@ const retimeT = (spec) => builtTemplates()?.grid[spec.id]?.retime ?? once(`r:${s
 /** A grid instrument's kernel numbers for its grid (as wgsl-template.js kernelNumbers). */
 export function gridNumbers(spec, grid, WG) {
   const kind = gridKernelKind(spec), NI = grid.ix.length;
-  if (kind === 'split') { const { NI0, NI1 } = splitCounts(grid); return kernelNumbers(kind, { G: grid.G, NI, NI0, NI1, WG }); }
+  if (kind === 'split') return kernelNumbers(kind, { G: grid.G, NI, NI0: splitCounts(grid).NI0, WG });
   return kernelNumbers(kind, { G: grid.G, NI, WG, NA: kind === 'coupled' ? sumsPerStep(spec) : 0 });
 }
 

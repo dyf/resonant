@@ -246,7 +246,7 @@ const CPP_FN = { exp: 'std::exp', sin: 'std::sin', cos: 'std::cos', sqrt: 'std::
 
 /**
  * target: 'wgsl' | 'c' (the update and its helpers, in float); 'js' | 'cpp' (geometry, in double)
- * names: { helperPrefix, slot } — slot suffix for per-cell GPU registers
+ * names: { helperPrefix, slot, near(dx, dy) -> the register that has the cell there } — slot suffix for per-cell GPU registers
  */
 export function emit(ast, target, names = {}) {
   if (target === 'js' || target === 'cpp') return emitGeometry(ast, target, names);
@@ -258,7 +258,7 @@ export function emit(ast, target, names = {}) {
       case 'var': return e.name;
       // a ramped parameter: its value at the batch's start plus its change per step times the step (s)
       case 'param': return names.ramps?.includes(e.name) ? `(Q.${e.name} + Q.${e.name}_step * ${W ? 'f32(s)' : '(float)s'})` : `Q.${e.name}`;
-      case 'U': return `A[U+k${offsetExpr(e.dx, e.dy)}]`;
+      case 'U': return names.near?.(e.dx, e.dy) ?? `A[U+k${offsetExpr(e.dx, e.dy)}]`;
       case 'PREV': return names.prev ? `${names.prev}${sfx}` : 'A[V+k]';
       case 'F': return W ? `${fieldId(e.name, e.dx, e.dy)}${sfx}` : `F_${e.name}[k${offsetExpr(e.dx, e.dy)}]`;
       case 'C': return W ? `c_${e.name}${sfx}` : `C_${e.name}[k]`;

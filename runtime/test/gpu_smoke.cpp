@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
@@ -16,13 +17,16 @@
 
 using namespace resonant;
 
+/** For timing: the grid's side, the steps a sample and the frames can be set from outside. */
+static unsigned setting(const char *name, unsigned otherwise) { const char *v = std::getenv(name); return v ? unsigned(std::atoi(v)) : otherwise; }
+
 int main(int argc, char **argv) {   // the instruments to run (none: all of them)
   std::unique_ptr<GpuEngine> gpu;
   std::string why;
   GpuEngine::create([&](std::unique_ptr<GpuEngine> g, std::string w) { gpu = std::move(g); why = std::move(w); });
   if (!gpu) { std::printf("no GPU: %s\n", why.c_str()); return 1; }
+  gpu->WG = setting("SMOKE_WG", gpu->WG);
   std::printf("gpu: %s, %u threads, subgroups %d, timestamps %d\n", gpu->name.c_str(), gpu->WG, gpu->subgroups, gpu->timestamps);
-
   struct Voice {
     const Spec *spec;
     Grid grid;
@@ -38,13 +42,13 @@ int main(int argc, char **argv) {   // the instruments to run (none: all of them
   std::vector<std::unique_ptr<Voice>> voices;
   for (const Spec &s : specs()) {
     if (argc > 1 && std::none_of(argv + 1, argv + argc, [&](const char *a) { return s.id == a; })) continue;
-    const unsigned G = std::min(s.gpu.G, gpu->maxGrid(s));
+    const unsigned G = std::min(setting("SMOKE_G", s.gpu.G), gpu->maxGrid(s));
     const double R = s.gpu.R * G / s.gpu.G;
     auto v = std::make_unique<Voice>(Voice{&s, buildGrid(s, G, R), nullptr, layout(s), {}, {}, 0});
     v->k = gpu->addVoice(s, v->grid);
     if (s.coupling == CouplingKind::stretch) gpu->setAiry(v->k);
     const Setting none = [](std::string_view) { return std::optional<double>(); };
-    v->K = stepsFor(s, none, fs, R);
+    v->K = setting("SMOKE_K", stepsFor(s, none, fs, R));
     v->P = paramsFor(s, none, fs, v->K, R);
     v->ex.mk = v->grid.ix[v->grid.ix.size() / 2];
     v->ex.frad = 0.05 * R;
@@ -54,7 +58,7 @@ int main(int argc, char **argv) {   // the instruments to run (none: all of them
   GpuKernel *kick = gpu->addModalVoice("kick", "drum2");   // in the kit, idle (nothing loaded: its sample count stays 0)
   (void)kick;
 
-  const unsigned k = 512, frames = 20;
+  const unsigned k = 512, frames = setting("SMOKE_FRAMES", 20);
   std::vector<std::uint8_t> block;
   double gpuMs = 0;
   for (unsigned f = 0; f < frames; f++) {

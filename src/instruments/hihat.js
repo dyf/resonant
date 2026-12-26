@@ -86,7 +86,7 @@ export const hihat = {
   plate: RD,                      // two plates, each of this radius
   output: { pickup: 'velocity', gain: 88000 },   // the kernel's microphone gives a speed; the air's pressure goes as its change
   // half the grid's side holds one cymbal: 128 is the 64 cells it was fitted on (and what offline renders take)
-  grid: { gpu: { G: 96, R: 46.5 }, cpu: { G: 72, R: 34.875 }, min: 72, fine: 128, tuned: 128 },
+  grid: { gpu: { G: 72, R: 34.875 }, cpu: { G: 72, R: 34.875 }, min: 72, fine: 128, tuned: 128 },
   draw: { xc: XC, rd: RD },
   stepsPerSample: { gpu: 6, cpu: 6 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
   params: ['mu2', 's0', 's1', 's2', 'vk', 'rk', 'fk', 'fr', 'hd', 'hr', 'sc', 'ck', 'cv', 'cf', 'stm', 'stk', 'stv', 'eh', 'er', 'es', 'sh', 'ax', 'al', 'af', 'ab'],

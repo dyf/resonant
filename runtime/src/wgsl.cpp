@@ -12,6 +12,7 @@ namespace {
 #include "kit_wgsl.inc"
 
 // a split kernel's window, and the part of it the air is kept for (wgsl-template.js splitWindow)
+constexpr std::int64_t PAIR_NSG = 32;   // the most subgroups a split kernel allows for (src/engine/shell.js)
 struct Window { std::int64_t PAD, CROP, NW, AW; };
 Window splitWindow(std::int64_t G) {
   const std::int64_t PAD = G >= 88 ? 0 : 1, CROP = G >= 88 ? 2 : 1;
@@ -66,7 +67,7 @@ const ModalKindInfo *modalKind(std::string_view kind) {
   return nullptr;
 }
 
-Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned NI0, unsigned NI1, unsigned WG, unsigned NA) {
+Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned NI0, unsigned WG, unsigned NA) {
   const auto ceilDiv = [](std::int64_t a, std::int64_t b) { return b ? (a + b - 1) / b : 0; };
   const std::int64_t NN = std::int64_t(G) * G, NSG = std::max<std::int64_t>(WG / 4, 32);
   if (kind == "plain") return {{"G", G}, {"NN", NN}, {"NI", NI}, {"WG", WG}, {"CPN", ceilDiv(NN, WG)}, {"CPT", ceilDiv(NI, WG)}, {"A", 2 * NN}};
@@ -76,9 +77,9 @@ Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned N
   if (kind == "split") {
     if (G % 4) throw std::runtime_error("a split kernel's grid side must be a multiple of 4");
     const Window w = splitWindow(G);
-    return {{"GG", G}, {"G", G / 2}, {"NN", NN}, {"NW", w.NW}, {"J0", std::int64_t(G / 4) - w.PAD}, {"NI", NI}, {"NI0", NI0}, {"NI1", NI1}, {"WG", WG},
-            {"CPT", ceilDiv(std::max(NI0, NI1), WG)}, {"RED", redFloats(3, WG)}, {"NSG", NSG}, {"MBN", ceilDiv(w.NW, 32)}, {"OFF", G / 2},
-            {"PAD", w.PAD}, {"CROP", w.CROP}, {"AW", w.AW}, {"HN", std::max<std::int64_t>(w.AW, redFloats(SHELL_SHAPES, WG))}};
+    return {{"GG", G}, {"G", G / 2}, {"NN", NN}, {"NW", w.NW}, {"J0", std::int64_t(G / 4) - w.PAD}, {"NI", NI}, {"NI0", NI0}, {"WG", WG},
+            {"CPT", ceilDiv(NI0, WG)}, {"A", 2 * w.NW}, {"RED", std::max<std::int64_t>(6 * PAIR_NSG, WG)}, {"NSG", PAIR_NSG}, {"MBN", ceilDiv(w.NW, 32)}, {"OFF", G / 2},
+            {"PAD", w.PAD}, {"CROP", w.CROP}, {"HN", std::max<std::int64_t>(w.AW, 2 * SHELL_SHAPES * PAIR_NSG)}};
   }
   if (kind == "retime") return {{"G", G}, {"NN", NN}, {"NI", NI}};
   throw std::runtime_error("no kind of kernel " + std::string(kind));
@@ -121,7 +122,7 @@ Split splitCounts(const Grid &grid) {
 }
 double splitFloats(unsigned G, unsigned WG) {
   const Window w = splitWindow(G);
-  return double(w.NW + 2 * ((w.NW + 31) / 32) + w.AW + std::max<std::int64_t>(w.AW, redFloats(SHELL_SHAPES, WG)) + redFloats(3, WG) + 460);
+  return double(2 * w.NW + 2 * ((w.NW + 31) / 32) + std::max<std::int64_t>(w.AW, 2 * SHELL_SHAPES * PAIR_NSG) + std::max<std::int64_t>(6 * PAIR_NSG, WG) + 490);
 }
 
 namespace {
@@ -149,7 +150,7 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
     const KitVoice &v = voices[i];
     if (v.grid) {
       parts.push_back(fill(v.grid->kernel[subgroups], unsigned(i), v.bases,
-                           kernelNumbers(v.grid->kind, v.G, v.NI, v.NI0, v.NI1, WG, v.grid->NA)));
+                           kernelNumbers(v.grid->kind, v.G, v.NI, v.NI0, WG, v.grid->NA)));
     } else {
       const ModalTemplate *t = modalTemplate(v.modal, WG);
       if (!t) throw std::runtime_error("no kernel template for " + std::string(v.modal) + " at " + std::to_string(WG) + " threads");
@@ -201,7 +202,7 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
 }
 
 std::string retimeWGSL(const GridTemplate &t, unsigned G, unsigned NI, const Bases &bases) {
-  Numbers n = kernelNumbers("retime", G, NI, 0, 0, 0, 0);
+  Numbers n = kernelNumbers("retime", G, NI, 0, 0, 0);
   for (std::size_t r = 0; r < REGIONS.size(); r++) n["B_" + std::string(REGIONS[r])] = bases[r];
   return expand(t.retime, n);
 }

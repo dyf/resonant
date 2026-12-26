@@ -227,7 +227,7 @@ var<workgroup> path: array<f32, ${EAR_BATCH}>;     // what comes by the paths, b
     }
     for (var h = 0u; h < 4u; h++) {
       ti[4u*h + 3u] = 0.0; let w = Q.hit[h].z;
-      if (Q.ht[h].x + Q.ht[h].y <= 0.0${two ? ' || p != 0u' : ''}) { continue; }${two ? '   // (the sticks land on the top plate)' : ''}
+      if (Q.ht[h].x + Q.ht[h].y <= 0.0) { continue; }${two ? '   // (the sticks land on the top plate)' : ''}
       let hit = Q.hit[h].xy${two ? ' - vec2f(0.0, f32(J0))' : ''};
       let bw = u32(min(4.0 * w + 1.0, ${STICK_BOX}.0)); let lo = f32(bw) + 1.0;
       let c = clamp(hit, vec2f(lo), vec2f(f32(G) - lo - 1.0)); let o = vec2u(c) - bw; let n = 2u * bw + 1u;
@@ -310,7 +310,7 @@ var<workgroup> path: array<f32, ${EAR_BATCH}>;     // what comes by the paths, b
         }
         // ${LOT} samples at a time, each by an eighth of the threads; a thread asks for ${LOT} entries' words together, then their
         // sounds (one at a time, it waits for each)
-        ${[['0u', 'ears', 'path'], ...(two ? [['ears', 'pairs', 'H']] : [])].map(([from, to, into]) => `for (var first = base; first <= oi; first += ${LOT}u) {
+        ${[['0u', 'ears', 'path'], ...(two ? [['ears', 'pairs', 'P']] : [])].map(([from, to, into]) => `for (var first = base; first <= oi; first += ${LOT}u) {
           let n = first + li % ${LOT}u; var z = 0.0;
           if (n <= oi) {
             let to = row0 + n + ${GPU_RING}u; let old = min(filled + n, ${GPU_RING - EAR_BATCH}u);
@@ -353,7 +353,7 @@ var<workgroup> path: array<f32, ${EAR_BATCH}>;     // what comes by the paths, b
             var x = path[i];
             for (var w = ${S + M + 2}u; w < ${S + M + 6}u; w += 2u) { let a = SK[w]; let b = SK[w + 1u]; let hp = (x - (${EAR_Q} + g) * a - b) * d; let bp = g * hp + a; let lp = g * bp + b; SK[w] = g * hp + bp; SK[w + 1u] = g * bp + lp; x = hp; }
             for (var q = i; q < WG; q += ${EAR_BATCH}u) { x += red[q]; }
-            tape[base + i] = x${two ? ' + H[i]' : ''};
+            tape[base + i] = x${two ? ' + P[i]' : ''};
           }
           for (var w = ${S + M + 2}u; w < ${S + M + 6}u; w++) { if (abs(SK[w]) < 1e-25) { SK[w] = 0.0; } }
         }

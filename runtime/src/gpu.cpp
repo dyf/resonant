@@ -106,6 +106,7 @@ void GpuEngine::init(WGPUAdapter adapter, std::function<void(std::unique_ptr<Gpu
     name = v + (v.empty() || a.empty() ? "" : " ") + a;
   }
   if (name.empty()) name = "unnamed GPU";
+  const unsigned least = info.subgroupMinSize;
   software = info.adapterType == WGPUAdapterType_CPU || isSoftwareRenderer(name);
   wgpuAdapterInfoFreeMembers(info);
   WGPULimits L = WGPU_LIMITS_INIT;
@@ -113,7 +114,8 @@ void GpuEngine::init(WGPUAdapter adapter, std::function<void(std::unique_ptr<Gpu
   workgroupBytes = std::min<unsigned>(L.maxComputeWorkgroupStorageSize, 32768);
   WG = L.maxComputeInvocationsPerWorkgroup >= 1024 && L.maxComputeWorkgroupSizeX >= 1024 ? 1024 : 256;
   timestamps = wgpuAdapterHasFeature(adapter, WGPUFeatureName_TimestampQuery);
-  subgroups = wgpuAdapterHasFeature(adapter, WGPUFeatureName_Subgroups);
+  subgroups = wgpuAdapterHasFeature(adapter, WGPUFeatureName_Subgroups) && least >= 8;
+  smallSubgroups = subgroups && least < 16;
 
   WGPULimits req = WGPU_LIMITS_INIT;
   req.maxComputeWorkgroupStorageSize = workgroupBytes;
@@ -203,7 +205,7 @@ namespace {
 unsigned sumsPerStep(const Spec &s) { return s.shell ? SHELL_SHAPES : s.coupling == CouplingKind::stretch ? 3 : s.airyModes + 2; }
 }  // namespace
 
-unsigned GpuEngine::wgFor(const Spec &spec) const { return spec.coupling != CouplingKind::none ? std::min(512u, WG) : WG; }
+unsigned GpuEngine::wgFor(const Spec &spec) const { return spec.coupling != CouplingKind::none ? kitWG() : WG; }
 
 unsigned GpuEngine::maxGrid(const Spec &spec) const {
   const double floats = workgroupBytes / 4.0;
@@ -229,12 +231,10 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   k->NN = unsigned(grid.NN);
   k->NI = unsigned(grid.ix.size());
   k->split = k->tmpl->kind == "split";
-  k->groups = k->split ? 2 : 1;
   if (k->split) {
     wgsl::Split s = wgsl::splitCounts(grid);
     k->order = std::move(s.order);
     k->NI0 = s.NI0;
-    k->NI1 = s.NI1;
   } else {
     k->order = grid.ix;
   }
@@ -254,7 +254,7 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   k->words[PSI] = !coupled ? 0 : spec.coupling == CouplingKind::stretch ? NN : (spec.airyModes + 2) * NI;
   if (ears) k->words[PSI] += ears + EAR_SHAPES * EN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES + SHELL_SHAPES * SHELL_SHAPES;
   k->words[IX] = NI + (ears ? 4 + ears : 0);
-  k->words[XB] = k->split ? 4 + 4 * NN : 0;
+  k->words[XB] = 0;
   for (int r = 0; r < 9; r++) {
     k->has[r] = r != MD;
     if (k->has[r]) k->words[r] = std::max(4u, (k->words[r] + 3) / 4 * 4);   // at least 4: clear() writes 4
@@ -345,7 +345,7 @@ void GpuEngine::rebuildKit() {
     const GpuKernel &k = *order[i];
     wgsl::KitVoice v;
     if (k.kind) { v.modal = std::string(k.kind->kind); v.name = k.name; }
-    else { v.grid = k.tmpl; v.G = k.G; v.NI = k.NI; v.NI0 = k.NI0; v.NI1 = k.NI1; }
+    else { v.grid = k.tmpl; v.G = k.G; v.NI = k.NI; v.NI0 = k.NI0; }
     v.bases = bases[i];
     v.groups = k.groups;
     voices.push_back(std::move(v));
@@ -465,7 +465,7 @@ void GpuEngine::put(GpuKernel *k, int region, std::size_t off, const void *data,
 void GpuEngine::writeCoupling(GpuKernel *k, float r, float vk, float q2) {
   if (!k || k->kind) return;
   const float v[4] = {r, k->na, vk, q2};
-  for (unsigned p = 0; p < k->groups; p++) put(k, wgsl::ST, std::size_t(k->NN) * 12 + 16 * p, v, sizeof v);
+  for (unsigned p = 0; p < (k->split ? 2u : 1u); p++) put(k, wgsl::ST, std::size_t(k->NN) * 12 + 16 * p, v, sizeof v);
 }
 
 void GpuEngine::setAiry(GpuKernel *k, const float *psi, std::size_t n, unsigned na) {
@@ -645,8 +645,6 @@ void GpuEngine::endFrame() {
     std::memcpy(k->block.data() + std::size_t(k->stepsWord) * 4, &zero, 4);
     wgpuQueueWriteBuffer(queue_, k->params, 0, k->block.data(), k->block.size());
   }
-  for (GpuKernel *k : order_)
-    if (k->split) wgpuCommandEncoderClearBuffer(f->enc, arena_[3], std::uint64_t(k->bases[wgsl::XB]) * 4, 16);
   bool timed = false;
   for (const auto &j : f->jobs) timed = timed || j->timed;
   WGPUPassTimestampWrites tw = WGPU_PASS_TIMESTAMP_WRITES_INIT;

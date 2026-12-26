@@ -47,7 +47,7 @@ struct GpuKernel {
   const wgsl::GridTemplate *tmpl = nullptr;
   const wgsl::ModalKindInfo *kind = nullptr;   // a modal voice
   std::string name;
-  unsigned G = 0, NN = 0, NI = 0, NI0 = 0, NI1 = 0, groups = 1;
+  unsigned G = 0, NN = 0, NI = 0, NI0 = 0, groups = 1;
   bool split = false, dropped = false;
   Grid grid;                             // an instrument with a stick: its grid, for the microphone's table,
   double ear[5] = {-1, 0, 0, 0, 0};      // and the microphone's cell, height, travel, stick's place and rate that is for
@@ -87,6 +87,7 @@ class GpuEngine {
 
   std::string name;
   bool software = false, subgroups = false, timestamps = false;
+  bool smallSubgroups = false;   // some may have under 16 threads: 512 threads would be more than two plates' sums allow for (PAIR_NSG)
   unsigned WG = 256, workgroupBytes = 16384;
 
   /** Run the callbacks that are due (natively; under Emscripten the event loop does). */
@@ -102,7 +103,7 @@ class GpuEngine {
   unsigned maxGrid(const Spec &spec) const;
   unsigned wgFor(const Spec &spec) const;
   /** The kit's threads per workgroup. */
-  unsigned kitWG() const { return WG < 512 ? WG : 512; }
+  unsigned kitWG() const { return WG < 512 || smallSubgroups ? 256 : 512; }
 
   /** A grid voice in the kit: its fields and inside cells written, the coupling's r at rest. */
   GpuKernel *addVoice(const Spec &spec, const Grid &grid);

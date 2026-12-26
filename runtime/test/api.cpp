@@ -1067,7 +1067,7 @@ std::vector<wgsl::KitVoice> kitVoices(const Json &j) {
       const unsigned G = unsigned(*v.num("G"));
       const Grid g = buildGrid(s, G, s.gpu.R * G / s.gpu.G, v.str("shape").value_or(""));
       k.G = G; k.NI = unsigned(g.ix.size());
-      if (k.grid->kind == "split") { const wgsl::Split sp = wgsl::splitCounts(g); k.NI0 = sp.NI0; k.NI1 = sp.NI1; k.groups = 2; }
+      if (k.grid->kind == "split") { const wgsl::Split sp = wgsl::splitCounts(g); k.NI0 = sp.NI0; }
     }
     vs.push_back(std::move(k));
   }
