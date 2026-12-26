@@ -159,9 +159,16 @@ def kit_on_cpu(page, url):
     page.evaluate('kitPeaks()')
     for key in ['j', 'k', 'l', 'Semicolon', 'Quote', 'u', 'i', 'o']:
         page.keyboard.press(key)
-    page.wait_for_timeout(600)
+    # until each has been heard (but the drum on show, which has no key): a slow machine (CI) plays them late
+    peaks = {}
+    for _ in range(100):
+        page.wait_for_timeout(100)
+        for inst, p in page.evaluate('kitPeaks()').items():
+            peaks[inst] = {**p, 'peak': max(p['peak'], peaks.get(inst, p)['peak'])}
+        if all(p['peak'] > 1e-4 for inst, p in peaks.items() if inst != 'drum'):
+            break
     assert not page.inner_text('#err'), page.inner_text('#err')
-    return page.evaluate('kitPeaks()')
+    return peaks
 
 
 def test_cpu_voices_in_threads(page, server):
