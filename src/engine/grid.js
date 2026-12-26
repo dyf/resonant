@@ -13,6 +13,9 @@ import { geometryOf } from '../lang/geometry.js';
  * outline (each with an inside neighbour, diagonals too: a plate's twisting reaches its cells' corners). Its fields give them no bending stiffness (the instrument's dk is 0
  * there), so the moment vanishes at the rim and the rim moves as it will: without them every cell outside stays 0
  * and holds the rim still (simply supported).
+ *
+ * spec.geometry.least names a field measured from its least value over the cells (the hi-hat's gap: 0 where its cymbals
+ * first meet, on every grid); cells it says 1e9 of stay so.
  */
 export function buildGrid(spec, G, R, ui = {}) {
   const NN = G * G, M = STENCIL_RADIUS, geo = geometryOf(spec);
@@ -34,6 +37,12 @@ export function buildGrid(spec, G, R, ui = {}) {
     const x = at(k % G), y = at((k / G) | 0);
     ix.push(k);
     for (const f of spec.fields) fields[f][k] = geo.fields[f](x, y, ui);
+  }
+  const F = fields[spec.geometry.least];
+  if (F) {
+    let m = Infinity;
+    for (const k of ix) m = Math.min(m, F[k]);
+    for (const k of ix) if (F[k] < 1e8) F[k] -= m;
   }
   return { G, R, NN, inside, ix: Uint32Array.from(ix), fields, tex: maskTexture(G, inside, ix), shape: ui.shape };
 }

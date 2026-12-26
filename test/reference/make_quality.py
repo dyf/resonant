@@ -39,19 +39,16 @@ PLANS = {
     # (the GPU's 64² runs under real time with a real cymbal's losses and air: src/instruments/cymbal.js)
     'crash': {'cpu': [36, 44, 52], 'gpu': [36, 48]},
     'ride': {'cpu': [36, 44, 52], 'gpu': [36, 48]},
-    # (the GPU's 56² and finer run under real time half-open since the hat was stiffened: src/instruments/hihat.js)
-    # (and set free, its 500 Hz octave on 32² is 5.4 dB short of the fine grid's, 40² and finer within 2; but on the CPU 40²
-    # rings a third as noisy as the fine grid, 42² 0.7; the GPU's sides are multiples of 4)
-    'hihat': {'cpu': [42, 48, 56], 'gpu': [40, 48]},
+    # (two cymbals of 36 cells each, as the crash's coarsest, and its grid's least; the GPU's 80² runs under real time)
+    'hihat': {'cpu': [72, 80], 'gpu': [72]},
     'snare': {'cpu': [64, 72, 88], 'gpu': [48, 64]},
     'drum': {'cpu': [48, 64], 'gpu': [48, 64]},
 }
 # each backend's default: the piece's own grid size there (its spec's grid)
-DEFAULT = {'cpu': {'crash': 36, 'ride': 36, 'hihat': 42, 'snare': 64, 'drum': 64},
-           'gpu': {'crash': 48, 'ride': 48, 'hihat': 48, 'snare': 64, 'drum': 64}}
-# costs measured in the page's WebAssembly instead (on a 9900X, the kernel alone, open and shut): natively, 8 cells to a
-# vector, a 48² hi-hat costs 1.3 of a 42²'s, and Auto would move it to a grid the page's 4 to a vector can't keep up with
-PAGE_COST = {'hihat': {48: 1.66, 56: 3.3}}
+DEFAULT = {'cpu': {'crash': 36, 'ride': 36, 'hihat': 72, 'snare': 64, 'drum': 64},
+           'gpu': {'crash': 48, 'ride': 48, 'hihat': 72, 'snare': 64, 'drum': 64}}
+# costs measured in the page's WebAssembly instead (on a 9900X, the kernel alone): 4 cells to a vector there, 8 natively
+PAGE_COST = {'hihat': {80: 1.28}}
 RATES = (40000, 32000)
 RATE_PIECES = ('kick', 'snare', 'hihat', 'tom1', 'tom2', 'floor', 'crash', 'ride', 'drum', 'bass', 'guitar')
 

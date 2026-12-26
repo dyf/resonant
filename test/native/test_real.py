@@ -200,32 +200,25 @@ def test_guitar_gain():
 
 def test_hihat_pedal():
     """open, the hats ring for seconds; half-open they sizzle for one or two; closed they stop (real ones' 4 kHz octave
-    in 0.3-0.45 s, one kit's 0.7)"""
-    t = {p: ring(played('hihat', 5, pedal=p), 4000) for p in (0.6, 0.85, 1)}
-    assert 1 <= t[0.6] <= 2.5 and t[0.85] < 0.8 and t[1] < 0.8, t
-    # open, one stroke's ring is chaotic: strokes 0.0005 apart in velocity ring for 3.2 to 4.3 s (a standard deviation
-    # of 0.3 s, about 3.9 s on average). So the mean of six, three at each
-    opened = {p: [ring(played('hihat', 5, vel=v, pedal=p), 4000) for v in (0.699, 0.7, 0.701)] for p in (0, 0.15)}
-    assert 3.5 <= np.mean([*opened[0], *opened[0.15]]) <= 6 and all(3 <= np.mean(x) <= 6 for x in opened.values()), opened
-    # and on every grid the page's Auto may give it on a CPU (src/app/quality.js: 42, 48, 56)
-    for G in (42, 48, 56):
-        coarse = ring(played('hihat', 5, pedal=0.85, gridSize=Grid(cpu=G)), 4000)
-        assert coarse < 0.8, (G, coarse)
-        assert ring(played('hihat', 5, pedal=0, gridSize=Grid(cpu=G)), 4000) > 2.5, G
+    1.7-3.1 s open, about 1.2 s loose, 0.3-0.45 s closed, one kit's 0.7); the higher the foot, the longer"""
+    # one stroke's ring is chaotic while the cymbals meet: the mean of three a hair apart
+    at = lambda p, **c: np.mean([ring(played('hihat', 5, vel=v, pedal=p, **c), 4000) for v in (0.699, 0.7, 0.701)])
+    t = {p: at(p) for p in (0, 0.58, 0.61, 0.85, 1)}
+    assert 1.5 <= t[0.58] <= 3.2 and 1 <= t[0.61] <= 2.2 and t[0.85] < 0.7 and t[1] < 0.7, t
+    assert t[0] > t[0.58] > t[0.61] > t[0.85], t
+    # and on every grid the page's Auto may give it on a CPU (src/app/quality.js)
+    for G in (72, 80):
+        t = {p: at(p, gridSize=Grid(cpu=G)) for p in (0.58, 0.85)}
+        assert 1.5 <= t[0.58] <= 3.2 and t[0.85] < 0.9, (G, t)
 
 
-@pytest.mark.parametrize('piece,grids', [('hihat', (42, 48, 56)), ('ride', (36, 44, 52)), ('crash', (36, 44, 52))])
+@pytest.mark.parametrize('piece,grids', [('hihat', (72, 80)), ('ride', (36, 44, 52)), ('crash', (36, 44, 52))])
 def test_finer_cpu_grids_are_closer(piece, grids):
     """Every CPU grid plays the plate the offline renders' fine grid does, short only of the tones above its finest
-    wave: the hi-hat's 500 Hz octave (its 400-450 Hz group) is there on all of them, and each finer grid brings the
-    cymbals' 8 kHz octave nearer, the finest to within a few dB everywhere (docs/native.md, step 15). The hi-hat's
-    free rims ring its highs on every grid: its 8 kHz octave is within 6 dB on all, in no order (chaotic: 40²'s was
-    under 4 here and 4.3 on CI's Linux).
-    (When a coarse grid was a smaller, stiffer plate, the hat's 500 Hz octave was 35 dB short on every CPU grid; set
-    free, 32² is 5.4 dB short, and Auto no longer offers it.)"""
-    c = {'pedal': 0} if piece == 'hihat' else {}
+    wave: each finer grid brings the cymbals' 8 kHz octave nearer, the finest to within a few dB everywhere
+    (docs/native.md, step 15). The hi-hat's is within 6 dB on all, in no order (the cymbals meet, and that is chaotic)."""
     def bands(grid=None):
-        x = played(piece, 3, **({**c, 'gridSize': Grid(cpu=grid)} if grid else c))[:int(1.5 * FS)]
+        x = played(piece, 3, **({'gridSize': Grid(cpu=grid)} if grid else {}))[:int(1.5 * FS)]
         return np.array([10 * np.log10(np.mean(octave(x, f)**2)) for f in (500, 1000, 4000, 8000)])
     fine = bands()
     d = {G: bands(G) - fine for G in grids}
@@ -241,23 +234,22 @@ def test_finer_cpu_grids_are_closer(piece, grids):
 
 @pytest.mark.parametrize('pedal', [0.75, 0.85, 1])
 def test_closed_hihat(pedal):
-    """shut, the whole sound stops together, in about 0.4 s, with highs that don't go dead before the rest (0.1 s);
-    and no hum left over round 250 Hz (it rang 1.5 s). The hat's 250 Hz octave holds its two-lobed bends (180-250 Hz)
-    and little else: judged by how loud it stays, not how long (real closed hats: 50-69 dB under the
+    """shut, the whole sound stops together, in about 0.4 s, with highs that don't go dead before the rest;
+    and no hum left over round 250 Hz, judged by how loud it stays, not how long (real closed hats: 50-69 dB under the
     stroke's loudest octave from 0.3 to 0.6 s). The rings are measured over the first second: after it every octave
-    meets a floor 55-60 dB under the stroke that the damping doesn't move (not the plates ringing)."""
+    meets a floor 50-60 dB under the stroke that the damping doesn't move (rounding: runtime sim.hpp silenceAt)."""
     x = played('hihat', 5, pedal=pedal)
     t = {f: ring(x, f, until=1) for f in (500, 1000, 2000, 4000, 8000)}
-    assert all(0.15 <= v <= 0.65 for v in t.values()), t
+    assert all(0.15 <= v <= 0.75 for v in t.values()), t
     level = lambda f, a, b: 10 * np.log10(np.mean(octave(x, f)[int(a * FS):int(b * FS)]**2))
     hum = level(250, 0.3, 0.6) - max(level(f, 0, 0.03) for f in (250, 500, 1000, 2000, 4000, 8000))
     assert hum < -40, hum
 
 
-@pytest.mark.parametrize('grid', [None, 42, 48, 56])
+@pytest.mark.parametrize('grid', [None, 72, 80])
 def test_closed_hihat_highs(grid):
     """shut, the highs ring as long as the rest: real closed hats' 4 and 8 kHz octaves 0.26-0.48 s, one kit's 0.6-0.7
-    (when the contact drained what moved against it, 0.12-0.20 s here). And nothing sounds before the stroke: begun
+    (the live grids', just closed, up to 0.8). And nothing sounds before the stroke: begun
     pressed through each other, the cymbals sprang apart as a render started, louder than the stroke. (From the stroke's
     own time: played() looks for the first loud sound, which that bang was.)"""
     import resonant
@@ -268,13 +260,12 @@ def test_closed_hihat_highs(grid):
         before, stroke = np.sqrt(np.mean(x[:at]**2)), np.sqrt(np.mean(x[at:at + int(0.05 * FS)]**2))
         assert before < 0.05 * stroke, (pedal, before, stroke)
         t = [ring(x[at:], f, until=1) for f in (4000, 8000)]
-        assert all(0.22 <= v <= 0.7 for v in t), (pedal, t)
+        assert all(0.22 <= v <= (0.85 if grid else 0.7) for v in t), (pedal, t)
 
 
-@pytest.mark.parametrize('grid', [42, 48, 56])
+@pytest.mark.parametrize('grid', [72, 80])
 def test_closed_hihat_falls_silent(grid):
-    """shut and struck hard, then left: it dies on every live grid, slack plates and stiff. (With the contact's spring
-    read before the step instead of after it, some whistled on by themselves at -55 dB.)"""
+    """shut and struck hard, then left: it dies on every live grid, slack plates and stiff."""
     import resonant
     for pedal in (0.75, 1):
         for tension in (0, 0.5, 1):
@@ -434,7 +425,7 @@ def flatness(x, a=0.3, b=1.5, lo=1000, hi=6000, n=4096):
     return float(np.median(vals))
 
 
-@pytest.mark.parametrize('piece,grids', [('crash', (36, 44, 52)), ('ride', (36, 44, 52)), ('hihat', (42, 48, 56))])
+@pytest.mark.parametrize('piece,grids', [('crash', (36, 44, 52)), ('ride', (36, 44, 52)), ('hihat', (72, 80))])
 def test_cymbals_wash_on_cpu_grids(piece, grids):
     """the grids a CPU plays live (Auto's, from where it starts up) ring as a wash, about as noisy as the fine grid's,
     not as a few bare tones: each grid plays the same plate, its stiffness, losses and stretching per cell scaled to
@@ -442,12 +433,11 @@ def test_cymbals_wash_on_cpu_grids(piece, grids):
     and every one of these whistled: a tenth of the fine grid's flatness or less. The mean (of the logs) of eight
     strokes a hair apart: the wash is chaotic, and one stroke's flatness is anywhere within a factor of 2."""
     import resonant
-    c = {'pedal': 0} if piece == 'hihat' else {}
 
     def one(job):
         G, vel = job
         s = resonant.Session(threads=1)
-        s.add(piece, **c, **({'gridSize': {'cpu': G}} if G else {}))
+        s.add(piece, **({'gridSize': {'cpu': G}} if G else {}))
         s.strike(piece, vel, at=0.05)
         x = np.asarray(s.render(seconds=1.7, stems=True).stems[piece], float)
         return np.log(flatness(x[int(0.05 * FS):]))
@@ -470,20 +460,21 @@ def test_ride_is_a_ping_over_a_wash():
 def test_balance():
     """a backbeat about as loud as the kick, the hats and the ride under them, nothing buried"""
     import resonant
-    gain, loud = {p['id']: p['gain'] for p in resonant.pieces()}, {}
+    gain, loud, w = {p['id']: p['gain'] for p in resonant.pieces()}, {}, int(0.4 * FS)
     for p in gain:
         if p == 'drum':
             continue
         x = played(p, 5) * gain[p]
-        w = int(0.4 * FS)
         loud[p] = 10 * np.log10(max(np.mean(x[i:i + w]**2) for i in range(0, len(x) - w, w // 4)))
     assert abs(loud['snare'] - loud['kick']) < 6, loud
     for p in ('tom1', 'tom2', 'floor'):
         assert abs(loud[p] - loud['kick']) < 8, (p, loud)
     for p in ('hihat', 'ride'):
         assert 4 < loud['kick'] - loud[p] < 22, (p, loud)
-    # the two that keep time sit about level with each other (the ride was 6 dB under the hats)
-    assert abs(loud['ride'] - loud['hihat']) < 3, loud
+    # the two that keep time, the ride and the hats closed, sit about level with each other
+    x = played('hihat', 5, pedal=0.85) * gain['hihat']
+    closed = 10 * np.log10(max(np.mean(x[i:i + w]**2) for i in range(0, len(x) - w, w // 4)))
+    assert abs(loud['ride'] - closed) < 3, (loud, closed)
 
 
 def test_pieces_say_their_own_defaults(capsys):

@@ -107,6 +107,8 @@ struct Spec {
   Control control;
   bool stick = false;                // struck by a stick and heard by a microphone in the air (src/engine/stick.js)
   bool shell = false;                // a curved plate: stiffer wherever bending stretches it (src/engine/shell.js)
+  double plate = 0;                  // two plates face to face, laid out side by side: each one's radius in the grid's (0: one plate)
+  int least = -1;                    // the field measured from its least value over the cells (src/engine/grid.js), -1: none
 };
 
 /** A setting by name (a control's id), or nothing: the inputs of Control's functions take their defaults then. */

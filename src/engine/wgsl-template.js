@@ -12,34 +12,37 @@
  * expanded CPT times, joined by the separator.
  */
 import { redFloats } from './wgsl-common.js';
+import { SHELL_SHAPES, PAIR_NSG } from './shell.js';
 
 export const ph = (name) => `__R_${name}__`;
-/** A split kernel's window: G/2 wide, and G/2 tall plus these rows above and below (a plate's free rim and its
-    stencil's reach: 0.42 G + 6 rows; the C++ host's runtime/src/wgsl.cpp has the same). */
-export const SPLIT_PAD = 3;
+/** A split kernel's window is G/2 wide, and G/2 tall plus PAD rows above and below (a plate's free rim and its stencil's
+    reach: 0.43 G + 6 rows). The air's pressure and gap are kept for the plate alone, CROP cells in from the window's
+    edge. (The C++ host's runtime/src/wgsl.cpp has the same.) */
+export const splitWindow = (G) => { const wide = G >= 88, PAD = wide ? 0 : 1, CROP = wide ? 2 : 1; return { PAD, CROP, NW: (G / 2) * (G / 2 + 2 * PAD), AW: (G / 2 - 2 * CROP) * (G / 2 + 2 * PAD - 2 * CROP) }; };
 export const SLOT = ph('M');
 
 /** What each kind of kernel's text depends on. */
 export const NUMBER_KEYS = {
   plain: ['G', 'NN', 'NI', 'WG', 'CPN', 'CPT', 'A'],
   coupled: ['G', 'NN', 'NI', 'WG', 'CPN', 'CPT', 'RED', 'NSG', 'MBN'],
-  split: ['GG', 'G', 'NN', 'NW', 'J0', 'NI', 'NI0', 'NI1', 'WG', 'CPT', 'RED', 'NSG', 'MBN', 'OFF'],
+  split: ['GG', 'G', 'NN', 'NW', 'J0', 'NI', 'NI0', 'WG', 'CPT', 'A', 'RED', 'NSG', 'MBN', 'OFF', 'PAD', 'CROP', 'HN'],
   retime: ['G', 'NN', 'NI'],
 };
 
 /**
- * The numbers for a kind of kernel, from its grid side G, its inside cells NI (a split kernel's NI0 + NI1, per
- * plate), the threads per workgroup WG and the sums per step NA (coupled kernels): the C++ host computes the same
+ * The numbers for a kind of kernel, from its grid side G, its inside cells NI (of a split kernel's, NI0 on the
+ * top plate), the threads per workgroup WG and the sums per step NA (coupled kernels): the C++ host computes the same
  * (runtime/src/gpu.cpp kernelNumbers).
  */
-export function kernelNumbers(kind, { G, NI, NI0 = 0, NI1 = 0, WG = 256, NA = 0 }) {
+export function kernelNumbers(kind, { G, NI = 0, NI0 = 0, WG = 256, NA = 0 }) {
   const NN = G * G, NSG = Math.max(WG / 4, 32);
   switch (kind) {
     case 'plain': return { G, NN, NI, WG, CPN: Math.ceil(NN / WG), CPT: Math.ceil(NI / WG), A: 2 * NN };
     case 'coupled': return { G, NN, NI, WG, CPN: Math.ceil(NN / WG), CPT: Math.ceil(NI / WG), RED: redFloats(NA, WG), NSG, MBN: Math.ceil(NN / 32) };
     case 'split': {
-      const GW = G / 2, NW = GW * (GW + 2 * SPLIT_PAD);
-      return { GG: G, G: GW, NN, NW, J0: G / 4 - SPLIT_PAD, NI, NI0, NI1, WG, CPT: Math.ceil(Math.max(NI0, NI1) / WG), RED: redFloats(3, WG), NSG, MBN: Math.ceil(NW / 32), OFF: G / 2 };
+      const { PAD, CROP, NW, AW } = splitWindow(G);
+      return { GG: G, G: G / 2, NN, NW, J0: G / 4 - PAD, NI, NI0, WG, CPT: Math.ceil(NI0 / WG), A: 2 * NW, RED: Math.max(6 * PAIR_NSG, WG), NSG: PAIR_NSG, MBN: Math.ceil(NW / 32), OFF: G / 2,
+        PAD, CROP, HN: Math.max(AW, 2 * SHELL_SHAPES * PAIR_NSG) };
     }
     case 'retime': return { G, NN, NI };
   }

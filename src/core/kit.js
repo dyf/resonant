@@ -24,7 +24,7 @@ export const PIECES = {
     },
   },
   hihat: {
-    inst: 'hihat', name: 'Hi-hat', mic: [-0.86, -0.1], gain: 0.65, pan: -0.45, key: 'KeyL', at: [-0.72, 0.05],
+    inst: 'hihat', name: 'Hi-hat', mic: [-0.3946, 0.2115], gain: 0.65, pan: -0.45, key: 'KeyL', at: [-0.862, 0],   // struck and heard as the recorded one
     gm: { 42: [null, 1], 46: [null, 1], 22: [null, 1], 26: [null, 1], 44: [null, 1, 'foot'] },   // closed, open, Roland's edge notes; the pedal
     cc: { 4: 'pedal' },                                    // the foot controller: the pedal's position
   },

@@ -4,13 +4,20 @@
 #include <stdexcept>
 
 #include "resonant/json.hpp"
+#include "resonant/shell.hpp"
 
 namespace resonant::wgsl {
 
 namespace {
 #include "kit_wgsl.inc"
 
-constexpr std::int64_t SPLIT_PAD = 3;   // a split kernel's window: rows above and below G/2 (wgsl-template.js)
+// a split kernel's window, and the part of it the air is kept for (wgsl-template.js splitWindow)
+constexpr std::int64_t PAIR_NSG = 32;   // the most subgroups a split kernel allows for (src/engine/shell.js)
+struct Window { std::int64_t PAD, CROP, NW, AW; };
+Window splitWindow(std::int64_t G) {
+  const std::int64_t PAD = G >= 88 ? 0 : 1, CROP = G >= 88 ? 2 : 1;
+  return {PAD, CROP, (G / 2) * (G / 2 + 2 * PAD), (G / 2 - 2 * CROP) * (G / 2 + 2 * PAD - 2 * CROP)};
+}
 
 bool word(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; }
 
@@ -60,7 +67,7 @@ const ModalKindInfo *modalKind(std::string_view kind) {
   return nullptr;
 }
 
-Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned NI0, unsigned NI1, unsigned WG, unsigned NA) {
+Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned NI0, unsigned WG, unsigned NA) {
   const auto ceilDiv = [](std::int64_t a, std::int64_t b) { return b ? (a + b - 1) / b : 0; };
   const std::int64_t NN = std::int64_t(G) * G, NSG = std::max<std::int64_t>(WG / 4, 32);
   if (kind == "plain") return {{"G", G}, {"NN", NN}, {"NI", NI}, {"WG", WG}, {"CPN", ceilDiv(NN, WG)}, {"CPT", ceilDiv(NI, WG)}, {"A", 2 * NN}};
@@ -69,9 +76,10 @@ Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned N
             {"RED", redFloats(NA, WG)}, {"NSG", NSG}, {"MBN", ceilDiv(NN, 32)}};
   if (kind == "split") {
     if (G % 4) throw std::runtime_error("a split kernel's grid side must be a multiple of 4");
-    const std::int64_t GW = G / 2, NW = GW * (GW + 2 * SPLIT_PAD);   // (wgsl-template.js SPLIT_PAD)
-    return {{"GG", G}, {"G", GW}, {"NN", NN}, {"NW", NW}, {"J0", std::int64_t(G / 4) - SPLIT_PAD}, {"NI", NI}, {"NI0", NI0}, {"NI1", NI1}, {"WG", WG},
-            {"CPT", ceilDiv(std::max(NI0, NI1), WG)}, {"RED", redFloats(3, WG)}, {"NSG", NSG}, {"MBN", ceilDiv(NW, 32)}, {"OFF", G / 2}};
+    const Window w = splitWindow(G);
+    return {{"GG", G}, {"G", G / 2}, {"NN", NN}, {"NW", w.NW}, {"J0", std::int64_t(G / 4) - w.PAD}, {"NI", NI}, {"NI0", NI0}, {"WG", WG},
+            {"CPT", ceilDiv(NI0, WG)}, {"A", 2 * w.NW}, {"RED", std::max<std::int64_t>(6 * PAIR_NSG, WG)}, {"NSG", PAIR_NSG}, {"MBN", ceilDiv(w.NW, 32)}, {"OFF", G / 2},
+            {"PAD", w.PAD}, {"CROP", w.CROP}, {"HN", std::max<std::int64_t>(w.AW, 2 * SHELL_SHAPES * PAIR_NSG)}};
   }
   if (kind == "retime") return {{"G", G}, {"NN", NN}, {"NI", NI}};
   throw std::runtime_error("no kind of kernel " + std::string(kind));
@@ -108,11 +116,13 @@ Split splitCounts(const Grid &grid) {
   const unsigned half = grid.G / 2;
   for (std::uint32_t k : grid.ix) ((k % grid.G) < half ? r.order : bot).push_back(k);
   r.NI0 = unsigned(r.order.size());
-  r.NI1 = unsigned(bot.size());
   r.order.insert(r.order.end(), bot.begin(), bot.end());
   return r;
 }
-double splitFloats(unsigned G, unsigned WG) { return double(G / 2.0) * (G / 2.0 + 2 * SPLIT_PAD) * (1 + 1.0 / 32) + redFloats(3, WG) + 8; }
+double splitFloats(unsigned G, unsigned WG) {
+  const Window w = splitWindow(G);
+  return double(2 * w.NW + 2 * ((w.NW + 31) / 32) + std::max<std::int64_t>(w.AW, 2 * SHELL_SHAPES * PAIR_NSG) + std::max<std::int64_t>(6 * PAIR_NSG, WG) + 490);
+}
 
 namespace {
 struct Filled {
@@ -139,7 +149,7 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
     const KitVoice &v = voices[i];
     if (v.grid) {
       parts.push_back(fill(v.grid->kernel[subgroups], unsigned(i), v.bases,
-                           kernelNumbers(v.grid->kind, v.G, v.NI, v.NI0, v.NI1, WG, v.grid->NA)));
+                           kernelNumbers(v.grid->kind, v.G, v.NI, v.NI0, WG, v.grid->NA)));
     } else {
       const ModalTemplate *t = modalTemplate(v.modal, WG);
       if (!t) throw std::runtime_error("no kernel template for " + std::string(v.modal) + " at " + std::to_string(WG) + " threads");
@@ -149,17 +159,14 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
   std::int64_t WF = 1;
   for (const Filled &p : parts) WF = std::max(WF, p.wf);
   std::string calls;
-  unsigned first = 0;
   for (std::size_t i = 0; i < parts.size(); i++) {
-    const unsigned lo = first;
-    first += voices[i].groups;
     std::string args;
     for (std::string_view a : *parts[i].params) {
       if (!args.empty()) args += ", ";
-      args += a == "wid" ? "vec3u(w - " + std::to_string(lo) + "u, 0u, 0u)" : std::string(a);
+      args += a;
     }
     if (i) calls += "\n  ";
-    calls += std::string(i ? "else " : "") + "if (w < " + std::to_string(first) + "u) { " + parts[i].run + "(" + args + "); }";
+    calls += std::string(i ? "else " : "") + "if (w == " + std::to_string(i) + "u) { " + parts[i].run + "(" + args + "); }";
   }
   std::string label;
   for (std::size_t i = 0; i < voices.size(); i++) {
@@ -178,7 +185,6 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
   c += "\n@group(0) @binding(" + std::to_string(n) + ") var<storage, read_write> rw: array<f32>;\n";
   c += "@group(0) @binding(" + std::to_string(n + 1) + ") var<storage, read> ro: array<f32>;\n";
   c += "@group(0) @binding(" + std::to_string(n + 2) + ") var<storage, read> rou: array<u32>;\n";
-  c += "@group(0) @binding(" + std::to_string(n + 3) + ") var<storage, read_write> xba: array<atomic<u32>>;\n";
   c += "var<workgroup> W: array<f32, " + std::to_string(WF) + ">;\n";
   c += KIT_MATH;
   c += "\n";
@@ -187,11 +193,11 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
   c += "fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: vec3u";
   if (subgroups) c += ", @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32";
   c += ") {\n  let w = wid.x;\n  " + calls + "\n}\n";
-  return {std::move(c), first, unsigned(WF)};
+  return {std::move(c), unsigned(WF)};
 }
 
 std::string retimeWGSL(const GridTemplate &t, unsigned G, unsigned NI, const Bases &bases) {
-  Numbers n = kernelNumbers("retime", G, NI, 0, 0, 0, 0);
+  Numbers n = kernelNumbers("retime", G, NI, 0, 0, 0);
   for (std::size_t r = 0; r < REGIONS.size(); r++) n["B_" + std::string(REGIONS[r])] = bases[r];
   return expand(t.retime, n);
 }

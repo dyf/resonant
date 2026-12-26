@@ -32,6 +32,9 @@ struct Grid {
 Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape = {});
 /** A grid from an outline and fields of its own. */
 Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsigned G, double R, bool freeEdge = false);
+/** For two plates side by side (Spec::plate): the grid one of them is on by itself, half as wide; and a cell of either, there. */
+Grid plateGrid(const Grid &grid, double plate);
+std::uint32_t plateCell(const Grid &grid, std::uint32_t k);
 /** A round grid with no fields: the kick's and toms' drawing (their spec.geometry, SHAPES.round). */
 Grid roundGrid(unsigned G, double R);
 

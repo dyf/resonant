@@ -198,7 +198,7 @@ void Sim::mixInto(float *mix, unsigned L) {
     const std::span<const float> x = produce(n);
     produced_ += n;
     // silent for a while and nothing pushing it: stop simulating until a message wakes it
-    quiet_ = quietAfter(quiet_, peakOf(x.first(n)), n / fs_, pushing());
+    quiet_ = quietAfter(quiet_, peakOf(x.first(n)), n / fs_, pushing(), silence());
     if (quiet_ > SLEEP_AFTER) asleep_ = true;
     resample(x.data(), n);
   }

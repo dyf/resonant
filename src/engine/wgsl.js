@@ -4,7 +4,7 @@ import { wgslStick, SHELL_WAS, SHELL_INVERSE } from './stick.js';
 import { wgslShell } from './shell.js';
 import { genWGSLSplit } from './wgsl-split.js';
 import { kernelNumbers, templateNumbers, perSlot } from './wgsl-template.js';
-import { sumsPerStep, BINDINGS_WGSL, paramsStruct, MATH_WGSL, stretchWGSL, helpersWGSL, STEP_INPUTS_WGSL, stepInputsWGSL, cellForcesWGSL, FINGER_ON_WGSL, reduceWGSL, stretchStepWGSL, savUpdateWGSL } from './wgsl-common.js';
+import { sumsPerStep, BINDINGS_WGSL, paramsStruct, MATH_WGSL, stretchWGSL, near, nearWGSL, maskWGSL, MASK_WGSL, stretchCellWGSL, helpersWGSL, STEP_INPUTS_WGSL, stepInputsWGSL, cellForcesWGSL, FINGER_ON_WGSL, reduceWGSL, stretchStepWGSL, savUpdateWGSL } from './wgsl-common.js';
 
 /**
  * GPU backend. One workgroup holds the whole grid (current + previous
@@ -142,7 +142,7 @@ export function genWGSLCoupled(spec, grid, WG, { subgroups = false, template = f
   const shell = wgslShell(spec, { was: SHELL_WAS, inverse: SHELL_INVERSE, subgroups, reduce, perSlot: (f, sep) => perSlot(n, f, sep), NSG: n.NSG });
 
   const decl = perSlot(n, (m) => [
-    `var k${m} = IDLE; var e${m} = 0.0; var pv${m} = 0.0; var cu${m} = 0.0; var un${m} = 0.0; var ud${m} = 1.0; var gv${m} = 0.0; var q1_${m} = 0.0; var q2_${m} = 0.0; var q3_${m} = 0.0;`,
+    `var k${m} = IDLE; var e${m} = 0.0; var pv${m} = 0.0; var un${m} = 0.0; var gv${m} = 0.0; var q1_${m} = 0.0; var q2_${m} = 0.0; var q3_${m} = 0.0;`,
     ...spec.carries.map((c) => `var c_${c}${m} = 0.0;`),
     ...prog.fieldRefs.map((f) => `var ${fieldId(f.name, f.dx, f.dy)}${m} = 0.0;`),
   ].join(' '), '\n  ');
@@ -175,15 +175,14 @@ export function genWGSLCoupled(spec, grid, WG, { subgroups = false, template = f
       }`;
   const cell = (m) => `
     if (k${m} < NN) {
-      let k = k${m}; cu${m} = A[k]; ${prog.fieldRefs.map((f) => `let ${fieldId(f.name, f.dx, f.dy)}${m} = fld[${spec.fields.indexOf(f.name)}u*NN + k${offsetExpr(f.dx, f.dy)}];`).join(' ')}${cellForcesWGSL('k', 'G')}
+      let k = k${m}; ${ST ? `${nearWGSL(m, 'k')} ` : ``} ${prog.fieldRefs.map((f) => `let ${fieldId(f.name, f.dx, f.dy)}${m} = fld[${spec.fields.indexOf(f.name)}u*NN + k${offsetExpr(f.dx, f.dy)}];`).join(' ')}${cellForcesWGSL('k', 'G')}
       var un = 0.0; var ud = 1.0;
-${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', prev: 'pv', ramps: spec.ramps })}
-      un${m} = select(0.0, un, k != IDLE); ud${m} = ud;
+${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', prev: 'pv', ramps: spec.ramps, near: ST ? near(m) : undefined })}
+      un${m} = select(0.0, un, k != IDLE); 
       if (vkOn) {
-        ${ST ? `gv${m} = two_r * (0.5 * (sqx(k + 1u) - sqx(k - 1u)) + 0.5 * (sqy(k + G) - sqy(k - G)));
-        let gx = 0.5 * (A[k + 1u] - A[k - 1u]); let gy = 0.5 * (A[k + G] - A[k - G]); let q = ${spec.coupling.metal ? 'metal(k) * ' : ''}0.5 * (gx * gx + gy * gy);
+        ${ST ? `${stretchCellWGSL(m, 'two_r', `mask${m}`)}
         qs[2] += q * q;` : `gv${m} = two_r * (cyy(0u, k) + cxx(NN, k) - 2.0 * cxy(2u*NN, k));`}
-        qs[0] += gv${m} * (un - pv${m}); qs[1] += ud * gv${m} * gv${m};
+        qs[0] += gv${m} * (un - pv${m}); qs[1] += ud * gv${m} * gv${m}; gv${m} *= ud;
       }
       ${stick ? '' : `if (k == Q.mk) {
         acc += A[k] + 0.5 * (A[k - 1u] + A[k + 1u] + A[k - G] + A[k + G]);
@@ -191,7 +190,7 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
       }`}
     }`;
   const write = (m) => `
-    if (k${m} < NN) { let k = k${m}; let un = select(0.0, un${m} - ud${m} * gv${m} * corr, k != IDLE); pv${m} = cu${m}; A[k] = un; e${m} = max(abs(un), e${m} * Q.edec); }`;
+    if (k${m} < NN) { let k = k${m}; let un = select(0.0, un${m} - gv${m} * corr, k != IDLE); pv${m} = A[k]; A[k] = un; e${m} = max(abs(un), e${m} * Q.edec); }`;
 
   // von Karman only: stress-mode amplitudes from the displacement, then the stress-weighted fields
   const stressPhase = `    if (vkOn) {
@@ -224,7 +223,8 @@ var<workgroup> wna: u32;
 ${ST ? `var<workgroup> MB: array<u32, ${n.MBN}>;   // inside-cell mask, one bit per cell (from psi)${spec.coupling.metal ? `
 var<workgroup> MT: array<u32, ${n.MBN}>;   // and of the cells that stretch: not the ring outside a free rim` : ''}` : ''}
 ${MATH_WGSL}
-${ST ? stretchWGSL(spec.coupling.metal) : wgslCouplingFns()}
+${ST ? `${stretchWGSL(spec.coupling.metal)}
+${MASK_WGSL}` : wgslCouplingFns()}
 ${stick ? stick.decl : ''}
 ${shell ? shell.decl : ''}
 ${helpersWGSL(prog)}
@@ -237,7 +237,8 @@ fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgro
   if (li < ${n.MBN}u) { var b = 0u; for (var i = 0u; i < 32u; i++) { let n = li * 32u + i; if (n < NN && psi[n] > 0.0) { b |= 1u << i; } } MB[li] = b; }${spec.coupling.metal ? `
   if (li < ${n.MBN}u) { var b = 0u; for (var i = 0u; i < 32u; i++) { let n = li * 32u + i; if (n < NN && fld[${spec.fields.indexOf(spec.coupling.metal)}u * NN + n] > 0.0) { b |= 1u << i; } } MT[li] = b; }` : ''}` : ''}
   ${load}
-  let na = workgroupUniformLoad(&wna);
+  let na = workgroupUniformLoad(&wna);${ST ? `
+  ${perSlot(n, (m) => `let mask${m} = ${maskWGSL(spec.coupling.metal, `k${m}`)};`, '\n  ')}` : ''}
   var r = st[3u*NN];
   if (li == 0u) { wna = select(0u, 1u, st[3u*NN + 2u] != ${VK}); }
   let resync = workgroupUniformLoad(&wna) == 1u;   // the strength changed since r was set: restart r from V

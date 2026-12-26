@@ -8,6 +8,7 @@ import { BASS, GUITAR } from '../parts/strings.js';
 import { cCoupling } from './coupling.js';
 import { cStick } from './stick.js';
 import { cShell } from './shell.js';
+import { cAir } from './air.js';
 
 /**
  * CPU backend: C compiled to WebAssembly at build time. The grid size is a
@@ -112,13 +113,13 @@ export function genC(spec, cfg) {
   const helpers = prog.helpers.map((h) =>
     `static inline float ${p}${h.name}(${h.args.map((a) => `float ${a}`).join(', ')}) {\n${emit(h.ast, 'c', { indent: '  ' })}\n}`).join('\n');
   const update = emit(prog.update, 'c', { helperPrefix: p, indent: '          ', ramps: spec.ramps });
-  const cc = cCoupling(spec, p), CT = spec.contact, st = cStick(spec, p), sh = cShell(spec, p);
+  const cc = cCoupling(spec, p), CT = spec.contact, st = cStick(spec, p), sh = cShell(spec, p), air = cAir(spec, p);
   // the state's arrays, [name, element type, length]; declared after the #defines below, so A, Q, F_x, C_x are
   // the prefixed names everywhere
   const arrays = [['A', 'float', '2*GM*GM'], [`${p}E`, 'float', 'GM*GM'], [`${p}M`, 'float', 'GM*GM'], [`${p}TAPE`, 'float', '8192'],
     [`${p}LO`, 'unsigned', 'GM'], [`${p}HI`, 'unsigned', 'GM'],
     ...spec.fields.map((f) => [`F_${f}`, 'float', 'GM*GM']), ...spec.carries.map((c) => [`C_${c}`, 'float', 'GM*GM']),
-    ...(CT ? [[`${p}PAIRS`, 'unsigned', 'GM*GM/2']] : []), ...(cc ? cc.arrays : []), ...(st ? st.arrays : []), ...(sh ? sh.arrays : []),
+    ...(CT ? [[`${p}PAIRS`, 'unsigned', 'GM*GM/2']] : []), ...(cc ? cc.arrays : []), ...(st ? st.arrays : []), ...(sh ? sh.arrays : []), ...(air ? air.arrays : []),
     // the finger's weight per cell, made once a batch (run): scratch, but the voice's own, as voices of one instrument
     // (the crash and the ride) run on several threads at once
     [`${p}FG`, 'float', 'GM*GM'],
@@ -156,7 +157,7 @@ EXPORT ${ret} ${p}${name}(${p}S *S_${extra.params}) { ${ret === 'void' ? '' : 'r
             if (fingerOn) { ${fingerAt} fingerDamp = Q.fdamp*fg; fingerForce = fF*fg; }
             if (hitOn) for (int h = 0; h < 4; h++) if (hf[h] != 0) { float dx = qx - Q.hit[h*4], dy = qy - Q.hit[h*4 + 1], w = Q.hit[h*4 + 2]; hitF += hf[h]*expf(-(dx*dx + dy*dy)/(2*w*w)); }
           }` : touched === 'finger' ? `{ const float fg = ${p}FG[k]; fingerDamp = Q.fdamp*fg; fingerForce = fF*fg; }` : ''}
-          float un = 0, ud = 1; const float pv = A[V + k]; (void)ud; (void)pv;
+          float un = 0, ud = 1; const float pv = A[V + k], airP = ${air ? `${p}AF[k]` : '0'}; (void)ud; (void)pv; (void)airP;
 ${update}
           un *= ${p}M[k];
           ${cc ? cc.sweep : ''}
@@ -213,11 +214,11 @@ ${kernel('reset', 'void', `
   for (ix i = 0; i < NN; i++) ${p}E[i] = 0;
   ${spec.carries.map((c) => `for (ix i = 0; i < NN; i++) C_${c}[i] = 0;`).join('\n  ')}
   ${p}cu = 0;
-  ${cc ? cc.reset : ''}${st ? st.reset : ''}${sh ? sh.reset : ''}${CT ? `
+  ${cc ? cc.reset : ''}${st ? st.reset : ''}${sh ? sh.reset : ''}${air ? air.reset : ''}${CT ? `
   ${p}NPAIRS = 0;   /* fields and mask are loaded before every reset (CpuCore.setup) */
   for (ix j = 2; j < G - 2; j++) for (ix i = ${p}LO[j]; i < ${p}HI[j]; i++) {
     const ix k = j*G + i;
-    if (F_${CT.field}[k] < 1e8f && ${p}M[k] != 0 && ${p}M[k + G/2u] != 0) ${p}PAIRS[${p}NPAIRS++] = k;
+    if (F_${CT.field}[k] < ${CT.within ? `${CT.within.toFixed(6)}f` : '1e8f'} && ${p}M[k] != 0 && ${p}M[k + G/2u] != 0) ${p}PAIRS[${p}NPAIRS++] = k;
   }` : ''}
   { /* the inside rows in KIT_NB bands of about as many inside cells each (from the row spans: loaded before every
        reset). runPart's parts take whole bands, and every sum across cells goes by band, so the sums never depend on
@@ -247,7 +248,7 @@ ${kernel('runPart', 'unsigned', `
   const unsigned bA = tid_*KIT_NB/nt_, bZ = (tid_ + 1u)*KIT_NB/nt_;   /* this part's bands */
   const ix jA = ${p}BAND[bA], jZ = ${p}BAND[bZ];
   unsigned cu = ${p}cu, oi = 0;${st ? '' : ' float acc = 0;'}   /* (cu and the coupling's words kept here: part 0 stores them at the end) */${cc ? `
-  ${cc.local}` : ''}${st ? st.start : ''}${sh ? sh.start : ''}
+  ${cc.local}` : ''}${st ? st.start : ''}${sh ? sh.start : ''}${air ? air.start : ''}
   const int fingerOn = Q.fdamp > 0 || Q.pl0 != 0 || Q.pl1 != 0 || Q.rb0 != 0 || Q.rb1 != 0;
   float edecG = 1; for (int g = 0; g < ${GLOW}; g++) edecG *= Q.edec;   /* the glow's decay over GLOW steps */
 ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hold for the batch), over the sweep's padded spans */
@@ -265,7 +266,8 @@ ${st ? st.force : `    for (int h = 0; h < 4; h++) {
     const float fr = fs / (float)Q.steps;
     const float at = fs*Q.ah, aA = Q.az0 - Q.aT, aB = Q.av0 + Q.aw*aA, ae = expf(-Q.aw*at);
     const float actZ = Q.aT + (aA + aB*at)*ae, actA = ae*(Q.aw*Q.aw*(aA + aB*at) - 2.0f*Q.aw*aB)*Q.ah*Q.ah;
-    (void)actZ; (void)actA;
+    const float actV = ae*(aB - Q.aw*(aA + aB*at))*Q.ah;   /* the actuator's step */
+    (void)actZ; (void)actA; (void)actV;
     float fF = 0;
     if (fingerOn) fF = Q.pl0 + (Q.pl1 - Q.pl0)*fr + (Q.rb0 + (Q.rb1 - Q.rb0)*fr)*hsh(Q.seed + s);
     const ix U = cu*NN, V = (1u - cu)*NN;
@@ -277,7 +279,7 @@ ${st ? st.force : `    for (int h = 0; h < 4; h++) {
       const ix k = Q.mk < G + 1u ? G + 1u : Q.mk > NN - G - 2u ? NN - G - 2u : Q.mk;
       acc += A[U + k] + .5f*(A[U + k - 1u] + A[U + k + 1u] + A[U + k - G] + A[U + k + G]);
       if (last) { ${p}TAPE[oi] = acc / (3.0f*(float)Q.K); acc = 0; }
-    }`}
+    }`}${air ? air.pre : ''}
     if (${fingerTable ? 'hitOn' : 'fingerOn || hitOn'}) {${sweep('hit')}${fingerTable ? `
     } else if (fingerOn) {${sweep('finger')}` : ''}
     } else {${sweep(null)}
@@ -286,20 +288,21 @@ ${st ? st.force : `    for (int h = 0; h < 4; h++) {
          pairs are its own cells, swept just now: no barrier. Each band's sums its own. */
       const ix OFF = G / 2u;
       const float u = 1.0f / (1.0f + Q.s0);   /* both cymbals' force factor, as the GPU's split kernel (the finger's damping left out) */
-      /* shut: held stiffer, no film, no rubbing (contact.js) */
+      ${CT.shutBy ? `/* shut: held stiffer, no film, no rubbing (contact.js) */
       const float shut = ${shutShare('c', CT)}, loose = 1.0f - shut;
-      const float ck = Q.${CT.K}*(1.0f + ${(CT.shutK - 1).toFixed(1)}f*shut), cv = Q.${CT.visc}*loose, sq = Q.${CT.squeeze}*loose, rub = Q.${CT.friction}*loose;
+      const float ck = Q.${CT.K}*(1.0f + ${(CT.shutK - 1).toFixed(1)}f*shut), cv = Q.${CT.visc}*loose, rub = Q.${CT.friction}*loose;` : `const float ck = Q.${CT.K}, cv = Q.${CT.visc}, rub = Q.${CT.friction};`}${CT.squeeze ? `
+      const float sq = Q.${CT.squeeze}${CT.shutBy ? '*loose' : ''};` : ''}
       for (unsigned c = bA; c < bZ; c++) {${cc ? `
       ${cc.chunkStart}` : ''}
 #if defined(__wasm__)
       for (ix n = ${p}PBAND[c]; n < ${p}PBAND[c + 1u]; n++) {
         const ix k = ${p}PAIRS[n], kb = k + OFF; const float gp = F_${CT.field}[k];
-        { /* the air squeezed between them (see the WGSL) */
+        ${CT.squeeze ? `{ /* the air squeezed between them (see the WGSL) */
           const float hs = fmaxf(gp + actZ + A[V + k] - A[V + kb], Q.${CT.squeezeMin}), eta = fminf(0.5f, sq / (hs*hs*hs));
           const float sqd = 0.5f*eta*((A[V + k] - A[U + k]) - (A[V + kb] - A[U + kb]));
           ${cc ? `if (vkOn) { vkP1[0] += -${p}GV[k]*sqd; vkP1[1] += ${p}GV[kb]*sqd; }` : ''}
           A[V + k] -= sqd; A[V + kb] += sqd;
-        }
+        }` : ''}
         const float F = contactF(gp + actZ + A[V + k] - A[V + kb], -(gp + actZ + A[U + k] - A[U + kb]), 2.0f * u, ck, cv);
         if (F > 0) {
           const float at = A[V + k] + u*F, ab = A[V + kb] - u*F;
@@ -324,11 +327,11 @@ ${st ? st.force : `    for (int h = 0; h < 4; h++) {
         for (ix q = m; q < mv; q++) { gp[q] = 1e9f; a1[q] = b1[q] = a0[q] = b0[q] = 0; ${cc ? 'ga[q] = gb[q] = 0;' : ''} }
         float closest = 1e9f${cc ? ', pa = 0, pb = 0' : ''};
         KIT_ROW for (ix q = 0; q < mv; q++) {
-          /* the air squeezed between them (see the WGSL) */
+          ${CT.squeeze ? `/* the air squeezed between them (see the WGSL) */
           const float hs = fmaxf(gp[q] + a1[q] - b1[q], Q.${CT.squeezeMin}), eta = fminf(0.5f, sq / (hs*hs*hs));
           const float sqd = 0.5f*eta*((a1[q] - a0[q]) - (b1[q] - b0[q]));
           ${cc ? 'pa -= ga[q]*sqd; pb += gb[q]*sqd;' : ''}
-          a1[q] -= sqd; b1[q] += sqd;
+          a1[q] -= sqd; b1[q] += sqd;` : ''}
           closest = fminf(closest, gp[q] + a1[q] - b1[q]);
         }
         if (closest < 0) KIT_ROW for (ix q = 0; q < mv; q++) {   /* some of them meet */
@@ -357,7 +360,7 @@ ${st ? st.force : `    for (int h = 0; h < 4; h++) {
     SYNC();   /* the next step reads its neighbours' cells */
   }
   /* flush values heading for subnormal floats (WebAssembly doesn't, and they are ~100x slower): a slice each */
-  for (ix i = 2*NN*tid_/nt_; i < 2*NN*(tid_ + 1u)/nt_; i++) if (fabsf(A[i]) < 1e-25f) A[i] = 0;
+  for (ix i = 2*NN*tid_/nt_; i < 2*NN*(tid_ + 1u)/nt_; i++) if (fabsf(A[i]) < 1e-25f) A[i] = 0;${air ? air.flush : ''}
   if (tid_ == 0u) { ${p}cu = cu;${cc ? ` ${cc.finish ?? ''} ${cc.store}` : ''}${st ? ` ${st.store}` : ''}${sh ? ` ${sh.store}` : ''} }
   #undef SYNC
   return oi;`, { params: ', const unsigned tid_, const unsigned nt_, void (*sync_)(void *), void *ctx_', args: ', tid_, nt_, sync_, ctx_' })}

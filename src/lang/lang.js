@@ -14,7 +14,8 @@
  *           | PREV | fn(args) | '(' expr ')'
  *
  * Names provided by the engine: hitF, fingerDamp, fingerForce, actA and actZ (the actuator's
- * acceleration in displacement per step^2, and its position: a hi-hat rod carrying a cymbal).
+ * acceleration in displacement per step^2, and its position: a hi-hat rod carrying a cymbal), airP (what the air between two
+ * facing plates pushes this cell by, displacement per step^2: src/engine/air.js; 0 without one).
  * Outputs: `un` (next displacement, required); `ud` (optional, default 1): the
  * factor that turns a force into displacement in this update, 1/(1 + damping),
  * which the engine's plate coupling (src/engine/coupling.js) needs.
@@ -34,7 +35,7 @@
  */
 
 export const STENCIL_RADIUS = 2;
-export const ENGINE_INPUTS = ['hitF', 'fingerDamp', 'fingerForce', 'actA', 'actZ'];
+export const ENGINE_INPUTS = ['hitF', 'fingerDamp', 'fingerForce', 'actA', 'actZ', 'airP'];
 const BUILTINS = { exp: 1, sin: 1, cos: 1, sqrt: 1, abs: 1, max: 2, min: 2 };
 const GEOMETRY_BUILTINS = { atan2: 2, hypot: 2, pow: 2, floor: 1, spot: 2 };
 const CONTROL_BUILTINS = { pow: 2, ceil: 1, floor: 1 };
@@ -245,7 +246,7 @@ const CPP_FN = { exp: 'std::exp', sin: 'std::sin', cos: 'std::cos', sqrt: 'std::
 
 /**
  * target: 'wgsl' | 'c' (the update and its helpers, in float); 'js' | 'cpp' (geometry, in double)
- * names: { helperPrefix, slot } — slot suffix for per-cell GPU registers
+ * names: { helperPrefix, slot, near(dx, dy) -> the register that has the cell there } — slot suffix for per-cell GPU registers
  */
 export function emit(ast, target, names = {}) {
   if (target === 'js' || target === 'cpp') return emitGeometry(ast, target, names);
@@ -257,7 +258,7 @@ export function emit(ast, target, names = {}) {
       case 'var': return e.name;
       // a ramped parameter: its value at the batch's start plus its change per step times the step (s)
       case 'param': return names.ramps?.includes(e.name) ? `(Q.${e.name} + Q.${e.name}_step * ${W ? 'f32(s)' : '(float)s'})` : `Q.${e.name}`;
-      case 'U': return `A[U+k${offsetExpr(e.dx, e.dy)}]`;
+      case 'U': return names.near?.(e.dx, e.dy) ?? `A[U+k${offsetExpr(e.dx, e.dy)}]`;
       case 'PREV': return names.prev ? `${names.prev}${sfx}` : 'A[V+k]';
       case 'F': return W ? `${fieldId(e.name, e.dx, e.dy)}${sfx}` : `F_${e.name}[k${offsetExpr(e.dx, e.dy)}]`;
       case 'C': return W ? `c_${e.name}${sfx}` : `C_${e.name}[k]`;

@@ -328,8 +328,8 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 25 |
 | Toms' stick at 4, 8 kHz, under the note (from over the kit) | 20–34, 32–44 dB | 20–26, 25–32 dB |
 | Toms' highs, 60 dB down at 4 kHz (from over the kit) | 0.4–0.46 s | 0.18–0.36 s |
-| Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.35–0.5, 2.4, 3.9 s |
-| Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 61–76 dB |
+| Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.33–0.45, 1.7, 2.3 s (5.7 with the foot right up) |
+| Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 61–66 dB |
 | Crash at 1, 4, 8 kHz | 3.4–8.9, 2.5–6.3, 1.7–3.9 s | 10.3, 5.4, 3.0 s |
 | Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 7.4, 3.6, 1.9 s |
 | Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 10, 21, 44 |
@@ -344,24 +344,15 @@ stiff, uneven and dished each plate is, what it loses, the stroke, and where the
 levels, the fades and the spectrogram, and how far single tones stand out of the splash: the first crash passed all but
 the last, and to the ear had too clear a tone. Nothing is filtered: their lowest tones hardly sound, as the air runs round
 the rim from one face to the other and the microphone hears both.
-A hi-hat's plates are held only at their middles, the top on its clutch's felts, so their rims swing free and
-chatter against each other: that is a real hat's sizzle, the shimmer that rings on after the crash's and ride's
-washes. (Until December 2026 the plates' rims were pinned, as every grid's edge was, and the plates barely touched
-but where the pedal pressed them.) A free rim needs a ring of cells outside the plate (`edge: 'free'`, built by
-`src/engine/grid.js` and `runtime/src/grid.cpp`) and brass's Poisson ratio in the bending (0.3: the plate equation
-had only the Laplacian's square, which a free edge lets sag at no cost). The rims are uneven too, a few tenths of a
-millimetre round their circle, so they meet in scattered places. Set free, the plates' lowest tones fell 1.4 octaves,
-so they are 4.7 times as stiff as the cymbal's (`STIFF` in `src/instruments/hihat.js`): their lowest tones are
-two-lobed bends at 180–250 Hz, then a group at 400–450 Hz. That takes 19 steps a sample on 88² (7 before), too
-slow for real time on the GPU, which plays 48² live (6 steps). Compared against Karoryfer's The Hat With The Phat
-(CC0, a 20″ pair: closed, loose, sizzle, open), 60 dB down at 1, 4, 8, 16 kHz (here an offline render, one stroke
-at 0.7):
+The hi-hat is two such cymbals, meeting, with the air between them (`src/instruments/hihat.js`), fitted the same way to recorded
+strokes from Naked Drums: open, half-open, closed and the foot, one hat for all four. 60 dB down at 1, 4, 8 kHz (here an
+offline render, the mean of three strokes at 0.7):
 
-| | real | here |
+| | Karoryfer's The Hat With The Phat (CC0, a 20″ pair) | here |
 | --- | --- | --- |
-| Closed (pedal 0.85, 1 here) | 0.65, 0.73, 0.60, 0.40 s | 0.34–0.49, 0.44–0.51, 0.41–0.44, 0.39 s |
-| Loose (pedal 0.6) | 1.8, 1.3, 1.1, 0.9 s | 1.3, 2.4, 1.7, 1.4 s |
-| Sizzle, open (pedal 0.15, 0) | 2.8–7.9, 2.2–3.1, 1.7–1.8, 0.7–1.4 s | 2.7–2.8, 3.6–3.9, 3.3–3.6, 2.1–2.3 s |
+| Closed (pedal 0.85, 1 here) | 0.65, 0.73, 0.60 s | 0.48, 0.45, 0.38; 0.29, 0.33, 0.31 s |
+| Loose (pedal 0.61) | 1.8, 1.3, 1.1 s | 1.6, 1.7, 1.4 s |
+| Open (pedal 0.58) | 2.8–7.9, 2.2–3.1, 1.7–1.8 s | 4.7, 2.3, 1.5 s |
 
 Still short of the real ones:
 - The kick's beater bounces on the head 100, 150 and 200 ms after the blow, where the recording has one long thump, and
@@ -377,31 +368,29 @@ Still short of the real ones:
   too little above 2 kHz and rings too long at 250 Hz to 1 kHz. Real wires lie on the bottom head; ours press on the
   one the stick hits.
 - The guitar's low strings lose their highest overtones a little early.
-- The closed hi-hat's lows are too quiet since it was stiffened: its 250 Hz octave is 61–76 dB under the stroke's
-  loudest from 0.3 to 0.6 s, where real ones are 41–69 dB under. Its stroke has too much from 500 Hz to 2 kHz and too
-  little at 16 kHz (each about 10 dB outside three real kits), and pressed hard (pedal 1) its 1–2 kHz is barer than
-  theirs. It rings as long as two of the kits' now, and shorter than The Hat With The Phat (a 20″ pair).
-- Half-open and open, the hi-hat's highs are barer than real ones': above 2 kHz a real hat's wash is near noise.
-- The hi-hat's highs ring too long: half-open, 2.4 s at 4 kHz against 1.3, and open its 16 kHz 2.1–2.3 s against
-  0.7–1.4.
+- The open hi-hat's highs fade too early: 9 to 12 dB too quiet above 5.6 kHz from 0.6 to 1.1 s.
+- The closed hi-hat, the weakest of its four, has too much below 5 kHz: over its first 0.3 s its spectrum centres on 5.3 kHz,
+  a real one's on 9.6, with a strong tone at 580 Hz.
+- The hi-hat's foot thumps at 100 Hz, about 17 dB louder than a real one from 0.2 to 0.4 s after it shuts.
+- The hi-hat's loudest single tones are not the recorded one's (590 and 1120 Hz open, where that has 1370 and 4460).
+- On the 72² grid the page plays it on, the hi-hat is duller above about 8 kHz than offline.
 - On the 36² grid the page plays them on without a GPU, the crash and ride lose most of their sizzle, above about 8 kHz.
 - The crash's lows ring too long: about 10 s at 500 Hz against 5–7, and 10.3 s at 1 kHz.
 - The ride's stroke has 8 to 14 dB too much from 14 to 18 kHz in its first 10 ms. A fit held to that was nearer in numbers,
   and to the ear worse. Its 125 Hz octave is 6 dB over the loudest real ride's just after the stroke.
-- On 88², the hi-hat's 19 steps a sample leave single floats short: a stroke's first 2 ms differ by −50 dB between
-  builds (native, WebAssembly, the GPU), where the ride's differ by −94 and the crash's by −74 (`test/native/test_render.py`).
 
 `examples/song.json` plays every piece, exactly on the grid: `resonant render examples/song.json --spectrogram song.png`.
 `examples/funk.json` does too, swung and with `feel` 0.5.
 
 ## Speed
 
-The groove (8 s) renders natively in 1.01 s on all threads (about 8 times real time), against 1.50 s with a
-thread a voice: step 12 splits the slowest voice, the hi-hat, by rows (`docs/native.md`, step 12, measured on a
-Ryzen 9 9900X). Those are at the grids the page plays live, before the hi-hat was stiffened (above): it takes
-2.1 times the work since. `examples/groove.json` run to 8 s on those grids went from 1.39 s on all threads to 1.98
-(3.05 to 4.65 s on one), and the hi-hat alone from 1.34 to 2.87 s, best of 3. An offline render now takes the finer ones (above),
-at about a third of the speed: `examples/groove.json` (6 s) in 2.9 s, against 1.0 s; `gridSize` has the old ones back.
-Since the hi-hat's rims were set free and it was stiffened 4.7 times (December 2026: 19 steps a sample on its offline
-88²), the groove takes 13.2 s offline (best of 2, 24 threads); `gridSize={"cpu": 48}` on the hi-hat plays it at the
-GPU's live size.
+On a Ryzen 9 9900X (24 threads), best of 2, `examples/groove.json` (6 s) renders natively:
+
+| | all threads | one |
+| --- | --- | --- |
+| At the grids the page plays on a CPU (hi-hat 72², crash 36²) | 3.3 s | 10.0 s |
+| Its hi-hat alone | 2.5 s | 5.7 s |
+| Offline (the default) | 12.0 s | |
+| Offline, `gridSize={"cpu": 72}` on the hi-hat | 6.3 s | |
+
+The hi-hat is the slowest voice, so its rows are split across threads (`docs/native.md`, step 12).
