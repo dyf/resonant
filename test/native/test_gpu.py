@@ -46,7 +46,7 @@ SMOKE = ROOT / 'build-native' / ('gpu_smoke.exe' if sys.platform == 'win32' else
 
 
 def test_host_runs_the_kit():
-    """The GPU host natively (runtime/test/gpu_smoke.cpp): every instrument in one kit, struck, batch after batch
+    """The GPU host natively (runtime/test/gpu_smoke.cpp): every grid instrument in one kit, struck, batch after batch
     delivered through process(), no device error, and the kit faster than real time on a real GPU."""
     if not SMOKE.exists():
         pytest.skip('no build-native/gpu_smoke: npm run runtime with Dawn')
@@ -56,7 +56,7 @@ def test_host_runs_the_kit():
     assert r.returncode == 0, r.stdout + r.stderr
     lines = r.stdout.strip().splitlines()
     gpu, *voices, time = lines
-    assert len(voices) == 4, r.stdout
+    assert len(voices) == 3, r.stdout   # the drum, a cymbal, the hi-hat
     for v in voices:
         assert ', 20 batches, peak ' in v, v
     if 'software' not in gpu.lower():

@@ -37,10 +37,11 @@ test("solver: a piece starts on its own default, not the table's coarsest, and s
   assert.ok(!s.down('drum', 'cpu'), 'at its coarsest');
 });
 
-test("solver: the generated table is whole: every piece has both backends, coarsest first, one default each, the CPU's costing 1", () => {
+test("solver: the generated table is whole: every piece has both backends (the snare the CPU only), coarsest first, one default each, the CPU's costing 1", () => {
   for (const [p, os] of Object.entries(QUALITY.pieces)) {
     for (const b of ['cpu', 'gpu']) {
       const G = os.filter((o) => o.backend === b).map((o) => o.G);
+      if (b === 'gpu' && p === 'snare') { assert.equal(G.length, 0, 'the snare has no GPU engine'); continue; }
       assert.ok(G.length >= 1, `${p} ${b}`);
       assert.deepEqual(G, [...G].sort((a, c) => a - c), `${p} ${b}`);
       const d = os.filter((o) => o.backend === b && o.def);
