@@ -227,7 +227,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
     else gpu_.setAiry(kernel_);
   }
   void update() override {
-    const unsigned K = stepsFor(spec_, ui_->setting(), fs_, grid_.R);
+    const unsigned K = stepsFor(spec_, ui_->setting(def), fs_, grid_.R);
     if (K != K_ && !busy) {
       // the step length changes: retime the modes and (queued between batches) the GPU grid, keeping the motion
       if (modal_) modal_->retime(double(K) / K_);
@@ -236,7 +236,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
     const bool stepsChanged = K != K_;
     const std::vector<double> prev = P_;
     K_ = K;
-    P_ = paramsFor(spec_, ui_->setting(), fs_, K_, grid_.R);
+    P_ = paramsFor(spec_, ui_->setting(def), fs_, K_, grid_.R);
     rampTo(ex_, spec_, P_.data(), prev.data(), fs_, stepsChanged);   // the ramped parameters glide there
     if (modal_) modal_->setParams(P_.data(), K_, fs_);
     wake();
@@ -308,12 +308,13 @@ class GpuGridVoice : public GpuTimed<Voice> {
     for (const std::string &p : session_.pieces())
       if (session_.voice(p) == this) piece = p;
     const auto chosen = session_.gridSizeOf(piece, true);
-    const unsigned G = std::max(16u, std::min(max, chosen.value_or(spec_.gpu.G)));
+    const unsigned G = std::max(spec_.coarsest, std::min(max, chosen.value_or(spec_.gpu.G)));
     const double R = (spec_.gpu.R * G) / spec_.gpu.G;
     grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""));
     fs_ = ui_->num("simRate", NAN);
-    K_ = stepsFor(spec_, ui_->setting(), fs_, R);
-    P_ = paramsFor(spec_, ui_->setting(), fs_, K_, R);
+    pickup_.set(spec_.pickup, float(pickupGain(spec_.pickup, spec_.gain, REF_RATE, fs_)), pickupNear(spec_.nearHz, fs_), pickupCancel(spec_.cancelHz, fs_));
+    K_ = stepsFor(spec_, ui_->setting(def), fs_, R);
+    P_ = paramsFor(spec_, ui_->setting(def), fs_, K_, R);
     mic_ = mic;
     ex_ = Excitation{};
     ex_.frad = engine::fingerRadius * R;
@@ -329,9 +330,11 @@ class GpuGridVoice : public GpuTimed<Voice> {
     const Actuator &a = ex_.act;
     return !ex_.hits.empty() || ex_.finger || ex_.rub > 1e-3 || std::abs(a.z - a.T) > 1e-6 || std::abs(a.v) > 1e-6;
   }
-  /** After a batch's samples: count silence, and sleep once there has been enough. */
+  /** After a batch's samples: count silence as the pickup sends it (GridSim's), and sleep once there has been enough. */
   void listen(std::span<const float> s) {
-    quiet_ = quietAfter(quiet_, peakOf(s), double(s.size()) / fs_, pushing());
+    heard_.assign(s.begin(), s.end());
+    pickup_.run(heard_.data(), unsigned(heard_.size()));
+    quiet_ = quietAfter(quiet_, peakOf(heard_), double(s.size()) / fs_, pushing());
     if (quiet_ > SLEEP_AFTER && !asleep_) {
       asleep_ = true;
       ring_->idle();
@@ -432,6 +435,8 @@ class GpuGridVoice : public GpuTimed<Voice> {
   std::uint64_t visSeq_ = 0;
   std::optional<double> gridSince_;
   HatMemory hat_;
+  Pickup pickup_{0, 1};         // for telling silence: the ring has its own
+  std::vector<float> heard_;
   int modesFor_ = 0;
 };
 

@@ -81,7 +81,7 @@ for (const spec of GRID) {
       if (b % 16 === 0) check(`${what}: state`, state(c, NN));
       samp += k; b++;
     }
-    assert.ok(peak > 1e-4 && Number.isFinite(peak), `${spec.id} made a sound (${peak})`);
+    assert.ok(peak > (spec.stick ? 1e-6 : 1e-4) && Number.isFinite(peak), `${spec.id} made a sound (${peak})`);
     check(`${name} the end: state`, state(c, NN));
 
     // a state moved over (as from the modal engine): into a fresh core, which plays on

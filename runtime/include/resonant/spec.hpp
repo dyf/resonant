@@ -18,6 +18,7 @@ using GeometryFn = double (*)(double x, double y);
 struct Outline {
   std::string name;   // a ui.shape, or "default"
   GeometryFn inside;
+  std::vector<GeometryFn> fields;   // one per field of the spec
   bool freeEdge = false;   // spec.geometry.edge 'free': the grid adds the rim's ring of cells (buildGrid)
 };
 
@@ -87,14 +88,15 @@ struct Spec {
   std::vector<std::string> params;   // the instrument's parameters, in block order
   std::vector<std::string> ramps;    // those that glide through a batch (a subset of params)
   double fingerDamp;
+  double fingerPush;                 // its press and rub, over the engine's (params.hpp)
   int pickup;                        // PickupKind
   double gain;
   double nearHz;                     // an acceleration pickup hears velocity as much there (pickupNear), 0: not at all
   double cancelHz;                   // below it the plate's two faces cancel in the air (pickupCancel), 0: they don't
   std::vector<std::string> fields;   // per-cell fields, in the kernels' order
   std::vector<Outline> outlines;     // the first is the default
-  std::vector<GeometryFn> fieldFns;  // one per field
   GridSize cpu, gpu;                 // default grids
+  unsigned coarsest;                 // the fewest cells across it is played on, whatever is asked for
   unsigned fine;                     // cells across on the CPU in an offline render (Session::fine)
   double tunedR;                     // R of the grid the instrument was tuned on (grid.tuned, else the GPU's)
   std::vector<std::string> carries;  // per-cell values carried from step to step
@@ -103,6 +105,8 @@ struct Spec {
   Modal modal;
   Kernels kernels;
   Control control;
+  bool stick = false;                // struck by a stick and heard by a microphone in the air (src/engine/stick.js)
+  bool shell = false;                // a curved plate: stiffer wherever bending stretches it (src/engine/shell.js)
 };
 
 /** A setting by name (a control's id), or nothing: the inputs of Control's functions take their defaults then. */

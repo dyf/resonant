@@ -55,7 +55,7 @@ export function cppExcitation(ex, spec) {
 /**
  * A grid core on the C++ (runtime/src/core.cpp), as tests used src/cpu/core.js's: setup(grid, shape), reset(),
  * setAiry(airy), run(k, P, ex, K, fs) (P by name, ex a JavaScript excitation, moved on as the run moves it),
- * state() (views of u and e, valid until the next call), getState(), setState(), close().
+ * state() (views of u and e, valid until the next call), getState(), setState(), retimeSticks(), close().
  */
 export function cppCore(spec) {
   const s = specIndex(spec.id), c = rt._rs_core_new(s);
@@ -97,6 +97,8 @@ export function cppCore(spec) {
       rt._rs_core_set_state(c, ...p);
       p.forEach((q) => q && rt._free(q));
     },
+    /** The step got `ratio` times shorter: the sticks' speeds with it (setState moves the plate's). */
+    retimeSticks(ratio) { rt._rs_core_retime_sticks(c, ratio); },
     /** The state struct's bytes, and the parameter block the last run wrote (bytes bytes of it). */
     raw() { return new Uint8Array(rt.HEAPU8.buffer, rt._rs_core_raw(c), rt._rs_core_raw_size(c)).slice(); },
     paramBlock(bytes) { return new Uint8Array(rt.HEAPU8.buffer, rt._rs_core_params(c), bytes).slice(); },
@@ -166,57 +168,6 @@ export class Bus {
   views(n) { return [0, 1, 2].map((k) => f32(this.buf + 4 * k * this.most, n)); }
   run(n) { rt._rs_dsp_bus_run(this.h, this.buf, this.buf + 4 * this.most, this.buf + 8 * this.most, n); }
   close() { rt._rs_dsp_free(this.h); rt._free(this.buf); }
-}
-// ---- the modes: probed, solved, and the modal engine and its policy on them (as src/modal/{engine,policy}.js)
-
-const KINDS = { none: 0, stretch: 1, vk: 2 };
-/** spec's operators probed on grid, its modes solved and its stress modes made, all by the engine. */
-export function cppModes(spec, grid) {
-  const s = specIndex(spec.id), g = withStr(grid.shape ?? 'default', (sh) => rt._rs_grid_new(s, grid.G, grid.R, sh));
-  const nix = rt._rs_grid_nix(g), ix = new Uint32Array(rt.HEAPU8.buffer, rt._rs_grid_data(g, 1), nix);
-  if (nix !== grid.ix.length || ix.some((k, i) => k !== grid.ix[i])) throw new Error(`${spec.id}: the C++ grid is not this one`);
-  const probe = rt._rs_core_new(s), hops = rt._rs_probe(probe, g);
-  rt._rs_core_free(probe);
-  const hB = withStr('B', (n) => rt._rs_ops_get(hops, n)), hL = withStr('L', (n) => rt._rs_ops_get(hops, n));
-  const hm = rt._rs_solve(hB, hL, g, rt._rs_lambda_bound(s)), kind = KINDS[spec.coupling?.kind ?? 'none'];
-  const ha = kind ? rt._rs_airy(hL, g, spec.coupling.airyModes, kind) : 0;
-  const NN = grid.NN, params = (P) => put(spec.params.map((n) => P[n] ?? 0));
-  /** fn(pointers) with P, ex, and u, up put in the engine's memory, then freed. */
-  const withAll = (P, ex, u, up, fn) => {
-    const pp = params(P), cx = ex ? cppExcitation(ex, spec) : 0, pu = u ? put(u, Float32Array) : 0, pv = up ? put(up, Float32Array) : 0;
-    try { return fn(pp, cx, pu, pv); } finally { rt._free(pp); if (cx) rt._rs_ex_free(cx); if (pu) rt._free(pu); if (pv) rt._free(pv); }
-  };
-  return {
-    count: rt._rs_modes_size(hm, 0),
-    /** A modal engine on these modes: setParams, setMic, reset, run(n, ex) (ex not moved on), fromGrid, toGrid, close. */
-    engine() {
-      const e = rt._rs_modal_new(s);
-      rt._rs_modal_set_modes(e, hm, g, hops, ha);
-      return {
-        setParams(P, K, fs) { const pp = params(P); rt._rs_modal_set_params(e, pp, K, fs); rt._free(pp); },
-        setMic(mk) { rt._rs_modal_set_mic(e, mk); },
-        reset() { rt._rs_modal_reset(e); },
-        run(n, ex) {
-          const out = rt._malloc(4 * n);
-          try { return withAll({}, ex, null, null, (_, cx) => f32(out, rt._rs_modal_run(e, n, cx, out)).slice()); } finally { rt._free(out); }
-        },
-        fromGrid(cur, prev) { withAll({}, null, cur, prev, (_, __, pu, pv) => rt._rs_modal_from_grid(e, pu, pv)); },
-        toGrid() {
-          const st = rt._rs_modal_to_grid(e), get = (w, c = '') => withStr(c, (cs) => rt._rs_gridstate_data(st, w, cs));
-          const copy = (p) => (p ? f32(p, NN).slice() : null);
-          const carries = Object.fromEntries((spec.carries ?? []).map((c) => [c, copy(get(3, c))]).filter(([, v]) => v));
-          const r = { cur: copy(get(0)), prev: copy(get(1)), e: copy(get(2)), carries };
-          rt._rs_gridstate_free(st);
-          return r;
-        },
-        close() { rt._rs_modal_free(e); },
-      };
-    },
-    needsGrid: (P, ex, k) => !!withAll(P, ex, null, null, (pp, cx) => rt._rs_needs_grid(s, pp, cx, k)),
-    canUseModes: (P, ex, cur, prev, since, k) => !!withAll(P, ex, cur, prev, (pp, cx, pu, pv) => rt._rs_can_use_modes(s, pp, g, cx, pu, pv, since, k, ha, hB)),
-    crashLevel: (P, cur, prev) => withAll(P, null, cur, prev, (pp, _, pu, pv) => rt._rs_crash_level(s, pp, g, pu, pv, ha, hB)),
-    close() { rt._rs_modes_free(hm); if (ha) rt._rs_airy_free(ha); rt._rs_ops_free(hops); rt._rs_grid_free(g); },
-  };
 }
 // ---- the strings' and the kick's engines (as src/strings/engine.js and src/kick/engine.js had them)
 

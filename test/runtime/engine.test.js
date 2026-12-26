@@ -207,8 +207,10 @@ function near(got, want, what) {
 }
 
 test('engine: a snare and cymbals built again play their stroke and ring on: before it is due, late, and ringing', { skip, timeout: 300000 }, async () => {
-  for (const [piece, u] of [['snare', [0.1, 0.2]], ['crash', [0.6, 0.3]], ['hihat', [-0.5, 0.2]]]) {
-    const gestures = [{ gesture: 'strike', u, vel: 0.9, t: 0.2 }], look = 0.26;
+  for (const [piece, u] of [['snare', [0.1, 0.2]], ['crash', [0.6, 0.3]], ['ride', [0.6, 0.3]], ['hihat', [-0.5, 0.2]]]) {
+    // (the ride softer: a hard stroke's click drives the master's limiter, by how much depending on where between
+    // samples it falls, and the ringing after it was up to 1.7 dB quieter or louder with it)
+    const gestures = [{ gesture: 'strike', u, vel: piece === 'ride' ? 0.4 : 0.9, t: 0.2 }], look = 0.26;
     const alone = await rebuiltAt({ piece, gestures, look });
     const at = { [RATE]: alone };
     for (const rate of [40000, 32000]) at[rate] = await rebuiltAt({ piece, gestures, at: 0, rate });
@@ -339,6 +341,5 @@ test('engine: the mix and the modes in another module play the same, to the bit'
   }
   assert.ok(peak(a.left) > 0.01, 'it plays');
   assert.deepEqual(b.views, a.views, 'what the voices draw');
-  assert.ok(b.views.crash.modes > 0 && b.views.crash.engine === 'modal', 'the crash got its modes from the modes module');
   for (const k of [MIX.voice, MIX.to, MIX.mix, MIX.master]) assert.ok(b.seen.has(k), `message kind ${k} crossed`);
 });

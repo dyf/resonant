@@ -6,6 +6,8 @@ import { ASSEMBLY_C, emitC } from '../parts/assembly.js';
 import { DRUM2 } from '../parts/drum2.js';
 import { BASS, GUITAR } from '../parts/strings.js';
 import { cCoupling } from './coupling.js';
+import { cStick } from './stick.js';
+import { cShell } from './shell.js';
 
 /**
  * CPU backend: C compiled to WebAssembly at build time. The grid size is a
@@ -110,13 +112,13 @@ export function genC(spec, cfg) {
   const helpers = prog.helpers.map((h) =>
     `static inline float ${p}${h.name}(${h.args.map((a) => `float ${a}`).join(', ')}) {\n${emit(h.ast, 'c', { indent: '  ' })}\n}`).join('\n');
   const update = emit(prog.update, 'c', { helperPrefix: p, indent: '          ', ramps: spec.ramps });
-  const cc = cCoupling(spec, p), CT = spec.contact;
+  const cc = cCoupling(spec, p), CT = spec.contact, st = cStick(spec, p), sh = cShell(spec, p);
   // the state's arrays, [name, element type, length]; declared after the #defines below, so A, Q, F_x, C_x are
   // the prefixed names everywhere
   const arrays = [['A', 'float', '2*GM*GM'], [`${p}E`, 'float', 'GM*GM'], [`${p}M`, 'float', 'GM*GM'], [`${p}TAPE`, 'float', '8192'],
     [`${p}LO`, 'unsigned', 'GM'], [`${p}HI`, 'unsigned', 'GM'],
     ...spec.fields.map((f) => [`F_${f}`, 'float', 'GM*GM']), ...spec.carries.map((c) => [`C_${c}`, 'float', 'GM*GM']),
-    ...(CT ? [[`${p}PAIRS`, 'unsigned', 'GM*GM/2']] : []), ...(cc ? cc.arrays : []),
+    ...(CT ? [[`${p}PAIRS`, 'unsigned', 'GM*GM/2']] : []), ...(cc ? cc.arrays : []), ...(st ? st.arrays : []), ...(sh ? sh.arrays : []),
     // the finger's weight per cell, made once a batch (run): scratch, but the voice's own, as voices of one instrument
     // (the crash and the ride) run on several threads at once
     [`${p}FG`, 'float', 'GM*GM'],
@@ -201,7 +203,7 @@ EXPORT void *${p}addr(${p}S *S_, int w) {
     case 5: return ${p}AT(${p}M); case 6: return ${p}AT(${p}LO); case 7: return ${p}AT(${p}HI);
     ${spec.fields.map((f, i) => `case ${10 + i}: return ${p}AT(F_${f});`).join(' ')}
     ${spec.carries.map((c, i) => `case ${20 + i}: return ${p}AT(C_${c});`).join(' ')}
-    ${cc ? cc.addr : ''}
+    ${cc ? cc.addr : ''}${st ? st.addr : ''}${sh ? sh.addr : ''}
   }
   return 0;
 }
@@ -211,7 +213,7 @@ ${kernel('reset', 'void', `
   for (ix i = 0; i < NN; i++) ${p}E[i] = 0;
   ${spec.carries.map((c) => `for (ix i = 0; i < NN; i++) C_${c}[i] = 0;`).join('\n  ')}
   ${p}cu = 0;
-  ${cc ? cc.reset : ''}${CT ? `
+  ${cc ? cc.reset : ''}${st ? st.reset : ''}${sh ? sh.reset : ''}${CT ? `
   ${p}NPAIRS = 0;   /* fields and mask are loaded before every reset (CpuCore.setup) */
   for (ix j = 2; j < G - 2; j++) for (ix i = ${p}LO[j]; i < ${p}HI[j]; i++) {
     const ix k = j*G + i;
@@ -244,8 +246,8 @@ ${kernel('runPart', 'unsigned', `
   #define SYNC() do { if (nt_ > 1u) sync_(ctx_); } while (0)
   const unsigned bA = tid_*KIT_NB/nt_, bZ = (tid_ + 1u)*KIT_NB/nt_;   /* this part's bands */
   const ix jA = ${p}BAND[bA], jZ = ${p}BAND[bZ];
-  unsigned cu = ${p}cu, oi = 0; float acc = 0;   /* (cu and the coupling's words kept here: part 0 stores them at the end) */${cc ? `
-  ${cc.local}` : ''}
+  unsigned cu = ${p}cu, oi = 0;${st ? '' : ' float acc = 0;'}   /* (cu and the coupling's words kept here: part 0 stores them at the end) */${cc ? `
+  ${cc.local}` : ''}${st ? st.start : ''}${sh ? sh.start : ''}
   const int fingerOn = Q.fdamp > 0 || Q.pl0 != 0 || Q.pl1 != 0 || Q.rb0 != 0 || Q.rb1 != 0;
   float edecG = 1; for (int g = 0; g < ${GLOW}; g++) edecG *= Q.edec;   /* the glow's decay over GLOW steps */
 ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hold for the batch), over the sweep's padded spans */
@@ -256,10 +258,10 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
     } }
 ` : ''}  for (unsigned s = 0; s < Q.steps; s++) {
     const float fs = (float)s; int hitOn = 0; float hf[4];
-    for (int h = 0; h < 4; h++) {
+${st ? st.force : `    for (int h = 0; h < 4; h++) {
       float ph = (fs - Q.ht[h*4]) / fmaxf(Q.ht[h*4 + 1], 1.0f); hf[h] = 0;
       if (ph >= 0 && ph < 1) { float q = sinf(3.14159265f*ph); hf[h] = Q.hit[h*4 + 3]*q*q; hitOn = 1; }
-    }
+    }`}
     const float fr = fs / (float)Q.steps;
     const float at = fs*Q.ah, aA = Q.az0 - Q.aT, aB = Q.av0 + Q.aw*aA, ae = expf(-Q.aw*at);
     const float actZ = Q.aT + (aA + aB*at)*ae, actA = ae*(Q.aw*Q.aw*(aA + aB*at) - 2.0f*Q.aw*aB)*Q.ah*Q.ah;
@@ -268,12 +270,14 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
     if (fingerOn) fF = Q.pl0 + (Q.pl1 - Q.pl0)*fr + (Q.rb0 + (Q.rb1 - Q.rb0)*fr)*hsh(Q.seed + s);
     const ix U = cu*NN, V = (1u - cu)*NN;
     const int last = (s % Q.K) == Q.K - 1u;${cc ? cc.pre : ''}
-    if (tid_ == 0u) { /* mic: 5-point average of the current displacement, averaged over the K steps of one sample */
+    ${sh ? sh.pre : ''}${st ? `${st.speeds}
+    if (tid_ == 0u) {${st.hear}
+    }` : `if (tid_ == 0u) { /* mic: 5-point average of the current displacement, averaged over the K steps of one sample */
       /* kept off the grid's edge rows: its neighbours must be in the grid (a fresh excitation puts the mic at 0) */
       const ix k = Q.mk < G + 1u ? G + 1u : Q.mk > NN - G - 2u ? NN - G - 2u : Q.mk;
       acc += A[U + k] + .5f*(A[U + k - 1u] + A[U + k + 1u] + A[U + k - G] + A[U + k + G]);
       if (last) { ${p}TAPE[oi] = acc / (3.0f*(float)Q.K); acc = 0; }
-    }
+    }`}
     if (${fingerTable ? 'hitOn' : 'fingerOn || hitOn'}) {${sweep('hit')}${fingerTable ? `
     } else if (fingerOn) {${sweep('finger')}` : ''}
     } else {${sweep(null)}
@@ -354,7 +358,7 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
   }
   /* flush values heading for subnormal floats (WebAssembly doesn't, and they are ~100x slower): a slice each */
   for (ix i = 2*NN*tid_/nt_; i < 2*NN*(tid_ + 1u)/nt_; i++) if (fabsf(A[i]) < 1e-25f) A[i] = 0;
-  if (tid_ == 0u) { ${p}cu = cu;${cc ? ` ${cc.finish ?? ''} ${cc.store}` : ''} }
+  if (tid_ == 0u) { ${p}cu = cu;${cc ? ` ${cc.finish ?? ''} ${cc.store}` : ''}${st ? ` ${st.store}` : ''}${sh ? ` ${sh.store}` : ''} }
   #undef SYNC
   return oi;`, { params: ', const unsigned tid_, const unsigned nt_, void (*sync_)(void *), void *ctx_', args: ', tid_, nt_, sync_, ctx_' })}
 /* one batch on the calling thread alone */

@@ -7,7 +7,8 @@
  * spec.geometry = {
  *   helpers: [{ name, args, body }],   functions of floats the bodies below may call (not each other)
  *   mask: body | { variant: body },    ends in `return <inside?>;` (variants: by ui.shape, the first by default)
- *   fields: { name: body },            one per spec.fields, each ending in `return <value>;`
+ *   fields: { name: body | { variant: body } },   one per spec.fields, each ending in `return <value>;` (by the same
+ *                                      variants as the mask: a crash and a ride are thinned differently)
  * }
  */
 import { parse, emit } from './lang.js';
@@ -47,7 +48,11 @@ export function compileGeometry(spec) {
   return {
     helpers,
     masks: Object.fromEntries(Object.entries(variantsOf(g.mask)).map(([v, src]) => [v, body(src, `mask ${v}`)])),
-    fields: Object.fromEntries(spec.fields.map((f) => [f, body(g.fields[f], `field ${f}`)])),
+    fields: Object.fromEntries(spec.fields.map((f) => {
+      const vs = variantsOf(g.fields[f]);
+      if (!vs.default && Object.keys(vs).join() !== Object.keys(variantsOf(g.mask)).join()) throw new Error(`${spec.name}: field ${f} must have the mask's variants`);
+      return [f, Object.fromEntries(Object.entries(vs).map(([v, src]) => [v, body(src, `field ${f}${v === 'default' ? '' : ` ${v}`}`)]))];
+    })),
   };
 }
 
@@ -58,7 +63,7 @@ export function jsSource(spec) {
   return `${c.helpers.map((h) => `const h_${h.name} = ${fn(h.args, h.ast)};`).join('\n')}
 return {
   masks: { ${Object.entries(c.masks).map(([v, a]) => `${JSON.stringify(v)}: ${fn(['x', 'y'], a)}`).join(',\n')} },
-  fields: { ${Object.entries(c.fields).map(([f, a]) => `${JSON.stringify(f)}: ${fn(['x', 'y'], a)}`).join(',\n')} },
+  fields: { ${Object.entries(c.fields).map(([f, vs]) => `${JSON.stringify(f)}: { ${Object.entries(vs).map(([v, a]) => `${JSON.stringify(v)}: ${fn(['x', 'y'], a)}`).join(',\n')} }`).join(',\n')} },
 };`;
 }
 
@@ -71,20 +76,21 @@ const sourceOf = (spec) => (globalThis.__RESONANT_GEOMETRY_BUILT__ ? globalThis.
 
 const cache = new WeakMap();
 /**
- * The geometry as JavaScript functions: { mask(x, y, ui) -> inside?, fields: { name(x, y) -> value } }.
+ * The geometry as JavaScript functions: { mask(x, y, ui) -> inside?, fields: { name(x, y, ui) -> value } }.
  * Compiled once per spec.
  */
 export function geometryOf(spec) {
   if (cache.has(spec)) return cache.get(spec);
   const made = new Function('spot', 'hypot', sourceOf(spec))(spot, hypot);
   const first = Object.keys(made.masks)[0];
-  const out = { mask: (x, y, ui = {}) => (made.masks[ui.shape] ?? made.masks[first])(x, y), fields: made.fields, variants: Object.keys(made.masks) };
+  const pick = (vs) => (x, y, ui = {}) => (vs[ui.shape] ?? vs[first] ?? vs.default)(x, y);
+  const out = { mask: pick(made.masks), fields: Object.fromEntries(Object.entries(made.fields).map(([f, vs]) => [f, pick(vs)])), variants: Object.keys(made.masks) };
   cache.set(spec, out);
   return out;
 }
 
 /** C identifiers for an instrument's geometry functions. */
-export const cppName = (spec, kind, name) => `geo_${spec.id}_${kind}_${name}`;
+export const cppName = (spec, kind, name, variant = 'default') => `geo_${spec.id}_${kind}_${name}${variant === 'default' ? '' : `_${variant}`}`;
 
 /** The geometry of every instrument as C++ functions (double (*)(double, double)), for the runtime. */
 export function cppGeometry(specs) {
@@ -95,7 +101,7 @@ export function cppGeometry(specs) {
       `/* ${spec.name} */`,
       ...c.helpers.map((h) => fn(pre + h.name, h.args, h.ast)),
       ...Object.entries(c.masks).map(([v, a]) => fn(cppName(spec, 'mask', v), ['x', 'y'], a)),
-      ...Object.entries(c.fields).map(([f, a]) => fn(cppName(spec, 'field', f), ['x', 'y'], a)),
+      ...Object.entries(c.fields).flatMap(([f, vs]) => Object.entries(vs).map(([v, a]) => fn(cppName(spec, 'field', f, v), ['x', 'y'], a))),
     ].join('\n');
   }).join('\n\n');
 }

@@ -1,0 +1,117 @@
+/**
+ * The stiffness a cymbal's curve gives it, for instruments with `shell` (the name of its strength parameter).
+ *
+ * A cymbal is a shallow cap, not a flat plate: most ways of bending it also stretch the metal, and that is far stiffer.
+ * For a cap of curvature c and thickness h the stretching stores 1/2 E h c^2 over the disc of (w - w_s)^2, where w_s is
+ * the smooth part of the bending: its share of the shapes r^n cos n(angle) and r^n sin n(angle), which a cap with a free
+ * rim can take without stretching (its Airy stress and the stress's slope are 0 at the rim, so the stress's Laplacian,
+ * E h c (w - w_s), has no share of any such shape). So the curve is a spring, sqrt(E / density) c radians a second, that
+ * pulls every point back to the smooth part: the ring shapes, which on a flat plate swing at 90 Hz and boom, sound at a
+ * few hundred, and the shapes with straight nodal lines keep their low tones, which hardly reach the air.
+ *
+ * The smooth part changes slowly: it is worked out once a sample (how much of each shape: sums over the plate) and
+ * carried on in a straight line through the sample's steps, in the carried fields wh (now) and dw (by how much a step).
+ * The shapes come from runtime/src/shell.cpp, orthonormal over the grid's cells.
+ *
+ * Bobbing and rocking (the shapes 1, x and y) bend nothing, so nothing but the stand holds them: spec.params `kr` is how
+ * much of the spring still does. Left free, a stroke set the plate moving so far (36 mm) that its highs drowned in the
+ * rounding of single floats, a hiss that swelled and faded with it.
+ */
+export const SHELL_SHAPES = 21;   // up to ten nodal lines: 1 + 2 x 10
+export const SHELL_UNIT = 0.43;   // of the grid's side: the length the GPU's powers of x + i y are taken in (about the radius)
+
+/** The C pieces (src/engine/c.js genC). */
+export function cShell(spec, p) {
+  if (!spec.shell) return null;
+  for (const c of ['wh', 'dw']) if (!spec.carries.includes(c)) throw new Error(`${spec.id}: a shell carries ${c}`);
+  const N = SHELL_SHAPES, Q = `Q.${spec.shell}`;
+  const rows = (j0, j1, body) => `for (ix j = ${j0}; j < ${j1}; j++) { ix lo = ${p}LO[j], hi = ${p}HI[j]; KIT_PAD(lo, hi, G); KIT_ROW for (ix i = lo; i < hi; i++) { const ix k = j*G + i; ${body} } }`;
+  const three = (f) => [0, 1, 2].map(f).join(' ');
+  return {
+    // SH: the shapes; SB: each band's share of each sum; SW: the sums a sample ago, and whether there were any
+    arrays: [[`${p}SH`, 'float', `${N}*GM*GM`], [`${p}SB`, 'float', `KIT_NB*${N}u`], [`${p}SW`, 'float', `${N + 1}`]],
+    addr: `case 37: return ${p}AT(${p}SH); case 38: return ${p}AT(${p}SW);`,
+    reset: `for (ix i = 0; i < ${N + 1}u; i++) ${p}SW[i] = 0;`,
+    start: `
+  float SW[${N + 1}]; for (int i = 0; i < ${N + 1}; i++) SW[i] = ${p}SW[i];`,
+    pre: `
+    if (s % Q.K == 0u && ${Q} > 0) {   /* the smooth part of the bending, and where it is heading (src/engine/shell.js) */
+      const float *Au = A + U;
+      for (unsigned b = bA; b < bZ; b++) for (ix a = 0; a < ${N}u; a += 3u) {
+        const float ${[0, 1, 2].map((n) => `*q${n} = ${p}SH + (a + ${n}u)*NN`).join(', ')}; float z0 = 0, z1 = 0, z2 = 0;
+        ${rows(`${p}BAND[b]`, `${p}BAND[b + 1u]`, `const float w = Au[k]; ${three((n) => `z${n} += q${n}[k]*w;`)}`)}
+        ${three((n) => `${p}SB[b*${N}u + a + ${n}u] = z${n};`)}
+      }
+      SYNC();
+      float now[${N}], go[${N}];
+      for (ix a = 0; a < ${N}u; a++) { float z = 0; for (unsigned b = 0; b < KIT_NB; b++) z += ${p}SB[b*${N}u + a]; if (a < 3u) z *= 1 - Q.kr; now[a] = z; go[a] = SW[${N}] > 0 ? (z - SW[a])/(float)Q.K : 0; SW[a] = z; }
+      SW[${N}] = 1;
+      ${rows('jA', 'jZ', 'C_wh[k] = 0; C_dw[k] = 0;')}
+      for (ix a = 0; a < ${N}u; a += 3u) {
+        const float ${[0, 1, 2].map((n) => `*q${n} = ${p}SH + (a + ${n}u)*NN, n${n} = now[a + ${n}u], g${n} = go[a + ${n}u]`).join(', ')};
+        ${rows('jA', 'jZ', `C_wh[k] += ${[0, 1, 2].map((n) => `n${n}*q${n}[k]`).join(' + ')}; C_dw[k] += ${[0, 1, 2].map((n) => `g${n}*q${n}[k]`).join(' + ')};`)}
+      }
+    }`,
+    store: `for (int i = 0; i < ${N + 1}; i++) ${p}SW[i] = SW[i];`,
+  };
+}
+
+/**
+ * The WGSL pieces (src/engine/wgsl.js genWGSLCoupled), the same physics with the shapes worked out as they are needed
+ * (powers of x + i y; read from a table they took longer than the plate): each thread sums its own cells' share of
+ * u z^n; SHELL_SHAPES threads turn the sums into each shape's strength with the shapes' inverse products (they are not
+ * quite orthogonal on a grid: runtime/src/shell.cpp shellInverse, in psi at `inverse`); and every thread adds the shapes
+ * up in its cells by Horner's rule. What they grow by is from the sample before, which wh and dw still tell. was: where in
+ * SK it says whether there was one.
+ */
+export function wgslShell(spec, { was, inverse, subgroups, reduce, perSlot, NSG }) {
+  if (!spec.shell) return null;
+  const N = SHELL_SHAPES, TOP = (N - 1) / 2, Q = `Q.${spec.shell}`;
+  const each = (f) => perSlot(f, ' ');
+  const all = (f) => Array.from({ length: N }, (_, j) => f(j)).join(' ');
+  const sums = subgroups ? `
+      let sg = li / sgs; let nsg = WG / sgs;
+      { let t = subgroupAdd(sc); if (sgi == 0u) { red[sg] = t; } }
+      for (var n = 1u; n <= ${TOP}u; n++) {
+        sc = 0.0; ss = 0.0;
+        ${each((m) => `{ let t = zr${m} * zx${m} - zi${m} * zy${m}; zi${m} = zr${m} * zy${m} + zi${m} * zx${m}; zr${m} = t; sc += t * zu${m}; ss += zi${m} * zu${m}; }`)}
+        let t = subgroupAdd(sc); let v = subgroupAdd(ss);
+        if (sgi == 0u) { red[(2u * n - 1u) * ${NSG}u + sg] = t; red[2u * n * ${NSG}u + sg] = v; }
+      }
+      workgroupBarrier();
+      if (li < ${N}u) {   // (words asked for together: one at a time, a thread waits for each)
+        ${all((j) => `let p${j} = psi[${inverse} + li * ${N}u + ${j}u];`)}
+        ${all((j) => `var t${j} = 0.0;`)}
+        for (var q = 0u; q < nsg; q++) { ${all((j) => `t${j} += red[${j}u * ${NSG}u + q];`)} }
+        now = ${Array.from({ length: N }, (_, j) => `t${j} * p${j}`).join(' + ')};
+      }` : `
+      var sv: array<f32, ${N}>; var sw: array<f32, ${N}>; sv[0] = sc;
+      for (var n = 1u; n <= ${TOP}u; n++) {
+        sc = 0.0; ss = 0.0;
+        ${each((m) => `{ let t = zr${m} * zx${m} - zi${m} * zy${m}; zi${m} = zr${m} * zy${m} + zi${m} * zx${m}; zr${m} = t; sc += t * zu${m}; ss += zi${m} * zu${m}; }`)}
+        sv[2u * n - 1u] = sc; sv[2u * n] = ss;
+      }
+      ${reduce(N, 'sv', 'sw')}
+      if (li < ${N}u) { for (var j = 0u; j < ${N}u; j++) { now += sw[j] * psi[${inverse} + li * ${N}u + j]; } }`;
+  return {
+    decl: `var<workgroup> smooth_now: array<f32, ${N}>;   // each smooth shape's strength
+var<workgroup> smooth_was: array<f32, 1>;       // 1: there was a sample before`,
+    // each sample's first step, before the cells
+    pre: `
+    if (s % Q.K == 0u && ${Q} > 0.0) {
+      var sc = 0.0; var ss = 0.0; var now = 0.0;
+      ${each((m) => `let zx${m} = (f32(k${m} % G) + 0.5 - 0.5 * f32(G)) / (${SHELL_UNIT} * f32(G)); let zy${m} = (f32(k${m} / G) + 0.5 - 0.5 * f32(G)) / (${SHELL_UNIT} * f32(G)); var zr${m} = 1.0; var zi${m} = 0.0; let zu${m} = A[k${m}]; sc += zu${m};`)}${sums}
+      if (li < ${N}u) { smooth_now[li] = select(now, now * (1.0 - Q.kr), li < 3u); }
+      if (li == 0u) { smooth_was[0] = SK[${was}u]; SK[${was}u] = 1.0; }
+      workgroupBarrier();
+      let grow = smooth_was[0] / f32(Q.K);
+      ${each((m) => `var hr${m} = 0.0; var hi${m} = 0.0;`)}
+      for (var n = ${TOP}u; n > 0u; n--) {
+        let ar = smooth_now[2u * n - 1u]; let ai = -smooth_now[2u * n];
+        ${each((m) => `{ let x = zx${m}; let y = zy${m}; hr${m} += ar; hi${m} += ai; let t = hr${m} * x - hi${m} * y; hi${m} = hr${m} * y + hi${m} * x; hr${m} = t; }`)}
+      }
+      ${each((m) => `{ let w = hr${m} + smooth_now[0]; c_dw${m} = (w - (c_wh${m} - f32(Q.K) * c_dw${m})) * grow; c_wh${m} = w; }`)}
+      workgroupBarrier();
+    }`,
+  };
+}

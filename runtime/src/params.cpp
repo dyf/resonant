@@ -70,7 +70,14 @@ void packParams(const Spec &spec, const Layout &lay, Excitation &ex, const doubl
   auto setF = [&](int at, double v) { f[std::size_t(at)] = float(v); isU[std::size_t(at)] = false; };
   auto setU = [&](int at, std::uint32_t v) { u[std::size_t(at)] = v; isU[std::size_t(at)] = true; };
 
-  for (int h = 0; h < 4; h++) {
+  if (spec.stick) {   // a stick stays in the place it landed in (src/engine/stick.js)
+    for (int h = 0; h < 4; h++) { setF(16 + h * 4, -1e9); setF(16 + h * 4 + 1, 1); }
+    for (const Hit &x : ex.hits) {
+      const int h = x.slot;
+      setF(h * 4, x.x); setF(h * 4 + 1, x.y); setF(h * 4 + 2, std::max(0.6, x.w)); setF(h * 4 + 3, x.amp);
+      setF(16 + h * 4, (x.startS - ex.samp) * K); setF(16 + h * 4 + 1, x.durS * K);
+    }
+  } else for (int h = 0; h < 4; h++) {
     if (std::size_t(h) < ex.hits.size()) {
       const Hit &x = ex.hits[std::size_t(h)];
       const double steps = x.durS * K;
@@ -87,8 +94,8 @@ void packParams(const Spec &spec, const Layout &lay, Excitation &ex, const doubl
   setF(lay.off("fx"), ex.fpos[0]); setF(lay.off("fy"), ex.fpos[1]);
   const double r = stepScale(K, fs);
   setF(lay.off("fdamp"), ex.finger ? spec.fingerDamp / r : 0); setF(lay.off("frad"), ex.frad);
-  setF(lay.off("pl0"), (engine::pressForce * ex.press) / (r * r)); setF(lay.off("pl1"), (engine::pressForce * a1.press1) / (r * r));
-  setF(lay.off("rb0"), (engine::rubForce * ex.rub) / std::pow(r, 1.5)); setF(lay.off("rb1"), (engine::rubForce * a1.rub1) / std::pow(r, 1.5));
+  setF(lay.off("pl0"), (engine::pressForce * spec.fingerPush * ex.press) / (r * r)); setF(lay.off("pl1"), (engine::pressForce * spec.fingerPush * a1.press1) / (r * r));
+  setF(lay.off("rb0"), (engine::rubForce * spec.fingerPush * ex.rub) / std::pow(r, 1.5)); setF(lay.off("rb1"), (engine::rubForce * spec.fingerPush * a1.rub1) / std::pow(r, 1.5));
   setF(lay.off("edec"), std::exp(-1 / (engine::glowTime * fs * K)));
   const Actuator &a = ex.act;
   setF(lay.off("az0"), a.z); setF(lay.off("av0"), a.v); setF(lay.off("aT"), a.T); setF(lay.off("aw"), a.w); setF(lay.off("ah"), 1 / (fs * K));
@@ -121,9 +128,11 @@ Actuator actuatorAt(const Actuator &a, double t) {
 bool fingerActive(const Excitation &ex) { return ex.finger || ex.press > 1e-4 || ex.rub > 1e-4; }
 
 void addHit(Excitation &ex, const Hit &h) {
-  ex.hits.push_back(h);
+  if (ex.hits.size() > 3) ex.hits.erase(ex.hits.begin());
+  Hit x = h;
+  for (x.slot = 0; std::any_of(ex.hits.begin(), ex.hits.end(), [&](const Hit &o) { return o.slot == x.slot; });) x.slot++;
+  ex.hits.push_back(x);
   ex.lastHit = std::max(ex.lastHit, h.startS);
-  if (ex.hits.size() > 4) ex.hits.erase(ex.hits.begin());
 }
 
 void retime(const float *cur, const float *prev, float *out, std::size_t n, double ratio) {

@@ -45,9 +45,9 @@ def test_page_plays_on_both_engines(page, server):
     page.evaluate('() => { const w = document.getElementById("wash"); w.value = 0; w.dispatchEvent(new Event("input")); }')
     wait_status(page, 'Crash on the CPU')
     assert page.inner_text('#hz') == 'No pitch'
-    assert page.is_hidden('#shapeGrp') and page.is_visible('#washGrp')
-    set_grid(page, 32)
-    wait_status(page, '32×32')
+    assert page.is_visible('#shapeGrp') and page.is_visible('#washGrp')   # (its Kind: a crash or a ride)
+    set_grid(page, 40)
+    wait_status(page, '40×40')
     page.mouse.click(cx + 40, cy - 40)
     page.click('#engine button[data-v=gpu]')
     wait_status(page, 'Crash on the GPU', timeout=120000)  # software WebGPU compiles slowly
@@ -77,7 +77,7 @@ def test_simulation_rate_and_step_count_changes(page, server):
     for t in (1, 0, 0.4):                                     # thickness changes the steps per sample while it rings
         page.evaluate('t => { const w = document.getElementById("tension"); w.value = t; w.dispatchEvent(new Event("input")); }', t)
         page.wait_for_timeout(300)
-    wait_status(page, '160,000 steps a second')               # 4 steps per 40 kHz sample at thickness 0.4
+    wait_status(page, '240,000 steps a second')               # 6 steps per 40 kHz sample at thickness 0.4
     page.click('#engine button[data-v=gpu]')
     wait_status(page, 'Crash on the GPU', timeout=120000)
     page.mouse.click(cx + 40, cy - 40)
@@ -171,9 +171,11 @@ def test_cpu_voices_in_threads(page, server):
     for inst, p in peaks.items():
         assert p['where'].startswith('WebAssembly in a thread'), (inst, p)
         assert inst == 'drum' or p['peak'] > 1e-4, (inst, p)   # the drum on show has no key
-    # a thread each when the pool has one per voice (src/cpu/pool.js: the cores less two, at most 12), else shared
+    # a thread each when the pool has one per voice (src/app/pool.js: the cores less two, at most 12), else some share
+    # (which ones goes by what each measures: beside heavy cymbals the drum may have one to itself)
     pool = page.evaluate('Math.max(1, Math.min(12, (navigator.hardwareConcurrency ?? 4) - 2))')
-    assert ('thread of its own' if pool >= len(peaks) else 'thread shared with') in page.inner_text('#stat'), pool
+    shared = [inst for inst, p in peaks.items() if 'thread shared with' in p['where']]
+    assert bool(shared) == (pool < len(peaks)), (pool, peaks)
     assert not page.errors, page.errors
 
 

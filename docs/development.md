@@ -66,6 +66,8 @@ src/
     wgsl-tokens.js      WGSL as tokens and top-level declarations, for that rewrite
     wgsl-common.js      WGSL pieces all three kernels share (parameters, hits, rod, sums, SAV step)
     coupling.js         the cymbal crash (stretching, or von Kármán stress modes): JS, C and WGSL
+    shell.js            a dished plate's stiffness (the crash and ride)
+    stick.js            a wooden stick, and a microphone in the air (the crash and ride)
     contact.js          the contact force solve between facing cells, for C and WGSL
     c.js                C generator (compiled into the engine by the build)
     host.js             the engine's WebAssembly in a thread of the page: load it, move bytes in and out
@@ -123,8 +125,8 @@ test/
 ## What the tests establish
 
 - **Physics:** the CPU engine reproduces an independent NumPy implementation of
-  the membrane and plate equations (stored golden recordings) to 10⁻⁴ of peak;
-  the chaotic crash scenario to 10⁻³.
+  the membrane and of the cymbal, with its stick and microphone (stored golden
+  recordings), to 10⁻⁴ of peak; the chaotic crash scenario to 10⁻³.
 - **Backends agree:** in headless WebGPU (Dawn, under Node), the GPU kernel matches the CPU engine
   for three drum shapes and the cymbal with and without the crash, with hits and
   the finger active — to 10⁻⁴ of peak for linear cases; chaotic cases tightly
@@ -133,11 +135,8 @@ test/
 - **Stability:** hard rolls at maximum stiffness, zero damping and maximum wash
   fade away afterwards (this test found a lock-up in an earlier crash model, and
   turning the wash up mid-ring once locked the plate before the SAV guards).
-- **Modes:** the symmetry-split solve gives the same spectrum as a full solve;
-  the modal engine matches the explicit cymbal without wash; handovers both ways
-  are seamless; after a crash the hand-back level is within 1.5 dB of the grid
-  alone; a state handed from modes into the GPU grid matches the CPU grid; on
-  both backends the page switches to the grid for a crash and back afterwards.
+- **Modes:** the symmetry-split solve gives the same spectrum as a full solve,
+  and the C++ solver the JavaScript one's bits.
 - **Simulation rate:** the resampler keeps a tone's pitch and level; the drum
   and the cymbal have the same strongest partial (within 2%), loudness and decay
   at 40 kHz as at 48 kHz; changing the cymbal's step count mid-ring makes no click.

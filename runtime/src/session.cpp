@@ -393,8 +393,8 @@ class GridVoice : public Voice {
     return true;
   }
   void update() override {
-    K_ = stepsFor(spec_, ui_->setting(), fs_, grid_.R);
-    P_ = paramsFor(spec_, ui_->setting(), fs_, K_, grid_.R);
+    K_ = stepsFor(spec_, ui_->setting(def), fs_, grid_.R);
+    P_ = paramsFor(spec_, ui_->setting(def), fs_, K_, grid_.R);
     sendParams();
   }
   void setMic(std::array<double, 2> u) override {
@@ -437,12 +437,12 @@ class GridVoice : public Voice {
     // the grid: the piece's own size, if it chose one, within what the engine holds
     const unsigned max = spec_.kernels.gmax();
     const auto chosen = session_.gridSizeOf(pieceOf());
-    const unsigned G = std::max(16u, std::min(max, chosen.value_or(session_.fine ? spec_.fine : spec_.cpu.G)));
+    const unsigned G = std::max(spec_.coarsest, std::min(max, chosen.value_or(session_.fine ? spec_.fine : spec_.cpu.G)));
     const double R = (spec_.cpu.R * G) / spec_.cpu.G;
     grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""));
     fs_ = ui_->num("simRate", NAN);
-    K_ = stepsFor(spec_, ui_->setting(), fs_, R);
-    P_ = paramsFor(spec_, ui_->setting(), fs_, K_, R);
+    K_ = stepsFor(spec_, ui_->setting(def), fs_, R);
+    P_ = paramsFor(spec_, ui_->setting(def), fs_, K_, R);
     mic_ = mic;
     frad_ = engine::fingerRadius * R;
     mk_ = micCell();

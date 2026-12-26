@@ -257,7 +257,7 @@ stems (with `stems=True`), the observations and inspections asked for, the rate,
 (`resonant pieces --controls`) and `backend`, `mic`, `gridSize`, `simRate`; a `set` event may name the
 master's `vol` and `room` too. On the CPU an offline render gives the snare and the cymbals finer grids than the
 page plays live (`grid.fine` in `src/instruments`, else the GPU's grid: snare 88, hi-hat 88, crash and ride 64; the GPU plays the
-hi-hat on 48 live, finer grids being too slow for real time since it was stiffened);
+hi-hat and the cymbals on 48 live, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
 `gridSize={"cpu": 32}` chooses another. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
 modes, a string instrument's strings, the kick's beater. Sims send one every 12 blocks (32 ms at 48 kHz); an
@@ -330,20 +330,20 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Toms' highs, 60 dB down at 4 kHz (from over the kit) | 0.4–0.46 s | 0.18–0.36 s |
 | Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.35–0.5, 2.4, 3.9 s |
 | Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 61–76 dB |
-| Crash at 1, 4, 8 kHz | 4.7–5, 2.5–3.4, 1.7–2.5 s | 5.1, 3.4, 2.6 s |
-| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 10, 3.7, 1.7 s |
-| Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 9, 22, 48 |
-| Crash at 125 Hz, from 0.1 to 0.3, 0.3 to 1 s, under its first 0.3 s | 31–43, 33–50 dB | 28, 39 dB |
-| Ride at 125 Hz, the same | 37–46, 40–47 dB | 33, 39 dB |
+| Crash at 1, 4, 8 kHz | 3.4–8.9, 2.5–6.3, 1.7–3.9 s | 10.3, 5.4, 3.0 s |
+| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 7.4, 3.6, 1.9 s |
+| Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 10, 21, 44 |
+| Crash at 125 Hz, from 0.1 to 0.3, 0.3 to 1 s, under its first 0.3 s | 31–43, 33–50 dB | 26, 30 dB |
+| Ride at 125 Hz, the same | 37–46, 40–47 dB | 31, 35 dB |
 | Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 4.6, 1.3 s |
 | Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
 | Guitar's notes, the six strings' average | fall 8.9 dB in the first second, 11.2 in the next two | 8.5, 12.1 |
 
-The cymbals lose their highs to the air with a loss that grows as the frequency's square (`s2` in
-`src/instruments/cymbal.js`), as a plate does through its coincidence frequency: that is round 8 kHz for a ride, so
-its highs fall fast at first and its octave below rings on, while a thin crash's is above the highs that matter.
-Their lowest tones hardly sound: the air runs round the rim from one face to the other, so below some 200 Hz the mic
-hears less and less of them (`cancel` in the same file). Until then the lows were up to 16 dB over real cymbals'.
+The crash and the ride are fitted to recorded strokes (`src/instruments/cymbal.js`, and docs/instruments.md): how
+stiff, uneven and dished each plate is, what it loses, the stroke, and where the microphone was. One score weighed the
+levels, the fades and the spectrogram, and how far single tones stand out of the splash: the first crash passed all but
+the last, and to the ear had too clear a tone. Nothing is filtered: their lowest tones hardly sound, as the air runs round
+the rim from one face to the other and the microphone hears both.
 A hi-hat's plates are held only at their middles, the top on its clutch's felts, so their rims swing free and
 chatter against each other: that is a real hat's sizzle, the shimmer that rings on after the crash's and ride's
 washes. (Until December 2026 the plates' rims were pinned, as every grid's edge was, and the plates barely touched
@@ -376,7 +376,6 @@ Still short of the real ones:
   we have soft strokes of. On the 64² grid the page plays, there is almost nothing at 16 kHz. With the snares off, its head has
   too little above 2 kHz and rings too long at 250 Hz to 1 kHz. Real wires lie on the bottom head; ours press on the
   one the stick hits.
-- The ride's highs fall too slowly in their first tenth of a second (above); from 0.3 s they fall as real ones do.
 - The guitar's low strings lose their highest overtones a little early.
 - The closed hi-hat's lows are too quiet since it was stiffened: its 250 Hz octave is 61–76 dB under the stroke's
   loudest from 0.3 to 0.6 s, where real ones are 41–69 dB under. Its stroke has too much from 500 Hz to 2 kHz and too
@@ -385,13 +384,12 @@ Still short of the real ones:
 - Half-open and open, the hi-hat's highs are barer than real ones': above 2 kHz a real hat's wash is near noise.
 - The hi-hat's highs ring too long: half-open, 2.4 s at 4 kHz against 1.3, and open its 16 kHz 2.1–2.3 s against
   0.7–1.4.
-- The crash's and ride's rims are still pinned, as the hi-hat's were. Set free (December 2026), they came no nearer
-  the recordings and cost about twice as much, so they stayed pinned.
-- The crash's first 30 ms has 3 to 9 dB too much from 2 to 8 kHz, and from 10 to 100 ms 5 to 9 dB too little at
-  500 Hz. The ride's stroke is 7 dB short at 16 kHz.
-- On the 36² grid the page plays them on without a GPU, the crash and ride have almost nothing at 16 kHz.
+- On the 36² grid the page plays them on without a GPU, the crash and ride lose most of their sizzle, above about 8 kHz.
+- The crash's lows ring too long: about 10 s at 500 Hz against 5–7, and 10.3 s at 1 kHz.
+- The ride's stroke has 8 to 14 dB too much from 14 to 18 kHz in its first 10 ms. A fit held to that was nearer in numbers,
+  and to the ear worse. Its 125 Hz octave is 6 dB over the loudest real ride's just after the stroke.
 - On 88², the hi-hat's 19 steps a sample leave single floats short: a stroke's first 2 ms differ by −50 dB between
-  builds (native, WebAssembly, the GPU), where the cymbals' differ by −82 (`test/native/test_render.py`).
+  builds (native, WebAssembly, the GPU), where the ride's differ by −94 and the crash's by −74 (`test/native/test_render.py`).
 
 `examples/song.json` plays every piece, exactly on the grid: `resonant render examples/song.json --spectrogram song.png`.
 `examples/funk.json` does too, swung and with `feel` 0.5.

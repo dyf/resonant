@@ -49,6 +49,8 @@ struct GpuKernel {
   std::string name;
   unsigned G = 0, NN = 0, NI = 0, NI0 = 0, NI1 = 0, groups = 1;
   bool split = false, dropped = false;
+  Grid grid;                             // an instrument with a stick: its grid, for the microphone's table,
+  double ear[5] = {-1, 0, 0, 0, 0};      // and the microphone's cell, height, travel, stick's place and rate that is for
   float na = 0;                          // stress modes (the coupling's; 1 for the stretching crash's mask)
   std::vector<std::uint32_t> order;      // the inside cells in the kernel's order
   std::array<std::uint32_t, 9> words{};  // each region's size, 4-byte words (0: none)
@@ -142,6 +144,8 @@ class GpuEngine {
   void rebuildKit();
   void ensureKit();
   void initData(GpuKernel *k);
+  /** What reaches the microphone, and when (an instrument with a stick: resonant/ears.hpp), as its parameter block has it: sent when that changes. */
+  void listen(GpuKernel *k);
   void readBack(std::shared_ptr<Job> job, std::chrono::steady_clock::time_point t0);
   void deliver(Job &job);
   WGPUBuffer buffer(std::size_t bytes, WGPUBufferUsage usage) const;

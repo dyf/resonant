@@ -22,7 +22,7 @@ test('MIDI: General MIDI drum notes play the kit with their velocity and time', 
   send([0x99, 38, 64], 20);     // snare
   send([0x99, 42, 100], 30);    // closed hi-hat
   send([0x99, 49, 127], 40);    // crash
-  send([0x99, 51, 127], 50);    // ride: further in, a little softer
+  send([0x99, 51, 127], 50);    // ride: a little softer
   send([0x89, 38, 0], 60);      // note off: nothing
   send([0x99, 38, 0], 70);      // note on at velocity 0 is a note off
   send([0x99, 99, 127], 80);    // not a drum note
@@ -30,7 +30,7 @@ test('MIDI: General MIDI drum notes play the kit with their velocity and time', 
     ['play', 'kick', 1, 10], ['play', 'snare', 0.504, 20], ['play', 'hihat', 0.787, 30],
     ['play', 'crash', 1, 40], ['play', 'ride', 0.85, 50],
   ]);
-  assert.deepEqual(got[4][4], [0.5, 0.1]);
+  assert.equal(got[4][4], null);   // where the ride is played, unless a note says otherwise
 });
 
 test('MIDI: the hi-hat pedal follows controller 4, fast when it jumps; the pedal note is the foot down and up', () => {

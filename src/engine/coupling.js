@@ -134,7 +134,7 @@ export function cStencils(a) {
  */
 /** Row loops over each row's inside span, padded to whole vectors (KIT_PAD; m the 0/1 mask, so the compiler can
  * vectorise, and the cells padded in stay 0): rows j0 .. j1. */
-const rowsFrom = (p, j0, j1) => (body) => `for (ix j = ${j0}; j < ${j1}; j++) { ix lo = ${p}LO[j], hi = ${p}HI[j]; KIT_PAD(lo, hi, G); KIT_ROW for (ix i = lo; i < hi; i++) { const ix k = j*G + i; const float m = ${p}M[k]; ${body} } }`;
+const rowsFrom = (p, j0, j1) => (body) => `for (ix j = ${j0}; j < ${j1}; j++) { ix lo = ${p}LO[j], hi = ${p}HI[j]; KIT_PAD(lo, hi, G); KIT_ROW for (ix i = lo; i < hi; i++) { const ix k = j*G + i; const float m = ${p}M[k]; (void)m; ${body} } }`;
 /** The pieces every coupling kind shares: its sums per band (NP of each), its words (NVK), their local copy. */
 function bandSums(spec, p, NP, NVK, PRE_W) {
   const PW = 3 * NP + PRE_W;
@@ -172,7 +172,7 @@ export function cCoupling(spec, p) {
   // band b's in-plane stress, and its share of each g[n] (to: where each share goes)
   const stressBand = (to) => `
         ${band(stressCell)}
-        for (ix n = 0; n < na; n++) { const float *ps = ${p}PSI + n*NN; float a = 0; ${band('a += ps[k]*nv[k]; (void)m;')} ${to}; }`;
+        for (ix n = 0; n < na; n++) { const float *ps = ${p}PSI + n*NN; float a = 0; ${band('a += ps[k]*nv[k];')} ${to}; }`;
   // r = sqrt(2 (V + EPS)) for the current displacement, after a reset or a handover: vkInit, and in a batch (part 0,
   // alone) where a call would reach runPart's restrict arrays behind its back. Every band, its shares added in order
   // as the parts add theirs.
@@ -213,7 +213,7 @@ export function cCoupling(spec, p) {
       const float tgt = sqrtf(2*(V + ${VK_EPS}f)), two_r = 2/tgt;
       if (VK[0] > ${RELAX.toFixed(1)}f*tgt) VK[0] = ${RELAX.toFixed(1)}f*tgt;   /* relaxation: r may not run far above sqrt(2V) */
       for (ix n = 0; n < na; n++) g[n] *= ${Q};
-      ${mine(`float S = 0; for (ix n = 0; n < na; n++) S += g[n]*${p}PSI[n*NN + k]; ${p}P1[k] *= S; ${p}P2[k] *= S; ${p}P3[k] *= S; (void)m;`)}
+      ${mine(`float S = 0; for (ix n = 0; n < na; n++) S += g[n]*${p}PSI[n*NN + k]; ${p}P1[k] *= S; ${p}P2[k] *= S; ${p}P3[k] *= S;`)}
       SYNC();   /* GV's stencils reach two rows into the next bands */
       ${mine(`${p}GV[k] = m*two_r*(${P1.yy} + ${P2.xx} - 2*${P3.xy});`)}
     }`,
@@ -225,7 +225,7 @@ export function cCoupling(spec, p) {
     if (vkOn) {
       ${B.sums(0)}
       const float r = VK[0], gy = s1 - r*s2, beta = gy/(4 + s2), f = r + beta;
-      ${mine(`A[V + k] -= ${p}UD[k]*${p}GV[k]*f; (void)m;`)}
+      ${mine(`A[V + k] -= ${p}UD[k]*${p}GV[k]*f;`)}
       VK[0] = fmaxf(0, r + 0.5f*(gy - beta*s2));   /* r >= 0: clamping only removes energy */
     }`,
   };
@@ -262,9 +262,13 @@ export function wgslCouplingFns() {
  * ripples (their slope reads zero), which keeps SAV's variable on track without
  * extra smoothing. V for g uses the previous step's state (any g keeps the energy
  * guarantee), so a GPU step needs only one workgroup-wide sum.
+ * A plate with a free rim has a ring of cells outside it (src/engine/grid.js), whose slopes would reach past the ring,
+ * where nothing moves: springs from the rim to thin air, on which the whole plate bounced. coupling.metal names a field
+ * that is 0 on that ring: only the cells where it is not 0 stretch, and the forces on the plate add up to nothing.
  */
 function cStretch(spec, p) {
   const Q = `Q.${spec.coupling.strength}`;
+  const METAL = spec.coupling.metal, metal = (m) => (METAL ? `(F_${METAL}[k] > 0 ? 1.f : 0.f)` : m);
   // one SAV variable per plate: the hi-hat's two cymbals (spec.contact) each keep their own, like the GPU's workgroups
   const NP = spec.contact ? 2 : 1;
   // per-plate sums: a cell adds to plate 0 (top) or 1 by weight, and per-plate values are picked by select, never by
@@ -276,11 +280,11 @@ function cStretch(spec, p) {
   const B = bandSums(spec, p, NP, 3 * NP, 2 * NP), { PW, PRE, band, mine } = B;
   const q2Sums = (set) => `for (int pl = 0; pl < ${NP}; pl++) { float a = 0; for (unsigned b = 0; b < KIT_NB; b++) a += ${p}PART[b*${PW}u + ${PRE}u + (${set})*${NP}u + pl]; VK[3*pl + 1] = a; }`;
   // the slope term a row beyond band b (r: that row; jr: the band's row next to it, whose span it is wanted over)
-  const halo = (h, r, jr) => `ix lo_ = ${p}LO[${jr}], hi_ = ${p}HI[${jr}]; KIT_PAD(lo_, hi_, G); KIT_ROW for (ix i = lo_; i < hi_; i++) { const ix k = (${r})*G + i; const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = ${p}M[k]*0.5f*(gx*gx + gy*gy); ${h}[i] = q*gy; }`;
+  const halo = (h, r, jr) => `ix lo_ = ${p}LO[${jr}], hi_ = ${p}HI[${jr}]; KIT_PAD(lo_, hi_, G); KIT_ROW for (ix i = lo_; i < hi_; i++) { const ix k = (${r})*G + i; const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = ${metal(`${p}M[k]`)}*0.5f*(gx*gx + gy*gy); ${h}[i] = q*gy; }`;
   // band b's slopes, and its share of each plate's sum of q^2 (Q2)
   const sumsBand = `
         float Q2[${NP}] = {${Array(NP).fill('0').join(', ')}};
-        ${band(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = m*0.5f*(gx*gx + gy*gy); ${add('Q2', 'q*q')} ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
+        ${band(`const float gx = 0.5f*(Au[k+1] - Au[k-1]), gy = 0.5f*(Au[k+G] - Au[k-G]), q = ${metal('m')}*0.5f*(gx*gx + gy*gy); ${add('Q2', 'q*q')} ${p}QX[k] = q*gx; ${p}QY[k] = q*gy;`)}`;
   // vkInit, and in a batch (part 0, alone; see cCoupling): every band, their shares added in order
   const vkInit = (cu) => `{
   const ix U = ${cu}*NN; const float *Au = A + U; float Q2t[${NP}] = {${Array(NP).fill('0').join(', ')}};
@@ -341,7 +345,7 @@ function cStretch(spec, p) {
         f[pl] = r + beta;
         VK[3*pl] = fmaxf(0, r + 0.5f*(gy - beta*s2));
       }
-      ${mine(`A[V + k] -= ${p}UD[k]*${p}GV[k]*${pick('f')}; (void)m;`)}
+      ${mine(`A[V + k] -= ${p}UD[k]*${p}GV[k]*${pick('f')};`)}
     }`,
   };
 }

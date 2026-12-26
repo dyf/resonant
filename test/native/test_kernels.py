@@ -14,6 +14,8 @@ replayed second drifts apart (kernels.py prints how far). The checks:
   threshold, and one cell flipping between touching and not jumps the sound by ~-20 dB within ~100 samples.)
 - the drum, which is not chaotic: its whole second within -70 dB (-77 measured).
 """
+import hashlib
+
 import numpy as np
 import pytest
 
@@ -31,6 +33,9 @@ def lib():
 
 @pytest.fixture(scope='module')
 def traces():
+    kit, made = K.ROOT / 'dist' / 'kit.c', K.TRACES / 'kit.sha256'
+    assert made.exists() and made.read_text() == hashlib.sha256(kit.read_bytes()).hexdigest(), \
+        'the traces are of other kernels: node build/native.js && node test/native/trace.js'
     return K.traces()
 
 
@@ -43,21 +48,30 @@ def test_checkpoints(lib, traces, id):
     assert max(errors) < CHECKPOINT_LIMIT, [round(e, 1) for e in errors]
 
 
+def signless(state):
+    """a state's words, with -0.0 as 0.0: under -ffast-math a zero's sign is whatever the compiler's split of a loop
+    gives (the stretching force on a cymbal's ring of cells outside the metal, where it is 0), and nothing hears it"""
+    w = np.frombuffer(state, np.uint32).copy()
+    w[w == 0x80000000] = 0
+    return w
+
+
 @pytest.mark.parametrize('id', ['drum', 'snare', 'cymbal', 'hihat'])
 def test_parts_same_bits(lib, traces, id):
     """a batch as 2, 3, 4 or 6 parts at once (runPart, each on a thread of its own: step 12) gives the bits one part
     gives: the samples and the whole state after, from two checkpoints, two calls each (the first hit ringing, the
     second about to land)"""
     t, data = traces[id]
+    loudest = np.abs(K.expected(t, data)).max()   # (each instrument's kernel has a scale of its own)
     for i in (1, 6):
         state, c0 = K.snapshot(t, data, i)
         calls = range(c0, c0 + 2)
         one, s1 = K.parts(lib, id, t, data, state, calls, 1)
-        assert np.abs(one).max() > 1e-4, 'it sounds'
+        assert np.abs(one).max() > 0.01 * loudest, 'it sounds'
         for nt in (2, 3, 4, 6):
             got, sn = K.parts(lib, id, t, data, state, calls, nt)
             assert got.tobytes() == one.tobytes(), f'{id} from checkpoint {i}: {nt} parts, the samples'
-            assert sn == s1, f'{id} from checkpoint {i}: {nt} parts, the state'
+            assert np.array_equal(signless(sn), signless(s1)), f'{id} from checkpoint {i}: {nt} parts, the state'
 
 
 def test_drum_second(lib, traces):

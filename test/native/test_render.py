@@ -52,7 +52,7 @@ def test_onset(piece):
     # fast. In single floats, a step's bending force on the lowest tones is millions of times under the stiffest
     # modes' (sums of large terms nearly cancelling), so each build's roundings push the plate a little differently.
     # So its first quarter millisecond is held tight, and the 2 ms only to what that growth gives
-    limit = CONTACT_LIMIT if piece in CONTACT else -45 if piece == 'hihat' else ONSET_LIMIT
+    limit = CONTACT_LIMIT if piece in CONTACT else -45 if piece == 'hihat' else -72 if piece == 'crash' else ONSET_LIMIT   # (the crash: -74 measured)
     assert err < limit, f'{piece}: its first 2 ms {err:.1f} dB from the WebAssembly\'s (limit {limit})'
     if piece == 'hihat':
         q = i0 + 12

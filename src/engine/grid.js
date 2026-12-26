@@ -7,7 +7,7 @@ import { geometryOf } from '../lang/geometry.js';
  * Cell (i, j) has unit coordinates x = (i + 0.5 - G/2) / R, y likewise.
  * Cells within STENCIL_RADIUS of the grid edge are never inside. The outline and
  * the fields are the instrument's geometry (spec.geometry, src/lang/geometry.js);
- * ui.shape picks the outline where there are several.
+ * ui.shape picks the outline (and the fields that go with it) where there are several.
  *
  * A free edge (spec.geometry.edge 'free': a cymbal's rim): the grid also holds the ring of cells just outside the
  * outline (each with an inside neighbour, diagonals too: a plate's twisting reaches its cells' corners). Its fields give them no bending stiffness (the instrument's dk is 0
@@ -33,7 +33,7 @@ export function buildGrid(spec, G, R, ui = {}) {
     if (!inside[k]) continue;
     const x = at(k % G), y = at((k / G) | 0);
     ix.push(k);
-    for (const f of spec.fields) fields[f][k] = geo.fields[f](x, y);
+    for (const f of spec.fields) fields[f][k] = geo.fields[f](x, y, ui);
   }
   return { G, R, NN, inside, ix: Uint32Array.from(ix), fields, tex: maskTexture(G, inside, ix), shape: ui.shape };
 }

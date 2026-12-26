@@ -20,6 +20,11 @@ enum Addr : int {
   A_FIELD = 10,   // + field number
   A_CARRY = 20,   // + carry number
   A_STRESS = 30,  // the von Karman stress modes, (airyModes + 2) x NN
+  A_STICK = 32,   // the sticks' state (src/engine/stick.js)
+  A_EAR_START = 33, A_EAR_SOURCE = 34, A_EAR_WEIGHT = 35,   // what reaches the microphone when (resonant/ears.hpp)
+  A_EAR_SOUND = 36,   // the sound on its way to it, by sample (stick.js EAR_RING)
+  A_SHELL = 37, A_SHELL_WAS = 38,   // the curved plate's smooth shapes, and how much of each a sample ago (src/engine/shell.js)
+  A_EAR_SHAPE = 40, A_EAR_LATE = 41, A_EAR_TAPS = 42, A_EAR_LOW = 43, A_STICK_SOUND = 44, A_STICK_TAPS = 45,   // the microphone's low half: ears.hpp shape, late, taps; its sound on the way
   A_VK = 31,      // the coupling's two control words: [1] the number of stress modes
 };
 
@@ -64,6 +69,12 @@ class Core {
   std::span<float> energy();
   /** A carried value, by its place in the spec's carries. */
   std::span<float> carry(std::size_t i) { return {at<float>(A_CARRY + int(i)), grid_.NN}; }
+  /** The step got `ratio` times shorter: the sticks' speeds, per step, with it. */
+  void retimeSticks(double ratio);
+  /** The sound on its way to the microphone gone (it is laid out by sample: another rate cannot take it over). */
+  void hush();
+  /** How many samples after a cell moves its sound can still arrive (0: a microphone on the plate). */
+  unsigned reach() const;
   /** Load a state: displacement now and before, carried values by name, energy (empty: kept). */
   void setState(std::span<const float> cur, std::span<const float> prev,
                 const std::map<std::string, std::vector<float>> &carries = {}, std::span<const float> e = {});
@@ -78,7 +89,9 @@ class Core {
   const Spec &spec_;
   Layout lay_;
   std::unique_ptr<void, Free> S_;
+  void listen(std::uint32_t mk, double height, double travel, double strike, double fs);
   Grid grid_;
+  double ear_[5] = {-1, 0, 0, 0, 0};   // the cell, height, travel, stick's place and rate the ear tables are for
 };
 
 }  // namespace resonant

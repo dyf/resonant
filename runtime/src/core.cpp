@@ -1,6 +1,8 @@
 #include "resonant/core.hpp"
 
 #include "resonant/crew.hpp"
+#include "resonant/ears.hpp"
+#include "resonant/shell.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -22,13 +24,58 @@ Core::Core(const Spec &spec) : spec_(spec), lay_(layout(spec)) {
 void Core::setup(Grid grid) {
   if (grid.G > spec_.kernels.gmax()) throw std::invalid_argument(spec_.id + ": grid exceeds the CPU maximum");
   grid_ = std::move(grid);
+  ear_[0] = -1;
   spec_.kernels.setG(S_.get(), grid_.G);
   float *M = at<float>(A_MASK);
   for (std::size_t k = 0; k < grid_.NN; k++) M[k] = grid_.inside[k];
   std::copy(grid_.lo.begin(), grid_.lo.end(), at<std::uint32_t>(A_ROW_LO));
   std::copy(grid_.hi.begin(), grid_.hi.end(), at<std::uint32_t>(A_ROW_HI));
   for (std::size_t f = 0; f < spec_.fields.size(); f++) std::copy(grid_.fields[f].begin(), grid_.fields[f].end(), at<float>(A_FIELD + int(f)));
+  if (spec_.shell) { const std::vector<float> s = shellShapes(grid_); std::copy(s.begin(), s.end(), at<float>(A_SHELL)); }
   reset();
+}
+
+void Core::listen(std::uint32_t mk, double height, double travel, double strike, double fs) {
+  if (ear_[0] == mk && ear_[1] == height && ear_[2] == travel && ear_[3] == strike && ear_[4] == fs) return;
+  const EarTable t = earTable(grid_, mk, height, travel);
+  std::copy(t.start.begin(), t.start.end(), at<std::uint32_t>(A_EAR_START));
+  std::copy(t.source.begin(), t.source.end(), at<std::uint32_t>(A_EAR_SOURCE));
+  std::copy(t.weight.begin(), t.weight.end(), at<float>(A_EAR_WEIGHT));
+  std::copy(t.shape.begin(), t.shape.end(), at<float>(A_EAR_SHAPE));
+  std::copy(t.late.begin(), t.late.end(), at<float>(A_EAR_LATE));
+  *at<std::uint32_t>(A_EAR_TAPS) = t.taps;
+  const StickSound s = stickSound(grid_, mk, height, travel, strike, fs, t.first);
+  std::copy(s.sound.begin(), s.sound.end(), at<float>(A_STICK_SOUND));
+  *at<std::uint32_t>(A_STICK_TAPS) = s.taps;
+  ear_[0] = mk; ear_[1] = height; ear_[2] = travel; ear_[3] = strike; ear_[4] = fs;
+}
+
+void Core::retimeSticks(double ratio) {
+  if (!spec_.stick) return;
+  constexpr int SHAPES = 11, WORDS = 2 + 2 * SHAPES;   // stick.js STICK_WORDS
+  float *k = at<float>(A_STICK);
+  for (int h = 0; h < 4; h++, k += WORDS) {
+    k[1] = float(k[1] / ratio);
+    for (int m = 0; m < SHAPES; m++) k[2 + SHAPES + m] = float(k[2 + SHAPES + m] / ratio);
+  }
+}
+
+void Core::hush() {
+  if (!spec_.stick) return;
+  float *ring = at<float>(A_EAR_SOUND);
+  std::fill(ring, ring + EAR_RING, 0.0f);
+  ring = at<float>(A_EAR_LOW);
+  std::fill(ring, ring + EAR_RING, 0.0f);
+  float *filter = at<float>(A_STICK) + 4 * 24 + STICK_SHAPES + 1;   // stick.js STICK_KEPT: after the sticks' words, theirs and the place in the ring; and that it has heard
+  std::fill(filter, filter + 5, 0.0f);
+}
+
+unsigned Core::reach() const {
+  if (!spec_.stick) return 0;
+  const std::uint32_t *start = at<const std::uint32_t>(A_EAR_START);
+  unsigned n = 0;
+  while (n < EAR_RING && start[n] < start[EAR_RING]) n++;
+  return std::max({n, unsigned(*at<const std::uint32_t>(A_EAR_TAPS)), unsigned(*at<const std::uint32_t>(A_STICK_TAPS))});
 }
 
 void Core::reset() { spec_.kernels.reset(S_.get()); }
@@ -36,6 +83,7 @@ void Core::reset() { spec_.kernels.reset(S_.get()); }
 void Core::copyFrom(const Core &o) {
   if (&o.spec_ != &spec_) throw std::invalid_argument("copyFrom: another instrument's core");
   grid_ = o.grid_;
+  std::copy(o.ear_, o.ear_ + 3, ear_);
   std::memcpy(S_.get(), o.S_.get(), spec_.kernels.size());   // the state holds no pointers
 }
 
@@ -54,6 +102,10 @@ void Core::setStress(const StressModes *modes) {
 }
 
 std::span<const float> Core::run(unsigned k, const double *P, Excitation &ex, unsigned K, double fs) {
+  if (spec_.stick) {
+    const auto p = [&](const char *n) { return P[std::find(spec_.params.begin(), spec_.params.end(), n) - spec_.params.begin()]; };
+    listen(ex.mk, p("eh"), p("er"), p("es"), fs);
+  }
   packParams(spec_, lay_, ex, P, K, k, fs, params());
   return runBlock();
 }
@@ -77,6 +129,7 @@ void Core::setState(std::span<const float> c, std::span<const float> p, const st
     if (it != carries.end()) std::copy(it->second.begin(), it->second.end(), at<float>(A_CARRY + int(i)));
   }
   if (!e.empty()) std::copy(e.begin(), e.end(), energy().begin());
+  if (spec_.shell) at<float>(A_SHELL_WAS)[SHELL_SHAPES] = 0;   // (a sample ago was another state)
   if (spec_.coupling != CouplingKind::none) spec_.kernels.vkInit(S_.get());
 }
 

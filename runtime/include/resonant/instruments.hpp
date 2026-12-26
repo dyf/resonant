@@ -69,9 +69,17 @@ class Settings {
   double num(std::string_view id, double def) const { return num(id).value_or(def); }
   std::string word(std::string_view id, std::string def) const { return word(id).value_or(std::move(def)); }
   void set(std::string_view id, Value v) { own_.insert_or_assign(std::string(id), std::move(v)); }
-  /** As Spec's control functions read settings. */
-  Setting setting() const {
-    return [this](std::string_view id) { return num(id); };
+  /** As the control functions of inst's Spec read settings: a choice's word is its option's place in the list. */
+  Setting setting(const InstrumentDef &inst) const {
+    return [this, &inst](std::string_view id) -> std::optional<double> {
+      const auto v = get(id);
+      if (!v || std::holds_alternative<double>(*v)) return num(id);
+      for (const ControlDef &c : inst.controls)
+        if (c.id == id)
+          for (std::size_t i = 0; i < c.options.size(); i++)
+            if (c.options[i] == *v) return double(i);
+      return std::nullopt;
+    };
   }
   const std::map<std::string, Value, std::less<>> &own() const { return own_; }
 

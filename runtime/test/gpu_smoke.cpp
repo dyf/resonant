@@ -2,6 +2,7 @@
 // the kit, strike each grid voice, run batches frame by frame (callbacks through process()), and print each voice's
 // peak and the time the GPU took. test/native/test_gpu.py runs it. Exit status 0 when every struck voice sounded
 // and no device error came; 1 without a GPU; 2 otherwise.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -15,7 +16,7 @@
 
 using namespace resonant;
 
-int main() {
+int main(int argc, char **argv) {   // the instruments to run (none: all of them)
   std::unique_ptr<GpuEngine> gpu;
   std::string why;
   GpuEngine::create([&](std::unique_ptr<GpuEngine> g, std::string w) { gpu = std::move(g); why = std::move(w); });
@@ -36,6 +37,7 @@ int main() {
   const double fs = 48000;
   std::vector<std::unique_ptr<Voice>> voices;
   for (const Spec &s : specs()) {
+    if (argc > 1 && std::none_of(argv + 1, argv + argc, [&](const char *a) { return s.id == a; })) continue;
     const unsigned G = std::min(s.gpu.G, gpu->maxGrid(s));
     const double R = s.gpu.R * G / s.gpu.G;
     auto v = std::make_unique<Voice>(Voice{&s, buildGrid(s, G, R), nullptr, layout(s), {}, {}, 0});
@@ -73,7 +75,7 @@ int main() {
   bool ok = gpu->errors().empty();
   for (const std::string &e : gpu->errors()) std::printf("error: %s\n", e.c_str());
   for (auto &v : voices) {
-    std::printf("%s: G %u, %zu batches, peak %.3g\n", v->spec->id.c_str(), v->grid.G, v->batches, double(v->peak));
+    std::printf("%s: G %u, %u steps, %zu batches, peak %.3g\n", v->spec->id.c_str(), v->grid.G, v->K, v->batches, double(v->peak));
     ok = ok && v->batches == frames && v->peak > 0 && std::isfinite(v->peak);
   }
   std::printf("gpu time: %.3f ms per frame of %.1f ms audio\n", gpuMs / voices.size() / frames, k / fs * 1000);

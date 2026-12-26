@@ -4,8 +4,8 @@
  *
  * Each voice is driven block by block on one clock, at a simulation rate other than the sound card's: the mixed
  * output, sleeping, the resampled queue and every visual report are what the JavaScript's voices (now gone) produced
- * from the same messages, to the bit (frozen in test/fixtures/sim.json). The cymbal (grid and modes, hits, the
- * finger, the mic, a new step count, an old configuration's modes, a clear, sleep and waking), the hi-hat (its rod),
+ * from the same messages, to the bit (frozen in test/fixtures/sim.json). The cymbal (hits, the finger, the mic,
+ * a new step count, a clear, sleep and waking), the hi-hat (its rod),
  * the kick (strokes now and later, held and released, the beater, the mics, a retuning, a clear) and the guitar
  * (notes, hammer-ons, bends, damping, new tables, the amp, a clear).
  */
@@ -100,19 +100,11 @@ test('sleep: peaks and quiet time', { skip }, () => {
     .map(([q, pk, s, push]) => rt._rs_quiet_after(q, pk, s, push ? 1 : 0)));
 });
 
-/** A grid instrument's setup, parameters and modes. */
+/** A grid instrument's setup and parameters. */
 function gridSetup(id, fs) {
   const spec = INSTRUMENTS[id], s = specIndex(id), ui = defaultsFor(spec), { G, R } = spec.grid.cpu;
   const grid = buildGrid(spec, G, R, { shape: ui.shape }), K = spec.steps(ui, fs, R), P = spec.setParams(ui, fs, K, R);
   const out = { spec, s, ui, grid, G, R, K, P, mk: grid.ix[Math.floor(grid.ix.length * 0.41)], frad: ENGINE.fingerRadius * R };
-  if (spec.modal) {
-    const want = spec.coupling?.airyModes ?? 0;
-    const sh = str(ui.shape ?? 'default'), g = rt._rs_grid_new(s, G, R, sh), core = rt._rs_core_new(s), hops = rt._rs_probe(core, g);
-    rt._free(sh); rt._rs_core_free(core);
-    const nm = str('B'), nl = str('L'), hB = rt._rs_ops_get(hops, nm), hL = rt._rs_ops_get(hops, nl);
-    rt._free(nm); rt._free(nl);
-    out.cpp = { g, hops, hm: rt._rs_solve(hB, hL, g, rt._rs_lambda_bound(s)), ha: want ? rt._rs_airy(hL, g, want, spec.coupling.kind === 'stretch' ? 1 : 2) : 0 };
-  }
   return out;
 }
 const paramsOf = (spec, P) => spec.params.map((n) => P[n]);
@@ -131,42 +123,29 @@ function gridVoice(S, fs, act) {
   v.mic = (mk) => rt._rs_gsim_mic(c, mk);
   v.act = (a) => { const p = put([a.z ?? NONE, a.v ?? NONE, a.T ?? NONE, a.w ?? NONE]); rt._rs_gsim_act(c, p); rt._free(p); };
   v.clear = () => rt._rs_sim_clear(c);
-  v.modes = (cfg) => rt._rs_gsim_modes(c, cfg, S.cpp.hm, S.cpp.hops, S.cpp.ha);
   return v;
 }
 
-test('the cymbal plays as it did: grid and modes, hits, the finger, new steps, a clear, sleep and waking', { skip }, () => {
+test('the cymbal plays as it did: hits, the finger, new steps, a clear, sleep and waking', { skip }, () => {
   const fs = 44100, S = gridSetup('cymbal', fs), v = gridVoice(S, fs), G = S.G;
   const hit = (k, at, amp = 0.6) => v.hit({ x: G / 2 + 2.5 * Math.cos(k), y: G / 2 + 2 * Math.sin(k), w: 1.2, amp, durS: Math.round(fs * 0.002) + k }, at);
   v.mix(3, 'not ready');                                   // no parameters yet: silent, nothing simulated
   v.params(S.K, S.P);
-  v.modes(7);                                              // an older configuration's: ignored
   hit(0);
-  v.mix(30, 'struck, no modes');
-  v.modes(1);
+  v.mix(30, 'struck');
   hit(1, v.clock.t + 0.05); hit(2, v.clock.t + 0.0503, 0.3);
-  const engines = new Set();
-  for (let i = 0; i < 300; i++) { v.mix(1, 'ringing'); engines.add(v.engine()); }
-  assert.ok(engines.has('grid') && engines.has('modal'), `both engines played (${[...engines]})`);
+  v.mix(300, 'ringing');
+  assert.equal(v.engine(), 'grid');
   // the finger on, rubbing, then off; the mic moved
   v.finger(true, [G / 2 + 3, G / 2 - 1], 0.5); v.mix(40, 'finger');
   v.finger(false, [G / 2 + 3, G / 2 - 1]); v.mix(20, 'finger off');
   v.mic(S.grid.ix[7]); hit(3); v.mix(60, 'new mic');
-  // a new step count while it rings (the motion kept in both engines), then the step count back
+  // a new step count while it rings (the motion kept), then the step count back
   const P2 = S.spec.setParams({ ...S.ui, wash: 0.7 }, fs, S.K + 1, S.R);
   v.params(S.K + 1, P2); v.mix(80, 'more steps');
   v.params(S.K, S.P); hit(4); v.mix(200, 'steps back');
   // new parameters at the same step count glide from the old ones
   v.params(S.K, S.spec.setParams({ ...S.ui, tension: S.ui.tension + 0.02, wash: 0.7 }, fs, S.K, S.R)); hit(6); v.mix(40, 'glide');
-  // a soft hit: back to the grid for the shortest stay, then the modes again
-  // (when it hands back depends on a chaotic plate's roundings: 218 blocks on Emscripten's clang, under 200 on wasi-sdk's;
-  // 53 since step 12 adds the coupling's sums up by band; 65 with the plate's loss to the air, s2)
-  for (let i = 0; i < 400 && v.engine() !== 'modal'; i++) v.mix(1, 'settling');
-  assert.equal(v.engine(), 'modal', 'modes again');
-  hit(7, undefined, 0.002);
-  const stay = [];   // (102 blocks on the grid since s2: the plate's highs keep its stretching up a little longer)
-  for (let i = 0; i < 150; i++) { v.mix(1, 'soft'); stay.push(v.engine()); }
-  assert.ok(stay.includes('grid') && stay.at(-1) === 'modal', `a short stay on the grid (${stay.filter((e) => e === 'grid').length} blocks)`);
   // cleared: silent, then asleep; a hit wakes it
   v.clear(); v.mix(260, 'cleared');
   assert.ok(v.asleep(), 'asleep after half a second of silence');
