@@ -12,6 +12,7 @@ from .search import Param, cma
 from .sounds import FS, cut, ear
 
 FAILED = 1e3          # a try that blew up or made no sound
+PITCH = 0.5           # a semitone of error in the note
 LOUDNESS = 0.1        # a dB of error in how much louder one stroke is than another, against the loss's own terms
 
 
@@ -35,6 +36,7 @@ class Fit:
     held: dict = field(default_factory=dict)       # physical values known, not searched for
     low: float = 50.0                # the lowest pitch compared (Hz): under the instrument's lowest note
     lone: float = DRUM
+    note: tuple[float, float] | None = None   # Hz: where its note is; compared on its own, or a fit trades it for the rest
 
     def start(self) -> dict[str, float]:
         """the values it plays with now"""
@@ -81,6 +83,15 @@ def level(x: np.ndarray, seconds: float) -> float:
     return float(10 * np.log10(np.sum(np.abs(X)**2) / len(x)**2 + 1e-20))
 
 
+def pitch(x: np.ndarray, between: tuple[float, float]) -> float:
+    """Hz: the strongest tone between two pitches, 0.03 to 0.4 s in"""
+    s = cut(x)[int(.03 * FS):int(.4 * FS)]
+    n = 1 << 18
+    p = np.abs(np.fft.rfft(s * np.hanning(len(s)), n))
+    a, b = (int(np.ceil(f * n / FS)) for f in between)
+    return float((a + int(np.argmax(p[a:b]))) * FS / n)
+
+
 class Judge:
     """How far a fit's values are from its recordings. takes: sounds in place of the recordings' (the tests)."""
 
@@ -90,6 +101,7 @@ class Judge:
         # what is heard is as much as our render is long: no recording rings on where ours was not played
         self.real = {s.name: [self._end(x, s.heard) for x in real[s.name]] for s in fit.strokes}
         self.targets = {s.name: Target(self.real[s.name], low=fit.low, heard=s.heard, lone=fit.lone) for s in fit.strokes}
+        self.notes = {s.name: pitch(self.real[s.name][0], fit.note) for s in fit.strokes} if fit.note else {}
         self.levels = {s.name: level(self.real[s.name][0], min(s.heard, .4)) for s in fit.strokes}
 
     @staticmethod
@@ -101,7 +113,8 @@ class Judge:
         s = self.fit.strokes[i]
         try:
             x = self._end(self.fit.play(s, values), s.heard)
-            out = self.targets[s.name](x), level(x, min(s.heard, .4))
+            off = abs(12 * np.log2(pitch(x, self.fit.note) / self.notes[s.name])) if self.fit.note else 0.0
+            out = self.targets[s.name](x) + PITCH * off, level(x, min(s.heard, .4))
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             return FAILED, 0.0
         return out if np.isfinite(out).all() else (FAILED, 0.0)

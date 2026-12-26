@@ -56,7 +56,9 @@ A fit is an entry in `fit/drums.py`: the piece, its strokes, and the values to s
    that ends at the end of its range: such a fit is telling you the range, the physics or the recording is wrong.
 3. **Several strokes, one set of values.** Hard and soft at least. Values that fit one stroke alone are often wrong.
 4. **`low`**, the lowest pitch compared, under the instrument's lowest note. Otherwise a missing low end is not seen.
-5. **`heard`**, no longer than the recording is clean for.
+5. **`note`**, where the instrument's note is, so that it is compared on its own: the loss alone let a snare drum's fall
+   a semitone and a half to better the rest.
+6. **`heard`**, no longer than the recording is clean for.
 
 ## The loss
 

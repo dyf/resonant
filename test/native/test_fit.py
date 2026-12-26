@@ -99,11 +99,22 @@ def known():
 def test_known_values_are_found_again():
     fit, truth, takes = known()
     start = {'fB': 120.0, 't60': 9.0, 'speed': 11.0}
-    r = fits.run(fit, 500, seed=3, workers=4, sigma=.2, takes=takes, start=start)
+    r = fits.run(fit, 800, seed=3, workers=4, sigma=.2, takes=takes, start=start)
     assert r['loss'] < .03 * r['start']['loss']
     assert r['values']['fB'] == pytest.approx(truth['fB'], rel=.01)
     assert r['values']['speed'] == pytest.approx(truth['speed'], rel=.05)
     assert r['values']['t60'] == pytest.approx(truth['t60'], rel=.1)
+
+
+def test_the_note_counts():
+    """a drum out of tune is worse by its note alone, half a point a semitone"""
+    fit, truth, takes = known()
+    j, plain = fits.Judge(fit, takes), fits.Judge(dataclasses.replace(fit, note=None), takes)
+    off = {**truth, 'fB': truth['fB'] * 2**(2 / 12)}
+    x = fit.play(fit.strokes[0], off)
+    semitones = 12 * np.log2(fits.pitch(x, fit.note) / fits.pitch(takes['hard'][0], fit.note))
+    assert 1 < semitones < 2.5
+    assert j.stroke(0, off)[0] - plain.stroke(0, off)[0] == pytest.approx(.5 * semitones, rel=.05)
 
 
 def test_same_seed_same_values():
