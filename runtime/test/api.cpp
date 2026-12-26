@@ -425,6 +425,8 @@ API int rs_kickp_list(KickParams *p, const char *name, const double *v, unsigned
   else if (s == "mount") std::copy_n(v, 3, p->mount.begin());
   else if (s == "pillow") std::copy_n(v, 3, p->pillow.begin());
   else if (s == "airLoss") std::copy_n(v, 2, p->airLoss.begin());
+  else if (s == "floor") std::copy_n(v, 2, p->floor.begin());
+  else if (s == "wires") std::copy_n(v, 9, p->wires.begin());
   else if (s == "topMic") { if (n) p->topMic = std::array<double, 3>{v[0], v[1], v[2]}; else p->topMic.reset(); }
   else return 0;
   return 1;

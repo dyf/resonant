@@ -81,6 +81,8 @@ class Assembly {
   std::size_t size(std::string_view name) const;
   /** The whole block, in words. */
   std::span<const std::uint32_t> block() const { return block_; }
+  /** Everything as a block taken earlier had it. */
+  void restore(std::span<const std::uint32_t> was) { block_.assign(was.begin(), was.end()); }
 
   /** n samples (at most OUT_MAX) with these events; the outputs, in def().outputs order (valid until the next run). */
   std::vector<std::span<const float>> run(unsigned n, const std::vector<AsmEventAt> &events = {});

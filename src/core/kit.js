@@ -17,7 +17,7 @@ export const PIECES = {
     gm: { 35: [null, 1], 36: [null, 1] },
   },
   snare: {
-    inst: 'snare', name: 'Snare', mic: [0.35, 0.5], gain: 0.9, pan: -0.1, key: 'KeyK', at: [0.2, 0.15],
+    inst: 'snare', name: 'Snare', mic: [0.35, 0.5], gain: 0.9, pan: -0.1, key: 'KeyK', at: [0.2112, 0.1584],
     gm: {
       37: [[0.88, 0.2], 0.4],                                // side stick: a light hit near the rim
       38: [null, 1], 40: [[0.6, 0.3], 1],                    // snare, rim shot

@@ -64,7 +64,15 @@ export const KICK_DEFAULTS = {
   direct: 0,                                // 1: topMic is the mic inside the shell: it hears the air's modes up to fmaxCav, the head itself above
   micCut: 0,                                // Hz: what the inside mic itself loses at the low end, 6 dB down twice over here (0: nothing)
   friction: 0,                              // s: the plastic's friction as the head stretches: tension = stretch + friction d(stretch)/dt
+  // the snare's own share of it
+  floor: [0, 0],                            // m, share: how far under the bottom head the floor is, and how much of its sound comes back off it to topMic (0: not heard)
+  wires: [0, 0, 0, 0, 0, 0, 0, 0, 0],       // the snare wires on the bottom head (no weight: none, or thrown off): what they weigh (kg), a wire's own note (Hz), how far
+                                            // the strainer pulls their ends past the head (m), the touch's stiffness (N/m a point) and loss (s), the wires' own losses
+                                            // (1/s; and as they bend, m2/s), how unlike each other they are (share), their length (m)
 };
+/** The snare wires: how many, and the points along each that can touch the head. */
+export const WIRES = 20, POINTS = 28;
+const WIRE_GAP = 0.0022;                    // m, from one wire to the next
 
 let table = null, zeroCache = new Map();
 const J = () => (table ??= besselTable(MMAX + 1, XMAX));
@@ -305,10 +313,11 @@ function closeMic(kept, a, [fm, hm], TOP0) {
  * delay all share is left out). The mic inside the shell (cut: Hz) hears the head this way only above the coupled air's
  * modes, which bring what is below: each mode's share fades in round there; and the delay stays, to lie right with them. The integral round the head is done at every 200 Hz and read between with a cubic;
  * its phase is taken from the middle distance, so it turns slowly from one frequency to the next.
+ * The bottom head (head 1), off the floor, the same way (share: of what comes back).
  */
-function travelMic(kept, a, [fm, hm], TOP0, TOS0, cut = 0) {
+function travelMic(kept, a, [fm, hm], TOP0, TOS0, cut = 0, head = 0, share = 1) {
   let jm = 0, wm = 0, mm = 0;
-  for (const md of kept) if (md.head === 0) { jm = Math.max(jm, md.j); wm = Math.max(wm, md.w); mm = Math.max(mm, md.m); }
+  for (const md of kept) if (md.head === head) { jm = Math.max(jm, md.j); wm = Math.max(wm, md.w); mm = Math.max(mm, md.m); }
   const NR = Math.max(48, Math.ceil(1.5 * jm)), NT = 80, dw = 2 * Math.PI * 200, NF = Math.floor(wm / dw) + 4, rm = fm * a, nm = mm + 1, T = J();
   const R = new Float64Array(NR * NT), ct = new Float64Array(NT * nm);
   let near = Infinity, far = 0;
@@ -334,7 +343,7 @@ function travelMic(kept, a, [fm, hm], TOP0, TOS0, cut = 0) {
   }
   const dA = (a / NR) * ((2 * Math.PI) / NT), n = nm * NR;
   kept.forEach((md, i) => {
-    if (md.head !== 0) return;
+    if (md.head !== head) return;
     const z = md.w / dw, l = Math.floor(z), e = z - l, o = (l * nm + md.m) * NR;
     const g0 = (-e * (e - 1) * (e - 2)) / 6, g1 = ((e + 1) * (e - 1) * (e - 2)) / 2, g2 = (-(e + 1) * e * (e - 2)) / 2, g3 = ((e + 1) * e * (e - 1)) / 6;
     let x = 0, y = 0;
@@ -343,7 +352,7 @@ function travelMic(kept, a, [fm, hm], TOP0, TOS0, cut = 0) {
       x += k * (g0 * A[p] + g1 * A[p + n] + g2 * A[p + 2 * n] + g3 * A[p + 3 * n]);
       y += k * (g0 * B[p] + g1 * B[p + n] + g2 * B[p + 2 * n] + g3 * B[p + 3 * n]);
     }
-    const ph = (md.w * (cut > 0 ? mid : mid - near)) / C_AIR, c = cos(ph), s = sin(ph), k = (RHO / (2 * Math.PI)) * md.norm * dA * above(md.w, cut);
+    const ph = (md.w * (cut > 0 ? mid : mid - near)) / C_AIR, c = cos(ph), s = sin(ph), k = (RHO / (2 * Math.PI)) * md.norm * dA * above(md.w, cut) * share;
     TOP0[i] = k * (x * c - y * s); TOS0[i] = k * (y * c + x * s) * md.w;
   });
 }
@@ -360,7 +369,7 @@ function above(w, cut) {
 function micTurn({ kept, lugs, P, M, TOP0, TOS0 }, psi) {
   const one = (T0) => {
     const w = new Float32Array(M), low = lugs ? lugs.shapes.length : 0;
-    kept.forEach((md, i) => { w[i] = T0[i] * (i < low ? turned(md.sg, md.m * ((P.topMic?.[2] ?? 0) + P.lugTurn)) : cos(md.m * psi)); });
+    kept.forEach((md, i) => { w[i] = T0[i] * (i < low || (md.head === 1 && P.floor[1] > 0) ? turned(md.sg, md.m * ((P.topMic?.[2] ?? 0) + P.lugTurn)) : cos(md.m * psi)); });
     return clean(mixed(lugs, w));
   };
   const w = new Float32Array(2 * M);
@@ -380,7 +389,7 @@ export function micWeights(model, phi) {
 /**
  * The physical system: modes, air modes and couplings. Returns plain arrays.
  */
-export function kickSystem(p = {}) {
+export function kickSystem(p = {}, fs = 48000) {
   const P = { ...KICK_DEFAULTS, ...p }, { a, L } = P, T = J();
   const cB = (2 * Math.PI * a * P.fB) / 2.404825557695773, cR = (2 * Math.PI * a * P.fR) / 2.404825557695773;
   const disc = beaterDisc(P.beatX, P.beatRad);
@@ -390,9 +399,10 @@ export function kickSystem(p = {}) {
   const lugs = P.whole ? lugShapes(P.lugSpread) : null;
   // with uneven lugs the batter's low shapes come first (both turns), then its finer ones (one, turning with the stroke),
   // then the bottom head's (both turns)
+  const topR = P.wires[0] > 0 ? Math.min(P.fmaxR, 0.4 * fs) : P.fmaxR;   // (no shape the simulation's rate can't follow)
   const lists = lugs
     ? [[0, cB, P.fmaxB, P.sigB, 0, 0, LOW], [0, cB, P.fmaxB, P.sigB, 1, 0, LOW], [0, cB, P.fmaxB, P.sigB, 0, LOW, XMAX],
-      [1, cR, P.fmaxR, P.sigR, 0, 0, XMAX], [1, cR, P.fmaxR, P.sigR, 1, 0, XMAX]]
+      [1, cR, topR, P.sigR, 0, 0, XMAX], [1, cR, topR, P.sigR, 1, 0, XMAX]]
     : [[0, cB, P.fmaxB, P.sigB, 0, 0, XMAX], [1, cR, P.fmaxR, P.sigR, 0, 0, XMAX]];
   for (const [head, c, fmax, sig, sg, jLo, jHi] of lists) {
     const jmax = jHi === LOW ? LOW : (2 * Math.PI * fmax * a) / c;
@@ -440,17 +450,97 @@ function overlap(mode, cm, a) {
   return ang * mode.norm * r;
 }
 
+/** The main axes (V's columns, the longest first) of a symmetric n x n matrix and their sizes, by Jacobi's rotations. */
+function mainAxes(C, n) {
+  const V = new Float64Array(n * n);
+  for (let i = 0; i < n; i++) V[i * n + i] = 1;
+  for (let sweep = 0; sweep < 12; sweep++) for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+    const c0 = C[p * n + q];
+    if (c0 === 0) continue;
+    const z = (C[q * n + q] - C[p * n + p]) / (2 * c0), t = (z < 0 ? -1 : 1) / (Math.abs(z) + Math.sqrt(1 + z * z)), c = 1 / Math.sqrt(1 + t * t), s = t * c;
+    for (let i = 0; i < n; i++) { const x = C[i * n + p], y = C[i * n + q]; C[i * n + p] = c * x - s * y; C[i * n + q] = s * x + c * y; }
+    for (let i = 0; i < n; i++) { const x = C[p * n + i], y = C[q * n + i]; C[p * n + i] = c * x - s * y; C[q * n + i] = s * x + c * y; }
+    for (let i = 0; i < n; i++) { const x = V[i * n + p], y = V[i * n + q]; V[i * n + p] = c * x - s * y; V[i * n + q] = s * x + c * y; }
+  }
+  const by = Array.from({ length: n }, (_, i) => i).sort((x, y) => C[y * n + y] - C[x * n + x]), out = new Float64Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out[i * n + j] = V[i * n + by[j]];
+  return { V: out, size: by.map((i) => C[i * n + i]) };
+}
+
+/**
+ * The snare wires: WIRES strings of POINTS points each, side by side across the bottom head's middle, along x, each point
+ * free to lift off the head and push back on it. The wires lie even about both axes, and so do the head's shapes (even or odd),
+ * so four sums over a quarter of the points, one for each class of shape, serve all of them: a quarter of the work.
+ * Across the wires the head is smooth, so a few combinations of each class's rows of points do for all ten (NV: 6
+ * with shapes to 17 kHz, 4 to 8 kHz: what is left out is under 1% of the largest, 40 dB down).
+ *   WV    the combinations: how much of each a row is, class by class
+ *   FQ    each class's shapes in them, at the points of the quarter x > 0, y > 0 (rows: points)
+ *   GG    how far a push at one point moves the head at another within the step, in them, class by class
+ *   GS    the most a point can move for a push of 1 everywhere: what the solver's passes step by
+ */
+function wireModel(P, kept, cls, UDH, h) {
+  const [mass, hz, pull, touch, touchLoss, loss, bendLoss, uneven, len] = P.wires, T = J(), a = P.a, first = kept.findIndex((md) => md.head === 1);
+  const HW = WIRES / 2, HP = POINTS / 2, QP = HW * HP, dx = len / (POINTS + 1), im = (h * h * WIRES * POINTS) / mass;
+  const n = [0, 0, 0, 0];
+  for (let i = first; i < kept.length; i++) n[cls(kept[i])]++;
+  const sum = new Float64Array(QP), ends = [], shapes = [], axes = [];
+  for (let g = 0, at = first; g < 4; at += n[g++]) {
+    const N = n[g], A = new Float32Array(QP * N), C = new Float64Array(HW * HW);
+    for (let q = 0; q < QP; q++) {
+      const x = (HP + (q % HP) + 1) * dx - len / 2, y = (0.5 + Math.floor(q / HP)) * WIRE_GAP, r = Math.sqrt(x * x + y * y) / a, th = Math.atan2(y, x);
+      for (let i = 0; i < N; i++) { const md = kept[at + i]; A[q * N + i] = md.norm * T.at(md.m, md.j * r) * turned(md.sg, md.m * th); }
+    }
+    for (let l = 0; l < HW; l++) for (let k = 0; k <= l; k++) {
+      let z = 0;
+      for (let i = 0; i < HP * N; i++) z += A[l * HP * N + i] * A[k * HP * N + i];
+      C[l * HW + k] = C[k * HW + l] = z;
+    }
+    shapes.push(A); axes.push(mainAxes(C, HW)); ends.push(at + N);
+  }
+  const NV = Math.max(...axes.map(({ size }) => size.filter((s) => s > 1e-4 * size[0]).length));   // (sizes squared)
+  const RP = NV * HP, FQ = new Float32Array(RP * (kept.length - first)), GG = new Float32Array(4 * RP * RP), WV = new Float32Array(4 * HW * NV);
+  for (let g = 0, at = first; g < 4; at += n[g++]) {
+    const N = n[g], o = RP * (at - first), A = shapes[g], { V } = axes[g];
+    for (let l = 0; l < HW; l++) for (let v = 0; v < NV; v++) {
+      const c = (WV[(g * HW + l) * NV + v] = V[l * HW + v]);
+      for (let i = 0; i < HP * N; i++) FQ[o + v * HP * N + i] += c * A[l * HP * N + i];
+    }
+    const at4 = g * RP * RP;
+    for (let q = 0; q < RP; q++) for (let r = 0; r <= q; r++) {
+      let z = 0;
+      for (let i = 0; i < N; i++) z += FQ[o + q * N + i] * UDH[at + i] * FQ[o + r * N + i];
+      GG[at4 + q * RP + r] = GG[at4 + r * RP + q] = z;
+    }
+    for (let q = 0; q < QP; q++) for (let r = 0; r <= q; r++) {   // the same between the points themselves
+      const lq = Math.floor(q / HP), lr = Math.floor(r / HP);
+      let z = 0;
+      for (let v = 0; v < NV; v++) for (let u = 0; u < NV; u++) z += V[lq * HW + v] * V[lr * HW + u] * GG[at4 + (v * HP + (q % HP)) * RP + u * HP + (r % HP)];
+      sum[q] += Math.abs(z); if (r !== q) sum[r] += Math.abs(z);
+    }
+  }
+  // no two wires alike: each its own note and pull, always the same ones
+  let seed = 12345;
+  const some = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return ((seed >>> 8) / 16777216) * 2 - 1; };
+  const wc = new Float32Array(WIRES), wp = new Float32Array(WIRES);
+  for (let l = 0; l < WIRES; l++) { const c = Math.min(0.95, (2 * len * hz * (1 + uneven * some()) * h) / dx); wc[l] = c * c; wp[l] = pull * (1 + uneven * some()); }
+  const ROW = 4 * Math.ceil(HP / 4), GS = new Float32Array(HW * ROW);   // (rows ROW apart, as the solver has them: whole vectors)
+  for (let q = 0; q < QP; q++) GS[Math.floor(q / HP) * ROW + (q % HP)] = sum[q];
+  return { QP, NV, ends, WV, FQ, GG, GS, wc, wp, im, kc: touch, dck: (touchLoss * touch) / h, wloss: loss * h, wbend: (bendLoss * h) / (dx * dx) };
+}
+
 /**
  * The model the engine runs, at simulation rate fs: the kept modes, sorted
  * batter, resonant head, port; per-mode update coefficients; the sparse air
  * coupling; outputs; beater and room parameters.
  */
 export function kickModel(p = {}, fs = 48000) {
-  const sys = kickSystem(p), { P, cav, lugs } = sys, a = P.a, h = 1 / fs, low = lugs ? lugs.shapes.length : 0;
+  const sys = kickSystem(p, fs), { P, cav, lugs } = sys, a = P.a, h = 1 / fs, low = lugs ? lugs.shapes.length : 0;
   // keep batter modes the beater reaches, and any head mode the air reaches
   const airM = new Set(cav.map((c) => c.m));
   // (with uneven lugs: the batter's low shapes, all of them, and the bottom head's; the air pushes the finer ones too little to hear)
-  const nearAir = (md) => airM.has(md.m) && md.w < 2 * Math.PI * 2 * P.fmaxCav;
+  const wired = P.wires[0] > 0;   // (the wires rattle on the bottom head at every pitch: all of its shapes, class by class: wireModel)
+  const cls = (md) => 2 * md.sg + ((md.m + md.sg) & 1);
+  const nearAir = (md) => (wired && md.head === 1) || (airM.has(md.m) && md.w < 2 * Math.PI * 2 * P.fmaxCav);
   const cBatter = (2 * Math.PI * a * P.fB) / 2.404825557695773;
   const reach = lugs ? (md) => (md.head === 0 ? md.j <= LOW : nearAir(md)) : nearAir;
   // the air-reached modes, then batter modes by how strongly the beater drives them, up to maxModes in all; those
@@ -459,7 +549,7 @@ export function kickModel(p = {}, fs = 48000) {
   const byAir = sys.modes.filter(reach), rest = sys.modes.filter((md) => !reach(md) && md.head === 0 && rank(md) > P.keep * sys.kinMax);
   rest.sort((x, y) => rank(y) - rank(x));
   const kept = byAir.concat(rest.slice(0, Math.max(0, P.maxModes - byAir.length)));
-  kept.sort((x, y) => x.head - y.head);
+  kept.sort((x, y) => x.head - y.head || (wired && x.head ? cls(x) - cls(y) : 0));
   const Mb = kept.filter((m) => m.head === 0).length, Mr = kept.length - Mb, port = P.portR > 0;
   const M = kept.length + (port ? 1 : 0);
   const heavy = kept.map((md) => (P.airMass ? airMass(md.m, md.j, md.head ? P.sigR : P.sigB, P) : 1));   // each shape's mass with its air, over its own
@@ -537,6 +627,8 @@ export function kickModel(p = {}, fs = 48000) {
   });
   if (lugs) { KIN.set(landing(kept, lugs, P, M, P.beatX, 0)); VOL.set(mixed(lugs, VOL)); }
   if (P.topMic) { if (lugs) travelMic(kept, a, P.topMic, TOP0, TOS0, P.direct ? P.fmaxCav : 0); else closeMic(kept, a, P.topMic, TOP0); }
+  const under = P.L + 2 * P.floor[0];   // m: how much further the bottom head's sound goes to the mic, by the floor
+  if (P.floor[1] > 0) travelMic(kept, a, [P.topMic[0], P.topMic[1] + under], TOP0, TOS0, 0, 1, P.floor[1]);
   if (port) {
     const i = M - 1, wP = 2 * Math.PI * 60, dec = P.portLoss > 0 ? P.portLoss : wP / (2 * P.portQ), { s0 } = coefs(0, dec);
     A1[i] = 2 / (1 + s0); A2[i] = (1 - s0) / (1 + s0); K1[i] = (2 * s0) / (1 + s0); K2[i] = (2 * s0) / (1 + s0); UD[i] = 1 / (1 + s0); UDH[i] = (h * h) / (1 + s0);
@@ -564,6 +656,7 @@ export function kickModel(p = {}, fs = 48000) {
   return {
     P, fs, h, M, Mb, Mr, port, NC, A1, A2, K1, K2, UD, UDH, LAM, KIN, VOL, W, TOP0, TOS0, TOP: mic.slice(0, M), TOS: mic.slice(M), CW, B1, B2, CUDH, OUT, rowPtr, col, val,
     betaB, betaR, stretch: 1 + (2 * P.friction) / h, room: { Mm, Rm, Mf, Rf, Cf }, beaterMass: P.beaterMass, foot: P.foot, leg: P.leg, back: P.back,
+    floorDelay: P.floor[1] > 0 ? Math.round((under / C_AIR) * fs) : 0, wires: wired ? wireModel(P, kept, cls, UDH, h) : null,
     front: { delay: Math.round((P.L / C_AIR) * fs), gain: RHO / (4 * Math.PI * P.frontDist) },
     ids: kept.map((md, i) => (i < low ? `lug:${i}` : `${md.head}:${md.m}:${md.j.toFixed(6)}${md.sg ? ':s' : ''}`)).concat(port ? ['port'] : []),
     kept, cav, lugs,

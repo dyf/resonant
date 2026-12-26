@@ -336,7 +336,7 @@ API const char *pg_info(Page *p, const char *piece) {
               ",\"busy\":" + (v->busy ? "true" : "false") + ",\"G\":" + std::to_string(g.G) + ",\"R\":" + jnum(g.R) +
               ",\"NN\":" + std::to_string(g.NN) + ",\"cells\":" + std::to_string(g.ix.size()) + ",\"maxG\":" + std::to_string(v->maxGrid()) +
               ",\"fs\":" + jnum(v->fs()) + ",\"K\":" + std::to_string(v->steps()) + ",\"P\":" + P + ",\"engine\":" + jstr(v->view.engine) +
-              ",\"asleep\":" + (v->view.asleep ? "true" : "false") + ",\"modes\":" + std::to_string(v->view.modes) +
+              ",\"asleep\":" + (v->view.asleep ? "true" : "false") + ",\"modes\":" + std::to_string(v->view.modes) + ",\"detail\":" + std::to_string(v->view.detail) +
               ",\"load\":" + jnum(v->view.load) + ",\"gpuLoad\":" + jnum(v->view.gpuLoad) + ",\"timings\":" + std::to_string(v->view.timings) + ",\"string\":" + std::to_string(v->lastString()) + tones + "}";
   });
   return p->text.c_str();

@@ -29,10 +29,11 @@ import { INSTRUMENTS } from '../src/instruments/index.js';
 import { compileGeometry, cppGeometry, cppName } from '../src/lang/geometry.js';
 import { controlInputs, cppControl, cppControlName } from '../src/lang/control.js';
 import { lambdaBound } from '../src/modal/bank.js';
-import { DRUM2, DRUM2_CAP, DRUM2_CARRY } from '../src/parts/drum2.js';
+import { DRUM2, SNARE2, DRUM2_CAP, DRUM2_CARRY } from '../src/parts/drum2.js';
 import { BASS, GUITAR } from '../src/parts/strings.js';
 import { kick } from '../src/instruments/kick.js';
 import { tom } from '../src/instruments/tom.js';
+import { snare } from '../src/instruments/snare.js';
 import { bass, guitar } from '../src/instruments/strings.js';
 import { PIECES } from '../src/core/kit.js';
 import { DRUM_GESTURES } from '../src/instruments/gestures.js';
@@ -42,7 +43,7 @@ import { BASS_KIND, GUITAR_KIND, stringCap } from '../src/strings/wgsl.js';
 import { BASS_DEFAULTS, GUITAR_DEFAULTS } from '../src/strings/model.js';
 
 /** The assemblies the kernels are compiled with (src/engine/c.js emitC). */
-export const ASSEMBLIES = [DRUM2, BASS, GUITAR];
+export const ASSEMBLIES = [DRUM2, SNARE2, BASS, GUITAR];
 const ARRAY_KIND = { coef: 'ArrayKind::coef', state: 'ArrayKind::state', index: 'ArrayKind::index' };
 /** The most each assembly's GPU kernel holds (its kit slot's regions are sized for it), and what a retuning carries. */
 const GPU_CAP = { drum2: [DRUM2_CAP, DRUM2_CARRY], bass: [stringCap(BASS, BASS_DEFAULTS.reach), []], guitar: [stringCap(GUITAR, GUITAR_DEFAULTS.reach), []] };
@@ -162,7 +163,7 @@ const pair = (xy) => (xy ? `std::array<double, 2>{${xy.map(num).join(', ')}}` : 
 
 /** Every instrument's controls (resonant::InstrumentDef) and the kit's pieces (resonant::Piece), for the session. */
 export function instrumentsInc() {
-  const all = [...Object.values(INSTRUMENTS), kick, tom, bass, guitar];
+  const all = [...Object.values(INSTRUMENTS), snare, kick, tom, bass, guitar];
   const control = (c) => {
     if (!c.about) throw new Error(`control ${c.id}: no about (what it does: src/instruments/controls.js)`);
     return `{${str(c.kind)}, ${str(c.id)}, ${'def' in c ? value(c.def) : 'std::nullopt'}, ${str(c.on ?? '')}, ` +
@@ -174,7 +175,7 @@ export function instrumentsInc() {
   const inst = (s) => `  {${str(s.id)}, ${str(s.name)}, ${str(s.kind ?? 'grid')}, {
 ${(s.controls ?? []).map((c) => `    ${control(c)},`).join('\n')}
   },
-   ${list(s.gestures ?? DRUM_GESTURES)}, ${hit(s.hit)}, {${s.grid?.cpu.G ?? 0}, ${num(s.grid?.cpu.R ?? 0)}}, ${rod(s)}},`;
+   ${list(s.gestures ?? DRUM_GESTURES)}, ${hit(s.hit)}, {${s.grid?.cpu.G ?? 0}, ${num(s.grid?.cpu.R ?? 0)}}, ${rod(s)}, ${!!s.cpuOnly}, ${s.detail ? `KhzDetail{${s.detail.live}, ${s.detail.fine}, ${s.detail.min}, ${s.detail.max}}` : 'std::nullopt'}},`;
   const piece = ([id, p]) => {
     if (!all.some((s) => s.id === p.inst)) throw new Error(`piece ${id}: no instrument ${p.inst}`);
     const preset = Object.entries(p.preset ?? {}).map(([k, v]) => `{${str(k)}, ${value(v)}}`).join(', ');

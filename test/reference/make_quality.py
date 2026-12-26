@@ -41,12 +41,13 @@ PLANS = {
     'ride': {'cpu': [36, 44, 52], 'gpu': [36, 48]},
     # (two cymbals of 36 cells each, as the crash's coarsest, and its grid's least; the GPU's 80² runs under real time)
     'hihat': {'cpu': [72, 80], 'gpu': [72]},
-    'snare': {'cpu': [64, 72, 88], 'gpu': [48, 64]},
+    # (kHz: how high its bottom head goes; offline to 17. No GPU engine)
+    'snare': {'cpu': [4, 6, 8, 10, 12, 14], 'gpu': []},
     'drum': {'cpu': [48, 64], 'gpu': [48, 64]},
 }
 # each backend's default: the piece's own grid size there (its spec's grid)
-DEFAULT = {'cpu': {'crash': 36, 'ride': 36, 'hihat': 72, 'snare': 64, 'drum': 64},
-           'gpu': {'crash': 48, 'ride': 48, 'hihat': 72, 'snare': 64, 'drum': 64}}
+DEFAULT = {'cpu': {'crash': 36, 'ride': 36, 'hihat': 72, 'snare': 6, 'drum': 64},
+           'gpu': {'crash': 48, 'ride': 48, 'hihat': 72, 'drum': 64}}
 # costs measured in the page's WebAssembly instead (on a 9900X, the kernel alone): 4 cells to a vector there, 8 natively
 PAGE_COST = {'hihat': {80: 1.28}}
 RATES = (40000, 32000)
@@ -140,7 +141,7 @@ def main(only):
             for G in plan[backend]:
                 t = cost(piece, G) if backend == 'cpu' else None
                 o = {'backend': backend, 'G': G, 'err': round(err(heard(piece, backend, G), ref), 2)}
-                if G == DEFAULT[backend][piece]:
+                if G == DEFAULT[backend].get(piece):
                     o['def'] = True
                     if backend == 'cpu':
                         base = t

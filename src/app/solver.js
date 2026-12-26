@@ -3,7 +3,7 @@ import { QUALITY } from './quality.js';
  * Auto's solver: where each piece runs and how finely, for the whole kit at once, from the room the CPU's threads
  * and the GPU have and what each choice sounds like.
  *
- * An option is a backend and, for a grid instrument, a grid size. What it sounds like is its err (src/app/quality.js:
+ * An option is a backend and, for a grid instrument, a grid size (for the snare, how high its bottom head goes, in kHz). What it sounds like is its err (src/app/quality.js:
  * dB from what the offline renders play, measured natively by test/reference/make_quality.py); what it costs on
  * the CPU, a fraction of a thread, is measured live (a voice's busiest load on its option), or estimated from the
  * table's relative costs, or from the instrument's cpuCost (src/instruments) before anything is measured. A grid's
@@ -16,7 +16,7 @@ import { QUALITY } from './quality.js';
  *          the most, err gained per thread used, weighted by how recently the piece was played, if it still fits:
  *          its busiest load at most UP.share of its share of a thread, the threads together under their cap, and
  *          on the GPU only while the GPU isn't overloaded. A grid size up, or the other backend if that sounds
- *          better (the snare plays 88 on a CPU, 64 on the GPU). A CPU voice must have played its option a while first.
+ *          better (the snare has none there). A CPU voice must have played its option a while first.
  *   Over   the CPU's busiest voice goes a size down; at its coarsest it moves to the GPU (Auto); with nowhere to go,
  *          the whole kit's simulation rate goes a step down (48, 40, 32 kHz; what it costs each piece is small:
  *          quality.js rates). The GPU overloaded (batches over GPU_OVER.load of their sound's time for a few seconds):
@@ -60,7 +60,7 @@ export class Solver {
   sizes(piece, own = {}) {
     const out = {};
     if (!this.q.pieces[piece]) return out;
-    for (const b of ['cpu', 'gpu']) if (own[b] == null) out[b] = this.option(piece, b).G;
+    for (const b of ['cpu', 'gpu']) if (own[b] == null && this.options(piece, b).length) out[b] = this.option(piece, b).G;
     return out;
   }
   /** Where Auto puts a piece: where an overload moved it, else where the solver moved it, else first. */
@@ -122,7 +122,7 @@ export class Solver {
       // a CPU voice's measured load on what it plays: what its moves are judged by
       if (v.backend === 'cpu' && !(here && here.G === v.G && here.seconds >= UP.seconds)) continue;
       const load = v.backend === 'cpu' ? this.cpuCost(v.piece, v.spec, cur) : 0;
-      const backends = v.fixed || this.moved.has(v.piece) || !gpu ? [v.backend] : ['cpu', 'gpu'];
+      const backends = v.fixed || this.moved.has(v.piece) || !gpu || v.spec.cpuOnly ? [v.backend] : ['cpu', 'gpu'];
       for (const b of backends) {
         if (v.own?.[b] != null && b === v.backend) continue;   // its size is its own
         if (b === 'gpu' && this.gpuBusy) continue;

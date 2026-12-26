@@ -18,10 +18,11 @@ import { jsSource } from '../src/lang/geometry.js';
 import { jsSource as controlSource } from '../src/lang/control.js';
 import { kick } from '../src/instruments/kick.js';
 import { tom } from '../src/instruments/tom.js';
+import { snare } from '../src/instruments/snare.js';
 import { buildRuntime } from './runtime.js';
 
 // every instrument's geometry as JavaScript, precompiled: the bundles then carry no language compiler (geometry.js)
-const GEOMETRY = JSON.stringify(Object.fromEntries([...Object.values(INSTRUMENTS), kick, tom].map((s) => [s.id, jsSource(s)])));
+const GEOMETRY = JSON.stringify(Object.fromEntries([...Object.values(INSTRUMENTS), snare, kick, tom].map((s) => [s.id, jsSource(s)])));
 // and their controls as physics (src/lang/control.js)
 // the GPU kernels as templates (src/engine/wgsl-template.js): the page expands them, as the C++ host does
 const WGSL = JSON.stringify(wgslTemplates());

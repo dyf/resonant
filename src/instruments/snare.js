@@ -1,106 +1,61 @@
-import { lit } from '../lang/geometry.js';
-import { controlOf } from '../lang/control.js';
-import { DAMPING, MALLET, slider, choice, about } from './controls.js';
+import { kickModel, kickDisplay } from '../kick/model.js';
+import { tom } from './tom.js';
+import { slider, choice } from './controls.js';
+import { exp, log, pow } from '../engine/math.js';   // portable: the C++ runtime computes the same (runtime/src/instruments.cpp)
 
 /**
- * Snare drum: a 14" head (the membrane of drum.js, tuned higher) with snare wires lying against it. Each
- * cell under the wires carries a bit of wire: a light mass held up against the head by the strainer
- * (a spring towards a rest position just past the head, so the wires press on it) that can only push, never
- * pull. A soft stroke moves the head less than the wires' preload and they ride along with it; a firm one
- * throws the head away from the wires faster than their spring can follow, and they slap back against it,
- * over and over: the buzz. Throwing the snares off removes them.
+ * Snare drum: a tom's two heads, shell and air (tom.js, src/kick/model.js) at a 14" snare's size, its thin bottom head
+ * with 20 steel wires lying across it (src/parts/components.js wires). Each wire is a string of its own, held by the
+ * strainer a little past the head so that it presses on it; the head throws the wires off and they slap back, all along
+ * their length and never quite together: the buzz. A mic over the kit hears that from below, off the floor.
  *
- * The buzz is a noise only if the slaps land out of step. Each cell's bit of wire has its own frequency (a
- * fixed spread over 1..SPREAD times the base, field wk): with one frequency for every cell they all came back
- * together, and the "buzz" was a low thud on the head's tone, a tom's sound. The wires are heavy enough
- * (mr) for their slaps to carry, yet light enough to let the head ring: at two and a half times the mass they stopped its tones
- * from 250 Hz to 1 kHz in a quarter of a second. The head keeps its high partials longer than a tom's, where the slaps live.
- *
- * One head stands for both (on a real snare the wires touch the bottom head, which the air in the shell
- * drives from the struck one): the wires press on the head the stick hits. Same update on both engines.
- *
- * Displacement is in the drum's own units; positive is up, away from the wires (a stroke pushes the head down). Wire quantities per step, so the buzz doesn't change with the simulation rate:
- *   kw  the wires' base spring (times wk per cell), kc the contact stiffness (half the stiffest the explicit
- *       step allows: at the limit the wires chatter on by themselves after the head is quiet),
- *   pa  how hard the strainer presses each bit of wire on the head (the snare tension), mr the wires' mass per
- *       head mass, dw the wires' damping (they are coiled springs rubbing on each other), dc what a slap loses:
- *       a loss while a wire is pressed into the head. Without it the wires bounced on at full strength for as long as
- *       the head's note threw them, a buzz 10 dB over recorded ones at 4 and 8 kHz from 0.1 to 0.3 s.
+ * Its values were fitted to a recorded snare (Virtuosity Drums) struck hard and softly, with its wires on and thrown off:
+ * one drum for all four; the stick, its speed, the mic and the floor too.
  */
-const BAND = 0.36;   // the wires cover the middle of the head, |y| < BAND radii (a 14" head, ~5" of wires)
-const SPREAD = 6;    // each cell's bit of wire rings at 1..SPREAD times the strainer's base frequency
+const MIC = [1.824, 0.958, 0.911], CLOSE = [0.75, 0.06, 2.2];   // over the kit, and close: fraction of the radius from the axis, m up, angle
+
 export const snare = {
+  ...tom,
   id: 'snare',
   name: 'Snare',
   controls: [
-    slider('tension', 'Tension', ['fat, low', 'crisp, high'], 0.66, { about: 'The head\'s tension: its note from about 145 to 300 Hz on the drum (230 Hz by default).' }),
-    choice('snares', 'Snares', [[1, 'On'], [0, 'Off']], 1, { about: 'The wires against the head: on, the buzz; off, a ringing tom-like note.' }),
-    slider('wires', 'Snare tension', ['loose, long buzz', 'tight, short'], 0.5,
-      { about: 'How hard the strainer holds the wires to the head: loose, they buzz long and loose; tight, short and crisp, and they choke the head sooner.' }),
-    about(DAMPING, 'How long the head rings: 2.3 s at 0, 0.12 s at 1, with the snares off (the wires damp it more).'),
-    about(MALLET, 'What strikes it: felt touches the head for about 2.7 ms, a wood stick 0.2 ms, with a sharper crack.'),
+    slider('tension', 'Tension', ['fat, low', 'crisp, high'], 0.55, { about: 'The top head\'s tension: its note in a vacuum from 180 to 340 Hz (255 Hz by default); the air on it brings that down by about a quarter.' }),
+    slider('reso', 'Bottom head', ['looser', 'tighter'], 0.5, { about: 'The bottom head\'s tuning against the top: from a major third above it to nearly an octave. It is a fifth above by default, as on the recorded drum.' }),
+    choice('snares', 'Snares', [[1, 'On'], [0, 'Off']], 1, { about: 'The 20 steel wires against the bottom head: on, the buzz; off, a ringing tom-like note.' }),
+    slider('wires', 'Snare tension', ['loose', 'tight'], 0.5, { about: 'How tightly the strainer pulls the wires, from a quarter to four times the recorded drum\'s tension. Tighter wires press harder on the head and come back to it sooner.' }),
+    slider('damp', 'Damping', ['open', 'muffled'], 0, { about: 'Muffling on the heads: with none (0) they die as the recorded drum\'s do.' }),
+    slider('hard', 'Stick', ['felt mallet', 'wood tip'], 0.8, { on: 'setBeater', about: 'What strikes it: a felt mallet is soft and round; a wood tip has a sharp crack.' }),
+    choice('kmic', 'Microphone', [['over', 'Over the kit'], ['top', 'Close, over the head'], ['front', '1 m in front']], 'over',
+      { on: 'setKickMic', about: 'Where it is heard from: over the kit, a metre above the head and off to one side; close, 6 cm over the head by the rim; 1 m in front (the heads\' pumping only: no buzz).' }),
   ],
-  look: 0,
-  prefer: 'cpu', cpuCost: 0.33,   // where Auto runs it: CPU threads play it at ~3× real time
-  output: { pickup: 'velocity', gain: 48 },   // a close mic: the head's velocity carries the wires' buzz
-  grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 }, fine: 88 },
-  stepsPerSample: { gpu: 2, cpu: 2 },   // the tests' fixed step count (the page uses steps())
-  params: ['c2', 's0', 's1', 'kw', 'kc', 'pa', 'mr', 'dw', 'dc', 'son'],
-  ramps: ['c2'],                   // glides through a batch when the control moves (engine/params.js)
-  fields: ['sn', 'wk'],            // 1 under the wires; each cell's wire stiffness, times the base
-  carries: ['lp', 'w', 'wo'],      // previous Laplacian (loss); the wire's displacement now and a step ago
-  helpers: [],
-  geometry: {   // in the instrument language (src/lang/geometry.js); spot(x, y): a fixed pseudo-random number in [0, 1) for a place
-    mask: 'return hypot(x, y) < 1.0;',
-    fields: {
-      sn: `var v = 0.0; if (abs(y) < ${lit(BAND)} && hypot(x, y) < 0.93) { v = 1.0; } return v;`,
-      wk: `return pow(${lit(SPREAD)}, 2.0*spot(x, y));`,   // frequency 1..SPREAD × base, log-uniform: stiffness its square
-    },
-  },
-  hit: { width: [0.025, 0.05], seconds: [0.0002, 0.0025], amp: 0.5 },   // width (radii) and duration (s): a + b (1 - hard)
-  finger: { damp: 0.03 },
+  cpuCost: 0.6,                 // live (detail); its wires are most of that
+  // how high its bottom head goes (kHz): the wires rattle it at every pitch, and its shapes to 17 kHz take more than a thread in
+  // the page. Live as far as there is room (Auto's steps, src/app/quality.js), offline all the way
+  detail: { live: 6, fine: 17, min: 4, max: 17 },
+  cpuOnly: true,                // there is no GPU engine for the wires: they read too much memory each sample for one
+  outGain: { inside: 1 / 400, front: 1 / 24, top: 1 / 440, over: 1 / 100 },
 
-  fundamental: (ui) => 120 * 2 ** (1.3 * ui.tension),   // 120–295 Hz
-  // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
-  control: {
-    inputs: { tension: null, damp: null, wires: 0.5, snares: 1 },
-    extra: ['_c'],
-    steps: `return max(1.0, ceil((120.0 * pow(2.0, 1.3 * tension) * R) / (0.3828 * fs * 0.68) - 1e-9));`,
-    params: `
-      let c = min(0.68, (120.0 * pow(2.0, 1.3 * tension) * R) / (0.3828 * fs * K));
-      let T60 = 0.12 + 2.2 * pow(1.0 - damp, 1.6);
-      let r = (K * fs) / 48000.0;                         // steps per 48 kHz sample
-      // the wires' base ring, Hz (each cell's is 1..SPREAD times it): a tight strainer holds them stiffer
-      $kw = pow(6.283185307179586 * (100.0 + 100.0 * wires) / (fs * K), 2.0);
-      // how hard the strainer presses each bit of wire on the head (an acceleration per step^2): tighter, harder.
-      // Firm enough that the wires come to rest on the head within a few tenths of a second, as recorded ones do
-      $pa = pow(6.283185307179586 * (120.0 + 380.0 * wires) / (fs * K), 2.0) * 0.045;
-      // the head keeps its high partials longer than a tom's: the wires' slaps live up there
-      $c2 = c * c; $s0 = 6.9 / (T60 * fs * K); $s1 = (0.15 * (0.0004 + 0.0035 * damp) * 48000.0) / (fs * K); $_c = c;
-      $kc = 0.5 / (r * r); $mr = 0.2; $dw = (0.00005 + 0.0001 * wires) / r; $dc = 0.015 / r; $son = snares;`,
+  modelParams(ui) {
+    const a = 0.1681, fB = 255.3 * pow(1.889, ui.tension - 0.55), damp = ui.damp, on = (ui.snares ?? 1) > 0;
+    return {
+      a, L: 0.1004, sigB: 0.6, sigR: 0.09369, HB: 0.0002423, HR: 0.00007311,
+      whole: 1, lugSpread: 0.25, lugTurn: 3.563, mount: [0.2822, 36.46, 0.129], airMass: 1,
+      fB, fR: fB * 1.513 * pow(1.5, (ui.reso ?? 0.5) - 0.5),
+      t60: 3.418 * pow(0.04, damp), hfDb: 290.9 * pow(10, damp), hfLevel: 2885, friction: 0.0007958,
+      portR: 0, beatX: a * 0.264, beatRad: 0.00557, beaterMass: 0.01266,
+      strikeAt: [0.05, 0.3, 0.55, 0.8, 0.92],
+      fmaxB: 14000, fmaxR: on ? 17000 : 4000, fmaxCav: 2000, maxModes: 4000,
+      mic: [a / 3, 0, 0.1], frontDist: 1, topMic: ui.kmic === 'top' ? CLOSE : MIC, floor: [0.594, 0.9292],
+      // kg, Hz, m, N/m, s, 1/s, m2/s, share, m
+      wires: on ? [0.02866, 28.9 * pow(4, (ui.wires ?? 0.5) - 0.5), 0.00002973, 23400, 4.076e-7, 0.5, 0.0003199, 0.5304, 0.2419] : [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    };
   },
-  steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
-  setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },
-  pitch(ui, fs, K, R, p) { return (0.3828 * p._c * fs * K) / R; },
-  noPitch: ['By ear', ''],
-
-  update: `
-    let c = U(0,0); let l = U(-1,0); let r = U(1,0); let d = U(0,-1); let t = U(0,1);
-    let lap = l + r + d + t - 4.0*c;
-    let sd = $s0 + fingerDamp;
-    // the wires lie below the head (positive is up, away from them): each bit is pulled up by the strainer
-    // towards a rest just above the head, and the head stops it; contact pushes only, never pulls
-    let on = $son * F_sn(0,0);
-    let w = C_w;
-    var f = 0.0;                                       // the wire is pressing into the head: a spring, and a loss on the way in and out
-    if (w > c) { f = max(0.0, $kc*(w - c) + $dc*((w - C_wo) - (c - PREV))); }
-    // this cell's wire: its own stiffness, and the strainer's press (the same in every cell)
-    let wn = 2.0*w - C_wo - $kw*F_wk(0,0)*w + $pa - f - $dw*(w - C_wo);
-    // on the head: the wires' push, less what they press with at rest (the head sits balanced against them)
-    let fw = on * $mr * (f - $pa);
-    un = (2.0*c - (1.0 - sd)*PREV + $c2*lap + $s1*(lap - C_lp) + fw) / (1.0 + sd) - hitF - fingerForce;
-    C_lp = lap;
-    C_wo = on * w;
-    C_w = on * wn;
-  `,
+  /** Stick contact: a felt mallet (soft) to a wooden tip (stiff, quick); 0.8: the recorded drum's stick. */
+  beater(hard) {
+    return { K: exp((1 - hard / 0.8) * log(2e7) + (hard / 0.8) * log(1767000000)), p: 2.3 - Math.min(hard, 0.8), lam: 0.265 - 0.114375 * hard };
+  },
+  speed: (vel) => 12 * vel,
+  hold: 15,
+  build(ui, fs) { return kickModel(this.modelParams(ui), fs); },
+  display: (model, grid) => kickDisplay(model, grid, 900),
 };

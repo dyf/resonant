@@ -202,6 +202,7 @@ struct View {
   double gpuLoad = -1;   // a GPU voice: the kit's own share of its batches' audio time on the GPU (timestamps; -1 unknown)
   unsigned timings = 0;  // a GPU voice: batches timed so far (load and gpuLoad are the last's)
   unsigned modes = 0;
+  unsigned detail = 0;   // kHz, where that is its measure (InstrumentDef::detail)
   std::optional<std::pair<double, double>> beater;
   double turn = 0;   // the kick's picture turns to the last stroke's angle
 };
@@ -273,6 +274,8 @@ class Voice {
   void postMix();
   Audio &audio();
   double rand();
+  /** The piece this voice plays. */
+  std::string pieceOf() const;
 
   Session &session_;
   std::shared_ptr<Settings> ui_;
