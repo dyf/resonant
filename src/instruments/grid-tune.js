@@ -1,6 +1,6 @@
 /* Made by test/reference/grid_tune.js: for each grid size, the factor on the stiffness per step (mu) that puts
    the plate's lowest 16 tones where the tuned grid (ref) has them (the median of their ratios). */
 export const GRID_TUNE = {
-  hihat: { ref: 88, mu: { 24: 1.3019, 28: 1.2049, 32: 1.1376, 36: 1.0774, 40: 1.0025, 42: 0.978, 44: 1.0028, 48: 0.9914, 52: 0.9935, 56: 0.9782, 60: 0.9866, 64: 1.0405, 72: 1.0292, 80: 1.0232, 88: 1 } },
+  hihat: { ref: 128, mu: { 72: 1.1133, 80: 1.0964, 88: 1.0815, 96: 1.0638, 104: 1.0439, 112: 1.0373, 120: 1.0266, 128: 1 } },
   cymbal: { ref: 64, mu: { 36: 1.1133, 40: 1.0964, 44: 1.0815, 48: 1.0638, 52: 1.0439, 56: 1.0373, 60: 1.0266, 64: 1 } },
 };

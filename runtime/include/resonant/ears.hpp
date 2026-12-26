@@ -61,4 +61,12 @@ StickSound stickSound(const Grid &grid, std::uint32_t mk, double height, double 
 /** mk: the page's microphone cell; height above the plate in its radii; travel: samples sound takes to cross a radius. */
 EarTable earTable(const Grid &grid, std::uint32_t mk, double height, double travel);
 
+/**
+ * Two plates face to face (Spec::plate), `grid` that of one of them: what half their difference sends (each cell as in an
+ * endless wall), and the air blown out between them at the rim. By delay as EarTable's, `first` from it; the sources are the
+ * kernels' (stick.js speeds): the difference's cells begin 5/4 NN in, the rim's air 9/4 NN.
+ */
+struct PairTable { std::vector<std::uint32_t> start, source; std::vector<float> weight; };
+PairTable pairTable(const Grid &grid, std::uint32_t mk, double height, double travel, double first);
+
 }  // namespace resonant

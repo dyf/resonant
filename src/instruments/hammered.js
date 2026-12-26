@@ -58,7 +58,8 @@ export const SPOTS = [
   [-0.6422, 0.7275, -0.3243], [0.4987, -0.4267, 0.8686], [0.3525, -0.1683, 0.1432], [-0.5942, 0.395, 0.7548], [-0.0186, -0.7548, -0.1312],
   [-0.5408, 0.6107, 2.3935], [0.4571, 0.6599, -1.028], [-0.1777, -0.0908, -1.3622], [0.6707, 0.4048, 0.2745], [-0.4873, -0.8048, 1.4296],
 ];
-/** Geometry helper (src/lang/geometry.js) thick(x, y, w): the spots summed, each w radii wide; about 1 rms over the disc. */
-export const THICK = { name: 'thick', args: ['x', 'y', 'w'], body: `let q = -0.5/(w*w); var s = 0.0;
-${SPOTS.map(([a, b, h]) => `s = s + ${lit(h)}*exp(q*((x - ${lit(a)})*(x - ${lit(a)}) + (y - ${lit(b)})*(y - ${lit(b)})));`).join('\n')}
-return s/(sqrt(${lit(SPOTS.length)})*w);` };
+/** Geometry helper (src/lang/geometry.js) name(x, y, w): the spots summed at these heights, each w radii wide; about 1 rms over the disc. */
+export const thickOf = (name, heights) => ({ name, args: ['x', 'y', 'w'], body: `let q = -0.5/(w*w); var s = 0.0;
+${SPOTS.map(([a, b], i) => `s = s + ${lit(heights[i])}*exp(q*((x - ${lit(a)})*(x - ${lit(a)}) + (y - ${lit(b)})*(y - ${lit(b)})));`).join('\n')}
+return s/(sqrt(${lit(SPOTS.length)})*w);` });
+export const THICK = thickOf('thick', SPOTS.map((p) => p[2]));

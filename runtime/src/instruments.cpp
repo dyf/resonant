@@ -287,7 +287,7 @@ const std::map<std::string, Chord, std::less<>> &chords() {
 
 const PedalRates &pedalRates() {
   constexpr double TAU = 2 * std::numbers::pi;
-  static const PedalRates r{TAU * 12, TAU * 40, TAU * 200, TAU * 25};
+  static const PedalRates r{TAU * 12, TAU * 40, TAU * 37.4, TAU * 25};
   return r;
 }
 

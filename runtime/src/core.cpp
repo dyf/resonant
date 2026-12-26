@@ -31,20 +31,38 @@ void Core::setup(Grid grid) {
   std::copy(grid_.lo.begin(), grid_.lo.end(), at<std::uint32_t>(A_ROW_LO));
   std::copy(grid_.hi.begin(), grid_.hi.end(), at<std::uint32_t>(A_ROW_HI));
   for (std::size_t f = 0; f < spec_.fields.size(); f++) std::copy(grid_.fields[f].begin(), grid_.fields[f].end(), at<float>(A_FIELD + int(f)));
-  if (spec_.shell) { const std::vector<float> s = shellShapes(grid_); std::copy(s.begin(), s.end(), at<float>(A_SHELL)); }
+  if (spec_.plate > 0) plate_ = plateGrid(grid_, spec_.plate);
+  if (spec_.shell && spec_.plate > 0) {   // each plate's own shapes, in its cells
+    const std::vector<float> s = shellShapes(plate_);
+    float *to = at<float>(A_SHELL);
+    std::fill(to, to + SHELL_SHAPES * grid_.NN, 0.0f);
+    const std::size_t G = grid_.G, H = G / 2;
+    for (std::size_t a = 0; a < SHELL_SHAPES; a++)
+      for (const std::uint32_t k : plate_.ix) {
+        const std::size_t q = a * grid_.NN + (k / H + H / 2) * G + k % H;
+        to[q] = to[q + H] = s[a * plate_.NN + k];
+      }
+  } else if (spec_.shell) { const std::vector<float> s = shellShapes(grid_); std::copy(s.begin(), s.end(), at<float>(A_SHELL)); }
   reset();
 }
 
 void Core::listen(std::uint32_t mk, double height, double travel, double strike, double fs) {
   if (ear_[0] == mk && ear_[1] == height && ear_[2] == travel && ear_[3] == strike && ear_[4] == fs) return;
-  const EarTable t = earTable(grid_, mk, height, travel);
+  const std::uint32_t cell = spec_.plate > 0 ? plateCell(grid_, mk) : mk;
+  const EarTable t = earTable(heard(), cell, height, travel);
   std::copy(t.start.begin(), t.start.end(), at<std::uint32_t>(A_EAR_START));
   std::copy(t.source.begin(), t.source.end(), at<std::uint32_t>(A_EAR_SOURCE));
   std::copy(t.weight.begin(), t.weight.end(), at<float>(A_EAR_WEIGHT));
   std::copy(t.shape.begin(), t.shape.end(), at<float>(A_EAR_SHAPE));
+  if (spec_.plate > 0) {
+    const PairTable q = pairTable(plate_, cell, height, travel, t.first);
+    std::copy(q.source.begin(), q.source.end(), at<std::uint32_t>(A_EAR_SOURCE) + t.source.size());
+    std::copy(q.weight.begin(), q.weight.end(), at<float>(A_EAR_WEIGHT) + t.source.size());
+    std::transform(q.start.begin(), q.start.end(), at<std::uint32_t>(A_EAR_PAIR), [&](std::uint32_t s) { return s + std::uint32_t(t.source.size()); });
+  }
   std::copy(t.late.begin(), t.late.end(), at<float>(A_EAR_LATE));
   *at<std::uint32_t>(A_EAR_TAPS) = t.taps;
-  const StickSound s = stickSound(grid_, mk, height, travel, strike, fs, t.first);
+  const StickSound s = stickSound(heard(), cell, height, travel, strike, fs, t.first);
   std::copy(s.sound.begin(), s.sound.end(), at<float>(A_STICK_SOUND));
   *at<std::uint32_t>(A_STICK_TAPS) = s.taps;
   ear_[0] = mk; ear_[1] = height; ear_[2] = travel; ear_[3] = strike; ear_[4] = fs;
@@ -75,6 +93,12 @@ unsigned Core::reach() const {
   const std::uint32_t *start = at<const std::uint32_t>(A_EAR_START);
   unsigned n = 0;
   while (n < EAR_RING && start[n] < start[EAR_RING]) n++;
+  if (spec_.plate > 0) {
+    const std::uint32_t *pair = at<const std::uint32_t>(A_EAR_PAIR);
+    unsigned m = 0;
+    while (m < EAR_RING && pair[m] < pair[EAR_RING]) m++;
+    n = std::max(n, m);
+  }
   return std::max({n, unsigned(*at<const std::uint32_t>(A_EAR_TAPS)), unsigned(*at<const std::uint32_t>(A_STICK_TAPS))});
 }
 
@@ -83,6 +107,7 @@ void Core::reset() { spec_.kernels.reset(S_.get()); }
 void Core::copyFrom(const Core &o) {
   if (&o.spec_ != &spec_) throw std::invalid_argument("copyFrom: another instrument's core");
   grid_ = o.grid_;
+  plate_ = o.plate_;
   std::copy(o.ear_, o.ear_ + 3, ear_);
   std::memcpy(S_.get(), o.S_.get(), spec_.kernels.size());   // the state holds no pointers
 }
@@ -129,7 +154,7 @@ void Core::setState(std::span<const float> c, std::span<const float> p, const st
     if (it != carries.end()) std::copy(it->second.begin(), it->second.end(), at<float>(A_CARRY + int(i)));
   }
   if (!e.empty()) std::copy(e.begin(), e.end(), energy().begin());
-  if (spec_.shell) at<float>(A_SHELL_WAS)[SHELL_SHAPES] = 0;   // (a sample ago was another state)
+  if (spec_.shell) at<float>(A_SHELL_WAS)[SHELL_SHAPES * (spec_.plate > 0 ? 2 : 1)] = 0;   // (a sample ago was another state)
   if (spec_.coupling != CouplingKind::none) spec_.kernels.vkInit(S_.get());
 }
 

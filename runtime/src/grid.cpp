@@ -39,7 +39,37 @@ void maskTexture(Grid &g) {
 
 Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape) {
   const Outline &o = outlineOf(spec, shape);
-  return buildGrid(o.inside, o.fields, G, R, o.freeEdge);
+  Grid g = buildGrid(o.inside, o.fields, G, R, o.freeEdge);
+  if (spec.least >= 0) {
+    std::vector<float> &f = g.fields[std::size_t(spec.least)];
+    float m = std::numeric_limits<float>::infinity();
+    for (std::uint32_t k : g.ix) m = std::min(m, f[k]);
+    for (std::uint32_t k : g.ix) if (f[k] < 1e8f) f[k] = float(double(f[k]) - double(m));
+  }
+  return g;
+}
+
+Grid plateGrid(const Grid &grid, double plate) {
+  const unsigned G = grid.G, H = G / 2;
+  Grid g;
+  g.G = H; g.R = grid.R * plate; g.NN = std::size_t(H) * H;
+  g.inside.assign(g.NN, 0);
+  g.lo.assign(H, 0);
+  g.hi.assign(H, 0);
+  for (unsigned j = 0; j < H; j++)
+    for (unsigned i = 0; i < H; i++) {
+      if (!grid.inside[std::size_t(j + H / 2) * G + i]) continue;
+      if (!g.hi[j]) g.lo[j] = i;
+      g.hi[j] = i + 1;
+      g.inside[std::size_t(j) * H + i] = 1;
+      g.ix.push_back(j * H + i);
+    }
+  return g;
+}
+
+std::uint32_t plateCell(const Grid &grid, std::uint32_t k) {
+  const unsigned G = grid.G, H = G / 2, j = std::clamp(k / G, H / 2, H / 2 + H - 1) - H / 2;
+  return j * H + k % G % H;
 }
 
 Grid roundGrid(unsigned G, double R) {

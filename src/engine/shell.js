@@ -27,6 +27,7 @@ export function cShell(spec, p) {
   const N = SHELL_SHAPES, Q = `Q.${spec.shell}`;
   const rows = (j0, j1, body) => `for (ix j = ${j0}; j < ${j1}; j++) { ix lo = ${p}LO[j], hi = ${p}HI[j]; KIT_PAD(lo, hi, G); KIT_ROW for (ix i = lo; i < hi; i++) { const ix k = j*G + i; ${body} } }`;
   const three = (f) => [0, 1, 2].map(f).join(' ');
+  if (spec.plate) return cShellPair(spec, p, N, Q, rows, three);
   return {
     // SH: the shapes; SB: each band's share of each sum; SW: the sums a sample ago, and whether there were any
     arrays: [[`${p}SH`, 'float', `${N}*GM*GM`], [`${p}SB`, 'float', `KIT_NB*${N}u`], [`${p}SW`, 'float', `${N + 1}`]],
@@ -53,6 +54,39 @@ export function cShell(spec, p) {
       }
     }`,
     store: `for (int i = 0; i < ${N + 1}; i++) ${p}SW[i] = SW[i];`,
+  };
+}
+
+/** The same for two plates side by side (spec.plate: src/instruments/hihat.js), each with its own smooth part. */
+function cShellPair(spec, p, N, Q, rows, three) {
+  // plate w's half of the rows j0 .. j1, in whole vectors that stay within it
+  const half = (j0, j1, body) => `for (ix j = ${j0}; j < ${j1}; j++) { ix lo = ${p}LO[j], hi = ${p}HI[j]; if (hi <= lo) continue; hi -= H; KIT_PAD(lo, hi, H); lo += w*H; hi += w*H; KIT_ROW for (ix i = lo; i < hi; i++) { const ix k = j*G + i; ${body} } }`;
+  const kr = spec.params.includes('kr') ? 'if (a < 3u) z *= 1 - Q.kr;' : '';
+  return {
+    arrays: [[`${p}SH`, 'float', `${N}*GM*GM`], [`${p}SB`, 'float', `KIT_NB*${2 * N}u`], [`${p}SW`, 'float', `${2 * N + 1}`]],
+    addr: `case 37: return ${p}AT(${p}SH); case 38: return ${p}AT(${p}SW);`,
+    reset: `for (ix i = 0; i < ${2 * N + 1}u; i++) ${p}SW[i] = 0;`,
+    start: `
+  float SW[${2 * N + 1}]; for (int i = 0; i < ${2 * N + 1}; i++) SW[i] = ${p}SW[i];`,
+    pre: `
+    if (s % Q.K == 0u && ${Q} > 0) {   /* the smooth part of each plate's bending, and where it is heading (src/engine/shell.js) */
+      const float *Au = A + U; const ix H = G/2u;
+      for (unsigned b = bA; b < bZ; b++) for (ix w = 0; w < 2u; w++) for (ix a = 0; a < ${N}u; a += 3u) {
+        const float ${[0, 1, 2].map((n) => `*q${n} = ${p}SH + (a + ${n}u)*NN`).join(', ')}; float z0 = 0, z1 = 0, z2 = 0;
+        ${half(`${p}BAND[b]`, `${p}BAND[b + 1u]`, `const float x = Au[k]; ${three((n) => `z${n} += q${n}[k]*x;`)}`)}
+        ${three((n) => `${p}SB[b*${2 * N}u + w*${N}u + a + ${n}u] = z${n};`)}
+      }
+      SYNC();
+      float now[${2 * N}], go[${2 * N}];
+      for (ix w = 0; w < 2u; w++) for (ix a = 0; a < ${N}u; a++) { const ix n = w*${N}u + a; float z = 0; for (unsigned b = 0; b < KIT_NB; b++) z += ${p}SB[b*${2 * N}u + n]; ${kr} now[n] = z; go[n] = SW[${2 * N}] > 0 ? (z - SW[n])/(float)Q.K : 0; SW[n] = z; }
+      SW[${2 * N}] = 1;
+      ${rows('jA', 'jZ', 'C_wh[k] = 0; C_dw[k] = 0;')}
+      for (ix w = 0; w < 2u; w++) for (ix a = 0; a < ${N}u; a += 3u) {
+        const ix n = w*${N}u + a; const float ${[0, 1, 2].map((n) => `*q${n} = ${p}SH + (a + ${n}u)*NN, n${n} = now[n + ${n}u], g${n} = go[n + ${n}u]`).join(', ')};
+        ${half('jA', 'jZ', `C_wh[k] += ${[0, 1, 2].map((n) => `n${n}*q${n}[k]`).join(' + ')}; C_dw[k] += ${[0, 1, 2].map((n) => `g${n}*q${n}[k]`).join(' + ')};`)}
+      }
+    }`,
+    store: `for (int i = 0; i < ${2 * N + 1}; i++) ${p}SW[i] = SW[i];`,
   };
 }
 

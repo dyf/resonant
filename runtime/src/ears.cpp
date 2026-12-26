@@ -251,6 +251,32 @@ EarTable earTable(const Grid &grid, std::uint32_t mk, double height, double trav
   return out;
 }
 
+PairTable pairTable(const Grid &grid, std::uint32_t mk, double height, double travel, double first) {
+  const unsigned G = grid.G;
+  const auto at = [&](double i) { return (i + 0.5 - G / 2.0) / grid.R; };
+  const double n = double(grid.ix.size()), mx = EAR_REACH * at(mk % G), my = EAR_REACH * at(mk / G);
+  std::vector<std::vector<std::pair<std::uint32_t, float>>> taps(EAR_RING);
+  for (std::uint32_t k : grid.ix) {
+    const double x = at(k % G) - mx, y = at(k / G) - my, d = std::sqrt(x * x + y * y + height * height), t = std::max(0.0, (d - first) * travel);
+    const unsigned g = std::min(unsigned(t), EAR_RING - 2);
+    const double f = std::min(t - g, 1.0);
+    const auto put = [&](std::size_t source, double w) {
+      taps[g].push_back({std::uint32_t(source), float(w * (1 - f))});
+      taps[g + 1].push_back({std::uint32_t(source), float(w * f)});
+    };
+    put(grid.NN * 5 / 4 + k, 2 / d / n);
+    if (!grid.inside[k - 1] || !grid.inside[k + 1] || !grid.inside[k - G] || !grid.inside[k + G]) put(grid.NN * 9 / 4 + k, 1 / d);
+  }
+  PairTable out;
+  out.start.push_back(0);
+  for (auto &tap : taps) {
+    std::stable_sort(tap.begin(), tap.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    for (const auto &[k, w] : tap) { out.source.push_back(k); out.weight.push_back(w); }
+    out.start.push_back(std::uint32_t(out.source.size()));
+  }
+  return out;
+}
+
 /*
  * The stick's own sound. Each length of it moves the air as a small dipole (a rod of radius a: 2 a^2 a unit of speed, weaker
  * where the waves are shorter than it is thick), heard after its own travel time: taken all at once, its highs were 7 to

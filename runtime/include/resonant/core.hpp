@@ -25,6 +25,7 @@ enum Addr : int {
   A_EAR_SOUND = 36,   // the sound on its way to it, by sample (stick.js EAR_RING)
   A_SHELL = 37, A_SHELL_WAS = 38,   // the curved plate's smooth shapes, and how much of each a sample ago (src/engine/shell.js)
   A_EAR_SHAPE = 40, A_EAR_LATE = 41, A_EAR_TAPS = 42, A_EAR_LOW = 43, A_STICK_SOUND = 44, A_STICK_TAPS = 45,   // the microphone's low half: ears.hpp shape, late, taps; its sound on the way
+  A_EAR_PAIR = 46,   // two plates: where the table of what their difference sends starts, by delay (ears.hpp PairTable; in the same arrays, after the other)
   A_VK = 31,      // the coupling's two control words: [1] the number of stress modes
 };
 
@@ -91,6 +92,8 @@ class Core {
   std::unique_ptr<void, Free> S_;
   void listen(std::uint32_t mk, double height, double travel, double strike, double fs);
   Grid grid_;
+  Grid plate_;   // one of two plates' own (Spec::plate)
+  const Grid &heard() const { return spec_.plate > 0 ? plate_ : grid_; }   // the grid the microphone's tables are for
   double ear_[5] = {-1, 0, 0, 0, 0};   // the cell, height, travel, stick's place and rate the ear tables are for
 };
 

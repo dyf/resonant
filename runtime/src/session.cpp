@@ -437,7 +437,7 @@ class GridVoice : public Voice {
     // the grid: the piece's own size, if it chose one, within what the engine holds
     const unsigned max = spec_.kernels.gmax();
     const auto chosen = session_.gridSizeOf(pieceOf());
-    const unsigned G = std::max(spec_.coarsest, std::min(max, chosen.value_or(session_.fine ? spec_.fine : spec_.cpu.G)));
+    const unsigned G = std::max(spec_.coarsest, std::min(max, chosen.value_or(session_.fine ? spec_.fine : spec_.cpu.G))) / (spec_.plate > 0 ? 4 : 1) * (spec_.plate > 0 ? 4 : 1);   // (two plates: each on an even half)
     const double R = (spec_.cpu.R * G) / spec_.cpu.G;
     grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""));
     fs_ = ui_->num("simRate", NAN);

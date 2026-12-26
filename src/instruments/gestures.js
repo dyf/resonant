@@ -23,5 +23,5 @@
 export const DRUM_GESTURES = ['strike', 'press'];
 export const PEDAL_GESTURES = ['pedal', 'foot'];
 
-/** The hi-hat's rod follows its pedal critically damped, at these rates (rad/s): calm, followed (MIDI), stamped, let go. */
-export const PEDAL_RATES = { calm: 2 * Math.PI * 12, follow: 2 * Math.PI * 40, stamp: 2 * Math.PI * 200, release: 2 * Math.PI * 25 };
+/** The hi-hat's rod follows its pedal critically damped, at these rates (rad/s): calm, followed (MIDI), stamped (as the recorded foot came down), let go. */
+export const PEDAL_RATES = { calm: 2 * Math.PI * 12, follow: 2 * Math.PI * 40, stamp: 2 * Math.PI * 37.4, release: 2 * Math.PI * 25 };
