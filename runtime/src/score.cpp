@@ -43,7 +43,7 @@ void whole(const Json &v, const std::string &what, double lo, double hi) {
   if (v.number() != std::floor(v.number())) bad(what + " must be a whole number, not " + text(v.number()));
 }
 constexpr double DAY = 86400;
-void time(const Json &v, const std::string &what) { number(v, what + " (s)", 0, DAY); }
+void time(const Json &v, const std::string &what) { number(v, what, 0, DAY); }
 void flag(const Json &v, const std::string &what) {
   if (!v.isBool()) bad(what + " must be true or false, not " + v.dump());
 }
@@ -183,7 +183,7 @@ void checkSettings(const std::string &id, const Json &settings) {
 
 void checkEvent(const Json &e) {
   if (!e.isObject()) bad("an event must be an object, not " + e.dump());
-  if (const Json *t = e.get("t")) time(*t, "t, the event's time");
+  if (const Json *t = e.get("t")) time(*t, "t (the event's time, s)");
   const Json *id = e.get("piece");
   if (!id || !id->isString()) bad("an event needs a piece: " + e.dump());
   const Piece &p = pieceOf(id->string());

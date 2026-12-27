@@ -73,7 +73,7 @@ def test_errors(tmp_path):
     for score, why in [({'events': [R.hit(0, 'cowbell')]}, "no piece 'cowbell'"),
                        ({'kit': {'kick': {'kmic': 'top'}}, 'events': [R.hit(0, 'kick')]}, 'kmic can\'t be "top"'),
                        ({'kit': {'snare': {'simRate': 8000}}}, 'simRate is 8000: it goes from 32000 to 192000'),
-                       ({'seconds': 1e300, 'kit': {'snare': {}}}, 'seconds (s) is 1e+300'), ({'events': [{**R.hit(0, 'kick'), 't': 1e9}]}, 'it goes from 0 to 86400'),
+                       ({'seconds': 1e300, 'kit': {'snare': {}}}, 'seconds is 1e+300'), ({'events': [{**R.hit(0, 'kick'), 't': 1e9}]}, 'it goes from 0 to 86400'),
                        ({'kit': {'snare': {'physics': {'fR': 10}}}, 'events': [R.hit(0, 'snare')]}, 'the bottom head is too slack'),   # (it wrote past a table)
                        ({'seed': 2**32}, 'seed is'), ({'seed': 1.5}, 'whole number')]:
         (tmp_path / 's.json').write_text(json.dumps(score), encoding='utf-8')

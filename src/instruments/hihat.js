@@ -139,8 +139,9 @@ export const hihat = {
   // the controls as physics, in the instrument language (src/lang/control.js): both runtimes run it
   control: {
     inputs: { tension: null, damp: null, wash: null, hard: null },
-    // tn: this grid's factor on the stiffness, so its lowest tones are the fitted grid's (src/instruments/tune.js)
-    steps: `${TUNE} return max(2.0, ceil(((${MU} * 48000.0) / fs) / 0.2375 - 1e-9));`,
+    // tn: this grid's factor on the stiffness, so its lowest tones are the fitted grid's (src/instruments/tune.js). The step
+    // is short enough for the stiffer of the two
+    steps: `${TUNE} return max(2.0, ceil((((${MU} * max(1.0, own_bottom)) * 48000.0) / fs) / 0.2375 - 1e-9));`,
     params: `
       ${TUNE}
       let r = (K * fs) / 48000.0; let dt = 1.0 / (fs * K);   // steps per 48 kHz sample; a step (s)

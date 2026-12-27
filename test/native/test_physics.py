@@ -13,7 +13,7 @@ SECONDS = .25
 
 @once
 def played(piece, seconds=SECONDS, **settings):
-    s = resonant.Session(rate=48000, seed=1, threads=1).add(piece, **{**PIECES[piece], **settings})
+    s = resonant.Session(rate=48000, seed=1, threads=1).add(piece, **{**PIECES.get(piece, {}), **settings})
     if piece in ('bass', 'guitar'):   # two strings of it, the second pulled hard
         low = 28 if piece == 'bass' else 40
         s.note(piece, low, at=.01, velocity=.7).note(piece, low + 7, at=.05, velocity=1.)
@@ -61,6 +61,13 @@ def test_a_string_of_another_make():
     own = resonant.physics('bass')
     x = played('bass', 1., physics={'openHz': [25, *own['openHz']['value'][1:]], 'stiffness': [1e-6] * 4, 'direct': 1})
     assert np.abs(x).max() < 100
+
+
+@pytest.mark.parametrize('piece, physics', [
+    ('hihat', {'bottom': 3}), ('crash', {'touch': .05}), ('guitar', {'give': 1e-5, 'tension': [600] * 6}), ('tom2', {'foot': 1000, 'leg': 1e4})])
+def test_the_ends_of_their_ranges_play(piece, physics):
+    """values that blew up: a bottom cymbal stiffer than the top, a tip that hardly touches, a soft bridge, a stiff leg"""
+    assert np.abs(played(piece, physics=physics)).max() < 20
 
 
 def test_changed_as_it_rings():

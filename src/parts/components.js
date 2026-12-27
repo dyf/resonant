@@ -137,7 +137,7 @@ mx = mx_;`,
  * through every mode, the beater through its mass), so a stiff face on a tight head cannot destabilise the step.
  * A foot (foot: N, leg: N s/m, what the leg gives) rests on the pedal after each stroke (one at no speed is none): it catches the
  * beater back m off the head, and leans it there; hold
- * is a harder push on top. Strokes (sV: speed, sHold: a push held after it, land: switch to the next landing's weights KINn) and releases.
+ * is a harder push on top. (The leg takes no more in a step than the beater's motion: mb/h.) Strokes (sV: speed, sHold: a push held after it, land: switch to the next landing's weights KINn) and releases.
  */
 export const contact = ({ part }) => ({
   perMode: { KIN: 'state' }, arrays: [{ name: 'KINn', kind: 'state', size: (c) => c.M, next: true }],
@@ -167,7 +167,7 @@ if (d0_ > 0.0) {
 Fc = Fx_;
 dprev = d0_ - cc_*Fc;
 var leg_ = 0.0;
-if (hold > 0.0) { leg_ = 150.0*vb; } else if (push > 0.0) { leg_ = leg*vb; }
+if (hold > 0.0) { leg_ = min(150.0, mb/h)*vb; } else if (push > 0.0) { leg_ = min(leg, mb/h)*vb; }
 vb += (on_ - Fc - leg_) / mb * h; zb += vb*h;
 if (hold == 0.0 && zb < -back && vb < 0.0) { vb = 0.0; }`,
   p3: { force: { [part]: '@UDH*@KIN*Fc' } },
