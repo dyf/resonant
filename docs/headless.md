@@ -201,7 +201,7 @@ With the Python package installed (below), the same as a command, with the same 
 resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s] [--seed n]
                 [--bits 16|24|32] [--threads n] [--spectrogram out.png]
 resonant midi song.mid [-o score.json]
-resonant notation song.txt [-o out.txt] [--score]
+resonant notation song.txt|score.json|song.mid [-o out.txt] [--score] [--tempo 96] [--metre 3/4]
 resonant compare truth.txt guess.txt [--tolerance 50] [--json]
 resonant pieces [--controls | --json]
 ```

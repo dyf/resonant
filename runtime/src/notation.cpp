@@ -1014,8 +1014,415 @@ std::string text(const Music &m) {
   return out;
 }
 
+/* ---- from a score's times ---- */
+
+/** Where in a beat things can fall: every k/n of the ns. A thing on one of `size` places costs ln(size), and a beat its own
+ * unlikeliness, both in nats beside what being off the place costs, so the coarsest steps that explain the times win. */
+struct Steps {
+  std::vector<int> ns;
+  double odd;
+  std::vector<std::pair<int, int>> places = {};   // (k, n) in lowest terms, in order
+};
+const std::vector<Steps> &allSteps() {
+  static const std::vector<Steps> all = [] {
+    std::vector<Steps> v{{{1}, 0}, {{2}, 0}, {{3}, 0.5}, {{4}, 0}, {{6}, 1}, {{8}, 1}, {{3, 4}, 2}, {{5}, 4}, {{7}, 5}, {{12}, 3}, {{16}, 3}, {{3, 8}, 4}, {{32}, 8}};
+    for (Steps &s : v) {
+      for (int n : s.ns)
+        for (int k = 0; k < n; k++) s.places.emplace_back(k / std::gcd(k, n), n / std::gcd(k, n));
+      std::sort(s.places.begin(), s.places.end(), [](auto a, auto b) { return a.first * b.second < b.first * a.second; });
+      s.places.erase(std::unique(s.places.begin(), s.places.end()), s.places.end());
+    }
+    return v;
+  }();
+  return all;
+}
+constexpr double TOGETHER = 0.04;   // s: strokes this close are one with its grace notes, not two steps
+
+/** Something a score plays, in seconds: a span before it has a place. */
+struct Heard {
+  Item item;
+  double t = 0, end = 0;
+  struct Change {
+    double t;
+    std::optional<Item> to;
+    double bend, vib;
+  };
+  std::vector<Change> changes = {};
+};
+
+/** What a score's events play, a lane at a time, as times. */
+class Listener {
+ public:
+  Listener(const Json &events, double end, std::map<std::string, int> &leftOut) : end_(end), leftOut_(leftOut) {
+    std::vector<const Json *> all;
+    for (const Json &e : events.array()) all.push_back(&e);
+    std::stable_sort(all.begin(), all.end(), [](const Json *a, const Json *b) { return *a->num("t") < *b->num("t"); });
+    for (const Json *e : all) hear(*e);
+    for (auto &[key, lane] : lanes_)
+      for (Heard &h : lane.ringing) h.end = end_, lane.heard.push_back(std::move(h));
+  }
+  std::vector<Heard> take(const std::string &key) { return std::move(lanes_[key].heard); }
+
+ private:
+  struct Lane {
+    std::vector<Heard> heard, ringing;
+    double bend = 0, vib = 0;
+  };
+  static double round(double v, double to) { return std::round(v * to) / to; }
+  static int tenths(const Json &e, double none) { return std::clamp(int(std::lround(10 * e.num("vel").value_or(none))), 1, 10); }
+  template <class Which>
+  void letGo(Lane &l, double t, Which which) {
+    for (std::size_t i = 0; i < l.ringing.size();)
+      if (which(l.ringing[i])) {
+        l.ringing[i].end = t;
+        l.heard.push_back(std::move(l.ringing[i]));
+        l.ringing.erase(l.ringing.begin() + std::ptrdiff_t(i));
+      } else i++;
+  }
+  static int pitchOf(const Heard &h) {
+    int p = h.item.value;
+    for (const auto &c : h.changes) if (c.to) p = c.to->value;
+    return p;
+  }
+
+  void hear(const Json &e) {
+    const double t = *e.num("t");
+    const std::string who = *e.str("piece"), g = e.str("gesture").value_or("");
+    const Piece *p = piece(who);
+    if (g.empty() || !p) return;   // (settings: writeNotation)
+    Lane &l = lanes_[g == "pedal" || g == "foot" ? "pedal" : who];
+    Heard h;
+    h.t = t;
+    Item &i = h.item;
+    const bool on = !e.get("on") || e.truthy("on");
+    if (g == "strike") {
+      i.vel = tenths(e, 1);
+      const Json *u = e.get("u"), *at = u ? u : e.get("where");
+      if (at && at->isArray()) {
+        const double x = at->array()[0].number(), y = at->array()[1].number();
+        for (const auto &[name, xy] : p->spots)
+          if (std::hypot(xy[0] - x, xy[1] - y) < 0.01) i.spot = name;
+        if (i.spot.empty() && std::hypot(round(x, 100), round(y, 100)) <= 1) i.spot = shown(round(x, 100) + 0.0) + "," + shown(round(y, 100) + 0.0);
+      }
+      l.heard.push_back(h);
+    } else if (g == "press") {
+      letGo(l, t, [](const Heard &) { return true; });
+      if (!on) return;
+      if (p->inst != "cymbal") return void(leftOut_["a finger on the " + who]++);
+      i.kind = Item::CHOKE;
+      l.ringing.push_back(h);
+    } else if (g == "pedal") {
+      i.kind = Item::PEDAL;
+      i.value = std::clamp(int(std::lround(100 * e.num("value").value_or(0))), 0, 100);
+      l.heard.push_back(h);
+    } else if (g == "foot") {
+      letGo(l, t, [](const Heard &) { return true; });
+      if (e.get("down") && !e.truthy("down")) return;
+      i.kind = Item::FOOT;
+      l.ringing.push_back(h);
+    } else if (g == "bend") {
+      l.bend = round(std::clamp(e.num("semis").value_or(l.bend), -12.0, 12.0), 100) + 0.0;
+      l.vib = round(std::clamp(e.num("vib").value_or(l.vib), 0.0, 12.0), 100) + 0.0;
+      for (Heard &r : l.ringing) {
+        if (r.t == t) r.item.bend = l.bend, r.item.vib = l.vib;
+        else r.changes.push_back({t, std::nullopt, l.bend, l.vib});
+      }
+    } else if (g == "note") {
+      const StringsDef &def = stringsDef(p->inst);
+      const auto s = e.num("s");
+      i.kind = Item::NOTE;
+      i.value = int(std::lround(s ? def.open[std::size_t(*s)] + e.num("fret").value_or(0) : *e.num("pitch")));
+      if (!on) return letGo(l, t, [&](const Heard &r) { return r.item.kind == Item::NOTE && pitchOf(r) == i.value && r.t < t; });
+      if (s) i.spot = std::string(def.P->strings[std::size_t(*s)].name);
+      i.vel = tenths(e, 0.8);
+      i.bend = l.bend, i.vib = l.vib;
+      if (const auto from = e.num("from"))
+        for (Heard &r : l.ringing)
+          if (r.item.kind == Item::NOTE && pitchOf(r) == int(std::lround(*from)) && r.t < t && *from != i.value) {
+            i.join = e.truthy("slide") ? '/' : 'h';
+            i.vel = 0;
+            if (!r.changes.empty() && !r.changes.back().to && r.changes.back().t == t) r.changes.pop_back();   // (the bend it starts at)
+            r.changes.push_back({t, i, i.bend, i.vib});
+            return;
+          }
+      letGo(l, t, [&](const Heard &r) { return r.item.kind == Item::NOTE && pitchOf(r) == i.value; });
+      l.ringing.push_back(h);
+    } else if (g == "chord") {
+      if (!on) return letGo(l, t, [&](const Heard &r) { return r.item.kind == Item::CHORD && r.t < t; });
+      letGo(l, t, [](const Heard &r) { return r.item.kind == Item::CHORD; });
+      i.kind = e.truthy("mute") ? Item::SCRATCH : Item::CHORD;
+      i.up = e.truthy("up");
+      i.vel = tenths(e, 0.8);
+      for (const Json &f : e.get("frets")->array()) i.frets.push_back(f.isNumber() ? std::optional(int(f.number())) : std::nullopt);
+      if (i.kind == Item::SCRATCH) return l.heard.push_back(h);
+      i.bend = l.bend, i.vib = l.vib;
+      l.ringing.push_back(h);
+    }
+  }
+
+  double end_;
+  std::map<std::string, int> &leftOut_;
+  std::map<std::string, Lane> lanes_;
+};
+
+/** Times to places: each beat's steps are the likeliest for everything that begins in it, on every line. */
+class Grid {
+ public:
+  /** onsets: when things begin, each with its line. */
+  Grid(const std::vector<Bar> &bars, const Clock &clock, std::vector<std::pair<double, int>> onsets) {
+    for (int b = 0; b < int(bars.size()); b++)
+      for (int q = 0; q < bars[std::size_t(b)].beats; q++) beats_.push_back({b, q, clock({{b, q, 0, 1}, 0}), 60 / bars[std::size_t(b)].tempo});
+    std::sort(onsets.begin(), onsets.end());
+    std::vector<std::vector<std::pair<double, int>>> in(beats_.size());
+    for (const auto &o : onsets) in[beatAt(o.first)].push_back(o);
+    cost = 1e300;
+    for (const double loose : {0.7, 1.0, 2.0, 4.0, 7.0, 12.0, 20.0}) {   // ms: how far off the players are, the likeliest too
+      std::vector<const Steps *> best;
+      double total = double(onsets.size()) * std::log(loose);
+      for (std::size_t i = 0; i < beats_.size(); i++) {
+        double least = 1e300;
+        const Steps *with = &allSteps().front();
+        if (!in[i].empty())
+          for (const Steps &s : allSteps())
+            if (const double c = costOf(i, in[i], s, loose); c < least - 1e-9) least = c, with = &s;
+        best.push_back(with);
+        if (!in[i].empty()) total += least;
+      }
+      if (total < cost - 1e-9) cost = total, off = loose, steps_ = std::move(best);
+    }
+  }
+  double cost = 0, off = 0;   // nats, and the likeliest looseness (ms)
+
+  /** Where something that begins at t is written. */
+  When onset(double t) const {
+    const std::size_t i = beatAt(t);
+    const auto [k, n] = nearest(i, *steps_[i], t);
+    return at(i, k, n, t);
+  }
+  /** Where something that ends or bends at t is, after a place: on the beat's steps or simple ones beside them. */
+  std::optional<When> later(double t, const Place &after, double furthest) const {
+    const std::size_t i = beatAt(t);
+    std::vector<std::pair<int, int>> places = steps_[i]->places;
+    const int fine = steps_[i]->ns.back();
+    for (const int n : fine % 5 == 0 || fine % 7 == 0 ? std::vector{2} : fine == 32 ? std::vector{4, 8} : std::vector{3, 4, 8})
+      for (int k = 0; k < n; k++) places.emplace_back(k / std::gcd(k, n), n / std::gcd(k, n));
+    places.emplace_back(1, 1);
+    std::optional<When> best;
+    double least = 1e300;
+    for (const auto &[k, n] : places) {
+      if (k == n && i + 1 == beats_.size() && furthest < 1) continue;   // (only an end may be the last bar's)
+      const When w = at(i, k, n, t);
+      const double off = std::abs(t - beats_[i].t - k * beats_[i].length / n);
+      const double c = std::pow(off / 0.02, 2) / 2 + std::log(double(k == n ? 1 : n));
+      if (after < w.at && off <= std::max(furthest, 0.0) && std::abs(w.ms) <= FAR && c < least) least = c, best = w;
+    }
+    return best;
+  }
+
+ private:
+  struct Beat {
+    int bar, beat;
+    double t, length;
+  };
+  std::size_t beatAt(double t) const {
+    const auto it = std::upper_bound(beats_.begin(), beats_.end(), t + 1e-7, [](double x, const Beat &b) { return x < b.t; });
+    return it == beats_.begin() ? 0 : std::size_t(it - beats_.begin()) - 1;
+  }
+  When at(std::size_t i, int k, int n, double t) const {
+    Place p{beats_[i].bar, beats_[i].beat, k, n};
+    if (k == n) p = i + 1 < beats_.size() ? Place{beats_[i + 1].bar, beats_[i + 1].beat, 0, 1} : Place{beats_[i].bar + 1, 0, 0, 1};
+    return {p, int(std::lround(1000 * (t - (beats_[i].t + k * beats_[i].length / n))))};
+  }
+  /** The nearest of the steps' places, the next beat's first among them (k == n) but after the last. */
+  std::pair<int, int> nearest(std::size_t i, const Steps &s, double t) const {
+    const double x = (t - beats_[i].t) / beats_[i].length;
+    std::pair<int, int> best = s.places.front();
+    for (const auto &p : s.places)
+      if (std::abs(x - double(p.first) / p.second) < std::abs(x - double(best.first) / best.second)) best = p;
+    if (i + 1 < beats_.size() && 1 - x < std::abs(x - double(best.first) / best.second)) best = {1, 1};
+    return best;
+  }
+  double costOf(std::size_t i, const std::vector<std::pair<double, int>> &onsets, const Steps &s, double loose) const {
+    double c = s.odd;
+    std::map<std::pair<int, std::pair<int, int>>, double> taken;   // a line's place -> when it was last played there
+    for (const auto &[t, line] : onsets) {
+      const auto p = nearest(i, s, t);
+      const double ms = 1000 * std::abs(t - beats_[i].t - p.first * beats_[i].length / p.second);
+      if (ms > FAR - 1) return 1e200;
+      c += std::log1p(ms * ms / (loose * loose)) + std::log(double(s.places.size()));
+      const auto [it, first] = taken.try_emplace({line, p}, t);
+      if (!first && t > it->second) c += t - it->second <= TOGETHER ? 3 : 30;   // (what is together, a chord's notes, is one step)
+      it->second = t;
+    }
+    return c;
+  }
+  std::vector<Beat> beats_;
+  std::vector<const Steps *> steps_;
+};
+
+/** One lane's spans, from what was heard on it. */
+std::vector<Span> placed(const std::string &key, std::vector<Heard> heard, const Grid &grid, const Clock &clock, int bars, std::map<std::string, int> &leftOut) {
+  std::stable_sort(heard.begin(), heard.end(), [](const Heard &a, const Heard &b) { return a.t < b.t; });
+  std::vector<Span> out;
+  std::map<double, When> begins;   // when something begins -> where that is written
+  for (const Heard &h : heard) begins.emplace(h.t, grid.onset(h.t));
+  const When last{{bars, 0, 0, 1}, 0};
+  struct Rung {
+    std::size_t span;
+    int what;   // a note's pitch, or less than 0: a chord, a choke, a foot
+  };
+  std::vector<Rung> rung;
+  for (Heard &h : heard) {
+    const When from = begins.at(h.t);
+    h.item.ms = from.ms;
+    Span s{{h.item}, from.at, {}, {from.at, 0}};
+    if (!s.rings()) {
+      const auto same = std::find_if(out.begin(), out.end(), [&](const Span &x) { return x.at == s.at && !x.rings() && x.items.front().ms == h.item.ms && x.items.front().spot == h.item.spot && x.items.front().value == h.item.value; });
+      if (same == out.end()) out.push_back(std::move(s));
+      else same->items.front().vel = std::max(same->items.front().vel, h.item.vel);   // (two at the same ms: the harder)
+      continue;
+    }
+    When now = from;
+    double bend = h.item.bend, vib = h.item.vib;
+    for (const Heard::Change &c : h.changes) {
+      if (!c.to && c.bend == bend && c.vib == vib) continue;
+      const auto w = c.to ? std::optional(grid.onset(c.t)) : grid.later(c.t, now.at, 0.04);
+      if (w && now.at < w->at && clock(now) < clock(*w)) {
+        Mark m{*w, c.to, c.bend, c.vib};
+        if (m.to) m.to->ms = w->ms;
+        s.marks.push_back(m);
+        now = *w;
+      } else if (c.to) {
+        leftOut["notes joined to one just begun on the " + key]++;
+        continue;
+      } else if (!s.marks.empty()) {   // bent faster than the steps go: where it gets to
+        s.marks.back().bend = c.bend, s.marks.back().vib = c.vib;
+        if (s.marks.back().to) s.marks.back().to->bend = c.bend, s.marks.back().to->vib = c.vib;
+      } else {
+        s.items.front().bend = c.bend, s.items.front().vib = c.vib;
+      }
+      bend = c.bend, vib = c.vib;
+    }
+    std::optional<When> end;
+    if (const auto it = begins.lower_bound(h.end - 0.0012); it != begins.end() && it->first <= h.end + 0.0012 && now.at < it->second.at) end = it->second;   // (let go for the next)
+    if (!end) end = grid.later(h.end, now.at, 10);
+    s.end = !end || last < *end ? last : *end;
+    if (!(clock(now) < clock(s.end))) s.end.ms = int(std::ceil(1000 * (clock(now) - clock({s.end.at, 0})))) + 1;
+    out.push_back(std::move(s));
+    int what = h.item.kind == Item::NOTE ? h.item.value : -int(h.item.kind);
+    rung.push_back({out.size() - 1, what});
+    for (const Mark &m : out.back().marks) if (m.to) rung.push_back({out.size() - 1, m.to->value});
+  }
+  // a note is let go by its pitch, so before the same one is played again
+  std::vector<bool> gone(out.size());
+  const auto starts = [&](const Rung &r) {
+    const Span &s = out[r.span];
+    if (s.items.front().kind == Item::NOTE && s.items.front().value != r.what)
+      for (const Mark &m : s.marks) if (m.to && m.to->value == r.what) return m.at;
+    return When{s.at, s.items.front().ms};
+  };
+  std::stable_sort(rung.begin(), rung.end(), [&](const Rung &a, const Rung &b) { return clock(starts(a)) < clock(starts(b)); });
+  std::map<int, std::size_t> before;
+  for (const Rung &r : rung) {
+    const auto it = before.find(r.what);
+    if (it != before.end() && it->second != r.span && !gone[it->second]) {
+      Span &s = out[it->second];
+      const When next = starts(r), now = s.marks.empty() ? When{s.at, s.items.front().ms} : s.marks.back().at;
+      if (clock(next) < clock(s.end) || (!s.marks.empty() && !(clock(s.end) < clock(next)))) {
+        if (now.at < next.at && clock(now) < clock(next)) s.end = next;
+        else gone[it->second] = true, leftOut["notes played again at once on the " + key]++;
+      }
+    }
+    before[r.what] = r.span;
+  }
+  std::vector<Span> kept;
+  for (std::size_t i = 0; i < out.size(); i++) if (!gone[i]) kept.push_back(std::move(out[i]));
+  return kept;
+}
+
+Written write(const Json &score, const Json &given) {
+  Written w;
+  Music m;
+  m.start = given.num("start").value_or(0);
+  for (const Json &b : given.get("bars")->array()) {
+    Bar bar;
+    bar.beats = int(*b.num("beats")), bar.unit = int(*b.num("unit")), bar.tempo = *b.num("tempo");
+    m.bars.push_back(std::move(bar));
+  }
+  if (m.bars.empty()) bad("it needs a bar to write in");
+  if (const auto seed = score.num("seed")) m.seed = *seed;
+  const Clock clock(m.start, m.bars);
+
+  const auto set = [&](std::size_t bar, const std::string &who, const std::string &key, const Json &v) {
+    const auto has = [&] { return key != "backend" && (v.isNumber() || (v.isString() && !v.string().empty() && v.string().find_first_of(" \t|\"{}=") == std::string::npos)); };
+    if (!has()) return void(w.leftOut["the " + who + "'s " + key]++);
+    auto &sets = m.bars[bar].sets;
+    std::erase_if(sets, [&](const auto &s) { return std::get<0>(s) == who && std::get<1>(s) == key; });
+    sets.emplace_back(who, key, v.isNumber() ? Value(v.number()) : Value(v.string()));
+  };
+  if (const Json *master = score.get("master"); master && master->isObject())
+    for (const auto &[k, v] : master->object()) set(0, "master", k, v);
+  if (const Json *kit = score.get("kit"); kit && kit->isObject())
+    for (const auto &[p, settings] : kit->object())
+      if (settings.isObject())
+        for (const auto &[k, v] : settings.object()) set(0, p, k, v);
+  const Json *events = score.get("events");
+  static const Json none{Json::Array{}};
+  if (!events || !events->isArray()) events = &none;
+  for (const Json &e : events->array()) {
+    const Json *s = e.get("set");
+    if (!s || !s->isObject()) continue;
+    const double t = *e.num("t");
+    std::size_t b = 0;   // the bar that begins nearest
+    while (b + 1 < m.bars.size() && std::abs(clock.bar(b + 1) - t) <= std::abs(clock.bar(b) - t)) b++;
+    if (std::abs(clock.bar(b) - t) > 0.001) w.leftOut["settings changed inside a bar (moved to its start or end)"]++;
+    for (const auto &[k, v] : s->object()) {
+      const bool master = k == "vol" || k == "room";
+      set(b, master ? "master" : *e.str("piece"), k == "vol" ? "volume" : k, v);
+    }
+  }
+
+  Listener heard(*events, given.num("end").value_or(clock.end()), w.leftOut);   // (what is never let go rings to there)
+  std::vector<Lane> lanes;
+  std::vector<std::vector<Heard>> all;
+  std::vector<std::pair<double, int>> onsets;
+  for (const Piece &p : pieces())
+    for (const bool pedal : {false, true}) {
+      if (pedal && p.id != "hihat") continue;
+      lanes.push_back({p.id, pedal, {}});
+      all.push_back(heard.take(pedal ? "pedal" : p.id));
+      for (const Heard &h : all.back()) {
+        onsets.emplace_back(h.t, int(lanes.size()));
+        for (const auto &c : h.changes) if (c.to) onsets.emplace_back(c.t, int(lanes.size()));
+      }
+    }
+  const Grid grid(m.bars, clock, onsets);
+  w.cost = grid.cost, w.off = grid.off;
+  for (std::size_t i = 0; i < lanes.size(); i++) {
+    Lane &lane = lanes[i];
+    const std::string key = lane.pedal ? "pedal" : lane.piece;
+    lane.spans = standard(placed(key, std::move(all[i]), grid, clock, int(m.bars.size()), w.leftOut));
+    onceEach(key, clock, lane.spans);
+    const LineReader reader(lane);
+    const auto scratch = [](const Span &s) { return s.items.front().kind == Item::SCRATCH; };
+    if (reader.strings() && std::all_of(lane.spans.begin(), lane.spans.end(), scratch)) {
+      if (!lane.spans.empty()) w.leftOut["scratches on the " + key + " with no chord or note beside them"] += int(lane.spans.size());
+      lane.spans.clear();
+    }
+    if (!lane.spans.empty()) m.lanes.push_back(std::move(lane));
+  }
+  const auto reaches = [&](const When &x) { return x.at.bar + (x.at.beat > 0 || x.at.k > 0); };   // the bars that takes
+  int used = 1;
+  for (const Lane &l : m.lanes)
+    for (const Span &s : l.spans) used = std::max({used, s.at.bar + 1, s.rings() ? reaches(s.end) : 0});
+  while (int(m.bars.size()) > used && m.bars.back().sets.empty()) m.bars.pop_back();
+  w.text = text(m);
+  return w;
+}
+
 }  // namespace
 
+Written writeNotation(const Json &score, const Json &bars) { return write(score, bars); }
 bool isNotation(std::string_view s) {
   if (s.starts_with("\xEF\xBB\xBF")) s.remove_prefix(3);
   while (!s.empty()) {

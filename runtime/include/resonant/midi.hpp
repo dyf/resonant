@@ -17,7 +17,9 @@ bool isMidi(std::span<const std::uint8_t> bytes);
  * A score from a MIDI file's bytes: { kit: { piece: {} } for every piece it plays, events: [...] } in time order
  * (ties: the file's order), times in seconds by its tempo map. Notes no piece plays, and those no
  * string of its piece has, are left out (leftOut: how many). Throws std::invalid_argument on a file it cannot read.
+ * bars: the file's own, to its last event, by its time signatures and tempos: [{ t, beats, unit }], and one more { t }
+ * for when the last ends (none, in an SMPTE file).
  */
-Json midiScore(std::span<const std::uint8_t> bytes, unsigned *leftOut = nullptr);
+Json midiScore(std::span<const std::uint8_t> bytes, unsigned *leftOut = nullptr, Json *bars = nullptr);
 
 }  // namespace resonant

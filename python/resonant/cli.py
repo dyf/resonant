@@ -3,7 +3,8 @@
     resonant render score.json|song.txt|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s]
                                [--seed n] [--bits 16|24|32] [--threads n] [--spectrogram out.png]
     resonant midi song.mid [-o score.json]   the score a MIDI file plays (the page's MIDI mapping)
-    resonant notation song.txt [-o out.txt] [--score]   a text in the notation in its standard spelling (or as a score, JSON)
+    resonant notation song.txt|score.json|song.mid [-o out.txt] [--score] [--tempo bpm] [--metre 3/4]   a text in the notation in
+                               its standard spelling (or as a score, JSON), or a score's or MIDI file's times written in bars
     resonant compare truth.txt guess.txt [--tolerance 50] [--json]   how far a guessed score is from the true one
     resonant pieces [--controls | --json]   the kit's pieces, their instruments, gestures and controls (what each does)
 
@@ -14,9 +15,10 @@ import argparse
 import json
 import sys
 import time
+import warnings
 from pathlib import Path
 
-from . import Session, __version__, compare_scores, instruments, midi_score, notation_score, pieces, standard_notation, write_wav
+from . import Session, __version__, _is_notation, compare_scores, instruments, midi_score, notation_score, pieces, standard_notation, write_notation, write_wav
 
 
 def _render(a) -> int:
@@ -65,7 +67,17 @@ def _midi(a) -> int:
 
 
 def _notation(a) -> int:
-    text = Path(a.text).read_text(encoding='utf-8')
+    data = Path(a.text).read_bytes()
+    text = '' if data[:4] == b'MThd' else data.decode('utf-8')
+    if _is_notation(text):
+        if a.tempo is not None or a.metre is not None:
+            raise ValueError('--tempo and --metre are for a score or MIDI file: a text in the notation says its own')
+    else:
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter('always')
+            text = write_notation(a.text, a.tempo, a.metre)
+        for w in said:
+            print(f'warning: {w.message}', file=sys.stderr)
     out = json.dumps(notation_score(text), indent=1) + '\n' if a.score else standard_notation(text)
     if a.out:
         Path(a.out).write_text(out, encoding='utf-8', newline='\n')
@@ -146,7 +158,9 @@ def main(argv=None) -> int:
     m.add_argument('-o', '--out', help='the score\'s file (default: stdout)')
     m.set_defaults(run=_midi)
     n = sub.add_parser('notation', help='a text in the music notation, in its standard spelling (docs/notation.md)')
-    n.add_argument('text', help='the text')
+    n.add_argument('text', help='the text; or a score (JSON) or MIDI file, to write in the notation')
+    n.add_argument('--tempo', type=float, metavar='BPM', help='a score\'s tempo (default: a MIDI file\'s own, or found from when things are played)')
+    n.add_argument('--metre', help='a score\'s metre, such as 3/4 (default: a MIDI file\'s own, or found: 4/4 or 3/4)')
     n.add_argument('-o', '--out', help='the file to write (default: stdout)')
     n.add_argument('--score', action='store_true', help='as the score it plays (JSON) instead')
     n.set_defaults(run=_notation)

@@ -16,6 +16,7 @@ is made (add, set, strike, ..., load_score); only a stroke that lands off its in
 """
 import copy
 import json
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from os import PathLike
@@ -23,13 +24,14 @@ from os import PathLike
 import numpy as np
 
 from . import _resonant, picture
+from . import beats as _beats
 from . import compare as _compare
 from .compare import Comparison, Sound
 
 __version__ = '0.1.0'   # (python/pyproject.toml reads it from here)
 
 __all__ = ['Session', 'Running', 'Render', 'Observation', 'Inspection', 'pieces', 'instruments', 'physics', 'midi_score', 'notation_score', 'standard_notation',
-           'compare_scores', 'Comparison', 'Sound',           'write_wav', 'has_gpu', '__version__']
+           'write_notation',           'compare_scores', 'Comparison', 'Sound',           'write_wav', 'has_gpu', '__version__']
 
 has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine without an adapter still has none
 
@@ -90,6 +92,53 @@ def notation_score(text: str) -> dict:
 def standard_notation(text: str) -> str:
     """The same music in the notation's one standard spelling: two texts that say the same come out the same."""
     return _resonant.standard_notation(text)
+
+
+def write_notation(score: str | PathLike | dict, tempo: float | None = None, metre: str | None = None) -> str:
+    """A score that has only times (a path or dict as load_score takes) written in the notation: in bars and beats, each sound on
+    the coarsest steps that explain when it is played, and what is left as milliseconds. A MIDI file's bars are its own, unless
+    a tempo (beats a minute) or metre ('3/4') is given; another score's are found from its times, at that tempo and metre if
+    given: say the tempo if you know it, since a found one can be twice or half what a person would count
+    (docs/notation.md). What the notation can't say is left out, with a warning."""
+    if tempo is not None and not 10 <= tempo <= 1000:
+        raise ValueError(f'a tempo is 10 to 1000 beats a minute, not {tempo!r}')
+    if metre is not None:
+        n, slash, unit = metre.partition('/')
+        if not (slash and n.isdigit() and unit.isdigit() and 1 <= int(n) <= 64 and int(unit) in (1, 2, 4, 8, 16, 32)):
+            raise ValueError(f"a metre is beats in the bar / what a beat is ('4/4', '6/8'), not {metre!r}")
+        metre = (int(n), int(unit))
+    s, own = Session(), None
+    if not isinstance(score, dict):
+        with open(score, 'rb') as f:
+            data = f.read()
+        if data[:4] == b'MThd' and tempo is None and metre is None:
+            own = json.loads(_resonant.midi_score(data)[2])
+    s.load_score(score)
+    if tempo is None and isinstance(score, (dict, str, PathLike)) and s.pattern_tempo is not None:
+        tempo = s.pattern_tempo
+    events = sorted(s.events, key=lambda e: e['t'])
+    last = max((e['t'] for e in events), default=0.0)
+    if own:
+        given = _beats.bars([b['t'] for b in own], [(int(b['beats']), int(b['unit'])) for b in own[:-1]], 0.001)
+    else:
+        given = _beats.find({'events': events}, _compare.sounds(s.kit, events, last), tempo, metre)
+    t, end = given['start'], None
+    for b in given['bars']:   # what is never let go rings to the end of the bar the last thing is in
+        t += 60 * b['beats'] / b['tempo']
+        if end is None and t > last + 1e-6:
+            end = t
+    while end is None:
+        given['bars'].append(dict(given['bars'][-1]))
+        t += 60 * given['bars'][-1]['beats'] / given['bars'][-1]['tempo']
+        end = t if t > last + 1e-6 else None
+    given['bars'].append(dict(given['bars'][-1]))   # (one more: the last thing may be early for it)
+    whole = {'kit': s.kit, 'events': events, 'master': s.master_settings, **({'seed': s._score_meta['seed']} if 'seed' in s._score_meta else {})}
+    text, left_out, _, _ = _resonant.write_notation(json.dumps(whole), json.dumps({**given, 'end': end}))
+    if s.left_out:
+        left_out['notes nothing in the kit plays'] = s.left_out
+    if left_out:
+        warnings.warn('the notation leaves out ' + ', '.join(f'{what} ({n})' for what, n in left_out.items()), stacklevel=2)
+    return text
 
 
 def compare_scores(truth: str | PathLike | dict, guess: str | PathLike | dict, tolerance: float = 0.05) -> Comparison:
@@ -218,6 +267,7 @@ class Session:
         self.left_out = 0        # the notes of a MIDI file loaded that nothing in the kit plays
         self._pattern_end = 0.0   # when the last pattern ends (s): the next one starts there
         self._score_meta: dict = {}
+        self.pattern_tempo: float | None = None   # the tempo a score's patterns were at
         self.last: Render | None = None   # the last render
 
     # ---- the score ----
@@ -236,7 +286,7 @@ class Session:
             with open(score, 'rb') as f:
                 data = f.read()
             if data[:4] == b'MThd':
-                text, left_out = _resonant.midi_score(data)
+                text, left_out, _ = _resonant.midi_score(data)
                 score = json.loads(text)
             else:
                 text = data.decode('utf-8')
@@ -248,6 +298,7 @@ class Session:
         _resonant.check_score(json.dumps(score))
         self.kit, self.events = copy.deepcopy(score['kit']), copy.deepcopy(score['events'])
         self.left_out, self._pattern_end = left_out, 0.0
+        self.pattern_tempo = float(score.get('tempo', 120)) if 'patterns' in score else None
         if 'patterns' in score:
             seed = self.seed if self.seed is not None else score.get('seed', 1)
             events, self._pattern_end = _resonant.pattern_events(
