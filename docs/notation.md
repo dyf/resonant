@@ -104,6 +104,22 @@ sixteenth and the other a triplet, so they stay different.
 | hammer-on or a soft pluck, an upstroke | write what is heard; not marked is the plain one |
 | other instruments | `also`, with a word for each |
 
+## From times to beats
+
+A JSON score or a MIDI file says when things happen in seconds. `resonant notation score.json` (Python: `write_notation`)
+writes it in bars:
+
+- **The bars** are a MIDI file's own (its tempos and time signatures). For a score they are found from when things are
+  played: `--tempo 96` and `--metre 3/4` say what is known. A found tempo is a guess, and can be twice or half what a person
+  would count. On short grooves of kinds it was not fitted to, it was right 80% of the time, and 91% but for a factor of
+  two; it looks only for 4/4 and 3/4.
+- **The steps** of each beat are the coarsest that explain what is played in it, on every line together, and what is left is
+  written as milliseconds. How loosely the players keep time is judged from the whole piece. Given the right bars, all of the example
+  passages' notes come back on the step they were written on, and with 10 ms of random error on each, 98% do.
+- **It plays the same** to the millisecond and to a tenth in strength. What the notation can't say (a finger resting on a
+  drum, a piece's `physics`, grid size or backend) is left out with a warning, and a setting changed inside a bar moves to
+  the nearest bar line.
+
 ## How close two transcriptions are
 
 `resonant compare truth.txt guess.txt` (Python: `compare_scores`) says how far a guessed score is from the true one, from

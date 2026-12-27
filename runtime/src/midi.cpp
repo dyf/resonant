@@ -51,8 +51,13 @@ struct Tempo {
   double us;   // microseconds per quarter note
 };
 
-// a track's channel messages and tempo changes, in its order
-void readTrack(std::span<const std::uint8_t> data, std::vector<Raw> &out, std::vector<Tempo> &tempos) {
+struct Metre {
+  std::uint64_t tick;
+  int beats, unit;
+};
+
+// a track's channel messages, tempo changes and time signatures, in its order
+void readTrack(std::span<const std::uint8_t> data, std::vector<Raw> &out, std::vector<Tempo> &tempos, std::vector<Metre> &metres) {
   Bytes r{data};
   std::uint64_t tick = 0;
   std::uint8_t running = 0;
@@ -64,6 +69,7 @@ void readTrack(std::span<const std::uint8_t> data, std::vector<Raw> &out, std::v
       const std::uint32_t n = r.varlen();
       if (r.i + n > data.size()) bad("a meta event runs past its track");
       if (type == 0x51 && n == 3) tempos.push_back({tick, double((std::uint32_t(data[r.i]) << 16) | (std::uint32_t(data[r.i + 1]) << 8) | data[r.i + 2])});
+      if (type == 0x58 && n >= 2 && data[r.i] >= 1 && data[r.i] <= 64 && data[r.i + 1] <= 5) metres.push_back({tick, data[r.i], 1 << data[r.i + 1]});
       r.i += n;
       if (type == 0x2f) return;   // the end of the track
       continue;
@@ -97,7 +103,7 @@ Json pairOf(std::array<double, 2> xy) { return Json::Array{xy[0], xy[1]}; }
 
 bool isMidi(std::span<const std::uint8_t> b) { return b.size() >= 4 && b[0] == 'M' && b[1] == 'T' && b[2] == 'h' && b[3] == 'd'; }
 
-Json midiScore(std::span<const std::uint8_t> bytes, unsigned *leftOut) {
+Json midiScore(std::span<const std::uint8_t> bytes, unsigned *leftOut, Json *bars) {
   if (!isMidi(bytes)) bad("not a MIDI file (no MThd)");
   Bytes r{bytes, 4};
   const std::uint32_t hlen = r.be(4);
@@ -110,12 +116,13 @@ Json midiScore(std::span<const std::uint8_t> bytes, unsigned *leftOut) {
 
   std::vector<Raw> raw;
   std::vector<Tempo> tempos;
+  std::vector<Metre> metres;
   for (unsigned t = 0; t < ntracks && r.i < bytes.size();) {
     const std::uint32_t id = r.be(4), len = r.be(4);
     if (r.i + len > bytes.size()) bad("a chunk runs past the end of the file");
     if (id == 0x4d54726b) {   // MTrk
       std::vector<Raw> track;
-      readTrack(bytes.subspan(r.i, len), track, tempos);
+      readTrack(bytes.subspan(r.i, len), track, tempos, metres);
       raw.insert(raw.end(), track.begin(), track.end());
       t++;
     }
@@ -124,6 +131,8 @@ Json midiScore(std::span<const std::uint8_t> bytes, unsigned *leftOut) {
   // the tracks merged by tick, ties in track order then each track's own (a stable sort of the tracks in turn)
   std::stable_sort(raw.begin(), raw.end(), [](const Raw &x, const Raw &y) { return x.tick < y.tick; });
   std::stable_sort(tempos.begin(), tempos.end(), [](const Tempo &x, const Tempo &y) { return x.tick < y.tick; });
+
+  std::stable_sort(metres.begin(), metres.end(), [](const Metre &x, const Metre &y) { return x.tick < y.tick; });
 
   // ticks to seconds: by the tempo map (ticks per quarter note), or SMPTE frames
   std::function<double(std::uint64_t)> seconds;
@@ -146,6 +155,20 @@ Json midiScore(std::span<const std::uint8_t> bytes, unsigned *leftOut) {
       }
       return s + double(tick - at) * us / ppq * 1e-6;
     };
+  }
+
+  if (bars && !(division & 0x8000)) {
+    Json::Array out;
+    std::uint64_t at = 0;
+    const std::uint64_t end = raw.empty() ? 0 : raw.back().tick;
+    int beats = 4, unit = 4;
+    for (std::size_t k = 0; at <= end && out.size() < 100000;) {
+      for (; k < metres.size() && metres[k].tick <= at; k++) beats = metres[k].beats, unit = metres[k].unit;   // (one inside a bar: from the next)
+      out.push_back(Json(Json::Object{{"t", seconds(at)}, {"beats", double(beats)}, {"unit", double(unit)}}));
+      at += std::max<std::uint64_t>(1, std::uint64_t(beats) * 4 * division / std::uint64_t(unit));
+    }
+    out.push_back(Json(Json::Object{{"t", seconds(at)}}));
+    *bars = Json(std::move(out));
   }
 
   // the kit's map (src/core/kit.js midiMap)

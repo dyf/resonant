@@ -2,6 +2,7 @@
 // how many milliseconds off the beat. A score (resonant/score.hpp) is what it plays as. Mistakes throw
 // std::invalid_argument, saying on which line, what is wrong and what would be right.
 #pragma once
+#include <map>
 #include <string>
 #include <string_view>
 
@@ -15,6 +16,15 @@ bool isNotation(std::string_view text);
 Json notationScore(std::string_view text);
 /** The same music in its one standard spelling. Writing that again changes nothing, and it plays the same events. */
 std::string standardNotation(std::string_view text);
+/** A score's events (seconds) written in bars, in the standard spelling: every thing on the coarsest steps that explain when
+ * it is played, and the rest as ms. bars: { start, bars: [{ beats, unit, tempo }] }, long enough for all of it. */
+struct Written {
+  std::string text;
+  std::map<std::string, int> leftOut;   // what the notation can't say, and how often
+  double cost = 0;                      // how unlikely the times are in these bars (nats): less is a better fit
+  double off = 0;                       // how far off the steps they are (ms), about
+};
+Written writeNotation(const Json &score, const Json &bars);
 /** A score from a text: in the notation, or JSON. */
 inline Json scoreFrom(std::string_view text) { return isNotation(text) ? notationScore(text) : Json::parse(text); }
 

@@ -350,13 +350,21 @@ NB_MODULE(_resonant, m) {
   m.def("midi_score", [](nb::bytes b) {
     const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t *>(b.c_str()), b.size());
     unsigned leftOut = 0;
-    const std::string score = midiScore(bytes, &leftOut).dump();
-    return nb::make_tuple(score, leftOut);
+    Json bars;
+    const std::string score = midiScore(bytes, &leftOut, &bars).dump();
+    return nb::make_tuple(score, leftOut, bars.dump());
   }, nb::arg("data"), "A MIDI file's bytes as (a score, JSON text, docs/headless.md, as the page plays live MIDI; how "
-                      "many of its notes nothing in the kit plays).");
+                      "many of its notes nothing in the kit plays; its bars, JSON text: [{t, beats, unit}] and a last {t}, or null).");
   m.def("notation_score", [](const std::string &text) { return notationScore(text).dump(); }, nb::arg("text"),
         "A text in the music notation (docs/notation.md) as a score, JSON text.");
   m.def("standard_notation", [](const std::string &text) { return standardNotation(text); }, nb::arg("text"), "The same music in the notation's one standard spelling.");
+  m.def("write_notation", [](const std::string &score, const std::string &bars) {
+    const Written w = writeNotation(Json::parse(score), Json::parse(bars));
+    nb::dict left;
+    for (const auto &[what, n] : w.leftOut) left[what.c_str()] = n;
+    return nb::make_tuple(w.text, left, w.cost, w.off);
+  }, nb::arg("score"), nb::arg("bars"), "A score's events in bars ({start, end, bars: [{beats, unit, tempo}]}, both JSON text): the notation, what it leaves "
+                                       "out, how unlikely the times are in these bars (nats), and how far off the steps they are (ms).");
   m.def("pattern_events", [](const std::string &patterns, double tempo, double feel, std::uint32_t seed, double start) {
     const Json bpm(tempo), loose(feel);
     PatternEvents p = patternEvents(Json::parse(patterns), &bpm, &loose, seed, start);
