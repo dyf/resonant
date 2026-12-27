@@ -31,6 +31,16 @@ export const GPU_OVER = { load: 0.95, seconds: 3 };
 export const ACTIVE = { recent: 30000, weight: 0.25 };   // ms played counts fully; after, it counts a quarter
 export const RATES = [48000, 40000, 32000];
 
+/** Whether a lower simulation rate would let a piece of this load keep up: a stiff one (the hi-hat) takes more steps a sample there. */
+export const rateSaves = (load, spec, ui, { fs, K, R }) => RATES.some((r) => r < fs && load * r * (spec.steps && R > 0 ? spec.steps(ui, r, R) : K) < fs * K);
+/** What the page says of pieces ([name, load]) no choice of Auto's lets this computer play in time; hasGpu: there is one, not used. */
+export function cantText(pieces, hasGpu) {
+  if (!pieces.length) return '';
+  const names = pieces.map(([n]) => n).join(' and '), one = pieces.length === 1, most = Math.max(...pieces.map(([, l]) => l));
+  return `${names}: too much for this computer's processor (${most.toFixed(1)} times what one thread can do), so ${one ? 'it breaks' : 'they break'} up. ` +
+    (hasGpu ? `Set Engine to Auto to play ${one ? 'it' : 'them'} on the graphics card.` : 'It takes a graphics card, and a browser with WebGPU.');
+}
+
 const key = (piece, backend) => `${piece}:${backend}`;
 
 export class Solver {

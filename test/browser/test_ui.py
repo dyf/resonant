@@ -448,6 +448,27 @@ def test_a_rebuild_keeps_what_is_not_yet_played(page, server, piece):
     assert not page.errors, page.errors
 
 
+def test_page_says_what_the_cpu_cannot_play(page, server):
+    """Without a GPU the hi-hat takes about twice what a thread can do, and has no smaller grid: the page says so, and
+    leaves the kit's simulation rate alone, which could not save it."""
+    page.goto(f'{server}/dist/resonant.html#engine=cpu')
+    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    assert page.locator('#cant').is_hidden()
+    box = page.locator('#fig').bounding_box()
+    hat = next(t for t in page.evaluate('kitTiles()') if t['piece'] == 'hihat')
+    for _ in range(60):
+        page.mouse.click(box['x'] + hat['x'], box['y'] + hat['y'])
+        if page.locator('#cant').is_visible():
+            break
+        page.wait_for_timeout(500)
+    if page.locator('#cant').is_hidden():
+        assert page.evaluate('kitVoices.get("hihat").cpuLoad') < 0.95, page.auto
+        pytest.skip('this computer plays the hi-hat on one thread')
+    assert 'Hi-hat' in page.locator('#cant').inner_text()
+    assert not any('Hi-hat' in line and 'rate goes' in line for line in page.auto), page.auto
+    assert not page.errors, page.errors
+
+
 def test_kit_view(page, server):
     """The whole kit at once (the default view): every piece drawn and built; a click plays the piece under it and
     shows its controls and stays in the kit, even clicked twice; a click on its name shows that piece alone, and the

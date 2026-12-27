@@ -11,7 +11,7 @@ import { CHORD_CONTROLS, CHORD_KEYS, SCRATCH_KEY, chordName, chordsOn } from './
 import { Player } from './player.js';
 import { SONGS } from './songs.js';
 import { Clock, placeVoice } from './clock.js';
-import { Solver } from './solver.js';
+import { rateSaves, cantText, Solver } from './solver.js';
 import { startThread, refuseThreads, threadsAllowed } from './thread.js';
 import { KIT_PIECES, kitTiles, tileAt } from './kit-view.js';
 
@@ -131,9 +131,18 @@ function lowerRate(why) {
   console.info(`Auto: ${why}; the simulation rate goes to ${r / 1000} kHz`);
   shared.simRate = r; pressSegment('rate', String(r)); configureAll();
 }
+// pieces a CPU thread can't play in time at any setting left: piece -> { load, as (what they were then) }
+const cant = new Map(), asNow = (v) => `${v.backend} ${v.size} ${v.info.fs}`;
+function showCant() {
+  for (const [i, c] of cant) { const v = voices.get(i); if (!v || asNow(v) !== c.as) cant.delete(i); }
+  const text = cantText([...cant].map(([i, c]) => [nameOf(i), c.load]), !!gpu);
+  if ($('cant').textContent !== text) $('cant').textContent = text;
+  $('cant').hidden = !text;
+}
 setInterval(() => {
   if (session.capture) return;   // the benchmark's: everything as it is
   const all = [...voices];
+  showCant();
   // the GPU overloaded for a while: its finest grid a size down, else the rate
   if (solver.second()) {
     const g = solver.gpuToStep(all.filter(([, v]) => v.backend === 'gpu' && !v.busy).map(([i, v]) => ({ piece: i, G: v.size, own: ownGrid(i) })));
@@ -149,8 +158,8 @@ setInterval(() => {
     if (strikes < 3) return;
     strikes = 0;
     let worst = null;
-    for (const [i, v] of all) if (v.backend === 'cpu' && !v.busy && (!worst || (v.cpuLoad ?? 0) > (worst[1].cpuLoad ?? 0))) worst = [i, v];
-    if (!worst) return;
+    for (const [i, v] of all) if (v.backend === 'cpu' && !v.busy && !cant.has(i) && (!worst || (v.cpuLoad ?? 0) > (worst[1].cpuLoad ?? 0))) worst = [i, v];
+    if (!worst || (cant.size && (worst[1].cpuLoad ?? 0) < 0.9 && u.total <= 0.85 * u.size)) return;   // (the rest is fine)
     const [i] = worst, why = `the CPU is overloaded (busiest thread ${(100 * u.busiest).toFixed(0)}%)`;
     if (ownGrid(i).cpu == null && solver.down(i, 'cpu')) {
       console.info(`Auto: ${why}; ${nameOf(i)} goes to ${sizeText(i, solver.option(i, 'cpu').G)}`);
@@ -159,7 +168,10 @@ setInterval(() => {
       solver.move(i, 'gpu');
       console.info(`Auto: ${why}; ${nameOf(i)} moves to the GPU`);
       rebuild(i);
-    } else lowerRate(why);
+    } else {
+      const [, v] = worst;
+      if (v.cpuLoad > 0.9 && (rateOwn || !rateSaves(v.cpuLoad, v.spec, settingsFor(i), v.info))) { cant.set(i, { load: v.cpuLoad, as: asNow(v) }); showCant(); } else lowerRate(why);
+    }
     return;
   }
   // room to spare: the move that buys the most (one a second)
