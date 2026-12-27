@@ -15,7 +15,6 @@ import { PIECES } from '../core/kit.js';
 import { specOf } from './engine.js';
 
 const RATES = [48000, 40000, 32000];
-const BATCH = 800;
 const GRIDS = ['drum', 'crash', 'hihat'];       // a piece of each grid instrument: the drum, the cymbal, the hi-hat
 const HEADS = ['snare', 'kick', 'tom1', 'tom2', 'floor'];
 const PLATES = ['crash', 'ride', 'hihat'];
@@ -28,6 +27,7 @@ export async function runBench({ band, output, threads }) {
   const log = (t) => { lines.push(t); console.log('[bench] ' + t); box.textContent = lines.join('\n'); };
   const gpu = band.env.gpu, software = !!gpu?.software;
   log(gpu ? `GPU: ${gpu.name}${software ? ' (software: the plain cases only)' : ''}` : 'GPU: none');
+  const batch = software ? 128 : 800;   // samples at a time (800 of a cymbal's take a software GPU seven seconds)
   const x = (v) => (Number.isFinite(v) ? `${v.toFixed(2)}×` : '?');
 
   band.close();
@@ -57,10 +57,10 @@ export async function runBench({ band, output, threads }) {
     const rate = 48000, loads = [], gpuLoads = [];
     let now = 0;
     const timed = () => Math.min(...vs.map((v) => v.info.timings ?? 0));
-    const tick = () => { band.tick({ running: true, now, rate, ahead: BATCH / rate, maxBatch: BATCH }); band.capture.length = 0; };
+    const tick = () => { band.tick({ running: true, now, rate, ahead: batch / rate, maxBatch: batch }); band.capture.length = 0; };
     const until = async (k) => {
       const t0 = performance.now(), from = timed();
-      while (timed() - from < k && performance.now() - t0 < 60000) { tick(); now += BATCH / rate; await new Promise((r) => setTimeout(r, 0)); }
+      while (timed() - from < k && performance.now() - t0 < 60000) { tick(); now += batch / rate; await new Promise((r) => setTimeout(r, 0)); }
       for (const p of pieces) if (band.voices.get(p).info.asleep) await strike(p);   // keep them ringing
     };
     await until(3);

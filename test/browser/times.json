@@ -10,7 +10,7 @@
  "test_ui.py::test_cpu_voices_in_threads": 10,
  "test_ui.py::test_cpu_voices_share_threads": 4,
  "test_ui.py::test_cpu_voices_without_threads": 8,
- "test_ui.py::test_dev_benchmark_runs": 224,
+ "test_ui.py::test_dev_benchmark_runs": 75,
  "test_ui.py::test_guitar_chords_and_scratch": 5,
  "test_ui.py::test_kit_plays_together": 16,
  "test_ui.py::test_kit_view": 6,
