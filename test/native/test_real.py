@@ -409,7 +409,7 @@ def test_kick_click_rings():
 
 def test_kick_click_is_not_a_whistle():
     """the click is a burst, not a tone: from 5 to 30 ms no tone stands 25 dB over the rest of its band. The close
-    mic's sum over too few rings (src/kick/model.js closeMic) made the kick's modes near 7 kHz 20-40 dB too loud:
+    mic's sum over too few rings (runtime/src/kick.cpp closeMic) made the kick's modes near 7 kHz 20-40 dB too loud:
     one stood 41 dB over the 6-9 kHz band (15 now). (A tom's few high modes stand out by their own: 27-30 dB on the
     10", as they did before)"""
     x = played('kick')

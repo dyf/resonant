@@ -61,7 +61,7 @@ std::string jnum(double x) {
 }
 
 /**
- * A drum's boom and punch (src/instruments/kick.js tones): the lowest coupled mode in which the heads move together
+ * A drum's boom and punch: the lowest coupled mode in which the heads move together
  * (little air compressed), and the strongest compressing one, from the m = 0 modes below 400 Hz and the axisymmetric
  * air modes (with uneven lugs, whose shapes mix: from every mode). A beater the foot leaves on the head rides on it.
  */

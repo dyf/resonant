@@ -1,4 +1,5 @@
-// The strings (their model as src/strings/model.js), in the JavaScript's order of operations throughout.
+// The strings: see resonant/strings.hpp. Arithmetic is in double and in this order, so a model comes out the same to the bit
+// wherever the engine is built (test/runtime/strings.test.js).
 #include "resonant/strings.hpp"
 
 #include <algorithm>
@@ -13,11 +14,13 @@ namespace resonant {
 
 namespace {
 constexpr double PI = std::numbers::pi;
-constexpr double VIBRATO_HZ = 5.5, BEND_MS = 40, FRET_K = 3e6, BRIDGE_HZ = 1500, POLE_RADIUS = 3e-3;
+constexpr double VIBRATO_HZ = 5.5, BEND_MS = 40, FRET_K = 3e6, BRIDGE_HZ = 1500;
+constexpr double POLE_RADIUS = 3e-3;   // a pole piece's reach: how far off its field has spread (m)
 
 double jsRound(double x) { return std::floor(x + 0.5); }
 double sinc(double x) { return std::fabs(x) < 1e-8 ? 1 : pm::sin(x) / x; }
 
+/** The string's constants from its open tuning. */
 struct Consts {
   double mu, EI, EA, c;
 };
@@ -32,7 +35,7 @@ Consts stringConsts(const StringSpec &s, double scale, double E = 2e11) {
 StringParams bassDefaults() {
   StringParams P;
   P.name = "bass";
-  P.scale = 0.864;
+  P.scale = 0.864;   // 34"
   P.frets = 20;
   P.muRef = 0.02;
   P.strings = {{"E", 41.203, 111, 0.000122, 0.578e-3, 3.07e-3},
@@ -57,19 +60,22 @@ StringParams bassDefaults() {
 StringParams guitarDefaults() {
   StringParams P;
   P.name = "guitar";
-  P.scale = 0.648;
+  P.scale = 0.648;   // 25.5"
   P.frets = 22;
   P.muRef = 0.002;
+  // E A D G B E: three wound strings, three plain
   P.strings = {{"E", 82.407, 110, 0.000138, 0.409e-3, 1.5e-3},   {"A", 110.00, 118, 7.95e-05, 0.406e-3, 1.97e-3},
                {"D", 146.83, 125, 7.25e-05, 0.612e-3, 1.72e-3},   {"G", 196.00, 49, 0.000122, 0.274e-3, 1.53e-3},
                {"B", 246.94, 78.1, 4.17e-05, 0.198e-3, 2.73e-3}, {"e", 329.63, 112, 2.18e-05, 0.432e-3, 1.56e-3}};
+  // a note fades fast, then slowly: the up-and-down swing, which the pickups hear best, loses energy fastest, and the swing
+  // along the body, which they hear a little, lingers
   P.s0 = 0.168;
   P.s1 = 9.64e-05;
   P.sn = 0.159;
   P.s2 = 2.34e-09;
   P.vertical = 2.75;
   P.necks = {{334, 16.5, 0.75}, {46.1, 36.7, 43.7}};
-  P.give = 1e-6;
+  P.give = 1e-6;   // the bridge moves 1 um a newton: the strings ring each other, 30 to 45 dB down (judged, not measured)
   P.split = 5e-05;
   P.fmax = 12000;
   P.reach = 6;
@@ -155,6 +161,8 @@ double stringTables(const StringParams &P, unsigned si, unsigned N, int fret, do
       double w = s.c * k * std::sqrt(1 + (s.EI / T) * k * k);
       if (pol == 1) w *= 1 + P.split;
       const double f = w / (2 * PI);
+      // modes above a quarter of the rate are inert: there the explicit bend term (a rise in w^2) could tip the step past its
+      // limit; below it, bends to 6 semitones stay stable
       if (f > 0.25 * fs || f > 2 * P.fmax) {
         K1[i] = 2;
         K2[i] = 1;
@@ -166,10 +174,12 @@ double stringTables(const StringParams &P, unsigned si, unsigned N, int fret, do
         BR[i] = 0;
         continue;
       }
+      // how hard the mode pulls on the bridge (N a unit), up to where the body no longer follows (~BRIDGE_HZ); up and down only
       const double q = f / BRIDGE_HZ;
       BR[i] = float(pol == 0 && P.give != 0 ? (norm * k * T) / (1 + q * q) : 0);
       const double dec = (P.s0 + opts.age * (P.s1 * f + P.sn * (f / P.strings[si].f) + P.s2 * f * f)) * (pol == 0 ? P.vertical : 1) +
                          (pol == 0 ? (T / L) * neckMobility(P, w) : 0);
+      // the exact frequency and decay (as the drum's modes), K1 = 2 - A1 and K2 = 1 - A2 from the doubles
       const double R = pm::exp(-dec * h), wd = std::sqrt(std::max(w * w - dec * dec, 0.0));
       const double s0 = (1 - R * R) / (1 + R * R), Kt = 2 - 2 * R * pm::cos(wd * h) * (1 + s0);
       K1[i] = float((2 * s0 + Kt) / (1 + s0));

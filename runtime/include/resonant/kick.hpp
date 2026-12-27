@@ -1,9 +1,24 @@
-// The two-head drum, kick and toms (docs/native.md, step 3, module 6; src/kick, src/parts/drum2.js): the model
-// (head modes from Bessel zeros, the air in the shell, the port, the room, the beater, the mics) and the engine
-// that plays it on the drum2 assembly.
+// The two-head drum: the kick, the toms and the snare. Its model (the physics as modes, their couplings, the mics) and
+// the engine that plays it on its assembly (src/parts/drum2.js).
 //
-// Arithmetic is in double in the JavaScript's order (and its Math.hypot's and Math.round's), so the model comes
-// out the same (test/runtime/kick.test.js).
+// Two circular membranes (the batter and the resonant head) at the ends of a rigid cylindrical shell, coupled through the
+// air inside, with an optional port in the resonant head, radiation into the room, tension modulation (the pitch glides)
+// and a beater on a pedal. Everything is modal, in mass-normalised coordinates:
+//   heads   in-vacuo modes of a fixed-rim membrane, J_m(j_mn r/a) cos(m theta). For the simpler drum (whole 0) only
+//           cos(m theta): the beater and the port lie on the x axis, and nothing there (air, tension, radiation)
+//           couples cos to sin.
+//   air     pressure modes of the rigid cylinder J_m(s r/a) cos(m theta) cos(p pi z/L), including the uniform mode (the
+//           air spring between the heads). With Q_k = (N_k / rho c^2) P_k - B_k a (a the head coordinates, B_k their
+//           overlaps with the air mode) the coupled system is symmetric:
+//             a'' + w^2 a + sum_k c_k (w_k q_k + c_k . a) = f
+//             q_k'' + w_k^2 q_k + w_k (c_k . a) = 0,     c_k = sqrt(rho c^2 / N_k) B_k
+//           (q_k mass-normalised Q_k); pressure P_k = sqrt(rho c^2/N_k) (w_k q_k + c_k . a).
+//   port    the air plug in the hole: a piston with no stiffness, inertance of the plug.
+//   room    passive networks on each face's outward volume velocity (see the kernel).
+// Overlap integrals are closed forms. Units SI; times in seconds.
+//
+// Arithmetic is in double and in this order, with its own hypot and rounding (jsHypot, jsRound), so a model comes out the
+// same to the bit wherever the engine is built (test/runtime/kick.test.js).
 #pragma once
 #include <array>
 #include <cstdint>
@@ -22,7 +37,7 @@ namespace resonant {
 
 /* ------------------------------ Bessel ------------------------------ */
 
-/** J_0..J_M at x (Miller's backward recurrence; src/kick/bessel.js). */
+/** J_0..J_M at x (Miller's backward recurrence, normalised with J_0 + 2 J_2 + 2 J_4 + ... = 1): to ~1e-14 for x up to several hundred. */
 std::vector<double> besselJAll(double x, unsigned M);
 inline double besselJ(unsigned m, double x) { return besselJAll(x, m + 1)[m]; }
 
@@ -30,41 +45,54 @@ inline double besselJ(unsigned m, double x) { return besselJAll(x, m + 1)[m]; }
 
 inline constexpr double RHO = 1.21, C_AIR = 343;
 
-/** The drum's physical parameters, SI (src/kick/model.js KICK_DEFAULTS: a 22 x 16 inch kick with Mylar heads). */
+/** The drum's physical parameters, SI: by default a 22 x 16 inch kick with Mylar heads. */
 struct KickParams {
   double a = 0.2794, L = 0.4064;
-  double sigB = 0.53, sigR = 0.35;
+  double sigB = 0.53, sigR = 0.35;                      // areal density: 2-ply 7.5 mil batter, 10 mil resonant head
   double HB = 0.38e-3, HR = 0.254e-3, E = 4.5e9, nu = 0.3;
-  double fB = 55, fR = 60;
-  double portR = 0, portX = 0.14;
+  double fB = 55, fR = 60;                              // in-vacuo fundamentals of the heads (set their tensions)
+  double portR = 0, portX = 0.14;                       // port radius (0: no port) and its distance from the axis
   double fmaxB = 5000, fmaxR = 1500, fmaxCav = 1200;
-  double beatX = 0.03, beatRad = 0.03;
-  double t60 = 0.8, hfDb = 120;
-  double cavQ = 1000, portQ = 4;
-  std::vector<double> strikeAt;   // where strokes may land (fractions of the radius); empty: none
-  double keep = 3e-3;
-  double maxModes = 1200;
-  double beaterMass = 0.06;
-  std::array<double, 3> mic = {0.05, 0, 0.12};
-  double radOff = 9;    // 1/s: the modes off the axis radiate at most this (src/kick/model.js)
-  std::optional<std::array<double, 3>> topMic;   // [distance from the axis / a, height, angle]
-  double frontDist = 1.0;
-  // the fuller physics the kick and toms are played with (src/kick/model.js KICK_DEFAULTS whole): uneven lugs, every shape both ways, radiation
-  // shape by shape, the travel time to the mic; what the mount takes; the plastic's loss and friction
-  double whole = 0, lugSpread = 0, lugTurn = 0;
-  std::array<double, 3> mount = {0, 0, 0};
-  double hfLevel = 1000, friction = 0;
-  // the kick's own share of it: the air's weight on each shape, the bottom head's own T60, the port's and the air's
-  // losses, and topMic as the mic inside the shell (src/kick/model.js)
-  double airMass = 0, t60R = 0, portLoss = 0, direct = 0, foot = 0, leg = 0, back = 0.01, micCut = 0;
-  std::array<double, 2> airLoss = {0, 0};
+  double beatX = 0.03, beatRad = 0.03;                  // beater offset from the axis and face radius
+  double t60 = 0.8, hfDb = 120;                         // decay of the lowest modes; extra dB/s at 1 kHz (~f^2)
+  double cavQ = 1000, portQ = 4;                        // the air in the shell: friction and heat at the walls (a / the 0.1 mm boundary layer); a pillow, far less
+  std::vector<double> strikeAt;                         // where strokes may land (fractions of the radius): modes are kept if any excites them (empty: none)
+  double keep = 3e-3;                                   // batter modes the beater excites less than this (relative) are left out
+  double maxModes = 1200;                               // and at most this many modes in all (the CPU budget)
+  double beaterMass = 0.06;                             // kg: the beater (a drumstick's tip acts like ~0.025)
+  std::array<double, 3> mic = {0.05, 0, 0.12};          // inside mic: x, y, distance from the batter
+  double radOff = 9;                                    // 1/s: what the modes off the axis lose to the room at most (from recorded toms)
+  std::optional<std::array<double, 3>> topMic;          // close mic over the batter: [distance from the axis (fraction of a), height (m), angle (rad)]
+  double frontDist = 1.0;                               // front mic: distance in front of the resonant head
+  // the fuller physics the drums are played with (off here: the NumPy prototype's simpler drum): lugs not quite equally
+  // tight, so a head's shapes mix and each sideways one splits in two; the air and the bottom head turned both ways; each
+  // shape radiating as it does; the time sound takes from each point of the head to the mic
+  double whole = 0;
+  double lugSpread = 0, lugTurn = 0;                    // the lugs' tensions: their spread (standard deviation / mean); how the drum is turned (rad)
+  std::array<double, 3> mount = {0, 0, 0};              // 1/s: what the shell takes, giving on its mount: bouncing, rocking one way and the other
+  double hfLevel = 1000;                                // Hz: the plastic's loss (hfDb, dB/s) rises as f^2 and levels off round here
+  double friction = 0;                                  // s: the plastic's friction as the head stretches: tension = stretch + friction d(stretch)/dt
+  // the kick's own share of it
+  double airMass = 0;                                   // 1: the air each shape carries on its two sides weighs on it (what the coupled air modes leave out)
+  double t60R = 0;                                      // s: the bottom head's T60 where it is not the batter's (0: it is)
+  double portLoss = 0;                                  // 1/s: the port's air plug (0: from portQ)
+  double direct = 0;                                    // 1: topMic is the mic inside the shell: it hears the air's modes up to fmaxCav, the head itself above
+  double foot = 0, leg = 0;                             // N, N s/m: the foot left on the pedal after a stroke, and how the leg gives
+  double back = 0.01;                                   // m: how far off the head the beater is caught as it bounces back
+  double micCut = 0;                                    // Hz: what the inside mic itself loses at the low end, 6 dB down twice over here (0: nothing)
+  std::array<double, 2> airLoss = {0, 0};               // 1/s: the shell's air modes: at all pitches, and at 1 kHz (~f^2: the pillow) (0: from cavQ)
+  // 1/s, 1/s, Hz: what a pillow against the batter and the bottom head takes. It is soft (a dashpot behind a spring): it
+  // drags on motion slower than its own rate, and above it only gives, so the highs ring on
   std::array<double, 3> pillow = {0, 0, 100};
-  // the snare's own: the floor under it (m down, what share comes back off it) and its wires (kg, Hz, m, N/m, s, 1/s, m2/s, share, m)
-  std::array<double, 2> floor = {0, 0};
+  // the snare's own share of it
+  std::array<double, 2> floor = {0, 0};                 // m, share: how far under the bottom head the floor is, and how much of its sound comes back off it to topMic (0: not heard)
+  // the snare wires on the bottom head (no weight: none, or thrown off): what they weigh (kg), a wire's own note (Hz), how
+  // far the strainer pulls their ends past the head (m), the touch's stiffness (N/m a point) and loss (s), the wires' own
+  // losses (1/s; and as they bend, m2/s), how unlike each other they are (share), their length (m)
   std::array<double, 9> wires = {0, 0, 0, 0, 0, 0, 0, 0, 0};
   bool operator==(const KickParams &) const = default;
 };
-/** The snare wires: how many, and the points along each (src/kick/model.js). */
+/** The snare wires: how many, and the points along each that can touch the head (as src/parts/drum2.js has them). */
 inline constexpr unsigned WIRES = 20, POINTS = 28;
 
 /** A head mode: J_m(j r/a) cos(m theta) (sg 1: sin) on head 0 (batter) or 1 (resonant). */
@@ -82,7 +110,7 @@ struct AirMode {
   double w, Js, sk;
   int sg = 0;
 };
-/** The low shapes of a head whose lugs are not equally tight (src/kick/model.js lugShapes). */
+/** The low shapes of a head whose lugs are not equally tight (kick.cpp lugShapes). */
 struct LugShapes {
   struct Shape {
     unsigned m;
@@ -95,7 +123,7 @@ struct LugShapes {
   std::array<std::vector<double>, 3> axi;    // how much of each is m = 0, m = 1 along x, m = 1 along y
 };
 
-/** The snare wires on the bottom head (src/kick/model.js wireModel). */
+/** The snare wires on the bottom head (kick.cpp wireModel). */
 struct WireModel {
   unsigned QP = 0, NV = 0;           // the points of a quarter, and the combinations of its rows that say them all
   std::array<unsigned, 4> ends{};    // where each class of the bottom head's shapes ends, among all the modes
@@ -139,7 +167,12 @@ struct KickModel {
 /** The model the engine runs, at simulation rate fs. */
 std::shared_ptr<const KickModel> kickModel(const KickParams &p, double fs = 48000);
 
-/** The batter modes' weights for a stroke at fraction f of the radius, at angle phi (cached per 1/40 and 1/64 turn). */
+/**
+ * Where a stroke lands: the batter modes' weights for a stroke at fraction f of the radius from the centre, at angle phi.
+ * With even lugs the heads, the shell and the air are symmetric about the axis, so only the distance matters to the sound
+ * (the angle turns the picture, and the kick's inside mic and port a little: left out); the shapes uneven lugs make stay
+ * where they are, so there the angle matters. Cached per 1/40 of the radius and 1/64 turn.
+ */
 std::shared_ptr<const std::vector<float>> strikeWeights(const KickModel &model, double f, double phi = 0);
 /** The close mic's weights (TOP then TOS, 2 M) after a stroke at angle phi (nullptr without a close mic; cached per 1/64 turn). */
 std::shared_ptr<const std::vector<float>> micWeights(const KickModel &model, double phi);

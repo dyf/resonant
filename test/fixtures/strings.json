@@ -1,4 +1,108 @@
 {
+ "a changed bass at 22050, frets 1,4,7,10": {
+  "sha": "ca38b95aade9be1fc364557da4aa8d2f"
+ },
+ "a changed bass at 22050, frets 24,23,22,21": {
+  "sha": "ca0a1ee7fc317901948954b6b1088a06"
+ },
+ "a changed bass at 22050, frets open": {
+  "sha": "b94e93c26968fdb8d4d09fd88a7b9251"
+ },
+ "a changed bass at 44100, frets 1,4,7,10": {
+  "sha": "2a9c7473a6f1af8fba7d903aadef0a6f"
+ },
+ "a changed bass at 44100, frets 24,23,22,21": {
+  "sha": "40a0af4a4660228c49777eadd43d4e48"
+ },
+ "a changed bass at 44100, frets open": {
+  "sha": "3fdaa9447f7c2cea77c42a8497e310dd"
+ },
+ "a changed bass at 48000, frets 1,4,7,10": {
+  "sha": "788df2acf77bf1f70ace427d74a3192e"
+ },
+ "a changed bass at 48000, frets 24,23,22,21": {
+  "sha": "d114d1fa12de87e6a2d0afc9929c6930"
+ },
+ "a changed bass at 48000, frets open": {
+  "sha": "6694f34becc576ba3b3ae3880f2af350"
+ },
+ "a changed bass at 96000, frets 1,4,7,10": {
+  "sha": "a94a8b8b521161a0ed427243ef3a7603"
+ },
+ "a changed bass at 96000, frets 24,23,22,21": {
+  "sha": "0c1f24d3b1a10a0814347b912b6d6dad"
+ },
+ "a changed bass at 96000, frets open": {
+  "sha": "0b13f49a235d92507f72040349fec04f"
+ },
+ "a changed bass: mode counts": {
+  "sha": "0bc93a27e02b384e4f3bb49994c84493",
+  "n": 4,
+  "peak": 0
+ },
+ "a changed bass: plucks": {
+  "sha": "678363bd947d5895125094966ffe983a"
+ },
+ "a changed bass: stiffness": {
+  "sha": "f31cf4f8293a23317ef8e58bff1167d4"
+ },
+ "a changed bass: the frets' tables, rows of 1": {
+  "sha": "37cef50c88be784a5caed8974fab98a6",
+  "n": 134,
+  "peak": 2
+ },
+ "a changed bass: the frets' tables, rows of 131": {
+  "sha": "1ad83de8e59f6551e1f3f6aef8421432",
+  "n": 1564,
+  "peak": 2
+ },
+ "a changed bass: the frets' tables, rows of 40": {
+  "sha": "dbe47b3889045af6cb540ba16e0bc517",
+  "n": 563,
+  "peak": 2
+ },
+ "a changed bass: the neck": {
+  "sha": "b42abb370a9ad3c5c130496005bc8e66"
+ },
+ "a changed bass: the pickups": {
+  "sha": "041f4725f73438865104605b81ac3f28"
+ },
+ "a changed guitar at 22050, frets 1,4,7,10,0,3": {
+  "sha": "b92d7eb1e6a32759bbb71b52ecea8a1d"
+ },
+ "a changed guitar at 22050, frets 22,21,20,19,18,17": {
+  "sha": "0d0ddbdff630bbaa190523bb92a48947"
+ },
+ "a changed guitar at 22050, frets open": {
+  "sha": "d053e12e509adae9a10e7b661d7a87cd"
+ },
+ "a changed guitar at 44100, frets 1,4,7,10,0,3": {
+  "sha": "cb7ac92e983f6759dea6158d91e37dce"
+ },
+ "a changed guitar at 44100, frets 22,21,20,19,18,17": {
+  "sha": "58a21970cb1e75d3fc4cbeb66990d51b"
+ },
+ "a changed guitar at 44100, frets open": {
+  "sha": "1d9db30c9a88fc45334b57a390bc9cf8"
+ },
+ "a changed guitar at 48000, frets 1,4,7,10,0,3": {
+  "sha": "dfc6d64789e602fbce21e6dd177f01bb"
+ },
+ "a changed guitar at 48000, frets 22,21,20,19,18,17": {
+  "sha": "eab7cba527258541c2f6fbcd91cb3e1d"
+ },
+ "a changed guitar at 48000, frets open": {
+  "sha": "e27f655cf3a90412cb5eed6fd98b3726"
+ },
+ "a changed guitar at 96000, frets 1,4,7,10,0,3": {
+  "sha": "347fe695783888ca6cb232622706c691"
+ },
+ "a changed guitar at 96000, frets 22,21,20,19,18,17": {
+  "sha": "bd1813d680c4a1e22eac988554dce6c5"
+ },
+ "a changed guitar at 96000, frets open": {
+  "sha": "06bdb13f34f91de9e44233e7f71f2953"
+ },
  "a changed guitar batch 0 (128): block": {
   "sha": "b44ac0f9b4918bb24d8ab4a741d775db",
   "n": 21296,
@@ -277,6 +381,14 @@
   "n": 21296,
   "peak": 0
  },
+ "a changed guitar: mode counts": {
+  "sha": "f6f51f249871aa844000856a32674045",
+  "n": 6,
+  "peak": 0
+ },
+ "a changed guitar: plucks": {
+  "sha": "4cd9ea1edc14643511b230f2f832d1a7"
+ },
  "a changed guitar: reloaded": {
   "sha": "a769982639f51ad1936a3e573d6fdf3f",
   "n": 21296,
@@ -311,6 +423,66 @@
   "sha": "c3d82354474c3922a0947eb64665c7d1",
   "n": 48,
   "peak": 0.0002080520789604634
+ },
+ "a changed guitar: stiffness": {
+  "sha": "3ac005df5797ecdc060cce7a019e9382"
+ },
+ "a changed guitar: the frets' tables, rows of 1": {
+  "sha": "147fb004d373ea6eec8c00514f90bce3",
+  "n": 119,
+  "peak": 1.8877485990524292
+ },
+ "a changed guitar: the frets' tables, rows of 131": {
+  "sha": "3e799a65099573836e107df8dcf92972",
+  "n": 899,
+  "peak": 1.8877485990524292
+ },
+ "a changed guitar: the frets' tables, rows of 40": {
+  "sha": "e70beb37ee16de6559a8eecbf0e77481",
+  "n": 353,
+  "peak": 1.8877485990524292
+ },
+ "a changed guitar: the neck": {
+  "sha": "7673df9a1126751db097e5e782871e11"
+ },
+ "a changed guitar: the pickups": {
+  "sha": "e335cbfb194b70ea4ca2c4ae06b499a6"
+ },
+ "bass at 22050, frets 1,4,7,10": {
+  "sha": "403de5e7e33485324299873c1fefb5ed"
+ },
+ "bass at 22050, frets 20,19,18,17": {
+  "sha": "c57d27e82cb3809b80ae5b7cf553b786"
+ },
+ "bass at 22050, frets open": {
+  "sha": "3c02e67875088c720621213231d5ca95"
+ },
+ "bass at 44100, frets 1,4,7,10": {
+  "sha": "7dc9d9b2cedc057b331717080dd5316e"
+ },
+ "bass at 44100, frets 20,19,18,17": {
+  "sha": "06358bfeed9776b9c76b09fd006751f3"
+ },
+ "bass at 44100, frets open": {
+  "sha": "3eead6f1549af49aca7ccbc3f6ac0c49"
+ },
+ "bass at 48000, frets 1,4,7,10": {
+  "sha": "24ae06ab3b36b48ecec9f861844c5b5d"
+ },
+ "bass at 48000, frets 20,19,18,17": {
+  "sha": "3ba6cbffd5635fe465df984d39b4c10f"
+ },
+ "bass at 48000, frets open": {
+  "sha": "a06239df9e850192e517d26dbc801fe1"
+ },
+ "bass at 96000, frets 1,4,7,10": {
+  "sha": "31ed82b75dc574efb09625d4818bdc90"
+ },
+ "bass at 96000, frets 20,19,18,17": {
+  "sha": "11f52010027d7e56fcb9d86e4c6521a6"
+ },
+ "bass at 96000, frets open": {
+  "sha": "1514f60d9a978a806fed1718a9700bec"
  },
  "bass batch 0 (128): block": {
   "sha": "3a73e3d47761ac318f0a7795a0459c35",
@@ -590,6 +762,14 @@
   "n": 21332,
   "peak": 0
  },
+ "bass: mode counts": {
+  "sha": "95ca13c9575066b1f7948c6ff8640940",
+  "n": 4,
+  "peak": 0
+ },
+ "bass: plucks": {
+  "sha": "04e6eacf07c25dd66bd2787032ad5249"
+ },
  "bass: reloaded": {
   "sha": "3a7d5fe5e5603afdc28e0db22e657a9b",
   "n": 21332,
@@ -615,6 +795,30 @@
   "n": 48,
   "peak": 0.00016990763833746314
  },
+ "bass: stiffness": {
+  "sha": "a025e97b27afc650d5843037e1fb743e"
+ },
+ "bass: the frets' tables, rows of 1": {
+  "sha": "4ae310f1d879776887a4802bd6d671ae",
+  "n": 123,
+  "peak": 1.7817974090576172
+ },
+ "bass: the frets' tables, rows of 131": {
+  "sha": "245af73e457d826a762af32b20ec8392",
+  "n": 2723,
+  "peak": 1.7817974090576172
+ },
+ "bass: the frets' tables, rows of 40": {
+  "sha": "f66d3216af8507268822a7a1dd14e506",
+  "n": 903,
+  "peak": 1.7817974090576172
+ },
+ "bass: the neck": {
+  "sha": "3a5c89451a3369e6e553841115897df4"
+ },
+ "bass: the pickups": {
+  "sha": "6ece02daea0c345ea649c7367c3e8f62"
+ },
  "bend tension, frets 1,4,7,10": {
   "sha": "72fdb65d080c0ee1210e6da03405ba53",
   "n": 1,
@@ -629,6 +833,51 @@
   "sha": "72fdb65d080c0ee1210e6da03405ba53",
   "n": 1,
   "peak": 69.98152952153718
+ },
+ "fret lengths of 0.648": {
+  "sha": "b4b65ee8b2bbe7797242cbdb3cb009e4"
+ },
+ "fret lengths of 0.864": {
+  "sha": "bf6442a7b8721041b73fcef98d357de2"
+ },
+ "fret lengths of 1": {
+  "sha": "de559ac3dc3a00bbb6c1e84bbcc2d4d5"
+ },
+ "guitar at 22050, frets 1,4,7,10,0,3": {
+  "sha": "c6746d2f27f62d47dcdd485849897ced"
+ },
+ "guitar at 22050, frets 22,21,20,19,18,17": {
+  "sha": "a62dac51b60b80f02b2558b34020a51a"
+ },
+ "guitar at 22050, frets open": {
+  "sha": "1341b35cfafbb1e3ec2ecc48a6f2408c"
+ },
+ "guitar at 44100, frets 1,4,7,10,0,3": {
+  "sha": "a079fd693b4d119e23862e8c87117496"
+ },
+ "guitar at 44100, frets 22,21,20,19,18,17": {
+  "sha": "bb89d513a45c661abc076754d1abcd8f"
+ },
+ "guitar at 44100, frets open": {
+  "sha": "821ad9db7367b936922386c44ad4cb85"
+ },
+ "guitar at 48000, frets 1,4,7,10,0,3": {
+  "sha": "dae06eb2860d9830c28d883c26dabeef"
+ },
+ "guitar at 48000, frets 22,21,20,19,18,17": {
+  "sha": "e5ab6ed084ef224a506703c141649096"
+ },
+ "guitar at 48000, frets open": {
+  "sha": "931ebdeab4db29f8e07c3bee9316ae3a"
+ },
+ "guitar at 96000, frets 1,4,7,10,0,3": {
+  "sha": "ac047dc3baf372544db69ad516d76e07"
+ },
+ "guitar at 96000, frets 22,21,20,19,18,17": {
+  "sha": "d764f817a6fad3c2f2104b5e4f1287ba"
+ },
+ "guitar at 96000, frets open": {
+  "sha": "82b0334f952fd5b3b0b2abee3d9e7e9f"
  },
  "guitar batch 0 (128): block": {
   "sha": "97e217a42ed5aeaed60bb42460e99949",
@@ -908,6 +1157,14 @@
   "n": 21296,
   "peak": 0
  },
+ "guitar: mode counts": {
+  "sha": "f6f51f249871aa844000856a32674045",
+  "n": 6,
+  "peak": 0
+ },
+ "guitar: plucks": {
+  "sha": "399a2b744a2b3b54d83ef985d27b67af"
+ },
  "guitar: reloaded": {
   "sha": "7b02fcacf136966b1e0d0f67d9825af7",
   "n": 21296,
@@ -942,6 +1199,30 @@
   "sha": "2c198a8044ee6806a0c38e418a447bd7",
   "n": 48,
   "peak": 0.00032241398002952337
+ },
+ "guitar: stiffness": {
+  "sha": "c605e40e308c16c2bc4a58bad653b37c"
+ },
+ "guitar: the frets' tables, rows of 1": {
+  "sha": "147fb004d373ea6eec8c00514f90bce3",
+  "n": 119,
+  "peak": 1.8877485990524292
+ },
+ "guitar: the frets' tables, rows of 131": {
+  "sha": "3e799a65099573836e107df8dcf92972",
+  "n": 899,
+  "peak": 1.8877485990524292
+ },
+ "guitar: the frets' tables, rows of 40": {
+  "sha": "e70beb37ee16de6559a8eecbf0e77481",
+  "n": 353,
+  "peak": 1.8877485990524292
+ },
+ "guitar: the neck": {
+  "sha": "7673df9a1126751db097e5e782871e11"
+ },
+ "guitar: the pickups": {
+  "sha": "2ae49dea4b77e110ec6bf1a7dfa7db7f"
  },
  "slide 0 to 5": {
   "sha": "40a82b2e0bd3352801f072c534083018",

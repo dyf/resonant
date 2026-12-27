@@ -1,4 +1,4 @@
-// A port of src/modal/eigh.js: see resonant/eigh.hpp.
+// The symmetric eigensolver: see resonant/eigh.hpp.
 #include "resonant/eigh.hpp"
 
 #include <algorithm>

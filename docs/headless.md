@@ -43,7 +43,7 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
 
 The page's JavaScript (`src/app`, and the thin hosts `src/cpu/worklet.js`, `src/cpu/voice-worker.js`)
 only routes bytes between the engine's copies on each thread, draws, and listens. The
-JavaScript under `src/engine`, `src/modal`, `src/kick`, `src/strings`, `src/parts`, `src/lang` and
+JavaScript under `src/engine`, `src/kick`, `src/strings`, `src/parts`, `src/lang` and
 `src/instruments` is the build's: it generates the kernels, the WGSL and the instruments' data the engine is
 compiled with, and the tests use it as a reference.
 
@@ -295,8 +295,8 @@ the samples differ by rounding; an open run holds the process's GPU until it is 
 
 ## How it is tested
 
-- `test/runtime`: the engine's test build (`dist/runtime/runtime_test.mjs`) in Node: every part against the
-  JavaScript's frozen outputs (`test/fixtures`) or the build's JavaScript; its GPU against its CPU on Dawn.
+- `test/runtime`: the engine's test build (`dist/runtime/runtime_test.mjs`) in Node: every part against its
+  frozen outputs (`test/fixtures`) or the build's JavaScript; its GPU against its CPU on Dawn.
 - `test/unit`: the instruments' behaviour on the engine (pitch, decay, rates, the hands, the amps), the NumPy
   goldens, golden spectra and the reference renders (`test/reference`).
 - `test/native`: the native build against the WebAssembly one (`wasm_render.mjs`, the test build), its GPU, its threads

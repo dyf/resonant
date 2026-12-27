@@ -71,7 +71,7 @@ The kick's two-head model (below) at a 14" snare's size (`instruments/snare.js`)
 film (0.07 mm), the air between them, and 20 steel wires lying across the bottom one. Its values were fitted to one recorded snare
 (Virtuosity Drums), struck hard and softly with its wires on and thrown off: one drum for all four strokes.
 
-- **Wires** (`wires` in `src/parts/components.js`, `wireModel` in `src/kick/model.js`). Each is a string of its own, 24 cm long with 28
+- **Wires** (`wires` in `src/parts/components.js`, `wireModel` in `runtime/src/kick.cpp`). Each is a string of its own, 24 cm long with 28
   points along it, tuned to about 29 Hz and a little unlike its neighbours, its ends held 0.03 mm past the head by the strainer, so that it
   presses on the head. A point can push the head but never pull it. The head throws the wires off and they slap back, all along their
   length and never quite together: the buzz, louder and longer the harder the stroke. Nothing adds noise: it is all contact.
@@ -89,7 +89,7 @@ film (0.07 mm), the air between them, and 20 steel wires lying across the bottom
 ## The kick drum
 
 A kick about 20 inches across and 13 deep: two Mylar heads, the air in the shell, a pillow, an optional port in
-the front head, the room, and a beater on a pedal (`src/kick`, `instruments/kick.js`). Its values were fitted to a
+the front head, the room, and a beater on a pedal (`runtime/src/kick.cpp`, `instruments/kick.js`). Its values were fitted to a
 recorded kick, struck hard twice and heard from inside and out: Naked Drums by Wilkinson Audio
 (https://github.com/sfzinstruments), licensed CC-BY 4.0. One drum's values serve both strokes and both mics; the size is
 what the fit settled on, not a measurement. The recordings themselves are not in this repository.
@@ -98,7 +98,7 @@ what the fit settled on, not a measurement. The recordings themselves are not in
   functions), up to 14 kHz on the batter and 2.5 kHz on the front head, with uneven lugs mixing the low ones (as the
   toms' do, below). Modes the beater barely reaches are left out (at most 1,200 in all).
 - **The air on the heads**: a shape finer than the sound's wavelength holds the air near it, so each head mode is
-  heavier by the air on its two sides (`airMass` in `kick/model.js`), and lower.
+  heavier by the air on its two sides (`airMass` in `runtime/src/kick.cpp`), and lower.
 - **Air in the shell** is the cylinder's pressure modes up to 1.5 kHz, including
   the uniform one (the air spring between the heads), coupled to both heads
   through closed-form overlap integrals in a symmetric form.
@@ -135,7 +135,7 @@ what the fit settled on, not a measurement. The recordings themselves are not in
 ## The toms
 
 The kick's two-head model at tom sizes (`instruments/tom.js`): 10, 12, 14 and 16 inch shells, tuned by the size's
-range, with a drumstick for the beater, and with the same uneven lugs, losses and mics as the kick (`whole` in `kick/model.js`). The
+range, with a drumstick for the beater, and with the same uneven lugs, losses and mics as the kick (`whole` in `runtime/src/kick.cpp`). The
 values were fitted to a recorded high tom and low tom (Virtuosity Drums), taken as 12 and 14 inches, each struck hard and
 softly with one drum's values for both strokes; the 10 inch takes the high tom's heads, the 16 inch the low one's.
 
@@ -151,7 +151,7 @@ softly with one drum's values for both strokes; the 10 inch takes the high tom's
 - **Friction as the head stretches** (Kelvin and Voigt): the tension a stroke adds is that of stretch + s d(stretch)/dt, with
   s of 0.2 ms in the high tom and 2 ms in the low one. It is solved with the step (`tensionModulation`), so it can only take energy out.
 - **Where the stick lands** (the kick's beater too): the page works out, for each stroke, how hard that spot
-  pushes each batter mode (the mode's mean over the stick's tip, `strikeWeights` in `kick/model.js`), and the
+  pushes each batter mode (the mode's mean over the stick's tip, `strikeWeights` in `runtime/src/kick.cpp`), and the
   engine takes them at that stroke's sample. A centre stroke sets mostly the rings going (the m = 0 modes), one off the
   centre the nodal-diameter modes too. The model keeps every mode a stroke anywhere could reach.
 - **The mics over the head** (over the kit, the default, where the recordings' was; or close): Rayleigh's integral over the
@@ -252,7 +252,7 @@ is filtered and no tone is set: where the cymbals sit is all that differs betwee
 
 ## The bass
 
-A 34-inch-scale electric bass (`src/strings`, `instruments/strings.js`): four roundwound strings, E A D G, as modes.
+A 34-inch-scale electric bass (`runtime/src/strings.cpp`, `instruments/strings.js`): four roundwound strings, E A D G, as modes.
 Each string is pinned at the bridge and at the fret that stops it: a stiff string, in two polarizations (vertical,
 towards the frets and the pickups; horizontal, a hair higher, so the two beat slowly), with Kirchhoff–Carrier tension
 modulation (a hard pluck starts a few cents sharp and settles). About 750 modes in all, up to 9 kHz.
@@ -292,7 +292,7 @@ pickups; the stiffness is held to what the recordings measure. Slap and pop, and
 
 ## The guitar
 
-A 25.5-inch-scale electric guitar with two humbuckers (`instruments/strings.js`, the same `src/strings` as the
+A 25.5-inch-scale electric guitar with two humbuckers (`instruments/strings.js`, the same `strings.cpp` as the
 bass): six strings of a light set, three wound and three plain (the plain G is the stiffest), about 770 modes up
 to 12 kHz. All six are fitted as the bass's are, to a real guitar's open strings straight from the pickups
 (Karoryfer's Black and Green Guitars, CC0). Its strings can meet the six frets past the finger (more made no difference).

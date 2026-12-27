@@ -1,5 +1,5 @@
-// The symmetric eigensolver the drums' models use (src/modal/eigh.js). Arithmetic is in double, in the JavaScript's
-// order (and its Math.hypot's), so the two agree to the bit (test/runtime/eigh.test.js).
+// The symmetric eigensolver the drums' models use. Arithmetic is in double and in this order (with V8's hypot, below), so
+// its answers are the same to the bit wherever the engine is built (test/runtime/eigh.test.js).
 #pragma once
 #include <cstddef>
 #include <vector>
@@ -14,8 +14,9 @@ inline double jsHypot(double a, double b) {
 }
 
 /**
- * Symmetric eigensolver (Householder to tridiagonal, then implicit QL; src/modal/eigh.js). A is row-major n x n.
- * Values ascending; vectors as rows (vectors[k*n + i] is component i of vector k).
+ * Dense symmetric eigensolver: Householder reduction to tridiagonal form, then the implicit QL method (after the
+ * public-domain JAMA / EISPACK tred2 + tql2). A is row-major n x n. Values ascending; vectors as rows (vectors[k*n + i] is
+ * component i of vector k), so the QL rotations touch two contiguous rows.
  */
 struct Eigen {
   std::vector<double> values, vectors;

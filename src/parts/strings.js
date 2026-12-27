@@ -3,13 +3,13 @@
  * guitar): a part per string (both polarizations in it), their tension modulation, the hands (plucks; damping by the fretting hand,
  * the palm, a finger on the string), retuning at the frets, and the pickups.
  *
- * The host computes each string's tables (src/strings/model.js) and writes them into the next arrays; a `tune`
+ * The host computes each string's tables (runtime/src/strings.cpp) and writes them into the next arrays; a `tune`
  * event switches one string to them at its sample, keeping the modes' motion (a hammer-on, a slide's step, a new
  * note on a ringing string). A `pluck` switches the string's plucking weights the same way.
  */
 import { assemble } from './assembly.js';
 import { tensionModulation } from './components.js';
-import { BASS_DEFAULTS, GUITAR_DEFAULTS } from '../strings/model.js';
+import { BASS_NECK, GUITAR_NECK } from '../strings/necks.js';
 
 const sel = (i) => `str == ${i}.0`;
 
@@ -72,7 +72,7 @@ ${P.map((p) => `bt_${p} += (bT_${p} - bt_${p})*bendA; vd_${p} += (vdT_${p} - vd_
 /**
  * The frets: a string swinging wide enough (a hard pluck, a slap, a low action) meets any of the reach frets past the one
  * it is stopped at, and rattles on them. The modes' shapes there are one table for every string (SZ, times the string's
- * norm nz: src/strings/model.js fretTables), its gaps the action's share and the neck's bow. A one-sided penalty Kf on the
+ * norm nz: runtime/src/strings.cpp fretTables), its gaps the action's share and the neck's bow. A one-sided penalty Kf on the
  * overlap, solved at the new step for the frets it meets together (the deepest TOUCH of them: Gauss-Seidel sweeps, with how
  * the string gives at and between them), so however stiff, it cannot destabilise the step.
  *
@@ -188,7 +188,7 @@ export const sharedBridge = (a) => {
  * Two magnetic pickups: a pole's flux through the string falls with their distance, 1/(r^2 + pole^2)^(3/2), r from how high the
  * string is over the pole (dist, plus its up-and-down swing) and how far beside it (off, plus its swing along the body); the
  * coil makes a voltage of how fast that changes. So a wide swing sounds brighter, and the swing along the body is
- * heard only where the string is not over the pole's middle. mg: the string's steel (src/strings/model.js pickupGain),
+ * heard only where the string is not over the pole's middle. mg: the string's steel (runtime/src/strings.cpp pickupGain),
  * over the step. A string stopped at another fret keeps its motion, so where it is over the poles is read again with
  * its new weights (no jump in the flux).
  */
@@ -232,7 +232,5 @@ export function stringAssembly(id, parts, { maxModes = 1024, bridge = false, rea
     out: 'let out_pickup = pickup;',
   });
 }
-export const BASS_PARTS = ['E', 'A', 'D', 'G'];
-export const BASS = stringAssembly('bass', BASS_PARTS, { reach: BASS_DEFAULTS.reach });
-export const GUITAR_PARTS = ['E', 'A', 'D', 'G', 'B', 'e'];
-export const GUITAR = stringAssembly('guitar', GUITAR_PARTS, { bridge: true, reach: GUITAR_DEFAULTS.reach });
+export const BASS = stringAssembly('bass', BASS_NECK.strings, { reach: BASS_NECK.reach });
+export const GUITAR = stringAssembly('guitar', GUITAR_NECK.strings, { bridge: true, reach: GUITAR_NECK.reach });

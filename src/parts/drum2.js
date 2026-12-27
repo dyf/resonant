@@ -1,12 +1,14 @@
 /**
  * The two-head drum (kick, toms) as an assembly: a batter head and a resonant head (modal parts), the air in the
  * shell between them, the room outside, a beater or stick on the batter, tension modulation on both heads, and
- * three mics (inside; close over the batter; far in front). kickModel (src/kick/model.js) gives its numbers.
+ * three mics (inside; close over the batter; far in front). kickModel (runtime/src/kick.cpp) gives its numbers.
  */
 import { assemble } from './assembly.js';
-import { WIRES, POINTS } from '../kick/model.js';
 import { volumeVelocity, room, shellAir, contact, closeMic, floorMic, wires, mic, farMic, tensionModulation, NC_MAX, NCH_MAX, NNZ_MAX } from './components.js';
 import { MMAX } from './assembly.js';
+
+/** The snare wires: how many, and the points along each that can touch the head (as runtime/include/resonant/kick.hpp has them). */
+const WIRES = 20, POINTS = 28;
 
 export const DRUM2 = assemble({
   id: 'drum2',

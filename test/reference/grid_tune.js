@@ -18,8 +18,7 @@ import { buildGrid } from '../../src/engine/grid.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
 import { makeExcitation } from '../../src/engine/params.js';
 import { STENCIL_RADIUS } from '../../src/lang/lang.js';
-import { eigh } from '../../src/modal/eigh.js';
-import { cppCore } from '../engine.js';
+import { cppCore, eigh } from '../engine.js';
 import { ROOT } from '../unit/helpers.js';
 
 export const N_TONES = 16;

@@ -3,7 +3,8 @@
 *The plan the C++ engine was built from, kept as a record of its steps: what each changed, how it was checked,
 and what it measured then. The code refers to its steps by number. Many files it names are gone: the JavaScript engine it replaced
 (`src/core`, `src/cpu`, `src/dsp/dsp.js`, ...), and the grid instruments' modes and von Kármán stress modes (module 5),
-which no instrument used once the cymbals were rebuilt. For the engine as it is, see `docs/instruments.md` and
+which no instrument used once the cymbals were rebuilt, and the drums' and strings' models (`src/modal/eigh.js`, `src/kick/model.js`,
+`src/strings/model.js`), which were kept beside the C++ as its check until their outputs were frozen. For the engine as it is, see `docs/instruments.md` and
 `docs/development.md`.*
 
 Resonant is a simulator. Its main home should be a native library, with threads, the machine's own vector

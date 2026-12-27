@@ -1,0 +1,431 @@
+{
+ "kick, 4\" port, slack: air": {
+  "sha": "e7d0edc12fabf7518330671a363fd480"
+ },
+ "kick, 4\" port, slack: cav": {
+  "sha": "30ba57509d96492a062cc0682b17c1cd"
+ },
+ "kick, 4\" port, slack: coupling": {
+  "sha": "71b1ec85856cb9676ded3c2acebe9339"
+ },
+ "kick, 4\" port, slack: drawn": {
+  "sha": "e9257163f2c7886e814865a71a65ff41"
+ },
+ "kick, 4\" port, slack: ids": {
+  "sha": "e920f2775f14eeb7a33935c0d5201da4"
+ },
+ "kick, 4\" port, slack: kept": {
+  "sha": "5fccd9697fc2f44df0682cf044ab6da1"
+ },
+ "kick, 4\" port, slack: mics": {
+  "sha": "36a673f6585d3e0a4e14ae6913783a6b"
+ },
+ "kick, 4\" port, slack: modes": {
+  "sha": "5666820ace0ee5f5dcc372a50e3f141a"
+ },
+ "kick, 4\" port, slack: scalars": {
+  "sha": "7f8cd80d5afa51506a603ff7a8e38ed3"
+ },
+ "kick, 4\" port, slack: sizes": {
+  "sha": "5462cb4ba679f175a279ace6d791c461"
+ },
+ "kick, 4\" port, slack: strokes": {
+  "sha": "7cb6679dd3ac388409ea3f5f07f345e1"
+ },
+ "kick, 4\" port, slack: the close mic": {
+  "sha": "71a8f96e705789cd7e7a6bddea7a2d69"
+ },
+ "kick, 4\" port, slack: wires": {
+  "sha": "496675cf122f8de52bf2eb1bfd2a7194"
+ },
+ "kick, 6.7\" port, tight, muffled: air": {
+  "sha": "f28b82f4b292382e798287314b0d2bf5"
+ },
+ "kick, 6.7\" port, tight, muffled: cav": {
+  "sha": "30ba57509d96492a062cc0682b17c1cd"
+ },
+ "kick, 6.7\" port, tight, muffled: coupling": {
+  "sha": "70d0877675b1b1b1757278a5b18c6a92"
+ },
+ "kick, 6.7\" port, tight, muffled: drawn": {
+  "sha": "7c0dd3d9c74fbc8a6d7eb9b77ad23316"
+ },
+ "kick, 6.7\" port, tight, muffled: ids": {
+  "sha": "947e4b84bf8d9d66ddb028503accd6a0"
+ },
+ "kick, 6.7\" port, tight, muffled: kept": {
+  "sha": "b22cb4fbe71ea092bb917933608aa7ae"
+ },
+ "kick, 6.7\" port, tight, muffled: mics": {
+  "sha": "ca2aba6e068a3a47d43ee2428a7c3b45"
+ },
+ "kick, 6.7\" port, tight, muffled: modes": {
+  "sha": "fe50664df1833931648150f49e145b00"
+ },
+ "kick, 6.7\" port, tight, muffled: scalars": {
+  "sha": "54adb406112565670cc1dea23173feea"
+ },
+ "kick, 6.7\" port, tight, muffled: sizes": {
+  "sha": "7f460d2ea77d737bd77cc8c3297f6749"
+ },
+ "kick, 6.7\" port, tight, muffled: strokes": {
+  "sha": "254bcdebf5eb243ab4a63323c8f73d71"
+ },
+ "kick, 6.7\" port, tight, muffled: the close mic": {
+  "sha": "3f08455e3fa975d0b330e085da58482e"
+ },
+ "kick, 6.7\" port, tight, muffled: wires": {
+  "sha": "496675cf122f8de52bf2eb1bfd2a7194"
+ },
+ "kick: air": {
+  "sha": "1c22477c61074294f880e25d6f5c9346"
+ },
+ "kick: cav": {
+  "sha": "30ba57509d96492a062cc0682b17c1cd"
+ },
+ "kick: coupling": {
+  "sha": "67aaa29b7e7b442911e8274ab8c9ac48"
+ },
+ "kick: drawn": {
+  "sha": "4c269c5890eaf46bf8ba9b4b9cddabdd"
+ },
+ "kick: ids": {
+  "sha": "d33482150aab7e0538ac8a82d77b5d79"
+ },
+ "kick: kept": {
+  "sha": "08b026581ad1599e108cf757028ba242"
+ },
+ "kick: mics": {
+  "sha": "ffaba10a92daa4a99d2d1d4b342e2273"
+ },
+ "kick: modes": {
+  "sha": "42886f4300c19b15b7518cca974d3e1e"
+ },
+ "kick: scalars": {
+  "sha": "7f8cd80d5afa51506a603ff7a8e38ed3"
+ },
+ "kick: sizes": {
+  "sha": "fc0830df6d0320c6eddeef07087fd4fb"
+ },
+ "kick: strokes": {
+  "sha": "f07f097ecee42a497e4eebbbbb884c5b"
+ },
+ "kick: the close mic": {
+  "sha": "87f0edcc822605235560f1b1206ff68c"
+ },
+ "kick: wires": {
+  "sha": "496675cf122f8de52bf2eb1bfd2a7194"
+ },
+ "snare, as the page plays it, loose wires: air": {
+  "sha": "ee6edb87340ce24a16b29448e1ba7139"
+ },
+ "snare, as the page plays it, loose wires: cav": {
+  "sha": "416547556fcf72dcdbfa2eb37c3080a6"
+ },
+ "snare, as the page plays it, loose wires: coupling": {
+  "sha": "25b3a70468db1474c473d6ae6f398823"
+ },
+ "snare, as the page plays it, loose wires: drawn": {
+  "sha": "1f3406ba6e6f5405a4f528247689359e"
+ },
+ "snare, as the page plays it, loose wires: ids": {
+  "sha": "9e99ca69ff62a93ffe9963568c570cd5"
+ },
+ "snare, as the page plays it, loose wires: kept": {
+  "sha": "c21feb94a0849bb65c98a223c2fef767"
+ },
+ "snare, as the page plays it, loose wires: mics": {
+  "sha": "8b25487111e9016c64e784309aad47cf"
+ },
+ "snare, as the page plays it, loose wires: modes": {
+  "sha": "22ef321707bf2af2422c2683a0e96016"
+ },
+ "snare, as the page plays it, loose wires: scalars": {
+  "sha": "0899c5101560901503f9af078211773c"
+ },
+ "snare, as the page plays it, loose wires: sizes": {
+  "sha": "180f285fb3f30ec7262a876f6e39eedd"
+ },
+ "snare, as the page plays it, loose wires: strokes": {
+  "sha": "6d70395588f2c3e783b7eaab496faa83"
+ },
+ "snare, as the page plays it, loose wires: the close mic": {
+  "sha": "e233faf9b94516bc76d46a51b1df2f40"
+ },
+ "snare, as the page plays it, loose wires: wires": {
+  "sha": "b80fe978a971ec813d74628398c09dec"
+ },
+ "snare, thrown off, tight: air": {
+  "sha": "66e35aa4068ec8fc23deb6ad94accf4f"
+ },
+ "snare, thrown off, tight: cav": {
+  "sha": "416547556fcf72dcdbfa2eb37c3080a6"
+ },
+ "snare, thrown off, tight: coupling": {
+  "sha": "fd7e00ff76831cd9c2d293b25f130449"
+ },
+ "snare, thrown off, tight: drawn": {
+  "sha": "399dc4b1a8b10514db833a7d8dbaa2bc"
+ },
+ "snare, thrown off, tight: ids": {
+  "sha": "a40e4886989ae3e0f8d50c0ecc757be4"
+ },
+ "snare, thrown off, tight: kept": {
+  "sha": "d131b93ef79b6fd2d0b36fd2cc5bcc62"
+ },
+ "snare, thrown off, tight: mics": {
+  "sha": "6209fcd7eff74807fc431b2c0e4f3e3d"
+ },
+ "snare, thrown off, tight: modes": {
+  "sha": "d5b5c1f6a7d90d212738ae6d6b892388"
+ },
+ "snare, thrown off, tight: scalars": {
+  "sha": "9b69aedccf7f21889b1018d13e41dc3c"
+ },
+ "snare, thrown off, tight: sizes": {
+  "sha": "87f63020ad68a32a573e70e5ed2b7f28"
+ },
+ "snare, thrown off, tight: strokes": {
+  "sha": "143df1d2d60d0a7b2b2a1496c7c8c2a2"
+ },
+ "snare, thrown off, tight: the close mic": {
+  "sha": "7815bba873080fd385561d67ab2a5dc6"
+ },
+ "snare, thrown off, tight: wires": {
+  "sha": "496675cf122f8de52bf2eb1bfd2a7194"
+ },
+ "snare: air": {
+  "sha": "8fa7b9197da0ad2dc2a42c9ebed9ef96"
+ },
+ "snare: cav": {
+  "sha": "416547556fcf72dcdbfa2eb37c3080a6"
+ },
+ "snare: coupling": {
+  "sha": "ab0758963dc9645d2349d08d9c04564a"
+ },
+ "snare: drawn": {
+  "sha": "1f3406ba6e6f5405a4f528247689359e"
+ },
+ "snare: ids": {
+  "sha": "da89498ff1008f45ba18862bc8d29b53"
+ },
+ "snare: kept": {
+  "sha": "5687652cb8e684dac0851bf52aca1cf5"
+ },
+ "snare: mics": {
+  "sha": "b2d6f82a5fd8b4d5f5ee89e7bc235064"
+ },
+ "snare: modes": {
+  "sha": "59e53c9d1d0c3be63949d0322d878c32"
+ },
+ "snare: scalars": {
+  "sha": "9b69aedccf7f21889b1018d13e41dc3c"
+ },
+ "snare: sizes": {
+  "sha": "5b932885f548c1d433a99babff3d8368"
+ },
+ "snare: strokes": {
+  "sha": "807e3da39345c5773e82620d3d150d30"
+ },
+ "snare: the close mic": {
+  "sha": "1084bae34f49426996947496cc20be18"
+ },
+ "snare: wires": {
+  "sha": "4f8ff89fd9b0eaaa8ac7d46a3b0962ee"
+ },
+ "the plain drum, a port and a close mic: air": {
+  "sha": "baf0adc1516bc4b17ee1ee835fa6dab5"
+ },
+ "the plain drum, a port and a close mic: cav": {
+  "sha": "c861072c8c79b35c3ffd90f3da11804a"
+ },
+ "the plain drum, a port and a close mic: coupling": {
+  "sha": "3a3567900a7b8b5fcd432adb2b3ccb70"
+ },
+ "the plain drum, a port and a close mic: drawn": {
+  "sha": "b7d1e25e57dd6baf8959f8a1f73e2ecd"
+ },
+ "the plain drum, a port and a close mic: ids": {
+  "sha": "37763cf2d5e7dbd67c2274ab1201d7ee"
+ },
+ "the plain drum, a port and a close mic: kept": {
+  "sha": "c2545a83e222fd82f05c86312a05cfcd"
+ },
+ "the plain drum, a port and a close mic: mics": {
+  "sha": "0a3634f112c923326a8751f29d9f7c0d"
+ },
+ "the plain drum, a port and a close mic: modes": {
+  "sha": "91ad318b52e317c1c4dcdf2568dc8ae2"
+ },
+ "the plain drum, a port and a close mic: scalars": {
+  "sha": "91c8e25cc84a1ff1b95f4dcbbfec456b"
+ },
+ "the plain drum, a port and a close mic: sizes": {
+  "sha": "df735b41ec2beb99a5371ba19a68378e"
+ },
+ "the plain drum, a port and a close mic: strokes": {
+  "sha": "ce9867497069c2123d117ea44c5e521c"
+ },
+ "the plain drum, a port and a close mic: the close mic": {
+  "sha": "7f4354c43b91978d4766cfdf0fb60e7b"
+ },
+ "the plain drum, a port and a close mic: wires": {
+  "sha": "496675cf122f8de52bf2eb1bfd2a7194"
+ },
+ "the plain drum: air": {
+  "sha": "36b68362f9860df2ccd599321a90bb3e"
+ },
+ "the plain drum: cav": {
+  "sha": "c861072c8c79b35c3ffd90f3da11804a"
+ },
+ "the plain drum: coupling": {
+  "sha": "ac649b131336f3da9b730fb9c79c9881"
+ },
+ "the plain drum: drawn": {
+  "sha": "66b5aa8d3b605054057f0cea0b13f259"
+ },
+ "the plain drum: ids": {
+  "sha": "e5abd2f100619aba0c00fbb5b7509b00"
+ },
+ "the plain drum: kept": {
+  "sha": "bd9fcf43d57ec69d3dd13ab5c424f674"
+ },
+ "the plain drum: mics": {
+  "sha": "7a2f9848cbde9b6dacc52027d0e8bb4f"
+ },
+ "the plain drum: modes": {
+  "sha": "2f989d53c09dddcc954daa2796f745ba"
+ },
+ "the plain drum: scalars": {
+  "sha": "91c8e25cc84a1ff1b95f4dcbbfec456b"
+ },
+ "the plain drum: sizes": {
+  "sha": "d086187921f45882f5626866b6a45b32"
+ },
+ "the plain drum: strokes": {
+  "sha": "1085716020e48093159cba960b08bd4e"
+ },
+ "the plain drum: the close mic": {
+  "sha": "306d6d41cf5f76f4864129a716a1e0f1"
+ },
+ "the plain drum: wires": {
+  "sha": "496675cf122f8de52bf2eb1bfd2a7194"
+ },
+ "tom 10\": air": {
+  "sha": "1c4f547af132c4ab191658e368cb9cd5"
+ },
+ "tom 10\": cav": {
+  "sha": "757cf59b1fefce97f7a3394e91ac694e"
+ },
+ "tom 10\": coupling": {
+  "sha": "86e06583b256501dbc260b3fc207cd0a"
+ },
+ "tom 10\": drawn": {
+  "sha": "c85e0e7aed7401a90990643e9d02408a"
+ },
+ "tom 10\": ids": {
+  "sha": "e8e424808b6564adf1bb7681b61848ad"
+ },
+ "tom 10\": kept": {
+  "sha": "794680dbfbf0d6fd6a1dcced5df603c4"
+ },
+ "tom 10\": mics": {
+  "sha": "6751a7da249f28f037338842e0b4e0c1"
+ },
+ "tom 10\": modes": {
+  "sha": "c26ad966283c580b23f345681ff862f7"
+ },
+ "tom 10\": scalars": {
+  "sha": "cce1f7f19991b57658b55e22bd084dd4"
+ },
+ "tom 10\": sizes": {
+  "sha": "01a795c393a59d0e805ca88c6843a90a"
+ },
+ "tom 10\": strokes": {
+  "sha": "6b7611da40d15908aeaaa4b75249cb63"
+ },
+ "tom 10\": the close mic": {
+  "sha": "bf1d61f4f96575aeae776663999fc826"
+ },
+ "tom 10\": wires": {
+  "sha": "496675cf122f8de52bf2eb1bfd2a7194"
+ },
+ "tom 12\", its physics changed: air": {
+  "sha": "829f94a1c29109f917535ef6b4e69613"
+ },
+ "tom 12\", its physics changed: cav": {
+  "sha": "533cd7db262927b1b8630d1ac9170a53"
+ },
+ "tom 12\", its physics changed: coupling": {
+  "sha": "7221d16f729e3761d2b27a6b08ad1fab"
+ },
+ "tom 12\", its physics changed: drawn": {
+  "sha": "4d04dfc6f75be863ffc5606b3ee25ce4"
+ },
+ "tom 12\", its physics changed: ids": {
+  "sha": "22d4535f193c78d197133bd86e50267e"
+ },
+ "tom 12\", its physics changed: kept": {
+  "sha": "21bfdc78c9c1b80af0c673932eaf81e7"
+ },
+ "tom 12\", its physics changed: mics": {
+  "sha": "5c9571479852c61db26070b2e8532a75"
+ },
+ "tom 12\", its physics changed: modes": {
+  "sha": "68bbbb6403e4d2bdddb8b01374cfc3e6"
+ },
+ "tom 12\", its physics changed: scalars": {
+  "sha": "eac5725c39a4e7b28c16edcd67ffd79c"
+ },
+ "tom 12\", its physics changed: sizes": {
+  "sha": "29ebb5d91bde4d51e6b9680a64e85f82"
+ },
+ "tom 12\", its physics changed: strokes": {
+  "sha": "0fa7851d6c1f4d8f102c5b476c8d48f4"
+ },
+ "tom 12\", its physics changed: the close mic": {
+  "sha": "46f39d48303c4d6581711f4691a81da1"
+ },
+ "tom 12\", its physics changed: wires": {
+  "sha": "496675cf122f8de52bf2eb1bfd2a7194"
+ },
+ "tom 16\", tight: air": {
+  "sha": "fd5c75a9c16f3f7cc7f77127e57389e3"
+ },
+ "tom 16\", tight: cav": {
+  "sha": "c5b347366bfc2aacd51a388cf814b6c8"
+ },
+ "tom 16\", tight: coupling": {
+  "sha": "31caba65dac839f58c1ba4ac23e489c3"
+ },
+ "tom 16\", tight: drawn": {
+  "sha": "f5e17d6eb4ec59322cb771585b3575c7"
+ },
+ "tom 16\", tight: ids": {
+  "sha": "2854e8b05b62b2b968e51c1ff50556ad"
+ },
+ "tom 16\", tight: kept": {
+  "sha": "962d9b58a451c8373a36ab4b8aa2691c"
+ },
+ "tom 16\", tight: mics": {
+  "sha": "5108f534f15bc8a26add4a9ebcd7cbb7"
+ },
+ "tom 16\", tight: modes": {
+  "sha": "6a9b8eda20b2498cd0cac1c7e2d320fd"
+ },
+ "tom 16\", tight: scalars": {
+  "sha": "7b39ace4b2159eaae8a1e2c1b8b662fd"
+ },
+ "tom 16\", tight: sizes": {
+  "sha": "3d71ca48a16f8bb1f90a5ed88b3a8890"
+ },
+ "tom 16\", tight: strokes": {
+  "sha": "a2cc44c18f49993281611b367fe829b7"
+ },
+ "tom 16\", tight: the close mic": {
+  "sha": "7124f6cafcdebfdb39ba911771a360b0"
+ },
+ "tom 16\", tight: wires": {
+  "sha": "496675cf122f8de52bf2eb1bfd2a7194"
+ }
+}

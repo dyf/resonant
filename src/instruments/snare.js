@@ -1,18 +1,15 @@
-import { kickModel, kickDisplay } from '../kick/model.js';
 import { tom } from './tom.js';
 import { slider, choice } from './controls.js';
-import { exp, log, pow } from '../engine/math.js';   // portable: the C++ runtime computes the same (runtime/src/instruments.cpp)
 
 /**
- * Snare drum: a tom's two heads, shell and air (tom.js, src/kick/model.js) at a 14" snare's size, its thin bottom head
+ * Snare drum: a tom's two heads, shell and air (tom.js, runtime/src/kick.cpp) at a 14" snare's size, its thin bottom head
  * with 20 steel wires lying across it (src/parts/components.js wires). Each wire is a string of its own, held by the
  * strainer a little past the head so that it presses on it; the head throws the wires off and they slap back, all along
  * their length and never quite together: the buzz. A mic over the kit hears that from below, off the floor.
  *
  * Its values were fitted to a recorded snare (Virtuosity Drums) struck hard and softly, with its wires on and thrown off:
- * one drum for all four; the stick, its speed, the mic and the floor too.
+ * one drum for all four; the stick, its speed, the mic and the floor too (runtime/src/instruments.cpp snareParams).
  */
-const MIC = [1.824, 0.958, 0.911], CLOSE = [0.75, 0.06, 2.2];   // over the kit, and close: fraction of the radius from the axis, m up, angle
 
 export const snare = {
   ...tom,
@@ -33,29 +30,4 @@ export const snare = {
   // the page. Live as far as there is room (Auto's steps, src/app/quality.js), offline all the way
   detail: { live: 6, fine: 17, min: 4, max: 17 },
   cpuOnly: true,                // there is no GPU engine for the wires: they read too much memory each sample for one
-  outGain: { inside: 1 / 400, front: 1 / 24, top: 1 / 440, over: 1 / 100 },
-
-  modelParams(ui) {
-    const a = 0.1681, fB = 255.3 * pow(1.889, ui.tension - 0.55), damp = ui.damp, on = (ui.snares ?? 1) > 0;
-    return {
-      a, L: 0.1004, sigB: 0.6, sigR: 0.09369, HB: 0.0002423, HR: 0.00007311,
-      whole: 1, lugSpread: 0.25, lugTurn: 3.563, mount: [0.2822, 36.46, 0.129], airMass: 1,
-      fB, fR: fB * 1.513 * pow(1.5, (ui.reso ?? 0.5) - 0.5),
-      t60: 3.418 * pow(0.04, damp), hfDb: 290.9 * pow(10, damp), hfLevel: 2885, friction: 0.0007958,
-      portR: 0, beatX: a * 0.264, beatRad: 0.00557, beaterMass: 0.01266,
-      strikeAt: [0.05, 0.3, 0.55, 0.8, 0.92],
-      fmaxB: 14000, fmaxR: on ? 17000 : 4000, fmaxCav: 2000, maxModes: 4000,
-      mic: [a / 3, 0, 0.1], frontDist: 1, topMic: ui.kmic === 'top' ? CLOSE : MIC, floor: [0.594, 0.9292],
-      // kg, Hz, m, N/m, s, 1/s, m2/s, share, m
-      wires: on ? [0.02866, 28.9 * pow(4, (ui.wires ?? 0.5) - 0.5), 0.00002973, 23400, 4.076e-7, 0.5, 0.0003199, 0.5304, 0.2419] : [0, 0, 0, 0, 0, 0, 0, 0, 0],
-    };
-  },
-  /** Stick contact: a felt mallet (soft) to a wooden tip (stiff, quick); 0.8: the recorded drum's stick. */
-  beater(hard) {
-    return { K: exp((1 - hard / 0.8) * log(2e7) + (hard / 0.8) * log(1767000000)), p: 2.3 - Math.min(hard, 0.8), lam: 0.265 - 0.114375 * hard };
-  },
-  speed: (vel) => 12 * vel,
-  hold: 15,
-  build(ui, fs) { return kickModel(this.modelParams(ui), fs); },
-  display: (model, grid) => kickDisplay(model, grid, 900),
 };

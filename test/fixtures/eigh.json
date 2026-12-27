@@ -1,0 +1,23 @@
+{
+ "degenerate": {
+  "sha": "78cc245334842e53792c46c50e8c019a"
+ },
+ "random 1": {
+  "sha": "fb38c2b0902a19bc56ecc1db62283118"
+ },
+ "random 2": {
+  "sha": "b15efd8296cf915fe2072d5c202491ad"
+ },
+ "random 40": {
+  "sha": "a720ad2863f0adf9379e519bd620cb36"
+ },
+ "random 5": {
+  "sha": "310630cc7f88a66e565fdf39990474cb"
+ },
+ "random 97": {
+  "sha": "e29abfc9dd44194c591c6ad30e65dcfb"
+ },
+ "zero": {
+  "sha": "6122bd0143f5c7ce9580704beb431b4b"
+ }
+}

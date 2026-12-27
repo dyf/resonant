@@ -1,0 +1,524 @@
+{
+ "bass: amp": {
+  "sha": "fcf6031cbe12bcdb7135264183c4510e"
+ },
+ "bass: every place": {
+  "sha": "a2355733b9d5860da2d08be55ff1e42d"
+ },
+ "bass: hold damping": {
+  "sha": "008557075e2ad4c415c1ca95adb537fa"
+ },
+ "bass: places": {
+  "sha": "ac7b8a8700bf50ecbede7415843fc314"
+ },
+ "bass: plucks": {
+  "sha": "b252d4cc50c72b5fb5fcde949005b136"
+ },
+ "bass: pull-offs": {
+  "sha": "e781dabaaddb095808751f235b30c53e"
+ },
+ "bass: tables": {
+  "sha": "ec068a7395a3f40604b14b39b8d6f2cc"
+ },
+ "guitar: amp": {
+  "sha": "e24cd97589844a9db1905d9fd9e090cb"
+ },
+ "guitar: every place": {
+  "sha": "cfd21665359e8b0035586a099fcf3e0d"
+ },
+ "guitar: hold damping": {
+  "sha": "04e534ee2856d9c744649b88e4260f67"
+ },
+ "guitar: places": {
+  "sha": "305cf3c2d4ba74682f0711d68244f7e6"
+ },
+ "guitar: plucks": {
+  "sha": "3d7a448c68c1f8d1fd9d91194be61f8e"
+ },
+ "guitar: pull-offs": {
+  "sha": "5dfed451c656023dc0a6ee9c8447d677"
+ },
+ "guitar: tables": {
+  "sha": "74f2f1230270e81688d869c6547a230f"
+ },
+ "kick: E": {
+  "sha": "30e49d40385c369ede16ae00a95f7062"
+ },
+ "kick: HB": {
+  "sha": "6766e044f9b0e4f3c81f0732e681bfab"
+ },
+ "kick: HR": {
+  "sha": "8d04cef5b7ff79aabcb1ed6be6ec2ea1"
+ },
+ "kick: L": {
+  "sha": "3d43e247bde8264f6ac8bd1491252a7a"
+ },
+ "kick: a": {
+  "sha": "7aad821d30a88db1c371ebad0e395e7f"
+ },
+ "kick: airLoss": {
+  "sha": "98f31e01f2e3143b4a77372845c8a507"
+ },
+ "kick: airMass": {
+  "sha": "436a5e77012825c99e7c4606b208a677"
+ },
+ "kick: back": {
+  "sha": "52e291e7804b39d21863eb223f9f8d0f"
+ },
+ "kick: beatRad": {
+  "sha": "4bf1f345e0d2508a4adea4eb5a791f41"
+ },
+ "kick: beatX": {
+  "sha": "8594a61c77d44e8cb78bb289ab284de0"
+ },
+ "kick: beater": {
+  "sha": "104e2b1b581287e1b8f7be7b4db9ce43"
+ },
+ "kick: beaterMass": {
+  "sha": "283a2e903bd7662cf02b3278ea8b61bb"
+ },
+ "kick: cavQ": {
+  "sha": "9c9fd17809d39d5bd210c1d62aa6eefd"
+ },
+ "kick: direct": {
+  "sha": "436a5e77012825c99e7c4606b208a677"
+ },
+ "kick: fB": {
+  "sha": "2d566c9db37db008f913ced90651bdd8"
+ },
+ "kick: fR": {
+  "sha": "1bf5b28a7ea52e8ad886458cad590b92"
+ },
+ "kick: floor": {
+  "sha": "166adca0d9c27c5f84375724d087ad91"
+ },
+ "kick: fmaxB": {
+  "sha": "5e09d17e4630f63384082b7641d9bf2f"
+ },
+ "kick: fmaxCav": {
+  "sha": "d5664bf1bb7c565b1dd9352c38765c8e"
+ },
+ "kick: fmaxR": {
+  "sha": "708f7b737a5b10de3264bddc324b44b7"
+ },
+ "kick: foot": {
+  "sha": "5ee78bcfcbdea596f035ec8995db78a7"
+ },
+ "kick: friction": {
+  "sha": "5c94c4cb5a90fa8c04977234a70c64b0"
+ },
+ "kick: front gain": {
+  "sha": "812fad53e2c3c7c00e7df3bbaac6e6ad"
+ },
+ "kick: frontDist": {
+  "sha": "436a5e77012825c99e7c4606b208a677"
+ },
+ "kick: hfDb": {
+  "sha": "1f5456572fa183d6b976d3ce1543408b"
+ },
+ "kick: hfLevel": {
+  "sha": "148f69ae1cda27839a59e76c70b3a2c3"
+ },
+ "kick: hold": {
+  "sha": "eedb8486a2563359f93b5f614e93f613"
+ },
+ "kick: inside gain": {
+  "sha": "b943753ec01c48665b113517ba98a47e"
+ },
+ "kick: keep": {
+  "sha": "327025e61d565ec4d58607a1694edee8"
+ },
+ "kick: leg": {
+  "sha": "283a2e903bd7662cf02b3278ea8b61bb"
+ },
+ "kick: lugSpread": {
+  "sha": "931b548522e97464845c721086acd5fc"
+ },
+ "kick: lugTurn": {
+  "sha": "0b74fb7e10f4acfe9e3aed7d07a8315a"
+ },
+ "kick: maxModes": {
+  "sha": "e4fbc8ed4eab7898976e5228a564c476"
+ },
+ "kick: mic": {
+  "sha": "30f56cf3e009e3330243da3d9a29f5b8"
+ },
+ "kick: micCut": {
+  "sha": "22d9fe744335406ef494f168672f5730"
+ },
+ "kick: mount": {
+  "sha": "30345cb2ae09fea302317eaccaacb03a"
+ },
+ "kick: nu": {
+  "sha": "283a2e903bd7662cf02b3278ea8b61bb"
+ },
+ "kick: pillow": {
+  "sha": "029714404a1e064abe4db9d2e3e332a4"
+ },
+ "kick: portLoss": {
+  "sha": "a48cbbd2b2cf93fd09269c0684cb7a14"
+ },
+ "kick: portQ": {
+  "sha": "9d9a1d3e4fd9d98c03e2c8b54d47f9fe"
+ },
+ "kick: portR": {
+  "sha": "8e45b1bdaf8baa5a157f3802db1dd49f"
+ },
+ "kick: portX": {
+  "sha": "dc42782515173c02e904fbed6cd42450"
+ },
+ "kick: radOff": {
+  "sha": "281075b90692b58c8361cdb00186c19a"
+ },
+ "kick: sigB": {
+  "sha": "283a2e903bd7662cf02b3278ea8b61bb"
+ },
+ "kick: sigR": {
+  "sha": "a1d710d436068ddf456bf9e6cfdecb1f"
+ },
+ "kick: speed": {
+  "sha": "e8a87a5eb99de66efafb30255b11375c"
+ },
+ "kick: strikeAt": {
+  "sha": "845b8e1b19ccfa08301f296ebf8676bb"
+ },
+ "kick: t60": {
+  "sha": "fdd4abf3c91ff177bc6614fd0b61dde1"
+ },
+ "kick: t60R": {
+  "sha": "499d9f14a8b12a850953281d8d64c15d"
+ },
+ "kick: topMic": {
+  "sha": "f386dc8bd771e8efea119dc296373ae9"
+ },
+ "kick: whole": {
+  "sha": "436a5e77012825c99e7c4606b208a677"
+ },
+ "kick: wires": {
+  "sha": "5346d4ddce682b3e2d5514164292c0df"
+ },
+ "snare: E": {
+  "sha": "30e49d40385c369ede16ae00a95f7062"
+ },
+ "snare: HB": {
+  "sha": "34e9b4336699e78539c8f84637ba1a41"
+ },
+ "snare: HR": {
+  "sha": "08e1225fb96355290e2be36634bba1c3"
+ },
+ "snare: L": {
+  "sha": "eb32f37cf37f95932b7c78115383a36c"
+ },
+ "snare: a": {
+  "sha": "417e7afe8546f855136fe80b3d4db842"
+ },
+ "snare: airLoss": {
+  "sha": "166adca0d9c27c5f84375724d087ad91"
+ },
+ "snare: airMass": {
+  "sha": "436a5e77012825c99e7c4606b208a677"
+ },
+ "snare: back": {
+  "sha": "1e00c76bf6a10e06251b55fcb911c499"
+ },
+ "snare: beatRad": {
+  "sha": "a742f7a62ce91762626a6de84c237eb0"
+ },
+ "snare: beatX": {
+  "sha": "d3a3b0888d7cbbfe968a66823698165a"
+ },
+ "snare: beater": {
+  "sha": "490cf1c1bd49233f2c0f3ed69e1af313"
+ },
+ "snare: beaterMass": {
+  "sha": "e734c2e17351e7d30ce98947bee1728e"
+ },
+ "snare: cavQ": {
+  "sha": "9c9fd17809d39d5bd210c1d62aa6eefd"
+ },
+ "snare: direct": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "snare: fB": {
+  "sha": "c3d7db5005dd5b0ea76aec24bc992a1d"
+ },
+ "snare: fR": {
+  "sha": "ac16a61de12f6781256d6949404eccb2"
+ },
+ "snare: floor": {
+  "sha": "5133f2f0f4cc70880a3153d2d19deca3"
+ },
+ "snare: fmaxB": {
+  "sha": "5e09d17e4630f63384082b7641d9bf2f"
+ },
+ "snare: fmaxCav": {
+  "sha": "919ef56683ffe1b97e4fd750d7dbc79d"
+ },
+ "snare: fmaxR": {
+  "sha": "8dd08d9944d243e2180fa16ec4b14e60"
+ },
+ "snare: foot": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "snare: friction": {
+  "sha": "473063a29cd0c8e27ddead0d71d7f24e"
+ },
+ "snare: front gain": {
+  "sha": "5559a797881e3b0be1a674e0953066b1"
+ },
+ "snare: frontDist": {
+  "sha": "436a5e77012825c99e7c4606b208a677"
+ },
+ "snare: hfDb": {
+  "sha": "6d3fee112d3e0a7ac0fc071e406ed8ab"
+ },
+ "snare: hfLevel": {
+  "sha": "fb8e79876dcec11d642dd437cfa717b5"
+ },
+ "snare: hold": {
+  "sha": "7b6be1b411a7ebe7836fd5fec84b3487"
+ },
+ "snare: inside gain": {
+  "sha": "13b02a964f69d4ede6b2847cd97ddc97"
+ },
+ "snare: keep": {
+  "sha": "327025e61d565ec4d58607a1694edee8"
+ },
+ "snare: leg": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "snare: lugSpread": {
+  "sha": "931b548522e97464845c721086acd5fc"
+ },
+ "snare: lugTurn": {
+  "sha": "e0af1a6b02343f55ef149bf88e715447"
+ },
+ "snare: maxModes": {
+  "sha": "14f6833194c03b46b72f64f0f800b350"
+ },
+ "snare: mic": {
+  "sha": "b0d6aff4dc9aea4a8a1d86766eff86d3"
+ },
+ "snare: micCut": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "snare: mount": {
+  "sha": "7877cfbd6c103706e4b60d9f3d6f3a02"
+ },
+ "snare: nu": {
+  "sha": "283a2e903bd7662cf02b3278ea8b61bb"
+ },
+ "snare: over gain": {
+  "sha": "dedf2aeb8769fd152a5adc681e99ca79"
+ },
+ "snare: pillow": {
+  "sha": "8475f2a9a425612c65ad4e09ec9ff62f"
+ },
+ "snare: portLoss": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "snare: portQ": {
+  "sha": "9d9a1d3e4fd9d98c03e2c8b54d47f9fe"
+ },
+ "snare: portR": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "snare: portX": {
+  "sha": "40102a6b1d86954d36b9d6223af0f7b0"
+ },
+ "snare: radOff": {
+  "sha": "281075b90692b58c8361cdb00186c19a"
+ },
+ "snare: sigB": {
+  "sha": "0d19d0dae8d508e381a3110278354376"
+ },
+ "snare: sigR": {
+  "sha": "16d4ec4759d909ff9a094a010b141a6f"
+ },
+ "snare: speed": {
+  "sha": "6ba0035a8dcd64238ef258246c210d3e"
+ },
+ "snare: strikeAt": {
+  "sha": "fa1bf2f3ad9a4625f52aa0fa16d5da0b"
+ },
+ "snare: t60": {
+  "sha": "02a86e376097f4e3a91c58a05c6264a9"
+ },
+ "snare: t60R": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "snare: top gain": {
+  "sha": "1911abbceb91a57caa6da1941bd7628f"
+ },
+ "snare: topMic": {
+  "sha": "0784a4ccc040aedf967edca1c4cfc7c1"
+ },
+ "snare: whole": {
+  "sha": "436a5e77012825c99e7c4606b208a677"
+ },
+ "snare: wires": {
+  "sha": "7f55f1bfbc58a08688f2955a6316b286"
+ },
+ "tom: E": {
+  "sha": "30e49d40385c369ede16ae00a95f7062"
+ },
+ "tom: HB": {
+  "sha": "e74ccc0b34d3710283f7c5e7c269fe77"
+ },
+ "tom: HR": {
+  "sha": "252b3579484ec667a95cd46f53db84de"
+ },
+ "tom: L": {
+  "sha": "fa9b853982e4424badb7f2c88cbfe47e"
+ },
+ "tom: a": {
+  "sha": "8eb9d4ab5216823c9a5e2ad69a8fe621"
+ },
+ "tom: airLoss": {
+  "sha": "166adca0d9c27c5f84375724d087ad91"
+ },
+ "tom: airMass": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "tom: back": {
+  "sha": "1e00c76bf6a10e06251b55fcb911c499"
+ },
+ "tom: beatRad": {
+  "sha": "983a16d809ef8a548588595c47d07b27"
+ },
+ "tom: beatX": {
+  "sha": "901a8274e4e2746cf97b7c5101b8577c"
+ },
+ "tom: beater": {
+  "sha": "e2fa87e07eeddf382b7b75911ee16ef8"
+ },
+ "tom: beaterMass": {
+  "sha": "54cd36307a3491dbd2334bc4b94d08ef"
+ },
+ "tom: cavQ": {
+  "sha": "9c9fd17809d39d5bd210c1d62aa6eefd"
+ },
+ "tom: direct": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "tom: fB": {
+  "sha": "86684a9f3d56c39d70a87b80ab4cc625"
+ },
+ "tom: fR": {
+  "sha": "3860961f664673bf741dbe26b3397433"
+ },
+ "tom: floor": {
+  "sha": "166adca0d9c27c5f84375724d087ad91"
+ },
+ "tom: fmaxB": {
+  "sha": "6193c5d38ec4f252054bfcb8c8317d12"
+ },
+ "tom: fmaxCav": {
+  "sha": "919ef56683ffe1b97e4fd750d7dbc79d"
+ },
+ "tom: fmaxR": {
+  "sha": "708f7b737a5b10de3264bddc324b44b7"
+ },
+ "tom: foot": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "tom: friction": {
+  "sha": "862820fee49949e3f8c06b2552e6aab8"
+ },
+ "tom: front gain": {
+  "sha": "5559a797881e3b0be1a674e0953066b1"
+ },
+ "tom: frontDist": {
+  "sha": "436a5e77012825c99e7c4606b208a677"
+ },
+ "tom: hfDb": {
+  "sha": "c23139234fd89b3ce7b1bac0c8a808c2"
+ },
+ "tom: hfLevel": {
+  "sha": "abcf4ecfc466438350bec2e978fbedb4"
+ },
+ "tom: hold": {
+  "sha": "7b6be1b411a7ebe7836fd5fec84b3487"
+ },
+ "tom: inside gain": {
+  "sha": "13b02a964f69d4ede6b2847cd97ddc97"
+ },
+ "tom: keep": {
+  "sha": "327025e61d565ec4d58607a1694edee8"
+ },
+ "tom: leg": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "tom: lugSpread": {
+  "sha": "931b548522e97464845c721086acd5fc"
+ },
+ "tom: lugTurn": {
+  "sha": "b780adc2b642a7c2a6b422dfd0b279eb"
+ },
+ "tom: maxModes": {
+  "sha": "e4fbc8ed4eab7898976e5228a564c476"
+ },
+ "tom: mic": {
+  "sha": "b6750135857efb31667d1e76c2244ba7"
+ },
+ "tom: micCut": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "tom: mount": {
+  "sha": "497f18ef9ebc568a95f8e9caca7b517c"
+ },
+ "tom: nu": {
+  "sha": "283a2e903bd7662cf02b3278ea8b61bb"
+ },
+ "tom: over gain": {
+  "sha": "dedf2aeb8769fd152a5adc681e99ca79"
+ },
+ "tom: pillow": {
+  "sha": "8475f2a9a425612c65ad4e09ec9ff62f"
+ },
+ "tom: portLoss": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "tom: portQ": {
+  "sha": "9d9a1d3e4fd9d98c03e2c8b54d47f9fe"
+ },
+ "tom: portR": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "tom: portX": {
+  "sha": "40102a6b1d86954d36b9d6223af0f7b0"
+ },
+ "tom: radOff": {
+  "sha": "281075b90692b58c8361cdb00186c19a"
+ },
+ "tom: sigB": {
+  "sha": "f934855b75272f1d85921045d4e8f522"
+ },
+ "tom: sigR": {
+  "sha": "66cc3e9d52cf23572dfb6a17f05871d6"
+ },
+ "tom: speed": {
+  "sha": "86136e386f26a79a4cc9857d54bbc335"
+ },
+ "tom: strikeAt": {
+  "sha": "fa1bf2f3ad9a4625f52aa0fa16d5da0b"
+ },
+ "tom: t60": {
+  "sha": "da87615e5fa3d13c3bc24b2f6a99c63c"
+ },
+ "tom: t60R": {
+  "sha": "fc3bbdbc1bd29196c7261e83984f8825"
+ },
+ "tom: top gain": {
+  "sha": "1911abbceb91a57caa6da1941bd7628f"
+ },
+ "tom: topMic": {
+  "sha": "a327dc06a7a45b9177802a509ecc5e2d"
+ },
+ "tom: whole": {
+  "sha": "436a5e77012825c99e7c4606b208a677"
+ },
+ "tom: wires": {
+  "sha": "5346d4ddce682b3e2d5514164292c0df"
+ }
+}

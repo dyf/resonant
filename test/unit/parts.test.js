@@ -3,9 +3,7 @@ import assert from 'node:assert/strict';
 import { reindex, emitWGSL, wgslLayout } from '../../src/parts/assembly.js';
 import { compile } from '../../src/lang/neutral.js';
 import { DRUM2 } from '../../src/parts/drum2.js';
-import { skip, KickEngine } from '../engine.js';
-import { kick } from '../../src/instruments/kick.js';
-import { strikeWeights } from '../../src/kick/model.js';
+import { skip, KickEngine, drum as twoHeads } from '../engine.js';
 import { maxAbs } from './helpers.js';
 
 test('the neutral language reads the same on both targets', () => {
@@ -53,14 +51,14 @@ test('the drum assembly lays out its parameter block and state for the GPU', () 
 
 /** The kick's drum2 assembly in the engine, its beater and both mics set, to drive directly. */
 function drum(ui = { tension: 0.4, damp: 0.3, hard: 0.55, reso: 0.2, port: 0 }) {
-  const m = kick.build(ui, 48000), e = new KickEngine();
+  const kick = twoHeads('kick'), m = kick.model(ui), e = new KickEngine();
   e.setModel(m); e.setBeater(kick.beater(ui.hard)); e.setOutside({ front: 1, top: 1 });
   return { m, c: e.c };
 }
 
 test('a stroke landing somewhere new mid-batch is the same as moving there before it', { skip }, () => {
   const n = 3000, at = 700;
-  const a = drum(), w = strikeWeights(a.m, 0.6);
+  const a = drum(), w = a.m.strikeWeights(0.6);
   a.c.run(at);
   a.c.array('KINn').set(w);
   const A = { inside: Float32Array.from(a.c.run(n, [{ name: 'stroke', at: 0, args: { sV: 1.2, land: 1 } }]).inside) };
