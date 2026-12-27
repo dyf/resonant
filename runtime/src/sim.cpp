@@ -1,4 +1,4 @@
-// The simulating voices (src/cpu/sim.js, src/engine/sleep.js), in the JavaScript's order of operations.
+// The simulating voices: see resonant/sim.hpp.
 #include "resonant/sim.hpp"
 
 #include <algorithm>

@@ -1,5 +1,4 @@
-// A port of the CPU assembly host (src/parts/cpu.js, cLayout and eventSlots in assembly.js): see
-// resonant/assembly.hpp.
+// The CPU assembly host (its layout as cLayout and eventSlots in src/parts/assembly.js): see resonant/assembly.hpp.
 #include "resonant/assembly.hpp"
 
 #include <algorithm>

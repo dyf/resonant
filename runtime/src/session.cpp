@@ -376,7 +376,7 @@ double Voice::rand() { return session_.rand(); }
 void Voice::postMix() { audio().mix(id, gain, pan); }
 void Voice::drop() { audio().drop(id); }
 void Voice::onReport(const Report &r) {
-  // src/core/voices.js onWorklet: the engine, the surface (zeros asleep), the strings
+  // the engine, the surface (zeros asleep), the strings
   view.engine = r.engine;
   view.asleep = r.asleep;
   view.load = r.load;
@@ -718,7 +718,7 @@ std::vector<std::string> Session::pieces() const {
 
 Voice *Session::build(const std::string &piece, std::optional<std::string> placed) {
   Settings &s = settingsFor(piece);
-  // the offline renderer's placing (src/core/offline.js backendOf): the GPU only when asked for (auto: the CPU);
+  // the offline renderer's placing: the GPU only when asked for (auto: the CPU);
   // the page places by its own Auto
   const bool onGpu = placed ? *placed == "gpu" : s.word("backend", "cpu") == "gpu";
   if (onGpu && !gpu_) throw std::invalid_argument(piece + ": the GPU engine was asked for, but there is no GPU");
@@ -1310,7 +1310,7 @@ Clock Offline::clock() const { return {true, double(n_) / rate_, rate_, (CHUNK +
 bool Offline::again() {
   const FloatMode mode;
   // a batch cut short (at an event that must wait for the next) leaves its voice behind: tick again (a voice as
-  // far ahead as it wants sends nothing), as src/core/offline.js does
+  // far ahead as it wants sends nothing)
   Run &R = *run_;
   if (!gpu_ || ++R.pass >= PASSES) return false;
   session_.tick(clock());

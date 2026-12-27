@@ -1,7 +1,7 @@
-// The simulating voices (docs/native.md, step 3, module 8; src/cpu/sim.js, src/engine/sleep.js): a grid
+// The simulating voices (docs/native.md, step 3, module 8): a grid
 // instrument, the kick, a bass's or guitar's strings. Each simulates at its own rate, resamples to
 // the sound card's into a queue, mixes a block at a time, and sleeps once it has been silent for a while with
-// nothing pushing it, waking at the next message that could make sound. The same to the bit as the JavaScript.
+// nothing pushing it, waking at the next message that could make sound.
 #pragma once
 #include <array>
 #include <chrono>
@@ -23,7 +23,7 @@
 
 namespace resonant {
 
-/* ------------------------------ sleep (src/engine/sleep.js) ------------------------------ */
+/* ------------------------------ sleep ------------------------------ */
 
 inline constexpr double SILENT = 1e-5;      // output below this counts as silence
 inline constexpr double SLEEP_AFTER = 0.5;  // seconds of silence, with nothing pushing, before a voice sleeps
@@ -48,7 +48,7 @@ struct Host {
   std::function<double()> now;
 };
 
-/** A voice's visual report (src/cpu/sim.js: the 'vis' message). */
+/** A voice's visual report. */
 struct Report {
   bool asleep = false;
   double load = 0;      // simulating time over audio time
@@ -90,7 +90,8 @@ class Source {
 };
 
 /**
- * Plays samples sent to it at the simulation's rate (src/core/mixer.js RingVoice: a GPU voice's): through the voice's pickup or amp, its gain, and the converter to the sound card's rate.
+ * Plays samples sent to it at the simulation's rate (a GPU voice's): through the voice's pickup or amp, its gain, and
+ * the converter to the sound card's rate.
  */
 class Ring : public Source {
  public:

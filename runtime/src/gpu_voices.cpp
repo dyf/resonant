@@ -1,5 +1,4 @@
-// A port of the GPU half of src/core/voices.js (GpuTimed, GpuVoice, GpuModal, GpuKickVoice, GpuStringVoice):
-// see resonant/gpu_voices.hpp.
+// The GPU's voices: see resonant/gpu_voices.hpp.
 #include "resonant/gpu_voices.hpp"
 
 #include <algorithm>
@@ -39,7 +38,7 @@ class GpuTimed : public Base {
   GpuTimed(std::string id, const InstrumentDef &d, Session &s, GpuEngine &g) : Base(std::move(id), d, s), gpu_(g) {
     this->backend = "gpu";
   }
-  /** Asleep: the picture still (src/core/voices.js: zeros on the grid, no strings). */
+  /** Asleep: the picture still (zeros on the grid, no strings). */
   void slept() {
     naps_++;
     this->view.asleep = true;

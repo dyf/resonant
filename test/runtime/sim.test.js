@@ -1,5 +1,5 @@
 /**
- * The C++ runtime's simulating voices (runtime/src/sim.cpp), as src/cpu/sim.js and src/engine/sleep.js played them
+ * The C++ runtime's simulating voices (runtime/src/sim.cpp), as the JavaScript's played them
  * (docs/native.md, step 3, module 8). Needs npm run runtime.
  *
  * Each voice is driven block by block on one clock, at a simulation rate other than the sound card's: the mixed
@@ -36,7 +36,7 @@ function put(arr, T = Float64Array) {
 const str = (s) => rt.stringToNewUTF8(s);
 const specIndex = (id) => { for (let s = 0; s < rt._rs_spec_count(); s++) if (rt.UTF8ToString(rt._rs_spec_id(s)) === id) return s; return -1; };
 const NONE = NaN;
-const SILENT = 1e-5;   // as src/engine/sleep.js had it: below this a voice is silent
+const SILENT = 1e-5;   // (resonant/sim.hpp) below this a voice is silent
 const RATE = 48000, L = 128;
 
 /** A voice on one clock: mix(n, what) plays n blocks. Mixes in a row under one label are checked, as one, against the frozen ones. */

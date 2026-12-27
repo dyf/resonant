@@ -1,6 +1,6 @@
 /**
  * The engine's test build (dist/runtime/runtime_test.mjs, npm run runtime) for tests in Node: the module, memory
- * helpers, and cppCore, a grid core on the C++ with what tests used of src/cpu/core.js's CpuCore.
+ * helpers, and cppCore, a grid core on the C++ as the tests drive it.
  *
  *   import { rt, skip, cppCore } from '../engine.js';
  *   test('...', { skip }, () => { const core = cppCore(spec); core.setup(grid); core.run(k, P, ex, K, fs); });
@@ -53,7 +53,7 @@ export function cppExcitation(ex, spec) {
 }
 
 /**
- * A grid core on the C++ (runtime/src/core.cpp), as tests used src/cpu/core.js's: setup(grid, shape), reset(),
+ * A grid core on the C++ (runtime/src/core.cpp): setup(grid, shape), reset(),
  * run(k, P, ex, K, fs) (P by name, ex a JavaScript excitation, moved on as the run moves it),
  * state() (views of u and e, valid until the next call), getState(), setState(), retimeSticks(), close().
  */
@@ -100,7 +100,7 @@ export function cppCore(spec) {
   return core;
 }
 
-// ---- the DSP blocks, kept from call to call (as src/dsp/dsp.js had them)
+// ---- the DSP blocks, kept from call to call
 
 /** x (a Float32Array, perhaps a view) through fn(pointer, n) in the engine's memory, in place; returns x. */
 function inPlace(x, fn) {
@@ -162,7 +162,7 @@ export class Bus {
   run(n) { rt._rs_dsp_bus_run(this.h, this.buf, this.buf + 4 * this.most, this.buf + 8 * this.most, n); }
   close() { rt._rs_dsp_free(this.h); rt._free(this.buf); }
 }
-// ---- the strings' and the kick's engines (as src/strings/engine.js and src/kick/engine.js had them)
+// ---- the strings' and the kick's engines
 
 /** The engine's string model for a JavaScript one (its P, rate, frets and table options), built by the engine. */
 function cppStringModel(m) {
@@ -274,7 +274,7 @@ export class KickEngine {
   }
   close() { rt._rs_kicke_free(this.e); if (this.buf) rt._free(this.buf); }
 }
-// ---- the offline renderer (runtime/src/offline.cpp, CPU voices)
+// ---- the offline renderer (runtime/src/session.cpp, CPU voices)
 
 /** A score rendered on the CPU: { left, right, stems (when asked), unders }; throws the renderer's error. */
 export function render(score, { rate = 48000, seed = score.seed ?? 1, stems = false } = {}) {

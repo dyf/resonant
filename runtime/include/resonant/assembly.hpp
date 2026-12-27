@@ -1,4 +1,4 @@
-// Assemblies (docs/native.md, step 3, module 6; src/parts/assembly.js, cpu.js): modal parts, air, contacts and mics
+// Assemblies (docs/native.md, step 3, module 6; src/parts/assembly.js): modal parts, air, contacts and mics
 // compiled to one C run function each (dist/kit.c), working on a block of 32-bit words. This is the generic host:
 // it lays the block out, loads a model into it and runs batches with their events, all by name.
 #pragma once

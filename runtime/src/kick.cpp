@@ -1,4 +1,4 @@
-// A port of src/kick/bessel.js, model.js, engine.js and src/parts/drum2.js: see resonant/kick.hpp.
+// A port of src/kick/bessel.js, src/kick/model.js and src/parts/drum2.js: see resonant/kick.hpp.
 #include "resonant/kick.hpp"
 
 #include <algorithm>

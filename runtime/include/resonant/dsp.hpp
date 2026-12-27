@@ -1,4 +1,4 @@
-// The signal processing after the simulation: the design half of src/dsp/dsp.js (docs/native.md, step 3, module 3)
+// The signal processing after the simulation: the filters' design (docs/native.md, step 3, module 3)
 // and owners for the per-sample blocks in src/dsp/dsp.c (compiled into the runtime with the kernels).
 //
 //   Pickup     a grid instrument's pickup: displacement, velocity or acceleration, times a gain

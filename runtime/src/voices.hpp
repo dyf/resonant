@@ -1,4 +1,4 @@
-// What the CPU's and the GPU's voices of a kind share (src/core/voices.js StringBase): a private header of the
+// What the CPU's and the GPU's voices of a kind share: a private header of the
 // runtime's, for session.cpp and gpu_voices.cpp.
 #pragma once
 #include <algorithm>

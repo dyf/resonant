@@ -1,5 +1,5 @@
 // The grid core: drives one instrument's kernels (dist/kit.c) on a state of its own (docs/native.md, step 3,
-// module 4; src/cpu/core.js).
+// module 4).
 #pragma once
 #include <cstddef>
 #include <map>

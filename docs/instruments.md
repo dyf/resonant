@@ -418,8 +418,8 @@ does it for them, so the page does no per-sample work.
   groove renders in 1.01 s on all threads, against 1.50 s with a thread a voice (measured with an
   earlier and lighter hi-hat; now: docs/headless.md "Speed").
 - **Kick and toms in the kit's kernel:** the two-head modal kernel (`kick/wgsl.js`) is one of the kit's
-  workgroups too: on the RTX 2080 Ti the whole kit, eight instruments (drum, cymbal, hi-hat, snare, kick and
-  three toms), runs at about 1× real time with every one of them ringing at once, no slower than the four grid
+  workgroups too: on an RTX 2080 Ti the whole kit, eight instruments (drum, cymbal, hi-hat, snare, kick and
+  three toms) as they were then, ran at about 1× real time with every one of them ringing at once, no slower than the four grid
   instruments alone. Each modal workgroup keeps its modes' coefficients and previous step in registers and the
   heads in workgroup memory; the air's coupling goes out in 32-entry chunks, a subgroup each. Alone, a kick
   runs at 1.5× real time on that card (a CPU core: 3.8×), a floor tom 1.55×, a 10" tom 1.9×. Its time goes on
@@ -434,8 +434,8 @@ does it for them, so the page does no per-sample work.
 
 ## Known limits
 
-- One GPU workgroup holds the grid, so GPU grids are at most 64×64 (32 KB of
-  workgroup memory), and one GPU compute unit does all the work: other GPU jobs
+- One GPU workgroup holds a plate (32 KB of workgroup memory), so the cymbals' GPU grids are at most 64×64 and the
+  hi-hat's, a workgroup for each of its two, 96×96. One GPU compute unit does a plate's work: other GPU jobs
   (training) compete with it. The load meter says when that is happening.
 - The CPU cymbals run in real time only on smaller grids than the GPU's. Every
   grid plays the same plate (its stiffness, losses and stretching per cell scaled
@@ -452,9 +452,7 @@ does it for them, so the page does no per-sample work.
   mm deep. The bell bends the plate's stiffness, not its shape in the air. One native thread
   (Ryzen 9 9900X) plays the crash at 2.8, 1.4, 1.1 and 0.7 times real time on 36², 48², 56² and 64², the ride at 2.9, 1.4, 0.9 and 0.6;
   the GPU (an RTX 5070 Ti) takes about 14 ms for 10.7 ms of a 64² cymbal, so live the page plays them on 48², where the
-  whole kit takes 7.2. The
-  hi-hat, since its free rims, about 0.3 of a native thread on 42×42, 0.45 on
-  48×48 and 0.9 on 56×56.
+  whole kit takes 7.2.
 - A native render whose grid is split across threads slows badly when other programs hold some of the
   cores: the threads wait for each other by spinning, and a descheduled one stalls the rest every step. With a
   game running, a 4 s score took minutes at the default thread count and 8.5 s on one thread
@@ -463,11 +461,9 @@ does it for them, so the page does no per-sample work.
   forms, WGSL (`engine/wgsl.js`) and C (`engine/c.js`); the browser tests keep
   them in agreement.
 - Nothing above half the simulation rate is heard (16 kHz at 32 kHz).
-- The hi-hat's cymbals are flat plates (no bell, no cone), so only the outer
-  rim band ever meets, and what stops the rest of the face when they are shut is
-  one loss, the same everywhere. No friction along the surfaces. Pressed together, the chattering
-  rims are chaotic, so the GPU and the CPU agree on a stroke's first samples and
-  its level, not every sample (`test/runtime/gpu.test.js`).
+- The hi-hat's cymbals are dished as the crash and ride are, with the same limits. Pressed together, their chattering
+  rims are chaotic, so the GPU and the CPU agree on a stroke's first samples and its level, not every sample
+  (`test/runtime/gpu.test.js`).
 - The kick's shell does not vibrate, and the beater makes no sound of its own. Its front mic hears only the heads' and port's
   pumping. Exterior air loading is only the room networks and each shape's own air, not a full radiation solution, and
   the heads are perfectly flexible.

@@ -141,7 +141,7 @@ export class Band {
     await this.ready;
     this.putShared(this.raw);
     const s = this.settingsFor(piece);
-    // (written into, not to, by the page); under the piece's own sizes, the ones Auto chose for it (src/app/grids.js)
+    // (written into, not to, by the page); under the piece's own sizes, the ones Auto chose for it (src/app/solver.js)
     this.put(piece, { mic: s.mic, gridSize: { ...(this.env.gridSize?.(piece) ?? {}), ...(s.gridSize ?? {}) } });
     const E = this.E, id = E.str(E.call('pg_build', this.p, piece, backend));
     this.route();
