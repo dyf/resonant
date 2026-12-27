@@ -79,7 +79,7 @@ jobs:
           native: 'true'
 
       - name: Native tests
-        run: uv run pytest -q --durations=15 --part ${{ matrix.part }} --times ${{ runner.temp }}/times.json test/native
+        run: uv run pytest -q -rs --durations=15 --part ${{ matrix.part }} --times ${{ runner.temp }}/times.json test/native
         env:
           RESONANT_KEEP_RENDERS: ${{ runner.temp }}/renders
 
@@ -114,7 +114,7 @@ jobs:
           browser: 'true'
 
       - name: Browser tests
-        run: uv run pytest -q --durations=15 --part ${{ matrix.part }} --times ${{ runner.temp }}/times.json test/browser
+        run: uv run pytest -q -rs --durations=15 --part ${{ matrix.part }} --times ${{ runner.temp }}/times.json test/browser
 
       - name: Keep the tests' times
         uses: actions/upload-artifact@v7
