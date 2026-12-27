@@ -1,8 +1,9 @@
 """The command line (docs/native.md, step 8): rendering scores on the native build.
 
-    resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s]
+    resonant render score.json|song.txt|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s]
                                [--seed n] [--bits 16|24|32] [--threads n] [--spectrogram out.png]
     resonant midi song.mid [-o score.json]   the score a MIDI file plays (the page's MIDI mapping)
+    resonant notation song.txt [-o out.txt] [--score]   a text in the notation in its standard spelling (or as a score, JSON)
     resonant pieces [--controls | --json]   the kit's pieces, their instruments, gestures and controls (what each does)
 
 The WAV files are byte for byte resonant-render's (float32, or PCM with --bits 16 or 24). Messages go to stderr;
@@ -14,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import Session, __version__, instruments, midi_score, pieces, write_wav
+from . import Session, __version__, instruments, midi_score, notation_score, pieces, standard_notation, write_wav
 
 
 def _render(a) -> int:
@@ -62,6 +63,16 @@ def _midi(a) -> int:
     return 0
 
 
+def _notation(a) -> int:
+    text = Path(a.text).read_text(encoding='utf-8')
+    out = json.dumps(notation_score(text), indent=1) + '\n' if a.score else standard_notation(text)
+    if a.out:
+        Path(a.out).write_text(out, encoding='utf-8', newline='\n')
+    else:
+        print(out, end='')
+    return 0
+
+
 def _pieces(a) -> int:
     if hasattr(sys.stdout, 'reconfigure'):   # the labels' ″ and the like: a pipe on Windows is cp1252 otherwise
         sys.stdout.reconfigure(encoding='utf-8')
@@ -101,7 +112,7 @@ def main(argv=None) -> int:
     ap.add_argument('--version', action='version', version=f'resonant {__version__}')
     sub = ap.add_subparsers(dest='command', required=True)
     r = sub.add_parser('render', help='render a score to a WAV file')
-    r.add_argument('score', help='the score (JSON, docs/headless.md), or a MIDI file')
+    r.add_argument('score', help='the score (JSON, docs/headless.md), a text in the notation, or a MIDI file')
     r.add_argument('-o', '--out', help='the WAV file (default: the score\'s name, .wav)')
     r.add_argument('--backend', choices=['cpu', 'gpu'], help='every piece\'s backend (default: the score\'s)')
     r.add_argument('--stems', metavar='DIR', help='also one mono WAV per piece, before its level and pan')
@@ -116,6 +127,11 @@ def main(argv=None) -> int:
     m.add_argument('midi', help='the MIDI file')
     m.add_argument('-o', '--out', help='the score\'s file (default: stdout)')
     m.set_defaults(run=_midi)
+    n = sub.add_parser('notation', help='a text in the music notation, in its standard spelling (docs/notation.md)')
+    n.add_argument('text', help='the text')
+    n.add_argument('-o', '--out', help='the file to write (default: stdout)')
+    n.add_argument('--score', action='store_true', help='as the score it plays (JSON) instead')
+    n.set_defaults(run=_notation)
     p = sub.add_parser('pieces', help='list the kit\'s pieces')
     p.add_argument('--controls', action='store_true', help='with their controls: range, default and what each does')
     p.add_argument('--json', action='store_true', help='everything as JSON: gestures, and controls with their values')

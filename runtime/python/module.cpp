@@ -17,6 +17,7 @@
 #include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
 #include "resonant/midi.hpp"
+#include "resonant/notation.hpp"
 #include "resonant/physics.hpp"
 #include "resonant/score.hpp"
 #include "resonant/session.hpp"
@@ -348,6 +349,9 @@ NB_MODULE(_resonant, m) {
     return nb::make_tuple(score, leftOut);
   }, nb::arg("data"), "A MIDI file's bytes as (a score, JSON text, docs/headless.md, as the page plays live MIDI; how "
                       "many of its notes nothing in the kit plays).");
+  m.def("notation_score", [](const std::string &text) { return notationScore(text).dump(); }, nb::arg("text"),
+        "A text in the music notation (docs/notation.md) as a score, JSON text.");
+  m.def("standard_notation", [](const std::string &text) { return standardNotation(text); }, nb::arg("text"), "The same music in the notation's one standard spelling.");
   m.def("pattern_events", [](const std::string &patterns, double tempo, double feel, std::uint32_t seed, double start) {
     const Json bpm(tempo), loose(feel);
     PatternEvents p = patternEvents(Json::parse(patterns), &bpm, &loose, seed, start);

@@ -8,6 +8,7 @@
  *   mic      where its microphone starts (instrument units)
  *   gain, pan  its place in the mix (pan -1 left ... 1 right, as the drummer hears it)
  *   key      the computer key that plays it, if any; at: where that stroke lands (instrument units)
+ *   spots    places on it a player aims for, by the names the notation has for them (docs/notation.md)
  *   gm       General MIDI notes that play it: note -> [where (null: at), velocity scale, gesture (strike)]
  *   cc       MIDI controllers that move it: controller -> gesture (the hi-hat's pedal on controller 4)
  */
@@ -18,6 +19,7 @@ export const PIECES = {
   },
   snare: {
     inst: 'snare', name: 'Snare', mic: [0.35, 0.5], gain: 0.9, pan: -0.1, key: 'KeyK', at: [0.2112, 0.1584],
+    spots: { side: [0.88, 0.2], rim: [0.6, 0.3] },             // a side stick's, a rim shot's
     gm: {
       37: [[0.88, 0.2], 0.4],                                // side stick: a light hit near the rim
       38: [null, 1], 40: [[0.6, 0.3], 1],                    // snare, rim shot
@@ -48,7 +50,7 @@ export const PIECES = {
   ride: {
     inst: 'cymbal', name: 'Ride', preset: { shape: 'ride', size: 21, tension: 0.856 },   // 1.64 mm
     // (the gain: 2 dB under the hi-hat, near where a ride keeping time sits; louder, its click drives the master's limiter)
-    mic: [0.112, 0.195], gain: 1, pan: 0.5, key: 'Quote', at: [-0.481, 0],
+    mic: [0.112, 0.195], gain: 1, pan: 0.5, key: 'Quote', at: [-0.481, 0], spots: { bell: [0.12, 0.05] },
     gm: { 51: [null, 0.85], 59: [null, 0.85], 53: [[0.12, 0.05], 0.9] },   // ride, ride 2, bell
   },
   drum: {   // the shaped drum: no key, no notes: for playing with on its own

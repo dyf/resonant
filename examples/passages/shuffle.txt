@@ -1,0 +1,15 @@
+resonant 1
+# A twelve-bar shuffle's first four bars: triplets with the middle one left out, and a walking bass.
+set hihat pedal=0.8
+bar 4/4 108 "one" x3
+ride  X.6 | X.6 | X.6 | X.6
+snare ..g | X.g | ..g | X.g
+kick  X | . | X.4 | .
+pedal 80 | f . . | . | f . .
+bass  A1:9 | C#2 | E2 | F#2
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . .
+bar "turn"
+ride  X.6 | X.6 | X.6 | X
+snare ..g | X.g | .xx | X
+kick  X | . | X | ..X
+bass  G2:9 | F#2 | E2 | C#2 . C2

@@ -12,8 +12,9 @@
  *   pedal  { value, fast }   a pedal moves to value 0 (up) .. 1 (down); fast: it was stamped (follow it quickly)
  *   foot   { down }          the foot stamps the pedal down, or lets it come back up (the hi-hat's chick)
  *
- *   note   { on, pitch, vel, s, fret, slide }   a string plucked: the pitch (a MIDI note) finds its string, or s and
+ *   note   { on, pitch, vel, s, fret, slide, from }   a string plucked: the pitch (a MIDI note) finds its string, or s and
  *                            fret name it; on false lets the pitch go
+ *                            from: a pitch still held, whose string it is hammered (or, slide, slid) to on
  *   chord  { on, frets, vel, up, mute }   strummed: a fret for each string from the lowest (null: not played), up: an
  *                            upstroke, mute: a scratch, the strings held still under the fretting hand
  *   bend   { semis, vib }    the strings being played bent by semis semitones, with vibrato vib semitones deep

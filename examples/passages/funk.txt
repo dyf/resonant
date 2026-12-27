@@ -1,0 +1,14 @@
+resonant 1
+# Sixteenths, ghost drags, and the hi-hat opened for one stroke by its pedal.
+bar 4/4 98 "a"
+hihat 8565 | 8585 | 8565 | 8568
+pedal 90 | . | . | . . . 20
+snare .g.. | X..g | .g.. | {3-52 3-26 X} . . g
+kick  X..x | . | ..Xx | .
+bass  E1! . E2 . | . D2:6 E2 . | E1 . . G1 | hG#1 - B1 .
+bar
+hihat 8565 | 8585 | 8565 | 8565
+pedal 90 | . | . | .
+snare .g.. | X..g | .g.. | X.g.
+kick  X..x | . | ..Xx | .
+bass  E1! . E2 . | . D2:6 E2 . | A1 . . A1:5 | A2 . G2 .

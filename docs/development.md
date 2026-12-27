@@ -139,9 +139,9 @@ runtime/                the engine, in C++ (docs/native.md): src/ (the grid core
                         (resonant-render), python/ (the Python module's C++), test/ (the test build's API,
                         the crew's test)
 python/                 the Python package: resonant.Session and the resonant command (docs/headless.md)
-docs/                   headless.md (scores, the command, Python), instruments.md (the physics),
+docs/                   notation.md (the music notation), headless.md (scores, the command, Python), instruments.md (the physics),
                         development.md (this), native.md and band-engine.md (the plans, as a record)
-examples/               scores to render
+examples/               scores to render; passages/: short pieces in the notation, in different styles
 build/build.js          generate C; build the engine (runtime.js: Emscripten, and natively); esbuild bundles;
                         inline into one HTML
 test/

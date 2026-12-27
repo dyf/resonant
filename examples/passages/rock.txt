@@ -1,0 +1,19 @@
+resonant 1
+# A rock beat with ghost notes and a flam, its fill in triplets.
+set hihat pedal=0.85
+bar 4/4 112 "groove" x2
+hihat Xx | Xx | Xx | Xx
+snare . | X..g | .g | X
+kick  X | ...x | X.x. | .
+bass  E1! - . E1 | G1 . | A1 - . B1 | D2 .
+bar "fill"
+hihat X | . | . | .
+snare xxx | . | . | {3-28 X}
+tom1  . | xxX | . | .
+floor . | . | xxX | .
+kick  X | X | X | X
+bass  E1! | - | - | .
+bar "end"
+crash X | . | . | .
+kick  X | . | . | .
+bass  E1! | - | - | .

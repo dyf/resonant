@@ -122,7 +122,7 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
 | `press` | drums, cymbals | `on`: a finger rests at `u`, or lifts; `rub` 0 to 1: how fast it moves |
 | `pedal` | hi-hat | `value` 0 (open) to 1 (closed); `fast`, `follow`: how quickly the rod goes there |
 | `foot` | hi-hat | `down`: the foot stamps the pedal (the chick), or lets it go |
-| `note` | bass, guitar | `on`; `pitch` (a MIDI note: bass 28 to 63, guitar 40 to 86), or string `s` and `fret`; `vel`; `slide` |
+| `note` | bass, guitar | `on`; `pitch` (a MIDI note: bass 28 to 63, guitar 40 to 86), or string `s` and `fret`; `vel`; `slide`; `from`: the pitch still held that it is hammered (with `slide`: slid) to from, on its string |
 | `chord` | bass, guitar | `on`; `frets`: one a string from the lowest, `null` for a string not played; `vel`; `up`: an upstroke; `mute`: a scratch, the strings held still under the fretting hand |
 | `bend` | bass, guitar | `semis`, `vib`: semitones bent, and the vibrato's depth |
 
@@ -133,6 +133,11 @@ would be right (`runtime/src/score.cpp`):
 ```
 event 3 (at 1.5 s): snare strike has no field 'velocty': it takes vel, where, u
 ```
+
+### The notation
+
+Music can also be written as plain text, bar by bar and beat by beat ([docs/notation.md](notation.md)): `resonant render
+song.txt`. It becomes a score like the one above (`runtime/src/notation.cpp`; `resonant notation song.txt --score` shows it).
 
 ### Patterns
 
@@ -196,6 +201,7 @@ With the Python package installed (below), the same as a command, with the same 
 resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s] [--seed n]
                 [--bits 16|24|32] [--threads n] [--spectrogram out.png]
 resonant midi song.mid [-o score.json]
+resonant notation song.txt [-o out.txt] [--score]
 resonant pieces [--controls | --json]
 ```
 
