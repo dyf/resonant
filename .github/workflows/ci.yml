@@ -58,7 +58,7 @@ jobs:
           native: 'true'
 
       - name: Native tests
-        run: uv run pytest -q ${{ matrix.files }}
+        run: uv run pytest -q --durations=0 --durations-min=0.5 ${{ matrix.files }}
         env:
           RESONANT_KEEP_RENDERS: ${{ runner.temp }}/renders
 
@@ -82,7 +82,7 @@ jobs:
           browser: 'true'
 
       - name: Browser tests
-        run: uv run pytest -q test/browser
+        run: uv run pytest -q --durations=0 --durations-min=0.5 test/browser
 
       - name: Keep the page
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
