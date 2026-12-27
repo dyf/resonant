@@ -126,6 +126,8 @@ class Mixer : public Audio {
    */
   void threads(unsigned n);
   unsigned threads() const;
+  /** Work of any kind side by side on the same threads, between blocks (one after another without them). */
+  void beside(const std::vector<std::function<void()>> &jobs);
   /** The most threads one grid voice's batches run on (its own and helpers: step 12). */
   static constexpr unsigned SPLIT_MOST = 6;
   /** A voice's block that costs less (s of thread time) is not split: the wait for helpers would cost more. */
@@ -336,6 +338,8 @@ class Session {
    * Auto places it; none: as its settings say (the offline renderer's placing: the GPU only when asked for).
    */
   Voice *build(const std::string &piece, std::optional<std::string> backend = std::nullopt);
+  /** What the pieces' two-head drums take longest over, kept for build() (drumMade): one job each, from any thread. */
+  std::vector<std::function<void()>> drumsAhead(const std::vector<std::string> &pieces);
   /** Rebuild every voice, first (if given) one piece. */
   void buildAll(const std::string &first = {});
   /** Solve every mode set a voice waits for and hand it over (the JavaScript's settle). */

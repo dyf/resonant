@@ -88,6 +88,10 @@ void Mixer::threads(unsigned n) {
   else if (!pool_ || pool_->size() != want) pool_ = std::make_unique<Pool>(want);
 }
 unsigned Mixer::threads() const { return pool_ ? pool_->size() : 1; }
+void Mixer::beside(const std::vector<std::function<void()>> &jobs) {
+  if (pool_) return pool_->run(unsigned(jobs.size()), [&](unsigned i) { jobs[i](); });
+  for (const auto &f : jobs) f();
+}
 
 void Mixer::voice(const std::string &id, const VoiceSetup &d) {
   Entry *e = &entry(id);
@@ -545,6 +549,22 @@ class GridVoice : public Voice {
   int modesFor_ = 0;
 };
 
+/** A two-head drum by its settings, its head shapes as high as its detail reaches (kHz; 0: it has no such setting). */
+struct DrumAsked {
+  DrumPhysics drum;
+  unsigned detail = 0;
+  double fmax;   // of the shapes the page draws
+};
+DrumAsked drumAsked(const InstrumentDef &def, const Settings &ui, std::optional<unsigned> chosen, bool offline) {
+  DrumAsked d{drumPhysics(def.id, ui), 0, def.id == "kick" ? 500.0 : 900.0};
+  if (def.detail) {
+    const auto [live, fine, least, most] = *def.detail;
+    d.detail = std::clamp(chosen.value_or(offline ? fine : live), least, most);
+    d.drum.P.fmaxR = std::min(d.drum.P.fmaxR, 1000.0 * d.detail);
+  }
+  return d;
+}
+
 /* The two-head drums (the kick and the toms): their modal engine in its sim; the page draws the batter. */
 class KickVoice : public Voice {
  public:
@@ -602,19 +622,14 @@ class KickVoice : public Voice {
   }
   /** Build the model for the settings and send it (the sim keeps the motion). */
   void sendModel(bool first) {
-    DrumPhysics drum = drumPhysics(def.id, *ui_);
-    KickParams &P = drum.P;
-    if (def.detail) {
-      const auto [live, fine, least, most] = *def.detail;
-      view.detail = std::clamp(session_.gridSizeOf(pieceOf()).value_or(session_.fine ? fine : live), least, most);
-      P.fmaxR = std::min(P.fmaxR, 1000.0 * view.detail);
-    }
-    model_ = kickModel(P, fs_);
-    const KickDisplay display = kickDisplay(*model_, grid_, def.id == "kick" ? 500 : 900);
+    const auto [drum, detail, fmax] = drumAsked(def, *ui_, session_.gridSizeOf(pieceOf()), session_.fine);
+    if (def.detail) view.detail = detail;
+    const DrumMade made = drumMade(drum.P, fs_, grid_, fmax);
+    model_ = made.model;
     constexpr double dmax = 2e-3;   // draw 2 mm of head motion as full scale
     const std::string mic = micName();
     KickModelMsg m{model_, drum.beater, kickOutGain(def.id, mic),
-                   KickShow{display, grid_.ix, 1 / (30 * dmax), unsigned(grid_.NN)}, audio().now()};
+                   KickShow{*made.display, grid_.ix, 1 / (30 * dmax), unsigned(grid_.NN)}, audio().now()};
     if (first) {
       audio().voice(id, m);
       postMix();
@@ -757,6 +772,20 @@ Voice *Session::build(const std::string &piece, std::optional<std::string> place
     v->gesture(g);
   }
   return built ? v : nullptr;
+}
+
+std::vector<std::function<void()>> Session::drumsAhead(const std::vector<std::string> &pieces) {
+  std::vector<std::function<void()>> jobs;
+  for (const std::string &p : pieces) {
+    const Settings &ui = settingsFor(p);
+    const InstrumentDef &def = *instrument(resonant::piece(p)->inst);
+    if (def.kind != "kick" || (ui.word("backend", "cpu") == "gpu" && !def.cpuOnly)) continue;
+    jobs.push_back([P = drumAsked(def, ui, gridSizeOf(p), fine), fs = ui.num("simRate", NAN), &def] {
+      const DrumMade d = drumMade(P.drum.P, fs, roundGrid(def.grid.G, def.grid.R), P.fmax);
+      if (d.model->wires) KickEngine().setModel(d.model);   // (its wires stilled: KickEngine::settle)
+    });
+  }
+  return jobs;
 }
 
 void Session::buildAll(const std::string &first) {
@@ -1182,6 +1211,7 @@ void Offline::start(const Json &scoreIn, bool stems) {
         else st.set(key, valueOf(v));
       }
   }
+  if (mixer_.threads() > 1) mixer_.beside(s.drumsAhead(pieces));
   for (const std::string &p : pieces)
     if (!s.build(p)) throw std::runtime_error(p + ": could not build its voice");
   s.settle();
