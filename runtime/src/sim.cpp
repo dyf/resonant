@@ -117,6 +117,9 @@ void Ring::amp(const AmpKnobs &k) {
   if (k.drive) d_.knobs.drive = k.drive;
   if (k.mid) d_.knobs.mid = k.mid;
   if (k.inGain) d_.knobs.inGain = k.inGain;
+  if (k.direct) d_.knobs.direct = k.direct;
+  if (k.coilHz) d_.knobs.coilHz = k.coilHz;
+  if (k.coilQ) d_.knobs.coilQ = k.coilQ;
   if (amp_) amp_->set(k);
 }
 
@@ -272,7 +275,7 @@ GridSim::GridSim(Post post, const GridSetup &d, Host host)
       R_(d.R),
       shape_(d.shape),
       cfg_(d.cfg) {
-  core_.setup(buildGrid(spec_, d.G, d.R, d.shape));
+  core_.setup(buildGrid(spec_, d.G, d.R, d.shape, d.own));
   // a plate coupling with no modes to wait for (the hi-hat): the stretching crash needs only the mask
   if (spec_.coupling == CouplingKind::stretch && !spec_.modal.on) core_.setStress(nullptr);
   ex_.frad = d.frad;
@@ -476,7 +479,8 @@ void GridSim::rebuild(const GridSetup &d) {
   std::erase_if(ex_.hits, [&](const Hit &h) { return d.again && h.at && *h.at > *d.again; });
   const unsigned G = core_.grid().G;
   cfg_ = d.cfg;
-  if (d.G == G && d.R == R_ && d.shape == shape_) {
+  Grid grid = buildGrid(spec_, d.G, d.R, d.shape, d.own);
+  if (d.G == G && d.R == R_ && d.shape == shape_ && grid.inside == core_.grid().inside && grid.fields == core_.grid().fields) {
     newStep(d.fs, d.K);
     if (d.actT && *d.actT != ex_.act.T) {   // the rod goes there from where it is
       wake();
@@ -506,7 +510,7 @@ void GridSim::rebuild(const GridSetup &d) {
   for (double &x : ex_.fpos) x = to(x);
   R_ = d.R;
   shape_ = d.shape;
-  core_.setup(buildGrid(spec_, d.G, d.R, d.shape));
+  core_.setup(std::move(grid));
   core_.setStress(nullptr);
   std::fill(raw_.begin(), raw_.end(), 0.0f);
   rated(fs_);
@@ -777,7 +781,7 @@ StringParams stringDefs(const std::string &inst) {
 }  // namespace
 
 StringSim::StringSim(Post post, const StringSetup &d, Host host)
-    : Sim(std::move(post), d.fs, std::move(host)), P_(stringDefs(d.inst)), gain_(d.gain), amp_(d.fs, d.ampKind) {
+    : Sim(std::move(post), d.fs, std::move(host)), P_(d.P.strings.empty() ? stringDefs(d.inst) : d.P), gain_(d.gain), amp_(d.fs, d.ampKind) {
   e_.setModel(stringModel(P_, d.fs, {}, d.tables));
   amp_.set(d.amp, gain_);
 }
@@ -804,7 +808,8 @@ void StringSim::rebuild(const StringSetup &d) {
     }
   } else amp_.set(d.amp, gain_);
   setRate(d.fs);
-  e_.rebuild(d.fs, d.tables);
+  if (!d.P.strings.empty()) P_ = d.P;
+  e_.rebuild(d.fs, d.tables, P_);
 }
 
 void StringSim::onMessage(const StringMsg &msg) {

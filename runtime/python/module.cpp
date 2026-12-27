@@ -360,18 +360,19 @@ NB_MODULE(_resonant, m) {
   m.def("physics", [](const std::string &piece, const std::string &settings) {
     checkSettings(piece, Json::parse(settings));
     const InstrumentDef &def = *instrument(resonant::piece(piece)->inst);
-    if (!hasPhysics(def)) throw std::invalid_argument(piece + " has no physics to give by value: the kick, the toms and the snare have");
+    if (!hasPhysics(def)) throw std::invalid_argument(piece + " has no physics to give by value");
     Mixer audio(48000, [] { return 0.0; });
     Session s(audio);
     s.put(piece, Json::parse(settings));
-    DrumPhysics d = drumPhysics(def.id, s.settingsFor(piece));
+    const std::vector<std::vector<double>> now = physicsNow(def, s.settingsFor(piece));
     nb::list out;
-    for (const PhysicsField &f : physicsFields()) {
-      const std::span<double> at = f.at(d);
+    for (std::size_t i = 0; i < now.size(); i++) {
+      const PhysicsField &f = physicsFields(def)[i];
+      const std::vector<double> &at = now[i];
       if (at.empty()) continue;
       nb::dict x;
       x["id"] = std::string(f.id);
-      x["value"] = f.count == 1 ? nb::cast(at[0]) : nb::cast(std::vector<double>(at.begin(), at.end()));
+      x["value"] = f.count == 1 ? nb::cast(at[0]) : nb::cast(at);
       x["unit"] = std::string(f.unit);
       x["min"] = f.min;
       x["max"] = f.max;
@@ -379,7 +380,7 @@ NB_MODULE(_resonant, m) {
       out.append(x);
     }
     return out;
-  }, nb::arg("piece"), nb::arg("settings"), "A drum's physical values with these settings (JSON text): [{id, value, unit, min, max, about}].");
+  }, nb::arg("piece"), nb::arg("settings"), "A piece's physical values with these settings (JSON text): [{id, value, unit, min, max, about}].");
   m.def("check_score", [](const std::string &s) { checkScore(Json::parse(s)); }, nb::arg("score"),
         "ValueError if a score (JSON text) has a mistake: what is wrong, and what would be right (resonant/score.hpp).");
   m.def("check_event", [](const std::string &e) { checkEvent(Json::parse(e)); }, nb::arg("event"), "The same for one event.");

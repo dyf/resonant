@@ -12,10 +12,12 @@
  *   steps: body,                 of the inputs, fs and R; ends in `return <steps>;` (rounded to a whole number)
  *   params: body,                of the inputs, fs, K and R; assigns every one of spec.params and extra once:
  *                                `$c2 = c * c;`
+ *   (the bodies read the instrument's physical values too, spec.physics: src/lang/own.js)
  *   extra: [name],               more outputs, for the page only (the drum's wave speed, for its pitch)
  * }
  */
 import { parse, emit } from './lang.js';
+import { ownNames, ownValues } from './own.js';
 import { exp, sin, cos, pow } from '../engine/math.js';
 
 /** A setting as the number the physics reads: a choice's word is its option's place in the list. */
@@ -42,7 +44,7 @@ export const controlOutputs = (spec) => [...spec.params, ...(spec.control.extra 
 export function compileControl(spec) {
   const c = spec.control, where = (w) => `${spec.name} ${w}`;
   if (!c) throw new Error(`${spec.name}: no control`);
-  const inputs = controlInputs(spec).map(([n]) => n), outputs = controlOutputs(spec);
+  const inputs = [...controlInputs(spec).map(([n]) => n), ...ownNames(spec)], outputs = controlOutputs(spec);
   for (const n of inputs) if (['fs', 'K', 'R'].includes(n)) throw new Error(`${spec.name}: an input may not be called ${n}`);
   const base = { params: [], fields: [], carries: [], helpers: {}, control: true };
   return {
@@ -82,7 +84,7 @@ export function controlOf(spec) {
   if (cache.has(spec)) return cache.get(spec);
   const made = new Function('exp', 'sin', 'cos', 'pow', sourceOf(spec))(exp, sin, cos, pow);
   const defaults = controlInputs(spec);
-  const inputs = (ui) => defaults.map(([n, d]) => numberOf(spec, n, ui?.[n]) ?? d);
+  const inputs = (ui) => [...defaults.map(([n, d]) => numberOf(spec, n, ui?.[n]) ?? d), ...ownValues(spec, ui)];
   const out = {
     steps: (ui, fs, R) => made.steps(inputs(ui), fs, R),
     setParams: (ui, fs, K, R) => made.params(inputs(ui), fs, K, R),

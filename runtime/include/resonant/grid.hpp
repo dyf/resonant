@@ -29,9 +29,11 @@ struct Grid {
  * The grid for spec: G cells across, R cells per radius. Cell (i, j) sits at x = (i + 0.5 - G/2) / R, y likewise.
  * shape picks the outline (empty or unknown: the first).
  */
-Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape = {});
+/** own: its physical values (ownValues); none: its shape's. */
+Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape = {}, const std::vector<double> &own = {});
 /** A grid from an outline and fields of its own. */
-Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsigned G, double R, bool freeEdge = false);
+Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsigned G, double R, bool freeEdge = false,
+               const double *own = nullptr);
 /** For two plates side by side (Spec::plate): the grid one of them is on by itself, half as wide; and a cell of either, there. */
 Grid plateGrid(const Grid &grid, double plate);
 std::uint32_t plateCell(const Grid &grid, std::uint32_t k);

@@ -5,6 +5,7 @@
 #include <numbers>
 #include <stdexcept>
 
+#include "resonant/physics.hpp"
 #include "resonant/pmath.hpp"
 
 namespace resonant {
@@ -263,12 +264,15 @@ TableOpts stringTablesFor(std::string_view inst, const Settings &ui) {
   o.pickup = ui.num("pickup", d.pickup);
   o.age = pm::pow(8, ui.num("age", d.age) - d.age);   // 1 (the fitted strings') at its default
   o.action = (0.5 + 2.2 * ui.num("action", d.action)) * 1e-3;   // 0.5 mm (rattles) .. 2.7 mm (clean) at the 12th fret
+  o.pickup = ui.num("physics.blend", o.pickup);
+  o.action = ui.num("physics.action", o.action);
   return o;
 }
 
 AmpKnobs stringAmpFor(std::string_view inst, const Settings &ui) {
   const StringsDef &d = stringsDef(inst);
-  return {ui.num("tone", d.tone), ui.num("drive", 0.15), ui.num("mid", 0.5), d.inGain};
+  return {ui.num("tone", d.tone), ui.num("drive", 0.15), ui.num("mid", 0.5), d.inGain, ui.num("physics.direct"), ui.num("physics.coil.0"),
+          ui.num("physics.coil.1")};
 }
 
 std::optional<Placed> placeNote(std::string_view inst, int pitch, double hand, int last, const std::vector<bool> &busy,
@@ -286,16 +290,30 @@ std::optional<Placed> placeNote(std::string_view inst, int pitch, double hand, i
   return best;
 }
 
-Pluck pluckHow(std::string_view inst, const Settings &ui, unsigned s, int fret, double vel) {
+StringHand stringHand(std::string_view inst, const Settings &ui, unsigned s) {
   const StringsDef &d = stringsDef(inst);
   std::string style = ui.word("hand", d.hand);
   if (style == "slap") style = s < d.P->strings.size() / 2.0 ? "slap" : "pop";   // the thumb on the low strings, pop the high
   const Hand &H = handOf(style);
-  const double L = fretLength(fret, d.P->scale);
-  const double x = std::min(H.at ? *H.at : d.where[0] - d.where[1] * ui.num("where", d.spot), 0.8 * L);
+  return {ui.num("physics.handWidth", H.width),
+          ui.num("physics.handAngle", H.angle),
+          ui.num("physics.handTime", H.time),
+          ui.num("physics.handSlip", H.slip),
+          ui.num("physics.handAt", H.at ? *H.at : d.where[0] - d.where[1] * ui.num("where", d.spot)),
+          ui.num("physics.handDeep", H.disp ? *H.disp : d.disp[1]),
+          H.cap,
+          H.disp.has_value()};
+}
+
+Pluck pluckHow(std::string_view inst, const Settings &ui, unsigned s, int fret, double vel) {
+  const StringsDef &d = stringsDef(inst);
+  const StringHand H = stringHand(inst, ui, s);
+  const StringParams P = stringPhysics(inst, ui).P;
+  const double L = fretLength(fret, P.scale);
+  const double x = std::min(H.at, 0.8 * L);
   // the force for a displacement that grows with velocity (a ghost note .. dug in), whatever the string
-  const double disp = H.disp ? *H.disp * (0.3 + 0.7 * vel) : d.disp[0] + (d.disp[1] - d.disp[0]) * vel * vel;
-  const double k = pointStiffness(*d.P, s, L, x);
+  const double disp = H.strikes ? H.deep * (0.3 + 0.7 * vel) : d.disp[0] + (H.deep - d.disp[0]) * vel * vel;
+  const double k = pointStiffness(P, s, L, x);
   Pluck p;
   p.x = x;
   p.width = H.width;

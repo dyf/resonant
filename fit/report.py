@@ -64,12 +64,15 @@ def write(fit: Fit, name: str, result: dict, out: Path) -> str:
     used = {t: RECORDINGS[t] for s in fit.strokes for t in s.takes}
     outside = [p.id for p in fit.params if not p.low * .999 <= before[p.id] <= p.high * 1.001 and not p.around]
     limits = [p.id for p in fit.params if p.at_limit(values[p.id])]
-    (out / 'values.json').write_text(json.dumps({'fit': name, 'commit': commit, 'piece': fit.piece, 'settings': fit.settings, 'physics': fit.physics(values),
+    note = ' name:<stroke> is one stroke\'s own.' if any(':' in p.id for p in fit.params) else ''
+    (out / 'values.json').write_text(json.dumps({'fit': name, 'commit': commit, 'piece': fit.piece, 'settings': {**fit.settings, **fit.split(values)[1]}, 'physics': fit.physics(values),
                                                  'at_limit': limits, **result, 'recordings': used}, indent=1) + '\n', encoding='utf-8', newline='\n')
     L = [f'# {name}', '', f"Loss (with the note's and the strokes' relative loudness) {result['start']['loss']:.2f} as it plays now, {result['loss']:.2f} fitted; {result['evaluations']} tries, seed {result['seed']}, at {commit}.", '']
+    if fit.quick:
+        L += [f'The search played it with {fit.quick}; everything below is without.', '']
     L += [f'**At the end of their range, so not to be trusted: {", ".join(limits)}.**' if limits else 'No value is at an end of its range.', '',
           *([f'Outside its range as it plays now (the search began at the nearest end): {", ".join(outside)}.', ''] if outside else []),
-          '| value | now | fitted | from | to | why that range |', '|---|---|---|---|---|---|']
+          *([note.strip(), ''] if note else []), '| value | now | fitted | from | to | why that range |', '|---|---|---|---|---|---|']
     L += [f"| {p.id} | {before[p.id]:.4g} | {values[p.id]:.4g}{' (limit)' if p.id in limits else ''} | {p.low:.4g} | {p.high:.4g} | {p.why} |" for p in fit.params]
     row = lambda q: ' | '.join('-' if np.isnan(v) else f'{v:.{d}f}' for v, d in q)
     for s in fit.strokes:
@@ -80,7 +83,7 @@ def write(fit: Fit, name: str, result: dict, out: Path) -> str:
         L += ['', f'## {s.name}', '', '| | ' + ' | '.join(NAMES) + ' | loss | note, Hz |', '|---|' + '---|' * (len(NAMES) + 2)]
         for k, x in ours.items():
             t = judge.targets[s.name].terms(x)
-            L.append(f"| {k} | {row([(t[n], 2) for n in NAMES])} | {judge.targets[s.name](x):.2f} | {pitch(x, fit.note or (fit.low, 2000)):.0f} |")
+            L.append(f"| {k} | {row([(t[n], 2) for n in NAMES])} | {judge.targets[s.name](x):.2f} | {pitch(x, fit.between(s) or (fit.lowest(s), 2000)):.0f} |")
         L += ['', '| octave, Hz | ' + ' | '.join(map(str, OCTAVES)) + ' |', '|---|' + '---|' * len(OCTAVES)]
         L += [f'| {k}, level dB | {row([(v, 0) for v in bands(x)])} |' for k, x in ours.items()]
         L += [f'| {k}, 60 dB down, s | {row([(v, 2) for v in fades(x)])} |' for k, x in ours.items()]

@@ -8,7 +8,7 @@ import numpy as np
 @dataclass(frozen=True)
 class Param:
     """A value a fit may change: its name (the engine's, as resonant.physics gives it, `mount.1` for one of several;
-    or `velocity:<stroke>`, how hard a stroke is), and the range real instruments lie in. The search uses whatever range
+    or a control's; `high:<stroke>` for one stroke alone, `velocity:<stroke>` how hard that is), and the range real instruments lie in. The search uses whatever range
     it is given, so work that out from the real thing first, and say from what in `why`."""
     id: str
     low: float

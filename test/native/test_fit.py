@@ -18,7 +18,7 @@ for p in (PY, R.ROOT):
         sys.path.insert(0, str(p))
 
 from fit import fits, flac, recordings   # noqa: E402
-from fit.drums import DRUMS   # noqa: E402
+from fit.all import FITS   # noqa: E402
 from fit.loss import CYMBAL, NAMES, Target   # noqa: E402
 from fit.search import Param, cma   # noqa: E402
 from fit.sounds import FS, cut   # noqa: E402
@@ -55,26 +55,29 @@ def test_params():
 
 # ---- the fits' definitions ----
 
-@pytest.mark.parametrize('name', DRUMS)
+@pytest.mark.parametrize('name', FITS)
 def test_fits_are_playable(name):
     """every value has the engine's name, its range is inside what the engine takes and holds the shipped value's kind of
     drum, and every recording is in the manifest"""
     import resonant
-    fit = DRUMS[name]
-    have = resonant.physics(fit.piece, **fit.settings)
+    fit = FITS[name]
+    have = resonant.physics(fit.piece, **{k: v for k, v in fit.settings.items() if k != 'mic'})
     assert len({p.id for p in fit.params}) == len(fit.params)
     for p in fit.params:
         assert p.why
-        if p.id.startswith('velocity:'):
-            assert p.id[9:] in {s.name for s in fit.strokes} and p.high <= 1
+        k, _, stroke = p.id.partition(':')
+        assert not stroke or stroke in {s.name for s in fit.strokes}
+        k = k.partition('.')[0]
+        if k in have:
+            assert have[k]['min'] <= p.low < p.high <= have[k]['max'], p.id
         else:
-            f = have[p.id.partition('.')[0]]
-            assert f['min'] <= p.low < p.high <= f['max'], p.id
+            assert k == 'velocity' and stroke and p.high <= 1 or k in fit.settings, p.id
     middle = {p.id: p.value(.5) for p in fit.params}
     for s in fit.strokes:
-        assert len(s.takes) >= 2 and all(t in recordings.RECORDINGS for t in s.takes)
-        assert np.abs(fit.play(s, middle, .1)).max() > 1e-3
-    assert np.abs(fit.play(fit.strokes[0], None, .1)).max() > 1e-3
+        assert len(s.takes) >= 2 or s.note or s.gesture == 'foot'
+        assert all(t in recordings.RECORDINGS for t in s.takes)
+        assert np.abs(fit.play(s, middle, .1, quick=True)).max() > 1e-3
+    assert np.abs(fit.play(fit.strokes[0], None, .1, quick=True)).max() > 1e-3
 
 
 def test_manifest():
@@ -88,7 +91,7 @@ def test_manifest():
 
 def known():
     """a small tom with a few values to find, and two takes of it played by the engine itself"""
-    d = DRUMS['high-tom']
+    d = FITS['high-tom']
     keep = [dataclasses.replace(p) for p in d.params if p.id in ('fB', 't60', 'speed')]
     fit = dataclasses.replace(d, held={}, params=tuple(keep), strokes=(dataclasses.replace(d.strokes[0], heard=.4),))
     truth = {'fB': 170.0, 't60': 3.0, 'speed': 7.0}
@@ -119,7 +122,7 @@ def test_the_note_counts():
 
 def test_a_stroke_with_settings_of_its_own():
     """the snare's wires on for some strokes and thrown off for others, with one set of values"""
-    f = DRUMS['snare']
+    f = FITS['snare']
     by = {s.name: s for s in f.strokes}
     v = {**f.start(), 'velocity:hard-off': 1.0}
     on, off = f.play(by['hard'], v, .1), f.play(by['hard-off'], v, .1)
@@ -127,6 +130,26 @@ def test_a_stroke_with_settings_of_its_own():
     other = {**v, 'wires.0': v['wires.0'] * .5}
     assert not np.array_equal(on, f.play(by['hard'], other, .1))
     assert np.array_equal(off, f.play(by['hard-off'], other, .1))
+
+
+def test_a_value_of_one_stroke_alone():
+    """where one note is plucked, and one microphone's height, leave the other strokes as they were"""
+    for name, key in (('bass', 'handAt:A-f'), ('hihat', 'high:half'), ('hihat', 'pedal:closed')):
+        f = FITS[name]
+        one = next(s for s in f.strokes if s.name == key.partition(':')[2])
+        other = next(s for s in f.strokes if s is not one)
+        v = f.start()
+        w = {**v, key: next(p for p in f.params if p.id == key).value(.1)}
+        assert not np.array_equal(f.play(one, v, .1, True), f.play(one, w, .1, True)), key
+        assert np.array_equal(f.play(other, v, .1, True), f.play(other, w, .1, True)), key
+
+
+def test_it_starts_as_it_plays_now():
+    """the values a search starts from give the sound it has now, where they are every value's own (a cymbal struck where
+    its player does; how each string's note was plucked is not the piece's)"""
+    f = FITS['ride']
+    assert np.array_equal(f.play(f.strokes[0], f.start(), .1), f.play(dataclasses.replace(f, land=None).strokes[0], f.start(), .1))
+    assert f.start()['strike'] == pytest.approx(.4808, abs=1e-3)
 
 
 def test_same_seed_same_values():
@@ -253,7 +276,7 @@ def test_flac():
 
 # ---- the engine's physical values ----
 
-@pytest.mark.parametrize('piece', ['kick', 'tom1', 'snare'])
+@pytest.mark.parametrize('piece', ['kick', 'tom1', 'snare'])   # (the rest: test_physics.py)
 def test_physics_given_back_changes_nothing(piece):
     import resonant
 
@@ -294,6 +317,6 @@ def test_physics_is_checked():
         with pytest.raises(ValueError, match=says):
             resonant.Session().add('snare', physics=bad)
     with pytest.raises(ValueError, match='no physics'):
-        resonant.physics('crash')
+        resonant.physics('drum')
     with pytest.raises(ValueError, match="no setting 'physics'"):
-        resonant.Session().add('crash', physics={'a': 1})
+        resonant.Session().add('drum', physics={'a': 1})

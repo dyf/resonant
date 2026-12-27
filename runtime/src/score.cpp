@@ -82,12 +82,12 @@ void checkSetting(const std::string &id, const InstrumentDef &def, const std::st
   } else if (key == "simRate") {
     rate(v, what);
   } else if (key == "physics" && hasPhysics(def)) {
-    if (!v.isObject()) bad(what + " must be an object such as {\"fB\": 200}, not " + v.dump());
+    if (!v.isObject()) bad(what + " must be an object such as {\"" + std::string(physicsFields(def).front().id) + "\": ...}, not " + v.dump());
     for (const auto &[k, n] : v.object()) {
-      const PhysicsField *f = physicsField(k);
+      const PhysicsField *f = physicsField(def, k);
       if (!f) {
         std::vector<std::string> ids;
-        for (const PhysicsField &x : physicsFields()) ids.emplace_back(x.id);
+        for (const PhysicsField &x : physicsFields(def)) ids.emplace_back(x.id);
         bad(what + " has no " + inQuotes(k) + ": it takes " + joined(ids));
       }
       if (f->count == 1) {
@@ -110,7 +110,7 @@ void checkSetting(const std::string &id, const InstrumentDef &def, const std::st
       if (c.kind != "hold") names.push_back(c.id);
     std::vector<std::string> any(ANY_PIECE_SETTINGS.begin(), ANY_PIECE_SETTINGS.end());
     bad(id + " has no setting " + inQuotes(key) + ": its controls are " + joined(names) + ", and any piece has " + joined(any) +
-        (hasPhysics(def) ? "; a drum has physics too" : ""));
+        (hasPhysics(def) ? "; it has physics too" : ""));
   }
 }
 

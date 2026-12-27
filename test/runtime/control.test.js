@@ -4,7 +4,7 @@
  *
  * Every grid instrument over thousands of random settings, rates and grid scales: the step count and every
  * parameter to the bit, through the generated functions and through stepsFor and paramsFor (whose unset settings
- * take the inputs' defaults); the inputs, their defaults and the outputs as declared; and the portable log and pow.
+ * take the inputs' defaults), the physical values given or not; the inputs, their defaults and the outputs as declared; and the portable log and pow.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { controlInputs, controlOutputs, controlOf } from '../../src/lang/control.js';
+import { ownValues } from '../../src/lang/own.js';
 import { log, pow } from '../../src/engine/math.js';
 
 const MOD = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'runtime', 'runtime_test.mjs');
@@ -45,7 +46,8 @@ for (const spec of Object.values(INSTRUMENTS)) {
       assert.ok(Object.is(rt._rs_control_default(s, i), d), `${n}'s default`);
     });
     assert.equal(rt._rs_control_outputs(s), outputs.length);
-    const r = rng(spec.id.length * 101), out = rt._malloc(8 * outputs.length), names = str(inputs.map(([n]) => n).join(','));
+    const r = rng(spec.id.length * 101), out = rt._malloc(8 * outputs.length), own = (spec.physics ?? []).map((p) => `physics.${p.id}`);
+    const kinds = spec.controls?.find((c) => c.id === 'shape')?.options.length ?? 1, all = [...inputs.map(([n]) => n), ...(own.length ? ['shape', ...own] : [])], names = str(all.join(','));
     const rates = [8000, 22050, 44100, 48000, 96000, 192000];
     for (let i = 0; i < 4000; i++) {
       // each input anywhere in its control's range, or (now and then) at an end, or unset
@@ -56,18 +58,22 @@ for (const spec of Object.values(INSTRUMENTS)) {
         ui[n] = u < 0.15 ? lo : u < 0.2 ? hi : lo + (hi - lo) * r();
         if (!c && d === 1 && r() < 0.5) ui[n] = Math.round(ui[n]);   // a switch (the snare's wires on or off)
       }
+      if (own.length) {   // (a cymbal's shape, and some of its values: a quarter to four times the fitted one)
+        ui.shape = Math.floor(r() * kinds);
+        for (const p of spec.physics) if (r() < 0.2) ui[`physics.${p.id}`] = Math.min(p.max, Math.max(p.min, p.value[ui.shape] * 4 ** (2 * r() - 1)));
+      }
       const fs = i % 3 ? rates[i % rates.length] : 8000 + r() * 184000, R = spec.grid.cpu.R * (0.5 + r());
-      const vals = inputs.map(([n, d]) => ui[n] ?? d), vp = put(vals), want = js.steps(ui, fs, R);
+      const vals = [...inputs.map(([n, d]) => ui[n] ?? d), ...ownValues(spec, ui)], vp = put(vals), want = js.steps(ui, fs, R);
       assert.ok(Object.is(rt._rs_control_steps(s, vp, fs, R), want), `${spec.id} steps at ${JSON.stringify(ui)}, ${fs}, ${R}`);
-      const vu = put(inputs.map(([n]) => ui[n] ?? NaN));
-      assert.equal(rt._rs_steps_for(s, names, vu, inputs.length, fs, R), want, 'stepsFor');
+      const vu = put(all.map((n) => ui[n] ?? NaN));
+      assert.equal(rt._rs_steps_for(s, names, vu, all.length, fs, R), want, 'stepsFor');
       for (const K of [want, want + 1]) {
         const P = js.setParams(ui, fs, K, R), where = `${spec.id} at ${JSON.stringify(ui)}, ${fs}, ${K}, ${R}`;
         assert.deepEqual(Object.keys(P).sort(), [...outputs].sort());
         rt._rs_control_params(s, vp, fs, K, R, out);
         outputs.forEach((n, j) => assert.ok(Object.is(f64(out, outputs.length)[j], P[n]), `${where}: ${n} ${f64(out, outputs.length)[j]} vs ${P[n]}`));
         f64(out, outputs.length).fill(NaN);
-        assert.equal(rt._rs_params_for(s, names, vu, inputs.length, fs, K, R, out), outputs.length, 'paramsFor: how many');
+        assert.equal(rt._rs_params_for(s, names, vu, all.length, fs, K, R, out), outputs.length, 'paramsFor: how many');
         outputs.forEach((n, j) => assert.ok(Object.is(f64(out, outputs.length)[j], P[n]), `${where}: paramsFor ${n}`));
       }
       rt._free(vp); rt._free(vu);

@@ -145,7 +145,7 @@ template <class A> void io(A &a, Csr &x) { a(x.n, x.ptr, x.col, x.val); }
 template <class A> void io(A &a, Modes &x) { a(x.count, x.NI, x.lambda, x.ell, x.phi, x.symmetry); }
 template <class A> void io(A &a, StressModes &x) { a(x.kind, x.na, x.NI, x.psi); }
 template <class A> void io(A &a, GridSetup &x) {
-  a(x.inst, x.fs, x.G, x.R, x.shape, x.K, x.frad, x.mk, x.actZ, x.actV, x.actT, x.actW, x.cfg, x.again);
+  a(x.inst, x.fs, x.G, x.R, x.shape, x.K, x.frad, x.mk, x.actZ, x.actV, x.actT, x.actW, x.cfg, x.again, x.own);
 }
 template <class A> void io(A &a, GridModes &x) { a(x.cfg, x.modes, x.ops, x.airy); }
 template <class A> void io(A &a, GridParams &x) { a(x.K, x.P); }
@@ -185,9 +185,16 @@ template <class A> void io(A &a, KickBeater &x) { a(x.beater); }
 template <class A> void io(A &a, KickMic &x) { a(x.mic, x.gain, x.outside); }
 
 template <class A> void io(A &a, TableOpts &x) { a(x.age, x.pickup, x.action); }
-template <class A> void io(A &a, AmpKnobs &x) { a(x.tone, x.drive, x.mid, x.inGain); }
+template <class A> void io(A &a, AmpKnobs &x) { a(x.tone, x.drive, x.mid, x.inGain, x.direct, x.coilHz, x.coilQ); }
+template <class A> void io(A &a, StringSpec &x) { a(x.name, x.f, x.T, x.B, x.core, x.pole); }
+template <class A> void io(A &a, NeckMode &x) { a(x.f, x.Q, x.kg); }
+template <class A> void io(A &a, Pickups &x) { a(x.neck, x.bridge, x.aperture, x.offCentre); }
+template <class A> void io(A &a, StringParams &x) {
+  a(x.name, x.scale, x.frets, x.muRef, x.strings, x.s0, x.s1, x.sn, x.s2, x.vertical, x.give, x.split, x.fmax, x.necks, x.reach, x.relief, x.touch,
+    x.pickups, x.E_steel);
+}
 template <class A> void io(A &a, Pluck &x) { a(x.x, x.width, x.angle, x.force, x.time, x.slip); }
-template <class A> void io(A &a, StringSetup &x) { a(x.inst, x.fs, x.tables, x.gain, x.ampKind, x.amp, x.again); }
+template <class A> void io(A &a, StringSetup &x) { a(x.inst, x.fs, x.tables, x.gain, x.ampKind, x.amp, x.again, x.P); }
 template <class A> void io(A &a, StringNote &x) { a(x.s, x.fret, x.how, x.hold, x.at, x.later); }
 template <class A> void io(A &a, StringOff &x) { a(x.s, x.damp, x.at, x.later); }
 template <class A> void io(A &a, StringTablesMsg &x) { a(x.tables, x.at, x.later); }

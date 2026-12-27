@@ -55,6 +55,9 @@ AmpKnobs merge(AmpKnobs a, const AmpKnobs &b) {
   if (b.drive) a.drive = b.drive;
   if (b.mid) a.mid = b.mid;
   if (b.inGain) a.inGain = b.inGain;
+  if (b.direct) a.direct = b.direct;
+  if (b.coilHz) a.coilHz = b.coilHz;
+  if (b.coilQ) a.coilQ = b.coilQ;
   return a;
 }
 
@@ -62,18 +65,31 @@ constexpr int UP_MAX = 8;   // the most output samples per input sample
 
 }  // namespace
 
+std::array<double, 2> coilOf(AmpKind kind, const AmpKnobs &p) {
+  std::array<double, 2> c;
+  if (kind == AmpKind::bass) {   // fitted at tone 0.3 (790 Hz, Q 0.92)
+    const double tone = p.tone.value_or(0.3);
+    c = {400 * std::pow(8, tone), 0.66 + 0.4 * tone};
+  } else c = {4175 + 3500 * p.tone.value_or(0.55), 1.55};   // fitted at tone 0.55 (6100 Hz, Q 1.55)
+  return {p.coilHz.value_or(c[0]), p.coilQ.value_or(c[1])};
+}
+
 AmpDesign ampDesign(double fs, AmpKind kind, const AmpKnobs &p) {
   AmpDesign c;
+  const auto [coilHz, coilQ] = coilOf(kind, p);
+  if (p.direct.value_or(0) > 0) {   // the coils alone; a clipping stage so far from clipping that it is a straight line
+    c.pre = {lp(fs, coilHz, coilQ)};
+    c.g = 1e-4; c.bias = 0; c.stages = 1; c.level = 1e4;
+    return c;
+  }
   if (kind == AmpKind::bass) {
-    const double tone = p.tone.value_or(0.3), drive = p.drive.value_or(0.2);
-    // the pickups' coils against the cable and the tone knob: fitted at tone 0.3 (790 Hz, Q 0.92)
-    c.pre = {lp(fs, 400 * std::pow(8, tone), 0.66 + 0.4 * tone)};
+    const double drive = p.drive.value_or(0.2);
+    c.pre = {lp(fs, coilHz, coilQ)};   // the pickups' coils against the cable and the tone knob
     c.g = 1 + 14 * drive * drive; c.bias = 0.15 * drive; c.stages = 1;
     c.post = {hp(fs, 40, 0.7), lp(fs, 4000, 0.7)};
   } else {
     const double tone = p.tone.value_or(0.55), drive = p.drive.value_or(0.25), mid = p.mid.value_or(0.5), F = 2 * fs;
-    // the pickups' coils: fitted at tone 0.55 (6100 Hz, Q 1.55)
-    c.pre = {lp(fs, 4175 + 3500 * tone, 1.55), hp(fs, 90 + 60 * drive, 0.7), peak(fs, 750, 0.8, 9 * drive)};
+    c.pre = {lp(fs, coilHz, coilQ), hp(fs, 90 + 60 * drive, 0.7), peak(fs, 750, 0.8, 9 * drive)};
     c.os = {lp(F, 0.22 * F, 0.6), lp(F, 0.22 * F, 1.3)};   // around the clipping, at twice the rate
     c.g = 2.5 * std::pow(160, drive); c.bias = 0.12; c.stages = 2;
     c.post = {shelfLo(fs, 120, 3 - 6 * mid), peak(fs, 650, 0.7, 10 * (mid - 0.5)), shelfHi(fs, 3000, -6 + 12 * tone),

@@ -37,9 +37,11 @@ void maskTexture(Grid &g) {
 
 }  // namespace
 
-Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape) {
+Grid buildGrid(const Spec &spec, unsigned G, double R, std::string_view shape, const std::vector<double> &own) {
   const Outline &o = outlineOf(spec, shape);
-  Grid g = buildGrid(o.inside, o.fields, G, R, o.freeEdge);
+  const double which = double(&o - spec.outlines.data());
+  const std::vector<double> values = !own.empty() ? own : ownValues(spec, [&](std::string_view id) { return id == "shape" ? std::optional(which) : std::nullopt; });
+  Grid g = buildGrid(o.inside, o.fields, G, R, o.freeEdge, values.data());
   if (spec.least >= 0) {
     std::vector<float> &f = g.fields[std::size_t(spec.least)];
     float m = std::numeric_limits<float>::infinity();
@@ -74,10 +76,10 @@ std::uint32_t plateCell(const Grid &grid, std::uint32_t k) {
 
 Grid roundGrid(unsigned G, double R) {
   // src/instruments/shapes.js SHAPES.round
-  return buildGrid([](double x, double y) { return double(x * x + y * y < 1.0); }, {}, G, R);
+  return buildGrid([](double x, double y, const double *) { return double(x * x + y * y < 1.0); }, {}, G, R);
 }
 
-Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsigned G, double R, bool freeEdge) {
+Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsigned G, double R, bool freeEdge, const double *own) {
   Grid g;
   g.G = G; g.R = R; g.NN = std::size_t(G) * G;
   g.inside.assign(g.NN, 0);
@@ -86,7 +88,7 @@ Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsig
   for (unsigned j = M; j < G - M; j++)
     for (unsigned i = M; i < G - M; i++) {
       const double x = (i + 0.5 - G / 2.0) / R, y = (j + 0.5 - G / 2.0) / R;
-      if (inside(x, y) != 0) g.inside[std::size_t(j) * G + i] = 1;
+      if (inside(x, y, own) != 0) g.inside[std::size_t(j) * G + i] = 1;
     }
   if (freeEdge) {   // the rim's ring (src/engine/grid.js)
     std::vector<std::uint8_t> ring(g.NN, 0);
@@ -105,7 +107,7 @@ Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsig
       if (!g.inside[k]) continue;
       const double x = (i + 0.5 - G / 2.0) / R, y = (j + 0.5 - G / 2.0) / R;
       g.ix.push_back(std::uint32_t(k));
-      for (std::size_t f = 0; f < fieldFns.size(); f++) g.fields[f][k] = float(fieldFns[f](x, y));
+      for (std::size_t f = 0; f < fieldFns.size(); f++) g.fields[f][k] = float(fieldFns[f](x, y, own));
     }
   maskTexture(g);
   g.lo.assign(G, 0);

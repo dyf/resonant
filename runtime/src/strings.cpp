@@ -317,17 +317,23 @@ void StringEngine::setModel(StringModel m) {
   changes_.clear();
 }
 
-void StringEngine::rebuild(double fs, const TableOpts &opts) {
+void StringEngine::rebuild(double fs, const TableOpts &opts, const StringParams &P) {
   const double ratio = m_.fs / fs;   // the new step over the old
   const std::unique_ptr<Assembly> was = std::move(c_);
-  setModel(stringModel(m_.P, fs, m_.frets, opts));
+  const std::vector<unsigned> Ns = m_.Ns, starts = m_.starts;
+  setModel(stringModel(P, fs, m_.frets, opts));
+  // mode by mode: a string of another make can have more or fewer of them
+  const auto over = [&](std::span<const float> from, std::span<float> to) {
+    for (std::size_t s = 0; s < Ns.size(); s++)
+      for (unsigned pol = 0; pol < 2; pol++)
+        std::copy_n(from.begin() + starts[s] + pol * Ns[s], std::min(Ns[s], m_.Ns[s]), to.begin() + m_.starts[s] + pol * m_.Ns[s]);
+  };
   const auto u = was->array("u"), up = was->array("up");
-  std::copy(u.begin(), u.end(), c_->array("u").begin());
-  retime(u.data(), up.data(), c_->array("up").data(), u.size(), 1 / ratio);
-  for (const char *n : {"PLK", "PLKn"}) {
-    const auto x = was->array(n);
-    std::copy(x.begin(), x.end(), c_->array(n).begin());
-  }
+  std::vector<float> before(u.size());
+  retime(u.data(), up.data(), before.data(), u.size(), 1 / ratio);
+  over(u, c_->array("u"));
+  over(before, c_->array("up"));
+  for (const char *n : {"PLK", "PLKn"}) over(was->array(n), c_->array(n));
   // the hands' and the bends' states are in seconds and newtons, where the strings were over the pickups in metres: as
   // they are. The frets' (fr ... nz) come with the model; the tension's r is ~ G sqrt(2 beta), and beta has the step squared in it
   for (const std::string &n : a_->states) {

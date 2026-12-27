@@ -207,6 +207,7 @@ struct GridSetup {
   std::optional<double> actZ, actV, actT, actW;
   int cfg = 0;
   std::optional<double> again = std::nullopt;   // a rebuild: the hits sent for after this time are sent again
+  std::vector<double> own{};   // its physical values (ownValues); none: its shape's
 };
 struct GridModes {
   int cfg;
@@ -368,6 +369,7 @@ struct StringSetup {
   AmpKind ampKind = AmpKind::bass;
   AmpKnobs amp;
   std::optional<double> again;   // a rebuild: what was sent for after this time is sent again
+  StringParams P{};   // its physical values (no strings: the instrument's own)
 };
 struct StringNote {
   unsigned s;

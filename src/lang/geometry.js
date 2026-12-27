@@ -8,10 +8,12 @@
  *   helpers: [{ name, args, body }],   functions of floats the bodies below may call (not each other)
  *   mask: body | { variant: body },    ends in `return <inside?>;` (variants: by ui.shape, the first by default)
  *   fields: { name: body | { variant: body } },   one per spec.fields, each ending in `return <value>;` (by the same
- *                                      variants as the mask: a crash and a ride are thinned differently)
+ *                                      variants as the mask)
  * }
+ * The mask's and the fields' bodies read the instrument's physical values too (spec.physics: src/lang/own.js).
  */
 import { parse, emit } from './lang.js';
+import { ownNames, ownValues } from './own.js';
 
 /** A number as a float literal of the language (2 -> '2.0'). */
 export const lit = (v) => { const s = String(v); return /[.eE]/.test(s) ? s : `${s}.0`; };
@@ -44,7 +46,7 @@ export function compileGeometry(spec) {
   const base = { params: [], fields: [], carries: [], geometry: true, mode: 'helper' };
   const helpers = (g.helpers ?? []).map((h) => ({ ...h, ast: parse(h.body, { ...base, helpers: {}, args: h.args, where: where(`geometry helper ${h.name}`) }) }));
   const known = Object.fromEntries(helpers.map((h) => [h.name, h.args.length]));
-  const body = (src, w) => parse(src, { ...base, helpers: known, args: ['x', 'y'], where: where(w) });
+  const body = (src, w) => parse(src, { ...base, helpers: known, args: ['x', 'y', ...ownNames(spec)], where: where(w) });
   return {
     helpers,
     masks: Object.fromEntries(Object.entries(variantsOf(g.mask)).map(([v, src]) => [v, body(src, `mask ${v}`)])),
@@ -58,12 +60,12 @@ export function compileGeometry(spec) {
 
 /** The body of a JavaScript function (of spot, hypot) that returns { masks: {variant: fn}, fields: {name: fn} }. */
 export function jsSource(spec) {
-  const c = compileGeometry(spec);
+  const c = compileGeometry(spec), place = ['x', 'y', ...ownNames(spec)];
   const fn = (args, ast) => `function (${args.join(', ')}) {\n${emit(ast, 'js', { helperPrefix: 'h_', indent: '  ' })}\n}`;
   return `${c.helpers.map((h) => `const h_${h.name} = ${fn(h.args, h.ast)};`).join('\n')}
 return {
-  masks: { ${Object.entries(c.masks).map(([v, a]) => `${JSON.stringify(v)}: ${fn(['x', 'y'], a)}`).join(',\n')} },
-  fields: { ${Object.entries(c.fields).map(([f, vs]) => `${JSON.stringify(f)}: { ${Object.entries(vs).map(([v, a]) => `${JSON.stringify(v)}: ${fn(['x', 'y'], a)}`).join(',\n')} }`).join(',\n')} },
+  masks: { ${Object.entries(c.masks).map(([v, a]) => `${JSON.stringify(v)}: ${fn(place, a)}`).join(',\n')} },
+  fields: { ${Object.entries(c.fields).map(([f, vs]) => `${JSON.stringify(f)}: { ${Object.entries(vs).map(([v, a]) => `${JSON.stringify(v)}: ${fn(place, a)}`).join(',\n')} }`).join(',\n')} },
 };`;
 }
 
@@ -83,7 +85,7 @@ export function geometryOf(spec) {
   if (cache.has(spec)) return cache.get(spec);
   const made = new Function('spot', 'hypot', sourceOf(spec))(spot, hypot);
   const first = Object.keys(made.masks)[0];
-  const pick = (vs) => (x, y, ui = {}) => (vs[ui.shape] ?? vs[first] ?? vs.default)(x, y);
+  const pick = (vs) => (x, y, ui = {}) => (vs[ui.shape] ?? vs[first] ?? vs.default)(x, y, ...ownValues(spec, ui));
   const out = { mask: pick(made.masks), fields: Object.fromEntries(Object.entries(made.fields).map(([f, vs]) => [f, pick(vs)])), variants: Object.keys(made.masks) };
   cache.set(spec, out);
   return out;
@@ -92,16 +94,17 @@ export function geometryOf(spec) {
 /** C identifiers for an instrument's geometry functions. */
 export const cppName = (spec, kind, name, variant = 'default') => `geo_${spec.id}_${kind}_${name}${variant === 'default' ? '' : `_${variant}`}`;
 
-/** The geometry of every instrument as C++ functions (double (*)(double, double)), for the runtime. */
+/** The geometry of every instrument as C++ functions (double (*)(double x, double y, const double *own)), for the runtime. */
 export function cppGeometry(specs) {
   return specs.map((spec) => {
     const c = compileGeometry(spec), pre = `geo_${spec.id}_h_`;
+    const place = (name, ast) => `static double ${name}([[maybe_unused]] double x, [[maybe_unused]] double y, [[maybe_unused]] const double *own) {\n${ownNames(spec).map((n, i) => `  [[maybe_unused]] const double ${n} = own[${i}];\n`).join('')}${emit(ast, 'cpp', { helperPrefix: pre, indent: '  ' })}\n}`;
     const fn = (name, args, ast) => `static double ${name}(${args.map((a) => `[[maybe_unused]] double ${a}`).join(', ')}) {\n${emit(ast, 'cpp', { helperPrefix: pre, indent: '  ' })}\n}`;
     return [
       `/* ${spec.name} */`,
       ...c.helpers.map((h) => fn(pre + h.name, h.args, h.ast)),
-      ...Object.entries(c.masks).map(([v, a]) => fn(cppName(spec, 'mask', v), ['x', 'y'], a)),
-      ...Object.entries(c.fields).flatMap(([f, vs]) => Object.entries(vs).map(([v, a]) => fn(cppName(spec, 'field', f, v), ['x', 'y'], a))),
+      ...Object.entries(c.masks).map(([v, a]) => place(cppName(spec, 'mask', v), a)),
+      ...Object.entries(c.fields).flatMap(([f, vs]) => Object.entries(vs).map(([v, a]) => place(cppName(spec, 'field', f, v), a))),
     ].join('\n');
   }).join('\n\n');
 }

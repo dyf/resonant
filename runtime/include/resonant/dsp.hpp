@@ -7,6 +7,7 @@
 //   Limiter    the look-ahead peak limiter
 //   Bus        the master bus: room, DC blocker, gain, limiter
 #pragma once
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -24,6 +25,8 @@ enum class AmpKind { bass, guitar };
 /** An amp's knobs, each 0..1; unset takes the amp's default. */
 struct AmpKnobs {
   std::optional<double> tone, drive, mid, inGain;
+  std::optional<double> direct{};          // 1: no amp, the pickups straight into the recorder
+  std::optional<double> coilHz{}, coilQ{};   // the pickups' coils with the cable: their resonance (the tone knob's, unset)
 };
 
 /** An amp's filters (before, around and after the clipping), the clipping's gain and bias, and the output level. */
@@ -34,6 +37,8 @@ struct AmpDesign {
 };
 
 AmpDesign ampDesign(double fs, AmpKind kind, const AmpKnobs &p);
+/** The coils' resonance as the tone knob has it, or as given: Hz, Q. */
+std::array<double, 2> coilOf(AmpKind kind, const AmpKnobs &p);
 /** About the most an amp with knobs p turns a quiet signal up (a bound, for telling when a voice is silent). */
 double ampGain(AmpKind kind, const AmpKnobs &p);
 /** A pickup's gain at rate fs: gain * (fs / ref)^kind (kind 0..2: displacement, velocity, acceleration). */
