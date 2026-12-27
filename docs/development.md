@@ -43,6 +43,16 @@ Nearly all of it is sound being made. So:
 
 `RESONANT_TEST_CORES=12` leaves the rest of the machine to others.
 
+| | Before issue 85 | December 2026 |
+|---|---|---|
+| Everything on GitHub, side by side | 39 min | 6.5 min |
+| Native suite, Ryzen 9900X | 17 min | 7.4 min |
+| Node's tests, there | | 2.1 min |
+| Browser suite, there | 8.3 min | 5.3 min |
+
+The longest single sounds set the floor: Node's `references.test.js` renders 8 s of the groove on one thread, two
+minutes there and four on GitHub.
+
 On GitHub each suite is split into parts: `pytest --part 2/10 test/native`, `node test/node.js --part 2/5`. Together the
 parts are every test, each once, a new one too. They are balanced by what each test took there
 (`test/native/times.json` in core-seconds, `test/browser/times.json`, and `SECONDS` in `test/node.js`), and a run warns
