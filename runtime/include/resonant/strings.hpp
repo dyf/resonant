@@ -1,6 +1,6 @@
-// The strings (docs/native.md, step 3, module 7; src/strings/model.js, engine.js): the bass's and the guitar's
+// The strings (docs/native.md, step 3, module 7; src/strings/model.js): the bass's and the guitar's
 // strings as modes, each stopped at a fret, and the engine that plays them on their assembly (src/parts/strings.js)
-// through the generic host (assembly.hpp). The same to the bit as the JavaScript.
+// through the generic host (assembly.hpp).
 #pragma once
 #include <array>
 #include <memory>
@@ -112,7 +112,7 @@ AsmEventAt stringDamp(unsigned s, double rate, int at = 0);
 /** A bend of string s to semis semitones (0: back; within MAX_BEND), with vibrato vib semitones deep (0..1). */
 AsmEventAt stringBend(const StringModel &m, unsigned s, double semis, double vib = 0, int at = 0);
 
-/** src/strings/engine.js StringEngine: changes at samples from the next run's start (past it: a later run's). */
+/** Changes at samples from the next run's start (past it: a later run's). */
 class StringEngine {
  public:
   StringEngine() = default;

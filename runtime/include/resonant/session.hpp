@@ -1,7 +1,6 @@
-// The band as the engine sees it (src/core): the mix (mixer.js), the voices that play each piece on the CPU
-// (voices.js: their CPU half), the session that keeps the kit's pieces, their settings and voices and turns gestures
-// and control changes into what the voices do (session.js), and the offline renderer that drives it by sample time
-// (offline.js). Everything here is synchronous.
+// The band as the engine sees it: the mix (Mixer), the voices that play each piece (Voice), the session that keeps the
+// kit's pieces, their settings and voices and turns gestures and control changes into what the voices do (Session), and
+// the offline renderer that drives it by sample time (Offline). Everything here is synchronous.
 #pragma once
 #include <atomic>
 #include <array>
@@ -25,7 +24,7 @@
 
 namespace resonant {
 
-/** A small seeded generator (src/core/session.js seeded: mulberry32): the same seed, the same strokes. */
+/** A small seeded generator (mulberry32): the same seed, the same strokes. */
 class Seeded {
  public:
   explicit Seeded(std::uint32_t seed = 1) : a_(seed) {}
@@ -35,13 +34,13 @@ class Seeded {
   std::uint32_t a_;
 };
 
-/** The master gain for a volume setting, 0..1 (src/core/session.js masterGain). */
+/** The master gain for a volume setting, 0..1. */
 double masterGain(double vol);
 /** A voice's left and right gains for its level and pan (-1 left .. 1 right): constant power, 1 each at the centre. */
 std::pair<double, double> panGains(double gain, double pan);
 
-/* What a voice sends where its sound is made (src/core/mixer.js's messages). A ring voice plays samples sent to it
-   (a GPU voice's, or modes run beside it); the others simulate there (resonant/sim.hpp). */
+/* What a voice sends where its sound is made. A ring voice plays samples sent to it
+   (a GPU voice's); the others simulate there (resonant/sim.hpp). */
 struct RingSetup {
   std::string pickup;   // a grid instrument's pickup (its spec's id), or none
   std::optional<AmpKind> amp;   // a string instrument's amp, with its knobs
@@ -64,7 +63,7 @@ using VoiceSetup = std::variant<RingSetup, GridSetup, KickModelMsg, StringSetup>
 using VoiceMsg = std::variant<GridMsg, KickMsg, StringMsg, RingMsg>;
 
 /**
- * Where the voices' sound is made (the JavaScript's env.audio): the mix here (Mixer), or in another thread, the
+ * Where the voices' sound is made: the mix here (Mixer), or in another thread, the
  * messages crossing as bytes (resonant/wire.hpp WireAudio). Reports and the rings running dry come back by the
  * callbacks.
  */
@@ -85,7 +84,7 @@ class Audio {
 };
 
 /**
- * The mix (src/core/mixer.js): the simulating voices, in the order they came (a voice replaced keeps its place),
+ * The mix: the simulating voices, in the order they came (a voice replaced keeps its place),
  * each with a level and a constant-power pan, through the master bus (the room, a DC blocker, the gain, the
  * limiter).
  */
@@ -189,14 +188,14 @@ struct Gesture {
 
 class Session;
 
-/** The audio clock the voices that simulate outside the mix keep ahead of (src/core/session.js tick). */
+/** The audio clock the voices that simulate outside the mix keep ahead of (Session::tick). */
 struct Clock {
   bool running = true;
   double now = 0, rate = 48000, ahead = 0;   // s, Hz, s
   unsigned maxBatch = 4096;
 };
 
-/** What the page draws of a voice (src/core/voices.js: surface, strings, engine, asleep), from its reports. */
+/** What the page draws of a voice (surface, strings, engine, asleep), from its reports. */
 struct View {
   std::vector<float> u, e;   // the surface: displacement and glow on the grid (NN each); fresh: new since taken
   bool fresh = false;
@@ -214,11 +213,11 @@ struct View {
 
 /**
  * A round drum's picture turned by angle a (its modes are drawn with the stroke on the +x axis): each inside cell
- * takes the value at its spot turned back, to the nearest 1/64 turn (src/core/voices.js turned).
+ * takes the value at its spot turned back, to the nearest 1/64 turn.
  */
 void turnPicture(const Grid &grid, std::vector<float> &u, std::vector<float> &e, double a);
 
-/** A piece's voice (src/core/voices.js, its CPU kinds): what the session calls; the work goes to its sim. */
+/** A piece's voice: what the session calls; the work goes to its sim, or to the GPU. */
 class Voice {
  public:
   Voice(std::string id, const InstrumentDef &def, Session &session) : id(std::move(id)), def(def), session_(session) {}
@@ -311,8 +310,8 @@ inline constexpr std::array<const char *, 4> ANY_PIECE_SETTINGS{"backend", "mic"
 inline constexpr std::array<const char *, 2> MASTER_SETTINGS{"vol", "room"};
 
 /**
- * The session (src/core/session.js): the kit's pieces, each one's settings (over the shared ones) and voice. Voices
- * run on the CPU (the GPU's are module 10).
+ * The session: the kit's pieces, each one's settings (over the shared ones) and voice, on the CPU or the GPU
+ * (resonant/gpu_voices.hpp).
  */
 class Session {
  public:
@@ -345,7 +344,7 @@ class Session {
   /** A piece struck where its player usually lands (where: a place of the player's own), scattered a little. */
   Voice *play(const std::string &piece, double vel, std::optional<double> at, std::optional<std::array<double, 2>> where);
   /**
-   * Change a piece's settings as its controls would (src/core/session.js set). values: an object of settings (mic:
+   * Change a piece's settings as its controls would. values: an object of settings (mic:
    * [x, y]; gridSize: { cpu: G }; numbers, words).
    */
   void set(const std::string &piece, const Json &values, std::optional<double> at = std::nullopt);
@@ -379,16 +378,16 @@ class Session {
 };
 
 /**
- * The offline renderer (src/core/offline.js): a session driven by sample time. Events reach the voices with their
- * times a little before their chunk; the mix renders a block at a time. The same score and seed give the same
- * samples.
- */
-/**
  * The mix behind the wire (resonant/wire.hpp): every message to it, and every report and dropout from it, encoded to
  * bytes and decoded again, as between the page and the audio thread. The same mix to the bit (a test of the wire).
  */
 std::unique_ptr<Audio> loopback(Mixer &mixer);
 
+/**
+ * The offline renderer: a session driven by sample time. Events reach the voices with their
+ * times a little before their chunk; the mix renders a block at a time. The same score and seed give the same
+ * samples.
+ */
 class Offline {
  public:
   /** wire: the session's messages cross the wire to the mix (loopback). */

@@ -1,5 +1,5 @@
 /**
- * The C++ runtime's grid core (runtime/src/core.cpp), as src/cpu/core.js played it (docs/native.md, step 3,
+ * The C++ runtime's grid core (runtime/src/core.cpp), as the JavaScript core it was ported from played it (docs/native.md, step 3,
  * module 4). Needs npm run runtime.
  *
  * Each grid instrument is set up as a voice is (its default settings, its grid, the plate coupling) and plays a

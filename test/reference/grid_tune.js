@@ -1,5 +1,5 @@
 /**
- * Every grid plays the plate's tones: the stiffness factor for each grid size (src/instruments/grid-tune.json).
+ * Every grid plays the plate's tones: the stiffness factor for each grid size (src/instruments/grid-tune.js).
  *
  * A plate's tones on a grid depend on how its outline and fields fall on the cells: the hi-hat's centre clamp is
  * 1.4 cells across on a 40² grid, so its lowest tones there were 4 semitones under the 88² grid's (the one it was

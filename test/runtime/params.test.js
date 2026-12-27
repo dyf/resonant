@@ -71,7 +71,7 @@ for (const spec of Object.values(INSTRUMENTS)) for (const [fs, K] of [[48000, 1]
         ex.finger = !ex.finger; ex.fpos = [50 * r(), 50 * r()];
         set('finger', ex.finger ? 1 : 0); set('fx', ex.fpos[0]); set('fy', ex.fpos[1]);
       } else if (op < 0.29) {
-        ex.rub = r(); set('rub', ex.rub);   // a rub on the surface (src/core/voices.js)
+        ex.rub = r(); set('rub', ex.rub);   // a rub on the surface
       } else if (op < 0.34) {
         ex.act.T = r() - 0.5; ex.act.w = 50 + 500 * r(); set('aT', ex.act.T); set('aw', ex.act.w);
       } else if (op < 0.45) {

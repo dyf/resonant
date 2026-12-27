@@ -1,4 +1,4 @@
-// The GPU host (docs/native.md, module 10): a port of src/core/gpu.js's kit on WebGPU's C API (webgpu.h) —
+// The GPU host (docs/native.md, module 10), on WebGPU's C API (webgpu.h):
 // natively Dawn, under Emscripten emdawnwebgpu (the page's navigator.gpu, or Node's in the tests).
 //
 // Every GPU voice is part of one kit: its kernel runs beside the others' in one dispatch (runtime/src/wgsl.cpp

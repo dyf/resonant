@@ -992,8 +992,8 @@ API int rs_modal_kind(const char *kind, int table, int field) {
   return int(v[field]);
 }
 
-// module 10: the GPU host (runtime/src/gpu.cpp), driven by test/runtime/gpu.test.js beside src/core/gpu.js on the
-// same Dawn. Nothing here waits: the test polls rs_gpu_ready and rs_gpu_reading while Node's event loop runs.
+// module 10: the GPU host (runtime/src/gpu.cpp), driven by test/runtime/gpu.test.js on Node's
+// Dawn. Nothing here waits: the test polls rs_gpu_ready and rs_gpu_reading while Node's event loop runs.
 #ifdef RESONANT_GPU
 #include <deque>
 #include <memory>
@@ -1043,7 +1043,7 @@ API const float *rs_gpu_state(int h, unsigned *n) { const Batch &b = batches[std
 API void rs_gpu_pop(int h) { batches[std::size_t(h)].pop_front(); }
 
 // the offline renderer with GPU voices (runtime/src/gpu_voices.cpp) on the open GPU, a chunk at a time: the test
-// waits for rs_gpu_reading() == 0 between rs_goff_advance and rs_goff_mix, as src/core/offline.js awaits the GPU
+// waits for rs_gpu_reading() == 0 between rs_goff_advance and rs_goff_mix
 #include "resonant/gpu_voices.hpp"
 namespace {
 struct GpuRender {

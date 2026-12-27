@@ -47,8 +47,7 @@ bool guard(F &&f) {
 std::span<const std::uint8_t> bytes(const std::uint8_t *p, std::size_t n) { return {p, n}; }
 
 /**
- * A port voice: samples a voice thread made, already at the output rate, played as they come (src/core/mixer.js
- * PortVoice). After each block the worklet tells the thread how far playback got (played) and whether it ran dry.
+ * A port voice: samples a voice thread made, already at the output rate, played as they come. After each block the worklet tells the thread how far playback got (played) and whether it ran dry.
  */
 class PortRing : public Source {
  public:

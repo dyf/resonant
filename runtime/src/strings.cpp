@@ -1,4 +1,4 @@
-// The strings (src/strings/model.js, engine.js), in the JavaScript's order of operations throughout.
+// The strings (their model as src/strings/model.js), in the JavaScript's order of operations throughout.
 #include "resonant/strings.hpp"
 
 #include <algorithm>

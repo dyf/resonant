@@ -1,11 +1,12 @@
 /**
  * The offline renderer with GPU voices against the same score on CPU voices, both on the engine
- * (runtime/src/gpu_voices.cpp on Node's Dawn, and runtime/src/voices.cpp) (docs/native.md, module 10; this was the
+ * (runtime/src/gpu_voices.cpp on Node's Dawn, and runtime/src/session.cpp) (docs/native.md, module 10; this was the
  * browser harness's test_offline, and the voice-level half of its GPU tests). Every piece alone, after a rest, the
  * strings, and the kit with gestures and settings mid-score: no GPU voice falls behind, every stem sounds where the
  * CPU's does and as loud. The linear pieces (the drum, the two-head drums, the strings) must also follow the CPU
  * sample by sample, within a tolerance; the cymbals and the hi-hat are nonlinear (contact, the
- * crash), so their samples part ways as they ring, and only where and how loud they sound is compared (as for the\n * kit's score, whose rebuilds and retunings land on each backend's own batch). The grid
+ * crash), so their samples part ways as they ring, and only where and how loud they sound is compared (as for the
+ * kit's score, whose rebuilds and retunings land on each backend's own batch). The grid
  * pieces are given one grid on both backends.
  * Skipped without the webgpu package, without a GPU, or without the runtime's GPU build (npm run runtime).
  */

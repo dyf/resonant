@@ -170,8 +170,7 @@ test/
 - **Stability:** hard rolls at maximum stiffness, zero damping and maximum wash
   fade away afterwards (this test found a lock-up in an earlier crash model, and
   turning the wash up mid-ring once locked the plate before the SAV guards).
-- **Modes:** the symmetry-split solve gives the same spectrum as a full solve,
-  and the C++ solver the JavaScript one's bits.
+- **The eigensolver** (the two-head drums' model) solves random matrices, and the C++ gives the JavaScript's bits.
 - **Simulation rate:** the resampler keeps a tone's pitch and level; the drum
   and the cymbal have the same strongest partial (within 2%), loudness and decay
   at 40 kHz as at 48 kHz; changing the cymbal's step count mid-ring makes no click.
