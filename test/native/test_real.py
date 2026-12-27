@@ -197,7 +197,7 @@ def test_hihat_pedal():
     # one stroke's ring is chaotic while the cymbals meet: the mean of three a hair apart
     def rings(pedals, **c):
         strokes = [(p, v) for p in pedals for v in (0.699, 0.7, 0.701)]
-        r = together(lambda k: ring(played('hihat', 5, vel=k[1], pedal=k[0], **c), 4000), strokes)
+        r = together(lambda k: ring(played('hihat', vel=k[1], pedal=k[0], **c), 4000), strokes)
         return dict(zip(pedals, np.reshape(r, (-1, 3)).mean(1)))
     # and on every grid the page's Auto may give it on a CPU (src/app/quality.js)
     t, *live = together(lambda k: rings(k[0], **k[1]), [((0, 0.58, 0.61, 0.85, 1), {}), *(((0.58, 0.85), {'gridSize': dict(cpu=G)}) for G in (72, 80))])
@@ -233,7 +233,7 @@ def test_closed_hihat(pedal):
     and no hum left over round 250 Hz, judged by how loud it stays, not how long (real closed hats: 50-69 dB under the
     stroke's loudest octave from 0.3 to 0.6 s). The rings are measured over the first second: after it every octave
     meets a floor 50-60 dB under the stroke that the damping doesn't move (rounding: runtime sim.hpp silenceAt)."""
-    x = played('hihat', 5, pedal=pedal)
+    x = played('hihat', pedal=pedal)
     t = {f: ring(x, f, until=1) for f in (500, 1000, 2000, 4000, 8000)}
     assert all(0.15 <= v <= 0.75 for v in t.values()), t
     level = lambda f, a, b: 10 * np.log10(np.mean(octave(x, f)[int(a * FS):int(b * FS)]**2))
@@ -456,7 +456,7 @@ def test_ride_is_a_ping_over_a_wash():
     """a ride's stroke stands well out of its ring; a crash's hardly does"""
     crest = {}
     for p in ('ride', 'crash'):
-        x = played(p, 5)[:int(0.4 * FS)]
+        x = played(p)[:int(0.4 * FS)]
         crest[p] = 20 * np.log10(np.abs(x).max()) - 10 * np.log10(np.mean(x**2))
     assert crest['ride'] > 19 and crest['ride'] > crest['crash'] + 5, crest
 
@@ -465,10 +465,10 @@ def test_balance():
     """a backbeat about as loud as the kick, the hats and the ride under them, nothing buried"""
     import resonant
     gain, loud, w = {p['id']: p['gain'] for p in resonant.pieces()}, {}, int(0.4 * FS)
-    for p in gain:
-        if p == 'drum':
-            continue
-        x = played(p, 5) * gain[p]
+    pieces = [p for p in gain if p != 'drum']
+    X = dict(zip(pieces, together(played, pieces)))
+    for p in pieces:
+        x = X[p] * gain[p]
         loud[p] = 10 * np.log10(max(np.mean(x[i:i + w]**2) for i in range(0, len(x) - w, w // 4)))
     assert abs(loud['snare'] - loud['kick']) < 6, loud
     for p in ('tom1', 'tom2', 'floor'):
@@ -476,7 +476,7 @@ def test_balance():
     for p in ('hihat', 'ride'):
         assert 4 < loud['kick'] - loud[p] < 22, (p, loud)
     # the two that keep time, the ride and the hats closed, sit about level with each other
-    x = played('hihat', 5, pedal=0.85) * gain['hihat']
+    x = played('hihat', pedal=0.85) * gain['hihat']
     closed = 10 * np.log10(max(np.mean(x[i:i + w]**2) for i in range(0, len(x) - w, w // 4)))
     assert abs(loud['ride'] - closed) < 3, (loud, closed)
 

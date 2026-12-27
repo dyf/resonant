@@ -9,46 +9,28 @@
  * the mic, the master, the sample rate). The C++ renders twice: its session beside the mix, and with every message
  * between them crossing the wire as bytes and back (resonant/wire.hpp), as between the page and the audio thread.
  */
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, rt, skip } from '../engine.js';
 import { frozen } from '../fixtures/frozen.js';
+import { elsewhere } from './elsewhere.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const MOD = join(ROOT, 'dist', 'runtime', 'runtime_test.mjs');
-const skip = existsSync(MOD) ? false : 'needs the runtime built by Emscripten: npm run runtime';
-const rt = skip ? null : await (await import('file://' + MOD.replace(/\\/g, '/'))).default();
+const RUNS = new URL('./session-runs.js', import.meta.url);
 
-/** The C++ render of a score: { left, right, stems }; wire: its messages cross the wire to the mix and back. */
-function native(score, rate, seed, wire = false) {
-  const sp = rt.stringToNewUTF8(JSON.stringify(score));
-  const o = rt._rs_offline_render(sp, rate, seed, 1, wire ? 1 : 0);
-  rt._free(sp);
-  try {
-    const err = rt.UTF8ToString(rt._rs_rendered_error(o));
-    if (err) throw new Error(err);
-    const n = rt._rs_rendered_length(o), f32 = (p) => new Float32Array(rt.HEAPU8.buffer, p, n).slice();
-    const stems = {};
-    for (let i = 0; i < rt._rs_rendered_stems(o); i++) stems[rt.UTF8ToString(rt._rs_rendered_stem_name(o, i))] = f32(rt._rs_rendered_stem(o, i));
-    return { left: f32(rt._rs_rendered_left(o)), right: f32(rt._rs_rendered_right(o)), stems };
-  } finally { rt._rs_rendered_free(o); }
-}
 const peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const check = skip ? null : frozen('session');
 /** A score rendered by the C++, beside the mix and over the wire, each as the JavaScript's Offline rendered it. */
 async function same(name, score, { rate = 48000, seed = score.seed ?? 1 } = {}) {
-  let a;
-  for (const wire of [false, true]) {
-    const b = native(score, rate, seed, wire), what = wire ? `${name} (over the wire)` : name;
+  const both = await Promise.all([false, true].map((wire) => elsewhere(RUNS, 'native', score, rate, seed, wire)));
+  for (const [i, b] of both.entries()) {
+    const wire = !!i, what = wire ? `${name} (over the wire)` : name;
     for (const [p, x] of Object.entries(b.stems)) assert.ok(peak(x) > 0, `${what}: stem ${p} is silent`);
     check(`${name}: stems`, Object.keys(b.stems).sort());
     for (const [p, x] of Object.entries(b.stems)) check(`${name}: stem ${p}`, x);
     for (const ch of ['left', 'right']) check(`${name}: ${ch}`, b[ch]);
-    a ??= b;
   }
-  return a;
 }
 const hit = (t, piece, vel = 1, more = {}) => ({ t, piece, gesture: 'strike', vel, ...more });
 
@@ -68,6 +50,7 @@ test('session: the pan, over every pan and level', { skip }, () => {
   check('pan gains', all);
 });
 
+describe('session: scores', { concurrency: true }, () => {   // (each waits for its renders)
 test('session: every piece, struck where its player lands, alone and together', { skip, timeout: 900000 }, async () => {
   const play = (piece, t) => piece === 'bass' ? [{ t, piece, gesture: 'note', on: true, pitch: 40, vel: 0.9 }]
     : piece === 'guitar' ? [{ t, piece, gesture: 'chord', on: true, frets: [0, 2, 2, 1, 0, 0], vel: 0.9 }] : [hit(t, piece)];
@@ -164,4 +147,5 @@ test('session: cymbals made as the other kind mid-score, and ties in time', { sk
       ...ties,   // events at one time keep the score's order (they draw the scatter in turn)
     ],
   });
+});
 });

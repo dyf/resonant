@@ -17,9 +17,11 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMainThread } from 'node:worker_threads';
 import { wavBytes, readWav } from '../../src/core/wav.js';
 import { render as renderOn } from '../engine.js';
 import { PIECES } from '../../src/core/kit.js';
+import { elsewhere } from '../runtime/elsewhere.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DIR = join(ROOT, 'test', 'reference', 'renders');
@@ -32,12 +34,15 @@ export const playOf = (piece, t) => piece === 'bass' ? [{ t, piece, gesture: 'no
 
 const render = async (score, { stems = false } = {}) => renderOn(score, { rate: RATE, stems });
 
+export function renderKit() {
+  const pieces = Object.keys(PIECES);
+  return render({ seconds: 1, kit: Object.fromEntries(pieces.map((p) => [p, {}])), events: pieces.flatMap((p) => playOf(p, 0.05)) }, { stems: true });
+}
+export const renderGroove = () => render(JSON.parse(readFileSync(join(ROOT, 'examples', 'groove.json'), 'utf8')));
 /** Every reference rendered now: { name: [channels] }. */
 export async function renderAll() {
-  const pieces = Object.keys(PIECES), out = {};
-  const kit = await render({ seconds: 1, kit: Object.fromEntries(pieces.map((p) => [p, {}])), events: pieces.flatMap((p) => playOf(p, 0.05)) }, { stems: true });
-  for (const p of pieces) out[p] = [kit.stems[p]];
-  const groove = await render(JSON.parse(readFileSync(join(ROOT, 'examples', 'groove.json'), 'utf8')));
+  const [kit, groove] = await Promise.all(['renderKit', 'renderGroove'].map((f) => elsewhere(import.meta.url, f)));
+  const out = Object.fromEntries(Object.keys(PIECES).map((p) => [p, [kit.stems[p]]]));
   out.groove = [groove.left, groove.right];
   return out;
 }
@@ -116,7 +121,7 @@ export function bandError(ref, x) {
   return { spectrum: mean(spec(A), spec(B)), envelope: mean(env(A), env(B)) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMainThread && process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(DIR, { recursive: true });
   const sc = {};
   for (const [name, ch] of Object.entries(await renderAll())) {

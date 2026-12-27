@@ -1,6 +1,7 @@
 """Starts the tests marked side_by_side all at once (together.py), each on a thread of its own, its result given when
 pytest comes to it. The others go first, one after another with the machine to themselves: those that time something
-(@pytest.mark.alone), and those that take a fixture (but tmp_path), which belong to one test at a time."""
+(@pytest.mark.alone), and those that take a fixture (but tmp_path), which belong to one test at a time.
+What a test took is said in core-seconds: seconds times the cores it held (all of them, by itself)."""
 import shutil
 import tempfile
 import threading
@@ -9,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from together import USED
+from together import CORES, USED
 
 STARTED = {}   # a test's id: its result to be, and the core-seconds of the sounds it made
 
@@ -29,6 +30,7 @@ def beside(item):
             and not set(item.fixturenames) - set(params(item)) - {'tmp_path', 'tmp_path_factory', 'request'})
 
 
+@pytest.hookimpl(trylast=True)   # (after test/conftest.py has taken a part)
 def pytest_collection_modifyitems(items):
     items.sort(key=lambda item: bool(beside(item)))   # (the rest in their order)
 
@@ -72,4 +74,5 @@ def pytest_runtest_makereport(item, call):
     report = yield
     if call.when == 'call' and item.nodeid in STARTED:
         report.duration = STARTED[item.nodeid].used   # not how long pytest waited for it
+    item.cores = 1 if item.nodeid in STARTED else CORES
     return report
