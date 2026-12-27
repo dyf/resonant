@@ -142,7 +142,7 @@ SharedGpu &sharedGpu() {
 }
 #endif
 
-nb::dict render(const std::string &text, double rate, long seed, unsigned threads, bool stems, std::vector<double> times,
+nb::dict render(const std::string &text, double rate, std::uint32_t seed, unsigned threads, bool stems, std::vector<double> times,
                 std::vector<std::string> watch, std::vector<double> inspectTimes, std::vector<std::string> inspectPieces) {
   Json score = Json::parse(text);
   score = expandScore(score);
@@ -168,7 +168,7 @@ nb::dict render(const std::string &text, double rate, long seed, unsigned thread
     }
 #endif
     if (score.str("backend") == "gpu" && !host) throw std::runtime_error("no GPU: this build or this machine has none");
-    Offline off(rate, std::uint32_t(seed), host);
+    Offline off(rate, seed, host);
     off.threads(threads);
     used = off.threads();
     off.observe(std::move(times), std::move(watch));
@@ -186,7 +186,7 @@ nb::dict render(const std::string &text, double rate, long seed, unsigned thread
 // time, with events put in between. On the GPU it holds the process's engine while open.
 class Run {
  public:
-  Run(const std::string &text, double rate, long seed, unsigned threads, bool stems) {
+  Run(const std::string &text, double rate, std::uint32_t seed, unsigned threads, bool stems) {
     Json score = Json::parse(text);
     score = expandScore(score);
     nb::gil_scoped_release free;
@@ -207,7 +207,7 @@ class Run {
     }
 #endif
     if (score.str("backend") == "gpu" && !host) throw std::runtime_error("no GPU: this build or this machine has none");
-    off_ = std::make_unique<Offline>(rate, std::uint32_t(seed), host);
+    off_ = std::make_unique<Offline>(rate, seed, host);
     off_->threads(threads);
     off_->open(score, stems);
   }
@@ -279,7 +279,7 @@ NB_MODULE(_resonant, m) {
         "Render a score (JSON text, docs/headless.md): {mix: (2, n) float32, stems: {piece: (n,)}, snapshots and "
         "inspections at the times asked for, rate, unders, threads}.");
   nb::class_<Run>(m, "Run", "A render stepped a stretch at a time: use resonant.Session.start().")
-      .def(nb::init<const std::string &, double, long, unsigned, bool>(), nb::arg("score"), nb::arg("rate"),
+      .def(nb::init<const std::string &, double, std::uint32_t, unsigned, bool>(), nb::arg("score"), nb::arg("rate"),
            nb::arg("seed"), nb::arg("threads"), nb::arg("stems"))
       .def("step", &Run::step, nb::arg("samples"), "The next samples (whole blocks of 128): {mix, stems, snapshots, unders}.")
       .def("add", &Run::add, nb::arg("event"), "An event (JSON text) at its t, not before now (none: now).")
@@ -348,9 +348,9 @@ NB_MODULE(_resonant, m) {
     return nb::make_tuple(score, leftOut);
   }, nb::arg("data"), "A MIDI file's bytes as (a score, JSON text, docs/headless.md, as the page plays live MIDI; how "
                       "many of its notes nothing in the kit plays).");
-  m.def("pattern_events", [](const std::string &patterns, double tempo, double feel, long seed, double start) {
+  m.def("pattern_events", [](const std::string &patterns, double tempo, double feel, std::uint32_t seed, double start) {
     const Json bpm(tempo), loose(feel);
-    PatternEvents p = patternEvents(Json::parse(patterns), &bpm, &loose, std::uint32_t(seed), start);
+    PatternEvents p = patternEvents(Json::parse(patterns), &bpm, &loose, seed, start);
     return nb::make_tuple(Json(std::move(p.events)).dump(), p.seconds);
   }, nb::arg("patterns"), nb::arg("tempo"), nb::arg("feel"), nb::arg("seed"), nb::arg("start"),
         "Patterns (JSON text) as (their events, JSON text, and when they end, s).");

@@ -258,7 +258,7 @@ if (QP) {
   const unsigned cb[5] = { e0, ce0, ce1, ce2, e1 };
   /* (rows of points ROW apart: whole vectors, what is past the row's end far off the head) */
   float hc[4][${QR}], pc[4][${QR}], gf[4][${QR}], de[4][${QR}], wq[4][${QR}], ff[4][${QR}], fo[4][${QR}], hr[${RP + ROW}] = {0}, pr[4][${RP + ROW}];
-  float eu[4096];
+  float eu[4096];   /* (no more: runtime/src/kick.cpp WIRED_MOST) */
   for (unsigned i = e0; i < e1; i++) eu[i - e0] = pa_step(u[i], up[i], K1[i], K2[i], 0.0f);
   #define SPREAD(o, g) wires_spread(NV, o, WV + (g)*${WIRES / 2}*NV, hr);
   #define GATHER(o, g) { const float *V_ = WV + (g)*${WIRES / 2}*NV; for (unsigned v = 0; v < NV; v++) { float A_[${ROW}] = {0}; for (unsigned l = 0; l < ${WIRES / 2}; l++) { const float v_ = V_[l*NV + v], *I_ = pc[g] + l*${ROW}; for (unsigned r = 0; r < ${ROW}; r++) A_[r] += v_*I_[r]; } for (unsigned r = 0; r < ${HP}; r++) (o)[v*${HP} + r] = A_[r]; } }

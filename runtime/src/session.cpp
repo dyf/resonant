@@ -81,6 +81,7 @@ void Mixer::drop(const std::string &id) {
   levels_.erase(id);
 }
 void Mixer::threads(unsigned n) {
+  if (n > 1024) throw std::invalid_argument("threads: 1024 at most (0: one per hardware thread)");
   const unsigned want = n ? n : Pool::hardware();
   if (want <= 1) pool_.reset();
   else if (!pool_ || pool_->size() != want) pool_ = std::make_unique<Pool>(want);
@@ -1153,7 +1154,9 @@ void Offline::start(const Json &scoreIn, bool stems) {
   s.postMaster();
   const double last = events.empty() ? 0 : events.back()->num("t").value_or(0);
   const auto seconds = score.num("seconds");
-  const std::size_t total = std::size_t(std::ceil((seconds ? *seconds : last + score.num("tail").value_or(2)) * rate_));
+  const double length = seconds ? *seconds : last + score.num("tail").value_or(2);
+  if (!(length >= 0 && length <= 2 * 86400.0)) throw std::invalid_argument("the score is too long: " + std::to_string(length) + " s");
+  const std::size_t total = std::size_t(std::ceil(length * rate_));
   R.total = total;
   R.events = std::move(events);
   R.pieces = pieces;

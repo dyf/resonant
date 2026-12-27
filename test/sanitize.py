@@ -41,6 +41,9 @@ def odd():
         for G in (1, 7, 16, 17, 24, 33, 41, 71):
             yield f'{piece}-{G}', dict(seconds=0.06, kit={piece: dict(gridSize=dict(cpu=G))}, events=[strike(piece)])
     yield 'deep.json', b'[' * 200000 + b']' * 200000
+    yield 'slack', dict(seconds=0.05, kit=dict(snare=dict(physics=dict(fR=10))), events=[strike('snare')])
+    yield 'long', dict(seconds=1e300, kit=dict(snare={}))
+    yield 'seed', dict(seconds=0.05, seed=1e300, events=[strike('snare')])
     yield 'cut.json', b'{"events": [{"t": 0, "piece": "sna'
     body = bytes([0, 0x99, 38, 100, 0x60, 0x89, 38, 0, 0, 0xff, 0x2f, 0])
     song = b'MThd\0\0\0\6\0\1\0\1\1\xe0MTrk' + len(body).to_bytes(4, 'big') + body

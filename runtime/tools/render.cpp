@@ -8,6 +8,7 @@
 // (default: one per hardware thread); the output is the same for any count (docs/native.md, step 6). With backend gpu the pieces run on the GPU (Dawn,
 // docs/native.md module 10) when the build has one and the machine an adapter; otherwise "no GPU". The WAV is float32
 // (format 3) or PCM, as src/core/wav.js writes it (resonant/wav.hpp). Errors go to stderr with exit code 1.
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -15,6 +16,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -37,6 +39,18 @@ void write(const std::string &path, const std::vector<std::uint8_t> &bytes) {
   std::ofstream f(path, std::ios::binary);
   if (!f) throw std::runtime_error("cannot write " + path);
   f.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+  f.close();
+  if (!f) throw std::runtime_error("could not write all of " + path);
+}
+
+// an option's number, from lo to hi
+double number(const std::string &option, const std::string &text, double lo, double hi, bool whole = true) {
+  double x = 0;
+  const auto r = std::from_chars(text.data(), text.data() + text.size(), x);
+  if (r.ec != std::errc() || r.ptr != text.data() + text.size() || !(x >= lo && x <= hi) || (whole && x != std::floor(x)))
+    throw std::invalid_argument(option + " takes a " + (whole ? "whole number" : "number") + " from " + std::to_string(std::uint64_t(lo)) + " to " +
+                                std::to_string(std::uint64_t(hi)) + ", not " + text);
+  return x;
 }
 
 }  // namespace
@@ -45,7 +59,7 @@ int main(int argc, char **argv) {
   try {
     std::vector<std::string> pos;
     double rate = 0;
-    long seed = -1;
+    std::optional<std::uint32_t> seed;
     unsigned bits = 32;
     std::string stems, backend;
     unsigned threads = 0;
@@ -55,12 +69,12 @@ int main(int argc, char **argv) {
         if (i + 1 >= argc) throw std::invalid_argument(a + " needs a value");
         return argv[++i];
       };
-      if (a == "--rate") rate = std::stod(next());
-      else if (a == "--seed") seed = std::stol(next());
-      else if (a == "--bits") bits = unsigned(std::stoul(next()));
+      if (a == "--rate") rate = number(a, next(), 8000, 192000, false);
+      else if (a == "--seed") seed = std::uint32_t(number(a, next(), 0, 4294967295.0));
+      else if (a == "--bits") bits = unsigned(number(a, next(), 16, 32));
       else if (a == "--stems") stems = next();
       else if (a == "--backend") backend = next();
-      else if (a == "--threads") threads = unsigned(std::stoul(next()));
+      else if (a == "--threads") threads = unsigned(number(a, next(), 0, 1024));
       else pos.push_back(a);
     }
     if (pos.size() != 2 || (bits != 16 && bits != 24 && bits != 32) || (!backend.empty() && backend != "cpu" && backend != "gpu")) {
@@ -83,9 +97,9 @@ int main(int argc, char **argv) {
       o.emplace_back("backend", Json(backend));
       score = Json(std::move(o));
     }
-    score = expandScore(score, seed < 0 ? std::nullopt : std::optional<std::uint32_t>(std::uint32_t(seed)));
+    score = expandScore(score, seed);
     if (rate == 0) rate = score.num("rate").value_or(48000);
-    if (seed < 0) seed = long(score.num("seed").value_or(1));
+    if (!seed) seed = std::uint32_t(score.num("seed").value_or(1));
     GpuHost *host = nullptr;
 #ifdef RESONANT_GPU
     std::unique_ptr<GpuEngine> gpu;
@@ -95,12 +109,12 @@ int main(int argc, char **argv) {
       if (gpu) { voices = std::make_unique<GpuVoices>(*gpu); host = voices.get(); }
     }
 #endif
-    Offline off(rate, std::uint32_t(seed), host);
+    Offline off(rate, *seed, host);
     off.threads(threads);
     const Offline::Result r = off.render(score, !stems.empty());
     if (r.unders) std::cerr << pos[1] << ": the GPU fell behind " << r.unders << " times\n";
     write(pos[1], wavBytes({&r.left, &r.right}, std::uint32_t(rate), bits));
-    if (!stems.empty()) std::filesystem::create_directories(stems); 
+    if (!stems.empty()) std::filesystem::create_directories(stems);
     for (const auto &[p, x] : r.stems) write(stems + "/" + p + ".wav", wavBytes({&x}, std::uint32_t(rate), bits));
     std::cerr << pos[1] << ": " << r.left.size() / rate << " s at " << rate << " Hz, " << off.threads() << (off.threads() == 1 ? " thread\n" : " threads\n");
     return 0;

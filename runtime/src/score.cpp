@@ -42,9 +42,8 @@ void whole(const Json &v, const std::string &what, double lo, double hi) {
   number(v, what, lo, hi);
   if (v.number() != std::floor(v.number())) bad(what + " must be a whole number, not " + text(v.number()));
 }
-void atLeast0(const Json &v, const std::string &what) {
-  if (!v.isNumber() || !std::isfinite(v.number()) || v.number() < 0) bad(what + " must be a number, 0 or more, not " + v.dump());
-}
+constexpr double DAY = 86400;
+void time(const Json &v, const std::string &what) { number(v, what + " (s)", 0, DAY); }
 void flag(const Json &v, const std::string &what) {
   if (!v.isBool()) bad(what + " must be true or false, not " + v.dump());
 }
@@ -80,7 +79,7 @@ void checkSetting(const std::string &id, const InstrumentDef &def, const std::st
   } else if (key == "mic") {
     spot(v, what);
   } else if (key == "simRate") {
-    rate(v, what);
+    number(v, what, 32000, 192000);   // (slower, a drum's highest modes, near 8 kHz, come close to a third of the rate, where its glide can blow up)
   } else if (key == "physics" && hasPhysics(def)) {
     if (!v.isObject()) bad(what + " must be an object such as {\"" + std::string(physicsFields(def).front().id) + "\": ...}, not " + v.dump());
     for (const auto &[k, n] : v.object()) {
@@ -184,7 +183,7 @@ void checkSettings(const std::string &id, const Json &settings) {
 
 void checkEvent(const Json &e) {
   if (!e.isObject()) bad("an event must be an object, not " + e.dump());
-  if (const Json *t = e.get("t")) atLeast0(*t, "t (the event's time, s)");
+  if (const Json *t = e.get("t")) time(*t, "t, the event's time");
   const Json *id = e.get("piece");
   if (!id || !id->isString()) bad("an event needs a piece: " + e.dump());
   const Piece &p = pieceOf(id->string());
@@ -204,7 +203,8 @@ void checkScore(const Json &score) {
   if (!score.isObject()) bad("a score must be a JSON object, not " + score.dump());
   for (const auto &[k, v] : score.object()) {
     if (k == "rate") rate(v, k);
-    else if (k == "seconds" || k == "tail" || k == "seed") atLeast0(v, k);
+    else if (k == "seconds" || k == "tail") time(v, k);
+    else if (k == "seed") whole(v, k, 0, 4294967295.0);
     else if (k == "backend") {
       if (!v.isString() || (v.string() != "cpu" && v.string() != "gpu")) bad("backend is 'cpu' or 'gpu', not " + v.dump());
     } else if (k == "master") {

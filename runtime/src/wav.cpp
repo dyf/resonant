@@ -11,6 +11,7 @@ namespace resonant {
 std::vector<std::uint8_t> wavBytes(const std::vector<const std::vector<float> *> &ch, std::uint32_t rate, unsigned bits) {
   if (ch.empty()) throw std::invalid_argument("wav: no channels");
   if (bits != 16 && bits != 24 && bits != 32) throw std::invalid_argument("wav: bits are 16, 24 or 32");
+  if (std::uint64_t(ch[0]->size()) * ch.size() * (bits / 8) > 0xffffffffull - 36) throw std::invalid_argument("too long for a WAV file (4 GB at most)");
   const std::uint32_t C = std::uint32_t(ch.size()), N = std::uint32_t(ch[0]->size()), bps = bits / 8, data = N * C * bps;
   for (const std::vector<float> *c : ch)
     if (c->size() != N) throw std::invalid_argument("wav: channels of different lengths");
