@@ -65,6 +65,16 @@ def test_host_runs_the_kit():
         assert took < audio, f'the kit takes {took} ms of GPU for {audio} ms of audio'
 
 
+def test_a_small_hihat_runs():
+    """On 40 cells a plate of the hi-hat reaches its grid's edge, and what it sends from its rim was looked up beyond it."""
+    if not SMOKE.exists():
+        pytest.skip('no build-native/gpu_smoke: npm run runtime with Dawn')
+    r = subprocess.run([str(SMOKE), 'hihat'], capture_output=True, text=True, timeout=300, env={**os.environ, 'SMOKE_FRAMES': '4', 'SMOKE_G': '40'})
+    if r.returncode == 1 and r.stdout.startswith('no GPU'):
+        pytest.skip(r.stdout.strip())
+    assert r.returncode == 0, f'exit {r.returncode}: {r.stdout}{r.stderr}'
+
+
 def test_long_batches_sound_as_short_ones():
     """The longest batch an instrument with a stick may have (gpu.hpp STICK_CAPACITY) fills the microphone's ring but for
     what the next one still hears: as much sound in short ones is the same. (0.55 s: round the ring 13 times.)"""
