@@ -79,7 +79,7 @@ gives a gesture the audio clock's time plus the one output delay (`src/app/clock
 ### A score in the page
 
 The page's Song control plays a score live (`src/app/player.js`), read by the same code (`runtime/src/score.cpp`,
-`patterns.cpp`), so the same events at the same times. It doesn't sound the same to the sample: the page chooses where
+`notation.cpp`), so the same events at the same times. It doesn't sound the same to the sample: the page chooses where
 each piece runs and how fine its grid is (a score's `backend`, `gridSize`, `simRate` and `rate` are passed over), its
 random numbers are seeded from the clock, and the pedal, the foot, the finger and settings land to within about 20 ms
 rather than on their sample. A voice holds four strokes at a time, so on the GPU, which is given them up to about 0.2 s
@@ -138,49 +138,6 @@ event 3 (at 1.5 s): snare strike has no field 'velocty': it takes vel, where, u
 
 Music can also be written as plain text, bar by bar and beat by beat ([docs/notation.md](notation.md)): `resonant render
 song.txt`. It becomes a score like the one above (`runtime/src/notation.cpp`; `resonant notation song.txt --score` shows it).
-
-### Patterns
-
-A score can also say what each piece plays as a pattern, at a tempo, beside its events or instead of them
-(`examples/patterns.json`):
-
-```json
-{
-  "tempo": 100,
-  "patterns": [
-    { "repeat": 4, "play": {
-      "hihat": "x-x-x-x-x-x-x-x-",
-      "snare": "----X--g-g--X---",
-      "kick":  "X-----x-X-------",
-      "bass":  "E1! - . E1 G1 - . .  A1 - - . B1 - D2 ." } },
-    { "play": { "crash": "X---", "kick": "X---" } }
-  ]
-}
-```
-
-- `patterns`: a list of sections, played one after another from 0 s, or for one section just its patterns
-  (`{"snare": "----X---"}`). A section: `play`, and if wanted `repeat` (1), `steps` to a beat (4: sixteenths; 3:
-  triplets), `swing` (0 to 1: how late every second step comes, at 1 as the last of a triplet) and its own `tempo` and `feel`.
-- `tempo`: beats a minute, 120 if not given.
-- `feel`: how far from exact a person plays it, 0 (the default: exactly as written) to 1; 0.5 is a good player, 1 a
-  loose one. At 1 a piece is off the grid by about 13 ms (one standard deviation): 10 of its own, and 8 of a slow
-  wander the whole band shares. Never by more than 0.3 of a step, so steps stay in order. Strokes and notes vary in
-  strength by about 13%, and are 8% harder on the beat and 8% softer between. At 0.5, half of all that. The score's
-  `seed` (or `--seed`) decides it, so a render repeats; another seed is another take. Where a stroke lands is
-  scattered with or without it. (The amounts are chosen by judgement, not measured from players.)
-- A drum's or cymbal's pattern is a character a step: `x` a stroke (velocity 0.7), `X` an accent (1), `g` a ghost note
-  (0.3), `1` to `9` a velocity in tenths, `-` or `.` nothing. Each lands where the piece's player hits.
-- The bass's and the guitar's is a word a step: a note (`E1`, `F#2`, `Bb1`; C4 is middle C), or on the guitar a chord
-  (`(Em)`, `(G)`, `(A5)`, `(Am7)`, `(D9)`: the shapes in `src/instruments/strings.js`), with `!` for an accent; `-`
-  holds it on, `.` lets it go. A chord can also be its frets, one a string from the lowest, `x` for a string not
-  played: `(x-x-7-9-10-8)` is an A minor on the guitar's thin strings. Any frets on the neck are taken, also ones no
-  hand could reach (a hand spans about four or five); on the bass it is four strings.
-- `x` is a scratch: the strings of the chord or note before it, strummed muted (`x!`: harder). The strumming hand swings
-  down on the beat and up between, so chords and scratches on odd steps of a beat are upstrokes.
-- Spaces and `|` are only for reading. A shorter pattern repeats to fill the section's longest, and must fit it a
-  whole number of times (so a miscounted bar is an error).
-
-They become events (`runtime/src/patterns.cpp`) before anything plays.
 
 Natively (`docs/native.md`, modules 9 and 10):
 
@@ -246,10 +203,9 @@ The same renderer as a module (`docs/native.md`, step 7). `npm run runtime` buil
 ```python
 import resonant
 sim = resonant.Session(threads=8)                # rate, backend, seed: the score's unless given
-sim.load_score("examples/groove.json")           # or sim.add("snare", tension=0.8) and events:
+sim.load_score("examples/groove.json")           # or a song.txt, the text itself, or sim.add("snare", tension=0.8) and events:
 sim.set("snare", tension=0.85, at=2.5)           # set, strike, note, gesture (any of a score's)
 sim.strike("snare", velocity=0.9, at=3.0)
-sim.pattern({"hihat": "x-x-x-x-"}, tempo=100, repeat=2, at=3.5, feel=0.5)   # at: else where the last ended
 r = sim.render(seconds=6, stems=True, observe=[3.0, 3.1])   # a Render: r.mix (2, n) float32, r.stems {piece: (n,)}
 sim.observe("snare")                             # [Observation(t, engine, modes, u, e, strings, ...)]: r.observations
 resonant.write_wav("out.wav", r.mix, r.rate)     # resonant render's bytes (bits=32, 24 or 16)
@@ -385,8 +341,8 @@ Still short of the real ones:
 - The ride's stroke has 8 to 14 dB too much from 14 to 18 kHz in its first 10 ms. A fit held to that was nearer in numbers,
   and to the ear worse. Its 125 Hz octave is 6 dB over the loudest real ride's just after the stroke.
 
-`examples/song.json` plays every piece, exactly on the grid: `resonant render examples/song.json --spectrogram song.png`.
-`examples/funk.json` does too, swung and with `feel` 0.5.
+`examples/song.txt` plays every piece, exactly on the beat: `resonant render examples/song.txt --spectrogram song.png`.
+`examples/funk.txt` does too, swung and played loosely.
 
 ## Speed
 

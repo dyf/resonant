@@ -23,7 +23,7 @@
  "test_kernels.py::test_parts_same_bits[drum]": 5,
  "test_kernels.py::test_parts_same_bits[hihat]": 15,
  "test_midi.py::test_renders_as_its_score": 222,
- "test_patterns.py::test_command": 271,
+ "test_picture.py::test_command": 271,
  "test_physics.py::test_each_is_played[crash]": 24,
  "test_physics.py::test_each_is_played[hihat]": 117,
  "test_physics.py::test_each_is_played[ride]": 28,

@@ -169,13 +169,12 @@ def test_any_bars_play_the_same(path):
     assert resonant.compare_scores(score, text).distance < 0.01
 
 
-def test_examples():
+def test_example():
     import resonant
-    for name, tempo in (('groove', 120), ('song', 112), ('patterns', 100)):
-        path = R.ROOT / 'examples' / f'{name}.json'
-        text = resonant.write_notation(path)
-        assert f'bar 4/4 {tempo}\n' in text, name
-        assert resonant.compare_scores(path, text).distance < 0.01, name
+    path = R.ROOT / 'examples' / 'groove.json'
+    text = resonant.write_notation(path)
+    assert 'bar 4/4 120\n' in text
+    assert resonant.compare_scores(path, text).distance < 0.01
 
 
 def midi(tracks, division=480):

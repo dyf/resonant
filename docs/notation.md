@@ -19,8 +19,9 @@ floor . | . | xxX | .
 ```
 
 It plays wherever a score does: `resonant render song.txt`, `resonant-render song.txt out.wav`, and Python's
-`Session().load_score('song.txt')`. JSON scores and their patterns (`docs/headless.md`) play as they did. Eleven
-passages in different styles are in `examples/passages`.
+`Session().load_score('song.txt')`, which also takes the text itself. The page opens one too. `examples/song.txt` and
+`examples/funk.txt` play the whole kit, and eleven passages in different styles are in `examples/passages`. A JSON score
+(`docs/headless.md`) has only times.
 
 ## Lines
 

@@ -105,7 +105,7 @@ def test_where_it_went_wrong():
 
 
 def test_events():
-    """scores as JSON: notes over each other, let go by pitch, on a string and fret, never let go; patterns too"""
+    """scores as JSON: notes over each other, let go by pitch, on a string and fret, never let go"""
     import resonant
     n = lambda t, on, pitch, **k: {'t': t, 'piece': 'guitar', 'gesture': 'note', 'on': on, 'pitch': pitch, **k}
     a = {'seconds': 4, 'events': [n(0, True, 52), n(0.5, True, 55), n(1, False, 52), n(1, True, 52), n(2, False, 52)]}
@@ -113,9 +113,6 @@ def test_events():
     assert [(s.t, s.pitch, s.end) for s in heard] == [(0, 52, 1), (0.5, 55, 4), (1, 52, 2)] and heard[0].vel == 0.8
     fret = {'seconds': 4, 'events': [{'t': 0, 'piece': 'guitar', 'gesture': 'note', 'on': True, 's': 2, 'fret': 2, 'vel': 0.8}]}
     assert compare(fret, {'seconds': 4, 'events': [n(0, True, 52)]}).distance == 0
-    beat = {'tempo': 120, 'seconds': 4, 'patterns': {'snare': 'x...X...'}}
-    c = compare(beat, song('snare x | X | . | .'))
-    assert c.distance == 0 and len(c.pairs) == 2
     assert compare({'events': []}, {}).distance == 0
     for bad in (0, -1, float('nan')):
         with pytest.raises(ValueError, match='the tolerance is a time above 0'):

@@ -39,29 +39,35 @@ x64, Python 3.11 or later) and install it:
 
 ```sh
 pip install ./resonant-0.1.0-cp312-abi3-win_amd64.whl   # the file you downloaded
-resonant render examples/funk.json -o funk.wav --spectrogram funk.png
+resonant render examples/funk.txt -o funk.wav --spectrogram funk.png
 resonant pieces --controls                      # every piece, its gestures, and what each control does
 ```
 
 The examples are in this repository. The wheels render on the CPU; to use the GPU (on Windows), build the package
 from source ([docs/development.md](docs/development.md)). There is no build for Macs yet.
 
-A score is JSON: the pieces with their settings, then strokes, notes and chords at times in seconds, or patterns
-at a tempo:
+Music is written as plain text: bars, beats, and what each piece plays on them
+([docs/notation.md](docs/notation.md)):
 
-```json
-{ "tempo": 100,
-  "patterns": { "hihat": "x-x-x-x-x-x-x-x-",
-                "snare": "----X--g-g--X---",
-                "kick":  "X-----x-X-------" } }
 ```
+resonant 1
+bar 4/4 100 x4
+kick X | . 7 | X | .
+snare . | X . . 3 | . 3 | X
+hihat 77 | 77 | 77 | 77
+```
+
+A score can also be JSON, with every stroke, note and chord at its time in seconds.
 
 From Python:
 
 ```python
 import resonant
 s = resonant.Session()
-s.pattern({"kick": "X---X---", "snare": "--X---X-"}, tempo=120, repeat=4)
+s.load_score("""resonant 1
+bar 4/4 120 x2
+kick X | . | X | .
+snare . | X | . | X""")   # or a file's path
 r = s.render(stems=True)
 resonant.write_wav("beat.wav", r.mix, r.rate)
 r.spectrogram("beat.png")
@@ -73,7 +79,7 @@ that says what's allowed, never silence. MIDI files render too.
 ## Documentation
 
 - [docs/notation.md](docs/notation.md): the music notation, a plain text of bars and beats that plays as a score.
-- [docs/headless.md](docs/headless.md): scores, gestures, patterns, MIDI, the command and the Python API, and
+- [docs/headless.md](docs/headless.md): JSON scores, gestures, MIDI, the command and the Python API, and
   how the kit compares with recordings of real instruments.
 - [docs/fitting.md](docs/fitting.md): fitting an instrument's physical values to recordings.
 - [docs/instruments.md](docs/instruments.md): how each instrument works, how the kit plays together, and the

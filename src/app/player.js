@@ -1,6 +1,6 @@
 /**
- * A song, live: a score (docs/headless.md) played on the page's kit. The engine reads it (the same checks, patterns
- * and feel as the native renderers), and this hands its events to the voices a little before they are due, each with
+ * A song, live: a score (docs/headless.md, docs/notation.md) played on the page's kit. The engine reads it (the same
+ * checks as the native renderers), and this hands its events to the voices a little before they are due, each with
  * its audio time, so they land on their sample however unevenly the page's timers run.
  *
  * Strokes, notes, chords and bends carry their time. What a voice does at once when told (the finger, the pedal, the
@@ -20,7 +20,7 @@ export class Player {
   get position() { return this.song ? Math.max(0, Math.min(this.song.end, this.host.now() - this.song.start)) : 0; }
   get length() { return this.song?.end ?? 0; }
 
-  /** Play an expanded score (Band.readScore) from audio time start. */
+  /** Play a score (Band.readScore) from audio time start. */
   play(score, start) {
     if (this.song) this.stop();
     const events = [...(score.events ?? [])].map((e) => ({ ...e, t: e.t ?? 0 })).sort((a, b) => a.t - b.t);
