@@ -47,10 +47,10 @@ else:
 # the command
 exe = Path(sys.executable).parent / ('resonant.exe' if sys.platform == 'win32' else 'resonant')
 with tempfile.TemporaryDirectory() as d:
-    out = Path(d) / 'patterns.wav'
-    subprocess.run([exe, 'render', ROOT / 'examples' / 'patterns.json', '-o', out, '--seconds', '1',
-                    '--spectrogram', Path(d) / 'patterns.png'], check=True, cwd=d)
-    assert out.stat().st_size > 48000 * 2 * 4 and (Path(d) / 'patterns.png').stat().st_size > 1000
+    out = Path(d) / 'song.wav'
+    subprocess.run([exe, 'render', ROOT / 'examples' / 'song.txt', '-o', out, '--seconds', '1',
+                    '--spectrogram', Path(d) / 'song.png'], check=True, cwd=d)
+    assert out.stat().st_size > 48000 * 2 * 4 and (Path(d) / 'song.png').stat().st_size > 1000
 
 print(f'resonant {resonant.__version__} on Python {sys.version.split()[0]}, {sysconfig.get_platform()}: '
       f'{len(r.stems)} pieces sound, from {where.parent}')

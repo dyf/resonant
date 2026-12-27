@@ -195,8 +195,8 @@ export class Band {
     return r > 0 ? v : null;
   }
   /**
-   * A score (an object, or its JSON text) as the native renderers read it: checked (throws what is wrong), its patterns
-   * turned into events. A note given by string and fret gets its pitch, which letting it go needs.
+   * A score (an object, its JSON text, or a text in the notation) as the native renderers read it: checked (throws what is
+   * wrong). A note given by string and fret gets its pitch, which letting it go needs.
    */
   async readScore(score) {
     await this.ready;

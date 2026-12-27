@@ -145,8 +145,8 @@ SharedGpu &sharedGpu() {
 
 nb::dict render(const std::string &text, double rate, std::uint32_t seed, unsigned threads, bool stems, std::vector<double> times,
                 std::vector<std::string> watch, std::vector<double> inspectTimes, std::vector<std::string> inspectPieces) {
-  Json score = Json::parse(text);
-  score = expandScore(score);
+  const Json score = Json::parse(text);
+  checkScore(score);
   Offline::Result r;
   unsigned used = 1;
   {
@@ -188,8 +188,8 @@ nb::dict render(const std::string &text, double rate, std::uint32_t seed, unsign
 class Run {
  public:
   Run(const std::string &text, double rate, std::uint32_t seed, unsigned threads, bool stems) {
-    Json score = Json::parse(text);
-    score = expandScore(score);
+    const Json score = Json::parse(text);
+    checkScore(score);
     nb::gil_scoped_release free;
     GpuHost *host = nullptr;
 #ifdef RESONANT_GPU
@@ -365,12 +365,6 @@ NB_MODULE(_resonant, m) {
     return nb::make_tuple(w.text, left, w.cost, w.off);
   }, nb::arg("score"), nb::arg("bars"), "A score's events in bars ({start, end, bars: [{beats, unit, tempo}]}, both JSON text): the notation, what it leaves "
                                        "out, how unlikely the times are in these bars (nats), and how far off the steps they are (ms).");
-  m.def("pattern_events", [](const std::string &patterns, double tempo, double feel, std::uint32_t seed, double start) {
-    const Json bpm(tempo), loose(feel);
-    PatternEvents p = patternEvents(Json::parse(patterns), &bpm, &loose, seed, start);
-    return nb::make_tuple(Json(std::move(p.events)).dump(), p.seconds);
-  }, nb::arg("patterns"), nb::arg("tempo"), nb::arg("feel"), nb::arg("seed"), nb::arg("start"),
-        "Patterns (JSON text) as (their events, JSON text, and when they end, s).");
   m.def("physics", [](const std::string &piece, const std::string &settings) {
     checkSettings(piece, Json::parse(settings));
     const InstrumentDef &def = *instrument(resonant::piece(piece)->inst);

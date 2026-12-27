@@ -74,6 +74,14 @@ def _is_notation(text: str) -> bool:
     return next((line for line in lines if line and not line.startswith('#')), '').startswith('resonant')
 
 
+def _contents(score: str | PathLike) -> bytes:
+    """What a score's file holds; or, given the text itself (it has more than one line), that."""
+    if isinstance(score, str) and '\n' in score:
+        return score.encode('utf-8')
+    with open(score, 'rb') as f:
+        return f.read()
+
+
 def midi_score(data: bytes | str | PathLike) -> dict:
     """A MIDI file (its bytes, or a path) as a score, the way the page plays live MIDI (src/app/midi.js): channel 10
     by the General MIDI drum map, channel 2 the guitar, the others the bass; the foot controller moves the hi-hat's
@@ -95,7 +103,7 @@ def standard_notation(text: str) -> str:
 
 
 def write_notation(score: str | PathLike | dict, tempo: float | None = None, metre: str | None = None) -> str:
-    """A score that has only times (a path or dict as load_score takes) written in the notation: in bars and beats, each sound on
+    """A score that has only times (a path, text or dict as load_score takes) written in the notation: in bars and beats, each sound on
     the coarsest steps that explain when it is played, and what is left as milliseconds. A MIDI file's bars are its own, unless
     a tempo (beats a minute) or metre ('3/4') is given; another score's are found from its times, at that tempo and metre if
     given: say the tempo if you know it, since a found one can be twice or half what a person would count
@@ -109,13 +117,10 @@ def write_notation(score: str | PathLike | dict, tempo: float | None = None, met
         metre = (int(n), int(unit))
     s, own = Session(), None
     if not isinstance(score, dict):
-        with open(score, 'rb') as f:
-            data = f.read()
+        data = _contents(score)
         if data[:4] == b'MThd' and tempo is None and metre is None:
             own = json.loads(_resonant.midi_score(data)[2])
     s.load_score(score)
-    if tempo is None and isinstance(score, (dict, str, PathLike)) and s.pattern_tempo is not None:
-        tempo = s.pattern_tempo
     events = sorted(s.events, key=lambda e: e['t'])
     last = max((e['t'] for e in events), default=0.0)
     if own:
@@ -144,10 +149,10 @@ def write_notation(score: str | PathLike | dict, tempo: float | None = None, met
 def compare_scores(truth: str | PathLike | dict, guess: str | PathLike | dict, tolerance: float = 0.05) -> Comparison:
     """How far a guessed score is from the true one, by what is heard: .distance is 0 for the same sounds and 1 for nothing
     in common; .f, .precision, .recall, .pieces() and .confusions() say where it went wrong (docs/notation.md). Each is
-    a path or dict as load_score takes, or a text in the notation itself. tolerance (s): how far apart in time two
+    a path, text or dict as load_score takes. tolerance (s): how far apart in time two
     sounds can be and still be the same one."""
     def heard(x):
-        s = Session().load_score(notation_score(x) if isinstance(x, str) and '\n' in x else x)
+        s = Session().load_score(x)
         end = s.seconds if s.seconds is not None else max((e['t'] for e in s.events), default=0) + 2
         return _compare.sounds(s.kit, s.events, end)
     return _compare.compare(heard(truth), heard(guess), tolerance)
@@ -265,16 +270,20 @@ class Session:
         self.seconds: float | None = None
         self.tail: float | None = None
         self.left_out = 0        # the notes of a MIDI file loaded that nothing in the kit plays
-        self._pattern_end = 0.0   # when the last pattern ends (s): the next one starts there
         self._score_meta: dict = {}
-        self.pattern_tempo: float | None = None   # the tempo a score's patterns were at
         self.last: Render | None = None   # the last render
 
     # ---- the score ----
 
     def load_score(self, score: str | PathLike | dict) -> 'Session':
-        """A score (docs/headless.md), as a path to its JSON or as a dict: replaces the pieces, master and events.
-        A path to a MIDI file, or to a text in the notation, loads the score it makes (midi_score, notation_score)."""
+        """A score: replaces the pieces, master and events. A path to a text in the notation (docs/notation.md), to
+        JSON (docs/headless.md) or to a MIDI file; or the text itself; or a dict, as the JSON has it:
+
+            s.load_score('''resonant 1
+            bar 4/4 120 x4
+            kick X | . | X | .
+            snare . | X | . | X
+            hihat X7 | X7 | X7 | X7''')"""
         try:
             return self._load(score)
         except RecursionError:
@@ -283,8 +292,7 @@ class Session:
     def _load(self, score) -> 'Session':
         left_out = 0
         if not isinstance(score, dict):
-            with open(score, 'rb') as f:
-                data = f.read()
+            data = _contents(score)
             if data[:4] == b'MThd':
                 text, left_out, _ = _resonant.midi_score(data)
                 score = json.loads(text)
@@ -297,13 +305,7 @@ class Session:
                      'kit': {p: v or {} for p, v in kit.items()} if isinstance(kit, dict) else kit}
         _resonant.check_score(json.dumps(score))
         self.kit, self.events = copy.deepcopy(score['kit']), copy.deepcopy(score['events'])
-        self.left_out, self._pattern_end = left_out, 0.0
-        self.pattern_tempo = float(score.get('tempo', 120)) if 'patterns' in score else None
-        if 'patterns' in score:
-            seed = self.seed if self.seed is not None else score.get('seed', 1)
-            events, self._pattern_end = _resonant.pattern_events(
-                json.dumps(score['patterns']), float(score.get('tempo', 120)), float(score.get('feel', 0)), int(seed), 0.0)
-            self.events += json.loads(events)
+        self.left_out = left_out
         self.master_settings = dict(score['master'])
         self.seconds, self.tail = score.get('seconds'), score.get('tail')
         self._score_meta = {k: score[k] for k in ('rate', 'seed', 'backend') if k in score}
@@ -346,29 +348,6 @@ class Session:
         if velocity is not None:
             e['vel'] = velocity
         return self._add(e)
-
-    def pattern(self, patterns: dict[str, str], tempo: float = 120, steps: int = 4, repeat: int = 1, swing: float = 0,
-                at: float | None = None, feel: float = 0) -> 'Session':
-        """Play patterns (docs/headless.md), a text a piece, steps to a beat, tempo beats a minute:
-
-            s.pattern({"hihat": "x-x-x-x-x-x-x-x-",     # x a stroke, X an accent, g a ghost note, 1-9 a velocity, - none
-                       "snare": "----X-------X---",
-                       "kick":  "X-----x-X-------",
-                       "bass":  "E1 - - . G1 - . . A1 - - - - - . ."}, tempo=100, repeat=4)   # - holds on, . rests
-
-        A shorter one repeats to fill the longest. swing (0 to 1): how late every second step comes, at 1 as a triplet's.
-        feel (0 to 1): how far from exact a person plays it, in time and strength (0.5: a good player; 1: a loose one),
-        the same way each time for the session's seed as it is now.
-        at: when they start (s); if not given, where the last pattern ended."""
-        section = {'play': patterns, 'steps': steps, 'repeat': repeat, 'swing': swing}
-        start = self._pattern_end if at is None else float(at)
-        if not start >= 0:
-            raise ValueError(f'at is 0 s or later, not {start!r}')
-        seed = self.seed if self.seed is not None else self._score_meta.get('seed', 1)
-        events, self._pattern_end = _resonant.pattern_events(json.dumps(section), float(tempo), float(feel), int(seed), start)
-        for e in json.loads(events):
-            self._add(e)
-        return self
 
     def gesture(self, piece: str, gesture: str, at: float = 0, **fields) -> 'Session':
         """Any gesture (docs/headless.md: chord, bend, press, ...), with its fields as a score has them."""

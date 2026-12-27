@@ -295,3 +295,23 @@ def test_command_and_renderer(tmp_path):
     r = rendered(session().load_score(tmp_path / 's.txt'))
     resonant.write_wav(tmp_path / 'p.wav', r.mix, r.rate)
     assert (tmp_path / 's.wav').read_bytes() == (tmp_path / 'p.wav').read_bytes()
+
+
+def test_named_chords():
+    """the named chords are the chords they say"""
+    tones = {'Em': {4, 7, 11}, 'G': {7, 11, 2}, 'D': {2, 6, 9}, 'C': {0, 4, 7}, 'A7': {9, 1, 4, 7}, 'Am7': {9, 0, 4, 7},
+             'D9': {2, 6, 9, 0, 4}, 'E9': {4, 8, 11, 2, 6}, 'A9': {9, 1, 4, 7, 11}}
+    for name, want in tones.items():
+        shape = events(f'guitar ({name}) | . | . | .')[0]['frets']
+        assert {(o + f) % 12 for o, f in zip([40, 45, 50, 55, 59, 64], shape) if f is not None} == want, name
+
+
+def test_the_text_itself():
+    """load_score takes the text as well as its file, indented or not"""
+    import resonant
+    s = resonant.Session().load_score("""resonant 1
+        bar 4/4 120 x2
+        kick X | . | X | .
+        hihat X7 | X7 | X7 | X7""")
+    assert [e['t'] for e in s.events if e['piece'] == 'kick'] == [0, 1, 2, 3] and len(s.events) == 20
+    assert resonant.Session().load_score('{"events":\n[{"t": 1, "piece": "kick", "gesture": "strike", "vel": 1}]}').events[0]['t'] == 1

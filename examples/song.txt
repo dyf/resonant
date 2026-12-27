@@ -1,0 +1,64 @@
+# Every piece of the kit, exactly on the beat.
+resonant 1
+set guitar drive=0.25 palm=0.15
+set hihat pedal=0.85
+bar 4/4 112 "intro"
+hihat 7 7 | 7 7 | 7 7 | 7 7
+guitar (Em)! | - . | (G) | (D) - - .
+bar "verse" x3
+kick X | . 7 | X 7 | .
+snare . | X . . 3 | . 3 . . | X
+hihat X 7 | X 7 | X 7 | X 7
+bass E1! - . E1 | E1 - G1 . | G1 - - . | D2 - B1 .
+guitar (Em)! | - . | (G) | (D) - - .
+bar "fill"
+kick X | . | X | .
+snare 7 7 7 | . | . | .
+tom1 . | 7 7 X | . | .
+tom2 . | . | 7 7 X | .
+floor . | . | . | 7 X X
+bass E1! | - | - | - - .
+bar "chorus"
+kick X 7 | . 7 | . X | .
+snare . | X | . | X . . 3
+crash X | . | . | .
+ride . 7 | X 7 | X 7 | X 7
+bass C2! - . C2 | C2 - C2 . | G1 - . G1 | G1 - B1 .
+guitar (C)! | - . | (G) | - .
+bar
+kick X 7 | . 7 | . X | . 7
+snare . | X | . 3 . . | X
+ride X 7 | X 7 | X 7 | X 7
+bass D2! - . D2 | D2 - D2 . | E1 - . E1 | E1 .
+guitar (D)! | - . | (Em) | - .
+bar
+kick X 7 | . 7 | . X | .
+snare . | X | . | X . . 3
+crash X | . | . | .
+ride . 7 | X 7 | X 7 | X 7
+bass C2! - . C2 | C2 - C2 . | G1 - . G1 | G1 - B1 .
+guitar (C)! | - . | (G) | - .
+bar
+kick X 7 | . 7 | . X | . 7
+snare . | X | . 3 . . | X
+ride X 7 | X 7 | X 7 | X 7
+bass D2! - . D2 | D2 - D2 . | E1 - . E1 | E1 .
+guitar (D)! | - . | (Em) | - .
+bar
+kick X 7 | . 7 | . X | .
+snare . | X | . | X . . 3
+crash X | . | . | .
+ride . 7 | X 7 | X 7 | X 7
+bass C2! - . C2 | C2 - C2 . | G1 - . G1 | G1 - B1 .
+guitar (C)! | - . | (G) | - .
+bar
+kick X 7 | . 7 | . X | . 7
+snare . | X | . 3 . . | X
+ride X 7 | X 7 | X 7 | X 7
+bass D2! - . D2 | D2 - D2 . | E1 - . E1 | E1 .
+guitar (D)! | - . | (Em) | - .
+bar "end"
+kick X | . | . | .
+crash X | . | . | .
+bass E1! | . | . | .
+guitar (Em)! | . | . | .

@@ -300,7 +300,7 @@ to 12 kHz. All six are fitted as the bass's are, to a real guitar's open strings
 - **Chords:** the number row strums chords (at first 1–5 power chords E5 G5 A5 C5 D5, 6–0 open chords Em G C D Am), down
   from the low strings, or up with shift: string by string, 6 to 20 ms apart (closer the harder the strum), never
   quite evenly, each a little lighter than the one before. Strings outside the shape are damped by the fretting hand.
-  Muted (S, `mute` in a score, `x` in a pattern), a strum is a scratch, on the strings of the chord before: a click
+  Muted (S, `mute` in a score, `x` in the notation), a strum is a scratch, on the strings of the chord before: a click
   of about 50 ms. A click on the picture plays one string at a fret; MIDI notes on channel 2 (several at once land on
   different strings).
 - **More chords on the keys** (`app/chords.js`): the guitar's "Chords on keys 1 to 0" control swaps the number row for funk's (Am7 A7
@@ -355,7 +355,7 @@ does it for them, so the page does no per-sample work.
 - **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
   softer. They play their piece wherever it is (building it the first time), whatever control has focus.
 - **Songs** (`app/player.js`): the page plays a score live on the kit, three of `examples/` or one you open (its
-  format: [headless.md](headless.md)), and you can play along. The engine reads it as the native renderers do,
+  format: [notation.md](notation.md), or JSON: [headless.md](headless.md)), and you can play along. The engine reads it as the native renderers do,
   mistakes included; each event goes to its voice about a tenth of a second early, with its time. What the song sets
   (the hi-hat's pedal, say) goes back when it is over.
 - **Gestures** (`instruments/gestures.js`): what a performer does to an instrument, as against its controls:

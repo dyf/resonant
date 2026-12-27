@@ -29,6 +29,54 @@ bool isDigit(char c) { return c >= '0' && c <= '9'; }
 constexpr int MOST_STEPS = 64, FAR = 500;   // steps in a beat; ms off the grid
 constexpr double TAIL = 2;                  // s: what rings on after the last bar
 
+/** A note's name ("E1", "F#2", "Bb1") as its MIDI number, C4 = 60; -1: not one. */
+int noteNumber(std::string_view s) {
+  static constexpr int OF[7] = {9, 11, 0, 2, 4, 5, 7};   // A to G
+  if (s.size() < 2) return -1;
+  const char c = s[0] >= 'a' ? char(s[0] - 32) : s[0];
+  if (c < 'A' || c > 'G') return -1;
+  int n = OF[c - 'A'];
+  std::size_t i = 1;
+  if (s[i] == '#') n++, i++;
+  else if (s[i] == 'b') n--, i++;
+  if (i + 1 != s.size() || s[i] < '0' || s[i] > '9') return -1;
+  return n + 12 * (s[i] - '0' + 1);
+}
+
+/** A chord as it is written: its name ("Em"), or its frets from the lowest string ("x-x-7-9-10-x"; x: not played).
+ * where: what a mistake's message begins with. */
+std::vector<std::optional<int>> chordFrets(const std::string &where, const StringsDef &def, std::string_view word) {
+  const std::size_t count = def.open.size();
+  if (word.find('-') == std::string_view::npos) {
+    const auto it = chords().find(word);
+    if (it == chords().end()) {
+      std::string all;
+      for (const auto &[name, c] : chords()) all += (all.empty() ? "" : ", ") + name;
+      bad(where + "no such chord; there are " + all + ", or write its frets, one a string from the lowest (x: not played)");
+    }
+    if (it->second.size() != count) bad(where + "the named chords are the guitar's");
+    return {it->second.begin(), it->second.end()};
+  }
+  std::vector<std::optional<int>> out;
+  for (std::size_t i = 0; i <= word.size();) {
+    const std::size_t j = std::min(word.find('-', i), word.size());
+    const std::string_view f = word.substr(i, j - i);
+    i = j + 1;
+    if (f == "x") {
+      out.emplace_back();
+      continue;
+    }
+    int fret = -1;
+    const auto [end, err] = std::from_chars(f.data(), f.data() + f.size(), fret);
+    if (err != std::errc{} || end != f.data() + f.size() || fret < 0 || fret > def.P->frets)
+      bad(where + "a fret is 0 (open) to " + shown(def.P->frets) + ", or x (not played), not " + inQuotes(f));
+    out.emplace_back(fret);
+  }
+  if (out.size() != count) bad(where + "that is " + std::to_string(out.size()) + " strings, and it has " + std::to_string(count));
+  if (std::none_of(out.begin(), out.end(), [](const auto &f) { return f.has_value(); })) bad(where + "that plays no string");
+  return out;
+}
+
 /** A place in the music: a bar, a beat of it, and k of n steps into that beat (in lowest terms; k < n). */
 struct Place {
   int bar = 0, beat = 0, k = 0, n = 1;
