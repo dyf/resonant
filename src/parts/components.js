@@ -210,7 +210,7 @@ if (fpos >= f(FDL)) { fpos = 0.0; }`,
 });
 
 /**
- * Snare wires on a part (src/kick/model.js wireModel): WIRES strings of POINTS points, their ends held WP past the head by the
+ * Snare wires on a part (runtime/src/kick.cpp wireModel): WIRES strings of POINTS points, their ends held WP past the head by the
  * strainer. A point that would end the step beyond the head is pushed back: force = touch x depth + its loss, never a pull, all of
  * them at the step's end together, since a push at one point moves the head under the rest. That is solved in PASSES passes, each
  * stepping every force towards what its own depth asks (GS: small enough steps to settle), then on again by a share of the

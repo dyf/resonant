@@ -6,7 +6,7 @@
  */
 import { emitWGSL, gpuLayout, wgslLayout } from '../parts/assembly.js';
 import { BASS, GUITAR } from '../parts/strings.js';
-import { BASS_DEFAULTS, GUITAR_DEFAULTS } from './model.js';
+import { BASS_NECK, GUITAR_NECK } from './necks.js';
 
 /** The most a string kernel holds: its modes, the frets' shapes (256 modes a string) and the frets. */
 export const stringCap = (a, reach) => ({ ...Object.fromEntries(a.counts.map((n) => [n, 0])), M: a.maxModes, ZS: 256 * reach, NF: 24 });
@@ -20,5 +20,5 @@ function stringKind(a, reach) {
   };
 }
 
-export const BASS_KIND = stringKind(BASS, BASS_DEFAULTS.reach);
-export const GUITAR_KIND = stringKind(GUITAR, GUITAR_DEFAULTS.reach);
+export const BASS_KIND = stringKind(BASS, BASS_NECK.reach);
+export const GUITAR_KIND = stringKind(GUITAR, GUITAR_NECK.reach);

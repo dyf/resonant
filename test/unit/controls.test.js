@@ -7,6 +7,7 @@ import { snare } from '../../src/instruments/snare.js';
 import { bass, guitar } from '../../src/instruments/strings.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
 import { GRID_TUNE } from '../../src/instruments/grid-tune.js';
+import { drum, skip } from '../engine.js';
 
 const ALL = { ...INSTRUMENTS, snare, kick, tom, bass, guitar };
 const ON = new Set(['params', 'rebuild', 'next', 'rod']);
@@ -36,13 +37,13 @@ test('the defaults are the settings the instruments were tuned with', () => {
   assert.deepEqual(defaultsFor(snare), { shape: 'round', tension: 0.55, reso: 0.5, snares: 1, wires: 0.5, damp: 0, hard: 0.8, kmic: 'over' });
 });
 
-test("each instrument's physics runs on its defaults alone", () => {
+test("each instrument's physics runs on its defaults alone", { skip }, () => {
   for (const spec of Object.values(INSTRUMENTS)) {
     const ui = defaultsFor(spec), { R } = spec.grid.cpu, K = spec.steps(ui, 48000, R);
     const P = spec.setParams(ui, 48000, K, R);
     for (const [k, v] of Object.entries(P)) if (typeof v === 'number') assert.ok(Number.isFinite(v), `${spec.id}.${k} = ${v}`);
   }
-  for (const spec of [kick, tom, snare]) assert.ok(spec.build(defaultsFor(spec), 48000).M > 0, spec.id);
+  for (const spec of [kick, tom, snare]) assert.ok(drum(spec.id).model(defaultsFor(spec)).M > 0, spec.id);
 });
 
 test("the kit's pieces: each is an instrument with settings its controls have", async () => {

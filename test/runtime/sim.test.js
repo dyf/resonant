@@ -11,28 +11,16 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { ENGINE } from '../../src/engine/params.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
-import { KICK_DEFAULTS, strikeWeights, kickModel } from '../../src/kick/model.js';
 import { kick } from '../../src/instruments/kick.js';
+import { rt, skip, put, f32, drum } from '../engine.js';
 import { frozen } from '../fixtures/frozen.js';
 
-const MOD = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'runtime', 'runtime_test.mjs');
-const skip = existsSync(MOD) ? false : 'needs the runtime built by Emscripten: npm run runtime';
-const rt = skip ? null : await (await import('file://' + MOD.replace(/\\/g, '/'))).default();
 const check = skip ? null : frozen('sim');
 
-const f32 = (p, n) => new Float32Array(rt.HEAPU8.buffer, p, n);
-function put(arr, T = Float64Array) {
-  const p = rt._malloc(Math.max(8, arr.length * T.BYTES_PER_ELEMENT));
-  new T(rt.HEAPU8.buffer, p, arr.length).set(arr);
-  return p;
-}
 const str = (s) => rt.stringToNewUTF8(s);
 const specIndex = (id) => { for (let s = 0; s < rt._rs_spec_count(); s++) if (rt.UTF8ToString(rt._rs_spec_id(s)) === id) return s; return -1; };
 const NONE = NaN;
@@ -188,27 +176,12 @@ test('the hi-hat plays as it did: its rod moved by the pedal', { skip }, () => {
   v.free();
 });
 
-/** The C++ kick parameters (KICK_DEFAULTS filled in), as test/runtime/kick.test.js. */
-function cppKickParams(p) {
-  const h = rt._rs_kickp_new(), all = { ...KICK_DEFAULTS, ...p };
-  for (const [k, val] of Object.entries(all)) {
-    const name = str(k);
-    if (Array.isArray(val) || val === null) { const list = val ?? [], q = put(list); rt._rs_kickp_list(h, name, q, list.length); rt._free(q); } else rt._rs_kickp_set(h, name, val);
-    rt._free(name);
-  }
-  return h;
-}
-
 test('the kick plays as it did: strokes now and later, held, the beater, the mics, a retuning, sleep', { skip }, () => {
   const fs = 44100, ui = defaultsFor(kick), { G, R } = kick.grid.cpu, grid = buildGrid(kick, G, R, {});
   const ixp = put(grid.ix, Uint32Array), g = rt._rs_grid_from(G, R, ixp, grid.ix.length), scale = 1 / (30 * 2e-3);
-  const make = (u) => {
-    const p = kick.modelParams(u), hp = cppKickParams(p), h = rt._rs_kick_model(hp, fs);
-    rt._rs_kickp_free(hp);
-    return { model: kickModel(p, fs), h, hd: rt._rs_kick_display(h, g, 500) };
-  };
+  const K = drum('kick'), make = (u) => { const m = K.model(u, fs); return { m, h: m.h, hd: rt._rs_kick_display(m.h, g, 500) }; };
   const A = make(ui), B = make({ ...ui, tension: 0.8 });
-  const b0 = kick.beater(ui.hard), bp = put([b0.K, b0.p, b0.lam]);
+  const b0 = K.beater(ui.hard), bp = put([b0.K, b0.p, b0.lam]);
   const v = voice('kick', rt._rs_ksim_new(A.h, bp, 1.7, A.hd, ixp, grid.ix.length, scale, grid.NN, RATE));
   rt._free(bp);
   const { c } = v;
@@ -217,25 +190,25 @@ test('the kick plays as it did: strokes now and later, held, the beater, the mic
     rt._rs_ksim_stroke(c, s.v, s.hold ?? 0, kin, s.kin?.length ?? 0, 0, 0, at ?? NONE);
     if (kin) rt._free(kin);
   };
-  stroke({ v: kick.speed(1) });
+  stroke({ v: K.speed(1) });
   v.mix(60, 'stroke');
-  stroke({ v: kick.speed(0.5), kin: strikeWeights(A.model, 0.6) }, v.clock.t + 0.0371);
-  stroke({ v: kick.speed(0.7) }, v.clock.t + 0.0372);
+  stroke({ v: K.speed(0.5), kin: A.m.strikeWeights(0.6) }, v.clock.t + 0.0371);
+  stroke({ v: K.speed(0.7) }, v.clock.t + 0.0372);
   v.mix(80, 'strokes later');
-  stroke({ v: kick.speed(0.8), hold: kick.hold }); v.mix(40, 'held');
+  stroke({ v: K.speed(0.8), hold: K.hold }); v.mix(40, 'held');
   rt._rs_ksim_release(c); v.mix(30, 'released');
-  const b1 = kick.beater(0.9);
+  const b1 = K.beater(0.9);
   rt._rs_ksim_beater(c, b1.K, b1.p, b1.lam);
   const fm = str('front'), out = put([0.8, 0.2]);
   rt._rs_ksim_mic(c, fm, 2.2, out); rt._free(fm); rt._free(out);
-  stroke({ v: kick.speed(0.9) }); v.mix(60, 'front mic');
+  stroke({ v: K.speed(0.9) }); v.mix(60, 'front mic');
   // retuned while it rings
   rt._rs_ksim_model(c, B.h, 0, NONE, B.hd, ixp, grid.ix.length, scale, grid.NN);
   v.mix(40, 'retuned');
   rt._rs_sim_clear(c); v.mix(260, 'cleared');
   assert.ok(v.asleep(), 'asleep');
-  stroke({ v: kick.speed(0.3) }, v.clock.t + 0.7); v.mix(300, 'a stroke later');   // kept awake until it plays
-  stroke({ v: kick.speed(0.4) }, v.clock.t + 0.01); v.mix(60, 'woken');
+  stroke({ v: K.speed(0.3) }, v.clock.t + 0.7); v.mix(300, 'a stroke later');   // kept awake until it plays
+  stroke({ v: K.speed(0.4) }, v.clock.t + 0.01); v.mix(60, 'woken');
   const { peak, slept } = v.stats();
   assert.ok(peak > 1e-3 && slept > 10, `played (${peak}) and slept (${slept})`);
   v.free();

@@ -1,4 +1,4 @@
-// A port of src/kick/bessel.js, src/kick/model.js and src/parts/drum2.js: see resonant/kick.hpp.
+// The two-head drums' model and engine: see resonant/kick.hpp.
 #include "resonant/kick.hpp"
 
 #include <algorithm>
@@ -33,7 +33,7 @@ double jsRound(double x) {
 }
 double hyp(double x, double y) { return jsHypot(x, y); }
 
-/** J_m on a uniform grid for m = 0..M, with cubic (Catmull-Rom) interpolation (src/kick/bessel.js besselTable). */
+/** J_m on a uniform grid for m = 0..M, with cubic (Catmull-Rom) interpolation. */
 struct BesselTable {
   unsigned M, n;
   double dx;
@@ -59,7 +59,7 @@ const BesselTable &table() {
   return T;
 }
 
-/** Zeros of J_m below xmax, cached per m as the JavaScript caches them (src/kick/model.js jZeros). */
+/** Zeros of J_m below xmax, cached per m. */
 std::vector<double> jZeros(unsigned m, double xmax) {
   struct Z {
     std::vector<double> list;
@@ -132,14 +132,23 @@ struct Disc {
   double x0, rad;
 };
 Disc beaterDisc(double x0, double rad) { return {x0, rad}; }
-/** A head mode's mean displacement over the beater's face: its value at the centre times 2 J1(k rad) / (k rad),
- *  exact for a solution of Helmholtz's equation (src/kick/model.js discWeight: 12 x 32 samples aliased). */
+/**
+ * A head mode's mean displacement over the beater's face: how hard a stroke there pushes it. A mode solves Helmholtz's
+ * equation (k = j / a), and the mean of any solution over a disc is its value at the centre times 2 J1(k rad) / (k rad):
+ * exact. (It was sampled at 12 x 32 points, ~2.5 mm apart: the modes whose ripple matched them, ~7 kHz on a 22" kick, came
+ * out up to 33 dB too strong, and crowded the kept bank.)
+ */
 double discWeight(const BesselTable &T, unsigned m, double j, double a, double norm, const Disc &d) {
   const double kr = (j * d.rad) / a;
   return norm * T.at(m, (j * d.x0) / a) * (kr < 1e-9 ? 1 : (2 * T.at(1, kr)) / kr);
 }
 
-/** The close mic over the batter: Rayleigh's integral without the travel time (src/kick/model.js closeMic). */
+/**
+ * A close mic over the batter, Rayleigh's integral without the travel time: the pressure is sum_i TOP_i a_i'' with
+ * TOP_i = rho / (2 pi) * int phi_i(x') / |x - x'| dA' (the head in a baffle). For the mic at angle 0, the angular integral
+ * of cos(m theta') / R is done once per order m and radius, then each mode needs one sum over r. Fills TOP0 (batter modes;
+ * the resonant head is far from the mic).
+ */
 void closeMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0) {
   constexpr unsigned NT = 96;
   const double rm = fm * a;
@@ -150,7 +159,9 @@ void closeMic(const std::vector<HeadMode> &kept, double a, double fm, double hm,
     mmax = std::max(mmax, md.m);
     if (md.head == 0) jmax = std::max(jmax, md.j);
   }
-  // two rings per radian of the highest mode's ripple (src/kick/model.js closeMic: 48 aliased into a whistle)
+  // rings across the radius: two per radian of the highest mode's ripple (a mode J_m(j r/a) turns j radians from the centre
+  // to the rim). With a fixed 48, the modes whose ripple matched the rings' spacing (~7 kHz on a 22" kick) stopped
+  // cancelling and came out 20-40 dB too loud: a whistle in the click
   const unsigned NR = std::max(48u, unsigned(std::ceil(2 * jmax)));
   std::vector<double> ang(std::size_t(mmax + 1) * NR, 0);
   for (unsigned ir = 0; ir < NR; ir++) {
@@ -191,7 +202,7 @@ std::vector<T> mixed(const LugShapes *lugs, std::vector<T> w) {
   return out;
 }
 
-/** How much of a tone at w the inside mic hears straight from the head (src/kick/model.js above). */
+/** How much of a tone at w the inside mic hears straight from the head: none well below cut (Hz), all of it well above. */
 double above(double w, double cut) {
   if (!(cut > 0)) return 1;
   const double x = (2 * PI * cut) / w, r = x * x, r3 = r * r * r;
@@ -218,7 +229,16 @@ RESONANT_WIDE void ringSums(std::size_t NF, std::size_t nm, std::size_t NT, cons
       s[t] = y * dc[t] + x * ds[t];
     }
 }
-/** The close mic with the time sound takes to it from each point of the head (src/kick/model.js travelMic). */
+/**
+ * The mic over the batter with the time sound takes to it from each point of the head: p(t) = rho / (2 pi) int
+ * a''(t - R/c) / R. A mode rings at one frequency, so a delay turns it: the pressure is sum_i TOP_i a_i'' + TOS_i a_i' with
+ * TOP the integral of cos(w R/c) / R and TOS w times that of sin(w R/c) / R (R from the head's nearest point: the delay all
+ * share is left out). The mic inside the shell (cut: Hz) hears the head this way only above the coupled air's modes, which
+ * bring what is below: each mode's share fades in round there; and the delay stays, to lie right with them. The integral
+ * round the head is done at every 200 Hz and read between with a cubic; its phase is taken from the middle distance, so it
+ * turns slowly from one frequency to the next. The bottom head (head 1), off the floor, the same way (share: of what comes
+ * back).
+ */
 void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0, std::vector<float> &TOS0, double cut = 0, int head = 0,
                double share = 1) {
   double jm = 0, wm = 0;
@@ -284,7 +304,11 @@ void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm
     TOS0[i] = float(k * (y * co + x * si) * md.w);
   }
 }
-/** A set of weights without its dust: what is under 1e-9 of the largest is 0 (src/kick/model.js clean). */
+/**
+ * A set of weights without its dust: what is under 1e-9 of the largest (180 dB) is a mode the stroke or the mic misses, and
+ * 0. Near a head's centre that is a third of them, some so small (subnormal) that many processors take 100 times longer
+ * over each.
+ */
 std::vector<float> clean(std::vector<float> w) {
   double big = 0;
   for (const float x : w) big = std::max(big, double(std::fabs(x)));
@@ -292,7 +316,10 @@ std::vector<float> clean(std::vector<float> w) {
     if (double(std::fabs(x)) < 1e-9 * big) x = 0;
   return w;
 }
-/** The close mic's weights, TOP then TOS, for a mic at angle psi from the stroke's direction (src/kick/model.js micTurn). */
+/**
+ * The close mic's weights when it sits at angle psi from the stroke's direction: the modes are cos(m theta), turning with
+ * the stroke; those the lugs make stay where they are, and the mic at its own angle to them. TOP then TOS.
+ */
 std::vector<float> micTurn(const KickModel &K, double psi) {
   const std::size_t low = K.lugs ? K.lugs->shapes.size() : 0;
   const double own = (K.P.topMic ? (*K.P.topMic)[2] : 0) + K.P.lugTurn;
@@ -328,7 +355,7 @@ std::vector<float> landing(const KickModel &K, double x0, double phi) {
 
 /** One drum's six lugs: how far each is from the mean tension, in standard deviations. */
 constexpr double LUGS[6] = {-0.609318, -0.145514, 1.641788, 0.665156, -1.571396, 0.019285};
-constexpr double LOW = 20;   // shapes with j below this feel the lugs (src/kick/model.js)
+constexpr double LOW = 20;   // shapes with j below this feel the lugs; the finer ones mix too little to hear (0.2-0.5 dB, no pitch)
 
 /** Gauss-Legendre nodes and weights on 0..1. */
 struct Gauss {
@@ -352,7 +379,13 @@ struct Gauss {
   }
 };
 
-/** The low shapes of a head whose lugs are not equally tight (src/kick/model.js lugShapes); one for each spread, kept. */
+/**
+ * The low shapes of a head whose lugs are not equally tight. The tension in the head's plane obeys Laplace's equation, so
+ * the lugs' unevenness reaches inwards as (r/a)^q cos(q theta), q = 1, 2, 3 (six lugs show no more). In units of the mean
+ * tension and the radius: the stiffness is j^2 on the diagonal plus spread K, K_ij = int f grad phi_i . grad phi_j over the
+ * even head's shapes; its eigenvectors are the uneven head's shapes. The tuning does not enter: one for all. One for each
+ * spread, kept.
+ */
 std::shared_ptr<const LugShapes> lugShapes(double spread) {
   static std::mutex lock;
   static std::map<double, std::shared_ptr<const LugShapes>> cache;
@@ -433,7 +466,11 @@ std::shared_ptr<const LugShapes> lugShapes(double spread) {
   return have = S;
 }
 
-/** How many times heavier the air makes a head's shape m, j (src/kick/model.js airMass). */
+/**
+ * How many times heavier the air makes a head's shape m, j (kg/m2 sig): a shape finer than the sound's wavelength holds the
+ * air near it, rho / k on each side. Inside, the shell's end closes it off (coth) and the coupled air modes below fmaxCav
+ * bring their part of it already; outside, the room's networks bring the fundamental's.
+ */
 double airMass(unsigned m, double j, double sig, const KickParams &P) {
   const double k = j / P.a, kL = k * P.L, top = (2 * PI * P.fmaxCav) / C_AIR, e = pm::exp(-2 * kL);
   double got = 0;
@@ -444,7 +481,7 @@ double airMass(unsigned m, double j, double sig, const KickParams &P) {
   return 1 + ((RHO / k) * ((m == 0 && j < 3 ? 0 : 1) + std::max(0.0, (1 + e) / (1 - e) - got))) / sig;
 }
 
-/** What a head's shape m, j, moving at w, loses to the air on its open side, 1/s (src/kick/model.js radiates). */
+/** What a head's shape m, j, moving at w, loses to the air on its open side: Rayleigh's integral in the far field, 1/s. */
 double radiates(unsigned m, double j, double w, double norm, double Jm1, double a) {
   const double k = w / C_AIR;
   if (k * a < 0.25 * m) return 0;
@@ -461,7 +498,10 @@ double radiates(unsigned m, double j, double w, double norm, double Jm1, double 
   return ((RHO * C_AIR * k * k) / (8 * PI * PI)) * norm * norm * 4 * PI * PI * (m == 0 ? 2 * PI : PI) * s * (PI / 2);
 }
 
-/** Overlap of a head mode with an air mode's radial profile, times the angular factor (closed form). */
+/**
+ * Overlap of head mode (j, J_{m+1}(j)) with air mode radial profile J_m(s r/a), times the angular factor.
+ * int_0^a r J_m(s r/a) J_m(j r/a) dr = a^2 j J_m(s) J_m'(j) / (s^2 - j^2) with J_m'(j) = -J_{m+1}(j).
+ */
 double overlap(const HeadMode &mode, const AirMode &cm, double a) {
   const double ang = mode.m == 0 ? 2 * PI : PI;
   const double r = (a * a * mode.j * cm.Js * -mode.Jm1) / (cm.s * cm.s - mode.j * mode.j);
@@ -533,7 +573,7 @@ System kickSystem(const KickParams &P, double fs) {
   return sys;
 }
 
-/** The per-mode explicit scheme matched to the exact frequency and decay. */
+/** The per-mode explicit scheme matched to the exact frequency and decay: (1 + s0) u' = (2 - Kt) u - (1 - s0) u_ + h^2 F. */
 struct Coefs {
   double s0, Kt;
 };
@@ -543,7 +583,7 @@ Coefs coefs(double w, double dec, double h) {
   return {s0, 2 - 2 * R * pm::cos(wd * h) * (1 + s0)};
 }
 
-/** The main axes of a symmetric n x n matrix and their sizes (src/kick/model.js mainAxes). */
+/** The main axes of a symmetric n x n matrix (V's columns, the longest first) and their sizes, by Jacobi's rotations. */
 struct Axes {
   std::vector<double> V, size;
 };
@@ -579,9 +619,20 @@ Axes mainAxes(std::vector<double> C, unsigned n) {
 /** Which class of shapes, by how they are even or odd about the wires' axes. */
 unsigned wireClass(const HeadMode &md) { return 2 * unsigned(md.sg) + ((md.m + unsigned(md.sg)) & 1); }
 
-/** The snare wires (src/kick/model.js wireModel). */
+/**
+ * The snare wires: WIRES strings of POINTS points each, side by side across the bottom head's middle, along x, each point
+ * free to lift off the head and push back on it. The wires lie even about both axes, and so do the head's shapes (even or
+ * odd), so four sums over a quarter of the points, one for each class of shape, serve all of them: a quarter of the work.
+ * Across the wires the head is smooth, so a few combinations of each class's rows of points do for all ten (NV: 6 with
+ * shapes to 17 kHz, 4 to 8 kHz: what is left out is under 1% of the largest, 40 dB down).
+ *   WV    the combinations: how much of each a row is, class by class
+ *   FQ    each class's shapes in them, at the points of the quarter x > 0, y > 0 (rows: points)
+ *   GG    how far a push at one point moves the head at another within the step, in them, class by class
+ *   GS    the most a point can move for a push of 1 everywhere: what the solver's passes step by
+ * No two wires are alike: each has its own note and pull, always the same ones.
+ */
 WireModel wireModel(const KickParams &P, const std::vector<HeadMode> &kept, const std::vector<float> &UDH, double h) {
-  constexpr double WIRE_GAP = 0.0022;
+  constexpr double WIRE_GAP = 0.0022;   // m, from one wire to the next
   const auto [mass, hz, pull, touch, touchLoss, loss, bendLoss, uneven, len] = P.wires;
   const BesselTable &T = table();
   std::size_t first = 0;
@@ -617,7 +668,7 @@ WireModel wireModel(const KickParams &P, const std::vector<HeadMode> &kept, cons
       }
     axes[g] = mainAxes(std::move(C), HW);
     const std::vector<double> &size = axes[g].size;
-    NV = std::max(NV, unsigned(std::count_if(size.begin(), size.end(), [&](double s) { return s > 1e-4 * size[0]; })));
+    NV = std::max(NV, unsigned(std::count_if(size.begin(), size.end(), [&](double s) { return s > 1e-4 * size[0]; })));   // (sizes squared)
     at += N;
     W.ends[g] = unsigned(at);
   }
@@ -725,7 +776,7 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   const bool wired = P.wires[0] > 0;   // (the wires rattle on the bottom head at every pitch: all of its shapes, class by class)
   auto reach = [&](const HeadMode &md) {
     if (wired && md.head == 1) return true;
-    if (lugs && md.head == 0) return md.j <= LOW;   // (src/kick/model.js: the air pushes the finer ones too little to hear)
+    if (lugs && md.head == 0) return md.j <= LOW;   // (the air pushes the finer ones too little to hear)
     return airM.count(md.m) && md.w < 2 * PI * 2 * P.fmaxCav;
   };
   std::vector<HeadMode> byAir, rest;
@@ -812,6 +863,8 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   }
   K.rowPtr[NC] = std::int32_t(K.col.size());
 
+  // a mode's own loss; those off the axis (m > 0: no net volume, so the room's networks miss them) radiate too, once the head
+  // is no longer small beside the wavelength: ~(ka)^4, then level
   auto decay = [&](double w, unsigned m) {
     const double f = w / (2 * PI), x = f / 1000, ka = (w * a) / C_AIR, r = (ka * ka) * (ka * ka);
     return 6.9 / P.t60 + ((P.hfDb / 8.686) * (x * x)) / (1 + f / 500) + (m > 0 ? (P.radOff * r) / (1 + r) : 0);
@@ -858,7 +911,9 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
     K.K2[i] = float((2 * s0) / (1 + s0));
     K.UD[i] = float(1 / (1 + s0) / hv);
     K.UDH[i] = float((h * h) / (1 + s0) / hv);
-    K.LAM[i] = w < (2 * PI * fs) / 12 ? float(i < low ? lugs->jj[i] / (a * a) / P.sigB : md.lam) : 0.0f;   // (the highest do not glide: src/kick/model.js)
+    // the head's stretch raises the modes' pitch (LAM), but not those above fs/12 (4 kHz): nobody hears them glide, and a
+    // hard stroke on a slack head would raise them past what the step can follow (they rang at half the rate)
+    K.LAM[i] = w < (2 * PI * fs) / 12 ? float(i < low ? lugs->jj[i] / (a * a) / P.sigB : md.lam) : 0.0f;
     K.KIN[i] = float(md.head == 0 ? md.kin : 0);
     K.VOL[i] = float(md.vol);
     K.W[i] = float(w);
@@ -894,7 +949,9 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   const double kHz = 2 * PI * 1000;
   for (unsigned k = 0; k < NC; k++) {
     const AirMode &cm = sys.cav[k];
-    // the air modes take the plain central-difference stiffness h^2 w^2: the explicit coupling stays stable
+    // the air modes take the plain central-difference stiffness h^2 w^2 (not the exact-frequency one): with it the coupled
+    // quadratic form is h^2 |w q + C a|^2 + sum Kt a^2, never negative, so the explicit coupling is stable (exact-frequency
+    // air modes made a zero-stiffness port or a slack head grow); the frequency error is < 0.2%
     const double s0 = coefs(cm.w, P.airLoss[0] > 0 ? P.airLoss[0] + P.airLoss[1] * ((cm.w / kHz) * (cm.w / kHz))
                                                  : cm.w / (2 * P.cavQ) + 0.3, h).s0,
                  Kt = h * h * cm.w * cm.w;
@@ -906,12 +963,12 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
                        pm::cos((cm.p * PI * mz) / P.L);
     K.OUT[k] = float(psi * std::sqrt(cm.sk));
   }
-  // tension modulation: V = beta G^2 per head, beta = E H / (8 (1 - nu) area)
+  // tension modulation: V = beta G^2 per head, G = sum lam u^2, beta = E H / (8 (1 - nu) area)
   const double area = PI * a * a;
   K.betaB = (P.E * P.HB) / (8 * (1 - P.nu) * area);
   K.betaR = (P.E * P.HR) / (8 * (1 - P.nu) * area);
   K.stretch = 1 + (2 * P.friction) / h;
-  // room: a monopole network on the total outward volume velocity, and one per face
+  // room: a monopole network on the total outward volume velocity, and one per face (see the kernel)
   const double Mm = (RHO * 0.6133) / (PI * a), Rm = (4 * PI * C_AIR * Mm * Mm) / RHO;
   const double Rf = (RHO * C_AIR) / area, Cf = a / C_AIR / Rf;
   K.room = {Mm, Rm, Mm, Rf, Cf};

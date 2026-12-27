@@ -1,13 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { skip, StringEngine } from '../engine.js';
-import { guitarModel, bassModel } from '../../src/strings/model.js';
-import { guitar, bass } from '../../src/instruments/strings.js';
+import { skip, StringEngine, strings } from '../engine.js';
 import { rms } from './helpers.js';
 
-const fs = 48000;
+const fs = 48000, guitar = strings('guitar'), bass = strings('bass');
 const make = (m) => { const e = new StringEngine(); e.setModel(m); return e; };
-const G = (opts) => make(guitarModel({}, fs, undefined, opts));
+const G = (opts) => make(guitar.model({ fs, opts }));
 const cents = (f, ref) => 1200 * Math.log2(f / ref);
 const pick = { force: 0.6, x: 0.09, width: 0.002, time: 0.003 };
 function peakHz(x, i0, n, lo, hi, step = 0.02) {
@@ -56,11 +54,11 @@ test('the frets: a string swinging wide rattles on them; a gentle one never meet
 });
 
 test('slap and pop: the bass rattles; legato placement keeps to the ringing string', { skip }, () => {
-  const e = make(bassModel({}, fs));
+  const e = make(bass.model({ fs }));
   e.pluck(0, bass.pluckHow({ hand: 'slap' }, 0, 0, 0.9));
   e.pluck(3, bass.pluckHow({ hand: 'slap' }, 3, 0, 0.9), 4800);
   const y = Float32Array.from(e.run(fs).pickup);
-  const f = make(bassModel({}, fs)); f.c.set('Kf', 0);   // the same without its frets
+  const f = make(bass.model({ fs })); f.c.set('Kf', 0);   // the same without its frets
   f.pluck(0, bass.pluckHow({ hand: 'slap' }, 0, 0, 0.9));
   f.pluck(3, bass.pluckHow({ hand: 'slap' }, 3, 0, 0.9), 4800);
   const z = Float32Array.from(f.run(fs).pickup);

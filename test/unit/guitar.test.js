@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { skip, StringEngine, StringAmp } from '../engine.js';
-import { guitarModel, GUITAR_DEFAULTS } from '../../src/strings/model.js';
-import { guitar, CHORDS } from '../../src/instruments/strings.js';
+import { skip, StringEngine, StringAmp, strings } from '../engine.js';
+import { CHORDS } from '../../src/instruments/strings.js';
 import { rms } from './helpers.js';
 
 const fs = 48000;
-const make = () => { const e = new StringEngine(); e.setModel(guitarModel({}, fs)); return e; };
+const STRINGS = [['E', 82.407], ['A', 110], ['D', 146.83], ['G', 196], ['B', 246.94], ['e', 329.63]];   // each open string's pitch (Hz)
+const guitar = strings('guitar');
+const make = () => { const e = new StringEngine(); e.setModel(guitar.model({ fs })); return e; };
 const cents = (f, ref) => 1200 * Math.log2(f / ref);
 function peakHz(x, i0, n, lo, hi, step = 0.01) {
   let best = 0, bf = 0;
@@ -19,12 +20,12 @@ function peakHz(x, i0, n, lo, hi, step = 0.01) {
 }
 
 test('guitar: open strings and fretted notes in tune (a soft pick)', { skip }, () => {
-  GUITAR_DEFAULTS.strings.forEach((s, i) => {
+  STRINGS.forEach(([name, hz], i) => {
     for (const fret of [0, 7]) {
       const e = make(); e.fret(i, fret); e.pluck(i, { force: 0.3, x: 0.09, width: 0.002, time: 0.003 });
-      const x = Float32Array.from(e.run(fs).pickup), want = s.f * 2 ** (fret / 12);
+      const x = Float32Array.from(e.run(fs).pickup), want = hz * 2 ** (fret / 12);
       const f = peakHz(x, fs / 4, 16384, want * 0.98, want * 1.02);
-      assert.ok(Math.abs(cents(f, want)) < 3, `${s.name} fret ${fret}: ${f.toFixed(2)} Hz vs ${want.toFixed(2)}`);
+      assert.ok(Math.abs(cents(f, want)) < 3, `${name} fret ${fret}: ${f.toFixed(2)} Hz vs ${want.toFixed(2)}`);
     }
   });
 });

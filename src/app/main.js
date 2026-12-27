@@ -36,7 +36,7 @@ let voice = null, paused = false;
 const isStrings = (v) => v?.spec.kind === 'strings';
 const drawable = (v) => !!v && (!!v.grid || isStrings(v));
 /** How a string instrument is drawn and pointed at: its strings' count and names, scale, frets, pickups. */
-const stringLook = (spec) => ({ n: spec.open.length, names: spec.stringNames, scale: spec.scale, frets: spec.maxFret, pickups: [spec.def.pickups.neck, spec.def.pickups.bridge] });
+const stringLook = (spec) => ({ n: spec.open.length, names: spec.stringNames, scale: spec.scale, frets: spec.maxFret, pickups: spec.pickups });
 /** The picture for a voice: its grid, or (a string instrument) none: it draws its strings. */
 let shownGrid = null;
 function showVoice(v) {

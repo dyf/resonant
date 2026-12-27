@@ -1,17 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { besselJ, besselJZeros, besselJpZeros } from '../../src/kick/bessel.js';
-import { kickModel } from '../../src/kick/model.js';
-import { skip, KickEngine } from '../engine.js';
-import { kick } from '../../src/instruments/kick.js';
-import { eigh } from '../../src/modal/eigh.js';
+import { skip, KickEngine, besselJAll, drum, eigh, plainDrum } from '../engine.js';
 import { rms } from './helpers.js';
 
+const kick = drum('kick'), tom = drum('tom');
 const UI = { tension: 0.4, damp: 0.3, hard: 0.55, reso: 0.2, port: 0 };
 
-function play(ui, { fs = 48000, v = kick.speed(1), hold = 0, seconds = 1, model } = {}) {
+function play(ui, { fs = 48000, v = kick.speed(1), hold = 0, seconds = 1 } = {}) {
   const e = new KickEngine();
-  e.setModel(model ?? kick.build(ui, fs)); e.setBeater(kick.beater(ui.hard)); e.stroke(v, hold);
+  e.setModel(kick.model(ui, fs)); e.setBeater(kick.beater(ui.hard)); e.stroke(v, hold);
   return e.run(Math.round(fs * seconds));
 }
 
@@ -28,23 +25,25 @@ function peakHz(x, fs, i0, n, lo, hi) {
 
 test('Bessel functions and zeros match reference values', { skip }, () => {
   for (const [m, x, want] of [[0, 0.5, 0.938469807240813], [3, 10.3, 0.1251569291051932], [40, 250.7, -0.01075876419168025], [12, 33.3, -0.14176858670873543]]) {
-    assert.ok(Math.abs(besselJ(m, x) - want) < 1e-12, `J_${m}(${x})`);
+    assert.ok(Math.abs(besselJAll(x, m)[m] - want) < 1e-12, `J_${m}(${x})`);
   }
-  assert.deepEqual(besselJZeros(0, 9).map((z) => +z.toFixed(8)), [2.40482556, 5.52007811, 8.65372791]);
-  assert.deepEqual(besselJpZeros(1, 6).map((z) => +z.toFixed(8)), [1.84118378, 5.33144277]);
+  // an even head's shapes are at the zeros of J_m, the shell's air at those of J_m'
+  const m = plainDrum(), to8 = (xs) => xs.map((x) => +x.toFixed(8)), first = (xs) => [...new Set(to8(xs))].sort((a, b) => a - b);
+  assert.deepEqual(first(m.kept.filter((md) => md.m === 0).map((md) => md.j)).slice(0, 3), [2.40482556, 5.52007811, 8.65372791]);
+  assert.deepEqual(first(m.cav.filter((c) => c.m === 1).map((c) => c.s)).slice(0, 2), [1.84118378, 5.33144277]);
 });
 
 test('kick: the coupled heads-and-air frequencies match the NumPy prototype', { skip }, () => {
   // the lowest coupled modes (m <= 2 heads below 800 Hz, all air modes) of a 22 x 16 kick, heads at 50 and 55 Hz in vacuo
-  const m = kickModel({ fB: 50, fR: 55 });
-  const sel = []; m.kept.forEach((md, i) => { if (md.m <= 2 && m.W[i] < 2 * Math.PI * 800) sel.push(i); });
+  const m = plainDrum({ fB: 50, fR: 55 }), W = m.array('W'), CW = m.array('CW'), { rowPtr, col, val } = m.coupling;
+  const sel = []; m.kept.forEach((md, i) => { if (md.m <= 2 && W[i] < 2 * Math.PI * 800) sel.push(i); });
   const n = sel.length + m.NC, A = new Float64Array(n * n), pos = new Map(sel.map((i, r) => [i, r]));
-  sel.forEach((i, r) => { A[r * n + r] = m.W[i] ** 2; });
+  sel.forEach((i, r) => { A[r * n + r] = W[i] ** 2; });
   for (let k = 0; k < m.NC; k++) {
     const c = new Float64Array(sel.length);
-    for (let o = m.rowPtr[k]; o < m.rowPtr[k + 1]; o++) { const r = pos.get(m.col[o]); if (r !== undefined) c[r] = m.val[o]; }
-    const q = sel.length + k; A[q * n + q] = m.CW[k] ** 2;
-    for (let r = 0; r < sel.length; r++) { A[r * n + q] = A[q * n + r] = m.CW[k] * c[r]; for (let s = 0; s < sel.length; s++) A[r * n + s] += c[r] * c[s]; }
+    for (let o = rowPtr[k]; o < rowPtr[k + 1]; o++) { const r = pos.get(col[o]); if (r !== undefined) c[r] = val[o]; }
+    const q = sel.length + k; A[q * n + q] = CW[k] ** 2;
+    for (let r = 0; r < sel.length; r++) { A[r * n + q] = A[q * n + r] = CW[k] * c[r]; for (let s = 0; s < sel.length; s++) A[r * n + s] += c[r] * c[s]; }
   }
   const f = Array.from(eigh(A, n).values).map((v) => Math.sqrt(Math.max(v, 0)) / (2 * Math.PI)).filter((x) => x > 1).slice(0, 11);
   const want = [44.8, 72.2, 77.1, 102.0, 102.1, 110.0, 114.7, 142.0, 154.2, 168.1, 173.5];   // test/../kickproto validate (NumPy, SciPy Bessel)
@@ -94,9 +93,9 @@ test('kick: a buried stroke mutes the boom', { skip }, () => {
 
 test('kick: changing the model mid-ring keeps the sound going', { skip }, () => {
   const e = new KickEngine();
-  e.setModel(kick.build(UI, 48000)); e.setBeater(kick.beater(UI.hard)); e.stroke(kick.speed(1));
+  e.setModel(kick.model(UI)); e.setBeater(kick.beater(UI.hard)); e.stroke(kick.speed(1));
   const a = e.run(9600).front.slice();   // run() returns views of the engine's buffers
-  e.setModel(kick.build({ ...UI, damp: 0.31 }, 48000));
+  e.setModel(kick.model({ ...UI, damp: 0.31 }));
   const b = e.run(2400).front;
   const before = rms(a, 9600 - 960, 960), after = rms(b, 0, 960);
   assert.ok(Math.abs(Math.log(after / before)) < Math.log(1.5), `${before.toExponential(2)} -> ${after.toExponential(2)}`);
@@ -104,38 +103,34 @@ test('kick: changing the model mid-ring keeps the sound going', { skip }, () => 
 
 test('kick: runs faster than real time', { skip }, () => {
   const e = new KickEngine();
-  e.setModel(kick.build({ ...UI, tension: 0 }, 48000)); e.stroke(kick.speed(1));
+  e.setModel(kick.model({ ...UI, tension: 0 })); e.stroke(kick.speed(1));
   const t0 = performance.now(); e.run(48000); const ms = performance.now() - t0;
   assert.ok(ms < 1000, `1 s of sound took ${ms.toFixed(0)} ms`);
 });
 
-test('toms: the two-head model at tom sizes rings lower the bigger the drum, at a sensible level', { skip }, async () => {
-  const { tom } = await import('../../src/instruments/tom.js');
+test('toms: the two-head model at tom sizes rings lower the bigger the drum, at a sensible level', { skip }, () => {
   const got = [10, 12, 16].map((size) => {
-    const ui = { size, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 }, m = tom.build(ui, 48000);
+    const ui = { size, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 };
     const e = new KickEngine();
-    e.setModel(m); e.setBeater(tom.beater(ui.hard)); e.stroke(tom.speed(1), 0);
-    const x = e.run(24000).front, peak = x.reduce((a, v) => Math.max(a, Math.abs(v)), 0) * tom.outGain.front;
+    e.setModel(tom.model(ui)); e.setBeater(tom.beater(ui.hard)); e.stroke(tom.speed(1), 0);
+    const x = e.run(24000).front, peak = x.reduce((a, v) => Math.max(a, Math.abs(v)), 0) * tom.outGain('front');
     assert.ok(peak > 0.15 && peak < 1, `${size}": peak ${peak}`);
     assert.ok(e.beaterState.Fc === 0, 'the stick has left the head');
-    return tom.tones(m).boom;
+    return peakHz(x, 48000, 2400, 12000, 40, 300);
   });
   assert.ok(got[0] > got[1] && got[1] > got[2], `fundamentals ${got}`);
   assert.ok(got[0] > 120 && got[0] < 220 && got[2] > 55 && got[2] < 100, `fundamentals ${got}`);
 });
 
-test('toms: where the stick lands changes the sound; the centre leaves the ring modes alone', { skip }, async () => {
-  const { tom } = await import('../../src/instruments/tom.js');
-  const { strikeWeights, micWeights } = await import('../../src/kick/model.js');
-  const ui = { size: 12, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 }, m = tom.build(ui, 48000);
-  const centre = strikeWeights(m, 0), edge = strikeWeights(m, 0.8);
+test('toms: where the stick lands changes the sound; the centre leaves the ring modes alone', { skip }, () => {
+  const ui = { size: 12, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 }, m = tom.model(ui), low = m.low;
+  const centre = m.strikeWeights(0), edge = m.strikeWeights(0.8);
   // (the finer shapes, an even head's: the lugs mix the low ones, a little of each in every one)
-  m.kept.forEach((md, i) => { if (i >= m.lugs.shapes.length && md.m >= 2 && md.head === 0) assert.ok(Math.abs(centre[i]) < 1e-3 * Math.max(...edge.map(Math.abs)), `mode m=${md.m} at the centre`); });
-  assert.ok(strikeWeights(m, 0.8) === edge, 'cached');
+  m.kept.forEach((md, i) => { if (i >= low && md.m >= 2 && md.head === 0) assert.ok(Math.abs(centre[i]) < 1e-3 * Math.max(...edge.map(Math.abs)), `mode m=${md.m} at the centre`); });
   const hit = (w) => {
     const e = new KickEngine();
-    e.setModel(m); e.setBeater(tom.beater(ui.hard)); e.setKin(w); e.setTop(micWeights(m, 0)); e.setOutside({ front: 0, top: 1 }); e.stroke(tom.speed(1), 0);
-    return Float32Array.from(e.run(9600).front, (v) => v * tom.outGain.top);   // the close mic
+    e.setModel(m); e.setBeater(tom.beater(ui.hard)); e.setKin(w); e.setTop(m.micWeights(0)); e.setOutside({ front: 0, top: 1 }); e.stroke(tom.speed(1), 0);
+    return Float32Array.from(e.run(9600).front, (v) => v * tom.outGain('top'));   // the close mic
   };
   // the close mic hears the ring modes an off-centre stroke sets going: the two sounds differ in shape, not just level
   const xc = hit(centre), xe = hit(edge);

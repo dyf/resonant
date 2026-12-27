@@ -336,17 +336,19 @@ API unsigned rs_kick_size(const KickPtr *m, int what) {
   if (what >= 8) return !k.wires ? 0 : what == 8 ? k.wires->QP : what == 9 ? k.wires->NV : k.wires->ends[std::size_t(what - 10)];
   return v[what];
 }
-API const float *rs_kick_array(const KickPtr *m, const char *name) {
+// one of its arrays, how long it is in n
+API const float *rs_kick_array(const KickPtr *m, const char *name, unsigned *n) {
   const KickModel &k = **m;
   const std::map<std::string, const std::vector<float> *> a = {{"A1", &k.A1}, {"A2", &k.A2}, {"K1", &k.K1}, {"K2", &k.K2},
     {"UD", &k.UD}, {"UDH", &k.UDH}, {"LAM", &k.LAM}, {"KIN", &k.KIN}, {"VOL", &k.VOL}, {"W", &k.W}, {"TOP0", &k.TOP0}, {"TOS0", &k.TOS0}, {"TOS", &k.TOS},
     {"TOP", &k.TOP}, {"CW", &k.CW}, {"B1", &k.B1}, {"B2", &k.B2}, {"CUDH", &k.CUDH}, {"OUT", &k.OUT}, {"val", &k.val}};
   if (const WireModel *w = k.wires ? &*k.wires : nullptr) {
     const std::map<std::string, const std::vector<float> *> b = {{"WV", &w->WV}, {"FQ", &w->FQ}, {"GG", &w->GG}, {"GS", &w->GS}, {"wc", &w->wc}, {"wp", &w->wp}};
-    if (auto it = b.find(name); it != b.end()) return it->second->data();
+    if (auto it = b.find(name); it != b.end()) return *n = unsigned(it->second->size()), it->second->data();
   }
   auto it = a.find(name);
-  return it == a.end() ? nullptr : it->second->data();
+  if (it == a.end()) return nullptr;
+  return *n = unsigned(it->second->size()), it->second->data();
 }
 API const std::int32_t *rs_kick_index(const KickPtr *m, int what) { return what == 0 ? (*m)->rowPtr.data() : (*m)->col.data(); }
 API double rs_kick_scalar(const KickPtr *m, const char *name) {
@@ -780,6 +782,8 @@ API const char *rs_settings_json(const Settings *s) {
   return (out += "}").c_str();
 }
 
+// a drum's parameters from its settings, to change (rs_kickp_set) and make a model of
+API KickParams *rs_kickp_for(const char *inst, const Settings *ui) { return new KickParams(kickModelParams(inst, *ui)); }
 API const char *rs_kick_params_json(const char *inst, const Settings *ui) {
   const KickParams P = kickModelParams(inst, *ui);
   out = "{\"a\":" + json(P.a) + ",\"L\":" + json(P.L) + ",\"sigB\":" + json(P.sigB) + ",\"sigR\":" + json(P.sigR) + ",\"HB\":" + json(P.HB) +
@@ -803,11 +807,21 @@ API double rs_kick_hold(const char *inst) { return kickHold(inst); }
 API double rs_kick_out_gain(const char *inst, const char *mic) { return kickOutGain(inst, mic); }
 API const char *rs_kick_mic_default(const char *inst) { return (out = kickMicDefault(inst)).c_str(); }
 
-// out: age, pickup, action / tone, drive, mid, inGain (nan: unset) / x, width, angle, force, time
+// what the page and the kernels know of a string instrument by themselves (src/strings/necks.js)
+API const char *rs_strings_json(const char *inst) {
+  const StringsDef &d = stringsDef(inst);
+  std::vector<double> open(d.open.begin(), d.open.end());
+  out = "{\"scale\":" + json(d.P->scale) + ",\"frets\":" + json(double(d.P->frets)) + ",\"reach\":" + json(double(d.P->reach)) + ",\"pickups\":{\"neck\":" +
+        json(d.P->pickups.neck) + ",\"bridge\":" + json(d.P->pickups.bridge) + "},\"open\":" + jsonList(open) + ",\"strings\":[";
+  for (const StringSpec &s : d.P->strings) out += (out.back() == '[' ? "" : ",") + json(s.name);
+  return (out += "]}").c_str();
+}
+// out: age, pickup, action / tone, drive, mid, inGain (nan: unset), the gain after the amp / x, width, angle, force, time, slip
 API void rs_string_tables_for(const char *inst, const Settings *ui, double *o) { const TableOpts t = stringTablesFor(inst, *ui); o[0] = t.age; o[1] = t.pickup; o[2] = t.action; }
 API void rs_string_amp_for(const char *inst, const Settings *ui, double *o) {
   const AmpKnobs k = stringAmpFor(inst, *ui);
   o[0] = k.tone.value_or(NAN); o[1] = k.drive.value_or(NAN); o[2] = k.mid.value_or(NAN); o[3] = k.inGain.value_or(NAN);
+  o[4] = stringsDef(inst).outGain;
 }
 API void rs_string_pluck_how(const char *inst, const Settings *ui, unsigned s, int fret, double vel, int pull, double *o) {
   const Pluck p = pull ? pullHow(inst, *ui, s, fret) : pluckHow(inst, *ui, s, fret, vel);

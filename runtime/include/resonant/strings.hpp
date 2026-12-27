@@ -1,6 +1,27 @@
-// The strings (docs/native.md, step 3, module 7; src/strings/model.js): the bass's and the guitar's
-// strings as modes, each stopped at a fret, and the engine that plays them on their assembly (src/parts/strings.js)
-// through the generic host (assembly.hpp).
+// Strings as modes, for the bass and the guitar, each stopped at a fret, and the engine that plays them on their assembly
+// (src/parts/strings.js) through the generic host (assembly.hpp).
+//
+// Each string is pinned at the bridge and at the fret (or the nut) that stops it: a stiff string of speaking length L,
+// tension T, mass per length mu, bending stiffness EI:
+//   w_n = c k_n sqrt(1 + (EI/T) k_n^2),  k_n = n pi / L,  c = sqrt(T / mu)
+// with mode shapes sin(k_n x), x measured from the bridge (where the pickups and the plucking hand stay), in two
+// polarizations: vertical (towards the frets and the pickups' poles) and horizontal (along the body). The modes are
+// normalised to unit modal mass: displacement u(x) = sum a_n psi_n(x), psi_n = sqrt(2/(mu L)) sin k_n x.
+//
+// Losses per mode: sigma(f) = s0 + s1 f + sn f / f_open + s2 f^2 (air, internal friction, the windings; all but s0 grow as
+// strings age; sn: by overtone, the same on every string), more up and down (vertical), where the neck also takes energy at
+// its own two resonances (necks): sigma += (T / L) Re Y(f), Y the neck's mobility at the string's end. Tension modulation
+// (Kirchhoff-Carrier): V = EA/(8 L) (int u_x^2)^2 = beta G^2, G = sum LAM_n a_n^2, LAM_n = k_n^2 / mu, beta = EA / (8 L).
+//
+// What the engine needs for each string at each fret (stringTables): the update coefficients K1, K2, UD, UDH (as the
+// drum's), LAM, and each pickup's weights PA, PB (the string's displacement over its pole). For each pluck, the plucking
+// hand's weights PLK.
+//
+// The frets (fretTables): a string stopped at a fret has the others at x_j = L 2^(-j/12) from the bridge, j = 1 the next
+// one up, so mode n's shape there is sin(n pi 2^(-j/12)): one table for every string at every fret. The action is how high
+// the string sits above the frets, given at the 12th fret of the open string (a12); the saddle twice that above the fret
+// plane, the string a straight line from the fret it is stopped at (or the nut) to the saddle, plus a little relief (the
+// neck's bow, deepest midway): gap_j = 2 a12 (1 - 2^(-j/12)) + relief sin(pi x_j / scale).
 #pragma once
 #include <array>
 #include <memory>
@@ -23,14 +44,18 @@ struct Pickups {
 struct NeckMode {
   double f, Q, kg;
 };
-/** An instrument (src/strings/model.js BASS_DEFAULTS, GUITAR_DEFAULTS). */
+/** An instrument: its values fitted to recordings straight from the pickups (docs/instruments.md; bassDefaults, guitarDefaults). */
 struct StringParams {
   std::string name;
-  double scale = 0;
+  double scale = 0;                                // the open strings' length (m)
   int frets = 0;
-  double muRef = 0;
+  double muRef = 0;                                // the mass per length the pickups' level is given for (kg/m)
   std::vector<StringSpec> strings;
-  double s0 = 0, s1 = 0, sn = 0, s2 = 0, vertical = 0, give = 0, split = 0, fmax = 0;
+  double s0 = 0, s1 = 0, sn = 0, s2 = 0;           // losses: 1/s; per Hz; per overtone; per Hz^2
+  double vertical = 0;                             // the vertical polarization's losses relative to the horizontal's
+  double give = 0;                                 // how far the bridge moves (m a newton): the strings ring each other through it (0: they don't)
+  double split = 0;                                // the horizontal polarization's frequencies, a little higher (the bridge's stiffness)
+  double fmax = 0;                                 // modes kept up to (Hz, open string)
   std::vector<NeckMode> necks;
   int reach = 0;                 // how many frets past the one it is stopped at a string can meet
   double relief = 0, touch = 60;   // the neck's bow (m); how fast the finger damps the string it holds (1/s)
@@ -51,20 +76,38 @@ inline std::size_t tableCount(const StringParams &P) { return STRING_TABLES.size
 /** Per-mode tables, in STRING_TABLES order. */
 using StringTables = std::array<std::vector<float>, 8>;
 
+/** The fret's speaking length: equal temperament from the bridge. */
 double fretLength(double fret, double scale);
+/** Modes per polarization for each string: those under fmax when open. */
 std::vector<unsigned> modeCounts(const StringParams &P);
-/** What every string shares at the frets (src/strings/model.js fretTables); row: the most modes a string has. */
+/**
+ * What every string shares at the frets (reach of them past the one it is stopped at; row: the most modes a string has).
+ * SZ: each mode's shape at each; FH: the action's part of the gap there; QF: how far the string can be there for its stretch
+ * (sum SZ^2 / n^2); and by the fret a string is stopped at (0: open): FR, the neck's bow there; BF, 2 L / pi^2 (with QF, the
+ * most a string can move at a fret, squared, for its G); NW, how much larger its modes' norm is than open.
+ */
 struct FretTables {
   std::vector<float> SZ, FH, QF, FR, BF, NW;
 };
 FretTables fretTables(const StringParams &P, unsigned row);
+/** The neck's mobility at a string's end, its real part (m/s a newton): what takes energy from a string at w. */
 double neckMobility(const StringParams &P, double w);
+/** What a pickup makes of a string's motion over its poles: a gain that keeps a small swing's level that of its velocity. */
 double pickupGain(const StringParams &P, unsigned si);
-/** String si's 2N modes' tables stopped at a fret, written at offset o; its beta (scaled by h^2). */
+/**
+ * String si's tables stopped at a fret (fs: the simulation rate; age scales the losses that grow with it), written at
+ * offset o (2N modes: N vertical, then N horizontal). Modes above fs/4 or fmax x 2 are made inert (K1 = 2, K2 = 1,
+ * UDH = 0: they hold zero). Returns beta (scaled by h^2) for the tension modulation.
+ */
 double stringTables(const StringParams &P, unsigned si, unsigned N, int fret, double fs, StringTables &out,
                         std::size_t o, const TableOpts &opts = {});
+/**
+ * The plucking hand's weights on one string (2N modes): a force spread over width (m) at x (m from the bridge), at an angle
+ * (radians from the vertical) between the polarizations.
+ */
 void pluckWeights(const StringParams &P, unsigned si, unsigned N, double L, double x, double width, double angle,
                   std::span<float> out);
+/** The string's stiffness at a point (N/m): how hard a finger pulls for a given displacement there. */
 double pointStiffness(const StringParams &P, unsigned si, double L, double x);
 
 struct StringModel {
@@ -77,6 +120,7 @@ struct StringModel {
   StringTables t;
   TableOpts opts;
 };
+/** A fresh model of an instrument: every string at its fret (none given: open), tables for all. */
 StringModel stringModel(const StringParams &P, double fs = 48000, std::vector<int> frets = {}, const TableOpts &opts = {});
 
 /** A stringModel as its assembly's model. */

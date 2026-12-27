@@ -1,6 +1,7 @@
 /**
  * The engine's test build (dist/runtime/runtime_test.mjs, npm run runtime) for tests in Node: the module, memory
- * helpers, and cppCore, a grid core on the C++ as the tests drive it.
+ * helpers, cppCore (a grid core on the C++ as the tests drive it), and the drums' and strings' models and engines (drum,
+ * strings).
  *
  *   import { rt, skip, cppCore } from '../engine.js';
  *   test('...', { skip }, () => { const core = cppCore(spec); core.setup(grid); core.run(k, P, ex, K, fs); });
@@ -162,33 +163,98 @@ export class Bus {
   run(n) { rt._rs_dsp_bus_run(this.h, this.buf, this.buf + 4 * this.most, this.buf + 8 * this.most, n); }
   close() { rt._rs_dsp_free(this.h); rt._free(this.buf); }
 }
-// ---- the strings' and the kick's engines
+// ---- what the instruments' controls set
 
-/** The engine's string model for a JavaScript one (its P, rate, frets and table options), built by the engine. */
-function cppStringModel(m) {
-  const h = rt._rs_strp_new(m.P.name === 'guitar' ? 1 : 0);
+const setAll = (h, set, values, what) => {
+  for (const [k, v] of Object.entries(values)) if (withStr(k, (s) => set(h, s, v)) !== 1) throw new Error(`the engine's ${what} have no ${k}`);
+};
+/** fn(settings) with these values (over the defaults of an instrument, or of none). */
+export function withSettings(ui, fn, inst = '') {
+  const h = withStr(inst, (i) => rt._rs_settings_new(i));
   try {
-    for (const [k, v] of Object.entries({ ...m.P, ...m.P.pickups })) {
-      if (typeof v !== 'number') continue;
-      if (withStr(k, (s) => rt._rs_strp_set(h, s, v)) !== 1) throw new Error(`the engine's strings have no ${k}`);
+    for (const [k, v] of Object.entries(ui)) {
+      if (typeof v === 'number') withStr(k, (kp) => rt._rs_settings_num(h, kp, v));
+      else withStr(k, (kp) => withStr(v, (vp) => rt._rs_settings_word(h, kp, vp)));
     }
-    m.P.strings.forEach((t, i) => rt._rs_strp_string(h, i, t.f, t.T, t.B, t.core, t.pole));
-    m.P.necks.forEach((n, i) => rt._rs_strp_neck(h, i, n.f, n.Q, n.kg));
-    const o = m.opts ?? {}, po = put([o.age ?? 1, o.pickup ?? 0.5, o.action ?? 1.6e-3]), pf = put(m.frets, Int32Array);
-    try { return rt._rs_str_model(h, m.fs, pf, m.frets.length, po); } finally { rt._free(po); rt._free(pf); }
-  } finally { rt._rs_strp_free(h); }
+    return fn(h);
+  } finally { rt._rs_settings_free(h); }
+}
+/** The n doubles fn(pointer) writes. */
+function doubles(n, fn) {
+  const o = rt._malloc(8 * n);
+  try { fn(o); return Array.from(f64(o, n)); } finally { rt._free(o); }
+}
+/** What fn(pointer to a count) returns the address of: that many floats, copied. */
+function counted(fn) {
+  const pn = rt._malloc(4);
+  try { const p = fn(pn); return f32(p, u32(pn, 1)[0]).slice(); } finally { rt._free(pn); }
+}
+
+// ---- the strings' and the drums' models and engines
+
+/** The eigenvalues (ascending) and vectors (rows) of a symmetric matrix A, row-major n x n. */
+export function eigh(A, n) {
+  const p = put(A), o = rt._rs_eigh(p, n);
+  try { return { values: f64(o, n).slice(), vectors: f64(o + 8 * n, n * n).slice() }; } finally { rt._free(p); rt._free(o); }
+}
+/** J_0..J_M at x. */
+export const besselJAll = (x, M) => doubles(M + 1, (o) => rt._rs_bessel_all(x, M, o));
+
+/** A string instrument in the engine: its strings, and what its controls (ui) and its hands do. */
+export const strings = (id) => {
+  const guitar = id === 'guitar' ? 1 : 0, named = (fn) => withStr(id, fn);
+  const pluck = (ui, s, fret, vel, pull) => {
+    const [x, width, angle, force, time, slip] = withSettings(ui, (h) => doubles(6, (o) => named((n) => rt._rs_string_pluck_how(n, h, s, fret, vel, pull, o))));
+    return { x, width, angle, force, time, slip };
+  };
+  return {
+    id,
+    /** Its neck, pickups, open strings and their names (src/strings/necks.js has them too). */
+    info: () => JSON.parse(named((n) => rt.UTF8ToString(rt._rs_strings_json(n)))),
+    /** Its physical parameters, freshly made, with these changed (scalars and the pickups' by name; strings and necks by index): rt._rs_strp_free them. */
+    params(values = {}, strs = {}, necks = {}) {
+      const h = rt._rs_strp_new(guitar);
+      setAll(h, rt._rs_strp_set, values, 'strings');
+      for (const [i, t] of Object.entries(strs)) rt._rs_strp_string(h, Number(i), t.f, t.T, t.B, t.core, t.pole);
+      for (const [i, n] of Object.entries(necks)) rt._rs_strp_neck(h, Number(i), n.f, n.Q, n.kg);
+      return h;
+    },
+    /** Its model at rate fs, stopped at frets (none: open), with the tables' options and parameters (default: its own). */
+    model({ fs = 48000, frets = [], opts = {}, params } = {}) {
+      const p = params ?? this.params(), pf = put(frets, Int32Array), po = put([opts.age ?? 1, opts.pickup ?? 0.5, opts.action ?? 1.6e-3]);
+      try { return new StringModel(rt._rs_str_model(p, fs, pf, frets.length, po), this.info().strings.length); } finally { rt._free(pf); rt._free(po); if (!params) rt._rs_strp_free(p); }
+    },
+    tables(ui) { const [age, pickup, action] = withSettings(ui, (h) => doubles(3, (o) => named((n) => rt._rs_string_tables_for(n, h, o)))); return { age, pickup, action }; },
+    /** The amp's knobs, and the gain after it. */
+    amp(ui) { const [tone, drive, mid, inGain, outGain] = withSettings(ui, (h) => doubles(5, (o) => named((n) => rt._rs_string_amp_for(n, h, o)))); return { tone, drive, mid, inGain, outGain }; },
+    pluckHow: (ui, s, fret, vel) => pluck(ui, s, fret, vel, 0),
+    pullHow: (ui, s, fret) => pluck(ui, s, fret, 0, 1),
+    holdDamp: (ui) => withSettings(ui, (h) => named((n) => rt._rs_string_hold_damp(n, h))),
+    /** Where a note goes: { s, fret, cost } or null. busy: which strings hold another note. */
+    place(pitch, hand = 3, last = -1, busy = [], legato = -1) {
+      const mask = busy.reduce((m, b, s) => m | (b ? 1 << s : 0), 0);
+      const [s, fret, cost] = doubles(3, (o) => named((n) => rt._rs_string_place(n, pitch, hand, last, mask, legato, o)));
+      return s < 0 ? null : { s, fret, cost };
+    },
+  };
+};
+const TABLES = ['K1', 'K2', 'UD', 'UDH', 'LAM', 'PA', 'PB', 'BR'];
+/** A string instrument's model in the engine: h, its handle (close() frees it); M modes, string s's 2 Ns[s] of them from starts[s]. */
+class StringModel {
+  constructor(h, count) {
+    const each = (f) => Array.from({ length: count }, (_, s) => f(h, s));
+    this.h = h; this.M = rt._rs_str_M(h); this.Ns = each(rt._rs_str_N); this.starts = each(rt._rs_str_start); this.betas = each(rt._rs_str_beta);
+  }
+  table(name) { return f32(rt._rs_str_table(this.h, TABLES.indexOf(name)), this.M).slice(); }
+  /** All of its numbers. */
+  all() { return { M: this.M, Ns: this.Ns, starts: this.starts, betas: this.betas, ...Object.fromEntries(TABLES.map((k) => [k, this.table(k)])) }; }
+  close() { rt._rs_str_free(this.h); }
 }
 export class StringEngine {
-  constructor() { this.e = rt._rs_stre_new(); this.js = null; this.out = 0; this.outN = 0; }
-  get ready() { return !!this.js; }
-  setModel(m) {
-    const h = cppStringModel(m);
-    if (rt._rs_str_M(h) !== m.M) throw new Error(`the engine's string model has ${rt._rs_str_M(h)} modes, the JavaScript's ${m.M}`);
-    rt._rs_stre_set_model(this.e, h); rt._rs_str_free(h);
-    this.js = m;
-  }
-  /** The model, its frets as they are now. */
-  get model() { return { ...this.js, frets: this.js.frets.map((_, s) => rt._rs_stre_fret_of(this.e, s)) }; }
+  constructor() { this.e = rt._rs_stre_new(); this.m = null; this.out = 0; this.outN = 0; }
+  setModel(m) { rt._rs_stre_set_model(this.e, m.h); this.m = m; }
+  /** Each string's modes (as its model has them), and its fret as it is now. */
+  get model() { const { Ns, starts } = this.m; return { Ns, starts, frets: Ns.map((_, s) => rt._rs_stre_fret_of(this.e, s)) }; }
   /** The assembly's arrays (live views) and scalars by name. */
   get c() {
     const e = this.e;
@@ -212,30 +278,80 @@ export class StringEngine {
   }
   close() { rt._rs_stre_free(this.e); if (this.out) rt._free(this.out); }
 }
-export { StringEngine as BassEngine };
 
-/** The engine's kick parameters for a kick model's P (KICK_DEFAULTS and the changes, as kickSystem has it). */
-function cppKickParams(P) {
-  const h = rt._rs_kickp_new();
-  for (const [k, v] of Object.entries(P)) {
-    const ok = Array.isArray(v) || v === null
-      ? (() => { const list = v ?? [], q = put(list); try { return withStr(k, (s) => rt._rs_kickp_list(h, s, q, list.length)); } finally { rt._free(q); } })()
-      : withStr(k, (s) => rt._rs_kickp_set(h, s, v));
-    if (ok !== 1) { rt._rs_kickp_free(h); throw new Error(`the engine's kick has no ${k}`); }
+const HEAD = ['head', 'm', 'j', 'w', 'norm', 'Jm1', 'kin', 'reach', 'lam', 'vol', 'sg'], AIR = ['m', 's', 'p', 'w', 'Js', 'sk', 'sg'];
+const DRUM_ARRAYS = {
+  modes: ['W', 'A1', 'A2', 'K1', 'K2', 'UD', 'UDH', 'LAM', 'KIN', 'VOL'], mics: ['TOP0', 'TOS0', 'TOP', 'TOS', 'OUT'], air: ['CW', 'B1', 'B2', 'CUDH', 'val'],
+  wires: ['WV', 'FQ', 'GG', 'GS', 'wc', 'wp'],
+};
+const DRUM_SCALARS = ['h', 'betaB', 'betaR', 'stretch', 'Mm', 'Rm', 'Mf', 'Rf', 'Cf', 'beaterMass', 'delay', 'gain', 'floorDelay'], WIRE_SCALARS = ['im', 'kc', 'dck', 'wloss', 'wbend'];
+/** A two-head drum's model in the engine: h, its handle (close() frees it), M modes of its heads and port, NC of its air. */
+class DrumModel {
+  constructor(h) {
+    this.h = h;
+    [this.M, this.Mb, this.Mr, this.NC, this.nnz, this.port, this.heads] = [0, 1, 2, 3, 4, 5, 6].map((i) => rt._rs_kick_size(h, i));
   }
-  return h;
+  array(name) { return counted((pn) => withStr(name, (s) => rt._rs_kick_array(this.h, s, pn))); }
+  arrays(names) { return Object.fromEntries(names.map((n) => [n, this.array(n)])); }
+  scalar(name) { return withStr(name, (s) => rt._rs_kick_scalar(this.h, s)); }
+  get wired() { return rt._rs_kick_size(this.h, 8) > 0; }
+  /** The heads' modes, the air's, and each mode's name. */
+  get kept() { return Array.from({ length: this.heads }, (_, i) => Object.fromEntries(HEAD.map((f, k) => [f, rt._rs_kick_kept(this.h, i, k)]))); }
+  get cav() { return Array.from({ length: this.NC }, (_, i) => Object.fromEntries(AIR.map((f, k) => [f, rt._rs_kick_cav(this.h, i, k)]))); }
+  get ids() { return Array.from({ length: rt._rs_kick_size(this.h, 7) }, (_, i) => rt.UTF8ToString(rt._rs_kick_id(this.h, i))); }
+  /** How many of the batter's modes are the uneven lugs' (the first). */
+  get low() { return this.ids.filter((id) => id.startsWith('lug:')).length; }
+  /** The air's coupling, by air mode: rowPtr, col (mode), val. */
+  get coupling() { return { rowPtr: i32(rt._rs_kick_index(this.h, 0), this.NC + 1).slice(), col: i32(rt._rs_kick_index(this.h, 1), this.nnz).slice(), val: this.array('val') }; }
+  /** The batter modes' weights for a stroke at fraction f of the radius and angle phi. */
+  strikeWeights(f, phi = 0) { return f32(rt._rs_strike_weights(this.h, f, phi), this.M).slice(); }
+  /** The close mic's weights (TOP then TOS) after a stroke at angle phi; null without one. */
+  micWeights(phi) { const p = rt._rs_mic_weights(this.h, phi); return p ? f32(p, 2 * this.M).slice() : null; }
+  /** The batter's low shapes on a grid (an engine's handle, ni cells inside): which modes, and their shapes. */
+  display(g, ni, fmax) {
+    const d = rt._rs_kick_display(this.h, g, fmax), n = rt._rs_kick_display_count(d);
+    try { return { idx: i32(rt._rs_kick_display_data(d, 0), n).slice(), basis: f32(rt._rs_kick_display_data(d, 1), n * ni).slice() }; } finally { rt._rs_kick_display_free(d); }
+  }
+  /** All of its numbers, by what they are of. */
+  all() {
+    const { M, Mb, Mr, NC, nnz, port, ids, kept, cav } = this, scalars = (names) => Object.fromEntries(names.map((n) => [n, this.scalar(n)]));
+    return {
+      sizes: { M, Mb, Mr, NC, nnz, port }, ids, kept, cav, coupling: this.coupling, scalars: scalars(DRUM_SCALARS),
+      modes: this.arrays(DRUM_ARRAYS.modes), mics: this.arrays(DRUM_ARRAYS.mics), air: this.arrays(DRUM_ARRAYS.air),
+      wires: this.wired ? { sizes: [8, 9, 10, 11, 12, 13].map((i) => rt._rs_kick_size(this.h, i)), ...scalars(WIRE_SCALARS), ...this.arrays(DRUM_ARRAYS.wires) } : null,
+    };
+  }
+  close() { rt._rs_kick_free(this.h); }
 }
+/** A drum model of parameters (an engine's handle, freed here) with these changed: numbers, lists, topMic null for none. */
+function drumModel(p, changes, fs) {
+  try {
+    const list = (h, s, v) => { const q = put(v ?? []); try { return rt._rs_kickp_list(h, s, q, v?.length ?? 0); } finally { rt._free(q); } };
+    setAll(p, (h, s, v) => (typeof v === 'number' ? rt._rs_kickp_set(h, s, v) : list(h, s, v)), changes, 'drums');
+    return new DrumModel(rt._rs_kick_model(p, fs));
+  } finally { rt._rs_kickp_free(p); }
+}
+/** The simpler drum the NumPy prototype has (KickParams' defaults), with these parameters changed. */
+export const plainDrum = (changes = {}, fs = 48000) => drumModel(rt._rs_kickp_new(), changes, fs);
+/** A two-head drum in the engine (kick, tom, snare): what its controls (ui) and its beater or stick are. */
+export const drum = (id) => {
+  const named = (fn) => withStr(id, fn);
+  return {
+    id,
+    params: (ui) => JSON.parse(withSettings(ui, (h) => named((n) => rt.UTF8ToString(rt._rs_kick_params_json(n, h))))),
+    model: (ui, fs = 48000, changes = {}) => drumModel(withSettings(ui, (h) => named((n) => rt._rs_kickp_for(n, h))), changes, fs),
+    /** The contact law of its beater or stick, soft (0) to hard (1). */
+    beater(hard) { const [K, p, lam] = doubles(3, (o) => named((n) => rt._rs_kick_beater(n, hard, o))); return { K, p, lam }; },
+    speed: (vel) => named((n) => rt._rs_kick_speed(n, vel)),
+    get hold() { return named((n) => rt._rs_kick_hold(n)); },
+    outGain: (mic) => named((n) => withStr(mic, (m) => rt._rs_kick_out_gain(n, m))),
+    get mic() { return named((n) => rt.UTF8ToString(rt._rs_kick_mic_default(n))); },
+  };
+};
 export class KickEngine {
-  constructor() { this.e = rt._rs_kicke_new(); this.model = null; this.buf = 0; this.bufN = 0; }
-  get ready() { return !!this.model; }
+  constructor() { this.e = rt._rs_kicke_new(); this.buf = 0; this.bufN = 0; }
   get count() { return rt._rs_kicke_count(this.e); }
-  setModel(m) {
-    const hp = cppKickParams(m.P), hm = rt._rs_kick_model(hp, m.fs);
-    rt._rs_kickp_free(hp);
-    if (rt._rs_kick_size(hm, 0) !== m.M) throw new Error(`the engine's kick model has ${rt._rs_kick_size(hm, 0)} modes, the JavaScript's ${m.M}`);
-    rt._rs_kicke_set_model(this.e, hm); rt._rs_kick_free(hm);
-    this.model = m;
-  }
+  setModel(m) { rt._rs_kicke_set_model(this.e, m.h); }
   setBeater(b) { rt._rs_kicke_set_beater(this.e, b.K, b.p, b.lam); }
   setKin(w) { const p = put(w, Float32Array); rt._rs_kicke_set_kin(this.e, p, w.length); rt._free(p); }
   setTop(w) { const p = put(w, Float32Array); rt._rs_kicke_set_top(this.e, p, w.length); rt._free(p); }

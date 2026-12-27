@@ -6,43 +6,40 @@
  *   node test/spectra/make.js     write test/spectra/golden.json (after a change meant to alter the sound)
  *   test/unit/spectra.test.js     compare
  */
-import { kick } from '../../src/instruments/kick.js';
-import { tom } from '../../src/instruments/tom.js';
-import { bass, guitar, CHORDS } from '../../src/instruments/strings.js';
-import { stringModel } from '../../src/strings/model.js';
-import { KickEngine, StringEngine, StringAmp } from '../engine.js';
+import { CHORDS } from '../../src/instruments/strings.js';
+import { KickEngine, StringEngine, StringAmp, drum, strings } from '../engine.js';
 
 export const FS = 48000, FRAME = 8192, FRAMES = 6;
 const KICK_UI = { tension: 0.4, damp: 0.3, hard: 0.55, reso: 0.2, port: 0 };
 const TOM_UI = { size: 12, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 };
 
-function drum(spec, ui) {
-  const e = new KickEngine();
-  e.setModel(spec.build(ui, FS)); e.setBeater(spec.beater(ui.hard)); e.stroke(spec.speed(1), 0);
+function struck(id, ui) {
+  const e = new KickEngine(), d = drum(id);
+  e.setModel(d.model(ui, FS)); e.setBeater(d.beater(ui.hard)); e.stroke(d.speed(1), 0);
   try { return e.run(FRAME * FRAMES).inside; } finally { e.close(); }
 }
-/** A string instrument: play(engine, spec) sets up the scene; then the amp, as the voices hear it. */
-function strings(spec, ui, play) {
-  const e = new StringEngine();
-  e.setModel(stringModel(spec.def, FS, undefined, spec.tables(ui)));
-  play(e, spec, ui);
-  const x = e.run(FRAME * FRAMES).pickup, amp = new StringAmp(FS, spec.ampKind);
+/** A string instrument: play(engine, instrument) sets up the scene; then the amp, as the voices hear it. */
+function plucked(id, ui, play) {
+  const e = new StringEngine(), s = strings(id);
+  e.setModel(s.model({ fs: FS, opts: s.tables(ui) }));
+  play(e, s, ui);
+  const x = e.run(FRAME * FRAMES).pickup, amp = new StringAmp(FS, id), { outGain, ...knobs } = s.amp(ui);
   e.close();
-  amp.set(spec.amp(ui), spec.outGain);
+  amp.set(knobs, outGain);
   try { return amp.run(x); } finally { amp.close(); }
 }
 const pluck = (e, spec, ui, s, fret, vel = 0.8, at = 0) => { if (fret) e.fret(s, fret, at); e.pluck(s, spec.pluckHow(ui, s, fret, vel), at); };
 
 export const SCENES = {
-  'kick': () => drum(kick, KICK_UI),
-  'tom 12': () => drum(tom, TOM_UI),
-  'bass open E, finger': () => strings(bass, {}, (e, s, ui) => pluck(e, s, ui, 0, 0)),
-  'bass A string 5th fret, pick': () => strings(bass, { hand: 'pick' }, (e, s, ui) => pluck(e, s, ui, 1, 5)),
-  'bass slap (rattles on the frets)': () => strings(bass, { hand: 'slap' }, (e, s, ui) => pluck(e, s, ui, 0, 3, 1)),
-  'guitar Em chord, strummed': () => strings(guitar, {}, (e, s, ui) => {
+  'kick': () => struck('kick', KICK_UI),
+  'tom 12': () => struck('tom', TOM_UI),
+  'bass open E, finger': () => plucked('bass', {}, (e, s, ui) => pluck(e, s, ui, 0, 0)),
+  'bass A string 5th fret, pick': () => plucked('bass', { hand: 'pick' }, (e, s, ui) => pluck(e, s, ui, 1, 5)),
+  'bass slap (rattles on the frets)': () => plucked('bass', { hand: 'slap' }, (e, s, ui) => pluck(e, s, ui, 0, 3, 1)),
+  'guitar Em chord, strummed': () => plucked('guitar', {}, (e, s, ui) => {
     CHORDS.Em.forEach((f, k) => { if (f != null) pluck(e, s, ui, k, f, 0.85, k * 300); });
   }),
-  'guitar bend and vibrato': () => strings(guitar, { drive: 0.3 }, (e, s, ui) => {
+  'guitar bend and vibrato': () => plucked('guitar', { drive: 0.3 }, (e, s, ui) => {
     pluck(e, s, ui, 3, 7); e.bend(3, 2, 0, 4000); e.bend(3, 2, 0.4, 20000);
   }),
 };

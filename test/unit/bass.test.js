@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { skip, BassEngine } from '../engine.js';
-import { bassModel, BASS_DEFAULTS, fretLength } from '../../src/strings/model.js';
+import { rt, skip, StringEngine, strings } from '../engine.js';
 import { rms } from './helpers.js';
 
 const fs = 48000;
-const bass = () => { const e = new BassEngine(); e.setModel(bassModel({}, fs)); return e; };
+const STRINGS = [['E', 41.203], ['A', 55], ['D', 73.416], ['G', 97.999]];   // each open string's pitch (Hz)
+const bass = () => { const e = new StringEngine(); e.setModel(strings('bass').model({ fs })); return e; };
 const cents = (f, ref) => 1200 * Math.log2(f / ref);
 
 /** Strongest frequency between lo and hi in x[i0, i0 + n) (Hann window, fine steps). */
@@ -20,14 +20,14 @@ function peakHz(x, i0, n, lo, hi, step = 0.005) {
 }
 
 test('bass: each open string and its 12th fret sound in tune (a soft pluck)', { skip }, () => {
-  BASS_DEFAULTS.strings.forEach((s, i) => {
+  STRINGS.forEach(([name, hz], i) => {
     for (const fret of [0, 12]) {
       const e = bass(); e.fret(i, fret); e.pluck(i, { force: 0.3 });
-      const x = Float32Array.from(e.run(fs * 1.5).pickup), want = s.f * 2 ** (fret / 12);
+      const x = Float32Array.from(e.run(fs * 1.5).pickup), want = hz * 2 ** (fret / 12);
       const f = peakHz(x, fs / 4, 32768, want * 0.98, want * 1.02);
       // within 3 cents: inharmonicity raises it a fraction of a cent, and the swing along the body is 2.3 cents
       // higher than the one up and down (the fitted split)
-      assert.ok(Math.abs(cents(f, want)) < 3, `${s.name} fret ${fret}: ${f.toFixed(3)} Hz vs ${want.toFixed(3)} (${cents(f, want).toFixed(2)} cents)`);
+      assert.ok(Math.abs(cents(f, want)) < 3, `${name} fret ${fret}: ${f.toFixed(3)} Hz vs ${want.toFixed(3)} (${cents(f, want).toFixed(2)} cents)`);
     }
   });
 });
@@ -64,5 +64,5 @@ test('bass: a hammer-on keeps the string ringing at the new note; stable at any 
     const y = h.run(fs).pickup;
     assert.ok(y.every(Number.isFinite) && rms(y, fs - 4800, 4800) < rms(y, 0, 4800), `force ${force}`);
   }
-  assert.ok(Math.abs(fretLength(12, 0.864) - 0.432) < 1e-3);
+  assert.ok(Math.abs(rt._rs_fret_length(12, 0.864) - 0.432) < 1e-3);
 });

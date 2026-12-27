@@ -1,30 +1,11 @@
 /**
- * The C++ runtime's eigensolver (runtime/src/eigh.cpp) against src/modal/eigh.js, to the bit (docs/native.md, step 3,
- * module 5). Needs npm run runtime.
+ * The C++ runtime's eigensolver (runtime/src/eigh.cpp): A V = V lambda, V orthonormal, lambda ascending; and to the bit
+ * as the JavaScript's, frozen before it went (test/fixtures/eigh.json). Needs npm run runtime.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { eigh } from '../../src/modal/eigh.js';
-
-const MOD = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'runtime', 'runtime_test.mjs');
-const skip = existsSync(MOD) ? false : 'needs the runtime built by Emscripten: npm run runtime';
-const rt = skip ? null : await (await import('file://' + MOD.replace(/\\/g, '/'))).default();
-
-function put(arr, T = Float32Array) {
-  const p = rt._malloc(arr.length * T.BYTES_PER_ELEMENT || 8);
-  new T(rt.HEAPU8.buffer, p, arr.length).set(arr);
-  return p;
-}
-const f64 = (p, n) => new Float64Array(rt.HEAPU8.buffer, p, n);
-
-/** Every element the same (Object.is: -0 and NaN too). */
-function same(a, b, what) {
-  assert.equal(a.length, b.length, `${what}: length`);
-  for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) assert.fail(`${what}[${i}]: ${b[i]} (C++) vs ${a[i]} (JS)`);
-}
+import { rt, skip, f64, eigh } from '../engine.js';
+import { frozen } from '../fixtures/frozen.js';
 
 const lcg = (seed) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647) - 0.5; };
 
@@ -40,7 +21,7 @@ test('hypot is V8\'s, to the bit', { skip }, () => {
   rt._free(p);
 });
 
-test('the eigensolver agrees: random and degenerate symmetric matrices', { skip }, () => {
+test('the eigensolver: random and degenerate symmetric matrices', { skip }, () => {
   const r = lcg(7);
   const cases = [];
   for (const n of [1, 2, 5, 40, 97]) {
@@ -58,10 +39,18 @@ test('the eigensolver agrees: random and degenerate symmetric matrices', { skip 
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { let s = 0; for (let k = 0; k < n; k++) s += QD[i * n + k] * Q[j * n + k]; A[i * n + j] = s; }
   for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) A[i * n + j] = A[j * n + i];
   cases.push(['degenerate', A, n], ['zero', new Float64Array(9), 3]);
+  const check = frozen('eigh');
   for (const [what, M, m] of cases) {
-    const ref = eigh(M, m), pa = put(M, Float64Array), out = rt._rs_eigh(pa, m);
-    same(ref.values, f64(out, m), `${what}: values`);
-    same(ref.vectors, f64(out + 8 * m, m * m), `${what}: vectors`);
-    rt._free(pa); rt._free(out);
+    const { values, vectors } = eigh(M, m);
+    check(what, { values, vectors });
+    for (let k = 0; k < m; k++) {
+      if (k) assert.ok(values[k] >= values[k - 1], `${what}: ascending`);
+      for (let i = 0; i < m; i++) {
+        let av = 0, vv = 0;
+        for (let j = 0; j < m; j++) { av += M[i * m + j] * vectors[k * m + j]; vv += vectors[k * m + j] * vectors[i * m + j]; }
+        assert.ok(Math.abs(av - values[k] * vectors[k * m + i]) < 1e-12, `${what}: A v = lambda v`);
+        assert.ok(Math.abs(vv - (i === k ? 1 : 0)) < 1e-12, `${what}: orthonormal`);
+      }
+    }
   }
 });

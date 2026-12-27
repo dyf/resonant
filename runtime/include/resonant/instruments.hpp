@@ -1,7 +1,7 @@
 // Every instrument's controls and the kit's pieces (data from src/instruments and src/core/kit.js, through
 // build/kit-data.js: dist/kit_instruments.inc), the settings a piece keeps, and the instruments' controls turned
-// into their models where that is not in the instrument language: the kick's and toms' (src/instruments/kick.js,
-// tom.js) and the strings' (src/instruments/strings.js). The grid instruments' are Spec::control (spec.hpp).
+// into their models where that is not in the instrument language: the kick's, toms' and snare's, and the
+// strings'. The grid instruments' are Spec::control (spec.hpp).
 #pragma once
 #include <array>
 #include <map>
@@ -118,17 +118,17 @@ const Piece *piece(std::string_view id);
 
 /* ---- the kick and the toms (inst "kick" or "tom") ---- */
 
-/** The model's physical parameters from the controls (spec.modelParams). */
+/** The model's physical parameters from the controls. */
 KickParams kickModelParams(std::string_view inst, const Settings &ui);
-/** The beater's (or stick's) contact law for its hardness (spec.beater). */
+/** The beater's (or stick's) contact law for its hardness. */
 Beater kickBeater(std::string_view inst, double hard);
-/** A stroke's speed (m/s) for a velocity (spec.speed). */
+/** A stroke's speed (m/s) for a velocity. */
 double kickSpeed(std::string_view inst, double vel);
-/** The foot (or stick) pushing a buried stroke into the head, N (spec.hold). */
+/** The foot (or stick) pushing a buried stroke into the head, N. */
 double kickHold(std::string_view inst);
-/** Pa to output units for a mic: inside, front, top (spec.outGain). */
+/** Pa to output units for a mic: inside, front, top, over. */
 double kickOutGain(std::string_view inst, std::string_view mic);
-/** The mic when the settings name none (spec.mic, else inside). */
+/** The mic when the settings name none. */
 std::string kickMicDefault(std::string_view inst);
 
 /* ---- the strings (inst "bass" or "guitar") ---- */
@@ -144,11 +144,11 @@ struct StringsDef {
   std::array<double, 2> where, disp;   // where: the spot w plucks at where[0] - where[1] w (m from the bridge); disp: m
 };
 const StringsDef &stringsDef(std::string_view inst);
-/** The string tables' options from the controls (spec.tables). */
+/** The string tables' options from the controls. */
 TableOpts stringTablesFor(std::string_view inst, const Settings &ui);
-/** The amp's knobs from the controls (spec.amp). */
+/** The amp's knobs from the controls. */
 AmpKnobs stringAmpFor(std::string_view inst, const Settings &ui);
-/** A note's string and fret (spec.place): nothing if no string can play it. */
+/** A note's string and fret: nothing if no string can play it. */
 struct Placed {
   unsigned s;
   int fret;
@@ -167,13 +167,13 @@ struct StringHand {
   bool strikes;   // slap and pop: how far goes with the velocity, not its square
 };
 StringHand stringHand(std::string_view inst, const Settings &ui, unsigned s);
-/** How the hand plucks string s at its fret, at velocity vel (spec.pluckHow), and a pull-off's (spec.pullHow). */
+/** How the hand plucks string s at its fret, at velocity vel and a pull-off's, a little pull as the finger leaves the string. */
 Pluck pluckHow(std::string_view inst, const Settings &ui, unsigned s, int fret, double vel);
 Pluck pullHow(std::string_view inst, const Settings &ui, unsigned s, int fret);
-/** Damping (1/s) on a string while a note rings (spec.holdDamp); once let go (spec.releaseDamp). */
+/** Damping (1/s) on a string while a note rings (the palm, if muting); once let go: a lifted finger damps hard, an open string is muted by another. */
 double holdDamp(std::string_view inst, const Settings &ui);
 inline double releaseDamp(int fret) { return fret > 0 ? 35 : 18; }
-/** Legato: hammer (hammer-on, pull-off) or slide (spec.legato). */
+/** Legato: hammer (hammer-on, pull-off) or slide. */
 inline std::string legatoOf(const Settings &ui) { return ui.word("legato", "hammer"); }
 /** The guitar's chord shapes, low E to high e (src/instruments/strings.js CHORDS); a string not played: nothing. */
 using Chord = std::array<std::optional<int>, 6>;

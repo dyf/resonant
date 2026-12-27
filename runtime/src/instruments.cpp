@@ -58,7 +58,11 @@ bool isTom(std::string_view inst) {
   throw std::invalid_argument("not a kick, tom or snare: " + std::string(inst));
 }
 bool isSnare(std::string_view inst) { return inst == "snare"; }
-/** The fitted snare (src/instruments/snare.js, which says what each is). */
+/**
+ * The snare drum: a tom's two heads, shell and air at a 14" snare's size, its thin bottom head with 20 steel wires lying
+ * across it. Fitted to a recorded snare (Virtuosity Drums) struck hard and softly, with its wires on and thrown off: one
+ * drum for all four; the stick, its speed, the mic and the floor too.
+ */
 KickParams snareParams(const Settings &ui) {
   KickParams P;
   const double damp = ui.num("damp", NAN);
@@ -93,12 +97,16 @@ KickParams snareParams(const Settings &ui) {
   P.mic = {a / 3, 0, 0.1};
   P.frontDist = 1;
   if (ui.word("kmic", "over") == "top") P.topMic = std::array<double, 3>{0.75, 0.06, 2.2};
-  else P.topMic = std::array<double, 3>{1.824, 0.958, 0.911};
+  else P.topMic = std::array<double, 3>{1.824, 0.958, 0.911};   // over the kit
   P.floor = {0.594, 0.9292};
   if (on) P.wires = {0.02866, 28.9 * pm::pow(4, ui.num("wires", 0.5) - 0.5), 0.00002973, 23400, 4.076e-7, 0.5, 0.0003199, 0.5304, 0.2419};
   return P;
 }
-/** The two fitted toms (src/instruments/tom.js HIGH and LOW). */
+/**
+ * The toms' heads, fitted to recorded toms (Virtuosity Drums, a high and a low one, each struck hard and softly; the stick,
+ * its speed and the mic too): the heads (kg/m2, m), the plastic's loss (dB/s, levelling off at Hz) and friction (s), what
+ * the mount takes (1/s), how the drum is turned (rad).
+ */
 struct TomHeads {
   double sigB, sigR, HB, HR, hfDb, hfLevel, friction;
   std::array<double, 3> mount;
@@ -126,8 +134,9 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
   KickParams P;
   const double tension = ui.num("tension", NAN), damp = ui.num("damp", NAN);
   if (!isTom(inst)) {
-    // the fitted kick (src/instruments/kick.js, which says what each is)
-    const double port = ui.num("port", 6.7), pillow = pm::pow(damp / 0.45, 2);
+    // the drum, its pillow and its pedal were fitted to a recorded kick heard from inside and out (Naked Drums, Wilkinson
+    // Audio, CC-BY 4.0: two hard strokes), one set of values for both strokes and mics; its muffling was 0.45
+    const double port = ui.num("port", 6.7), pillow = pm::pow(damp / 0.45, 2);   // how much the pillow takes, by the area it covers
     P.a = 0.252;
     P.L = 0.3389;
     P.sigB = 0.3;
@@ -139,26 +148,28 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
     P.lugTurn = 1.828;
     P.mount = {3.071, 0.3875, 0.08128};
     P.airMass = 1;
-    P.fB = 95.166 * pm::pow(2, tension);
-    P.fR = P.fB * pm::pow(2, 1.5 * ui.num("reso", 0.67));
+    P.fB = 95.166 * pm::pow(2, tension);   // batter in vacuo 95-190 Hz; the air on it lowers it
+    P.fR = P.fB * pm::pow(2, 1.5 * ui.num("reso", 0.67));   // the front head up to an octave and a half either way
+    // the pillow lies on the heads, so they lose more to it the more of it there is, and it stops the air moving
     P.t60 = 6.9 / (6 + 24.55 * pillow);
     P.t60R = 1.883;
     P.pillow = {32.52 * pillow, 0.5 * pillow, 80.37};
     P.airLoss = {10 + 1354 * pillow, 3000 * pillow};
-    P.hfDb = 39.37;
+    P.hfDb = 39.37;   // the plastic's own losses
     P.hfLevel = 210.5;
     P.friction = 0.002347;
-    P.portR = port == 4 ? 0.0508 : port == 6.7 ? 0.085 : 0;
+    P.portR = port == 4 ? 0.0508 : port == 6.7 ? 0.085 : 0;   // the hole's diameter in inches -> its radius in m
     P.portX = 0.137;
     P.portLoss = 7.714;
     P.beaterMass = 0.3;
     P.beatX = 0.00504;
     P.beatRad = 0.0204;
-    P.strikeAt = {0.02, 0.35, 0.65};
+    P.strikeAt = {0.02, 0.35, 0.65};   // the beater may be set anywhere from the centre out
+    // the foot stays on the pedal: it catches the beater as it comes back, and leans it on the head
     P.foot = 8.729;
     P.leg = 0.3;
     P.back = 0.00952;
-    P.direct = 1;
+    P.direct = 1;   // the mic inside, 17 cm off the batter
     P.mic = {-0.01506, 0, 0.1691};
     P.topMic = std::array<double, 3>{0.05977, 0.1691, std::numbers::pi};
     P.micCut = 37.43;
@@ -190,13 +201,13 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
   P.hfDb = H.hfDb * pm::pow(10, damp);
   P.portR = 0;
   P.beatX = a * 0.239;
-  P.beatRad = 0.013;
+  P.beatRad = 0.013;   // the stick's tip: what it covers, and as heavy as it acts
   P.beaterMass = 0.0146;
-  P.strikeAt = {0.05, 0.3, 0.55, 0.8, 0.92};
+  P.strikeAt = {0.05, 0.3, 0.55, 0.8, 0.92};   // the stick may land anywhere: keep the modes any of these reach
   P.fmaxB = 8000;
   P.fmaxR = 2500;
   P.fmaxCav = 2000;
-  P.maxModes = 1200;
+  P.maxModes = 1200;   // (a slack 16" head with 700 lost its ring at 4 kHz)
   P.mic = {a / 3, 0, 0.1};
   P.frontDist = 1;
   if (ui.word("kmic", "over") == "top") P.topMic = std::array<double, 3>{0.75, 0.06, 2.2};
@@ -204,6 +215,8 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
   return P;
 }
 
+// the toms' and the snare's stick, a felt mallet (soft) to a wooden tip (stiff, quick; the snare's recorded one was at 0.8);
+// the kick's beater, felt (soft, gradual) to plastic (stiff)
 Beater kickBeater(std::string_view inst, double hard) {
   if (isSnare(inst))
     return {pm::exp((1 - hard / 0.8) * pm::log(2e7) + (hard / 0.8) * pm::log(1767000000.0)), 2.3 - std::min(hard, 0.8), 0.265 - 0.114375 * hard};
@@ -213,6 +226,7 @@ Beater kickBeater(std::string_view inst, double hard) {
 }
 double kickSpeed(std::string_view inst, double vel) { return (isSnare(inst) ? 12.0 : isTom(inst) ? 10.0 : 9.0) * vel; }
 double kickHold(std::string_view inst) { return isTom(inst) || isSnare(inst) ? 15 : 40; }
+// Pa -> output units: about the drum's level for a full stroke
 double kickOutGain(std::string_view inst, std::string_view mic) {
   const bool tom = isTom(inst) || isSnare(inst);
   if (mic == "inside") return tom ? 1.0 / 400 : 1.0 / 1000;
@@ -226,7 +240,11 @@ std::string kickMicDefault(std::string_view inst) { return isTom(inst) || isSnar
 /* -------------------------------- strings -------------------------------- */
 
 namespace {
-/** How each plucking style holds the string (src/instruments/strings.js HANDS). */
+/**
+ * How each plucking style holds the string: width (m), angle from the vertical, how long it pulls (s), force cap (N), how
+ * long the string takes to slip off it (s); the palm resting on the strings at the bridge (1/s); where (m from the bridge)
+ * and how far (m), where the style says. The fingers' and the pick's fitted to recordings (docs/instruments.md).
+ */
 struct Hand {
   double width, angle, time, cap, slip;
   std::optional<double> palm, at, disp;
@@ -234,8 +252,10 @@ struct Hand {
 const Hand &handOf(std::string_view style) {
   static const std::map<std::string, Hand, std::less<>> HANDS = {
       {"finger", {0.0264, 0.48, 0.018, 14, 2.6e-3, {}, {}, {}}},
-      {"pick", {0.0031, 1.39, 0.0085, 14, 2.65e-5, {}, {}, {}}},
+      {"pick", {0.0031, 1.39, 0.0085, 14, 2.65e-5, {}, {}, {}}},   // mostly along the body: pushed at the frets, every note rattles
       {"thumb", {0.02, 0.45, 0.02, 12, 2.6e-3, 7, {}, {}}},
+      // slap: the thumb strikes the low strings down onto the frets over the end of the neck; pop: a finger hooks a high
+      // string up and lets it snap back onto them. Both hard and short, so the string rattles on the frets
       {"slap", {0.018, std::numbers::pi, 0.0012, 40, 0, {}, 0.27, 6e-3}},
       {"pop", {0.01, 0, 0.004, 30, 0, {}, 0.22, 5e-3}},
   };
@@ -275,6 +295,8 @@ AmpKnobs stringAmpFor(std::string_view inst, const Settings &ui) {
           ui.num("physics.coil.1")};
 }
 
+// the strings that can play it (fret 0 to the last), not one holding another note, the one nearest the hand's position (the
+// last fret played), preferring open strings a little and the string just played less
 std::optional<Placed> placeNote(std::string_view inst, int pitch, double hand, int last, const std::vector<bool> &busy,
                                 int legato) {
   const StringsDef &d = stringsDef(inst);

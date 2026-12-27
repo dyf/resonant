@@ -24,7 +24,7 @@ struct DrumField {
 };
 constexpr double KG = 1e4;   // a loss or a stiffness with no natural most
 
-// (src/kick/model.js KICK_DEFAULTS says more of each)
+// (resonant/kick.hpp KickParams says more of each)
 #define ONE(name) [](D &d) -> S { return {&d.P.name, 1}; }, 1
 #define SOME(name) [](D &d) -> S { return d.P.name; }, std::tuple_size_v<decltype(KickParams::name)>
 const std::vector<DrumField> DRUM = {
@@ -84,7 +84,7 @@ struct StringField {
 #define VALUE(x) [](P &p, std::size_t) { return &p.x; }
 #define STRING(x) [](P &p, std::size_t i) { return &p.strings[i].x; }, StringField::string
 #define NECK(x) [](P &p, std::size_t i) { return &p.necks[i].x; }, StringField::neck
-// (src/strings/model.js says more of each)
+// (resonant/strings.hpp StringParams says more of each)
 const std::vector<StringField> STRINGS = {
     {"openHz", "Hz", 20, 1000, "each string's pitch, open", STRING(f)},
     {"tension", "N", 10, 600, "each string's tension", STRING(T)},

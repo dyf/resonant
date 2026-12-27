@@ -1,110 +1,63 @@
 /**
- * The C++ runtime's strings (runtime/src/strings.cpp) against src/strings (docs/native.md, step 3, module 7).
- * Needs npm run runtime.
+ * The C++ runtime's strings (runtime/src/strings.cpp). Needs npm run runtime.
  *
- * Bit for bit: fret lengths, mode counts, the frets' shared tables, the neck, plucking weights, the bass's and guitar's models over
- * frets, rates and the tables' options (and changed instruments), and the engine (the assembly's whole block and
- * the pickups) through plucks, hammer-ons, a string changed twice in a run, damping, bends with vibrato, slides,
- * more events than a batch takes, changes waiting past a run, retabling every string, runs longer than a batch, and the strings' shapes.
- * The engine, slides and bends as src/strings/engine.js (now gone) played them, frozen (test/fixtures/strings.json).
+ * To the bit, as the JavaScript had them, frozen before it went (test/fixtures/strings.json): fret lengths, mode counts,
+ * the frets' shared tables, the neck, plucking weights, the bass's and guitar's models over frets, rates and the tables'
+ * options (and changed instruments), and the engine (the assembly's whole block and the pickups) through plucks,
+ * hammer-ons, a string changed twice in a run, damping, bends with vibrato, slides, more events than a batch takes,
+ * changes waiting past a run, retabling every string, runs longer than a batch, and the strings' shapes.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { pow2 } from '../../src/engine/math.js';
-import { BASS_DEFAULTS, GUITAR_DEFAULTS, fretLength, modeCounts, fretTables, neckMobility, pickupGain, pluckWeights, pointStiffness, stringModel } from '../../src/strings/model.js';
+import { rt, skip, put, f32, f64, u32, strings } from '../engine.js';
 import { frozen } from '../fixtures/frozen.js';
 
-const MOD = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'runtime', 'runtime_test.mjs');
-const skip = existsSync(MOD) ? false : 'needs the runtime built by Emscripten: npm run runtime';
-const rt = skip ? null : await (await import('file://' + MOD.replace(/\\/g, '/'))).default();
-
-const f32 = (p, n) => new Float32Array(rt.HEAPU8.buffer, p, n);
-const f64 = (p, n) => new Float64Array(rt.HEAPU8.buffer, p, n);
-const u32 = (p, n) => new Uint32Array(rt.HEAPU8.buffer, p, n);
-function put(arr, T = Float64Array) {
-  const p = rt._malloc(Math.max(8, arr.length * T.BYTES_PER_ELEMENT));
-  new T(rt.HEAPU8.buffer, p, arr.length).set(arr);
-  return p;
-}
 const check = skip ? null : frozen('strings');
-const eq = (a, b, what) => { if (!Object.is(a, b)) assert.fail(`${what}: ${b} (C++) vs ${a} (JS)`); };
-function same(a, b, what) {
-  assert.equal(b.length, a.length, `${what}: length`);
-  for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) assert.fail(`${what}[${i}]: ${b[i]} (C++) vs ${a[i]} (JS)`);
-}
-const TABLES = ['K1', 'K2', 'UD', 'UDH', 'LAM', 'PA', 'PB', 'BR'];
-const PICKUPS = ['neck', 'bridge', 'aperture', 'offCentre'];
-
-/** An instrument on both sides: its defaults with these changes (scalars, pickups' fields, strings, the neck). */
-function instrument(guitar, over = {}, strings = {}, necks = {}) {
-  const base = guitar ? GUITAR_DEFAULTS : BASS_DEFAULTS, P = { ...base, pickups: { ...base.pickups }, strings: base.strings.map((s) => ({ ...s })), necks: base.necks.map((n) => ({ ...n })) };
-  const h = rt._rs_strp_new(guitar ? 1 : 0);
-  for (const [k, v] of Object.entries(over)) {
-    if (PICKUPS.includes(k)) P.pickups[k] = v; else P[k] = v;
-    const s = rt.stringToNewUTF8(k);
-    assert.equal(rt._rs_strp_set(h, s, v), 1, k);
-    rt._free(s);
-  }
-  for (const [i, c] of Object.entries(strings)) {
-    Object.assign(P.strings[i], c);
-    const t = P.strings[i];
-    rt._rs_strp_string(h, Number(i), t.f, t.T, t.B, t.core, t.pole);
-  }
-  for (const [i, c] of Object.entries(necks)) {
-    Object.assign(P.necks[i], c);
-    const n = P.necks[i];
-    rt._rs_strp_neck(h, Number(i), n.f, n.Q, n.kg);
-  }
-  return { P, h };
-}
-const optsArr = (o) => (o ? put([o.age ?? 1, o.pickup ?? 0.5, o.action ?? 1.6e-3]) : 0);
-function cppModel(I, fs, frets, opts) {
-  const pf = put(frets ?? [], Int32Array), po = optsArr(opts), m = rt._rs_str_model(I.h, fs, pf, frets?.length ?? 0, po);
-  rt._free(pf); if (po) rt._free(po);
-  return m;
-}
+/** An instrument with these changed: scalars and the pickups' by name, strings, the neck's resonances. */
+const instrument = (id, ...changes) => ({ id, h: strings(id).params(...changes), S: strings(id).info().strings.length });
+const cppModel = (I, fs, frets, opts) => strings(I.id).model({ fs, frets, opts, params: I.h });
 
 const INSTRUMENTS = [
-  ['bass', () => instrument(false)],
-  ['guitar', () => instrument(true)],
-  ['a changed bass', () => instrument(false, { scale: 0.762, frets: 24, s0: 0.8, s2: 9e-6, split: 1e-3, fmax: 3000, neck: 0.18, aperture: 0.03, relief: 4e-4, reach: 11 }, { 0: { f: 30.87, T: 170, core: 0.6e-3, pole: 4e-3 } }, { 1: { f: 61, Q: 9, kg: 12 } })],
-  ['a changed guitar', () => instrument(true, { vertical: 1.6, give: 5e-7, muRef: 0.003, bridge: 0.06, offCentre: 1e-3, touch: 30, E_steel: 1.9e11 }, { 5: { T: 80, B: 2e-5 } })],
+  ['bass', () => instrument('bass'), 20],
+  ['guitar', () => instrument('guitar'), 22],
+  ['a changed bass', () => instrument('bass', { scale: 0.762, frets: 24, s0: 0.8, s2: 9e-6, split: 1e-3, fmax: 3000, neck: 0.18, aperture: 0.03, relief: 4e-4, reach: 11 },
+    { 0: { f: 30.87, T: 170, B: 0.000122, core: 0.6e-3, pole: 4e-3 } }, { 1: { f: 61, Q: 9, kg: 12 } }), 24],
+  ['a changed guitar', () => instrument('guitar', { vertical: 1.6, give: 5e-7, muRef: 0.003, bridge: 0.06, offCentre: 1e-3, touch: 30, E_steel: 1.9e11 },
+    { 5: { f: 329.63, T: 80, B: 2e-5, core: 0.432e-3, pole: 1.56e-3 } }), 22],
 ];
 
-test('fret lengths and 2^x agree', { skip }, () => {
-  for (let fret = -2; fret <= 26; fret++) for (const scale of [0.648, 0.864, 1]) eq(fretLength(fret, scale), rt._rs_fret_length(fret, scale), `fret ${fret} of ${scale}`);
-  for (const x of [0.37, -0.81, 2.5, -4 / 6, 1 / 6, 0.6666666666666666, 1e-12]) eq(fretLength(-12 * x, 1), rt._rs_fret_length(-12 * x, 1), `2^${x}`);
-  for (let k = -3; k <= 3; k++) eq(pow2(k), 2 ** k, `2^${k} exact`);
+test('fret lengths: equal temperament', { skip }, () => {
+  for (const scale of [0.648, 0.864, 1]) {
+    const L = Array.from({ length: 29 }, (_, i) => rt._rs_fret_length(i - 2, scale));
+    check(`fret lengths of ${scale}`, L);
+    L.forEach((x, i) => assert.ok(Math.abs(x / (scale * 2 ** (-(i - 2) / 12)) - 1) < 1e-14, `fret ${i - 2} of ${scale}`));
+  }
+  for (const x of [0.37, -0.81, 2.5, -4 / 6, 1 / 6, 0.6666666666666666, 1e-12]) assert.ok(Object.is(rt._rs_fret_length(-12 * x, 1), pow2((12 * x) / 12)), `2^${x} as src/engine/math.js has it`);
+  for (let k = -3; k <= 3; k++) assert.equal(pow2(k), 2 ** k, `2^${k} exact`);
 });
 
-test('mode counts, the frets\' tables, the neck, plucking weights and stiffness agree', { skip }, () => {
-  for (const [what, make] of INSTRUMENTS) {
-    const I = make(), P = I.P, out = rt._malloc(4 * 16), n = rt._rs_mode_counts(I.h, out);
-    same(modeCounts(P), u32(out, n), `${what}: mode counts`);
+test('mode counts, the frets\' tables, the neck, plucking weights and stiffness are as they were', { skip }, () => {
+  for (const [what, make, nf] of INSTRUMENTS) {
+    const I = make(), S = I.S, out = rt._malloc(4 * 16), n = rt._rs_mode_counts(I.h, out);
+    check(`${what}: mode counts`, u32(out, n).slice());
     rt._free(out);
-    for (const row of [1, 40, 131]) {
-      const js = fretTables(P, row), all = Object.values(js), g = rt._malloc(4 * all.reduce((a, x) => a + x.length, 0));
-      const got = rt._rs_fret_tables(I.h, row, g);
-      let at = 0;
-      for (const [k, x] of Object.entries(js)) { same(x, f32(g + 4 * at, x.length), `${what}: ${k}, rows of ${row}`); at += x.length; }
-      assert.equal(got, at);
-      rt._free(g);
-    }
-    for (const f of [30, 61, 96.1, 167, 202, 5000]) eq(neckMobility(P, 2 * Math.PI * f), rt._rs_neck_mobility(I.h, 2 * Math.PI * f), `${what}: the neck at ${f} Hz`);
-    for (let si = 0; si < P.strings.length; si++) eq(pickupGain(P, si), rt._rs_string_pickup_gain(I.h, si), `${what}: the pickups under string ${si}`);
-    const N = 40, w = new Float32Array(2 * N), pw = rt._malloc(8 * N);
+    const g = rt._malloc(4 * (24 * 131 + 5 * 25));
+    for (const row of [1, 40, 131]) check(`${what}: the frets' tables, rows of ${row}`, f32(g, rt._rs_fret_tables(I.h, row, g)).slice());
+    rt._free(g);
+    check(`${what}: the neck`, [30, 61, 96.1, 167, 202, 5000].map((f) => rt._rs_neck_mobility(I.h, 2 * Math.PI * f)));
+    check(`${what}: the pickups`, Array.from({ length: S }, (_, s) => rt._rs_string_pickup_gain(I.h, s)));
+    const N = 40, pw = rt._malloc(8 * N), scale = what === 'a changed bass' ? 0.762 : I.id === 'bass' ? 0.864 : 0.648, weights = [], stiffness = [];
+    assert.ok(nf >= 12);
     for (const fret of [0, 5, 12]) for (const [x, width, angle] of [[0.12, 0.012, 1.2], [0.04, 0.002, 0], [0.6, 0.03, -0.4], [0.2, 0, Math.PI / 2]]) {
-      const L = fretLength(fret, P.scale);
-      for (let si = 0; si < P.strings.length; si++) {
-        pluckWeights(P, si, N, L, x, width, angle, w, 0);
-        rt._rs_pluck_weights(I.h, si, N, L, x, width, angle, pw);
-        same(w, f32(pw, 2 * N), `${what}: pluck on string ${si} at fret ${fret}, ${x} m`);
-        eq(pointStiffness(P, si, L, x), rt._rs_point_stiffness(I.h, si, L, x), `${what}: stiffness`);
+      const L = rt._rs_fret_length(fret, scale);
+      for (let s = 0; s < S; s++) {
+        rt._rs_pluck_weights(I.h, s, N, L, x, width, angle, pw);
+        weights.push(f32(pw, 2 * N).slice());
+        stiffness.push(rt._rs_point_stiffness(I.h, s, L, x));
       }
     }
+    check(`${what}: plucks`, weights); check(`${what}: stiffness`, stiffness);
     rt._free(pw);
     rt._rs_strp_free(I.h);
   }
@@ -116,30 +69,20 @@ test('mode counts, the frets\' tables, the neck, plucking weights and stiffness 
   rt._free(s);
 });
 
-function sameModel(js, c, what) {
-  eq(js.M, rt._rs_str_M(c), `${what}: M`);
-  js.Ns.forEach((N, s) => {
-    eq(N, rt._rs_str_N(c, s), `${what}: N ${s}`);
-    eq(js.starts[s], rt._rs_str_start(c, s), `${what}: start ${s}`);
-    eq(js.betas[s], rt._rs_str_beta(c, s), `${what}: beta ${s}`);
-  });
-  TABLES.forEach((k, i) => same(js[k], f32(rt._rs_str_table(c, i), js.M), `${what}: ${k}`));
-}
-
-test('the bass\'s and guitar\'s models agree', { skip }, () => {
+test('the bass\'s and guitar\'s models are as they were', { skip }, () => {
   let inert = 0;
-  for (const [what, make] of INSTRUMENTS) {
-    const I = make(), n = I.P.strings.length;
+  for (const [what, make, nf] of INSTRUMENTS) {
+    const I = make(), n = I.S;
     for (const fs of [48000, 44100, 96000, 22050]) for (const [frets, opts] of [
       [undefined, undefined],
       [Array.from({ length: n }, (_, i) => (3 * i + 1) % 13), { age: 3.2, pickup: 0.9, action: 0.6e-3 }],
-      [Array.from({ length: n }, (_, i) => I.P.frets - i), { age: 1, pickup: 0, action: 2.7e-3 }],
+      [Array.from({ length: n }, (_, i) => nf - i), { age: 1, pickup: 0, action: 2.7e-3 }],
     ]) {
-      const js = stringModel(I.P, fs, frets, opts ?? {}), c = cppModel(I, fs, frets, opts);
-      sameModel(js, c, `${what} at ${fs}, frets ${frets ?? 'open'}`);
-      inert += js.K1.filter((x) => x === 2).length;
-      if (what === 'bass' && fs === 48000) check(`bend tension, frets ${frets ?? 'open'}`, rt._rs_bend_tension(c, 1, 2.5));
-      rt._rs_str_free(c);
+      const m = cppModel(I, fs, frets, opts), all = m.all();
+      check(`${what} at ${fs}, frets ${frets ?? 'open'}`, all);
+      inert += all.K1.filter((x) => x === 2).length;
+      if (what === 'bass' && fs === 48000) check(`bend tension, frets ${frets ?? 'open'}`, rt._rs_bend_tension(m.h, 1, 2.5));
+      m.close();
     }
     rt._rs_strp_free(I.h);
   }
@@ -154,10 +97,10 @@ function block(c) {
 }
 
 test('the engine plays as the JavaScript did: plucks, hammer-ons, damping, bends, slides, retabling', { skip }, () => {
-  for (const [what, make] of INSTRUMENTS.slice(0, 2).concat([INSTRUMENTS[3]])) {
-    const I = make(), P = I.P, S = P.strings.length, fs = 48000;
+  for (const [what, make, nf] of INSTRUMENTS.slice(0, 2).concat([INSTRUMENTS[3]])) {
+    const I = make(), S = I.S, fs = 48000;
     const c = rt._rs_stre_new(), out = rt._malloc(4 * 20000);
-    const load = (frets, opts) => { const m = cppModel(I, fs, frets, opts); rt._rs_stre_set_model(c, m); rt._rs_str_free(m); };
+    const load = (frets, opts) => { const m = cppModel(I, fs, frets, opts); rt._rs_stre_set_model(c, m.h); m.close(); };
     const frets = () => Array.from({ length: S }, (_, s) => rt._rs_stre_fret_of(c, s));
     let batch = 0, peak = 0;
     const play = (n) => {
@@ -222,7 +165,7 @@ test('the engine plays as the JavaScript did: plucks, hammer-ons, damping, bends
     rt._rs_stre_fret(c, 1, 4, 250);
     play(6000);
     // new tables for every string (the action, pickups and age), as a page's controls do
-    const opts = { age: 4, pickup: 0.85, action: 0.55e-3 }, po = optsArr(opts);
+    const opts = { age: 4, pickup: 0.85, action: 0.55e-3 }, po = put(Object.values(opts));
     rt._rs_stre_set_opts(c, po); rt._free(po);
     const now = frets();
     for (let s = 0; s < S; s++) rt._rs_stre_fret(c, s, now[s], 5);
@@ -232,8 +175,10 @@ test('the engine plays as the JavaScript did: plucks, hammer-ons, damping, bends
     for (let s = 0; s < S; s++) { rt._rs_stre_shape(c, s, sh, 48); check(`${what}: shape ${s}`, f32(sh, 48).slice()); }
     rt._free(sh);
     // reloaded fresh (as the page's clear), high up the neck: modes there go inert
-    const high = frets().map((f, s) => (s % 2 ? P.frets - s : f));
-    assert.ok(stringModel(P, fs, high, opts).K1.some((x) => x === 2), `${what}: inert modes`);
+    const high = frets().map((f, s) => (s % 2 ? nf - s : f));
+    const up = cppModel(I, fs, high, opts);
+    assert.ok(up.table('K1').some((x) => x === 2), `${what}: inert modes`);
+    up.close();
     load(high, opts);
     check(`${what}: reloaded`, block(c));
     pluck(0, 0.12, 0.012, 1.2, 8, 0.012, 0);

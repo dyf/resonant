@@ -124,11 +124,9 @@ src/
   parts/                modal assemblies: assembly.js (parts, components, phases, events; emits C and
                         WGSL; lays models out), components.js (tension modulation, shell air, room,
                         contact, mics), strings.js (string components; bass, guitar), drum2.js (kick, toms)
-  kick/                 the two-head drums (kick, toms): bessel.js, model.js (physics → modes and
-                        couplings), wgsl.js (GPU): the drum2 assembly
-  strings/              the bass and the guitar: model.js (strings → modes, frets, plucks, pickups; each
-                        instrument's strings), wgsl.js (GPU kinds)
-  modal/                eigh.js: the eigensolver the two-head drums' model uses
+  kick/wgsl.js          the two-head drums (kick, toms) on the GPU: the drum2 assembly
+  strings/              the bass and the guitar: necks.js (their scales, frets, strings and pickups, for the page and
+                        the kernels), wgsl.js (GPU kinds)
   app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
                         and voices, as the page sees them), main.js (controls, input, the picture, Auto),
                         solver.js and quality.js (Auto's choices of engine and grid size, and what each sounds like),
@@ -136,7 +134,7 @@ src/
                         (worker threads), midi.js, draw.js, kit-view.js (the whole kit's layout), meter.js,
                         bench.js (dev build only), ui.html
                         (markup and styles)
-runtime/                the engine, in C++ (docs/native.md): src/ (the grid core, modes, the kick, strings,
+runtime/                the engine, in C++ (docs/native.md): src/ (the grid core, the drums' and strings' models,
                         DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/
                         (resonant-render), python/ (the Python module's C++), test/ (the test build's API,
                         the crew's test)
@@ -149,7 +147,7 @@ build/build.js          generate C; build the engine (runtime.js: Emscripten, an
 test/
   unit/                 node --test: language, grids and parameter layout, code generation, the engine
                         against golden recordings, stability, finger muting, the instruments' behaviour
-  runtime/              node --test: the engine's parts against the JavaScript's frozen outputs (fixtures/),
+  runtime/              node --test: the engine's parts against their frozen outputs (fixtures/),
                         its GPU against its CPU
   fixtures/             those frozen outputs
   native/               pytest: the native build against the WebAssembly one; its threads; the Python module
@@ -176,7 +174,9 @@ test/
 - **Stability:** hard rolls at maximum stiffness, zero damping and maximum wash
   fade away afterwards (this test found a lock-up in an earlier crash model, and
   turning the wash up mid-ring once locked the plate before the SAV guards).
-- **The eigensolver** (the two-head drums' model) solves random matrices, and the C++ gives the JavaScript's bits.
+- **The eigensolver** (the two-head drums' model) solves random matrices.
+- **The drums' and strings' models** are, to the bit, what they were when frozen (`test/fixtures`), over their controls. A change
+  meant to alter one records them again: `RESONANT_RECORD=1 node --test test/runtime/kick.test.js`, then read the diff.
 - **Simulation rate:** the resampler keeps a tone's pitch and level; the drum
   and the cymbal have the same strongest partial (within 2%), loudness and decay
   at 40 kHz as at 48 kHz; changing the cymbal's step count mid-ring makes no click.
