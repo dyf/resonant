@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-FEW = 3   # a test that takes less isn't in the file, and counts as 1
+FEW = 3   # a test that takes less isn't in the file, and counts as half a second
 TOOK = {}   # a suite's folder: { a test: what it took }
 
 
@@ -46,9 +46,12 @@ def pytest_collection_modifyitems(config, items):
     if not 1 <= i <= n:
         raise pytest.UsageError(f'--part {i}/{n}: the first is 1/{n}')
     was = {x.path.parent: recorded(x.path.parent) for x in items}
-    mine = set(parts({x.nodeid: was[x.path.parent].get(name_of(x), 1) for x in items}, n)[i - 1])
-    config.hook.pytest_deselected(items=[x for x in items if x.nodeid not in mine])
-    items[:] = [x for x in items if x.nodeid in mine]
+    test, took = lambda x: x.nodeid.partition('[')[0], {}   # (its variants stay together: they listen to the same sounds)
+    for x in items:
+        took[test(x)] = took.get(test(x), 0) + was[x.path.parent].get(name_of(x), 0.5)
+    mine = set(parts(took, n)[i - 1])
+    config.hook.pytest_deselected(items=[x for x in items if test(x) not in mine])
+    items[:] = [x for x in items if test(x) in mine]
 
 
 @pytest.hookimpl(wrapper=True, tryfirst=True)

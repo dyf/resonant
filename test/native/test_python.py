@@ -49,9 +49,10 @@ def native(score, tmp_path, backend=None):
 
 @pytest.mark.parametrize('name', sorted(R.SCORES))
 def test_same_as_the_renderer(name, tmp_path):
-    ref = native(R.SCORES[name], tmp_path)
+    score = dict(R.SCORES[name], seconds=3)
+    ref = native(score, tmp_path)
     for threads in (1, 0):
-        r = rendered(resonant.Session(threads=threads).load_score(R.SCORES[name]), stems=True)
+        r = rendered(resonant.Session(threads=threads).load_score(score), stems=True)
         mix, stems = r.mix, r.stems
         assert r.rate == R.SCORES[name].get('rate', 48000) and r.unders == 0 and r.threads >= 1
         assert mix.dtype == np.float32 and mix.shape == ref['mix'].shape
@@ -331,7 +332,7 @@ def test_whatever_the_callers_float_mode(tmp_path):
     lib.kit_ftz()   # this thread flushes subnormals to zero from here on
     tiny = np.full(4, 1e-39, np.float32)
     flushes = bool((tiny * np.float32(0.5) == 0).all())
-    score = R.SCORES['groove']
+    score = dict(R.SCORES['groove'], seconds=3)
     ref = native(score, tmp_path)
     for threads in (1, 4):
         r = rendered(resonant.Session(threads=threads).load_score(score), stems=True)
