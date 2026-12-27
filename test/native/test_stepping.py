@@ -10,9 +10,10 @@ import numpy as np
 import pytest
 
 import renders as R
+from together import cores
 
 PY = R.ROOT / 'build-native' / 'python'
-pytestmark = pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(), reason='needs the Python module: npm run runtime')
+pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(), reason='needs the Python module: npm run runtime')]
 if str(PY) not in sys.path:
     sys.path.insert(0, str(PY))
 RATE = 48000
@@ -54,10 +55,10 @@ def test_steps_join_into_the_whole(name, sizes):
     """the groove (every drum, the bass) and the other score (settings changed on the way, the guitar): the same
     bytes in the mix and every stem, the events from 1 s on added while stepping"""
     import resonant
-    score = dict(R.SCORES[name], seconds=5 if name == 'groove' else 3)
-    w = resonant.Session().load_score(score).render(stems=True)
+    w = R.whole(name, 3)
     whole, wstems = w.mix, w.stems
-    mix, stems = stepped(resonant, score, sizes)
+    with cores(0):
+        mix, stems = stepped(resonant, dict(R.SCORES[name], seconds=3), sizes)
     assert mix.shape == whole.shape
     assert np.array_equal(mix, whole), f'{name}: the mix differs from {np.flatnonzero((mix != whole).any(0))[0]}'
     assert sorted(stems) == sorted(wstems)
@@ -113,6 +114,7 @@ def test_look_and_change():
             run.set('snare', tensoin=0.5)
 
 
+@pytest.mark.alone
 def test_gpu():
     """on the GPU stepping plays too, within the GPU references' tolerance of a whole render (test_gpu.py); one
     run at a time holds the GPU"""

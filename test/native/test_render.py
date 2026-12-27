@@ -26,9 +26,10 @@ import pytest
 
 import kernels as K
 import renders as R
+from together import together
 
-pytestmark = pytest.mark.skipif(not R.EXE.exists() or not (R.ROOT / 'dist' / 'runtime' / 'runtime_test.mjs').exists(),
-                                reason='needs the native runtime and the engine: cmake --build build-native && npm run runtime')
+pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not R.EXE.exists() or not (R.ROOT / 'dist' / 'runtime' / 'runtime_test.mjs').exists(),
+                                reason='needs the native runtime and the engine: cmake --build build-native && npm run runtime')]
 ONSET_LIMIT, CONTACT_LIMIT, LINEAR_LIMIT = -75, -50, -40
 CONTACT = {'kick', 'snare', 'tom1', 'floor'}
 CHAOTIC = {'snare', 'hihat', 'crash', 'ride'}
@@ -41,7 +42,7 @@ def test_onset(piece):
           else {'t': 0, 'piece': piece, 'gesture': 'chord', 'on': True, 'frets': [0, 2, 2, 1, 0, 0], 'vel': 0.9} if piece == 'guitar'
           else R.hit(0, piece))
     score = {'seconds': 0.1, 'kit': {piece: {}}, 'events': [ev]}
-    a, b = R.render(score, False)[piece], R.render(score, True)[piece]
+    a, b = together(lambda native: R.render(score, native)[piece], (False, True))
     i0 = int(np.argmax(np.abs(a) > 1e-6))
     n = i0 + 2 * 48
     assert np.abs(a).max() > 0
@@ -50,17 +51,11 @@ def test_onset(piece):
     assert err < limit, f'{piece}: its first 2 ms {err:.1f} dB from the WebAssembly\'s (limit {limit})'
 
 
-@pytest.fixture(scope='module', params=sorted(R.SCORES))
-def rendered(request):
-    score = R.SCORES[request.param]
-    a, b = R.render(score, False), R.render(score, True)
+@pytest.mark.parametrize('name', sorted(R.SCORES))
+def test_scores(name):
+    a, b = together(lambda native: R.render(R.SCORES[name], native), (False, True))
     assert sorted(a) == sorted(b)
-    return request.param, R.compare(a, b)
-
-
-def test_scores(rendered):
-    name, errors = rendered
-    report = []
+    errors, report = R.compare(a, b), []
     for p, e in errors.items():
         report.append(f"{p} {e['waveform']:.1f} dB, {e['spectrum']:.2f}/{e['envelope']:.2f}")
         if p == 'mix':

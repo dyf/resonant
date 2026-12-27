@@ -8,16 +8,16 @@ The files here are written by smf() below, byte by byte, to say exactly what is 
 """
 import json
 import os
-import subprocess
 import sys
 
 import pytest
 
 import renders as R
+from together import together
 
 PY = R.ROOT / 'build-native' / 'python'
-pytestmark = pytest.mark.skipif(not (PY / 'resonant' / 'cli.py').exists() or not R.EXE.exists(),
-                                reason='needs the Python module and resonant-render: uv sync && npm run runtime')
+pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not (PY / 'resonant' / 'cli.py').exists() or not R.EXE.exists(),
+                                reason='needs the Python module and resonant-render: uv sync && npm run runtime')]
 if str(PY) not in sys.path:
     sys.path.insert(0, str(PY))
 
@@ -137,16 +137,14 @@ def test_renders_as_its_score(tmp_path):
     import resonant
     (tmp_path / 'song.mid').write_bytes(SONG)
     (tmp_path / 'song.json').write_text(json.dumps(resonant.midi_score(SONG)), encoding='utf-8')
-    run = lambda *a: subprocess.run([str(x) for x in a], capture_output=True, text=True, cwd=R.ROOT)
-    a = run(R.EXE, tmp_path / 'song.mid', tmp_path / 'a.wav')
-    b = run(R.EXE, tmp_path / 'song.json', tmp_path / 'b.wav')
+    a, b = together(lambda k: R.run(R.EXE, tmp_path / f'song.{k[0]}', tmp_path / f'{k[1]}.wav', '--threads', 1), (('mid', 'a'), ('json', 'b')))
     assert a.returncode == 0 and b.returncode == 0, a.stderr + b.stderr
     assert (tmp_path / 'a.wav').read_bytes() == (tmp_path / 'b.wav').read_bytes()
     mix = R.read_wav(tmp_path / 'a.wav')
     assert mix.shape[1] == round(4.0 * 48000) and abs(mix).max() > 0.01   # the last event at 2 s and the 2 s tail
 
     env = dict(os.environ, PYTHONPATH=str(PY))
-    cli = lambda *a: subprocess.run([sys.executable, '-m', 'resonant', *map(str, a)], capture_output=True, text=True, env=env, cwd=R.ROOT)
+    cli = lambda *a: R.run(sys.executable, '-m', 'resonant', *a, threads=0 if a[0] == 'render' else 1, env=env)
     c = cli('render', tmp_path / 'song.mid', '-o', tmp_path / 'c.wav')
     assert c.returncode == 0, c.stderr
     assert (tmp_path / 'c.wav').read_bytes() == (tmp_path / 'a.wav').read_bytes()
