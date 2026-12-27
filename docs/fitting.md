@@ -14,8 +14,9 @@ uv run python -m fit run low-tom                    # fit it, and write fits/low
 A run has a number of tries (`--tries`) and a seed (`--seed`), never a time limit, so the same command finds the same
 values again, on any number of processes (`--workers`). NumPy is all it needs.
 
-The fits there are now: the low and the high tom, and the snare drum with its wires off. The strings, the cymbals, the
-kick and the snare's wires were fitted by earlier scripts that are not in the repository.
+The fits there are now: the kick, the low and the high tom, the snare drum, and the snare drum with its wires off. The
+strings and the cymbals were fitted by earlier scripts that are not in the repository. The kick's fit hears only the
+microphone inside it: the recording's other one is a loudspeaker's cone, with a resonance of its own.
 
 ## What comes out
 

@@ -117,6 +117,18 @@ def test_the_note_counts():
     assert j.stroke(0, off)[0] - plain.stroke(0, off)[0] == pytest.approx(.5 * semitones, rel=.05)
 
 
+def test_a_stroke_with_settings_of_its_own():
+    """the snare's wires on for some strokes and thrown off for others, with one set of values"""
+    f = DRUMS['snare']
+    by = {s.name: s for s in f.strokes}
+    v = {**f.start(), 'velocity:hard-off': 1.0}
+    on, off = f.play(by['hard'], v, .1), f.play(by['hard-off'], v, .1)
+    assert not np.array_equal(on, off)
+    other = {**v, 'wires.0': v['wires.0'] * .5}
+    assert not np.array_equal(on, f.play(by['hard'], other, .1))
+    assert np.array_equal(off, f.play(by['hard-off'], other, .1))
+
+
 def test_same_seed_same_values():
     """on any number of processes"""
     fit, _, takes = known()

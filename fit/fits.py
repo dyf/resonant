@@ -24,6 +24,7 @@ class Stroke:
     velocity: float
     heard: float = HEARD
     weight: float = 1.0
+    settings: dict = field(default_factory=dict)   # controls that differ for it, over the fit's (a snare with its wires off)
 
 
 @dataclass(frozen=True)
@@ -71,7 +72,7 @@ class Fit:
         """a stroke on the engine: with these values, or (None) as it plays now"""
         import resonant
         s = resonant.Session(rate=FS, backend='cpu', seed=1, threads=1)
-        s.add(self.piece, **self.settings, **({} if values is None else {'physics': self.physics(values)}))
+        s.add(self.piece, **{**self.settings, **stroke.settings}, **({} if values is None else {'physics': self.physics(values)}))
         s.strike(self.piece, (values or {}).get('velocity:' + stroke.name, stroke.velocity), at=.02)
         return np.asarray(s.render((seconds or stroke.heard) + .03, stems=True).stems[self.piece], float)
 
