@@ -421,7 +421,7 @@ def test_kick_click_is_not_a_whistle():
     f = np.fft.rfftfreq(8192, 1 / FS)
     for lo, hi in ((2000, 4000), (4000, 6000), (6000, 9000)):
         b = p[(f >= lo) & (f < hi)]
-        assert 10 * np.log10(b.max() / np.median(b)) < 25, (piece, lo, hi)
+        assert 10 * np.log10(b.max() / np.median(b)) < 25, (lo, hi)
 
 
 def strokes(piece, at, vel=1, **controls):

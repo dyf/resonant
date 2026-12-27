@@ -11,7 +11,6 @@
  * (The longest scores: session-long.test.js.)
  */
 import { describe, test } from 'node:test';
-import assert from 'node:assert/strict';
 import { rt, skip } from '../engine.js';
 import { frozen } from '../fixtures/frozen.js';
 import { hit, same } from './session-scores.js';

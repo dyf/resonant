@@ -182,7 +182,7 @@ setInterval(() => {
   console.info(`Auto: room for it; ${nameOf(m.piece)} goes to ${m.G ? sizeText(m.piece, m.G) : 'its best'}${where} (${m.from.err} dB from the reference to ${solver.option(m.piece, m.backend).err})`);
   rebuild(m.piece);
 }, 1000);
-window.cpuUsage = () => ({ ...(pool?.usage() ?? {}), moved: [...solver.moved.keys()] });   // for tests
+window.cpuUsage = () => ({ ...pool?.usage(), moved: [...solver.moved.keys()] });   // for tests
 window.autoGrids = () => Object.fromEntries([...voices].map(([i, v]) => [i, {   // for tests
   backend: v.backend, G: v.size, auto: solver.sizes(i, ownGrid(i)), engine: v.engine, asleep: v.asleep, share: shareOf(v),
   seen: solver.seen.get(i) ?? null, err: solver.option(i, v.backend).err }]));

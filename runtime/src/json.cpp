@@ -9,6 +9,7 @@ namespace {
 struct Reader {
   std::string_view s;
   std::size_t i = 0;
+  int deep = 0;
   [[noreturn]] void fail(const char *what) const {
     throw std::invalid_argument(std::string("JSON: ") + what + " at " + std::to_string(i));
   }
@@ -74,6 +75,12 @@ struct Reader {
     }
   }
   Json value() {
+    if (++deep > 200) fail("nested too deeply");   // (no score needs ten; unlimited, it would run out of stack)
+    Json v = one();
+    deep--;
+    return v;
+  }
+  Json one() {
     ws();
     if (i >= s.size()) fail("unexpected end");
     const char c = s[i];

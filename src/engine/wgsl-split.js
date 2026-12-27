@@ -58,7 +58,7 @@ export function genWGSLSplit(spec, grid, WG, { subgroups = false, template = fal
   const open = (m, x, y) => `${near(`${m}t`)(x, y)} - ${near(`${m}b`)(x, y)}`;
 
   const decl = `${each((m) => [`var gp${m} = 1e9;`, ...faces.map(([a]) => `var g${a}${m} = 1e9;`), ...kept.map((c) => `var ${c}${m} = 0.0;`), `var at${m} = IDLE | (air(IDLE) << 16u);`].join(' '), '\n  ')}
-  ${both((m, w) => [`var e${m} = 0.0; var pv${m} = 0.0; var un${m} = 0.0; var gv${m} = 0.0;`,
+  ${both((m) => [`var e${m} = 0.0; var pv${m} = 0.0; var un${m} = 0.0; var gv${m} = 0.0;`,
     ...spec.carries.map((c) => `var c_${c}${m} = 0.0;`)].join(' '), '\n  ')}`;
 
   const load = each((m) => `{

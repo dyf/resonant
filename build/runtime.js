@@ -13,6 +13,8 @@
  * another LLVM may order a sum differently, so the fixtures (test/fixtures) are recorded from this build.
  *
  *   node build/runtime.js [wasm|native]     (both by default)
+ *   node build/runtime.js address|thread    the native renderer with clang's sanitizers, in build-address or
+ *                                           build-thread, without the GPU (test/sanitize.py runs it)
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
@@ -42,6 +44,12 @@ function pythonArgs() {
   const py = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
   return existsSync(py) ? [`-DPython_EXECUTABLE=${slash(resolve(py))}`] : [];
 }
+function compilers() {
+  const win = process.platform === 'win32';
+  return [`-DCMAKE_C_COMPILER=${process.env.NATIVE_CC ?? (win ? 'x86_64-w64-mingw32-clang' : 'clang')}`,
+    `-DCMAKE_CXX_COMPILER=${process.env.NATIVE_CXX ?? (win ? 'x86_64-w64-mingw32-clang++' : 'clang++')}`];
+}
+
 export async function buildRuntime(which = ['wasm', 'native']) {
   const gpu = !process.env.RESONANT_NO_GPU;
   if (which.includes('wasm')) {
@@ -52,13 +60,14 @@ export async function buildRuntime(which = ['wasm', 'native']) {
     run('cmake', ['--build', 'build-wasm'], env);
   }
   if (which.includes('native')) {
-    const win = process.platform === 'win32';
-    const cc = process.env.NATIVE_CC ?? (win ? 'x86_64-w64-mingw32-clang' : 'clang');
-    const cxx = process.env.NATIVE_CXX ?? (win ? 'x86_64-w64-mingw32-clang++' : 'clang++');
     const dawn = gpu ? await fetchDawnNative() : null;
-    run('cmake', ['-S', 'runtime', '-B', 'build-native', '-G', 'Ninja', `-DCMAKE_C_COMPILER=${cc}`, `-DCMAKE_CXX_COMPILER=${cxx}`,
+    run('cmake', ['-S', 'runtime', '-B', 'build-native', '-G', 'Ninja', ...compilers(),
       `-DDAWN_DIR=${dawn ? slash(dawn.dir) : ''}`, ...pythonArgs()]);
     run('cmake', ['--build', 'build-native']);
+  }
+  for (const [kind, checks] of [['address', 'address,undefined'], ['thread', 'thread']]) if (which.includes(kind)) {
+    run('cmake', ['-S', 'runtime', '-B', `build-${kind}`, '-G', 'Ninja', ...compilers(), `-DSANITIZE=${checks}`]);
+    run('cmake', ['--build', `build-${kind}`, '--target', 'resonant-render', 'crew_test']);
   }
 }
 

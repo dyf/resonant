@@ -12,7 +12,7 @@ modulation by SAV (energy-stable).
 """
 import numpy as np
 from scipy.special import jv, jn_zeros, jnp_zeros
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 RHO, C_AIR = 1.21, 343.0
 
@@ -80,7 +80,7 @@ class Kick:
         self.cav = cav
         nc = len(cav)
         Bc = np.zeros((nc, nh)); s_k = np.zeros(nc)
-        cm = np.array([c[0] for c in cav]); self.cw = np.array([c[3] for c in cav])
+        self.cw = np.array([c[3] for c in cav])
         for k, (m, s, p, w) in enumerate(cav):
             angk = 2 * np.pi if m == 0 else np.pi
             radial = jv(m, s * rq / a)
@@ -147,11 +147,10 @@ class Kick:
         r = np.sqrt(2 * 1e-12); eps = 1e-12
         zb = -0.002; vb = v0                    # beater 2 mm before the head
         Ns = int(seconds * self.fs)
-        out_in = np.zeros(Ns); out_front = np.zeros(Ns); contact = np.zeros(Ns); G0 = np.zeros(Ns)
+        out_in = np.zeros(Ns); contact = np.zeros(Ns); G0 = np.zeros(Ns)
         mm = np.array([c[0] for c in self.cav]); ms = np.array([c[1] for c in self.cav]); mp_ = np.array([c[2] for c in self.cav])
         mx, my, mz = mic_x
         psi_mic = jv(mm, ms * np.hypot(mx, my) / self.a) * np.cos(mm * np.arctan2(my, mx)) * np.cos(mp_ * np.pi * mz / self.L)
-        Fh = 0.0
         vol_b = self.vol * (self.hh_ext() == 0); vol_r = self.vol * (self.hh_ext() == 1)
         hist_b = np.zeros(Ns); hist_r = np.zeros(Ns)
         for t in range(Ns):
@@ -162,7 +161,6 @@ class Kick:
             delta = zb - wb
             Fc = 0.0
             if delta > 0:
-                dd = (delta - (zb - vb * h - self.kin @ up)) / h if False else 0.0
                 Fc = K_felt * delta ** p_felt
             F += self.kin * Fc
             # beater: pushed back by the head, by the foot if holding

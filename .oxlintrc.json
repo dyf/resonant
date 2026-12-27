@@ -1,0 +1,9 @@
+{
+  "categories": { "correctness": "error" },
+  "rules": {
+    "no-unused-expressions": ["error", { "allowTernary": true }],
+    "no-unused-vars": ["error", { "ignoreRestSiblings": true }],
+    "unicorn/no-thenable": "off",
+    "unicorn/no-useless-spread": "off"
+  }
+}

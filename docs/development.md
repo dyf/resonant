@@ -15,7 +15,9 @@ Windows without admin rights: Node through fnm, and llvm-mingw for the native bu
 npm install
 uv run playwright install chromium   # once
 npm run build        # dist/resonant.html (production), dist/resonant-dev.html (+ benchmark)
-npm test             # build, unit tests (node), browser tests (pytest + headless Chromium)
+npm test             # everything: the linters, the builds, and the Node, native and browser suites
+npm run lint         # oxlint (JavaScript) and ruff (Python): mistakes, not style
+npm run test:browser # the page on both engines (pytest + headless Chromium)
 npm run runtime      # the C++ engine both ways: build-wasm (the engine's tests) and build-native
 npm run test:runtime # the engine against frozen outputs, its GPU against its CPU (node)
 npm run test:native  # the native build, its threads, the Python module and the command (pytest)
@@ -24,7 +26,11 @@ npm run golden       # regenerate test/golden/ from the NumPy reference
 npm run golden:spectra  # regenerate test/spectra/golden.json (the modal instruments' fingerprints)
 ```
 
-CI (`.github/workflows/ci.yml`, on Linux) builds all of it and runs every suite on each pull request and each
+`node build/runtime.js address && uv run python test/sanitize.py address` renders songs, odd grid sizes and broken
+files with clang's address and undefined-behaviour sanitizers in the engine; `thread` in place of `address` looks for data
+races (not on Windows). The CPU engine only: neither has the GPU in it.
+
+CI (`.github/workflows/ci.yml`, on Linux) builds all of it and runs the linters, the sanitizers and every suite on each pull request and each
 push to `main`, each suite in parts on machines side by side (below); a push to `main` also keeps the built page
 (`resonant.html`, `resonant-dev.html`) as an artifact of the run, for 90 days. There is no GPU there: the native GPU
 tests skip, and the page's run on software WebGPU.

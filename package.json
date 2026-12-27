@@ -11,7 +11,8 @@
     "test:native": "uv run pytest -q test/native",
     "runtime": "node build/runtime.js",
     "test:runtime": "node --test \"test/runtime/*.test.js\"",
-    "test": "npm run build && npm run test:unit && npm run test:browser",
+    "lint": "oxlint src build test && uv run ruff check",
+    "test": "npm run lint && npm run build && npm run native && node build/runtime.js native && npm run test:node && npm run test:native && npm run test:browser",
     "test:node": "node test/node.js",
     "test:unit": "node --test \"test/unit/*.test.js\"",
     "test:browser": "uv run pytest -q test/browser",
@@ -20,6 +21,7 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
+    "oxlint": "1.99.0",
     "webgpu": "^0.6.2"
   }
 }

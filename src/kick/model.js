@@ -668,7 +668,7 @@ export function kickModel(p = {}, fs = 48000) {
  * Returns { idx (model mode indices), basis (count x NI) }.
  */
 export function kickDisplay(model, grid, fmax = 500) {
-  const { kept } = model, a = model.P.a, T = J(), G = grid.G, R = grid.R;
+  const { kept } = model, T = J(), G = grid.G, R = grid.R;
   const idx = [];
   const { lugs } = model, low = lugs ? lugs.shapes.length : 0;
   kept.forEach((md, i) => { if (md.head === 0 && model.W[i] < 2 * Math.PI * fmax && (!lugs || i < low)) idx.push(i); });

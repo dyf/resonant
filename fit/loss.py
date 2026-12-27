@@ -277,7 +277,7 @@ class Target:
     def _five(self, x):
         """the first five terms, raw"""
         x = np.r_[x, np.zeros(N - self.h)]
-        level = level_w = tones = tones_w = motion = 0.
+        tones = tones_w = motion = 0.
         for i, (p, q) in enumerate(zip(self.bands(x), self.f)):
             w = self.stretch[i][:len(p[1])]
             tones += np.sum(w * (p[1] - q[1])**2)

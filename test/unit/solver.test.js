@@ -15,7 +15,7 @@ const Q = {
   },
   rates: {},
 };
-const hihat = { id: 'hihat', cpuCost: 0.8 }, snare = { id: 'snare', cpuCost: 0.33 }, kick = { id: 'kick', cpuCost: 0.3 };
+const hihat = { id: 'hihat', cpuCost: 0.8 }, snare = { id: 'snare', cpuCost: 0.33 };
 const T0 = 1e6;
 /** n seconds of a voice playing its option at a load. */
 const play = (s, piece, backend, G, load, n) => { for (let i = 0; i < n; i++) { s.sample(piece, backend, G, load, T0); s.second(); } };

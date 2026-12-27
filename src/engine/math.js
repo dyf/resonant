@@ -130,7 +130,7 @@ export function log(x0) {
   const f = x - 1.0;
   if ((0x000fffff & (2 + hx)) < 3) {                // |f| < 2^-20
     if (f === 0) return k === 0 ? 0 : k * LN2HI + k * LN2LO;
-    const R = f * f * (0.5 - 0.33333333333333333 * f);
+    const R = f * f * (0.5 - 0.3333333333333333 * f);
     return k === 0 ? f - R : k * LN2HI - ((R - k * LN2LO) - f);
   }
   const s = f / (2.0 + f), z = s * s, w = z * z;
