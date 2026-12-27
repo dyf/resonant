@@ -74,6 +74,7 @@ that says what's allowed, never silence. MIDI files render too.
 
 - [docs/headless.md](docs/headless.md): scores, gestures, patterns, MIDI, the command and the Python API, and
   how the kit compares with recordings of real instruments.
+- [docs/fitting.md](docs/fitting.md): fitting an instrument's physical values to recordings.
 - [docs/instruments.md](docs/instruments.md): how each instrument works, how the kit plays together, and the
   known limits.
 - [docs/development.md](docs/development.md): building, testing, the layout of the code, and what the tests

@@ -1,0 +1,84 @@
+# Fitting an instrument to a recording
+
+`fit/` searches an instrument's physical values for those that sound most like recorded strokes of a real one. The
+sound still comes only from the simulation: a fit chooses a head's weight or a stick's speed, never a filter or a tone.
+
+```
+npm install && npm run build && npm run runtime     # the engine and its Python module (docs/development.md)
+$env:PYTHONPATH = 'build-native/python'             # PowerShell; export PYTHONPATH=build-native/python elsewhere
+uv run python -m fit list                           # the fits there are
+uv run python -m fit fetch low-tom                  # download its recordings
+uv run python -m fit run low-tom                    # fit it, and write fits/low-tom/report.md
+```
+
+A run has a number of tries (`--tries`) and a seed (`--seed`), never a time limit, so the same command finds the same
+values again, on any number of processes (`--workers`). NumPy is all it needs.
+
+The fits there are now: the low and the high tom, and the snare drum with its wires off. The strings, the cymbals, the
+kick and the snare's wires were fitted by earlier scripts that are not in the repository.
+
+## What comes out
+
+In `fits/<name>/`:
+
+- `report.md`: each value now and fitted, with its range and why it has that range; for each stroke the loss's parts,
+  the note, and each octave's level and decay, beside the recording's and another real take's.
+- `<name>-<stroke>.png`: spectrograms of the recording, ours now, and ours fitted.
+- `<name>-<stroke>-REAL.wav`, `-NOW.wav`, `-OURS.wav`: clips to listen to, equally loud, each stroke twice.
+- `values.json`: the values, as a `physics` setting; the recordings (each with its checksum), the seed, the number of
+  tries, and the commit it ran at. Keep this with any value that becomes a default, so it can be traced and run again.
+
+Nothing in the kit changes by itself. Look at the pictures, then listen, before a value becomes a default.
+
+## Physical values by name
+
+A drum (the kick, a tom, the snare) takes its physical values directly, over what its controls make of them:
+
+```python
+import resonant
+resonant.physics('snare')['fB']      # {'value': ..., 'unit': 'Hz', 'min': 10, 'max': 1000, 'about': ...}
+s = resonant.Session()
+s.add('snare', physics={'fB': 255, 'mount': [0, 4, 3]})
+```
+
+They work in a score too (`"physics": {"fB": 255}` among a piece's settings, or in a `set` event), on the CPU and the
+GPU. `min` and `max` are what the engine takes, far wider than real drums.
+
+## Adding a fit
+
+A fit is an entry in `fit/drums.py`: the piece, its strokes, and the values to search.
+
+1. **Recordings.** Add them to `fit/recordings.json`: the repository, commit and path they come from, git's checksum,
+   and the source's licence. Two takes of each stroke or more: tones that stand out in one take are not all there in the
+   next. They are downloaded to `recordings/` (or `$RESONANT_RECORDINGS`), never committed.
+2. **Ranges.** Work out from the real instrument what each value can be, and write down why. The search takes whatever
+   makes its number better, so a range that lets in a drum no one could build ends in one. The report names every value
+   that ends at the end of its range: such a fit is telling you the range, the physics or the recording is wrong.
+3. **Several strokes, one set of values.** Hard and soft at least. Values that fit one stroke alone are often wrong.
+4. **`low`**, the lowest pitch compared, under the instrument's lowest note. Otherwise a missing low end is not seen.
+5. **`note`**, where the instrument's note is, so that it is compared on its own: the loss alone let a snare drum's fall
+   a semitone and a half to better the rest.
+6. **`heard`**, no longer than the recording is clean for.
+
+## The loss
+
+`fit/loss.py` says how far a sound is from a recording in one number, from seven parts: the whole spectrogram, the
+balance of third octaves over time, how far tones stand out, how the level wavers, whether tones stay in place, where
+the body's tones lie, and lone tones that shouldn't be there. Each stroke's loudness is left out of these; how much
+louder a hard stroke is than a soft one is compared separately.
+
+It was tested on a listener's judgements of 48 pairs of clips (`uv run python -m fit verdicts`; the clips are not in the
+repository). It agrees with 45:
+
+| | agrees |
+| --- | --- |
+| open hi-hat | 19 of 19 |
+| crash | 3 of 3 |
+| ride | 1 of 2 |
+| high tom | 2 of 3 |
+| low tom | 4 of 4 |
+| snare, hard and soft | 15 of 16 |
+| kick | 1 of 1 |
+
+Its weights were chosen on those same judgements, so this shows it can agree with a listener, not that it will on a new
+sound. Run it after any change to the loss: several that seemed plain improvements agreed with fewer.

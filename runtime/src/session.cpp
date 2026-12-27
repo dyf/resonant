@@ -15,6 +15,7 @@
 #include "resonant/modes.hpp"
 #include "resonant/coupling.hpp"
 #include "resonant/params.hpp"
+#include "resonant/physics.hpp"
 #include "resonant/pmath.hpp"
 #include "voices.hpp"
 
@@ -483,7 +484,7 @@ class KickVoice : public Voice {
     if (!r.asleep && !r.u.empty()) turnPicture(grid_, view.u, view.e, view.turn);   // the stroke's angle
   }
   void call(std::string_view method) override {
-    if (method == "setBeater") send(KickBeater{kickBeater(def.id, ui_->num("hard", NAN))});
+    if (method == "setBeater") send(KickBeater{drumPhysics(def.id, *ui_).beater});
     else if (method == "setKickMic") {
       if (model_->lugs) sendModel(false);   // a tom's two mics over the head are the model's (how each mode reaches them)
       sendMic();
@@ -493,14 +494,14 @@ class KickVoice : public Voice {
 
  protected:
   void strike(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) override {
-    KickStroke s{kickSpeed(def.id, vel.value_or(NAN)), 0, nullptr, nullptr, at};
+    KickStroke s{drumPhysics(def.id, *ui_).speed * vel.value_or(NAN), 0, nullptr, nullptr, at};
     landing(u, s);
     send(s);
   }
   /** A buried stroke: the foot keeps the beater on the head while the finger is down. */
   void setFinger(bool on, std::array<double, 2> u, double rub) override {
     if (on && !rub) {
-      KickStroke s{kickSpeed(def.id, 0.8), kickHold(def.id), nullptr, nullptr, std::nullopt};
+      KickStroke s{drumPhysics(def.id, *ui_).speed * 0.8, kickHold(def.id), nullptr, nullptr, std::nullopt};
       landing(u, s);
       send(s);
     } else if (!on) {
@@ -518,7 +519,8 @@ class KickVoice : public Voice {
   }
   /** Build the model for the settings and send it (the sim keeps the motion). */
   void sendModel(bool first) {
-    KickParams P = kickModelParams(def.id, *ui_);
+    DrumPhysics drum = drumPhysics(def.id, *ui_);
+    KickParams &P = drum.P;
     if (def.detail) {
       const auto [live, fine, least, most] = *def.detail;
       view.detail = std::clamp(session_.gridSizeOf(pieceOf()).value_or(session_.fine ? fine : live), least, most);
@@ -528,7 +530,7 @@ class KickVoice : public Voice {
     const KickDisplay display = kickDisplay(*model_, grid_, def.id == "kick" ? 500 : 900);
     constexpr double dmax = 2e-3;   // draw 2 mm of head motion as full scale
     const std::string mic = micName();
-    KickModelMsg m{model_, kickBeater(def.id, ui_->num("hard", NAN)), kickOutGain(def.id, mic),
+    KickModelMsg m{model_, drum.beater, kickOutGain(def.id, mic),
                    KickShow{display, grid_.ix, 1 / (30 * dmax), unsigned(grid_.NN)}, audio().now()};
     if (first) {
       audio().voice(id, m);
@@ -786,6 +788,16 @@ Value valueOf(const Json &v) {
 }
 }  // namespace
 
+/** A piece's physical values kept, each number under its own name (resonant/physics.hpp). */
+static void putPhysics(Settings &s, const Json &values) {
+  for (const auto &[k, v] : values.object()) {
+    const PhysicsField &f = *physicsField(k);
+    if (f.count == 1) s.set(physicsKey(f, 0), v.number());
+    else
+      for (std::size_t i = 0; i < f.count; i++) s.set(physicsKey(f, i), v.array().at(i).number());
+  }
+}
+
 void Session::put(const std::string &piece, const Json &values) { set(piece, values, std::nullopt, false); }
 void Session::set(const std::string &piece, const Json &values, std::optional<double> at) { set(piece, values, at, true); }
 
@@ -812,7 +824,10 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
       gridSize_[piece] = value.num("cpu") ? std::optional<unsigned>(unsigned(*value.num("cpu"))) : std::nullopt;
       gpuGridSize_[piece] = value.num("gpu") ? std::optional<unsigned>(unsigned(*value.num("gpu"))) : std::nullopt;
     }
-    else s.set(key, valueOf(value));
+    else if (key == "physics") {
+      putPhysics(s, value);
+      need("params");
+    } else s.set(key, valueOf(value));
     const ControlDef *c = nullptr;
     for (const ControlDef &x : def.controls)
       if (x.id == key) c = &x;
@@ -1079,6 +1094,7 @@ void Offline::start(const Json &scoreIn, bool stems) {
           s.gridSizeOf(p) = v.num("cpu") ? std::optional<unsigned>(unsigned(*v.num("cpu"))) : std::nullopt;
           s.gridSizeOf(p, true) = v.num("gpu") ? std::optional<unsigned>(unsigned(*v.num("gpu"))) : std::nullopt;
         }
+        else if (key == "physics") putPhysics(st, v);
         else st.set(key, valueOf(v));
       }
   }

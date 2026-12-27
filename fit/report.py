@@ -1,0 +1,98 @@
+"""What a fit comes to: its values against their ranges, numbers and spectrograms beside the recording's, and clips to
+listen to, REAL and OURS in files of their own."""
+import json
+import subprocess
+from pathlib import Path
+
+import numpy as np
+
+from .fits import Fit, Judge, level, pitch
+from .flac import write_wav
+from .loss import NAMES
+from .recordings import RECORDINGS, ROOT, SOURCES
+from .sounds import FS
+
+OCTAVES = (63, 125, 250, 500, 1000, 2000, 4000, 8000)
+
+
+def fades(x: np.ndarray) -> list[float]:
+    """seconds to fall 60 dB in each octave, from its first 20 dB; nan where it doesn't fall that far"""
+    X, f = np.fft.rfft(x, 2 * len(x)), np.fft.rfftfreq(2 * len(x), 1 / FS)
+    out = []
+    for c in OCTAVES:
+        b = np.fft.irfft(np.where((f >= c / 2**.5) & (f < c * 2**.5), X, 0))[:len(x)]
+        e = np.cumsum((b**2)[::-1])[::-1]
+        d = 10 * np.log10(e / max(e[0], 1e-30) + 1e-15)
+        out.append(3 * float(np.argmax(d < -25) - np.argmax(d < -5)) / FS if d.min() < -25 else float('nan'))
+    return out
+
+
+def bands(x: np.ndarray) -> list[float]:
+    """each octave's share of the sound's first 0.3 s, dB"""
+    s = x[:int(.3 * FS)]
+    P, f = np.abs(np.fft.rfft(s))**2, np.fft.rfftfreq(len(s), 1 / FS)
+    q = np.array([P[(f >= c / 2**.5) & (f < c * 2**.5)].sum() for c in OCTAVES])
+    return list(10 * np.log10(q / q.sum() + 1e-12))
+
+
+def picture(sounds: list[np.ndarray]) -> bytes:
+    """their spectrograms side by side, one time and pitch scale, each against its own loudest"""
+    from resonant.picture import RAMP, RANGE, _bands, _png
+    ramp = np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in RAMP], float)
+    out = []
+    for x in sounds:
+        S = _bands(x, FS, 420, 460)
+        k = np.clip((S - S.max()) / RANGE + 1, 0, 1) * (len(RAMP) - 1)
+        i = np.minimum(k.astype(int), len(RAMP) - 2)
+        out += [((1 - (k - i)[..., None]) * ramp[i] + (k - i)[..., None] * ramp[i + 1]).round().astype(np.uint8), np.full((460, 12, 3), 120, np.uint8)]
+    return _png(np.ascontiguousarray(np.hstack(out[:-1])))
+
+
+def clip(x: np.ndarray, peak: float) -> np.ndarray:
+    """a stroke, twice, at a loudness that all of a set share"""
+    x = x * peak
+    x[-FS // 20:] *= np.linspace(1, 0, FS // 20)
+    return np.r_[x, np.zeros(FS // 4), x]
+
+
+def write(fit: Fit, name: str, result: dict, out: Path) -> str:
+    """The report into `out`; its text."""
+    out.mkdir(parents=True, exist_ok=True)
+    judge = Judge(fit)
+    values, before = result['values'], result['start']['values']
+    commit = subprocess.run(['git', '-C', str(ROOT), 'describe', '--always', '--dirty'], capture_output=True, text=True).stdout.strip()
+    used = {t: RECORDINGS[t] for s in fit.strokes for t in s.takes}
+    outside = [p.id for p in fit.params if not p.low * .999 <= before[p.id] <= p.high * 1.001 and not p.around]
+    limits = [p.id for p in fit.params if p.at_limit(values[p.id])]
+    (out / 'values.json').write_text(json.dumps({'fit': name, 'commit': commit, 'piece': fit.piece, 'settings': fit.settings, 'physics': fit.physics(values),
+                                                 'at_limit': limits, **result, 'recordings': used}, indent=1) + '\n', encoding='utf-8', newline='\n')
+    L = [f'# {name}', '', f"Loss (with the note's and the strokes' relative loudness) {result['start']['loss']:.2f} as it plays now, {result['loss']:.2f} fitted; {result['evaluations']} tries, seed {result['seed']}, at {commit}.", '']
+    L += [f'**At the end of their range, so not to be trusted: {", ".join(limits)}.**' if limits else 'No value is at an end of its range.', '',
+          *([f'Outside its range as it plays now (the search began at the nearest end): {", ".join(outside)}.', ''] if outside else []),
+          '| value | now | fitted | from | to | why that range |', '|---|---|---|---|---|---|']
+    L += [f"| {p.id} | {before[p.id]:.4g} | {values[p.id]:.4g}{' (limit)' if p.id in limits else ''} | {p.low:.4g} | {p.high:.4g} | {p.why} |" for p in fit.params]
+    row = lambda q: ' | '.join('-' if np.isnan(v) else f'{v:.{d}f}' for v, d in q)
+    for s in fit.strokes:
+        real = judge.real[s.name]
+        pad = lambda x: np.r_[x, np.zeros(max(0, int(s.heard * FS) - len(x)))]
+        ours = {'REAL': pad(real[0]), 'ANOTHER-TAKE': pad(real[1]) if len(real) > 1 else None, 'NOW': pad(judge._end(fit.play(s), s.heard)), 'OURS': pad(judge._end(fit.play(s, values), s.heard))}
+        ours = {k: x for k, x in ours.items() if x is not None}
+        L += ['', f'## {s.name}', '', '| | ' + ' | '.join(NAMES) + ' | loss | note, Hz |', '|---|' + '---|' * (len(NAMES) + 2)]
+        for k, x in ours.items():
+            t = judge.targets[s.name].terms(x)
+            L.append(f"| {k} | {row([(t[n], 2) for n in NAMES])} | {judge.targets[s.name](x):.2f} | {pitch(x, fit.note or (fit.low, 2000)):.0f} |")
+        L += ['', '| octave, Hz | ' + ' | '.join(map(str, OCTAVES)) + ' |', '|---|' + '---|' * len(OCTAVES)]
+        L += [f'| {k}, level dB | {row([(v, 0) for v in bands(x)])} |' for k, x in ours.items()]
+        L += [f'| {k}, 60 dB down, s | {row([(v, 2) for v in fades(x)])} |' for k, x in ours.items()]
+        heard = {k: x / 10**(level(x, .3) / 20) for k, x in ours.items()}
+        top = .9 / max(np.abs(x).max() for x in heard.values())
+        for k, x in heard.items():
+            if k != 'ANOTHER-TAKE':
+                write_wav(out / f'{name}-{s.name}-{k}.wav', clip(x.copy(), top))
+        (out / f'{name}-{s.name}.png').write_bytes(picture([ours[k] for k in ('REAL', 'NOW', 'OURS')]))
+        L += ['', f'![real, now, fitted]({name}-{s.name}.png)', '', f'30 Hz to 16 kHz, {s.heard} s: the recording, ours now, ours fitted.']
+    credit = dict.fromkeys(r['source'] for r in used.values())
+    L += ['', '## Recordings', ''] + [f"- {', '.join(k for k, r in used.items() if r['source'] == c)}: {SOURCES[c]['title']}, {SOURCES[c]['by']} ({SOURCES[c]['licence']}, https://github.com/{SOURCES[c]['repo']})" for c in credit]
+    text = '\n'.join(L) + '\n'
+    (out / 'report.md').write_text(text, encoding='utf-8', newline='\n')
+    return text

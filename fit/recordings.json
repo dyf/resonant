@@ -1,0 +1,254 @@
+{
+ "sources": {
+  "virtuosity": {
+   "title": "Virtuosity Drums",
+   "by": "Versilian Studios and Karoryfer Samples",
+   "licence": "CC0-1.0",
+   "repo": "sfzinstruments/virtuosity_drums",
+   "commit": "9f04cf9a734527edfbb0a4eee1f674e45bbf71bc"
+  },
+  "naked": {
+   "title": "Naked Drums",
+   "by": "Wilkinson Audio",
+   "licence": "CC-BY-4.0",
+   "repo": "sfzinstruments/WilkinsonAudio.NakedDrums",
+   "commit": "407732a548606ac715ad8f3fbac63d9f4df77c0d"
+  }
+ },
+ "recordings": {
+  "high-tom-5": {
+   "source": "virtuosity",
+   "path": "Samples/oh/htom/oh_htom_center_vl5.flac",
+   "blob": "55bf268d8e5fc758e1a37c186871c7cc75bd3675",
+   "about": "high tom, the kit's layer 5, over the kit"
+  },
+  "high-tom-4": {
+   "source": "virtuosity",
+   "path": "Samples/oh/htom/oh_htom_center_vl4.flac",
+   "blob": "b8ef9313bfcee872642df87b2dda17d2c9d2a51f",
+   "about": "high tom, the kit's layer 4, over the kit"
+  },
+  "high-tom-16": {
+   "source": "virtuosity",
+   "path": "Samples/oh/htom/oh_htom_center_vl16.flac",
+   "blob": "ea1c84960a9e53d1a598ed77f36a74540c9e3284",
+   "about": "high tom, the kit's layer 16, over the kit"
+  },
+  "high-tom-15": {
+   "source": "virtuosity",
+   "path": "Samples/oh/htom/oh_htom_center_vl15.flac",
+   "blob": "a172ddfc39c79aa78f770f07a08996ad83d82bc1",
+   "about": "high tom, the kit's layer 15, over the kit"
+  },
+  "low-tom-5": {
+   "source": "virtuosity",
+   "path": "Samples/oh/ltom/oh_ltom_center_vl5.flac",
+   "blob": "a5219339852336be5b1c7034cd4c9d91b1d1d421",
+   "about": "low tom, the kit's layer 5, over the kit"
+  },
+  "low-tom-4": {
+   "source": "virtuosity",
+   "path": "Samples/oh/ltom/oh_ltom_center_vl4.flac",
+   "blob": "da1b5504789de2f4caef0f129c9a4c6efc9b5daf",
+   "about": "low tom, the kit's layer 4, over the kit"
+  },
+  "low-tom-16": {
+   "source": "virtuosity",
+   "path": "Samples/oh/ltom/oh_ltom_center_vl16.flac",
+   "blob": "ad69018068e47b6df0529d94a30e2947d84f0bb1",
+   "about": "low tom, the kit's layer 16, over the kit"
+  },
+  "low-tom-14": {
+   "source": "virtuosity",
+   "path": "Samples/oh/ltom/oh_ltom_center_vl14.flac",
+   "blob": "158cbaee5aeb12ba06582b702c11b6daead85fc1",
+   "about": "low tom, the kit's layer 14, over the kit"
+  },
+  "snare-12": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snare/oh_snare_center_vl12.flac",
+   "blob": "1e1f989a355ad0e68daf3bef9f2c61e4bab40d7d",
+   "about": "snare, the kit's layer 12, over the kit"
+  },
+  "snare-10": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snare/oh_snare_center_vl10.flac",
+   "blob": "86cdd7e1f78aaabd052cce73aca6b09aba56604f",
+   "about": "snare, the kit's layer 10, over the kit"
+  },
+  "snare-36": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snare/oh_snare_center_vl36.flac",
+   "blob": "a515221413f221229605be4735c8ddcafcfe19d3",
+   "about": "snare, the kit's layer 36, over the kit"
+  },
+  "snare-34": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snare/oh_snare_center_vl34.flac",
+   "blob": "df63fba7a1c444121b94a4d15371005eee250489",
+   "about": "snare, the kit's layer 34, over the kit"
+  },
+  "snare-off-4": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snareoff/oh_snareoff_center_vl4.flac",
+   "blob": "d96e3a0ed46b30918d569992f5ac2f57413c62b0",
+   "about": "snare off, the kit's layer 4, over the kit"
+  },
+  "snare-off-3": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snareoff/oh_snareoff_center_vl3.flac",
+   "blob": "d2363b08701791b9828bd73cae8ba0ca080fe59d",
+   "about": "snare off, the kit's layer 3, over the kit"
+  },
+  "snare-off-12": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snareoff/oh_snareoff_center_vl12.flac",
+   "blob": "1c1b635926c3a4fa0dca7bfb04810ae0c856b0bd",
+   "about": "snare off, the kit's layer 12, over the kit"
+  },
+  "snare-off-11": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snareoff/oh_snareoff_center_vl11.flac",
+   "blob": "2c2f873402800d90ffb285511ffc2ab0b4949ab9",
+   "about": "snare off, the kit's layer 11, over the kit"
+  },
+  "crash-1": {
+   "source": "virtuosity",
+   "path": "Samples/oh/crash/oh_crash_crash_vl3_rr1.flac",
+   "blob": "464020e19ae66f3c6b1bedcb87877590f705cdff",
+   "about": "crash, hard, take 1, over the kit"
+  },
+  "ride-1": {
+   "source": "virtuosity",
+   "path": "Samples/oh/ride/oh_ride_ride_vl3_rr1.flac",
+   "blob": "11b81972377915468bcf033785d313d2a7665b31",
+   "about": "ride, hard, take 1, over the kit"
+  },
+  "crash-2": {
+   "source": "virtuosity",
+   "path": "Samples/oh/crash/oh_crash_crash_vl3_rr2.flac",
+   "blob": "f80c919d56e5a7229b6eec4a06a8a5b5b4739ba7",
+   "about": "crash, hard, take 2, over the kit"
+  },
+  "ride-2": {
+   "source": "virtuosity",
+   "path": "Samples/oh/ride/oh_ride_ride_vl3_rr2.flac",
+   "blob": "7eb3b0ef766a8fe81cb6e7c9517a295731982a04",
+   "about": "ride, hard, take 2, over the kit"
+  },
+  "crash-3": {
+   "source": "virtuosity",
+   "path": "Samples/oh/crash/oh_crash_crash_vl3_rr3.flac",
+   "blob": "28eac522cce5b49d12e6940ce25af633c266df04",
+   "about": "crash, hard, take 3, over the kit"
+  },
+  "ride-3": {
+   "source": "virtuosity",
+   "path": "Samples/oh/ride/oh_ride_ride_vl3_rr3.flac",
+   "blob": "c44542f02348ac68fc285c31c7360b1de15232f6",
+   "about": "ride, hard, take 3, over the kit"
+  },
+  "naked-hat-closed-oh-v2": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/OH_A2_20_one-4I2D.flac",
+   "blob": "44fe096643197c10fdff7863208ad55e2670f5ed",
+   "about": "hat closed oh v2"
+  },
+  "naked-hat-closed-oh-v3": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/OH_A2_30_one-PF2U.flac",
+   "blob": "47f52bc6702817c6b734c37c18c68c0340bb7783",
+   "about": "hat closed oh v3"
+  },
+  "naked-hat-closed-v2": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/HatMic_A2_20_one-GU63.flac",
+   "blob": "eab7db6807ca7324990447900c35f728cd27354f",
+   "about": "hat closed v2"
+  },
+  "naked-hat-closed-v3": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/HatMic_A2_30_one-G62L.flac",
+   "blob": "4105554cf0f3226bcda206c980f28fcf56b4fb78",
+   "about": "hat closed v3"
+  },
+  "naked-hat-half-v2": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/HatMic_G2_20_one-LV5Z.flac",
+   "blob": "a29576e583b541d50b23293e72c2d07fc7bdf958",
+   "about": "hat half v2"
+  },
+  "naked-hat-half-v3": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/HatMic_G2_30_one-12YE.flac",
+   "blob": "018b1b854d4aacc77437aef1b2729fd748318bb8",
+   "about": "hat half v3"
+  },
+  "naked-hat-open-oh-v2": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/OH_F2_20_one-GZYD.flac",
+   "blob": "60ba2b5175bb5ebaebb3027839de1f0dcd976dd9",
+   "about": "hat open oh v2"
+  },
+  "naked-hat-open-oh-v3": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/OH_F2_30_one-KL3V.flac",
+   "blob": "40baa5332fed2d3d60a89dc5f8a59f0faac6b57a",
+   "about": "hat open oh v3"
+  },
+  "naked-hat-open-v2": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/HatMic_F2_20_one-35LR.flac",
+   "blob": "746bb297e1302db6b58aef5e61316dccc229aa0a",
+   "about": "hat open v2"
+  },
+  "naked-hat-open-v3": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/HatMic_F2_30_one-343P.flac",
+   "blob": "e246de4772144dbe0789ac0b101d0fff93e6539d",
+   "about": "hat open v3"
+  },
+  "naked-hat-pedal-v1": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/HatMic_E2_10_eight-UYMT.flac",
+   "blob": "6d9e65cd61884f45c3058b0487a6cf2148000110",
+   "about": "hat pedal v1"
+  },
+  "naked-hat-tight-v2": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/HatMic_D2_20_one-BMQY.flac",
+   "blob": "752438074ca27cc2756a77c9f07f7f760becc71f",
+   "about": "hat tight v2"
+  },
+  "naked-hat-tight-v3": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/HatMic_D2_30_one-QZ60.flac",
+   "blob": "c8f40efda2b275810300f8afc53f528225751db6",
+   "about": "hat tight v3"
+  },
+  "naked-kick-in-v4": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/-Bottom_Black_D2_40_one-HLYB.flac",
+   "blob": "1a15c6292ea499e9f6ade5f50a8ee0fddd44d79f",
+   "about": "kick in v4"
+  },
+  "naked-kick-in-v5": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/-Bottom_Black_D2_50_one-V4WI.flac",
+   "blob": "703031d8b6a196ae4f501f47d4afecc3856cdf15",
+   "about": "kick in v5"
+  },
+  "naked-kick-sub-v4": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_40_one-IJQP.flac",
+   "blob": "3ee977977ea8bc17b6dc60fc1e6a0834261ccc88",
+   "about": "kick sub v4"
+  },
+  "naked-kick-sub-v5": {
+   "source": "naked",
+   "path": "Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_50_one-6FQE.flac",
+   "blob": "2b6b4b132621755bab225789298db655a534118a",
+   "about": "kick sub v5"
+  }
+ }
+}

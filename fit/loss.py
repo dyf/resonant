@@ -1,0 +1,292 @@
+"""How far a simulated stroke is from a recorded one, as a listener would say it.
+
+    target = Target([recorded, another_take], low=200)
+    target(sound)          # one number, lower is closer; another real take of an open hi-hat is about 0.9
+    target.terms(sound)    # its parts
+
+The parts, each in units of how far two real strokes of one open hi-hat are apart (UNITS):
+
+    picture   the whole spectrogram, four window lengths at once (5 to 340 ms), dB, the louder parts more
+    balance   each third octave's level through six stretches of time, the overall level left out
+    tones     in each third octave, how far single tones stand out of the rest
+    motion    how fast each third octave's level wavers (a shimmer, a flutter, a beat)
+    steady    whether the tones stay where they are from one moment to a later one
+    main      the tones that carry the sound's body: how many octaves they'd have to move
+    lone      the strongest tones out of place, by loudness: a hum, a whine, a ping the others average away
+
+It is tested on what a listener said of 48 pairs of clips (verdicts.py): a change that seems plausible can undo that.
+What those showed:
+  - The units are the same for every instrument. Units from each instrument's own two takes make a term that two takes
+    happen to agree on swamp the rest: the snare's verdicts then come out nearly all wrong.
+  - `lone` counts 0.3 for cymbals and 1 for drums (DRUM): a drum has few tones, and a wrong one is what is heard.
+"""
+import numpy as np
+
+from .sounds import FS, cut, ear
+
+SECONDS, HEARD = 2.0, 1.4   # a stroke as cut, and how much of it is compared (s)
+N = int(SECONDS * FS)
+SILENCE = -62.0             # dB under a stroke's own level: laid under every sound, so nothing is compared below it
+EDGES = np.array([0, .003, .006, .012, .025, .05, .1, .15, .2, .3, .4, .55, .7, .9, 1.15, 1.4, 1.7])
+STRETCHES = ((.03, .25), (.25, .7), (.7, 1.4))
+RATES = ((3, 10), (10, 30), (30, 80), (80, 200))
+SPANS = ((0, .01, .3), (.01, .05, 1.), (.05, .15, 1.), (.15, .3, 1.), (.3, .6, 1.), (.6, 1., .6))   # from, to, weight
+WINDOWS = (256, 1024, 4096, 16384)
+NAMES = ('picture', 'balance', 'tones', 'motion', 'steady', 'main', 'lone')
+WEIGHTS = np.array([1, 2, 1, 1, 1, 2]) / 8
+UNITS = np.array([5.3, 10.72, 1.83, 0.17, 0.0165, 0.17, 0.33])   # the six and `lone`
+CYMBAL, DRUM = 0.3, 1.0     # how much `lone` counts
+
+
+def _level(x, h):
+    """the stretch compared, at one level"""
+    x = x[:h]
+    return x * .08 / np.sqrt(np.mean(x**2))
+
+
+def _floored(x, seed, h):
+    g = np.sqrt(np.mean(x[:h]**2))
+    return x + g * 10**(SILENCE / 20) * np.random.default_rng(seed).normal(size=len(x))
+
+
+def _spectra(x, n):
+    x = np.r_[np.zeros(n // 2), x, np.zeros(n)]
+    at = np.arange(0, len(x) - n, n // 4)
+    w = np.hanning(n)
+    return np.abs(np.fft.rfft(x[at[:, None] + np.arange(n)] * w, axis=1))**2 / np.sum(w**2) + 1e-9
+
+
+class _Bands:
+    """Third octaves from `low` Hz to 16 kHz, each cut out of the spectrum as a signal of its own."""
+
+    def __init__(self, low, heard):
+        self.heard = heard
+        self.count = int(round(3 * np.log2(200 * 2**(19 / 3) / low))) + 1
+        self.centres = 200 * 2**((np.arange(self.count) - self.count + 20) / 3)
+        f = np.arange(N // 2 + 1) / SECONDS
+        self.at = []
+        for i, c in enumerate(self.centres):
+            u = 3 * np.log2(np.maximum(f, 1) / c)
+            up = lambda v: np.sin(np.pi / 2 * np.clip((v + .65) / .3, 0, 1))
+            lo = np.ones_like(f) if i == 0 else up(u)
+            hi = np.ones_like(f) if i == self.count - 1 else np.sqrt(1 - up(u - 1)**2)
+            w = lo * hi
+            if i == 0:
+                w = w * (f > low * .6)
+            if i == self.count - 1:
+                w = w * (f < 21000)
+            k = np.flatnonzero(w > 1e-6)
+            self.at.append((k[0], w[k[0]:k[-1] + 1]))
+        # each band's middle as its spectrum weighs it: what the ear makes of its level
+        mid = np.array([(k + np.sum(np.arange(len(w)) * w) / w.sum()) / SECONDS for k, w in self.at])
+        self.ear = 20 * np.log10(ear(mid))
+
+    def __call__(self, x):
+        X = np.fft.rfft(x)
+        return [self._features(np.fft.ifft(X[k:k + len(w)] * w) * len(w) / N * 2) for k, w in self.at]
+
+    def _features(self, z):
+        """a band's level by time (dB), how far single tones stand out of it, how it wavers"""
+        rate = len(z) / SECONDS
+        p = np.abs(z)**2 + 1e-14
+        e = np.unique(np.round(EDGES * rate).astype(int))
+        level = 10 * np.log10(np.add.reduceat(p, e)[:-1] / np.diff(e))
+        tones = []
+        for a, b in STRETCHES:
+            s = z[int(a * rate):int(min(b, self.heard) * rate)]
+            for m in (len(s), len(s) // 3):
+                if m < 12:
+                    tones += [0, 0]
+                    continue
+                w = np.hanning(m)
+                q = np.mean([np.abs(np.fft.fft(s[j:j + m] * w))**2 for j in range(0, len(s) - m + 1, max(m // 2, 1))], 0)
+                k = np.sort(q)[-int(len(q) * .75):] + 1e-16
+                tones += [10 * np.log10(k.mean() / np.exp(np.log(k).mean())), 10 * np.log10(k[-1] / k.mean())]
+        v = 10 * np.log10(np.convolve(p, np.ones(3) / 3, 'same')[int(.04 * rate):int(min(1., self.heard) * rate)])
+        t = np.linspace(-1, 1, len(v))
+        v = v - np.polyval(np.polyfit(t, v, min(4, max(len(v) // 4, 1))), t)
+        P = np.abs(np.fft.rfft(v * np.hanning(len(v))))**2 / len(v)**2 * 5.33
+        f = np.fft.rfftfreq(len(v), 1 / rate)
+        return level, np.array(tones), np.array([np.sqrt(P[(f >= a) & (f < b)].sum()) if b < rate / 2 else 0. for a, b in RATES])
+
+
+def _within(stretches, heard):
+    """the stretches of time that are heard, the last of them cut short; one with little of it heard is left out"""
+    return [(a, min(b, heard), *more) for a, b, *more in stretches if min(b, heard) - a > .3 * (b - a)]
+
+
+def _spans(x, thirds, heard):
+    """third octaves' levels as heard, dB, by the six stretches of SPANS"""
+    out = []
+    edges = np.r_[thirds / 2**(1 / 6), thirds[-1] * 2**(1 / 6)]
+    for a, b, _ in _within(SPANS, heard):
+        s = x[int(a * FS):int(b * FS)]
+        m = min(len(s) // 4, 240)
+        w = np.ones(len(s))
+        w[:m], w[-m:] = np.linspace(0, 1, m), np.linspace(1, 0, m)
+        n = max(8192, len(s))
+        c = np.r_[0, np.cumsum(np.abs(np.fft.rfft(s * w, n))**2 / len(s))]
+        out.append(10 * np.log10(np.diff(c[np.searchsorted(np.fft.rfftfreq(n, 1 / FS), edges)]) + 1e-12) + 20 * np.log10(ear(thirds)))
+    return np.array(out)
+
+
+def _balance(p, q):
+    w = 10**(.03 * np.maximum(p, q)) * np.array([z[2] for z in SPANS[:len(p)]])[:, None]
+    d = np.clip(p - q, -25, 25)
+    d = d - np.sum(w * d) / w.sum()
+    return np.sum(w * d**2) / w.sum()
+
+
+STEADY_WINDOW = int(.12 * FS)
+STEADY_AT = [int(a * FS) for a in (.01, .08, .16, .3, .5, .8)]
+STEADY_PAIRS = ((0, 1), (0, 2), (1, 3), (2, 4), (3, 5))
+
+
+def _steady(x, bands, heard):
+    """does the fine pattern of tones at one time match that at a later one, at the same pitches (1: the same)?"""
+    f = np.fft.rfftfreq(2 * STEADY_WINDOW, 1 / FS)
+    S = []
+    pairs = [p for p in STEADY_PAIRS if STEADY_AT[p[1]] + STEADY_WINDOW <= heard * FS]
+    for a in STEADY_AT:
+        v = np.log(np.abs(np.fft.rfft(x[a:a + STEADY_WINDOW] * np.hanning(STEADY_WINDOW), 2 * STEADY_WINDOW))**2 + 1e-12)
+        c = np.cumsum(np.r_[0, v])
+        i = np.arange(len(v))
+        lo, hi = np.maximum(i - 24, 0), np.minimum(i + 25, len(v))
+        S.append(v - (c[hi] - c[lo]) / (hi - lo))
+    return np.array([[np.corrcoef(S[a][m], S[b][m])[0, 1] for a, b in pairs] for m in [(f >= lo) & (f < hi) for lo, hi in bands]])
+
+
+def _body(x, pitches, heard):
+    """where the tones of the sound's body lie, by time: shares over log pitch"""
+    out = []
+    n = 1 << 17
+    f = np.fft.rfftfreq(n, 1 / FS)
+    i = np.searchsorted(f, pitches)
+    w = ear(np.maximum(f, 1))**2
+    for a, b in _within(((0, .05), (.03, .2), (.2, .6), (.6, 1.3)), heard):
+        s = x[int(a * FS):int(b * FS)]
+        q = np.diff(np.r_[0, np.cumsum(np.abs(np.fft.rfft(s * np.hanning(len(s)), n))**2 * w)][i])**.7
+        out.append(q / q.sum())
+    return np.array(out)
+
+
+def _moved(p, q):
+    """octaves the body's tones must move, on average, to lie as the other's do"""
+    return float(np.mean(np.sum(np.abs(np.cumsum(p - q, 1)), 1)) / 48)
+
+
+# ---- lone tones, by loudness ----
+
+SIXTHS = 62.5 * 2**(np.arange(0, 49) / 6)
+GROWTH = 0.03   # loudness doubles every 10 dB
+
+
+def _loud(p):
+    return np.maximum(10**(GROWTH * 10 * np.log10(np.maximum(p, 1e-12))) - 10**(GROWTH * -75), 0)
+
+
+def _lone(x, heard):
+    """the loudness of each third octave's strongest tone over its neighbourhood, in 85 and 340 ms frames"""
+    x = np.r_[np.zeros(4800), x, np.zeros(2 * FS)]
+    h = np.convolve(np.abs(np.diff(x[:4 * FS])), np.ones(48), 'same')
+    k = max(0, int(np.argmax(h > .2 * h.max())) - 96)
+    x = x[k:k + int(1.45 * FS)]
+    y = x[:int(.3 * FS)]
+    A = 2 * (20 * np.log10(ear(np.fft.rfftfreq(1 << 15, 1 / FS)) / 1.2589 + 1e-9) + 2) / 20
+    x = x / np.sqrt((np.abs(np.fft.rfft(y, 1 << 15))**2 * 10**A).sum() / len(y) / (1 << 15))
+    T = []
+    for n, hop, spans in ((4096, 1024, ((.0, .15), (.15, .35), (.35, .7), (.7, 1.3))), (16384, 4096, ((.1, .6), (.6, 1.3)))):
+        w = np.hanning(n)
+        z = np.r_[np.zeros(n // 2), x, np.zeros(n)]
+        at = np.arange(0, len(z) - n, hop)
+        f = np.fft.rfftfreq(n, 1 / FS)
+        S = np.abs(np.fft.rfft(z[at[:, None] + np.arange(n)] * w, axis=1))**2 / (w**2).sum()
+        S = S * 10**(2 * (20 * np.log10(ear(f) / 1.2589 + 1e-9) + 2) / 20) / n
+        for a, b in _within(spans, heard):
+            q = np.convolve(S[(at / FS >= a) & (at / FS < b)].mean(0), np.ones(3), 'same')
+            row = []
+            for lo, hi in zip(SIXTHS[::2], SIXTHS[2::2]):
+                j, wide = (f >= lo) & (f < hi), (f >= lo / 1.3) & (f < hi * 1.3)
+                row.append(max(q[j].max() - 3 * np.median(q[wide]), 0) if j.any() else 0)
+            T.append(np.convolve(_loud(np.array(row)), (.25, .5, .25), 'same'))
+    return np.array(T)
+
+
+def _apart(p, q):
+    m = lambda z: np.mean(np.mean(np.abs(z)**4, 1)**.25)
+    return float(m(p - q) / max(m(q), 1e-9))
+
+
+class Target:
+    """The recording to come close to: takes = [the one, others of the same stroke (which tones stand out varies)]. low:
+    the lowest pitch looked at (Hz): 200 for cymbals; below its lowest note for a drum or a string, so a low end that is
+    missing is seen. heard: how much of the stroke is compared (s): no more than is on both, or silence is judged. lone:
+    CYMBAL or DRUM."""
+
+    def __init__(self, takes, low: float = 200.0, heard: float = HEARD, weights=WEIGHTS, lone: float = CYMBAL):
+        if not .3 <= heard <= HEARD:
+            raise ValueError(f'heard is {heard}: from 0.3 to {HEARD} s')
+        self.heard, self.h = float(heard), int(heard * FS)
+        self.low, self.weights = float(low), np.r_[np.asarray(weights, float), lone]
+        self.bands = _Bands(self.low, self.heard)
+        self.thirds = self.low * 2**(np.arange(int(round(3 * np.log2(20159 / self.low))) + 1) / 3)
+        self.pitches = np.geomspace(self.low * 1.25, 3000, int(round(48 * np.log2(3000 / (self.low * 1.25)))) + 1)
+        self.octaves = [(a, b) for a, b in ((60, 125), (125, 250), (250, 600), (600, 1200), (1200, 2400), (2400, 4800), (4800, 9600)) if a >= self.low * .9]
+        cuts = [cut(t, SECONDS) for t in takes]
+        level = [_level(_floored(x, 90 + i, self.h), self.h) for i, x in enumerate(cuts)]
+        self._prepare(level[0])
+        self.bodies = [_body(x, self.pitches, self.heard) for x in level]   # either take will do: they bring out different tones
+        self.lones = [_lone(x, self.heard) for x in cuts]
+
+    def _prepare(self, a):
+        a = np.r_[a, np.zeros(N - self.h)]
+        self.f = self.bands(a)
+        self.loud = [10**(.03 * (f[0] + e)) for f, e in zip(self.f, self.bands.ear)]
+        self.stretch = [np.repeat([w[(EDGES[:len(w)] >= s) & (EDGES[:len(w)] < e)].mean() if ((EDGES[:len(w)] >= s) & (EDGES[:len(w)] < e)).any() else 0.
+                                   for s, e in STRETCHES], 4) for w in self.loud]
+        self.pictures = []
+        for n in WINDOWS:
+            X = _spectra(a[:self.h], n)
+            f = np.arange(X.shape[1]) * FS / n
+            m = max(3, int(n * 200 / FS))
+            S = np.apply_along_axis(lambda r: np.convolve(r, np.ones(m) / m, 'same'), 1, X)
+            w = (np.where((f > .75 * self.low) & (f < 19000), 1 / (f + 300), 0)[None] / (np.arange(len(X)) * n / 4 / FS + .05)[:, None]
+                 * (S * ear(np.maximum(f, 20))[None]**2)**.3)
+            self.pictures.append((X, w / w.sum()))
+        self.spans = _spans(a, self.thirds, self.heard)
+        self.steadiness = _steady(a, self.octaves, self.heard)
+
+    def _five(self, x):
+        """the first five terms, raw"""
+        x = np.r_[x, np.zeros(N - self.h)]
+        level = level_w = tones = tones_w = motion = 0.
+        for i, (p, q) in enumerate(zip(self.bands(x), self.f)):
+            w = self.stretch[i][:len(p[1])]
+            tones += np.sum(w * (p[1] - q[1])**2)
+            tones_w += w.sum()
+            motion += np.mean((p[2] - q[2])**2) / self.bands.count
+        picture = 0.
+        for n, (X, w) in zip(WINDOWS, self.pictures):
+            d = np.log(X / _spectra(x[:self.h], n))
+            ix = np.arange(0, X.shape[1], 8)
+            block = np.repeat(np.add.reduceat(d, ix, 1) / 8, 8, 1)[:, :X.shape[1]]
+            w = w * np.exp(-.3 * np.minimum(block, 0))   # where ours is louder than the recording, by ours
+            d = d - np.sum(w * d) / w.sum()
+            b = np.add.reduceat(w, ix, 1)
+            picture += np.sum(w * d**2) + 2 * np.sum(np.add.reduceat(d * w, ix, 1).sum(0)**2 / np.maximum(b.sum(0), 1e-12))
+        steady = np.mean((_steady(x, self.octaves, self.heard) - self.steadiness)**2)
+        return np.array([picture / len(WINDOWS), _balance(_spans(x, self.thirds, self.heard), self.spans), tones / tones_w, motion, steady])
+
+    def raw(self, sound) -> np.ndarray:
+        """the terms, not yet in units"""
+        x = cut(sound, SECONDS)
+        lone = np.mean([_apart(_lone(x, self.heard), t) for t in self.lones])
+        x = _level(_floored(x, 7, self.h), self.h)
+        body = _body(x, self.pitches, self.heard)
+        return np.r_[self._five(x), min(_moved(body, b) for b in self.bodies), lone]
+
+    def terms(self, sound) -> dict[str, float]:
+        return dict(zip(NAMES, map(float, self.raw(sound) / UNITS)))
+
+    def __call__(self, sound) -> float:
+        return float(self.raw(sound) / UNITS @ self.weights)

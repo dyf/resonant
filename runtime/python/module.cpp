@@ -17,6 +17,7 @@
 #include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
 #include "resonant/midi.hpp"
+#include "resonant/physics.hpp"
 #include "resonant/score.hpp"
 #include "resonant/session.hpp"
 #include "resonant/wav.hpp"
@@ -356,6 +357,29 @@ NB_MODULE(_resonant, m) {
     return nb::make_tuple(Json(std::move(p.events)).dump(), p.seconds);
   }, nb::arg("patterns"), nb::arg("tempo"), nb::arg("feel"), nb::arg("seed"), nb::arg("start"),
         "Patterns (JSON text) as (their events, JSON text, and when they end, s).");
+  m.def("physics", [](const std::string &piece, const std::string &settings) {
+    checkSettings(piece, Json::parse(settings));
+    const InstrumentDef &def = *instrument(resonant::piece(piece)->inst);
+    if (!hasPhysics(def)) throw std::invalid_argument(piece + " has no physics to give by value: the kick, the toms and the snare have");
+    Mixer audio(48000, [] { return 0.0; });
+    Session s(audio);
+    s.put(piece, Json::parse(settings));
+    DrumPhysics d = drumPhysics(def.id, s.settingsFor(piece));
+    nb::list out;
+    for (const PhysicsField &f : physicsFields()) {
+      const std::span<double> at = f.at(d);
+      if (at.empty()) continue;
+      nb::dict x;
+      x["id"] = std::string(f.id);
+      x["value"] = f.count == 1 ? nb::cast(at[0]) : nb::cast(std::vector<double>(at.begin(), at.end()));
+      x["unit"] = std::string(f.unit);
+      x["min"] = f.min;
+      x["max"] = f.max;
+      x["about"] = std::string(f.about);
+      out.append(x);
+    }
+    return out;
+  }, nb::arg("piece"), nb::arg("settings"), "A drum's physical values with these settings (JSON text): [{id, value, unit, min, max, about}].");
   m.def("check_score", [](const std::string &s) { checkScore(Json::parse(s)); }, nb::arg("score"),
         "ValueError if a score (JSON text) has a mistake: what is wrong, and what would be right (resonant/score.hpp).");
   m.def("check_event", [](const std::string &e) { checkEvent(Json::parse(e)); }, nb::arg("event"), "The same for one event.");

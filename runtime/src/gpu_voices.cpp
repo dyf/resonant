@@ -12,6 +12,7 @@
 #include "resonant/kick.hpp"
 #include "resonant/modal.hpp"
 #include "resonant/params.hpp"
+#include "resonant/physics.hpp"
 #include "resonant/sim.hpp"
 #include "voices.hpp"
 
@@ -514,8 +515,8 @@ class GpuKickVoice : public GpuModal<Voice> {
     GpuKernel *k = gpu_.addModalVoice(def.id, "drum2");   // part of the kit: one dispatch for every GPU voice
     if (kernel_) gpu_.release(kernel_);
     kernel_ = k;
-    setModel(kickModel(kickModelParams(def.id, *ui_), fs_), nullptr);
-    beater_ = kickBeater(def.id, ui_->num("hard", NAN));
+    setModel(kickModel(drumPhysics(def.id, *ui_).P, fs_), nullptr);
+    beater_ = drumPhysics(def.id, *ui_).beater;
     gain_ = kickOutGain(def.id, micName());
     begin();
     view.engine = "modes";
@@ -527,11 +528,11 @@ class GpuKickVoice : public GpuModal<Voice> {
     return c == cfg;
   }
   void update() override {
-    pendingModel_ = kickModel(kickModelParams(def.id, *ui_), fs_);
+    pendingModel_ = kickModel(drumPhysics(def.id, *ui_).P, fs_);
     wake();
   }
   void call(std::string_view method) override {
-    if (method == "setBeater") beater_ = kickBeater(def.id, ui_->num("hard", NAN));
+    if (method == "setBeater") beater_ = drumPhysics(def.id, *ui_).beater;
     else if (method == "setKickMic") {
       if (model_->lugs) update();   // a tom's two mics over the head are the model's (how each mode reaches them)
       gain_ = kickOutGain(def.id, micName());
@@ -545,7 +546,7 @@ class GpuKickVoice : public GpuModal<Voice> {
     ModalEvent e;
     e.at = samp_ + delayFor(at);
     e.kind = "stroke";
-    e.sV = kickSpeed(def.id, vel.value_or(NAN));
+    e.sV = drumPhysics(def.id, *ui_).speed * vel.value_or(NAN);
     landing(u, e);
     queue(std::move(e));
   }
@@ -555,7 +556,7 @@ class GpuKickVoice : public GpuModal<Voice> {
     e.at = samp_;   // the next batch's first sample, as the CPU's
     if (on && !rub) {
       e.kind = "stroke";
-      e.sV = kickSpeed(def.id, 0.8);
+      e.sV = drumPhysics(def.id, *ui_).speed * 0.8;
       e.sHold = kickHold(def.id);
       landing(u, e);
       queue(std::move(e));

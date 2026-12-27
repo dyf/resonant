@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "resonant/instruments.hpp"
+#include "resonant/physics.hpp"
 #include "resonant/session.hpp"
 
 namespace resonant {
@@ -80,6 +81,23 @@ void checkSetting(const std::string &id, const InstrumentDef &def, const std::st
     spot(v, what);
   } else if (key == "simRate") {
     rate(v, what);
+  } else if (key == "physics" && hasPhysics(def)) {
+    if (!v.isObject()) bad(what + " must be an object such as {\"fB\": 200}, not " + v.dump());
+    for (const auto &[k, n] : v.object()) {
+      const PhysicsField *f = physicsField(k);
+      if (!f) {
+        std::vector<std::string> ids;
+        for (const PhysicsField &x : physicsFields()) ids.emplace_back(x.id);
+        bad(what + " has no " + inQuotes(k) + ": it takes " + joined(ids));
+      }
+      if (f->count == 1) {
+        number(n, what + "." + k, f->min, f->max);
+        continue;
+      }
+      if (!n.isArray() || n.array().size() != f->count)
+        bad(what + "." + k + " must be a list of " + std::to_string(f->count) + " numbers (" + std::string(f->unit) + "), not " + n.dump());
+      for (const Json &x : n.array()) number(x, what + "." + k, f->min, f->max);
+    }
   } else if (key == "gridSize") {
     if (!v.isObject()) bad(what + " must be an object such as {\"cpu\": 48}, not " + v.dump());
     for (const auto &[k, n] : v.object()) {
@@ -90,8 +108,9 @@ void checkSetting(const std::string &id, const InstrumentDef &def, const std::st
     std::vector<std::string> names;
     for (const ControlDef &c : def.controls)
       if (c.kind != "hold") names.push_back(c.id);
-    bad(id + " has no setting " + inQuotes(key) + ": its controls are " + joined(names) + ", and any piece has " +
-        joined({ANY_PIECE_SETTINGS.begin(), ANY_PIECE_SETTINGS.end()}));
+    std::vector<std::string> any(ANY_PIECE_SETTINGS.begin(), ANY_PIECE_SETTINGS.end());
+    bad(id + " has no setting " + inQuotes(key) + ": its controls are " + joined(names) + ", and any piece has " + joined(any) +
+        (hasPhysics(def) ? "; a drum has physics too" : ""));
   }
 }
 

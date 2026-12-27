@@ -1,0 +1,287 @@
+"""The fitting tools (fit/, docs/fitting.md) without a recording: a search that finds values it is not told, a loss that
+hears planted faults, and the parts they stand on.
+
+    npm run runtime && uv run pytest test/native/test_fit.py
+"""
+import dataclasses
+import sys
+
+import numpy as np
+import pytest
+
+import renders as R
+
+PY = R.ROOT / 'build-native' / 'python'
+pytestmark = pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(), reason='needs the Python module: uv sync && npm run runtime')
+for p in (PY, R.ROOT):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+from fit import fits, flac, recordings   # noqa: E402
+from fit.drums import DRUMS   # noqa: E402
+from fit.loss import CYMBAL, NAMES, Target   # noqa: E402
+from fit.search import Param, cma   # noqa: E402
+from fit.sounds import FS, cut   # noqa: E402
+
+
+# ---- the search ----
+
+def test_search_finds_the_bottom():
+    """a narrow, slanted valley, and the same place whenever it is run"""
+    at = np.array([.3, .7, .55, .2])
+    turn = np.linalg.qr(np.random.default_rng(0).normal(size=(4, 4)))[0]
+    f = lambda X: np.sum(((X - at) @ turn * [1, 5, 20, 60])**2, 1)
+    x, low, made = cma(f, np.full(4, .5), 3000, size=12)
+    assert np.abs(x - at).max() < 1e-3 and made <= 3000
+    assert np.array_equal(x, cma(f, np.full(4, .5), 3000, size=12)[0])
+
+
+def test_search_stays_in_the_ranges():
+    seen = []
+    x, _, _ = cma(lambda X: (seen.append(X), np.sum((X - 1.5)**2, 1))[1], np.full(3, .5), 600, size=12)
+    assert np.concatenate(seen).min() >= 0 and np.concatenate(seen).max() <= 1
+    assert x == pytest.approx(1, abs=1e-6)
+
+
+def test_params():
+    for p in (Param('fB', 50, 200, ''), Param('hitP', 1.5, 2.5, '', log=False)):
+        for v in (p.low, 1.1 * p.low, p.high):
+            assert p.value(p.place(v)) == pytest.approx(v)
+        assert p.at_limit(p.low) and p.at_limit(p.high) and not p.at_limit(p.value(.5))
+    assert not Param('lugTurn', 0, 6.28, '', log=False, around=True).at_limit(0)
+    with pytest.raises(ValueError):
+        Param('mount.0', 0, 1, '')
+
+
+# ---- the fits' definitions ----
+
+@pytest.mark.parametrize('name', DRUMS)
+def test_fits_are_playable(name):
+    """every value has the engine's name, its range is inside what the engine takes and holds the shipped value's kind of
+    drum, and every recording is in the manifest"""
+    import resonant
+    fit = DRUMS[name]
+    have = resonant.physics(fit.piece, **fit.settings)
+    assert len({p.id for p in fit.params}) == len(fit.params)
+    for p in fit.params:
+        assert p.why
+        if p.id.startswith('velocity:'):
+            assert p.id[9:] in {s.name for s in fit.strokes} and p.high <= 1
+        else:
+            f = have[p.id.partition('.')[0]]
+            assert f['min'] <= p.low < p.high <= f['max'], p.id
+    middle = {p.id: p.value(.5) for p in fit.params}
+    for s in fit.strokes:
+        assert len(s.takes) >= 2 and all(t in recordings.RECORDINGS for t in s.takes)
+        assert np.abs(fit.play(s, middle, .1)).max() > 1e-3
+    assert np.abs(fit.play(fit.strokes[0], None, .1)).max() > 1e-3
+
+
+def test_manifest():
+    for name, r in recordings.RECORDINGS.items():
+        assert r['source'] in recordings.SOURCES and len(r['blob']) == 40 and r['about'], name
+    for s in recordings.SOURCES.values():
+        assert s['licence'] and s['by'] and len(s['commit']) == 40
+
+
+# ---- finding known values again ----
+
+def known():
+    """a small tom with a few values to find, and two takes of it played by the engine itself"""
+    d = DRUMS['high-tom']
+    keep = [dataclasses.replace(p) for p in d.params if p.id in ('fB', 't60', 'speed')]
+    fit = dataclasses.replace(d, held={}, params=tuple(keep), strokes=(dataclasses.replace(d.strokes[0], heard=.4),))
+    truth = {'fB': 170.0, 't60': 3.0, 'speed': 7.0}
+    takes = {'hard': [fit.play(fit.strokes[0], {**truth, 'speed': v}, .5) for v in (7.0, 7.2)]}
+    return fit, truth, takes
+
+
+def test_known_values_are_found_again():
+    fit, truth, takes = known()
+    start = {'fB': 120.0, 't60': 9.0, 'speed': 11.0}
+    r = fits.run(fit, 800, seed=3, workers=4, sigma=.2, takes=takes, start=start)
+    assert r['loss'] < .03 * r['start']['loss']
+    assert r['values']['fB'] == pytest.approx(truth['fB'], rel=.01)
+    assert r['values']['speed'] == pytest.approx(truth['speed'], rel=.05)
+    assert r['values']['t60'] == pytest.approx(truth['t60'], rel=.1)
+
+
+def test_the_note_counts():
+    """a drum out of tune is worse by its note alone, half a point a semitone"""
+    fit, truth, takes = known()
+    j, plain = fits.Judge(fit, takes), fits.Judge(dataclasses.replace(fit, note=None), takes)
+    off = {**truth, 'fB': truth['fB'] * 2**(2 / 12)}
+    x = fit.play(fit.strokes[0], off)
+    semitones = 12 * np.log2(fits.pitch(x, fit.note) / fits.pitch(takes['hard'][0], fit.note))
+    assert 1 < semitones < 2.5
+    assert j.stroke(0, off)[0] - plain.stroke(0, off)[0] == pytest.approx(.5 * semitones, rel=.05)
+
+
+def test_same_seed_same_values():
+    """on any number of processes"""
+    fit, _, takes = known()
+    a, b = (fits.run(fit, 37, seed=5, workers=w, takes=takes) for w in (1, 3))
+    assert a == b
+
+
+# ---- the loss ----
+
+def stroke(seed):
+    """a splash: noise that fades sooner the higher it is, with a few tones in it"""
+    rng = np.random.default_rng(seed)
+    n = int(1.5 * FS)
+    t = np.arange(n) / FS
+    f = np.fft.rfftfreq(n, 1 / FS)
+    x = np.zeros(n)
+    for c in 250 * 2**np.arange(0, 6.5, .5):
+        X = np.fft.rfft(rng.normal(size=n))
+        X[(f < c / 2**.25) | (f >= c * 2**.25)] = 0
+        b = np.fft.irfft(X, n)
+        x += b / b.std() * np.exp(-t * (2 + c / 2500))
+    for c in (411, 733, 1290):
+        x += np.sin(2 * np.pi * c * t + rng.uniform(0, 6)) * np.exp(-3 * t)
+    return np.r_[np.zeros(500), x / np.abs(x).max()]
+
+
+@pytest.fixture(scope='module')
+def target():
+    return Target([stroke(1), stroke(2)], low=200, lone=CYMBAL)
+
+
+def filtered(x, lo, hi, db):
+    X, f = np.fft.rfft(x), np.fft.rfftfreq(len(x), 1 / FS)
+    X[(f >= lo) & (f < hi)] *= 10**(db / 20)
+    return np.fft.irfft(X, len(x))
+
+
+def test_loss_ignores_what_isnt_the_sound(target):
+    x = stroke(3)
+    was = target(x)
+    assert target(.01 * x) == pytest.approx(was, rel=1e-3)                    # how loud the file is
+    assert target(np.r_[np.zeros(7000), x]) == pytest.approx(was, rel=1e-2)   # where it starts
+    assert target(stroke(1)) < .7 * was                                       # and the recording itself is closest
+
+
+@pytest.mark.parametrize('fault,small,big', [
+    ('hum', .3, .8), ('dull', -6, -14), ('shrill', 5, 12), ('fades sooner', 2, 6), ('rings on', 1.5, 3), ('pulses', .4, .8), ('lower', .9, .75)])
+def test_loss_hears_faults(target, fault, small, big):
+    """each fault is worse than another clean stroke, and more of it worse still"""
+    x = stroke(3)
+    t = np.arange(len(x)) / FS
+
+    def spoilt(k):
+        return {'hum': lambda: x + k * .3 * np.sin(2 * np.pi * 430 * t) * np.exp(-1.5 * t) * (t > 500 / FS), 'dull': lambda: filtered(x, 3000, 24000, k),
+                'shrill': lambda: filtered(x, 4000, 9000, k), 'fades sooner': lambda: x * np.exp(-k * t), 'rings on': lambda: x * np.exp(k * t),
+                'pulses': lambda: x * (1 + k * np.sin(2 * np.pi * 9 * t)), 'lower': lambda: np.interp(np.arange(len(x)) * k, np.arange(len(x)), x)}[fault]()
+    clean, a, b = target(x), target(spoilt(small)), target(spoilt(big))
+    assert 1.03 * clean < a < b
+
+
+def test_loss_hears_a_missing_low_end():
+    """below the lowest band's usual place too, when it is told the instrument goes there"""
+    x, y = stroke(1), stroke(2)
+    t = np.arange(len(x)) / FS
+    note = lambda p: .8 * np.sin(2 * np.pi * 70 * t + p) * np.exp(-3 * t) * (t > 500 / FS)
+    full = Target([x + note(0), y + note(1)], low=50)
+    assert full(y) > 1.5 * full(y + note(1))
+
+
+def test_loss_is_finite_for_odd_sounds(target):
+    for x in (np.r_[1.0, np.zeros(FS)], np.sin(np.arange(FS) * .1), stroke(1)[:3000]):
+        assert np.isfinite(target(x)) and set(target.terms(x)) == set(NAMES)
+    with pytest.raises(ValueError):
+        target(np.zeros(FS))
+    with pytest.raises(ValueError):
+        cut(np.full(100, np.nan))
+
+
+def test_loss_agrees_with_a_listener():
+    """where the clips are (docs/fitting.md): the open hi-hat's judgements all, and no fewer in all than it had"""
+    from fit import verdicts
+    if verdicts.missing():
+        pytest.skip('the judged clips are not here')
+    ok, _, by = verdicts.agreement()
+    assert by['open hi-hat'][:2] == (19, 19) and ok >= verdicts.AGREES, by
+
+
+# ---- reading files ----
+
+def test_wav_round_trip(tmp_path):
+    x = np.sin(np.arange(2000) * .05) * .7
+    flac.write_wav(tmp_path / 'x.wav', x)
+    y, rate = flac.wav((tmp_path / 'x.wav').read_bytes())
+    assert rate == FS and np.abs(y[:, 0] - x).max() < 1e-4
+
+
+def test_flac():
+    """a frame written by hand: 16 samples, a fixed second-order predictor, Rice-coded, then a constant one"""
+    x = [0, 3, 5, 6, 9, 14, 13, 10, 4, -5, -9, -9, -4, 2, 6, 7]
+    bits = []
+    put = lambda v, n: bits.extend((v >> i & 1) for i in range(n - 1, -1, -1))
+    frame = lambda: (put(0b11111111111110, 14), put(0, 2), put(6, 4), put(0, 4), put(1, 4), put(0, 3), put(0, 1), put(0, 8), put(15, 8), put(0, 8))
+    frame()
+    put(0, 1), put(10, 6), put(0, 1)
+    put(x[0], 16), put(x[1], 16)
+    put(0, 2), put(0, 4), put(2, 4)
+    for i in range(2, 16):
+        e = x[i] - 2 * x[i - 1] + x[i - 2]
+        u = 2 * e if e >= 0 else -2 * e - 1
+        put(0, u >> 2), put(1, 1), put(u & 3, 2)
+    put(0, 1), put(0, 6), put(0, 1), put(-3 & 0xffff, 16)
+    while len(bits) % 8:
+        bits.append(0)
+    put(0, 16)
+    body = np.packbits(np.array(bits, np.uint8)).tobytes()
+    info = bytes(10) + (48000 << 44 | 1 << 41 | 15 << 36 | 16).to_bytes(8, 'big') + bytes(16)
+    y, rate = flac.flac(b'fLaC' + bytes([128, 0, 0, 34]) + info + body)
+    assert rate == 48000 and (y * 32768).tolist() == [[float(v), -3.0] for v in x]
+    with pytest.raises(ValueError):
+        flac.flac(b'RIFF' + body)
+
+
+# ---- the engine's physical values ----
+
+@pytest.mark.parametrize('piece', ['kick', 'tom1', 'snare'])
+def test_physics_given_back_changes_nothing(piece):
+    import resonant
+
+    def play(**k):
+        s = resonant.Session(rate=FS, backend='cpu', seed=1, threads=1)
+        s.add(piece, **k)
+        s.strike(piece, .7, at=.01)
+        return s.render(.15, stems=True).stems[piece]
+    own = {k: v['value'] for k, v in resonant.physics(piece).items()}
+    assert np.array_equal(play(), play(physics=own))
+    assert not np.array_equal(play(), play(physics={'fB': 1.2 * own['fB']}))
+    assert not np.array_equal(play(), play(physics={'speed': .5 * own['speed']}))
+
+
+def test_physics_in_a_score():
+    """in the kit and in a set event, by JSON and by calls; the GPU plays them too"""
+    import resonant
+    a, b = {'fB': 200.0, 'speed': 6.0}, {'fB': 260.0}
+    score = {'kit': {'tom1': {'physics': a}}, 'events': [
+        {'t': .02, 'piece': 'tom1', 'gesture': 'strike', 'vel': .8}, {'t': .15, 'piece': 'tom1', 'set': {'physics': b}}]}
+
+    def render(s):
+        return s.render(.35, stems=True).stems['tom1']
+    x = render(resonant.Session(seed=1).load_score(score))
+    s = resonant.Session(seed=1).add('tom1', physics=a)
+    s.strike('tom1', .8, at=.02)
+    assert not np.array_equal(x, render(s))
+    s.set('tom1', at=.15, physics=b)
+    assert np.array_equal(x, render(s))
+    if resonant.has_gpu:
+        x, y = (render(resonant.Session(seed=1, backend=b).load_score({**score, 'events': score['events'][:1]})) for b in ('cpu', 'gpu'))
+        assert np.abs(y - x).max() < .02 * np.abs(x).max()
+
+
+def test_physics_is_checked():
+    import resonant
+    for bad, says in (({'fB': -1}, 'from 10 to 1000'), ({'zz': 1}, 'no \'zz\''), ({'mount': [1, 2]}, 'list of 3'), (3, 'object')):
+        with pytest.raises(ValueError, match=says):
+            resonant.Session().add('snare', physics=bad)
+    with pytest.raises(ValueError, match='no physics'):
+        resonant.physics('crash')
+    with pytest.raises(ValueError, match="no setting 'physics'"):
+        resonant.Session().add('crash', physics={'a': 1})

@@ -26,7 +26,7 @@ from . import _resonant, picture
 
 __version__ = '0.1.0'   # (python/pyproject.toml reads it from here)
 
-__all__ = ['Session', 'Running', 'Render', 'Observation', 'Inspection', 'pieces', 'instruments', 'midi_score',
+__all__ = ['Session', 'Running', 'Render', 'Observation', 'Inspection', 'pieces', 'instruments', 'physics', 'midi_score',
            'write_wav', 'has_gpu', '__version__']
 
 has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine without an adapter still has none
@@ -79,6 +79,13 @@ def instruments() -> list[dict]:
     hold's second is its button's text), about what the control does, with real units where there are any. A piece
     may start some controls elsewhere: pieces()' preset."""
     return _resonant.instruments()
+
+
+def physics(piece: str, **settings) -> dict[str, dict]:
+    """The physical values a drum (the kick, a tom, the snare) plays with, its settings given: {id: {value, unit, min,
+    max, about}}. value: a number, or a list of them. A piece takes others by the same names: add(piece,
+    physics={'fB': 200, 'mount': [0, 4, 3]}), over what its controls make of them."""
+    return {f.pop('id'): f for f in _resonant.physics(piece, json.dumps(settings))}
 
 
 @dataclass
@@ -213,7 +220,8 @@ class Session:
         return self
 
     def add(self, piece: str, **settings) -> 'Session':
-        """A piece in the kit, with settings (its controls' ids: tension=0.8, ...; mic=[x, y]; gridSize={...})."""
+        """A piece in the kit, with settings (its controls' ids: tension=0.8, ...; mic=[x, y]; gridSize={...}; a drum's
+        physical values, physics={...}: resonant.physics(piece) has their names)."""
         _check_settings(piece, settings)
         self.kit.setdefault(piece, {}).update(settings)
         return self

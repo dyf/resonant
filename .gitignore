@@ -7,3 +7,5 @@ build-native/
 build-wasm/
 .deps/
 python/build/
+/recordings/
+/fits/
