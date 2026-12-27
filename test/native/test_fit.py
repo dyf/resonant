@@ -19,7 +19,7 @@ for p in (PY, R.ROOT):
 
 from fit import fits, flac, recordings   # noqa: E402
 from fit.all import FITS   # noqa: E402
-from fit.loss import CYMBAL, NAMES, Target   # noqa: E402
+from fit.loss import CYMBAL, NAMES, RING, Target   # noqa: E402
 from fit.search import Param, cma   # noqa: E402
 from fit.sounds import FS, cut   # noqa: E402
 
@@ -219,6 +219,19 @@ def test_loss_hears_a_missing_low_end():
     note = lambda p: .8 * np.sin(2 * np.pi * 70 * t + p) * np.exp(-3 * t) * (t > 500 / FS)
     full = Target([x + note(0), y + note(1)], low=50)
     assert full(y) > 1.5 * full(y + note(1))
+
+
+def test_loss_hears_how_a_string_rings():
+    """it drops, then rings on: one fade in place of the two is heard, and a string that rings half as long"""
+    t = np.arange(int(1.5 * FS)) / FS
+    tone = lambda level: np.r_[np.zeros(500), sum(np.sin(2 * np.pi * 98 * k * t + k) / k for k in range(1, 9)) * 10**(level / 20)]
+    real = tone(-4 * (1 - np.exp(-t / .1)) - 4 * t)
+    plain, ring = Target([real], low=78), Target([real], low=78, fade=RING)
+    assert ring(real) == pytest.approx(plain(real), abs=1e-3)
+    for wrong in (-7 * t, -4 * (1 - np.exp(-t / .1)) - 8 * t):
+        x = tone(wrong)
+        assert ring(x) > plain(x) + .5
+        assert ring(x) == pytest.approx(plain(x) + RING * ring.terms(x)['fade'])
 
 
 def test_loss_is_finite_for_odd_sounds(target):

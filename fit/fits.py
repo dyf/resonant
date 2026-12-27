@@ -45,6 +45,7 @@ class Fit:
     held: dict = field(default_factory=dict)       # physical values known, not searched for
     low: float = 50.0                # the lowest pitch compared (Hz): under the instrument's lowest note
     lone: float = DRUM
+    fade: float = 0.0                # how much its dying away counts on its own: loss.RING for a string
     note: tuple[float, float] | None = None   # Hz: where its note is; compared on its own, or a fit trades it for the rest
     recorded: dict = field(default_factory=dict)   # physical values of how it was recorded, for the sound as it is now too (a guitar without its amp)
     quick: dict = field(default_factory=dict)      # settings for the search alone: a coarser grid
@@ -148,7 +149,7 @@ class Judge:
         real = {s.name: takes[s.name] if takes else [recordings.load(t) for t in s.takes] for s in fit.strokes}
         # what is heard is as much as our render is long: no recording rings on where ours was not played
         self.real = {s.name: [self._end(x, s.heard) for x in real[s.name]] for s in fit.strokes}
-        self.targets = {s.name: Target(self.real[s.name], low=fit.lowest(s), heard=s.heard, lone=fit.lone) for s in fit.strokes}
+        self.targets = {s.name: Target(self.real[s.name], low=fit.lowest(s), heard=s.heard, lone=fit.lone, fade=fit.fade) for s in fit.strokes}
         self.notes = {s.name: pitch(self.real[s.name][0], fit.between(s)) for s in fit.strokes if fit.between(s)}
         self.levels = {s.name: level(self.real[s.name][0], min(s.heard, .4)) for s in fit.strokes}
 

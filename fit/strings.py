@@ -5,6 +5,7 @@ its notes of the open E, A, D and G strings and of the E string's third fret are
 over their pitches).
 """
 from .fits import Fit, Stroke
+from .loss import RING
 from .search import Param
 
 HALF_TURN = 1.571
@@ -71,12 +72,12 @@ GUITAR = [plucked(n, f'guitar-{n}', p) for n, p in (('e3', 40), ('a3', 45), ('d4
 
 STRINGS = {
     'bass': Fit(
-        piece='bass', strokes=tuple(BASS), recorded={'direct': 1},
+        piece='bass', strokes=tuple(BASS), recorded={'direct': 1}, fade=RING,
         params=(*wood((0.1, 0.28), (0.03, 0.13), (0.001, 0.03)),
                 *strings((41.203, 55.0, 73.416, 97.999), (110.0, 260.0), (1.244e-4, 2.214e-4, 1.843e-4, 7.51e-5), (5.6e-4, 5.0e-4, 4.3e-4, 3.6e-4)),
                 *hand([s.name for s in BASS], 0.32, 0.007))),
     'guitar': Fit(
-        piece='guitar', strokes=tuple(GUITAR), recorded={'direct': 1},
+        piece='guitar', strokes=tuple(GUITAR), recorded={'direct': 1}, fade=RING,
         params=(*wood((0.1, 0.18), (0.03, 0.09), (0.0005, 0.012)),
                 *strings((82.407, 110.0, 146.83, 196.0, 246.94, 329.63), (45.0, 125.0), (1.4e-4, 8.6e-5, 7.0e-5, 1.15e-4, 4.4e-5, 2.1e-5), (4.3e-4, 4.0e-4, 4.0e-4, 4.3e-4, 3.3e-4, 2.9e-4)),
                 *hand([s.name for s in GUITAR], 0.25, 0.0045))),
