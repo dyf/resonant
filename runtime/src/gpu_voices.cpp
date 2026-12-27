@@ -176,7 +176,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
 
   void tick(const Clock &clock) override {
     if (busy || asleep_) return;
-    const int k = batchFor(clock);
+    const int k = spec_.stick ? std::min(batchFor(clock), int(STICK_CAPACITY)) : batchFor(clock);
     if (k <= 0) return;
     if (engine_ == Engine::modal) playModes(unsigned(k), clock);
     else playGrid(unsigned(k), clock);

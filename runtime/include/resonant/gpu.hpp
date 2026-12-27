@@ -30,6 +30,8 @@ namespace resonant {
 
 /** The most simulation samples one batch can produce (per tape). */
 inline constexpr unsigned TAPE_CAPACITY = 4096;
+/** And of an instrument with a stick: what its ring of sound has room for (src/engine/stick.js EAR_BATCH). */
+inline constexpr unsigned STICK_CAPACITY = 1664;
 
 /** What a batch delivers: its samples (each tape's k, one after the other), the state read back (a grid's
  * u | prev | e, 3 NN floats; a modal kernel's read words), and its timings: the frame's wall time on the GPU,
@@ -144,6 +146,7 @@ class GpuEngine {
   void init(WGPUAdapter adapter, std::function<void(std::unique_ptr<GpuEngine>, std::string)> ready, std::unique_ptr<GpuEngine> self);
   void rebuildKit();
   void ensureKit();
+  void makeEars();
   void initData(GpuKernel *k);
   /** What reaches the microphone, and when (an instrument with a stick: resonant/ears.hpp), as its parameter block has it: sent when that changes. */
   void listen(GpuKernel *k);
@@ -162,6 +165,11 @@ class GpuEngine {
   std::array<WGPUBuffer, 3> arena_{};                // rw, ro, rou
   WGPUComputePipeline pipeline_ = nullptr;
   WGPUBindGroup bind_ = nullptr;
+  // the microphone (src/engine/stick.js EAR_WGSL): its four dispatches, and its table, a line for each voice that has one
+  std::array<WGPUComputePipeline, 4> ears_{};
+  WGPUBindGroupLayout earLayout_ = nullptr;
+  WGPUBindGroup earBind_ = nullptr;
+  WGPUBuffer earTable_ = nullptr;
   bool dirty_ = false;   // voices came or went: the kit is rebuilt at the next frame (ensureKit)
   std::unique_ptr<Frame> frame_;
   std::size_t reading_ = 0;

@@ -18,6 +18,7 @@
 import { genWGSL, genRetimeWGSL } from './wgsl.js';
 import { MATH_WGSL, sumsPerStep } from './wgsl-common.js';
 import { splitCounts } from './wgsl-split.js';
+import { EAR_WGSL } from './stick.js';
 import { tokens, text, closing, declarations, isName } from './wgsl-tokens.js';
 import { ph, expand, kernelNumbers } from './wgsl-template.js';
 
@@ -198,7 +199,7 @@ export function kitTemplates(specs, kinds, WGs = KIT_WG) {
       kernel: [false, true].map((sg) => gridTemplate(s, sg)), retime: retimeTemplate(s) };
   }
   for (const k of kinds) modal[k.name] = Object.fromEntries(WGs.map((WG) => [WG, [false, true].map((sg) => modalTemplate(k, WG, sg))]));
-  return { math: MATH_WGSL, grid, modal };
+  return { math: MATH_WGSL, ear: EAR_WGSL, grid, modal };
 }
 
 // the templates: the build's (the page), else made from the generators on first use (and kept)
