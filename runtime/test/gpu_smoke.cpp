@@ -47,7 +47,6 @@ int main(int argc, char **argv) {   // the instruments to run (none: all of them
     const double R = s.gpu.R * G / s.gpu.G;
     auto v = std::make_unique<Voice>(Voice{&s, buildGrid(s, G, R), nullptr, layout(s), {}, {}, 0});
     v->k = gpu->addVoice(s, v->grid);
-    if (s.coupling == CouplingKind::stretch) gpu->setAiry(v->k);
     const Setting none = [](std::string_view) { return std::optional<double>(); };
     v->K = setting("SMOKE_K", stepsFor(s, none, fs, R));
     v->P = paramsFor(s, none, fs, v->K, R);

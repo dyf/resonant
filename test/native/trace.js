@@ -1,7 +1,6 @@
 /**
  * Traces of the grid kernels in WebAssembly (the engine's grid core, its test build: npm run runtime), for the native build to replay (docs/native.md, step 2; replayed by
- * test/native/test_kernels.py). Each grid instrument is set up as a voice is (its default settings and grid, the
- * plate coupling's stress modes), struck twice, and run for a second in 128-sample calls. A trace holds:
+ * test/native/test_kernels.py). Each grid instrument is set up as a voice is (its default settings and grid), struck twice, and run for a second in 128-sample calls. A trace holds:
  *
  *   <id>.bin: the state as it is before the first call (the instrument's struct: grid, mask, fields, everything;
  *   it has no pointers, so its bytes mean the same natively), then for every call the parameter block the host
@@ -23,7 +22,7 @@ import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { makeExcitation, addHit, layout } from '../../src/engine/params.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
-import { coupledCore } from '../unit/helpers.js';
+import { coreOn } from '../unit/helpers.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const TRACES = join(ROOT, 'dist', 'native', 'traces');
@@ -32,7 +31,7 @@ const RATE = 48000, CHUNK = 128, CALLS = 375, K = 4, SNAP = 25;   // 1 s, a chec
 
 export async function record(id) {
   const spec = INSTRUMENTS[id], ui = defaultsFor(spec), grid = buildGrid(spec, spec.grid.cpu.G, spec.grid.cpu.R, ui);
-  const core = await coupledCore(spec, grid), lay = layout(spec);
+  const core = coreOn(spec, grid), lay = layout(spec);
   const P = spec.setParams(ui, RATE, K, grid.R), ex = makeExcitation(); ex.mk = grid.ix[grid.ix.length >> 2];
   // a silent batch first: the engine puts the cymbal's microphone and stick in the state as it runs, not the kernel
   core.run(CHUNK, P, Object.assign(makeExcitation(), { mk: ex.mk }), K, RATE);

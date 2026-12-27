@@ -1,6 +1,6 @@
 /**
  * The engine's WebAssembly (runtime/engine/engine.cpp, dist/runtime/engine.wasm) as each of the page's threads holds
- * it: the audio worklet, a voice thread, the modes worker. Standalone: it asks only for a clock and to hear when
+ * it: the audio worklet, a voice thread. Standalone: it asks only for a clock and to hear when
  * its memory grows, which works in an AudioWorklet too (no fetch, no Emscripten JavaScript). Bytes go in through
  * its memory; what it has to say comes out as messages (bytes) in its outbox.
  */

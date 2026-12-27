@@ -1,5 +1,5 @@
-// The GPU's voices (docs/native.md, module 10; the GPU half of src/core/voices.js): a grid instrument on the GPU
-// with its modes run beside it, the two-head drums and the strings as modal kernels, all in the kit's one dispatch,
+// The GPU's voices (docs/native.md, module 10; the GPU half of src/core/voices.js): the grid instruments,
+// the two-head drums and the strings as modal kernels, all in the kit's one dispatch,
 // each batch kept a little ahead of the audio clock and its samples sent to a ring voice in the mix.
 //
 //   GpuEngine gpu ...;  GpuVoices voices(gpu);  Offline r(48000, seed, &voices);  r.render(score);

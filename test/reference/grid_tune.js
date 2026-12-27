@@ -5,7 +5,7 @@
  * 1.4 cells across on a 40² grid, so its lowest tones there were 4 semitones under the 88² grid's (the one it was
  * tuned on), the 56²'s 1.5. Scaling the stiffness per cell as (R / R_TUNED)^2 (docs/native.md, step 15) keeps the
  * plate only where the cells resolve it. So for each size this probes the grid's own stiffness operator (one explicit
- * step of the compiled kernel on spaced impulses, src/modal/modes.js), takes its lowest tones, and finds the factor on
+ * step of the compiled kernel on spaced impulses: probeOperator), takes its lowest tones, and finds the factor on
  * the stiffness per step (mu) that puts them where the tuned grid has them: the median, over the lowest N, of the
  * tuned grid's tone over this grid's. The controls read the factor by R (tuneSource, src/instruments/tune.js).
  *
@@ -16,7 +16,8 @@ import { join } from 'node:path';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
-import { probeOperators } from '../../src/modal/modes.js';
+import { makeExcitation } from '../../src/engine/params.js';
+import { STENCIL_RADIUS } from '../../src/lang/lang.js';
 import { eigh } from '../../src/modal/eigh.js';
 import { cppCore } from '../engine.js';
 import { ROOT } from '../unit/helpers.js';
@@ -28,12 +29,77 @@ const B_PROBE = { cymbal: { params: { mu2: 1, stm: 1 }, sign: -1 }, hihat: { par
 /** The grid an instrument was tuned on (spec.grid.tuned; else the GPU's). */
 export const tunedG = (spec) => spec.grid.tuned ?? spec.grid.gpu.G;
 
+const SPACING = 2 * STENCIL_RADIUS + 1;   // impulses this far apart never see each other's responses
+
+/**
+ * One explicit step from (u = probe, u_prev = 0) with the given parameters gives
+ *   u_next = 2 probe + sign * Op probe,
+ * so each probe pattern reveals one column of Op per impulse.
+ * op: { params, sign }: the parameters (those not named are 0) that leave only the operator wanted.
+ */
+export function probeOperator(core, spec, grid, op) {
+  const { G, NN, ix } = grid, NI = ix.length;
+  const at = new Int32Array(NN).fill(-1);
+  ix.forEach((k, n) => { at[k] = n; });
+  core.setup(grid);
+  const P = { ...Object.fromEntries(spec.params.map((p) => [p, 0])), ...op.params };
+  const cols = Array.from({ length: NI }, () => []);
+  for (let a = 0; a < SPACING; a++) for (let b = 0; b < SPACING; b++) {
+    core.reset();
+    const u = core.state().u;
+    let any = false;
+    for (const k of ix) if ((k % G) % SPACING === a && ((k / G) | 0) % SPACING === b) { u[k] = 1; any = true; }
+    if (!any) continue;
+    core.run(1, P, makeExcitation(), 1, 48000);
+    const r = core.state().u;
+    for (const k of ix) {
+      const i = k % G, j = (k / G) | 0;
+      const si = i + nearestOffset(i, a), sj = j + nearestOffset(j, b), src = sj * G + si;
+      if (si < 0 || sj < 0 || si >= G || sj >= G || at[src] < 0) continue;
+      const v = op.sign * (r[k] - (k === src ? 2 : 0));
+      if (v !== 0) cols[at[src]].push(at[k], v);
+    }
+  }
+  core.reset();
+  return toCSR(cols, NI);
+}
+
+/** Offset in [-R, R] from coordinate i to the nearest coordinate congruent to a (mod SPACING). */
+function nearestOffset(i, a) {
+  let d = (((a - i) % SPACING) + SPACING) % SPACING;
+  if (d > STENCIL_RADIUS) d -= SPACING;
+  return d;
+}
+
+/** Columns -> CSR of the symmetrised matrix (the operators are symmetric up to float rounding). */
+function toCSR(cols, n) {
+  const rows = Array.from({ length: n }, () => new Map());
+  cols.forEach((c, j) => { for (let t = 0; t < c.length; t += 2) rows[c[t]].set(j, c[t + 1]); });
+  const ptr = new Int32Array(n + 1), col = [], val = [];
+  for (let i = 0; i < n; i++) {
+    for (const [j, v] of rows[i]) {
+      if (j < i && rows[j].has(i)) continue;                  // handled with the mirror entry
+      const w = rows[j].has(i) ? 0.5 * (v + rows[j].get(i)) : v;
+      col.push(j); val.push(w);
+    }
+    ptr[i + 1] = col.length;
+  }
+  // expand the upper triangle into a full symmetric CSR
+  const full = Array.from({ length: n }, () => []);
+  for (let i = 0; i < n; i++) for (let t = ptr[i]; t < ptr[i + 1]; t++) {
+    const j = col[t], v = val[t];
+    full[i].push(j, v); if (j !== i) full[j].push(i, v);
+  }
+  const P = new Int32Array(n + 1), C = [], V = [];
+  for (let i = 0; i < n; i++) { for (let t = 0; t < full[i].length; t += 2) { C.push(full[i][t]); V.push(full[i][t + 1]); } P[i + 1] = C.length; }
+  return { n, ptr: P, col: Int32Array.from(C), val: Float64Array.from(V) };
+}
+
 /** The lowest n tones of an instrument's plate on a G² grid, as sqrt(lambda) (R / R_tuned)^2: proportional to Hz. */
 export function tones(spec, G, n = N_TONES) {
   const ref = spec.grid.gpu, R = (G * ref.R) / ref.G, grid = buildGrid(spec, G, R, defaultsFor(spec));
-  const B = B_PROBE[spec.id];
   const probe = cppCore(spec);
-  const { B: op } = probeOperators(probe, { ...spec, modal: { operators: { B } } }, grid);
+  const op = probeOperator(probe, spec, grid, B_PROBE[spec.id]);
   probe.close();
   // the felts give: a plate is taken free, without its three lowest tones (moving and tilting as a whole: none at all).
   // Of the hi-hat's two cymbals, the top one alone

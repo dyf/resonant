@@ -35,9 +35,5 @@ export function defaultsFor(spec) {
 // shared by several instruments
 export const SHAPE = choice('shape', 'Shape', [['round', 'Round'], ['square', 'Square'], ['star', 'Star'], ['heart', 'Heart']], 'round',
   { on: 'rebuild', about: 'The outline of the head: it sets which overtones ring and how they are spaced, so each shape has its own colour and a slightly different note.' });
-export const THICKNESS = slider('tension', 'Thickness', ['thin, dark', 'thick, bright'], 0.4,
-  { about: 'How stiff the metal is: thicker is higher and brighter, and loses its very highest tones to the air sooner, as a ride does.' });
-export const WASH = slider('wash', 'Wash', ['clean ride ping', 'crashy shimmer'], 0.6,
-  { about: 'How much the metal stretches as it bends, which spreads a hit\'s energy into a shimmer that builds after the stroke. 0 rings clean; hit harder for more.' });
 export const DAMPING = slider('damp', 'Damping', ['ringing', 'muffled'], 0.3);
 export const MALLET = slider('hard', 'Mallet', ['felt', 'wood stick'], 0.55, { on: 'next' });

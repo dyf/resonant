@@ -53,7 +53,6 @@ struct GpuKernel {
   bool split = false, dropped = false;
   Grid grid;                             // an instrument with a stick: its grid, for the microphone's table,
   double ear[5] = {-1, 0, 0, 0, 0};      // and the microphone's cell, height, travel, stick's place and rate that is for
-  float na = 0;                          // stress modes (the coupling's; 1 for the stretching crash's mask)
   std::vector<std::uint32_t> order;      // the inside cells in the kernel's order
   std::array<std::uint32_t, 8> words{};  // each region's size, 4-byte words (0: none)
   std::array<bool, 8> has{};
@@ -116,15 +115,8 @@ class GpuEngine {
 
   /** Write into one of a voice's regions (wgsl::Region), from byte off within it. */
   void put(GpuKernel *k, int region, std::size_t off, const void *data, std::size_t bytes);
-  /** The stress modes: the stretching crash's inside-cell mask (psi: null), or von Karman's (na of them, psi). */
-  void setAiry(GpuKernel *k, const float *psi = nullptr, std::size_t n = 0, unsigned na = 0);
-  /** The coupling's SAV variable r, the strength it was computed for (vk; -1: recompute), sum q^2. */
-  void writeCoupling(GpuKernel *k, float r, float vk = -1, float q2 = 0);
   /** Rest: displacement, previous step and glow zero, carries zero. */
   void clear(GpuKernel *k);
-  /** A state from the modal engine: displacement, previous step, carried values by name (NN each), glow. */
-  void writeState(GpuKernel *k, const float *cur, const float *prev, const std::map<std::string, const float *> &carries,
-                  const float *e, float r, float vk = -1);
   /** The step length changes (ratio = old step / new step): queued between batches, keeping the motion. */
   void retime(double ratio, GpuKernel *k);
   /** A modal voice's model (its floats and indices) and state, from its kind's layout. */
@@ -147,7 +139,8 @@ class GpuEngine {
   void rebuildKit();
   void ensureKit();
   void makeEars();
-  void initData(GpuKernel *k);
+  /** The coupling at rest: its variable r for a plate that is flat, the rest worked out at the next step. */
+  void restCoupling(GpuKernel *k);
   /** What reaches the microphone, and when (an instrument with a stick: resonant/ears.hpp), as its parameter block has it: sent when that changes. */
   void listen(GpuKernel *k);
   void readBack(std::shared_ptr<Job> job, std::chrono::steady_clock::time_point t0);

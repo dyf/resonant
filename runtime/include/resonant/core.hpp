@@ -19,21 +19,12 @@ enum Addr : int {
   A_PARAMS = 0, A_STATE = 1, A_ENERGY = 2, A_TAPE = 4, A_MASK = 5, A_ROW_LO = 6, A_ROW_HI = 7,
   A_FIELD = 10,   // + field number
   A_CARRY = 20,   // + carry number
-  A_STRESS = 30,  // the von Karman stress modes, (airyModes + 2) x NN
   A_STICK = 32,   // the sticks' state (src/engine/stick.js)
   A_EAR_START = 33, A_EAR_SOURCE = 34, A_EAR_WEIGHT = 35,   // what reaches the microphone when (resonant/ears.hpp)
   A_EAR_SOUND = 36,   // the sound on its way to it, by sample (stick.js EAR_RING)
   A_SHELL = 37, A_SHELL_WAS = 38,   // the curved plate's smooth shapes, and how much of each a sample ago (src/engine/shell.js)
   A_EAR_SHAPE = 40, A_EAR_LATE = 41, A_EAR_TAPS = 42, A_EAR_LOW = 43, A_STICK_SOUND = 44, A_STICK_TAPS = 45,   // the microphone's low half: ears.hpp shape, late, taps; its sound on the way
   A_EAR_PAIR = 46,   // two plates: where the table of what their difference sends starts, by delay (ears.hpp PairTable; in the same arrays, after the other)
-  A_VK = 31,      // the coupling's two control words: [1] the number of stress modes
-};
-
-/** In-plane stress modes for the von Karman coupling, over the inside cells, scaled (src/engine/coupling.js). */
-struct StressModes {
-  CouplingKind kind = CouplingKind::vk;   // stretching: none (na = 0), and its energy is local (resonant/coupling.hpp)
-  unsigned na = 0, NI = 0;   // modes, inside cells
-  std::vector<float> psi;    // na x NI
 };
 
 class Core {
@@ -50,8 +41,6 @@ class Core {
   void reset();
   /** Become a copy of another core of the same instrument: its grid and its whole state. */
   void copyFrom(const Core &o);
-  /** The stress modes for the coupling (nullptr switches the von Karman coupling off; a stretching one needs none). */
-  void setStress(const StressModes *modes);
 
   /**
    * Simulate k audio samples: P the parameters (spec.params order), ex the voice's excitation (advanced k samples),

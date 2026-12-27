@@ -109,7 +109,6 @@ double ampGain(AmpKind kind, const AmpKnobs &p) {
 
 double pickupGain(int kind, double gain, double ref, double fs) { return gain * std::pow(fs / ref, kind); }
 float pickupNear(double nearHz, double fs) { return float((2 * PI * nearHz) / fs); }
-float pickupCancel(double cancelHz, double fs) { return float(1 - std::exp((-2 * PI * cancelHz) / fs)); }
 
 std::vector<float> resampleTable(double inRate, double outRate) {
   const double cut = 0.95 * std::min(1.0, outRate / inRate), i0b = bessel0(8);
@@ -141,8 +140,8 @@ DspBlock::DspBlock(std::size_t bytes) : p_(::operator new(std::max<std::size_t>(
   std::memset(p_.get(), 0, std::max<std::size_t>(bytes, 16));
 }
 
-Pickup::Pickup(int kind, float g, float lows, float cancel) : b_(dsp_pickup_size()) { set(kind, g, lows, cancel); }
-void Pickup::set(int kind, float g, float lows, float cancel) { dsp_pickup_init(b_.get(), kind, g, lows, cancel); }
+Pickup::Pickup(int kind, float g, float lows) : b_(dsp_pickup_size()) { set(kind, g, lows); }
+void Pickup::set(int kind, float g, float lows) { dsp_pickup_init(b_.get(), kind, g, lows); }
 void Pickup::past(float before, float last) { dsp_pickup_past(b_.get(), before, last); }
 void Pickup::run(float *x, unsigned n) { dsp_pickup_run(b_.get(), x, n); }
 
@@ -187,7 +186,7 @@ int Limiter::init(void *lim, double sr, LimiterSettings s) {
   const int L = std::max(1, int(std::floor(s.ahead * sr + 0.5)));   // Math.round
   return dsp_lim_init(lim, L, float(s.ceiling), float(1 - std::exp(-3.0 / L)), float(1 - std::exp(-1 / (s.release * sr))));
 }
-Limiter::Limiter(double sr, LimiterSettings s) : b_(dsp_lim_size()), L_(init(b_.get(), sr, s)) {}
+Limiter::Limiter(double sr, LimiterSettings s) : b_(dsp_lim_size()) { init(b_.get(), sr, s); }
 float Limiter::gain() const { return dsp_lim_gain(b_.get()); }
 void Limiter::run(float *l, float *r, unsigned n) { dsp_lim_run(b_.get(), l, r, n); }
 

@@ -44,6 +44,7 @@ void Core::setup(Grid grid) {
       }
   } else if (spec_.shell) { const std::vector<float> s = shellShapes(grid_); std::copy(s.begin(), s.end(), at<float>(A_SHELL)); }
   reset();
+  if (spec_.coupling != CouplingKind::none) spec_.kernels.vkInit(S_.get());
 }
 
 void Core::listen(std::uint32_t mk, double height, double travel, double strike, double fs) {
@@ -110,20 +111,6 @@ void Core::copyFrom(const Core &o) {
   plate_ = o.plate_;
   std::copy(o.ear_, o.ear_ + 3, ear_);
   std::memcpy(S_.get(), o.S_.get(), spec_.kernels.size());   // the state holds no pointers
-}
-
-void Core::setStress(const StressModes *modes) {
-  if (spec_.coupling == CouplingKind::none) return;
-  if (spec_.coupling == CouplingKind::stretch) { spec_.kernels.vkInit(S_.get()); return; }
-  const std::size_t NN = grid_.NN, max = spec_.airyModes + 2;
-  float *P = at<float>(A_STRESS), *vk = at<float>(A_VK);
-  std::fill(P, P + max * NN, 0.0f);
-  if (!modes) { vk[1] = 0; return; }
-  if (modes->na > max) throw std::invalid_argument("too many stress modes");
-  for (std::size_t n = 0; n < modes->na; n++)
-    for (std::size_t c = 0; c < grid_.ix.size(); c++) P[n * NN + grid_.ix[c]] = modes->psi[n * modes->NI + c];
-  vk[1] = float(modes->na);
-  spec_.kernels.vkInit(S_.get());
 }
 
 std::span<const float> Core::run(unsigned k, const double *P, Excitation &ex, unsigned K, double fs) {

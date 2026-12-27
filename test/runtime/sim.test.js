@@ -112,11 +112,10 @@ const paramsOf = (spec, P) => spec.params.map((n) => P[n]);
 function gridVoice(S, fs, act) {
   const actArr = act ? put([act.z, act.v, act.T, act.w]) : 0;
   const i = str(S.spec.id), sh = str(S.ui.shape ?? 'default');
-  const v = voice(S.spec.id, rt._rs_gsim_new(i, fs, S.G, S.R, sh, S.K, S.frad, S.mk, actArr, 1, RATE));
+  const v = voice(S.spec.id, rt._rs_gsim_new(i, fs, S.G, S.R, sh, S.K, S.frad, S.mk, actArr, RATE));
   rt._free(i); rt._free(sh);
   if (actArr) rt._free(actArr);
   const { c } = v;
-  v.engine = () => rt.UTF8ToString(rt._rs_gsim_engine(c));
   v.params = (K, P) => { const p = put(paramsOf(S.spec, P)); rt._rs_gsim_params(c, K, p, S.spec.params.length); rt._free(p); };
   v.hit = (h, at) => rt._rs_gsim_hit(c, h.x, h.y, h.w, h.amp, h.durS, at ?? NONE);
   v.finger = (on, pos, rub) => rt._rs_gsim_finger(c, on ? 1 : 0, pos[0], pos[1], rub ?? 0);
@@ -135,7 +134,6 @@ test('the cymbal plays as it did: hits, the finger, new steps, a clear, sleep an
   v.mix(30, 'struck');
   hit(1, v.clock.t + 0.05); hit(2, v.clock.t + 0.0503, 0.3);
   v.mix(300, 'ringing');
-  assert.equal(v.engine(), 'grid');
   // the finger on, rubbing, then off; the mic moved
   v.finger(true, [G / 2 + 3, G / 2 - 1], 0.5); v.mix(40, 'finger');
   v.finger(false, [G / 2 + 3, G / 2 - 1]); v.mix(20, 'finger off');

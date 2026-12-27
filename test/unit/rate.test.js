@@ -4,7 +4,7 @@ import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { makeExcitation, addHit, makeOutput, retime, carriesFor } from '../../src/engine/params.js';
 import { Resampler } from '../engine.js';
-import { coupledCore, rms } from './helpers.js';
+import { coreOn, rms } from './helpers.js';
 
 /** Strongest frequency between lo and hi Hz (DFT on a 0.5 Hz grid, Hann window). */
 function peakHz(x, fs, lo, hi) {
@@ -21,7 +21,7 @@ function peakHz(x, fs, lo, hi) {
 /** Hit an instrument once at simulation rate fs; the output as the page hears it (after makeOutput). */
 async function hitAt(id, ui, fs, seconds) {
   const spec = INSTRUMENTS[id], { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, ui);
-  const K = spec.steps(ui, fs, R), P = spec.setParams(ui, fs, K, R), core = await coupledCore(spec, grid), out = makeOutput(spec, fs);
+  const K = spec.steps(ui, fs, R), P = spec.setParams(ui, fs, K, R), core = coreOn(spec, grid), out = makeOutput(spec, fs);
   const ex = makeExcitation(); ex.mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
   addHit(ex, { x: G / 2 + 0.23 * G, y: G / 2 + 1, w: 1.5, amp: 0.4, durS: Math.round(fs * 0.0008) }, 0);
   const a = [], n = Math.round(fs * seconds);
@@ -66,7 +66,7 @@ test('cymbal: changing the step count mid-ring keeps the sound going smoothly', 
   const G = 28, R = 12, grid = buildGrid(spec, G, R, ui);
   // K for each 60 blocks: the sound of a stroke through them
   const play = async (Ks) => {
-    const c = await coupledCore(spec, grid), ex = makeExcitation(), out = [];
+    const c = coreOn(spec, grid), ex = makeExcitation(), out = [];
     ex.mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
     addHit(ex, { x: G / 2 + 6, y: G / 2 + 1, w: 1.5, amp: 0.4, durS: 40 }, 0);
     let K = Ks[0];

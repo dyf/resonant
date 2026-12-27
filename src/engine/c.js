@@ -1,6 +1,5 @@
 import { compileInstrument, emit } from '../lang/lang.js';
 import { layout } from './params.js';
-import { MODAL_C } from '../modal/kernel.js';
 import { contactSolve, shutShare } from './contact.js';
 import { ASSEMBLY_C, emitC } from '../parts/assembly.js';
 import { DRUM2, SNARE2 } from '../parts/drum2.js';
@@ -20,7 +19,7 @@ import { cAir } from './air.js';
  * calls p_init on it, so one module (or one native process) holds any number of voices. Every function takes it
  * first: p_init, p_setG, p_addr(S, slot), p_cur, p_reset, p_run, p_runPart, and p_vkInit with a plate coupling; p_size
  * and p_gmax take nothing. addr slots: 0 params, 1 state, 2 energy, 4 tape, 5 mask, 6 row starts, 7 row ends, 10+
- * fields, 20+ carries, 30-31 the coupling's.
+ * fields, 20+ carries, 31 the coupling's.
  *
  * A batch can run as several parts at once (p_runPart(S, tid, nt, sync, ctx), docs/native.md step 12): reset cuts the
  * inside rows into KIT_NB bands, part tid of nt takes whole bands, and sync(ctx) is a barrier between the phases that
@@ -391,5 +390,5 @@ ${spec.carries.map((c) => `#undef C_${c}`).join('\n')}
 
 /** Full C translation unit for all instruments. cfgs: {id: {G, GMAX}} */
 export function genCProgram(instruments, cfgs) {
-  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n') + MODAL_C + ASSEMBLY_C + emitC(DRUM2) + emitC(SNARE2) + emitC(BASS) + emitC(GUITAR);
+  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n') + ASSEMBLY_C + emitC(DRUM2) + emitC(SNARE2) + emitC(BASS) + emitC(GUITAR);
 }

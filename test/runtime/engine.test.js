@@ -1,7 +1,7 @@
 /**
  * The engine as the page's threads hold it (docs/native.md, step 4): the page's module (dist/runtime/engine-page.mjs:
- * the session) with the mix and the modes in another module (dist/runtime/engine.wasm, through src/engine/host.js),
- * every message crossing as bytes, as between the page, the audio worklet and the modes worker. It must play what
+ * the session) with the mix in another module (dist/runtime/engine.wasm, through src/engine/host.js),
+ * every message crossing as bytes, as between the page and the audio worklet. It must play what
  * the page's module plays with the mix inside it, to the bit. Needs npm run runtime.
  */
 import { test } from 'node:test';
@@ -207,7 +207,7 @@ test('engine: a score read for the page: patterns as timed events, a mistake sai
   assert.equal(read('{'), '');
 });
 
-test('engine: the mix and the modes in another module play the same, to the bit', { skip, timeout: 600000 }, async () => {
+test('engine: the mix in another module plays the same, to the bit', { skip, timeout: 600000 }, async () => {
   const pieces = ['kick', 'snare', 'hihat', 'tom1', 'crash', 'bass', 'guitar'];
   const gestures = [
     ['kick', { gesture: 'strike', u: [0.1, 0], vel: 1, t: 0.04 }], ['snare', { gesture: 'strike', u: [0.1, 0.05], vel: 0.9, t: 0.05 }],

@@ -54,7 +54,7 @@ export function cppExcitation(ex, spec) {
 
 /**
  * A grid core on the C++ (runtime/src/core.cpp), as tests used src/cpu/core.js's: setup(grid, shape), reset(),
- * setAiry(airy), run(k, P, ex, K, fs) (P by name, ex a JavaScript excitation, moved on as the run moves it),
+ * run(k, P, ex, K, fs) (P by name, ex a JavaScript excitation, moved on as the run moves it),
  * state() (views of u and e, valid until the next call), getState(), setState(), retimeSticks(), close().
  */
 export function cppCore(spec) {
@@ -73,13 +73,6 @@ export function cppCore(spec) {
       core.grid = grid;
     },
     reset() { rt._rs_core_reset(c); },
-    setAiry(airy) {
-      if (!airy) { rt._rs_core_stress(c, ~0 >>> 0, 0, 0); return; }
-      if (!airy.psi) { rt._rs_core_stress(c, 0, 0, 0); return; }   // stretching: no stress modes
-      const p = put(airy.psi, Float32Array);
-      rt._rs_core_stress(c, airy.na, airy.NI, p);
-      rt._free(p);
-    },
     run(k, P, ex, K, fs) {
       const pp = put(spec.params.map((n) => P[n] ?? 0)), cx = cppExcitation(ex, spec);
       if (outN < k) { if (out) rt._free(out); out = rt._malloc(4 * k); outN = k; }
@@ -154,7 +147,7 @@ export class Limiter {
   close() { if (this.own) rt._rs_dsp_free(this.h); }
 }
 export class Pickup {
-  constructor(kind, g, lows = 0, cancel = 0) { this.h = rt._rs_dsp_pickup_new(kind, g, lows, cancel); }
+  constructor(kind, g, lows = 0) { this.h = rt._rs_dsp_pickup_new(kind, g, lows); }
   run(x) { return inPlace(x, (p, n) => rt._rs_dsp_pickup_run(this.h, p, n)); }
   close() { rt._rs_dsp_pickup_free(this.h); }
 }

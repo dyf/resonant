@@ -32,8 +32,8 @@ target_compile_options(kit PRIVATE -O3 -march=${KIT_ARCH} -ffast-math -mrecip=no
 endif()
 set(KIT_SOURCES $<TARGET_OBJECTS:kit>)
 
-set(RESONANT_SOURCES src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/ears.cpp src/shell.cpp src/modes.cpp src/coupling.cpp
-  src/modal.cpp src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/physics.cpp src/json.cpp src/session.cpp src/wire.cpp src/wgsl.cpp src/gpu_layout.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp src/score.cpp src/patterns.cpp)
+set(RESONANT_SOURCES src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/ears.cpp src/shell.cpp src/eigh.cpp
+  src/assembly.cpp src/kick.cpp src/strings.cpp src/sim.cpp src/instruments.cpp src/physics.cpp src/json.cpp src/session.cpp src/wire.cpp src/wgsl.cpp src/gpu_layout.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp src/score.cpp src/patterns.cpp)
 add_library(resonant STATIC ${RESONANT_SOURCES} ${KIT_SOURCES})
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
 if(NOT EMSCRIPTEN)   # the mix's voice threads (src/pool.cpp; under Emscripten the voices run on the calling thread)
@@ -222,7 +222,7 @@ if(EMSCRIPTEN)
 endif()
 
 # the engine for the page's threads (runtime/engine/engine.cpp; docs/native.md, step 4): the audio worklet's mix, the
-# voice threads' sims, the modes worker. Standalone WebAssembly (no Emscripten JavaScript: src/engine/host.js gives
+# voice threads' sims. Standalone WebAssembly (no Emscripten JavaScript: src/engine/host.js gives
 # it the few imports it has), CPU only, built for size; the kernels as the page's (-O3).
 if(EMSCRIPTEN)
   add_library(resonant_small STATIC ${RESONANT_SOURCES})

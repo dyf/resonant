@@ -1,5 +1,5 @@
 // The simulating voices (docs/native.md, step 3, module 8; src/cpu/sim.js, src/engine/sleep.js): a grid
-// instrument (and its modes), the kick, a bass's or guitar's strings. Each simulates at its own rate, resamples to
+// instrument, the kick, a bass's or guitar's strings. Each simulates at its own rate, resamples to
 // the sound card's into a queue, mixes a block at a time, and sleeps once it has been silent for a while with
 // nothing pushing it, waking at the next message that could make sound. The same to the bit as the JavaScript.
 #pragma once
@@ -18,8 +18,6 @@
 #include "resonant/core.hpp"
 #include "resonant/dsp.hpp"
 #include "resonant/kick.hpp"
-#include "resonant/modal.hpp"
-#include "resonant/modes.hpp"
 #include "resonant/params.hpp"
 #include "resonant/strings.hpp"
 
@@ -54,7 +52,7 @@ struct Host {
 struct Report {
   bool asleep = false;
   double load = 0;      // simulating time over audio time
-  std::string engine;   // grid, modal, modes, asleep
+  std::string engine;   // grid, modes, asleep
   std::vector<float> u, e;
   unsigned modes = 0;
   std::optional<std::pair<double, double>> beater;   // the kick: contact force and the beater's position
@@ -75,11 +73,9 @@ struct Inspection {
   double taken = 0;          // the time of the sample it was taken at: t to within a sample, unless asked too late
   std::uint64_t sample = 0;  // that sample, counted at the sim's rate since it was built
   double fs = 0;             // the sim's rate
-  std::string engine;        // grid, modal, modes, asleep
+  std::string engine;        // grid, modes, asleep
   unsigned G = 0;            // u, up, e: G x G, row by row (a grid instrument's grid; the kick's drawing grid)
   std::vector<float> u, up, e;          // displacement now and a step before, and the energy (a grid instrument)
-  std::vector<float> x, y;              // the modes' amplitudes now and a step before (grid: projected from it)
-  std::vector<float> freqs;             // the modes' frequencies (Hz)
   std::map<std::string, std::vector<float>> arrays;   // an assembly's state arrays by name (kick, toms, strings)
   std::map<std::string, double> values;               // and its scalar states
   std::vector<std::vector<float>> strings;            // a string instrument: each string's shape, bridge to fret
@@ -94,8 +90,7 @@ class Source {
 };
 
 /**
- * Plays samples sent to it at the simulation's rate (src/core/mixer.js RingVoice: a GPU voice's, or modes run
- * beside it): through the voice's pickup or amp, its gain, and the converter to the sound card's rate.
+ * Plays samples sent to it at the simulation's rate (src/core/mixer.js RingVoice: a GPU voice's): through the voice's pickup or amp, its gain, and the converter to the sound card's rate.
  */
 class Ring : public Source {
  public:
@@ -205,15 +200,8 @@ struct GridSetup {
   double frad = 2;
   std::uint32_t mk = 0;
   std::optional<double> actZ, actV, actT, actW;
-  int cfg = 0;
   std::optional<double> again = std::nullopt;   // a rebuild: the hits sent for after this time are sent again
   std::vector<double> own{};   // its physical values (ownValues); none: its shape's
-};
-struct GridModes {
-  int cfg;
-  std::shared_ptr<const Modes> modes;
-  std::shared_ptr<const Operators> ops;
-  std::shared_ptr<const StressModes> airy;
 };
 struct GridParams {
   unsigned K;
@@ -235,9 +223,9 @@ struct GridAct {
   std::optional<double> z, v, T, w;
 };
 struct Clear {};
-using GridMsg = std::variant<GridModes, GridParams, GridHit, GridFinger, GridMic, GridAct, Clear>;
+using GridMsg = std::variant<GridParams, GridHit, GridFinger, GridMic, GridAct, Clear>;
 
-/** A grid instrument (and its modes) on the CPU. */
+/** A grid instrument on the CPU. */
 class GridSim : public Sim {
  public:
   GridSim(Post post, const GridSetup &d, Host host);
@@ -249,10 +237,7 @@ class GridSim : public Sim {
    */
   void rebuild(const GridSetup &d);
   const Spec &spec() const { return spec_; }
-  const std::string &engine() const { return engine_; }
   Core &core() { return core_; }
-  ModalEngine *modal() { return modal_.get(); }
-  const Excitation &excitation() const { return ex_; }
 
  protected:
   bool pushing() const override;
@@ -264,7 +249,6 @@ class GridSim : public Sim {
   void skipped(int n) override;
 
  private:
-  std::span<const float> step(unsigned L);
   void newStep(double fs, unsigned K);
   /** What the plate at the rate it leaves would go on to sound, at the new one's samples (see bridge_). */
   std::vector<float> goesOn(double fs) const;
@@ -275,7 +259,6 @@ class GridSim : public Sim {
   const Spec &spec_;
   Core core_;
   std::unique_ptr<Core> scratch_;   // inspections run a copy of core_ here
-  StressModes stretch_;
   unsigned K_;
   Excitation ex_;
   Pickup pickup_;
@@ -288,12 +271,6 @@ class GridSim : public Sim {
   double R_;
   std::string shape_;
   std::vector<double> P_;
-  int cfg_;
-  std::unique_ptr<ModalEngine> modal_;
-  std::shared_ptr<const StressModes> airy_;
-  std::string engine_ = "grid";
-  double since_ = 0;
-  bool gridRan_ = false;
 };
 
 /* the kick's messages */

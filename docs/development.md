@@ -101,7 +101,7 @@ src/
     wgsl-kit.js         one GPU kernel for every GPU voice: the instruments' kernels side by side
     wgsl-tokens.js      WGSL as tokens and top-level declarations, for that rewrite
     wgsl-common.js      WGSL pieces all three kernels share (parameters, hits, rod, sums, SAV step)
-    coupling.js         the cymbal crash (stretching, or von Kármán stress modes): JS, C and WGSL
+    coupling.js         the cymbals' crash: a plate stretches as it bends (C; the WGSL is in wgsl.js)
     shell.js            a dished plate's stiffness (the crash, ride and hi-hat)
     stick.js            a wooden stick, and a microphone in the air (the crash, ride and hi-hat)
     air.js              the air between two plates that face each other (the hi-hat)
@@ -122,9 +122,7 @@ src/
                         couplings), wgsl.js (GPU): the drum2 assembly
   strings/              the bass and the guitar: model.js (strings → modes, frets, plucks, pickups; each
                         instrument's strings), wgsl.js (GPU kinds)
-  modal/                hybrid playing (see below): modes.js (probe the instrument's operators,
-                        symmetry-split eigen-solve), eigh.js, bank.js (per-mode tables), kernel.js
-                        (C), worker.js (the modes worker: the engine solves)
+  modal/                eigh.js: the eigensolver the two-head drums' model uses
   app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
                         and voices, as the page sees them), main.js (controls, input, the picture, Auto),
                         solver.js and quality.js (Auto's choices of engine and grid size, and what each sounds like),

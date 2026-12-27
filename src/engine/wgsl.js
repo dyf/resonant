@@ -1,5 +1,4 @@
 import { compileInstrument, emit, fieldId, offsetExpr } from '../lang/lang.js';
-import { wgslCouplingFns, VK_EPS, RELAX } from './coupling.js';
 import { wgslStick, SHELL_WAS, SHELL_INVERSE } from './stick.js';
 import { wgslShell } from './shell.js';
 import { genWGSLSplit } from './wgsl-split.js';
@@ -13,8 +12,8 @@ import { sumsPerStep, BINDINGS_WGSL, paramsStruct, MATH_WGSL, stretchWGSL, near,
  * carried values live in registers for the whole batch.
  *
  * Bindings: 0 params (uniform), 1 state [u | u_prev | energy | coupling], 2 fields,
- * 3 mic tape, 4 inside-cell index list, 5 carried values, 6 in-plane stress
- * modes, 7 coupling scratch (the last two only for instruments with a plate
+ * 3 mic tape, 4 inside-cell index list, 5 carried values, 6 the inside cells
+ * as a mask, 7 coupling scratch (the last two only for instruments with a plate
  * coupling, which get their own kernel: genWGSLCoupled below).
  * Override VAR (benchmarks only): 2 = skip the maths, 3 = skip the syncs.
  */
@@ -124,18 +123,15 @@ fn main(@builtin(local_invocation_index) li: u32) {
 }
 
 /**
- * Kernel for instruments with a plate coupling (src/engine/coupling.js): the von Karman stress modes, or the
- * stretching crash. Same physics per cell as genWGSL; the differences: the previous displacement lives in
- * registers (only the cell itself reads it), so workgroup memory holds one grid plus reduction space; each step
- * makes workgroup-wide sums (von Karman: the stress-mode amplitudes, then the SAV solve's dot products; stretching:
- * the dot products and sum q^2 together) and, for von Karman, stores S-weighted second differences in storage for
- * the neighbours' force stencil. Uses subgroup operations for the sums when the device has them.
+ * Kernel for instruments with a plate coupling (src/engine/coupling.js: stretching). Same physics per cell as genWGSL;
+ * the differences: the previous displacement lives in registers (only the cell itself reads it), so workgroup memory
+ * holds one grid plus reduction space; each step makes workgroup-wide sums (the SAV solve's dot products and sum q^2,
+ * together). Uses subgroup operations for the sums when the device has them.
  * Plates in contact (spec.contact) use genWGSLSplit instead (wgsl-split.js).
  */
 export function genWGSLCoupled(spec, grid, WG, { subgroups = false, template = false } = {}) {
   if (spec.contact) throw new Error('plates in contact need the split kernel (wgsl-split.js)');
   const prog = compileInstrument(spec);
-  const ST = spec.coupling.kind === 'stretch';          // local stretching (no stress modes): one sum per step
   const NA = sumsPerStep(spec), VK = `Q.${spec.coupling.strength}`;
   const n = template ? templateNumbers('coupled') : kernelNumbers('coupled', { G: grid.G, NI: grid.ix.length, WG, NA });
   const reduce = reduceWGSL(subgroups, n.NSG), stick = wgslStick(spec);
@@ -160,28 +156,15 @@ export function genWGSLCoupled(spec, grid, WG, { subgroups = false, template = f
     if (n < NI) { st[NN + k${m}] = pv${m}; st[2u*NN + k${m}] = e${m}; ${spec.carries.map((c, ci) => `cr[${ci}u*NI + n] = c_${c}${m};`).join(' ')} }
   }`, '\n  ');
 
-  const stressCell = (m) => `
-      if (k${m} < NN) {
-        let k = k${m}; let xx = sxx(k); let yy = syy(k); let xy = sxy(k);
-        q1_${m} = xx; q2_${m} = yy; q3_${m} = xy;
-        let N = 2.0 * (xx * yy - xy * xy); let n = li + ${m}u * WG;
-        for (var a = 0u; a < na; a++) { gp[a] += psi[a * NI + n] * N; }
-      }`;
-  const weightCell = (m) => `
-      if (k${m} < NN) {
-        let k = k${m}; let n = li + ${m}u * WG;
-        var S = 0.0; for (var a = 0u; a < na; a++) { S += gs[a] * psi[a * NI + n]; }
-        cp[k] = q1_${m} * S; cp[NN + k] = q2_${m} * S; cp[2u*NN + k] = q3_${m} * S;
-      }`;
   const cell = (m) => `
     if (k${m} < NN) {
-      let k = k${m}; ${ST ? `${nearWGSL(m, 'k')} ` : ``} ${prog.fieldRefs.map((f) => `let ${fieldId(f.name, f.dx, f.dy)}${m} = fld[${spec.fields.indexOf(f.name)}u*NN + k${offsetExpr(f.dx, f.dy)}];`).join(' ')}${cellForcesWGSL('k', 'G')}
+      let k = k${m}; ${nearWGSL(m, 'k')}  ${prog.fieldRefs.map((f) => `let ${fieldId(f.name, f.dx, f.dy)}${m} = fld[${spec.fields.indexOf(f.name)}u*NN + k${offsetExpr(f.dx, f.dy)}];`).join(' ')}${cellForcesWGSL('k', 'G')}
       var un = 0.0; var ud = 1.0;
-${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', prev: 'pv', ramps: spec.ramps, near: ST ? near(m) : undefined })}
+${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', prev: 'pv', ramps: spec.ramps, near: near(m) })}
       un${m} = select(0.0, un, k != IDLE); 
       if (vkOn) {
-        ${ST ? `${stretchCellWGSL(m, 'two_r', `mask${m}`)}
-        qs[2] += q * q;` : `gv${m} = two_r * (cyy(0u, k) + cxx(NN, k) - 2.0 * cxy(2u*NN, k));`}
+        ${stretchCellWGSL(m, 'two_r', `mask${m}`)}
+        qs[2] += q * q;
         qs[0] += gv${m} * (un - pv${m}); qs[1] += ud * gv${m} * gv${m}; gv${m} *= ud;
       }
       ${stick ? '' : `if (k == Q.mk) {
@@ -191,23 +174,6 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
     }`;
   const write = (m) => `
     if (k${m} < NN) { let k = k${m}; let un = select(0.0, un${m} - gv${m} * corr, k != IDLE); pv${m} = A[k]; A[k] = un; e${m} = max(abs(un), e${m} * Q.edec); }`;
-
-  // von Karman only: stress-mode amplitudes from the displacement, then the stress-weighted fields
-  const stressPhase = `    if (vkOn) {
-      // zeroed explicitly: a compiler seen in testing hoisted these out of the loop without re-zeroing
-      var gp: array<f32, ${NA}>; var gs: array<f32, ${NA}>;
-      for (var a = 0u; a < ${NA}u; a++) { gp[a] = 0.0; gs[a] = 0.0; }
-      ${perSlot(n, stressCell, '')}
-      ${reduce(NA, 'gp', 'gs')}
-      var V = 0.0; for (var a = 0u; a < na; a++) { V += gs[a] * gs[a]; gs[a] *= ${VK}; }
-      V *= 0.5 * ${VK};
-      two_r = 2.0 / sqrt(2.0 * (V + ${VK_EPS}));
-      if (s == 0u && resync) { r = sqrt(2.0 * (V + ${VK_EPS})); }
-      r = min(r, ${RELAX.toFixed(1)} * sqrt(2.0 * (V + ${VK_EPS})));   // relaxation (see coupling.js)
-      ${perSlot(n, weightCell, '')}
-      storageBarrier(); workgroupBarrier();
-    }
-`;
 
   return `${subgroups ? 'enable subgroups;\n' : ''}// ${spec.name} with plate coupling: ${n.G}x${n.G} grid, ${n.NI} cells, ${n.WG} threads${subgroups ? ', subgroups' : ''}
 ${paramsStruct(spec)}
@@ -220,11 +186,11 @@ const IDLE: u32 = 2u*G + 2u;
 var<workgroup> A: array<f32, ${n.NN}>;
 var<workgroup> red: array<f32, ${n.RED}>;
 var<workgroup> wna: u32;
-${ST ? `var<workgroup> MB: array<u32, ${n.MBN}>;   // inside-cell mask, one bit per cell (from psi)${spec.coupling.metal ? `
-var<workgroup> MT: array<u32, ${n.MBN}>;   // and of the cells that stretch: not the ring outside a free rim` : ''}` : ''}
+var<workgroup> MB: array<u32, ${n.MBN}>;   // inside-cell mask, one bit per cell (from psi)${spec.coupling.metal ? `
+var<workgroup> MT: array<u32, ${n.MBN}>;   // and of the cells that stretch: not the ring outside a free rim` : ''}
 ${MATH_WGSL}
-${ST ? `${stretchWGSL(spec.coupling.metal)}
-${MASK_WGSL}` : wgslCouplingFns()}
+${stretchWGSL(spec.coupling.metal)}
+${MASK_WGSL}
 ${stick ? stick.decl : ''}
 ${shell ? shell.decl : ''}
 ${helpersWGSL(prog)}
@@ -233,18 +199,18 @@ ${helpersWGSL(prog)}
 fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32' : ''}) {
   ${decl}
   for (var m = 0u; m < CPN; m++) { let k = li + WG * m; if (k < NN) { A[k] = st[k]; } }
-  if (li == 0u) { wna = u32(st[3u*NN + 1u]); }${ST ? `
+  if (li == 0u) { wna = u32(st[3u*NN + 1u]); }
   if (li < ${n.MBN}u) { var b = 0u; for (var i = 0u; i < 32u; i++) { let n = li * 32u + i; if (n < NN && psi[n] > 0.0) { b |= 1u << i; } } MB[li] = b; }${spec.coupling.metal ? `
-  if (li < ${n.MBN}u) { var b = 0u; for (var i = 0u; i < 32u; i++) { let n = li * 32u + i; if (n < NN && fld[${spec.fields.indexOf(spec.coupling.metal)}u * NN + n] > 0.0) { b |= 1u << i; } } MT[li] = b; }` : ''}` : ''}
+  if (li < ${n.MBN}u) { var b = 0u; for (var i = 0u; i < 32u; i++) { let n = li * 32u + i; if (n < NN && fld[${spec.fields.indexOf(spec.coupling.metal)}u * NN + n] > 0.0) { b |= 1u << i; } } MT[li] = b; }` : ''}
   ${load}
-  let na = workgroupUniformLoad(&wna);${ST ? `
-  ${perSlot(n, (m) => `let mask${m} = ${maskWGSL(spec.coupling.metal, `k${m}`)};`, '\n  ')}` : ''}
+  let na = workgroupUniformLoad(&wna);
+  ${perSlot(n, (m) => `let mask${m} = ${maskWGSL(spec.coupling.metal, `k${m}`)};`, '\n  ')}
   var r = st[3u*NN];
   if (li == 0u) { wna = select(0u, 1u, st[3u*NN + 2u] != ${VK}); }
   let resync = workgroupUniformLoad(&wna) == 1u;   // the strength changed since r was set: restart r from V
   var acc = 0.0; var oi = 0u;
   ${FINGER_ON_WGSL}
-  let vkOn = ${VK} > 0.0 && na > 0u;${ST ? `
+  let vkOn = ${VK} > 0.0 && na > 0u;
   var Q2 = st[3u*NN + 3u];   // sum of q^2 for the latest state (the energy V that scales g lags one step)
   if (vkOn && resync) {      // restarting r (strength changed, or a handover): V of the current state, as the CPU does
     var z0: array<f32, 3>; var z1: array<f32, 3>; z0[0] = 0.0; z0[1] = 0.0; z0[2] = 0.0; z1[0] = 0.0; z1[1] = 0.0; z1[2] = 0.0;
@@ -252,19 +218,19 @@ fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgro
     ${reduce(1, 'z0', 'z1')}
     Q2 = z1[0];
     workgroupBarrier();
-  }` : ''}${stick ? stick.start : ''}
+  }${stick ? stick.start : ''}
   for (var s = 0u; s < Q.steps; s++) {${stick ? stepInputsWGSL(stick.force) + (shell ? shell.pre : '') + stick.hear(perSlot(n, (m) => `if (k${m} < NN) { cp[row * HW + k${m}] = (A[k${m}] - pv${m}) / (48000.0 * Q.ah); }`, ' ')) : STEP_INPUTS_WGSL}
     let last = s % Q.K == Q.K - 1u;
     let U = 0u;
     var two_r = 0.0;
-    ${ST ? stretchStepWGSL(VK) : stressPhase}
+    ${stretchStepWGSL(VK)}
     var qs: array<f32, 3>; var qt: array<f32, 3>;
     qs[0] = 0.0; qs[1] = 0.0; qs[2] = 0.0; qt[0] = 0.0; qt[1] = 0.0; qt[2] = 0.0;
     ${perSlot(n, cell, '')}
     var corr = 0.0;
     if (vkOn) {
-      ${reduce(ST ? 3 : 2, 'qs', 'qt')}${ST ? `
-      Q2 = qt[2];` : ''}${savUpdateWGSL}
+      ${reduce(3, 'qs', 'qt')}
+      Q2 = qt[2];${savUpdateWGSL}
     } else { workgroupBarrier(); }
     ${perSlot(n, write, '')}
     if (last) { oi++; }
@@ -272,7 +238,7 @@ fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgro
   }
   for (var m = 0u; m < CPN; m++) { let k = li + WG * m; if (k < NN) { st[k] = A[k]; } }
   ${save}
-  if (li == 0u) { st[3u*NN] = r; st[3u*NN + 2u] = ${VK};${ST ? ' st[3u*NN + 3u] = Q2;' : ''}${stick ? ` ${stick.store}` : ''} }
+  if (li == 0u) { st[3u*NN] = r; st[3u*NN + 2u] = ${VK}; st[3u*NN + 3u] = Q2;${stick ? ` ${stick.store}` : ''} }
 }
 `;
 }

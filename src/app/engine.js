@@ -1,8 +1,7 @@
 /**
  * The band as the page plays it, on the engine (docs/native.md, step 4): the session and the GPU's voices in the
  * page's module (dist/runtime/engine-page.mjs, runtime/engine/page.cpp); the mix in the audio worklet and the CPU
- * voices there or in threads of the pool (src/cpu/worklet.js, src/cpu/voice-worker.js); the modes in the modes
- * worker (src/modal/worker.js). What the session sends leaves its module as bytes, and this routes them as the
+ * voices there or in threads of the pool (src/cpu/worklet.js, src/cpu/voice-worker.js). What the session sends leaves its module as bytes, and this routes them as the
  * JavaScript runtime placed its voices before step 4: a CPU voice simulates in a thread of the pool when the page
  * may have threads (playing through a port voice in the worklet), else in the worklet; the rest goes to the worklet.
  *
@@ -12,7 +11,7 @@
  * session too; the page applies a control's change as the control says (update, a setter, a rebuild).
  *
  * env: { audio (src/app/audio.js), gpu (openGpu's), wasm (engine.wasm), pool() (src/app/pool.js, or null),
- *        place(piece, spec), modes() (a modes worker),
+ *        place(piece, spec),
  *        load(v, wall, gpu), changed(v), under(), threadFailed(v) }.
  */
 import createPage from '../../dist/runtime/engine-page.mjs';
@@ -23,7 +22,7 @@ import { snare } from '../instruments/snare.js';
 import { bass, guitar } from '../instruments/strings.js';
 import { defaultsFor } from '../instruments/controls.js';
 import { PIECES } from '../core/kit.js';
-import { Engine, head, MIX } from '../engine/host.js';
+import { head, MIX } from '../engine/host.js';
 
 export const ALL_INSTRUMENTS = { ...INSTRUMENTS, snare, kick, tom, bass, guitar };
 export const specOf = (piece) => {
@@ -39,7 +38,6 @@ export const SHARED_DEFAULTS = { backend: 'auto', simRate: 48000, vol: 0.6, room
 export const TAPE_CAPACITY = 4096;
 
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-const TO_MIX = 0;
 const FROM = { report: 0, under: 1 };
 const dec = new TextDecoder();
 const idOf = (b) => dec.decode(b.subarray(5, 5 + new DataView(b.buffer, b.byteOffset).getUint32(1, true)));
@@ -73,28 +71,6 @@ export async function openGpu() {
   };
 }
 
-/**
- * The modes worker (src/modal/worker.js, from its bundled source), given the engine's bytes: a Worker, or where the
- * page may have none, the same work in this thread (answering after the current task, as a worker would).
- */
-export function modesWorker(src, bytes) {
-  for (const url of [() => URL.createObjectURL(new Blob([src], { type: 'application/javascript' })), () => 'data:application/javascript;charset=utf-8,' + encodeURIComponent(src)]) {
-    try { const w = new Worker(url()); w.postMessage({ t: 'init', bytes }); return w; } catch { /* the next way */ }
-  }
-  const en = new Engine(new WebAssembly.Module(bytes)), heard = [];
-  return {
-    addEventListener: (_, f) => heard.push(f),
-    postMessage(d) {
-      let m;
-      try {
-        en.with([d.inst, d.shape], (a, na, s, ns) => en.check(en.x.en_solve(a, na, d.G, d.R, s, ns)));
-        m = { key: d.key, b: en.out()[0] };
-      } catch (err) { m = { key: d.key, error: String(err?.stack || err) }; }
-      setTimeout(() => { for (const f of heard) f({ data: m }); });
-    },
-  };
-}
-
 export class Band {
   /** shared: the page's shared settings (written through to the session). */
   constructor(env, { shared = {} } = {}) {
@@ -102,7 +78,6 @@ export class Band {
     this.voices = new Map();
     this.settings = {};
     this.threads = new Map();   // voice id -> its slot in the pool
-    this.solving = 0;           // modes requests not yet answered
     const raw = Object.assign(shared, { ...SHARED_DEFAULTS, ...shared });
     this.raw = raw;   // the page also writes it directly (the engine, the rate): given to the session at each build
     this.shared = this.writeThrough(raw, (k, v) => this.putShared({ [k]: v }));
@@ -265,13 +240,12 @@ export class Band {
 
   /* ------------------------------ the messages ------------------------------ */
 
-  /** What the session said: to the mix (routed), modes requests (to the modes worker). */
+  /** What the session said, to the mix. */
   route() {
     const { M } = this.E, p = this.p, n = M._pg_out_count(p);
     for (let i = 0; i < n; i++) {
-      const q = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(q, q + M._pg_out_len(p, i));
-      if (M._pg_out_tag(p, i) === TO_MIX) this.toMix(b);
-      else this.solve(b);
+      const q = M._pg_out_ptr(p, i);
+      this.toMix(M.HEAPU8.slice(q, q + M._pg_out_len(p, i)));
     }
     M._pg_out_clear(p);
   }
@@ -319,25 +293,6 @@ export class Band {
   }
   /** A message from the worklet. */
   fromAudio(d) { if (d.t === 'b') this.fromMix(d.b); }
-  /** A modes request: { key, inst, G, R, shape }, to the modes worker; the answer goes to the session. */
-  solve(b) {
-    const dv = new DataView(b.buffer), s = (o) => { const n = dv.getUint32(o, true); return [dec.decode(b.subarray(o + 4, o + 4 + n)), o + 4 + n]; };
-    const [key, o1] = s(0), [inst, o2] = s(o1), G = dv.getUint32(o2, true), R = dv.getFloat64(o2 + 4, true), [shape] = s(o2 + 12);
-    const w = this.env.modes();
-    if (!this.modesHeard) {
-      this.modesHeard = true;
-      w.addEventListener('message', (e) => {
-        const d = e.data;
-        this.solving--;
-        if (d.error) { console.warn('modes unavailable', d.error); return; }
-        if (!this.E.bytes(d.b, (q, n) => this.E.call('pg_provide', this.p, d.key, q, n))) console.warn('modes:', this.E.str(this.E.M._pg_error()));
-        this.route();
-        for (const v of this.voices.values()) { v.refresh(); this.env.changed?.(v); }
-      });
-    }
-    this.solving++;
-    w.postMessage({ key, inst, G, R, shape });
-  }
 }
 
 /** A piece's voice as the page sees it: what the session says of it, kept fresh by refresh(). */
@@ -433,12 +388,7 @@ class Voice {
     const g = this.band.env.gpu;
     return `GPU (${g?.name ?? 'WebGPU'}${g?.software ? ', software mode, will be slow' : ''})`;
   }
-  modesText() {
-    const m = this.info.modes;
-    if (this.spec.kind === 'kick' || this.spec.kind === 'strings') return `${(m ?? 0).toLocaleString()} modes`;
-    if (!this.spec.modal) return '';
-    return m ? `${m.toLocaleString()} modes` : 'computing modes…';
-  }
+  modesText() { return `${(this.info.modes ?? 0).toLocaleString()} modes`; }   // (the kick's, the toms' and the strings')
   pitch() {
     const s = this.spec, i = this.info;
     if (s.kind === 'kick') {
@@ -459,21 +409,20 @@ class Voice {
     return { hz: Math.round(f) + ' Hz', text: `fundamental · near ${NOTES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}` };
   }
   status(gpuNote = '') {
-    const s = this.spec, i = this.info, name = this.name ?? s.name, modes = this.modesText();
+    const s = this.spec, i = this.info, name = this.name ?? s.name;
     if (s.kind === 'kick') {
       const tom = s.verb === 'hit';
-      return `${name} on the ${this.where()}: both heads, the air in the shell and the room as ${modes}, ${i.fs.toLocaleString()} steps a second. ` +
+      return `${name} on the ${this.where()}: both heads, the air in the shell and the room as ${this.modesText()}, ${i.fs.toLocaleString()} steps a second. ` +
         (tom ? 'Click to hit; the finger presses the stick into the head.' : 'Click or press space to kick; the finger buries the beater.');
     }
     if (s.kind === 'strings') {
       const n = s.open.length, guitar = s.id === 'guitar';
-      return `${name} on the ${this.where()}: ${n} strings, both ways they swing, as ${modes}, ${i.fs.toLocaleString()} steps a second, ` +
+      return `${name} on the ${this.where()}: ${n} strings, both ways they swing, as ${this.modesText()}, ${i.fs.toLocaleString()} steps a second, ` +
         `through two pickups and an amp. Click a string at a fret to play it; ${guitar ? 'keys 1 to 0 strum chords, S scratches (shift: an upstroke)' : 'keys Z to / play a riff'}; ` +
         `MIDI notes on ${guitar ? 'channel 2' : 'any channel but 2 and 10'}.`;
     }
-    const crash = s.coupling && modes === 'computing modes…' ? ' The crash (wash) starts once the modes are ready.' : '';
     return `${name} on the ${this.where()}: ${i.G}×${i.G} grid, ${i.cells.toLocaleString()} cells, ` +
-      `${(i.fs * i.K).toLocaleString()} steps a second` + (modes ? `; ${modes} for clean ringing (the grid plays crashes and the finger).` : '.') + crash + gpuNote;
+      `${(i.fs * i.K).toLocaleString()} steps a second.` + gpuNote;
   }
   gridLabel() {
     if (this.spec.detail) return `bottom head to ${this.size} kHz`;

@@ -19,7 +19,7 @@ export function native(score, rate, seed, wire = false) {
 /** Each piece's view after the score; wire: over the wire. */
 export function views(score, { wire = false } = {}) {
   const sp = rt.stringToNewUTF8(JSON.stringify(score));
-  const r = rt._rs_views(sp, 48000, score.seed ?? 1, wire ? 1 : 0, -1);
+  const r = rt._rs_views(sp, 48000, score.seed ?? 1, wire ? 1 : 0);
   rt._free(sp);
   try {
     const v = JSON.parse(rt.UTF8ToString(r));

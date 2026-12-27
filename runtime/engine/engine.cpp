@@ -1,9 +1,8 @@
 // The engine as the page's threads load it (docs/native.md, step 4): engine.wasm, standalone (no Emscripten glue: the
-// audio worklet has little of what that wants), CPU only. One module, three uses:
+// audio worklet has little of what that wants), CPU only. One module, two uses:
 //   the audio worklet  the mix (en_mix_*): the session's bytes in, the sound out, reports and dropouts back as bytes;
 //                      a voice simulating in a thread of the pool plays here through a port voice (en_port_*);
-//   a voice thread     one simulating voice per slot (en_sim_*), its samples sent ahead to its port voice;
-//   the modes worker   a grid's modes solved (en_solve), as bytes for the page's session.
+//   a voice thread     one simulating voice per slot (en_sim_*), its samples sent ahead to its port voice.
 // Bytes cross as the JavaScript reads them out of memory: en_out_* is what the last calls had to say.
 #include <cmath>
 #include <cstdint>
@@ -213,16 +212,4 @@ API const float *en_sim_make(Slot *s, unsigned n) {
 API int en_sim_idle(Slot *s) {
   const auto *sim = dynamic_cast<const Sim *>(s->sim);
   return sim && sim->asleep() && sim->queued() == 0;
-}
-
-/* ------------------------------ the modes worker ------------------------------ */
-
-/** A grid's modes (inst, G, R, shape: UTF-8) as bytes (wire.hpp encodeSolved) in the outbox. 0: it failed. */
-API int en_solve(const char *inst, std::size_t ni, unsigned G, double R, const char *shape, std::size_t ns) {
-  return guard([&] {
-    const Spec *sp = spec(std::string_view(inst, ni));
-    if (!sp) throw std::invalid_argument("no instrument " + std::string(inst, ni));
-    const Grid grid = buildGrid(*sp, G, R, std::string_view(shape, ns));
-    outbox.push_back(encodeSolved(solveFor(*sp, grid)));
-  });
 }

@@ -67,7 +67,7 @@ export async function runBench({ band, output, threads }) {
     for (let i = 0; i < n; i++) {
       const before = vs[0].info.timings;
       await until(1);
-      if (vs[0].info.timings === before) break;   // no batch in a minute (ringing on its modes, off the GPU): done
+      if (vs[0].info.timings === before) break;   // no batch in a minute: done
       loads.push(vs[0].info.load);
       if (vs[0].info.gpuLoad >= 0) gpuLoads.push(vs[0].info.gpuLoad);
     }
@@ -90,11 +90,8 @@ export async function runBench({ band, output, threads }) {
     for (const [i, p] of pieces.entries()) {
       band.capture.length = 0;
       await band.build(p, 'cpu');
-      // a plate with modes: once they are solved (as it plays after its first moments), so every rate runs alike
-      const t0 = performance.now();
-      while (band.solving && performance.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 50));
       await strike(p);
-      // a finger on it: it keeps simulating, on the grid (awaited: the message must be among those the thread is given)
+      // a finger on it: it keeps simulating (awaited: the message must be among those the thread is given)
       await band.perform(p, { gesture: 'press', on: true, u: [0.5, -0.2], rub: 0 });
       const port = new MessageChannel().port1, w = ws[i];
       w.postMessage({ t: 'init', bytes: band.env.wasm, rate: 48000, port }, [port]);
@@ -116,8 +113,8 @@ export async function runBench({ band, output, threads }) {
       const grid = GRIDS.includes(piece), spec = specOf(piece);
       const name = grid ? spec.name : PIECES[piece].name;   // a grid by its instrument (the crash is the cymbal)
       if (gpu) {
-        // a grid at every rate, and a cymbal both crashing (its wash) and ringing clean (without it a hit rings on
-        // its modes, off the GPU, so a finger holds it on the grid); the rest at 48 kHz
+        // a grid at every rate, and a cymbal both crashing (its wash) and ringing clean (a finger on it); the rest
+        // at 48 kHz
         // (a software GPU at 48 kHz only: its grids take many seconds a rate, and its rates tell nothing)
         const runs = grid ? [...(software ? [48000] : RATES).map((fs) => [fs, spec.coupling ? 'crash' : 'full', {}]), ...(spec.coupling ? [[48000, 'no wash', { wash: 0 }, true]] : [])] : [[48000, '', {}]];
         for (const [fs, label, values, hold] of runs) {
@@ -136,9 +133,7 @@ export async function runBench({ band, output, threads }) {
         const ms = await t.bench(t.ws[0], blocks), v = band.voices.get(piece);
         // (the rate the voice simulated, as it says: a grid's steps per sample may be the same at both)
         const what = grid ? `${v.info.K} steps/sample at ${v.fs / 1000} kHz (${v.info.G}×${v.info.G}, max ${v.info.maxG})` : `${(v.info.modes ?? 0).toLocaleString()} modes`;
-        // a grid held by the finger stays on it; if it went to its modes, this timed the modes, not the grid
-        const off = grid && v.info.engine === 'modal' ? ' (ended on its modes: not the grid\'s cost)' : '';
-        log(`${name} CPU at ${fs / 1000} kHz, ${what}: ${x(audioMs / ms)} real time${off}`);
+        log(`${name} CPU at ${fs / 1000} kHz, ${what}: ${x(audioMs / ms)} real time`);
         t.close(); band.drop(piece);
       }
     }

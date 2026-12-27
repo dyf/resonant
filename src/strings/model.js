@@ -144,7 +144,6 @@ export function pickupGain(P, si) {
   const s = stringConsts(P.strings[si], P.scale), d = 3e-3, r2 = d * d + POLE_RADIUS * POLE_RADIUS;
   return (Math.sqrt(s.mu / P.muRef) * r2 * r2 * Math.sqrt(r2)) / d;
 }
-export const POLE2 = POLE_RADIUS * POLE_RADIUS;
 
 /**
  * One string's tables stopped at a fret (fs: the simulation rate; age scales the losses that grow with it), written into

@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cstring>
-#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -82,25 +81,6 @@ class Ar {
       p = std::move(made);
     }
   }
-  template <class K, class V>
-  void field(std::map<K, V> &m) {
-    std::uint32_t n = std::uint32_t(m.size());
-    field(n);
-    if constexpr (W) {
-      for (auto &[k, v] : m) {
-        K key = k;
-        field(key);
-        field(v);
-      }
-    } else {
-      m.clear();
-      for (std::uint32_t i = 0; i < n; i++) {
-        K key{};
-        field(key);
-        field(m[key]);
-      }
-    }
-  }
   template <class... T>
   void field(std::variant<T...> &v) {
     std::uint8_t i = std::uint8_t(v.index());
@@ -141,13 +121,9 @@ class Ar {
 /* the fields of each message, in order */
 template <class A> void io(A &, Clear &) {}
 template <class A> void io(A &a, Hit &x) { a(x.x, x.y, x.w, x.amp, x.durS, x.startS); }
-template <class A> void io(A &a, Csr &x) { a(x.n, x.ptr, x.col, x.val); }
-template <class A> void io(A &a, Modes &x) { a(x.count, x.NI, x.lambda, x.ell, x.phi, x.symmetry); }
-template <class A> void io(A &a, StressModes &x) { a(x.kind, x.na, x.NI, x.psi); }
 template <class A> void io(A &a, GridSetup &x) {
-  a(x.inst, x.fs, x.G, x.R, x.shape, x.K, x.frad, x.mk, x.actZ, x.actV, x.actT, x.actW, x.cfg, x.again, x.own);
+  a(x.inst, x.fs, x.G, x.R, x.shape, x.K, x.frad, x.mk, x.actZ, x.actV, x.actT, x.actW, x.again, x.own);
 }
-template <class A> void io(A &a, GridModes &x) { a(x.cfg, x.modes, x.ops, x.airy); }
 template <class A> void io(A &a, GridParams &x) { a(x.K, x.P); }
 template <class A> void io(A &a, GridHit &x) { a(x.h, x.at); }
 template <class A> void io(A &a, GridFinger &x) { a(x.on, x.pos[0], x.pos[1], x.rub); }
@@ -247,12 +223,6 @@ Bytes encode(const ToMix &m) { return write(m); }
 Bytes encode(const FromMix &m) { return write(m); }
 ToMix decodeToMix(std::span<const std::uint8_t> b) { return read<ToMix>(b); }
 FromMix decodeFromMix(std::span<const std::uint8_t> b) { return read<FromMix>(b); }
-Bytes encodeSolved(const Session::Solved &s) { return write(GridModes{0, s.modes, s.ops, s.airy}); }
-Session::Solved decodeSolved(std::span<const std::uint8_t> b) {
-  const GridModes m = read<GridModes>(b);
-  return {m.modes, m.ops, m.airy};
-}
-
 void WireAudio::receive(std::span<const std::uint8_t> b) {
   std::visit(overloaded{
                  [&](const FromReport &r) {

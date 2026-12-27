@@ -12,11 +12,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
-import { rampTo, carriesFor } from '../../src/engine/params.js';
+import { carriesFor } from '../../src/engine/params.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
-import { airyModes } from '../../src/engine/coupling.js';
-import { probeOperators } from '../../src/modal/modes.js';
-import { rt, skip, put, f32, specIndex, withStr, cppCore } from '../engine.js';
+import { rt, skip, put, f32, specIndex, withStr } from '../engine.js';
 import { frozen } from '../fixtures/frozen.js';
 
 const check = skip ? null : frozen('core');
@@ -26,23 +24,13 @@ const GRID = Object.values(INSTRUMENTS);
 /** A core set up as a voice's is. */
 function setUp(spec, ui) {
   const grid = buildGrid(spec, spec.grid.cpu.G, spec.grid.cpu.R, ui), s = specIndex(spec.id);
-  let airy = null;
-  if (spec.coupling) {
-    let L = null;
-    if (spec.coupling.kind !== 'stretch') { const probe = cppCore(spec); L = probeOperators(probe, spec, grid).L; probe.close(); }
-    airy = airyModes(L, grid, spec.coupling.airyModes, spec.coupling.kind);
-  }
   const make = () => {
     const c = rt._rs_core_new(s), g = withStr(ui.shape ?? 'default', (sh) => rt._rs_grid_new(s, grid.G, grid.R, sh));
     rt._rs_core_setup(c, g);
     rt._rs_grid_free(g);
-    if (spec.coupling) loadStress(c, airy);
     return c;
   };
   return { grid, c: make(), make, s };
-}
-function loadStress(c, a) {
-  if (a?.psi) { const p = put(a.psi, Float32Array); rt._rs_core_stress(c, a.na, a.NI, p); rt._free(p); } else rt._rs_core_stress(c, 0, 0, 0);
 }
 const state = (c, NN) => ({ now: f32(rt._rs_core_state(c, 0), NN).slice(), before: f32(rt._rs_core_state(c, 1), NN).slice(), energy: f32(rt._rs_core_state(c, 2), NN).slice() });
 
@@ -84,7 +72,7 @@ for (const spec of GRID) {
     assert.ok(peak > (spec.stick ? 1e-6 : 1e-4) && Number.isFinite(peak), `${spec.id} made a sound (${peak})`);
     check(`${name} the end: state`, state(c, NN));
 
-    // a state moved over (as from the modal engine): into a fresh core, which plays on
+    // a state moved over: into a fresh core, which plays on
     const st = state(c, NN), carries = carriesFor(spec, grid, st.now, st.before), c2 = make();
     const first = carries[spec.carries?.[0]], p = [put(st.now, Float32Array), put(st.before, Float32Array), first ? put(first, Float32Array) : 0, put(st.energy, Float32Array)];
     rt._rs_core_set_state(c2, ...p);

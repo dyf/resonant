@@ -6,11 +6,9 @@
 #include <cmath>
 #include <set>
 
-#include "resonant/coupling.hpp"
 #include "resonant/geometry.hpp"
 #include "resonant/gpu_layout.hpp"
 #include "resonant/kick.hpp"
-#include "resonant/modal.hpp"
 #include "resonant/params.hpp"
 #include "resonant/physics.hpp"
 #include "resonant/sim.hpp"
@@ -103,74 +101,43 @@ class GpuTimed : public Base {
 
 /* ------------------------------ a grid instrument ------------------------------ */
 
-/** Grid on the GPU, modes beside it; both send their samples to the ring voice (which applies the pickup). */
+/** Its grid on the GPU; its samples go to the ring voice (which applies the pickup). */
 class GpuGridVoice : public GpuTimed<Voice> {
  public:
   GpuGridVoice(std::string id, const InstrumentDef &d, Session &s, const Spec &spec, GpuEngine &g)
       : GpuTimed(std::move(id), d, s, g), spec_(spec), lay_(layout(spec)) {}
 
   bool configure(std::shared_ptr<Settings> ui, std::array<double, 2> mic) override {
-    const int c = ++cfg;
+    ++cfg;
     busy = true;
     setup(std::move(ui), mic);
-    draining_ = false;
-    lastVis_.reset();
     produced_.reset();
-    frames_ = 0;
     GpuKernel *k = gpu_.addVoice(spec_, grid_);   // part of the kit: one dispatch for every GPU voice
     if (kernel_) gpu_.release(kernel_);
     kernel_ = k;
-    if (spec_.coupling == CouplingKind::stretch && !spec_.modal.on) gpu_.setAiry(kernel_);
     ringFor({spec_.id, std::nullopt, {}, 1});
     wake();
     busy = false;
-    // the modes: before the render starts (settle), or at once if they are cached (as the CPU's voices)
-    modesFor_ = spec_.modal.on ? c : 0;
-    if (modesFor_) session_.need(spec_, grid_, ui_->word("shape", ""));
-    if (modesFor_ && session_.settled() && session_.cached(spec_, grid_)) loadModes();
     return true;
   }
-  bool wantsModes() const override { return modesFor_ != 0; }
-  bool modesReady() const override { return session_.cached(spec_, grid_); }
   std::vector<double> controlParams() const override { return {P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size())}; }
   unsigned maxGrid() const override { return gpu_.maxGrid(spec_); }
-  void loadModes() override {
-    const int c = modesFor_;
-    modesFor_ = 0;
-    if (c != cfg) return;
-    const Session::Solved &m = session_.solve(spec_, grid_);
-    modal_ = std::make_unique<ModalEngine>(spec_);
-    modal_->setModes(m.modes, grid_, m.ops, m.airy);
-    view.modes = m.modes->count;
-    modal_->setParams(P_.data(), K_, fs_);
-    modal_->setMic(int(ex_.mk));
-    if (m.airy) gpu_.setAiry(kernel_, m.airy->psi.data(), m.airy->psi.size(), m.airy->na);
-    else gpu_.setAiry(kernel_);
-  }
   void update() override {
     const unsigned K = stepsFor(spec_, ui_->setting(def), fs_, grid_.R);
-    if (K != K_ && !busy) {
-      // the step length changes: retime the modes and (queued between batches) the GPU grid, keeping the motion
-      if (modal_) modal_->retime(double(K) / K_);
-      gpu_.retime(double(K) / K_, kernel_);
-    }
+    // the step length changes: the grid is retimed (queued between batches), keeping the motion
+    if (K != K_ && !busy) gpu_.retime(double(K) / K_, kernel_);
     const bool stepsChanged = K != K_;
     const std::vector<double> prev = P_;
     K_ = K;
     P_ = paramsFor(spec_, ui_->setting(def), fs_, K_, grid_.R);
     rampTo(ex_, spec_, P_.data(), prev.data(), fs_, stepsChanged);   // the ramped parameters glide there
-    if (modal_) modal_->setParams(P_.data(), K_, fs_);
     wake();
   }
   void setMic(std::array<double, 2> u) override {
     mic_ = u;
     ex_.mk = micCell();
-    if (modal_) modal_->setMic(int(ex_.mk));
   }
-  void clear() override {
-    gpu_.clear(kernel_);
-    if (modal_) modal_->reset();
-  }
+  void clear() override { gpu_.clear(kernel_); }
   void drop() override {
     Voice::drop();
     cfg++;
@@ -185,8 +152,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
     const int want = batchFor(clock), most = spec_.stick ? int(STICK_CAPACITY) : want, k = want > most ? want / ((want + most - 1) / most) : want;
     if (k <= 0) return;
     const std::optional<double> was = produced_;
-    if (engine_ == Engine::modal) playModes(unsigned(k), clock);
-    else playGrid(unsigned(k), clock);
+    play(unsigned(k), clock);
     behind_ = k < want && !asleep_ && produced_ != was;   // (sent, not refused: too many in flight)
   }
   bool behind() const override { return behind_; }
@@ -218,14 +184,6 @@ class GpuGridVoice : public GpuTimed<Voice> {
   }
 
  private:
-  enum class Engine { grid, modal };
-  /** A state read back: u | prev | e (NN each), and the step count it was simulated with. */
-  struct Vis {
-    std::vector<float> v;
-    unsigned K;
-    std::uint64_t seq;
-  };
-
   void setup(std::shared_ptr<Settings> ui, std::array<double, 2> mic) {
     ui_ = std::move(ui);
     // the grid: the piece's own size on the GPU, if it chose one, within what the GPU holds
@@ -238,7 +196,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
     const double R = (spec_.gpu.R * G) / spec_.gpu.G;
     grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""), ownValues(spec_, ui_->setting(def)));
     fs_ = ui_->num("simRate", NAN);
-    pickup_.set(spec_.pickup, float(pickupGain(spec_.pickup, spec_.gain, REF_RATE, fs_)), pickupNear(spec_.nearHz, fs_), pickupCancel(spec_.cancelHz, fs_));
+    pickup_.set(spec_.pickup, float(pickupGain(spec_.pickup, spec_.gain, REF_RATE, fs_)), pickupNear(spec_.nearHz, fs_));
     K_ = stepsFor(spec_, ui_->setting(def), fs_, R);
     P_ = paramsFor(spec_, ui_->setting(def), fs_, K_, R);
     mic_ = mic;
@@ -247,9 +205,6 @@ class GpuGridVoice : public GpuTimed<Voice> {
     ex_.mk = micCell();
     if (!pedal_) pedal_ = ui_->num("pedal");
     if (const auto rod = rodAt(pedalRates().calm)) ex_.act = Actuator{std::max(0.0, rod->first), 0, rod->first, rod->second};   // (as GridVoice::configure)
-    engine_ = Engine::grid;
-    modal_.reset();
-    gridSince_.reset();
   }
   /** Something is still driving the plate: a hit, the finger, the rod on its way. */
   bool pushing() const {
@@ -267,56 +222,8 @@ class GpuGridVoice : public GpuTimed<Voice> {
       slept();
     }
   }
-  /** A read-back state's previous step, retimed if the step count has changed since it was simulated. */
-  std::vector<float> prevAtK(const Vis &v) const {
-    const std::size_t NN = grid_.NN;
-    std::vector<float> out(v.v.begin() + std::ptrdiff_t(NN), v.v.begin() + std::ptrdiff_t(2 * NN));
-    if (v.K != K_) retime(v.v.data(), out.data(), out.data(), NN, double(K_) / v.K);
-    return out;
-  }
-  /** Modes sounding: run them here; hand over to the GPU grid when needed. */
-  void playModes(unsigned k, const Clock &clock) {
-    ModalEngine *m = modal_.get();
-    if (!m || !m->ready() || needsGrid(spec_, P_.data(), ex_, k)) {
-      if (m && m->ready()) {
-        const GridState s = m->toGrid();
-        std::map<std::string, const float *> carries;
-        for (const auto &[n, v] : s.carries) carries[n] = v.data();
-        gpu_.writeState(kernel_, s.cur.data(), s.prev.data(), carries, s.e.empty() ? nullptr : s.e.data(), float(s.r));
-      }
-      engine_ = Engine::grid;
-      gridSince_ = ex_.samp;
-      return playGrid(k, clock);
-    }
-    const auto run = m->run(k, ex_);
-    const std::vector<float> s(run.begin(), run.end());
-    advance(ex_, k, fs_);
-    if (clock.running) {
-      ring_->samples(s, fs_);
-      sent(k, clock);
-    }
-    listen(s);   // after sending: a batch that puts the voice to sleep idles the ring after its samples, not before
-    view.engine = "modal";
-    if (++frames_ % 3 == 0) {   // the picture, with its glow
-      const auto [u, e] = m->field(std::exp(-0.05 / engine::glowTime));
-      view.u.assign(u.begin(), u.end());
-      view.e.assign(e.begin(), e.end());
-      view.fresh = true;
-    }
-  }
-  /** Grid sounding. Once the crash has faded, stop submitting, let the GPU finish, and hand its state to the modes. */
-  void playGrid(unsigned k, const Clock &clock) {
-    if (draining_) {
-      if (kernel_->inFlight || !lastVis_) return;
-      const Vis &v = *lastVis_;
-      const std::size_t NN = grid_.NN;
-      modal_->fromGrid(v.v.data(), prevAtK(v).data());
-      modal_->setGlow(v.v.data() + 2 * NN);
-      engine_ = Engine::modal;
-      draining_ = false;
-      return playModes(k, clock);
-    }
-    const unsigned Kd = K_;
+  /** A batch of k samples on the GPU. */
+  void play(unsigned k, const Clock &clock) {
     const bool send = clock.running;
     Excitation ex = ex_;
     std::vector<std::uint8_t> block(lay_.size);
@@ -329,19 +236,12 @@ class GpuGridVoice : public GpuTimed<Voice> {
     };
     view.engine = "grid";
     on.timing = timed();
-    on.vis = [this, Kd](std::vector<float> &&v) {
-      lastVis_ = Vis{std::move(v), Kd, ++visSeq_};
-      const Vis &x = *lastVis_;
-      if (!asleep_) {   // the picture: the displacement and the glow
-        const std::size_t NN = grid_.NN;
-        view.u.assign(x.v.begin(), x.v.begin() + std::ptrdiff_t(NN));
-        view.e.assign(x.v.begin() + std::ptrdiff_t(2 * NN), x.v.begin() + std::ptrdiff_t(3 * NN));
-        view.fresh = true;
-      }
-      if (modal_ && modal_->ready() && engine_ == Engine::grid && !draining_ &&
-          canUseModes(spec_, P_.data(), grid_, ex_, x.v.data(), prevAtK(x).data(), (ex_.samp - gridSince_.value_or(0)) / fs_, 128,
-                      modal_->ctx()))
-        draining_ = true;
+    on.vis = [this](std::vector<float> &&v) {   // the picture: the displacement and the glow (v: u | prev | e, NN each)
+      if (asleep_) return;
+      const std::size_t NN = grid_.NN;
+      view.u.assign(v.begin(), v.begin() + std::ptrdiff_t(NN));
+      view.e.assign(v.begin() + std::ptrdiff_t(2 * NN), v.begin() + std::ptrdiff_t(3 * NN));
+      view.fresh = true;
     };
     if (!gpu_.dispatch(kernel_, k, block.data(), block.size(), fs_, std::move(on))) return;
     ex_ = std::move(ex);
@@ -352,15 +252,9 @@ class GpuGridVoice : public GpuTimed<Voice> {
   const Layout lay_;
   std::vector<double> P_;
   Excitation ex_;
-  std::unique_ptr<ModalEngine> modal_;
-  Engine engine_ = Engine::grid;
-  bool draining_ = false, behind_ = false;
-  std::optional<Vis> lastVis_;
-  std::uint64_t visSeq_ = 0;
-  std::optional<double> gridSince_;
+  bool behind_ = false;
   Pickup pickup_{0, 1};         // for telling silence: the ring has its own
   std::vector<float> heard_;
-  int modesFor_ = 0;
 };
 
 /* ------------------------------ the modal kernels ------------------------------ */

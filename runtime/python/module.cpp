@@ -91,9 +91,6 @@ nb::dict inspected(Offline::Inspected &&in) {
   d["u"] = grid(s.u);
   d["up"] = grid(s.up);
   d["e"] = grid(s.e);
-  d["x"] = vec(std::move(s.x));
-  d["y"] = vec(std::move(s.y));
-  d["freqs"] = vec(std::move(s.freqs));
   nb::dict arrays;
   for (auto &[k, v] : s.arrays) arrays[k.c_str()] = vec(std::move(v));
   d["arrays"] = arrays;
