@@ -13,12 +13,15 @@ The parts, each in units of how far two real strokes of one open hi-hat are apar
     steady    whether the tones stay where they are from one moment to a later one
     main      the tones that carry the sound's body: how many octaves they'd have to move
     lone      the strongest tones out of place, by loudness: a hum, a whine, a ping the others average away
+    fade      how many times faster or slower the whole of it dies away, in doublings, at first and then on
 
 It is tested on what a listener said of 48 pairs of clips (verdicts.py): a change that seems plausible can undo that.
 What those showed:
   - The units are the same for every instrument. Units from each instrument's own two takes make a term that two takes
     happen to agree on swamp the rest: the snare's verdicts then come out nearly all wrong.
   - `lone` counts 0.3 for cymbals and 1 for drums (DRUM): a drum has few tones, and a wrong one is what is heard.
+  - `fade` counts for strings alone (RING). They drop quickly, then ring on, and without it a fit made of that one fade
+    twice too fast. The more it counts for a snare, over in a tenth of a second, the fewer verdicts agree.
   - Between a string's tones there is only the recorder's noise: how far they stand over that isn't heard (CLEAR).
 """
 import numpy as np
@@ -33,11 +36,12 @@ STRETCHES = ((.03, .25), (.25, .7), (.7, 1.4))
 RATES = ((3, 10), (10, 30), (30, 80), (80, 200))
 SPANS = ((0, .01, .3), (.01, .05, 1.), (.05, .15, 1.), (.15, .3, 1.), (.3, .6, 1.), (.6, 1., .6))   # from, to, weight
 WINDOWS = (256, 1024, 4096, 16384)
-NAMES = ('picture', 'balance', 'tones', 'motion', 'steady', 'main', 'lone')
+NAMES = ('picture', 'balance', 'tones', 'motion', 'steady', 'main', 'lone', 'fade')
 WEIGHTS = np.array([1, 2, 1, 1, 1, 2]) / 8
 CLEAR = 25.0   # dB: a tone this far over the rest of its third octave is on its own; past it only the rest's quiet counts, a recorder's noise
-UNITS = np.array([5.3, 10.72, 1.83, 0.17, 0.0165, 0.17, 0.33])   # the six and `lone`
+UNITS = np.array([5.3, 10.72, 1.83, 0.17, 0.0165, 0.17, 0.33, 1.0])   # the six, `lone` and `fade`
 CYMBAL, DRUM = 0.3, 1.0     # how much `lone` counts
+RING = 2.0                  # how much `fade` counts for a string
 
 
 def _level(x, h):
@@ -214,6 +218,17 @@ def _lone(x, heard):
     return np.array(T)
 
 
+def _fades(x, heard):
+    """dB a second, in doublings: up to 0.4 s and after it, of the sound as it is and as the ear weighs it"""
+    n, m = int(heard * FS), FS // 20
+    y = np.fft.irfft(np.fft.rfft(x[:n], 2 * n) * ear(np.fft.rfftfreq(2 * n, 1 / FS)))[:n]
+    out = []
+    for z in (x[:n], y):
+        v = 10 * np.log10(np.mean(z[m:n // m * m - m].reshape(-1, m)**2, 1) + 1e-20)   # (its last 50 ms are faded out)
+        out += [np.log2(max(-np.polyfit(np.arange(len(s)) / 20, s, 1)[0], 1.0)) for s in (v[:7], v[7:]) if len(s) > 3]
+    return np.array(out)
+
+
 def _apart(p, q):
     m = lambda z: np.mean(np.mean(np.abs(z)**4, 1)**.25)
     return float(m(p - q) / max(m(q), 1e-9))
@@ -223,13 +238,13 @@ class Target:
     """The recording to come close to: takes = [the one, others of the same stroke (which tones stand out varies)]. low:
     the lowest pitch looked at (Hz): 200 for cymbals; below its lowest note for a drum or a string, so a low end that is
     missing is seen. heard: how much of the stroke is compared (s): no more than is on both, or silence is judged. lone:
-    CYMBAL or DRUM."""
+    CYMBAL or DRUM. fade: RING for a string."""
 
-    def __init__(self, takes, low: float = 200.0, heard: float = HEARD, weights=WEIGHTS, lone: float = CYMBAL):
+    def __init__(self, takes, low: float = 200.0, heard: float = HEARD, weights=WEIGHTS, lone: float = CYMBAL, fade: float = 0.0):
         if not .3 <= heard <= HEARD:
             raise ValueError(f'heard is {heard}: from 0.3 to {HEARD} s')
         self.heard, self.h = float(heard), int(heard * FS)
-        self.low, self.weights = float(low), np.r_[np.asarray(weights, float), lone]
+        self.low, self.weights = float(low), np.r_[np.asarray(weights, float), lone, fade]
         self.bands = _Bands(self.low, self.heard)
         self.thirds = self.low * 2**(np.arange(int(round(3 * np.log2(20159 / self.low))) + 1) / 3)
         self.pitches = np.geomspace(self.low * 1.25, 3000, int(round(48 * np.log2(3000 / (self.low * 1.25)))) + 1)
@@ -239,6 +254,7 @@ class Target:
         self._prepare(level[0])
         self.bodies = [_body(x, self.pitches, self.heard) for x in level]   # either take will do: they bring out different tones
         self.lones = [_lone(x, self.heard) for x in cuts]
+        self.fades = _fades(level[0], self.heard)
 
     def _prepare(self, a):
         a = np.r_[a, np.zeros(N - self.h)]
@@ -285,7 +301,8 @@ class Target:
         lone = np.mean([_apart(_lone(x, self.heard), t) for t in self.lones])
         x = _level(_floored(x, 7, self.h), self.h)
         body = _body(x, self.pitches, self.heard)
-        return np.r_[self._five(x), min(_moved(body, b) for b in self.bodies), lone]
+        fade = np.mean(np.abs(_fades(x, self.heard) - self.fades))
+        return np.r_[self._five(x), min(_moved(body, b) for b in self.bodies), lone, fade]
 
     def terms(self, sound) -> dict[str, float]:
         return dict(zip(NAMES, map(float, self.raw(sound) / UNITS)))

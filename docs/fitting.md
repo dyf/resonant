@@ -24,8 +24,9 @@ recordings, and judged by ear; these fits repeat that in the open.
 - The hi-hat's is one hat, open, half open, closed, and shut by the foot. Its search runs on a coarser grid than its
   report, which plays the grid offline renders do.
 
-Tries take from a tenth of a second of one core (a note) to ten seconds (the hi-hat's four strokes). On 20 cores 8000
-tries of the bass take about a quarter of an hour, and 3000 of the crash or the ride about 40 minutes.
+Tries take from a tenth of a second of one core (a note) to twenty seconds (the hi-hat's four strokes). On 20 cores
+8000 tries of the bass take about a quarter of an hour, 3000 of the crash or the ride about 40 minutes, and 2500 of the
+hi-hat about three quarters of an hour.
 
 ## What comes out
 
@@ -76,9 +77,10 @@ stroke's name after it, it is that stroke's alone: `velocity:soft`, `handAt:E-f`
 
 ## The loss
 
-`fit/loss.py` says how far a sound is from a recording in one number, from seven parts: the whole spectrogram, the
+`fit/loss.py` says how far a sound is from a recording in one number, from eight parts: the whole spectrogram, the
 balance of third octaves over time, how far tones stand out, how the level wavers, whether tones stay in place, where
-the body's tones lie, and lone tones that shouldn't be there. (A tone more than 25 dB over what is round it counts as alone: how much more
+the body's tones lie, lone tones that shouldn't be there, and, for strings, how fast the note fades, at first and
+then on. (A tone more than 25 dB over what is round it counts as alone: how much more
 depends on the recorder's noise.) Each stroke's loudness is left out of these; how much
 louder a hard stroke is than a soft one is compared separately.
 
@@ -97,4 +99,6 @@ repository). It agrees with 45:
 
 It also puts the bass's clips in the order the listener did, and its largest error on the string they said was wrong. Its
 weights were chosen on those same judgements, so this shows it can agree with a listener, not that it will on a new
-sound. Run it after any change to the loss: several that seemed plain improvements agreed with fewer.
+sound. Run it after any change to the loss: several that seemed plain improvements agreed with fewer. How fast a sound
+fades was one of those: counted for the drums it agreed with as few as 32, so it counts for strings alone, whose first
+fits without it died away nearly twice too fast.
