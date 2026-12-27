@@ -17,7 +17,7 @@
 
 using namespace resonant;
 
-/** For timing: the grid's side, the steps a sample and the frames can be set from outside. */
+/** The grid's side, the steps a sample, the frames and a frame's samples can be set from outside. */
 static unsigned setting(const char *name, unsigned otherwise) { const char *v = std::getenv(name); return v ? unsigned(std::atoi(v)) : otherwise; }
 
 int main(int argc, char **argv) {   // the instruments to run (none: all of them)
@@ -36,6 +36,7 @@ int main(int argc, char **argv) {   // the instruments to run (none: all of them
     std::vector<double> P;
     unsigned K;
     float peak = 0;
+    double energy = 0;
     std::size_t batches = 0;
   };
   const double fs = 48000;
@@ -58,7 +59,7 @@ int main(int argc, char **argv) {   // the instruments to run (none: all of them
   GpuKernel *kick = gpu->addModalVoice("kick", "drum2");   // in the kit, idle (nothing loaded: its sample count stays 0)
   (void)kick;
 
-  const unsigned k = 512, frames = setting("SMOKE_FRAMES", 20);
+  const unsigned k = setting("SMOKE_SAMPLES", 512), frames = setting("SMOKE_FRAMES", 20);
   std::vector<std::uint8_t> block;
   double gpuMs = 0;
   for (unsigned f = 0; f < frames; f++) {
@@ -68,7 +69,7 @@ int main(int argc, char **argv) {   // the instruments to run (none: all of them
       packParams(*v->spec, v->lay, v->ex, v->P.data(), v->K, k, fs, block.data());
       Voice *vp = v.get();
       GpuOn on;
-      on.samples = [vp](std::vector<float> &&s) { for (float x : s) vp->peak = std::max(vp->peak, std::fabs(x)); vp->batches++; };
+      on.samples = [vp](std::vector<float> &&s) { for (float x : s) { vp->peak = std::max(vp->peak, std::fabs(x)); vp->energy += double(x) * x; } vp->batches++; };
       on.timing = [&gpuMs](double, std::optional<double> g, double) { if (g) gpuMs += *g; };
       gpu->dispatch(v->k, k, block.data(), block.size(), fs, std::move(on));
     }
@@ -79,7 +80,7 @@ int main(int argc, char **argv) {   // the instruments to run (none: all of them
   bool ok = gpu->errors().empty();
   for (const std::string &e : gpu->errors()) std::printf("error: %s\n", e.c_str());
   for (auto &v : voices) {
-    std::printf("%s: G %u, %u steps, %zu batches, peak %.3g\n", v->spec->id.c_str(), v->grid.G, v->K, v->batches, double(v->peak));
+    std::printf("%s: G %u, %u steps, %zu batches, peak %.3g, energy %.9g\n", v->spec->id.c_str(), v->grid.G, v->K, v->batches, double(v->peak), v->energy);
     ok = ok && v->batches == frames && v->peak > 0 && std::isfinite(v->peak);
   }
   std::printf("gpu time: %.3f ms per frame of %.1f ms audio\n", gpuMs / voices.size() / frames, k / fs * 1000);

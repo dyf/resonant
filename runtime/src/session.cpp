@@ -976,6 +976,13 @@ void Session::tick(const Clock &clock) {
   if (gpu_) gpu_->beginFrame();
   for (auto &[p, v] : voices_) v->tick(clock);
   if (gpu_) gpu_->endFrame();
+  // a page that comes round less often than a batch lasts (35 ms with a stick): the rest in batches after it, or it falls behind
+  const auto behind = [](const auto &pv) { return pv.second->behind(); };
+  for (int more = 0; gpu_ && more < 2 && std::any_of(voices_.begin(), voices_.end(), behind); more++) {
+    gpu_->beginFrame();
+    for (auto &pv : voices_) if (behind(pv)) pv.second->tick(clock);
+    gpu_->endFrame();
+  }
 }
 
 void Session::postMaster() {

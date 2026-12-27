@@ -93,6 +93,8 @@ struct Kit {
 };
 /** The kit's kernel for its voices, a workgroup each, in order (wgsl-kit.js kitFromTemplates). */
 Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups);
+/** The microphone's program, one for every instrument with a stick (src/engine/stick.js EAR_WGSL). */
+std::string_view earWGSL();
 /** A grid voice's step-change pass in the kit (wgsl-kit.js retimeFromTemplate). */
 std::string retimeWGSL(const GridTemplate &t, unsigned G, unsigned NI, const Bases &bases);
 

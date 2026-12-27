@@ -247,6 +247,8 @@ class Voice {
   virtual void loadModes() {}
   /** Simulate ahead of the clock (the GPU's voices; the CPU's run in the mix). */
   virtual void tick(const Clock &) {}
+  /** Its last batch was as long as one may be and it still isn't as far ahead as it should: it wants another. */
+  virtual bool behind() const { return false; }
   /** A report from its sim (CPU voices): what the page draws. */
   virtual void onReport(const Report &r);
   bool insideAt(std::array<double, 2> u) const;

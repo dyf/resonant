@@ -12,6 +12,7 @@ what a listener hears:
 - no batch late (the renderer waits for each, so a late one is a voice that fell behind its own clock).
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -62,6 +63,35 @@ def test_host_runs_the_kit():
     if 'software' not in gpu.lower():
         took, audio = (float(x) for x in time.split(': ')[1].replace(' ms per frame of', '').replace(' ms audio', '').split())
         assert took < audio, f'the kit takes {took} ms of GPU for {audio} ms of audio'
+
+
+def test_a_small_hihat_runs():
+    """On 40 cells a plate of the hi-hat reaches its grid's edge, and what it sends from its rim was looked up beyond it."""
+    if not SMOKE.exists():
+        pytest.skip('no build-native/gpu_smoke: npm run runtime with Dawn')
+    r = subprocess.run([str(SMOKE), 'hihat'], capture_output=True, text=True, timeout=300, env={**os.environ, 'SMOKE_FRAMES': '4', 'SMOKE_G': '40'})
+    if r.returncode == 1 and r.stdout.startswith('no GPU'):
+        pytest.skip(r.stdout.strip())
+    assert r.returncode == 0, f'exit {r.returncode}: {r.stdout}{r.stderr}'
+
+
+def test_long_batches_sound_as_short_ones():
+    """The longest batch an instrument with a stick may have (gpu.hpp STICK_CAPACITY) fills the microphone's ring but for
+    what the next one still hears: as much sound in short ones is the same. (0.55 s: round the ring 13 times.)"""
+    if not SMOKE.exists():
+        pytest.skip('no build-native/gpu_smoke: npm run runtime with Dawn')
+    out = []
+    for samples, frames in ((1664, 16), (512, 52)):
+        r = subprocess.run([str(SMOKE), 'cymbal', 'hihat'], capture_output=True, text=True, timeout=300,
+                           env={**os.environ, 'SMOKE_SAMPLES': str(samples), 'SMOKE_FRAMES': str(frames), 'SMOKE_G': '72'})
+        if r.returncode == 1 and r.stdout.startswith('no GPU'):
+            pytest.skip(r.stdout.strip())
+        assert r.returncode == 0, r.stdout + r.stderr
+        out.append({line.split(':')[0]: float(line.split('energy ')[1]) for line in r.stdout.splitlines() if 'energy ' in line})
+    long, short = out
+    assert sorted(long) == ['cymbal', 'hihat'], long
+    for piece in long:
+        assert abs(long[piece] / short[piece] - 1) < 1e-3, f'{piece}: {long[piece]} in long batches, {short[piece]} in short ones'
 
 
 # measured worst: a window 3.0 dB (the ride's decay; the chaotic pieces' decays go their own ways), spectrum 0.93 (the

@@ -384,9 +384,10 @@ does it for them, so the page does no per-sample work.
   the GPU. From there a solver (`app/solver.js`) improves the whole kit a move at a time, at quiet moments: a
   finer grid, or the other engine, where it sounds nearer the offline render (`app/quality.js`, measured) for
   the least CPU, while there is room; overloaded for three seconds (the busiest thread above 90%, or all of them
-  above 85%; the GPU's batches above 95% of their sound's time), it steps the busiest piece's grid down, moves it
+  above 85%; the GPU busy for more than 95% of the time, by its own clock where the browser tells it), it steps the busiest piece's grid down, moves it
   to the GPU, or lowers the simulation rate, and keeps it so until the engine choice changes (docs/native.md
-  step 14).
+  step 14). A piece no setting lets a CPU thread play in time is left as it is, and the page says so: the hi-hat
+  without a GPU, which takes 1.7 to 2 times real time on its smallest grid (72×72; Ryzen 9 9900X).
 - **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
   map: kick, snare and side stick and rim shot, the six tom notes (two to each tom), hi-hat closed, open and
   pedal, crash, china and splash, ride and bell. Controller 4 moves the hi-hat pedal. Each stroke is placed on the audio
@@ -424,6 +425,11 @@ does it for them, so the page does no per-sample work.
   heads in workgroup memory; the air's coupling goes out in 32-entry chunks, a subgroup each. Alone, a kick
   runs at 1.5× real time on that card (a CPU core: 3.8×), a floor tom 1.55×, a 10" tom 1.9×. Its time goes on
   the seven workgroup barriers each sample needs, not on arithmetic.
+- **What the microphone hears on the GPU** (`engine/stick.js` `EAR_WGSL`): a plate is one workgroup, on one of the GPU's
+  many cores, but the microphone's sums of one sample need nothing of the next, so they run after the plates' batch,
+  spread over the whole GPU. For 10.7 ms of sound on an RTX 5070 Ti that took the hi-hat (72×72) from 8.9 to 7.8 ms
+  and a cymbal (48×48) from 7.1 to 5.7. The plates leave their speeds in a ring that holds 35 ms of a batch, so a
+  page that comes round less often gets its sound in two or three batches.
 - **Voices share a thread's WebAssembly:** each voice keeps its state in its own slot of the engine
   (`runtime/engine/engine.cpp`), so one instance per thread holds as many voices as the pool gives it.
 

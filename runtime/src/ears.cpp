@@ -255,8 +255,11 @@ PairTable pairTable(const Grid &grid, std::uint32_t mk, double height, double tr
   const unsigned G = grid.G;
   const auto at = [&](double i) { return (i + 0.5 - G / 2.0) / grid.R; };
   const double n = double(grid.ix.size()), mx = EAR_REACH * at(mk % G), my = EAR_REACH * at(mk / G);
+  // (a small plate reaches its grid's edge: there is no cell beyond it)
+  const auto cell = [&](unsigned i, unsigned j) { return i < G && j < G && grid.inside[std::size_t(j) * G + i]; };
   std::vector<std::vector<std::pair<std::uint32_t, float>>> taps(EAR_RING);
   for (std::uint32_t k : grid.ix) {
+    const unsigned i = k % G, j = k / G;
     const double x = at(k % G) - mx, y = at(k / G) - my, d = std::sqrt(x * x + y * y + height * height), t = std::max(0.0, (d - first) * travel);
     const unsigned g = std::min(unsigned(t), EAR_RING - 2);
     const double f = std::min(t - g, 1.0);
@@ -265,7 +268,7 @@ PairTable pairTable(const Grid &grid, std::uint32_t mk, double height, double tr
       taps[g + 1].push_back({std::uint32_t(source), float(w * f)});
     };
     put(grid.NN * 5 / 4 + k, 2 / d / n);
-    if (!grid.inside[k - 1] || !grid.inside[k + 1] || !grid.inside[k - G] || !grid.inside[k + G]) put(grid.NN * 9 / 4 + k, 1 / d);
+    if (!cell(i - 1, j) || !cell(i + 1, j) || !cell(i, j - 1) || !cell(i, j + 1)) put(grid.NN * 9 / 4 + k, 1 / d);
   }
   PairTable out;
   out.start.push_back(0);

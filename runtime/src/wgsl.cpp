@@ -196,6 +196,8 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
   return {std::move(c), unsigned(WF)};
 }
 
+std::string_view earWGSL() { return KIT_EAR; }
+
 std::string retimeWGSL(const GridTemplate &t, unsigned G, unsigned NI, const Bases &bases) {
   Numbers n = kernelNumbers("retime", G, NI, 0, 0, 0);
   for (std::size_t r = 0; r < REGIONS.size(); r++) n["B_" + std::string(REGIONS[r])] = bases[r];

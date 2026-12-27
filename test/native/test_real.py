@@ -207,6 +207,32 @@ def test_hihat_pedal():
         assert 1.5 <= t[0.58] <= 3.2 and t[0.85] < 0.9, (G, t)
 
 
+# seconds to fall 60 dB, by octave: a soft stroke on the open hats, their stretching off, so that the losses alone set it
+HIHAT_RINGS = {500: 8.89, 1000: 8.13, 4000: 5.42, 8000: 5.00}
+
+
+def hihat_rings(**physics):
+    s = session().add('hihat', wash=0, pedal=0, gridSize=dict(cpu=72), **({'physics': physics} if physics else {}))
+    x = stem(s.strike('hihat', 0.1, at=0.05), 'hihat', 6)[int(0.05 * FS):]
+    return {f: ring(x, f, until=4) for f in HIHAT_RINGS}
+
+
+def off(rings):
+    """the most any octave's ring is off, as a share"""
+    return max(abs(rings[f] / t - 1) for f, t in HIHAT_RINGS.items())
+
+
+def test_hihat_losses():
+    """The fitted losses, each heard in the ring they leave: a hard stroke's is mostly the cymbals meeting and stretching,
+    and the tests above pass with its own ring a quarter as long. Faults of the size it is there to catch are caught.
+    (Not the metal's own loss nor the air's: three and one and a half times theirs moves no octave 2%, so nothing hears them.)"""
+    faults = [{}, {'ring': 33.66 / 2}, {'heat': 17.73 * 1.5}, {'heat': 17.73 / 1.5}, {'heatHz': 2439 * 1.5}, {'late': 0}]
+    right, *wrong = together(lambda f: hihat_rings(**f), faults)
+    assert off(right) < 0.06, right
+    for f, r in zip(faults[1:], wrong):
+        assert off(r) > 0.07, (f, r)
+
+
 @pytest.mark.parametrize('piece,grids', [('hihat', (72, 80)), ('ride', (36, 44, 52)), ('crash', (36, 44, 52))])
 def test_finer_cpu_grids_are_closer(piece, grids):
     """Every CPU grid plays the plate the offline renders' fine grid does, short only of the tones above its finest

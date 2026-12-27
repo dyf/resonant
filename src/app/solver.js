@@ -31,6 +31,16 @@ export const GPU_OVER = { load: 0.95, seconds: 3 };
 export const ACTIVE = { recent: 30000, weight: 0.25 };   // ms played counts fully; after, it counts a quarter
 export const RATES = [48000, 40000, 32000];
 
+/** Whether a lower simulation rate would let a piece of this load keep up: a stiff one (the hi-hat) takes more steps a sample there. */
+export const rateSaves = (load, spec, ui, { fs, K, R }) => RATES.some((r) => r < fs && load * r * (spec.steps && R > 0 ? spec.steps(ui, r, R) : K) < fs * K);
+/** What the page says of pieces ([name, load]) no choice of Auto's lets this computer play in time; hasGpu: there is one, not used. */
+export function cantText(pieces, hasGpu) {
+  if (!pieces.length) return '';
+  const names = pieces.map(([n]) => n).join(' and '), one = pieces.length === 1, most = Math.max(...pieces.map(([, l]) => l));
+  return `${names}: too much for this computer's processor (${most.toFixed(1)} times what one thread can do), so ${one ? 'it breaks' : 'they break'} up. ` +
+    (hasGpu ? `Set Engine to Auto to play ${one ? 'it' : 'them'} on the graphics card.` : 'It takes a graphics card, and a browser with WebGPU.');
+}
+
 const key = (piece, backend) => `${piece}:${backend}`;
 
 export class Solver {
@@ -42,7 +52,7 @@ export class Solver {
     this.seen = new Map();      // piece -> { backend, G, peak, seconds, fresh }: its busiest on its option
     this.cost = new Map();      // piece:backend:G -> the busiest load measured there (kept across moves)
     this.last = new Map();      // piece -> when it was last heard awake (ms)
-    this.gpuMax = 0; this.gpuStrikes = 0; this.rateDown = 0;
+    this.gpuSum = this.gpuBatches = 0; this.gpuStrikes = 0; this.rateDown = 0;
   }
 
   /** A piece's options on a backend ([{ backend, G, err, cost, def }], coarsest first), or one without a grid. */
@@ -78,12 +88,13 @@ export class Solver {
     const k = `${piece}:cpu:${G}`;
     this.cost.set(k, Math.max(this.cost.get(k) ?? 0, load));
   }
-  gpuSample(load) { if (Number.isFinite(load)) this.gpuMax = Math.max(this.gpuMax, load); }
+  gpuSample(load) { if (Number.isFinite(load)) { this.gpuSum += load; this.gpuBatches++; } }
   /** Once a second: true when the GPU has been overloaded long enough. */
   second() {
     for (const s of this.seen.values()) { if (s.fresh) s.seconds++; s.fresh = false; }
-    this.gpuStrikes = this.gpuMax > GPU_OVER.load ? this.gpuStrikes + 1 : 0;
-    this.gpuMax = 0;
+    // the second's mean: one batch may take long, a short one looks it, and neither means the GPU can't keep up
+    this.gpuStrikes = this.gpuBatches && this.gpuSum / this.gpuBatches > GPU_OVER.load ? this.gpuStrikes + 1 : 0;
+    this.gpuSum = this.gpuBatches = 0;
     if (this.gpuStrikes < GPU_OVER.seconds) return false;
     this.gpuStrikes = 0;
     return true;

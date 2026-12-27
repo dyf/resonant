@@ -15,11 +15,14 @@ namespace resonant {
 
 namespace {
 constexpr unsigned MAX_IN_FLIGHT = 3;
-// an instrument with a stick (src/engine/stick.js wgslStick: STICK_AT, SHELL_WAS, STICK_STATE, GPU_RING, LOW_RING, EAR_BATCH, EAR_ENTRIES)
-constexpr unsigned STICK_AT = 8, SHELL_WAS = 4 * 24 + STICK_SHAPES + 6, STICK_STATE = SHELL_WAS + 1, GPU_RING = 512, LOW_RING = 1024, EAR_BATCH = 128, STICK_ROWS = 512;
+// an instrument with a stick (src/engine/stick.js wgslStick: STICK_AT, SHELL_WAS, STICK_STATE, EAR_MOST, GPU_RING, LOW_RING, EAR_CROSS, EAR_ENTRIES)
+constexpr unsigned STICK_AT = 8, SHELL_WAS = 4 * 24 + STICK_SHAPES + 6, STICK_STATE = SHELL_WAS + 1, EAR_MOST = 384, GPU_RING = 2048, LOW_RING = 4096, STICK_ROWS = 2048;
+static_assert(STICK_CAPACITY == GPU_RING - EAR_MOST);
 constexpr unsigned AIR_KEPT = 6;   // what a cell of two facing plates keeps of the air (wgsl-split.js)
 /** The most entries earTable makes a cell: two, and a block's from every direction; of two plates, two more for each of pairTable's. */
 unsigned earEntries(const Spec &s) { return s.plate > 0 ? 8 : 5; }
+/** A line of the microphone's table (EAR_WGSL's Ear). */
+struct Ear { std::uint32_t st, tape, cp, psi, ix, NN, NI, G, room, two, samples; float eg; };
 constexpr unsigned MAX_FRAME_JOBS = 16;   // batches a frame can time (the kit's share one)
 // natively callbacks run inside process(); in the browser they come from the event loop
 #ifdef __EMSCRIPTEN__
@@ -119,6 +122,8 @@ void GpuEngine::init(WGPUAdapter adapter, std::function<void(std::unique_ptr<Gpu
 
   WGPULimits req = WGPU_LIMITS_INIT;
   req.maxComputeWorkgroupStorageSize = workgroupBytes;
+  req.maxStorageBufferBindingSize = L.maxStorageBufferBindingSize;   // (the rings of sound: some 80 MB for the live cymbals, more on finer grids)
+  req.maxBufferSize = L.maxBufferSize;
   if (WG == 1024) { req.maxComputeInvocationsPerWorkgroup = 1024; req.maxComputeWorkgroupSizeX = 1024; }
   std::vector<WGPUFeatureName> features;
   if (timestamps) features.push_back(WGPUFeatureName_TimestampQuery);
@@ -164,6 +169,10 @@ GpuEngine::~GpuEngine() {
   for (WGPUBuffer &b : arena_) if (b) wgpuBufferRelease(b);
   if (bind_) wgpuBindGroupRelease(bind_);
   if (pipeline_) wgpuComputePipelineRelease(pipeline_);
+  if (earBind_) wgpuBindGroupRelease(earBind_);
+  if (earTable_) wgpuBufferRelease(earTable_);
+  if (earLayout_) wgpuBindGroupLayoutRelease(earLayout_);
+  for (WGPUComputePipeline p : ears_) if (p) wgpuComputePipelineRelease(p);
   if (queryBuf_) wgpuBufferRelease(queryBuf_);
   if (querySet_) wgpuQuerySetRelease(querySet_);
   if (queue_) wgpuQueueRelease(queue_);
@@ -249,7 +258,7 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   k->words[TAPE] = TAPE_CAPACITY;
   k->words[CR] = unsigned(spec.carries.size() + (k->split ? AIR_KEPT : 0)) * NI;
   const unsigned EN = unsigned(k->grid.NN), ears = spec.stick ? earEntries(spec) * EN : 0;
-  k->words[CP] = spec.stick ? GPU_RING * (EN + EN / 4 + (k->split ? 2 * EN : 0)) + LOW_RING / 4 * EAR_SHAPES + (EAR_BATCH / 4 + 1) * (EN / 4) + STICK_ROWS * STICK_SHAPES : coupled ? 3 * NN : 0;
+  k->words[CP] = spec.stick ? GPU_RING * (EN + EN / 4 + (k->split ? 2 * EN : 0)) + LOW_RING / 4 * EAR_SHAPES + STICK_CAPACITY + STICK_ROWS * STICK_SHAPES : coupled ? 3 * NN : 0;
   k->words[FLD] = unsigned(spec.fields.size()) * NN;
   k->words[PSI] = !coupled ? 0 : spec.coupling == CouplingKind::stretch ? NN : (spec.airyModes + 2) * NI;
   if (ears) k->words[PSI] += ears + EAR_SHAPES * EN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES + SHELL_SHAPES * SHELL_SHAPES;
@@ -321,6 +330,8 @@ void GpuEngine::rebuildKit() {
   for (auto &s : slots_) order.push_back(s.get());
   if (bind_) { wgpuBindGroupRelease(bind_); bind_ = nullptr; }
   if (pipeline_) { wgpuComputePipelineRelease(pipeline_); pipeline_ = nullptr; }
+  if (earBind_) { wgpuBindGroupRelease(earBind_); earBind_ = nullptr; }
+  if (earTable_) { wgpuBufferRelease(earTable_); earTable_ = nullptr; }
   order_ = order;
   if (order.empty()) {
     for (WGPUBuffer &b : arena_) if (b) { wgpuBufferRelease(b); b = nullptr; }
@@ -441,6 +452,52 @@ void GpuEngine::rebuildKit() {
   bd.entries = be.data();
   bind_ = wgpuDeviceCreateBindGroup(device_, &bd);
   wgpuBindGroupLayoutRelease(bgl);
+
+  const std::size_t sticks = std::size_t(std::count_if(order.begin(), order.end(), [](const GpuKernel *k) { return k->spec && k->spec->stick; }));
+  if (!sticks) return;
+  makeEars();
+  earTable_ = buffer(sticks * sizeof(Ear), WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
+  std::array<WGPUBindGroupEntry, 4> ee{WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT};
+  for (std::uint32_t b = 0; b < 4; b++) { ee[b].binding = b; ee[b].buffer = b ? arena_[b - 1] : earTable_; ee[b].size = WGPU_WHOLE_SIZE; }
+  WGPUBindGroupDescriptor ed = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
+  ed.layout = earLayout_;
+  ed.entryCount = ee.size();
+  ed.entries = ee.data();
+  earBind_ = wgpuDeviceCreateBindGroup(device_, &ed);
+}
+
+/** The microphone's pipelines: the same for any kit, so made once. */
+void GpuEngine::makeEars() {
+  if (earLayout_) return;
+  WGPUShaderSourceWGSL src = WGPU_SHADER_SOURCE_WGSL_INIT;
+  src.code = sv(wgsl::earWGSL());
+  WGPUShaderModuleDescriptor md = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
+  md.nextInChain = &src.chain;
+  WGPUShaderModule module = wgpuDeviceCreateShaderModule(device_, &md);
+  std::array<WGPUBindGroupLayoutEntry, 4> le{WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT};
+  for (std::uint32_t b = 0; b < 4; b++) {
+    le[b].binding = b;
+    le[b].visibility = WGPUShaderStage_Compute;
+    le[b].buffer.type = b == 1 ? WGPUBufferBindingType_Storage : WGPUBufferBindingType_ReadOnlyStorage;
+  }
+  WGPUBindGroupLayoutDescriptor bld = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
+  bld.entryCount = le.size();
+  bld.entries = le.data();
+  earLayout_ = wgpuDeviceCreateBindGroupLayout(device_, &bld);
+  WGPUPipelineLayoutDescriptor pld = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
+  pld.bindGroupLayoutCount = 1;
+  pld.bindGroupLayouts = &earLayout_;
+  WGPUPipelineLayout pl = wgpuDeviceCreatePipelineLayout(device_, &pld);
+  static constexpr std::array<std::string_view, 4> STAGES = {"blocks", "shapes", "sums", "filter_"};
+  for (std::size_t i = 0; i < ears_.size(); i++) {
+    WGPUComputePipelineDescriptor cpd = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
+    cpd.layout = pl;
+    cpd.compute.module = module;
+    cpd.compute.entryPoint = sv(STAGES[i]);
+    ears_[i] = wgpuDeviceCreateComputePipeline(device_, &cpd);
+  }
+  wgpuPipelineLayoutRelease(pl);
+  wgpuShaderModuleRelease(module);
 }
 
 /* ------------------------------ data ------------------------------ */
@@ -499,11 +556,11 @@ void GpuEngine::listen(GpuKernel *k) {
   std::uint32_t pairs = 0;
   std::vector<std::uint32_t> what{std::uint32_t(t.source.size())};
   for (std::uint32_t g = 0; g + 1 < t.start.size(); g++)
-    for (std::uint32_t e = t.start[g]; e < t.start[g + 1]; e++) what.push_back(std::min(g, GPU_RING - EAR_BATCH) << 20 | t.source[e]);
+    for (std::uint32_t e = t.start[g]; e < t.start[g + 1]; e++) what.push_back(std::min(g, EAR_MOST) << 20 | t.source[e]);
   if (two) {   // behind it, what the plates' difference sends
     const PairTable q = pairTable(k->grid, mk, height, travel, t.first);
     for (std::uint32_t g = 0; g + 1 < q.start.size(); g++)
-      for (std::uint32_t e = q.start[g]; e < q.start[g + 1]; e++) what.push_back(std::min(g, GPU_RING - EAR_BATCH) << 20 | q.source[e]);
+      for (std::uint32_t e = q.start[g]; e < q.start[g + 1]; e++) what.push_back(std::min(g, EAR_MOST) << 20 | q.source[e]);
     t.weight.insert(t.weight.end(), q.weight.begin(), q.weight.end());
     pairs = std::uint32_t(t.weight.size());
   }
@@ -590,6 +647,7 @@ void GpuEngine::beginFrame() {
 bool GpuEngine::dispatch(GpuKernel *k, unsigned samples, const void *block, std::size_t bytes, double fs, GpuOn on) {
   ensureKit();   // (a frame encodes its jobs at its end, with the kit as it is then)
   if (!k || k->dropped || k->inFlight >= MAX_IN_FLIGHT || !k->placed || !pipeline_) return false;
+  if (k->spec && k->spec->stick && samples > STICK_CAPACITY) throw std::runtime_error(k->name + ": a batch of " + std::to_string(samples) + " samples, and its ring of sound has room for " + std::to_string(STICK_CAPACITY));
   if (frame_)
     for (const auto &j : frame_->jobs) if (j->K.get() == k) return false;   // one batch per kit voice per frame
   std::shared_ptr<GpuKernel> K;
@@ -652,6 +710,29 @@ void GpuEngine::endFrame() {
   wgpuComputePassEncoderSetPipeline(pass, pipeline_);
   wgpuComputePassEncoderSetBindGroup(pass, 0, bind_, 0, nullptr);
   wgpuComputePassEncoderDispatchWorkgroups(pass, std::uint32_t(order_.size()), 1, 1);
+  // then what the microphones hear of it (each dispatch waits for the one before)
+  std::vector<Ear> ears;
+  std::array<std::uint32_t, 4> groups = {0, 0, 0, 1};
+  for (const auto &j : f->jobs) {
+    const GpuKernel &k = *j->K;
+    if (!k.spec || !k.spec->stick) continue;
+    float travel = 0;
+    std::memcpy(&travel, k.block.data() + 4 * layout(*k.spec).off("er"), 4);
+    const unsigned EN = unsigned(k.grid.NN);
+    ears.push_back({k.bases[wgsl::ST], k.bases[wgsl::TAPE], k.bases[wgsl::CP], k.bases[wgsl::PSI], k.bases[wgsl::IX], k.NN, k.NI, k.grid.G,
+                    earEntries(*k.spec) * EN, k.split ? 1u : 0u, j->k, float(std::tan(EAR_CROSS / 2 / travel))});
+    groups[0] = std::max(groups[0], (j->k * (EN / 4) + 63) / 64);
+    groups[1] = std::max(groups[1], ((j->k / 4 + 1) * EAR_SHAPES + 63) / 64);
+    groups[2] = std::max(groups[2], j->k);
+  }
+  if (!ears.empty()) {
+    wgpuQueueWriteBuffer(queue_, earTable_, 0, ears.data(), ears.size() * sizeof(Ear));
+    wgpuComputePassEncoderSetBindGroup(pass, 0, earBind_, 0, nullptr);
+    for (std::size_t i = 0; i < ears_.size(); i++) {
+      wgpuComputePassEncoderSetPipeline(pass, ears_[i]);
+      wgpuComputePassEncoderDispatchWorkgroups(pass, groups[i], std::uint32_t(ears.size()), 1);
+    }
+  }
   wgpuComputePassEncoderEnd(pass);
   wgpuComputePassEncoderRelease(pass);
   if (timed) {

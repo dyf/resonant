@@ -43,6 +43,7 @@ class GpuTimed : public Base {
   }
   /** Asleep: the picture still (src/core/voices.js: zeros on the grid, no strings). */
   void slept() {
+    naps_++;
     this->view.asleep = true;
     std::fill(this->view.u.begin(), this->view.u.end(), 0.0f);
     std::fill(this->view.e.begin(), this->view.e.end(), 0.0f);
@@ -92,6 +93,9 @@ class GpuTimed : public Base {
   GpuKernel *kernel_ = nullptr;
   std::optional<RingLink> ring_;
   bool asleep_ = false;
+  // times it fell asleep: a batch still on its way then is dropped (silence, but the ring would take the voice for playing,
+  // and dry until its next stroke, which keeps every voice's sound further ahead for nothing)
+  unsigned naps_ = 0;
   std::optional<double> produced_;
   double quiet_ = 0;
   unsigned frames_ = 0;
@@ -175,12 +179,17 @@ class GpuGridVoice : public GpuTimed<Voice> {
   }
 
   void tick(const Clock &clock) override {
+    behind_ = false;
     if (busy || asleep_) return;
-    const int k = batchFor(clock);
+    // more than one may hold: equal parts (a short batch costs the GPU nearly as much as a long one: Auto would take it for overloaded)
+    const int want = batchFor(clock), most = spec_.stick ? int(STICK_CAPACITY) : want, k = want > most ? want / ((want + most - 1) / most) : want;
     if (k <= 0) return;
+    const std::optional<double> was = produced_;
     if (engine_ == Engine::modal) playModes(unsigned(k), clock);
     else playGrid(unsigned(k), clock);
+    behind_ = k < want && !asleep_ && produced_ != was;   // (sent, not refused: too many in flight)
   }
+  bool behind() const override { return behind_; }
 
  protected:
   void strike(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) override {
@@ -313,7 +322,8 @@ class GpuGridVoice : public GpuTimed<Voice> {
     std::vector<std::uint8_t> block(lay_.size);
     packParams(spec_, lay_, ex, P_.data(), K_, k, fs_, block.data());
     GpuOn on;
-    on.samples = [this, send](std::vector<float> &&s) {
+    on.samples = [this, send, nap = naps_](std::vector<float> &&s) {
+      if (nap != naps_) return;
       if (send) ring_->samples(s, fs_);
       listen(s);
     };
@@ -344,7 +354,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
   Excitation ex_;
   std::unique_ptr<ModalEngine> modal_;
   Engine engine_ = Engine::grid;
-  bool draining_ = false;
+  bool draining_ = false, behind_ = false;
   std::optional<Vis> lastVis_;
   std::uint64_t visSeq_ = 0;
   std::optional<double> gridSince_;
@@ -430,7 +440,8 @@ class GpuModal : public GpuTimed<Base> {
     }
     const std::vector<std::uint8_t> block = params(n, events);
     GpuOn on;
-    on.samples = [this, n, send](std::vector<float> &&s) {
+    on.samples = [this, n, send, nap = this->naps_](std::vector<float> &&s) {
+      if (nap != this->naps_) return;
       const std::vector<float> x = output(s, n);
       if (send) this->ring_->samples(x, this->fs_);
       listen(x);

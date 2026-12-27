@@ -189,31 +189,33 @@ export function cStick(spec, p) {
 /**
  * The WGSL pieces (src/engine/wgsl.js genWGSLCoupled), the same physics. One thread works out the sticks and shares
  * their forces (a copy of the stick's tables in every thread took the registers the plate needs: 16 ms for what takes
- * 7). The microphone reads back instead of forward: each sample's cell speeds (and the blocks')
- * go into a row of a ring in storage, and the threads share out the table's entries, each from the row as old as its
- * delay. In the voice's regions: the sticks' words after the coupling's (st, 3 NN + STICK_AT), the ring in cp, the
+ * 7). The microphone is a program of its own (EAR_WGSL), run after the plates' own batch: a plate must be one workgroup,
+ * which is one of the GPU's many cores, but what the microphone hears of one sample needs nothing of the next, so its
+ * sums can have the whole GPU. The plate's program leaves each sample's cell speeds in a row of a ring in storage. In the
+ * voice's regions: the sticks' words after the coupling's (st, 3 NN + STICK_AT), the ring in cp, the
  * table after the cells' list (ix: how many, then delay << 20 | source) and after the mask (psi: how strongly). The lows:
  * how much of each smooth shape is in every four samples goes into a second ring, behind the first; the shapes and their
- * sounds (runtime/src/ears.cpp late4) are in psi behind the table (EAR_SHAPE_AT, EAR_LATE_AT), and how many samples they last in ix behind it.
+ * sounds (runtime/src/ears.cpp late4) are in psi behind the table, and how many samples they last in ix behind it.
  */
-export const EAR_BATCH = 128;   // (so a sound may take GPU_RING - EAR_BATCH samples, 8 ms, longer than the first)
-export const GPU_RING = 512, LOW_RING = 1024, STICK_AT = 8;
+export const EAR_MOST = 384;    // samples a sound may take longer than the first, 8 ms
+export const GPU_RING = 2048, LOW_RING = 4096, STICK_AT = 8;
+export const EAR_BATCH = GPU_RING - EAR_MOST;   // the most samples of a batch (the ring keeps what the next one still hears)
 // the sticks' words, then: what their speeds are heard over, the rings' row, how many rows are filled, the microphone's filter (4),
 // and whether a curved plate had a sample before this one (src/engine/shell.js)
 export const SHELL_WAS = 4 * STICK_WORDS + M + 6, STICK_STATE = SHELL_WAS + 1;
 // the lows end by 4 kHz: they are worked out for LOW_EVERY samples together (their sum)
 const LOW_EVERY = 4, LOW_FOURS = LOW_RING / LOW_EVERY, LOW_AT = `${GPU_RING}u * HW`;
+const PATH_AT = `${LOW_AT} + ${LOW_FOURS * EAR_SHAPES}u`;   // what comes by the paths, by sample of the batch
 // a cell of a plate, the most entries the table has (runtime/src/gpu.cpp): two and a block's from every direction; and, of two
 // plates, two for what their difference sends and the rim's
 const earEntries = (spec) => (spec.plate ? 8 : 5);
-const EAR_SHAPE_AT = 'EAR_AT', EAR_LATE_AT = `EAR_AT + ${EAR_SHAPES / 4}u*EN`;
+const EAR_LATE_AT = `EAR_AT + ${EAR_SHAPES / 4}u*EN`;
 const STICK_SOUND_AT = `${EAR_LATE_AT} + ${EAR_LATE * EAR_SHAPES}u`;   // (stickSound's, shape by shape)
 export const SHELL_INVERSE = `${STICK_SOUND_AT} + ${STICK_TAPS * M}u`;
-// the stick's shapes' speeds, sample by sample, in a third ring behind the lows' and their blocks' sums
-const STICK_ROWS = 512, STICK_RING_AT = `${LOW_AT} + ${LOW_FOURS * EAR_SHAPES + 0}u + ${EAR_BATCH / LOW_EVERY + 1}u * (EN / 4u)`;
+// the stick's shapes' speeds, sample by sample, in a third ring behind the paths'
+const STICK_ROWS = 2048, STICK_RING_AT = `${PATH_AT} + ${EAR_BATCH}u`;
 export function wgslStick(spec) {
   if (!spec.stick) return null;
-  const LOT = 8, lot = (f) => Array.from({ length: LOT }, (_, i) => f(i)).join('\n        ');
   const two = !!spec.plate, EAR_ENTRIES = earEntries(spec);
   const W = 2 * STICK_BOX + 1, arr = (a) => `array<f32, ${a.length}>(${a.map((v) => (/[.e]/.test(`${v}`) ? `${v}` : `${v}.0`)).join(', ')})`, S = 4 * STICK_WORDS;
   return {
@@ -225,8 +227,7 @@ var<workgroup> SK: array<f32, ${STICK_STATE}>;   // the sticks, thread 0's own (
 var<workgroup> sh: array<f32, ${3 * M}>;         // each shape's stiffness, decay and push, per step
 var<workgroup> tw: array<f32, ${8 * W}>;         // the tip's weight, by column and by row
 var<workgroup> ti: array<f32, 16>;               // its square of cells (where, how many), and the weights' sum
-var<workgroup> hfw: array<f32, 4>;               // the forces, for every thread
-var<workgroup> path: array<f32, ${EAR_BATCH}>;     // what comes by the paths, by sample`,
+var<workgroup> hfw: array<f32, 4>;               // the forces, for every thread`,
     start: `
   if (li == 0u) {
     for (var i = 0u; i < ${STICK_STATE}u; i++) { SK[i] = st[3u*NN + ${STICK_AT}u + i]; }
@@ -251,8 +252,7 @@ var<workgroup> path: array<f32, ${EAR_BATCH}>;     // what comes by the paths, b
     }
   }
   let stIn = ${STICK.contact} / Q.ah;   // steps it may touch for
-  let ears = ix[NI]; let taps = ix[NI + 1u + ${EAR_ENTRIES}u*EN]; let sticky = ix[NI + 2u + ${EAR_ENTRIES}u*EN];${two ? ` let pairs = ix[NI + 3u + ${EAR_ENTRIES}u*EN];` : ''} let eg = sin_acc(${EAR_CROSS / 2} / Q.er) / sqrt(1.0 - sin_acc(${EAR_CROSS / 2} / Q.er) * sin_acc(${EAR_CROSS / 2} / Q.er));
-  let samples = Q.steps / Q.K; let row0 = u32(st[3u*NN + ${STICK_AT + S + M}u]); let filled = u32(st[3u*NN + ${STICK_AT + S + M + 1}u]);`,
+  let row0 = u32(st[3u*NN + ${STICK_AT + S + M}u]); let filled = u32(st[3u*NN + ${STICK_AT + S + M + 1}u]);`,
     force: `
     var hf0 = 0.0; var hf1 = 0.0; var hf2 = 0.0; var hf3 = 0.0;
     if (li == 0u) {
@@ -280,9 +280,7 @@ var<workgroup> path: array<f32, ${EAR_BATCH}>;     // what comes by the paths, b
       hf0 = hfw[0]; hf1 = hfw[1]; hf2 = hfw[2]; hf3 = hfw[3]; hitOn = hf0 > 0.0 || hf1 > 0.0 || hf2 > 0.0 || hf3 > 0.0;
       workgroupBarrier();
     }`,
-    // each sample's first step, before the cells; speeds: every thread's own cells' into the ring's row. What reaches the
-    // microphone is summed later, EAR_BATCH samples together: summed at each sample, the threads' waiting for each other
-    // took longer than the sums
+    // each sample's first step, before the cells; speeds: every thread's own cells' into the ring's row (EAR_WGSL hears them)
     hear: (speeds) => `
     if (s % Q.K == 0u) {
       let row = (row0 + oi) & ${GPU_RING - 1}u;
@@ -294,84 +292,116 @@ var<workgroup> path: array<f32, ${EAR_BATCH}>;     // what comes by the paths, b
           cp[${STICK_RING_AT} + ((row0 + oi) & ${STICK_ROWS - 1}u) * ${M}u + m] = z + SK[${S}u + m];
         }
       }
-      if (oi % ${EAR_BATCH}u == ${EAR_BATCH - 1}u || oi + 1u == samples) {
-        let base = oi - oi % ${EAR_BATCH}u; let many = oi + 1u - base;
-        storageBarrier(); workgroupBarrier();
-        for (var w = li; w < many * (EN / 4u); w += WG) {
-          let b = w % (EN / 4u); let at = ((row0 + base + w / (EN / 4u)) & ${GPU_RING - 1}u) * HW; let q = at + 2u * (b / (G / 2u)) * G + 2u * (b % (G / 2u));
-          cp[at + EN + b] = cp[q] + cp[q + 1u] + cp[q + G] + cp[q + G + 1u];
-        }
-        storageBarrier(); workgroupBarrier();
-        // how much of each smooth shape is in the fours that end in this batch (their blocks' sums first): a thread sums a whole one
-        let four = row0 + base + 3u - ((row0 + base) & 3u); let fours = select(0u, (row0 + base + many + 3u - four) / ${LOW_EVERY}u, row0 + base + many > four);
-        for (var w = li; w < fours * (EN / 4u); w += WG) {
-          let end = four + ${LOW_EVERY}u * (w / (EN / 4u)) + ${GPU_RING}u; let b = EN + w % (EN / 4u); let have = filled + end - row0 - ${GPU_RING}u;
-          let x0 = cp[(end & ${GPU_RING - 1}u) * HW + b]; let x1 = cp[((end - 1u) & ${GPU_RING - 1}u) * HW + b]; let x2 = cp[((end - 2u) & ${GPU_RING - 1}u) * HW + b]; let x3 = cp[((end - 3u) & ${GPU_RING - 1}u) * HW + b];
-          cp[${LOW_AT} + ${LOW_FOURS * EAR_SHAPES}u + w] = x0 + select(0.0, x1, have >= 1u) + select(0.0, x2, have >= 2u) + select(0.0, x3, have >= 3u);
-        }
-        storageBarrier(); workgroupBarrier();
-        for (var w = li; w < fours * ${EAR_SHAPES}u; w += WG) {
-          let at = ${LOW_AT} + ${LOW_FOURS * EAR_SHAPES}u + w / ${EAR_SHAPES}u * (EN / 4u); let q = ${EAR_SHAPE_AT} + (w % ${EAR_SHAPES}u) * (EN / 4u); var z = 0.0;
-          for (var i = 0u; i < EN / 4u; i += ${LOT}u) {
-            ${lot((i) => `let i${i} = min(i + ${i}u, EN / 4u - 1u); let p${i} = psi[q + i${i}]; let x${i} = cp[at + i${i}];`)}
-            ${lot((i) => `z += select(0.0, p${i} * x${i}, i + ${i}u < EN / 4u);`)}
-          }
-          cp[${LOW_AT} + ((four / ${LOW_EVERY}u + w / ${EAR_SHAPES}u) & ${LOW_FOURS - 1}u) * ${EAR_SHAPES}u + w % ${EAR_SHAPES}u] = z;
-        }
-        // ${LOT} samples at a time, each by an eighth of the threads; a thread asks for ${LOT} entries' words together, then their
-        // sounds (one at a time, it waits for each)
-        ${[['0u', 'ears', 'path'], ...(two ? [['ears', 'pairs', 'P']] : [])].map(([from, to, into]) => `for (var first = base; first <= oi; first += ${LOT}u) {
-          let n = first + li % ${LOT}u; var z = 0.0;
-          if (n <= oi) {
-            let to = row0 + n + ${GPU_RING}u; let old = min(filled + n, ${GPU_RING - EAR_BATCH}u);
-            for (var e = ${from} + li / ${LOT}u; e < ${to}; e += WG) {
-              ${lot((i) => `let e${i} = min(e + ${i}u * (WG / ${LOT}u), ${to} - 1u); let w${i} = ix[NI + 1u + e${i}]; let p${i} = psi[NN + e${i}];`)}
-              ${lot((i) => `let x${i} = cp[((to - (w${i} >> 20u)) & ${GPU_RING - 1}u) * HW + (w${i} & 0xfffffu)];`)}
-              ${lot((i) => `z += select(0.0, p${i} * x${i}, e + ${i}u * (WG / ${LOT}u) < ${to} && (w${i} >> 20u) <= old);`)}
-            }
-          }
-          red[li] = z;
-          workgroupBarrier();
-          if (li < ${LOT}u && n <= oi) { var t = 0.0; for (var q = li; q < WG; q += ${LOT}u) { t += red[q]; } ${into}[n - base] = t; }
-          workgroupBarrier();
-        }`).join('\n        ')}
-        storageBarrier(); workgroupBarrier();
-        // the lows: each sample's by WG / ${EAR_BATCH} threads
-        let n = li % ${EAR_BATCH}u; var z = 0.0;
-        if (n < many) {
-          let to = row0 + base + n + ${LOW_RING}u; let ago = (to + 1u) & 3u; let last_ = min(taps, filled + base + n + 1u);   // the last four ended this long ago
-          for (var e = li / ${EAR_BATCH}u * ${LOT}u; ago + e / ${EAR_SHAPES}u * ${LOW_EVERY}u < last_; e += WG / ${EAR_BATCH}u * ${LOT}u) {
-            let t = ago + e / ${EAR_SHAPES}u * ${LOW_EVERY}u; let q = ${LOW_AT} + (((to - t) / ${LOW_EVERY}u) & ${LOW_FOURS - 1}u) * ${EAR_SHAPES}u + e % ${EAR_SHAPES}u; let r = ${EAR_LATE_AT} + t * ${EAR_SHAPES}u + e % ${EAR_SHAPES}u;
-            ${lot((i) => `let p${i} = psi[r + ${i}u]; let x${i} = cp[q + ${i}u];`)}
-            z += ${Array.from({ length: LOT }, (_, i) => `p${i} * x${i}`).join(' + ')};
-          }
-        }
-        // the stick's, shared out the same way
-        if (n < many) {
-          let to = row0 + base + n + ${STICK_ROWS}u; let last_ = min(sticky, filled + base + n + 1u) * ${M}u;
-          for (var e = li / ${EAR_BATCH}u * ${LOT}u; e < last_; e += WG / ${EAR_BATCH}u * ${LOT}u) {
-            ${lot((i) => `let e${i} = min(e + ${i}u, last_ - 1u); let t${i} = e${i} / ${M}u; let m${i} = e${i} % ${M}u; let p${i} = psi[${STICK_SOUND_AT} + m${i} * ${STICK_TAPS}u + t${i}]; let x${i} = cp[${STICK_RING_AT} + ((to - t${i}) & ${STICK_ROWS - 1}u) * ${M}u + m${i}];`)}
-            ${lot((i) => `z += select(0.0, p${i} * x${i}, e + ${i}u < last_);`)}
-          }
-        }
-        red[li] = z;
-        workgroupBarrier();
-        // and the paths' share, above them: Butterworth's second order twice, sample after sample
-        if (li == 0u) {
-          let g = eg; let d = 1.0 / (1.0 + g * (g + ${EAR_Q}));
-          for (var i = 0u; i < many; i++) {
-            var x = path[i];
-            for (var w = ${S + M + 2}u; w < ${S + M + 6}u; w += 2u) { let a = SK[w]; let b = SK[w + 1u]; let hp = (x - (${EAR_Q} + g) * a - b) * d; let bp = g * hp + a; let lp = g * bp + b; SK[w] = g * hp + bp; SK[w + 1u] = g * bp + lp; x = hp; }
-            for (var q = i; q < WG; q += ${EAR_BATCH}u) { x += red[q]; }
-            tape[base + i] = x${two ? ' + P[i]' : ''};
-          }
-          for (var w = ${S + M + 2}u; w < ${S + M + 6}u; w++) { if (abs(SK[w]) < 1e-25) { SK[w] = 0.0; } }
-        }
-        storageBarrier(); workgroupBarrier();
-      }
     }`,
-    store: `SK[${S + M}] = f32((row0 + samples) & ${LOW_RING - 1}u); SK[${S + M + 1}] = f32(min(filled + samples, ${LOW_RING - EAR_BATCH}u)); for (var i = 0u; i < ${STICK_STATE}u; i++) { st[3u*NN + ${STICK_AT}u + i] = SK[i]; }`,
+    store: `for (var i = 0u; i < ${STICK_STATE}u; i++) { st[3u*NN + ${STICK_AT}u + i] = SK[i]; }`,
     /** genRetimeWGSL: the speeds, per step, in steps of another length */
     retime: `if (n == 0u) { let o = 3u*NN + ${STICK_AT}u; for (var h = 0u; h < 4u; h++) { st[o + h*${STICK_WORDS}u + 1u] /= ratio; for (var m = 0u; m < ${M}u; m++) { st[o + h*${STICK_WORDS}u + ${2 + M}u + m] /= ratio; } } }`,
   };
 }
+
+/**
+ * What the microphone hears of a batch, from the speeds the plates' programs left in their rings: one text for every
+ * instrument with a stick, its sizes and places in a table the host writes (runtime/src/gpu.cpp Ear). Four dispatches
+ * one after another, each (as many workgroups as the longest needs) x (the voices): the blocks' speeds; how much of each
+ * smooth shape is in the fours of samples that end in the batch; each sample's sums, a workgroup a sample; and, sample
+ * after sample, the paths' high-pass. The last one moves the rings on.
+ */
+const LOT = 8, lot = (f, by = '\n      ') => Array.from({ length: LOT }, (_, i) => f(i)).join(by);
+const EAR_WG = 128, W0 = 4 * STICK_WORDS + M;
+export const EAR_WGSL = `// the microphone, for every instrument with a stick
+struct Ear { st: u32, tape: u32, cp: u32, psi: u32, ix: u32, NN: u32, NI: u32, G: u32, room: u32, two: u32, samples: u32, eg: f32 };   // G: one plate's grid; room: its table's
+@group(0) @binding(0) var<storage, read> ears: array<Ear>;
+@group(0) @binding(1) var<storage, read_write> rw: array<f32>;
+@group(0) @binding(2) var<storage, read> ro: array<f32>;
+@group(0) @binding(3) var<storage, read> rou: array<u32>;
+var<workgroup> red: array<vec2f, ${EAR_WG}>;
+var<workgroup> path: array<f32, ${EAR_BATCH}>;
+fn width(v: Ear) -> u32 { let EN = v.G * v.G; return EN + EN / 4u + v.two * 2u * EN; }   // a row of the ring
+fn word(v: Ear, i: u32) -> u32 { return v.st + 3u * v.NN + ${STICK_AT + W0}u + i; }       // the rings' row, how many are filled, the filter's
+
+@compute @workgroup_size(64)
+fn blocks(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: vec3u) {
+  let v = ears[wid.y]; let w = wid.x * 64u + li; let EN = v.G * v.G; let n = w / (EN / 4u);
+  if (n >= v.samples) { return; }
+  let b = w % (EN / 4u); let at = v.cp + ((u32(rw[word(v, 0u)]) + n) & ${GPU_RING - 1}u) * width(v);
+  let q = at + 2u * (b / (v.G / 2u)) * v.G + 2u * (b % (v.G / 2u));
+  rw[at + EN + b] = rw[q] + rw[q + 1u] + rw[q + v.G] + rw[q + v.G + 1u];
+}
+
+@compute @workgroup_size(64)
+fn shapes(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: vec3u) {
+  let v = ears[wid.y]; let w = wid.x * 64u + li; let EN = v.G * v.G; let HW = width(v);
+  let row0 = u32(rw[word(v, 0u)]); let filled = u32(rw[word(v, 1u)]);
+  let end = row0 + 3u - (row0 & 3u) + ${LOW_EVERY}u * (w / ${EAR_SHAPES}u);   // the four's last sample
+  if (end >= row0 + v.samples) { return; }
+  let have = filled + end - row0; let q = v.psi + v.NN + v.room + (w % ${EAR_SHAPES}u) * (EN / 4u);
+  let r0 = v.cp + (end & ${GPU_RING - 1}u) * HW + EN; let r1 = v.cp + ((end + ${GPU_RING - 1}u) & ${GPU_RING - 1}u) * HW + EN;
+  let r2 = v.cp + ((end + ${GPU_RING - 2}u) & ${GPU_RING - 1}u) * HW + EN; let r3 = v.cp + ((end + ${GPU_RING - 3}u) & ${GPU_RING - 1}u) * HW + EN;
+  var z = 0.0;
+  for (var i = 0u; i < EN / 4u; i++) {
+    let p = ro[q + i]; let x0 = rw[r0 + i]; let x1 = rw[r1 + i]; let x2 = rw[r2 + i]; let x3 = rw[r3 + i];
+    z += p * (x0 + select(0.0, x1, have >= 1u) + select(0.0, x2, have >= 2u) + select(0.0, x3, have >= 3u));
+  }
+  rw[v.cp + ${GPU_RING}u * HW + ((end / ${LOW_EVERY}u) & ${LOW_FOURS - 1}u) * ${EAR_SHAPES}u + w % ${EAR_SHAPES}u] = z;
+}
+
+@compute @workgroup_size(${EAR_WG})
+fn sums(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: vec3u) {
+  let v = ears[wid.y]; let n = wid.x;
+  if (n < v.samples) {
+    let EN = v.G * v.G; let HW = width(v); let row0 = u32(rw[word(v, 0u)]); let filled = u32(rw[word(v, 1u)]);
+    let many = rou[v.ix + v.NI]; let taps = rou[v.ix + v.NI + 1u + v.room]; let sticky = rou[v.ix + v.NI + 2u + v.room];
+    let all = select(many, rou[v.ix + v.NI + 3u + v.room], v.two == 1u);   // the paths' entries, then what the plates' difference sends
+    let to = row0 + n + ${LOW_RING}u; let old = min(filled + n, ${EAR_MOST}u); let low = v.cp + ${GPU_RING}u * HW;
+    // a thread asks for ${LOT} entries' words together, then their sounds (one at a time, it waits for each)
+    var z = vec2f(0.0);
+    for (var e = li; e < all; e += ${LOT * EAR_WG}u) {
+      ${lot((i) => `let e${i} = min(e + ${i * EAR_WG}u, all - 1u); let w${i} = rou[v.ix + v.NI + 1u + e${i}]; let p${i} = ro[v.psi + v.NN + e${i}];`)}
+      ${lot((i) => `let x${i} = rw[v.cp + ((to - (w${i} >> 20u)) & ${GPU_RING - 1}u) * HW + (w${i} & 0xfffffu)];`)}
+      ${lot((i) => `{ let a = select(0.0, p${i} * x${i}, e + ${i * EAR_WG}u < all && (w${i} >> 20u) <= old); z += select(vec2f(0.0, a), vec2f(a, 0.0), e${i} < many); }`)}
+    }
+    // the lows
+    let late = v.psi + v.NN + v.room + ${EAR_SHAPES / 4}u * EN; let ago = (to + 1u) & 3u; let last_ = min(taps, filled + n + 1u);   // the last four ended this long ago
+    for (var e = li * ${LOT}u; ago + e / ${EAR_SHAPES}u * ${LOW_EVERY}u < last_; e += ${LOT * EAR_WG}u) {
+      let t = ago + e / ${EAR_SHAPES}u * ${LOW_EVERY}u; let q = low + (((to - t) / ${LOW_EVERY}u) & ${LOW_FOURS - 1}u) * ${EAR_SHAPES}u + e % ${EAR_SHAPES}u; let r = late + t * ${EAR_SHAPES}u + e % ${EAR_SHAPES}u;
+      ${lot((i) => `let p${i} = ro[r + ${i}u]; let x${i} = rw[q + ${i}u];`)}
+      z.y += ${lot((i) => `p${i} * x${i}`, ' + ')};
+    }
+    // the stick's
+    let sound = late + ${EAR_LATE * EAR_SHAPES}u; let ring = low + ${LOW_FOURS * EAR_SHAPES + EAR_BATCH}u; let end = min(sticky, filled + n + 1u) * ${M}u;
+    for (var e = li; e < end; e += ${LOT * EAR_WG}u) {
+      ${lot((i) => `let e${i} = min(e + ${i * EAR_WG}u, end - 1u); let t${i} = e${i} / ${M}u; let m${i} = e${i} % ${M}u; let p${i} = ro[sound + m${i} * ${STICK_TAPS}u + t${i}]; let x${i} = rw[ring + ((to - t${i}) & ${STICK_ROWS - 1}u) * ${M}u + m${i}];`)}
+      ${lot((i) => `z.y += select(0.0, p${i} * x${i}, e + ${i * EAR_WG}u < end);`)}
+    }
+    red[li] = z;
+  }
+  workgroupBarrier();
+  if (li == 0u && n < v.samples) {
+    var t = vec2f(0.0); for (var i = 0u; i < ${EAR_WG}u; i++) { t += red[i]; }
+    rw[v.cp + ${GPU_RING}u * width(v) + ${LOW_FOURS * EAR_SHAPES}u + n] = t.x; rw[v.tape + n] = t.y;
+  }
+}
+
+// the paths' share, above the lows: Butterworth's second order twice, sample after sample
+@compute @workgroup_size(${EAR_WG})
+fn filter_(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: vec3u) {
+  let v = ears[wid.y]; let from_ = v.cp + ${GPU_RING}u * width(v) + ${LOW_FOURS * EAR_SHAPES}u;
+  for (var i = li; i < v.samples; i += ${EAR_WG}u) { path[i] = rw[from_ + i]; }
+  workgroupBarrier();
+  if (li == 0u && v.samples > 0u) {
+    let g = v.eg; let d = 1.0 / (1.0 + g * (g + ${EAR_Q})); let at = word(v, 2u);
+    var f = vec4f(rw[at], rw[at + 1u], rw[at + 2u], rw[at + 3u]);
+    for (var i = 0u; i < v.samples; i++) {
+      var x = path[i];
+      { let hp = (x - (${EAR_Q} + g) * f.x - f.y) * d; let bp = g * hp + f.x; let lp = g * bp + f.y; f.x = g * hp + bp; f.y = g * bp + lp; x = hp; }
+      { let hp = (x - (${EAR_Q} + g) * f.z - f.w) * d; let bp = g * hp + f.z; let lp = g * bp + f.w; f.z = g * hp + bp; f.w = g * bp + lp; x = hp; }
+      path[i] = x;
+    }
+    f = select(f, vec4f(0.0), abs(f) < vec4f(1e-25));
+    rw[at] = f.x; rw[at + 1u] = f.y; rw[at + 2u] = f.z; rw[at + 3u] = f.w;
+    let row = word(v, 0u); rw[row] = f32((u32(rw[row]) + v.samples) & ${LOW_RING - 1}u); rw[row + 1u] = min(rw[row + 1u] + f32(v.samples), 1024.0);   // (more than any sound lasts)
+  }
+  workgroupBarrier();
+  for (var i = li; i < v.samples; i += ${EAR_WG}u) { rw[v.tape + i] += path[i]; }
+}
+`;
