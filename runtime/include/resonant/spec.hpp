@@ -12,8 +12,9 @@ namespace resonant {
 
 enum class PickupKind { displacement = 0, velocity = 1, acceleration = 2 };
 
-/** A function of a place (x, y in instrument radii, y down): an outline (non-zero inside) or a field's value. */
-using GeometryFn = double (*)(double x, double y);
+/** A function of a place (x, y in instrument radii, y down) and the instrument's physical values (Spec::physics): an
+ * outline (non-zero inside) or a field's value. */
+using GeometryFn = double (*)(double x, double y, const double *own);
 
 struct Outline {
   std::string name;   // a ui.shape, or "default"
@@ -74,13 +75,24 @@ struct Modal {
 /**
  * The controls as physics (spec.control, src/lang/control.js): the inputs (named controls, with their defaults, in
  * the order the functions take them), the outputs (the parameters, then extras the page alone reads), and the step
- * count and parameters as functions of the inputs and the rate.
+ * count and parameters as functions of the inputs (then the physical values, Spec::physics) and the rate.
  */
 struct Control {
   std::vector<std::pair<std::string, double>> inputs;
   std::vector<std::string> extra;
   double (*steps)(const double *in, double fs, double R);
   void (*params)(const double *in, double fs, double K, double R, double *out);
+};
+
+/**
+ * A physical value of an instrument (spec.physics, src/lang/own.js): what its fit found for each of its shapes (the
+ * crash, the ride), and the least and most a piece's `physics` setting may give in its place.
+ */
+struct PhysicsValue {
+  std::string id, unit;
+  double min, max;
+  std::string about;
+  std::vector<double> value;
 };
 
 struct Spec {
@@ -109,11 +121,14 @@ struct Spec {
   bool shell = false;                // a curved plate: stiffer wherever bending stretches it (src/engine/shell.js)
   double plate = 0;                  // two plates face to face, laid out side by side: each one's radius in the grid's (0: one plate)
   int least = -1;                    // the field measured from its least value over the cells (src/engine/grid.js), -1: none
+  std::vector<PhysicsValue> physics;
 };
 
 /** A setting by name (a control's id), or nothing: the inputs of Control's functions take their defaults then. */
 using Setting = std::function<std::optional<double>(std::string_view)>;
-/** The control functions' inputs from settings, in order. */
+/** The instrument's physical values, in Spec::physics order: the settings' ("physics.stiff"), else its shape's own. */
+std::vector<double> ownValues(const Spec &spec, const Setting &ui);
+/** The control functions' inputs from settings, in order: the controls, then the physical values. */
 std::vector<double> controlInputs(const Spec &spec, const Setting &ui);
 /** Simulation steps per sample (spec.steps). */
 unsigned stepsFor(const Spec &spec, const Setting &ui, double fs, double R);

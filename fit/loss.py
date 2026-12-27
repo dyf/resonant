@@ -19,6 +19,7 @@ What those showed:
   - The units are the same for every instrument. Units from each instrument's own two takes make a term that two takes
     happen to agree on swamp the rest: the snare's verdicts then come out nearly all wrong.
   - `lone` counts 0.3 for cymbals and 1 for drums (DRUM): a drum has few tones, and a wrong one is what is heard.
+  - Between a string's tones there is only the recorder's noise: how far they stand over that isn't heard (CLEAR).
 """
 import numpy as np
 
@@ -34,6 +35,7 @@ SPANS = ((0, .01, .3), (.01, .05, 1.), (.05, .15, 1.), (.15, .3, 1.), (.3, .6, 1
 WINDOWS = (256, 1024, 4096, 16384)
 NAMES = ('picture', 'balance', 'tones', 'motion', 'steady', 'main', 'lone')
 WEIGHTS = np.array([1, 2, 1, 1, 1, 2]) / 8
+CLEAR = 25.0   # dB: a tone this far over the rest of its third octave is on its own; past it only the rest's quiet counts, a recorder's noise
 UNITS = np.array([5.3, 10.72, 1.83, 0.17, 0.0165, 0.17, 0.33])   # the six and `lone`
 CYMBAL, DRUM = 0.3, 1.0     # how much `lone` counts
 
@@ -107,7 +109,7 @@ class _Bands:
         v = v - np.polyval(np.polyfit(t, v, min(4, max(len(v) // 4, 1))), t)
         P = np.abs(np.fft.rfft(v * np.hanning(len(v))))**2 / len(v)**2 * 5.33
         f = np.fft.rfftfreq(len(v), 1 / rate)
-        return level, np.array(tones), np.array([np.sqrt(P[(f >= a) & (f < b)].sum()) if b < rate / 2 else 0. for a, b in RATES])
+        return level, np.minimum(tones, CLEAR), np.array([np.sqrt(P[(f >= a) & (f < b)].sum()) if b < rate / 2 else 0. for a, b in RATES])
 
 
 def _within(stretches, heard):

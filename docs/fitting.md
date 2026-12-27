@@ -14,8 +14,18 @@ uv run python -m fit run low-tom                    # fit it, and write fits/low
 A run has a number of tries (`--tries`) and a seed (`--seed`), never a time limit, so the same command finds the same
 values again, on any number of processes (`--workers`). NumPy is all it needs.
 
-The fits there are now: the low and the high tom, and the snare drum with its wires off. The strings, the cymbals, the
-kick and the snare's wires were fitted by earlier scripts that are not in the repository.
+There is a fit for every instrument in the kit: `kick`, `low-tom`, `high-tom`, `snare` (and `snare-off`, with its wires
+off), `bass`, `guitar`, `crash`, `ride` and `hihat`. The values that ship were found by earlier scripts, with the same
+recordings, and judged by ear; these fits repeat that in the open.
+
+- The kick's hears only the microphone inside it: the recording's other one is a loudspeaker's cone, with a resonance
+  of its own.
+- The strings' are recorded straight from the pickups, so ours are played without an amp (`direct`).
+- The hi-hat's is one hat, open, half open, closed, and shut by the foot. Its search runs on a coarser grid than its
+  report, which plays the grid offline renders do.
+
+Tries take from a tenth of a second of one core (a note) to ten seconds (the hi-hat's four strokes). On 20 cores 8000
+tries of the bass take about a quarter of an hour, and 3000 of the crash or the ride about 40 minutes.
 
 ## What comes out
 
@@ -32,21 +42,25 @@ Nothing in the kit changes by itself. Look at the pictures, then listen, before 
 
 ## Physical values by name
 
-A drum (the kick, a tom, the snare) takes its physical values directly, over what its controls make of them:
+Every piece of the kit takes its physical values directly, over what its controls make of them:
 
 ```python
 import resonant
 resonant.physics('snare')['fB']      # {'value': ..., 'unit': 'Hz', 'min': 10, 'max': 1000, 'about': ...}
 s = resonant.Session()
 s.add('snare', physics={'fB': 255, 'mount': [0, 4, 3]})
+s.add('bass', physics={'direct': 1, 'handAt': 0.12})   # no amp, plucked 12 cm from the bridge
 ```
 
 They work in a score too (`"physics": {"fB": 255}` among a piece's settings, or in a `set` event), on the CPU and the
-GPU. `min` and `max` are what the engine takes, far wider than real drums.
+GPU. `min` and `max` are what the engine takes, far wider than real instruments.
+Only the experimental `drum` has none.
 
 ## Adding a fit
 
-A fit is an entry in `fit/drums.py`: the piece, its strokes, and the values to search.
+A fit is an entry in `fit/drums.py`, `fit/strings.py` or `fit/cymbals.py`: the piece, its strokes, and the values to
+search. A value is one of the piece's physical values, `neckHz.1` for the second of a list, or a control. With a
+stroke's name after it, it is that stroke's alone: `velocity:soft`, `handAt:E-f`, `pedal:closed`.
 
 1. **Recordings.** Add them to `fit/recordings.json`: the repository, commit and path they come from, git's checksum,
    and the source's licence. Two takes of each stroke or more: tones that stand out in one take are not all there in the
@@ -64,7 +78,8 @@ A fit is an entry in `fit/drums.py`: the piece, its strokes, and the values to s
 
 `fit/loss.py` says how far a sound is from a recording in one number, from seven parts: the whole spectrogram, the
 balance of third octaves over time, how far tones stand out, how the level wavers, whether tones stay in place, where
-the body's tones lie, and lone tones that shouldn't be there. Each stroke's loudness is left out of these; how much
+the body's tones lie, and lone tones that shouldn't be there. (A tone more than 25 dB over what is round it counts as alone: how much more
+depends on the recorder's noise.) Each stroke's loudness is left out of these; how much
 louder a hard stroke is than a soft one is compared separately.
 
 It was tested on a listener's judgements of 48 pairs of clips (`uv run python -m fit verdicts`; the clips are not in the
@@ -80,5 +95,6 @@ repository). It agrees with 45:
 | snare, hard and soft | 15 of 16 |
 | kick | 1 of 1 |
 
-Its weights were chosen on those same judgements, so this shows it can agree with a listener, not that it will on a new
+It also puts the bass's clips in the order the listener did, and its largest error on the string they said was wrong. Its
+weights were chosen on those same judgements, so this shows it can agree with a listener, not that it will on a new
 sound. Run it after any change to the loss: several that seemed plain improvements agreed with fewer.

@@ -156,6 +156,17 @@ struct Placed {
 };
 std::optional<Placed> placeNote(std::string_view inst, int pitch, double hand = 3, int last = -1,
                                 const std::vector<bool> &busy = {}, int legato = -1);
+/**
+ * How the plucking hand holds a string, by its style and spot, and what the `physics` setting gives in their place: the
+ * width of string it covers (m), its angle from the vertical, how long it pulls and how long the string takes to slip off
+ * it (s), where (m from the bridge), and how far it pulls at velocity 1 (m).
+ */
+struct StringHand {
+  double width, angle, time, slip, at, deep;
+  double cap;     // the most it pulls (N)
+  bool strikes;   // slap and pop: how far goes with the velocity, not its square
+};
+StringHand stringHand(std::string_view inst, const Settings &ui, unsigned s);
 /** How the hand plucks string s at its fret, at velocity vel (spec.pluckHow), and a pull-off's (spec.pullHow). */
 Pluck pluckHow(std::string_view inst, const Settings &ui, unsigned s, int fret, double vel);
 Pluck pullHow(std::string_view inst, const Settings &ui, unsigned s, int fret);

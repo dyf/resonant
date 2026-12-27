@@ -1,5 +1,6 @@
 #include "resonant/spec.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "kit.h"
@@ -25,10 +26,22 @@ const Spec *spec(std::string_view id) {
   return nullptr;
 }
 
+std::vector<double> ownValues(const Spec &spec, const Setting &ui) {
+  std::vector<double> out;
+  if (spec.physics.empty()) return out;
+  const double shape = ui ? ui("shape").value_or(0) : 0;
+  for (const PhysicsValue &p : spec.physics) {
+    const std::size_t i = std::size_t(std::min(std::max(std::floor(shape + 0.5), 0.0), double(p.value.size() - 1)));
+    out.push_back((ui ? ui("physics." + p.id) : std::nullopt).value_or(p.value[i]));
+  }
+  return out;
+}
+
 std::vector<double> controlInputs(const Spec &spec, const Setting &ui) {
   std::vector<double> in;
   in.reserve(spec.control.inputs.size());
   for (const auto &[name, def] : spec.control.inputs) in.push_back(ui ? ui(name).value_or(def) : def);
+  for (double v : ownValues(spec, ui)) in.push_back(v);
   return in;
 }
 

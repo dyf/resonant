@@ -1,5 +1,5 @@
 """A fit: an instrument's physical values, searched for against recorded strokes of the real thing on the project's own
-engine. The fits themselves are in drums.py."""
+engine. The fits themselves are in drums.py, strings.py and cymbals.py (all.py has them all)."""
 import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
@@ -24,6 +24,15 @@ class Stroke:
     velocity: float
     heard: float = HEARD
     weight: float = 1.0
+    settings: dict = field(default_factory=dict)   # controls that differ for it, over the fit's (a snare with its wires off)
+    note: int | None = None          # a string's: the MIDI pitch played
+    gesture: str = 'strike'          # or 'foot': the hi-hat's pedal stamped down
+    low: float | None = None         # the lowest pitch compared, where it isn't the fit's
+    mic: str = ''                    # loudness is compared between strokes that the same microphone heard
+
+    @property
+    def hz(self) -> float | None:
+        return 440 * 2**((self.note - 69) / 12) if self.note is not None else None
 
 
 @dataclass(frozen=True)
@@ -37,43 +46,82 @@ class Fit:
     low: float = 50.0                # the lowest pitch compared (Hz): under the instrument's lowest note
     lone: float = DRUM
     note: tuple[float, float] | None = None   # Hz: where its note is; compared on its own, or a fit trades it for the rest
+    recorded: dict = field(default_factory=dict)   # physical values of how it was recorded, for the sound as it is now too (a guitar without its amp)
+    quick: dict = field(default_factory=dict)      # settings for the search alone: a coarser grid
+    land: tuple[float, float] | None = None   # a cymbal's middle and radius where strokes land: `strike` radii from it
+
+    def lowest(self, stroke: Stroke) -> float:
+        """the lowest pitch compared: a string's from just under its note"""
+        return stroke.low or (.8 * stroke.hz if stroke.note is not None else self.low)
+
+    def between(self, stroke: Stroke) -> tuple[float, float] | None:
+        return (stroke.hz * .92, stroke.hz * 1.08) if stroke.note is not None else self.note
+
+    def _own(self, of: str | None, values: dict[str, float]) -> dict[str, float]:
+        """the values that are every stroke's (of: None), or the ones of one stroke, by name"""
+        out = {}
+        for k, v in values.items():
+            name, _, stroke = k.partition(':')
+            if (stroke or None) == of:
+                out[name] = v
+        return out
 
     def start(self) -> dict[str, float]:
         """the values it plays with now"""
         import resonant
-        have = resonant.physics(self.piece, **{**self.settings, **({'physics': self.held} if self.held else {})})
+        fixed = {**self.held, **self.recorded}
+        have = resonant.physics(self.piece, **{**_controls(self.settings), **({'physics': fixed} if fixed else {})})
+        by = {s.name: s for s in self.strokes}
         out = {}
         for p in self.params:
-            if p.id.startswith('velocity:'):
-                out[p.id] = next(s.velocity for s in self.strokes if s.name == p.id[9:])
-            else:
-                k, _, i = p.id.partition('.')
-                out[p.id] = have[k]['value'][int(i)] if i else have[k]['value']
+            name, _, stroke = p.id.partition(':')
+            k, _, i = name.partition('.')
+            v = by[stroke].velocity if k == 'velocity' else have[k]['value'] if k in have else {**self.settings, **(by[stroke].settings if stroke else {})}[k]
+            out[p.id] = float(v[int(i)] if i else v)
         return out
 
-    def physics(self, values: dict[str, float]) -> dict:
-        """the values as the engine's `physics` setting, those of a list not searched for as they are"""
+    def split(self, values: dict[str, float], stroke: Stroke | None = None) -> tuple[dict, dict]:
+        """(the engine's `physics` setting, controls) that the values come to, a stroke's own over every stroke's; those
+        of a list not searched for stay as they are"""
         import resonant
-        have = resonant.physics(self.piece, **self.settings)
-        out = dict(self.held)
-        for k, v in values.items():
-            if k.startswith('velocity:'):
-                continue
+        have = resonant.physics(self.piece, **_controls(self.settings))
+        physics, controls = {**self.held, **self.recorded}, {}
+        for k, v in {**self._own(None, values), **(self._own(stroke.name, values) if stroke else {})}.items():
             name, _, i = k.partition('.')
+            if name == 'velocity':
+                continue
+            out, was = (physics, lambda: have[name]['value']) if name in have else (controls, lambda: self.settings[name])
             if i:
-                out[name] = list(out.get(name, have[name]['value']))
+                out[name] = list(out.get(name) or was())
                 out[name][int(i)] = v
             else:
                 out[name] = v
-        return out
+        return physics, controls
 
-    def play(self, stroke: Stroke, values: dict[str, float] | None = None, seconds: float | None = None) -> np.ndarray:
-        """a stroke on the engine: with these values, or (None) as it plays now"""
+    def physics(self, values: dict[str, float], stroke: Stroke | None = None) -> dict:
+        return self.split(values, stroke)[0]
+
+    def play(self, stroke: Stroke, values: dict[str, float] | None = None, seconds: float | None = None, quick: bool = False) -> np.ndarray:
+        """a stroke on the engine: with these values, or (None) as it plays now. quick: as the search plays it"""
         import resonant
+        physics, controls = (self.recorded, {}) if values is None else self.split(values, stroke)
         s = resonant.Session(rate=FS, backend='cpu', seed=1, threads=1)
-        s.add(self.piece, **self.settings, **({} if values is None else {'physics': self.physics(values)}))
-        s.strike(self.piece, (values or {}).get('velocity:' + stroke.name, stroke.velocity), at=.02)
+        s.add(self.piece, **{**self.settings, **stroke.settings, **controls, **(self.quick if quick else {})}, **({'physics': physics} if physics else {}))
+        velocity = (values or {}).get('velocity:' + stroke.name, stroke.velocity)
+        if stroke.gesture == 'foot':
+            s.gesture(self.piece, 'foot', at=.02, down=True)
+        elif stroke.note is not None:
+            s.note(self.piece, stroke.note, at=.02, velocity=velocity)
+        elif self.land and 'strike' in physics:
+            s.gesture(self.piece, 'strike', at=.02, vel=velocity, u=[self.land[0] - self.land[1] * physics['strike'], 0.0])
+        else:
+            s.strike(self.piece, velocity, at=.02)
         return np.asarray(s.render((seconds or stroke.heard) + .03, stems=True).stems[self.piece], float)
+
+
+def _controls(settings: dict) -> dict:
+    """without what isn't a control"""
+    return {k: v for k, v in settings.items() if k not in ('mic', 'gridSize')}
 
 
 def level(x: np.ndarray, seconds: float) -> float:
@@ -100,8 +148,8 @@ class Judge:
         real = {s.name: takes[s.name] if takes else [recordings.load(t) for t in s.takes] for s in fit.strokes}
         # what is heard is as much as our render is long: no recording rings on where ours was not played
         self.real = {s.name: [self._end(x, s.heard) for x in real[s.name]] for s in fit.strokes}
-        self.targets = {s.name: Target(self.real[s.name], low=fit.low, heard=s.heard, lone=fit.lone) for s in fit.strokes}
-        self.notes = {s.name: pitch(self.real[s.name][0], fit.note) for s in fit.strokes} if fit.note else {}
+        self.targets = {s.name: Target(self.real[s.name], low=fit.lowest(s), heard=s.heard, lone=fit.lone) for s in fit.strokes}
+        self.notes = {s.name: pitch(self.real[s.name][0], fit.between(s)) for s in fit.strokes if fit.between(s)}
         self.levels = {s.name: level(self.real[s.name][0], min(s.heard, .4)) for s in fit.strokes}
 
     @staticmethod
@@ -112,8 +160,8 @@ class Judge:
         """(the loss, the level) of one stroke"""
         s = self.fit.strokes[i]
         try:
-            x = self._end(self.fit.play(s, values), s.heard)
-            off = abs(12 * np.log2(pitch(x, self.fit.note) / self.notes[s.name])) if self.fit.note else 0.0
+            x = self._end(self.fit.play(s, values, quick=True), s.heard)
+            off = abs(12 * np.log2(pitch(x, self.fit.between(s)) / self.notes[s.name])) if s.name in self.notes else 0.0
             out = self.targets[s.name](x) + PITCH * off, level(x, min(s.heard, .4))
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             return FAILED, 0.0
@@ -124,7 +172,10 @@ class Judge:
         w = np.array([s.weight for s in self.fit.strokes])
         t = float(np.array([p[0] for p in parts]) @ w / w.sum())
         off = np.array([p[1] - self.levels[s.name] for p, s in zip(parts, self.fit.strokes)])
-        return t + LOUDNESS * float(np.mean(np.abs(off - off.mean())))
+        for m in {s.mic for s in self.fit.strokes}:
+            k = [s.mic == m for s in self.fit.strokes]
+            off[k] -= off[k].mean()
+        return t + LOUDNESS * float(np.mean(np.abs(off)))
 
 
 _judge: Judge | None = None

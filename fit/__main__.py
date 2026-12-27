@@ -24,20 +24,20 @@ def main(argv=None) -> int:
     sub.add_parser('verdicts', help='test the loss on what a listener said of earlier clips')
     a = ap.parse_args(argv)
     from . import recordings
-    from .drums import DRUMS
+    from .all import FITS
     if a.what == 'verdicts':
         from . import verdicts
         return verdicts.main()
     if a.what == 'list':
-        for n, d in DRUMS.items():
+        for n, d in FITS.items():
             print(f"{n}: {d.piece}, {len(d.params)} values, strokes {', '.join(s.name for s in d.strokes)}")
         return 0
-    names = (a.names or list(DRUMS)) if a.what == 'fetch' else [a.name]
-    if unknown := [n for n in names if n not in DRUMS]:
-        print(f"no fit {', '.join(unknown)}: there are {', '.join(DRUMS)}", file=sys.stderr)
+    names = (a.names or list(FITS)) if a.what == 'fetch' else [a.name]
+    if unknown := [n for n in names if n not in FITS]:
+        print(f"no fit {', '.join(unknown)}: there are {', '.join(FITS)}", file=sys.stderr)
         return 2
     if a.what == 'fetch':
-        got = recordings.fetch(t for n in names for s in DRUMS[n].strokes for t in s.takes)
+        got = recordings.fetch(t for n in names for s in FITS[n].strokes for t in s.takes)
         print(f"{len(got)} downloaded to {recordings.folder()}")
         return 0
     from . import fits, report
@@ -47,9 +47,9 @@ def main(argv=None) -> int:
         if time.time() - last[0] > 15:
             last[0] = time.time()
             print(f'{time.time() - t:5.0f} s  {made:6d} tries  loss {loss:.3f}', flush=True)
-    result = fits.run(DRUMS[a.name], a.tries, a.seed, a.workers, a.sigma, say=say)
+    result = fits.run(FITS[a.name], a.tries, a.seed, a.workers, a.sigma, say=say)
     out = a.out or recordings.ROOT / 'fits' / a.name
-    print(report.write(DRUMS[a.name], a.name, result, out))
+    print(report.write(FITS[a.name], a.name, result, out))
     print(f'{time.time() - t:.0f} s; written to {out}')
     return 0
 

@@ -227,7 +227,7 @@ class GpuGridVoice : public GpuTimed<Voice> {
     const auto chosen = session_.gridSizeOf(piece, true);
     const unsigned G = std::max(spec_.coarsest, std::min(max, chosen.value_or(spec_.gpu.G)));
     const double R = (spec_.gpu.R * G) / spec_.gpu.G;
-    grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""));
+    grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""), ownValues(spec_, ui_->setting(def)));
     fs_ = ui_->num("simRate", NAN);
     pickup_.set(spec_.pickup, float(pickupGain(spec_.pickup, spec_.gain, REF_RATE, fs_)), pickupNear(spec_.nearHz, fs_), pickupCancel(spec_.cancelHz, fs_));
     K_ = stepsFor(spec_, ui_->setting(def), fs_, R);
@@ -679,7 +679,7 @@ class GpuStringVoice : public GpuModal<StringHands> {
     busy = true;
     start(std::move(ui));
     const StringsDef &d = stringsDef(def.id);
-    model_ = stringModel(*d.P, fs_, {}, stringTablesFor(def.id, *ui_));
+    model_ = stringModel(stringPhysics(def.id, *ui_).P, fs_, {}, stringTablesFor(def.id, *ui_));
     GpuKernel *k = gpu_.addModalVoice(def.id, assemblyFor(model_).id);
     if (kernel_) gpu_.release(kernel_);
     kernel_ = k;
@@ -795,7 +795,7 @@ class GpuStringVoice : public GpuModal<StringHands> {
   }
   void between() override {
     if (!pendingClear_) return;
-    model_ = stringModel(*stringsDef(def.id).P, fs_, model_.frets, model_.opts);
+    model_ = stringModel(StringParams(model_.P), fs_, model_.frets, model_.opts);
     lay_ = stringLayout(model_);
     gpu_.loadModal(kernel_, lay_.floats, lay_.indices, stringRestState(lay_));
     ring_->clear();

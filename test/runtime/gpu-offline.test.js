@@ -107,6 +107,22 @@ test('GPU voices sound as the CPU\'s: the strings', { skip, timeout: 300000 }, a
   });
 });
 
+test('GPU voices sound as the CPU\'s: physical values given by name', { skip, timeout: 600000 }, async () => {
+  const note = (t, piece, pitch) => ({ t, piece, gesture: 'note', on: true, pitch, vel: 0.9 });
+  const strings = { neckHz: [90, 300], aperture: 0.02, blend: 0.3, lossOvertone: 0.02, handAt: 0.12, handAngle: 1.2, coil: [3000, 2], direct: 1 };
+  await compare('strings by name', {
+    seconds: 1, seed: 4,
+    kit: { bass: { physics: { ...strings, tension: [150, 180, 200, 220], openHz: [36.7, 55, 73.4, 98] } }, guitar: { physics: { ...strings, stiffness: [2e-4, 1e-4, 1e-4, 2e-4, 6e-5, 3e-5] } } },
+    events: [note(0.01, 'bass', 28), note(0.3, 'bass', 38), note(0.05, 'guitar', 40), note(0.1, 'guitar', 64)],
+  });
+  const plate = { stiff: 1.2, bell: 0.3, rim: 0.4, uneven: 0.25, spot: 0.1, ring: 8, speed: 7, high: 2 };
+  await compare('cymbals by name', {
+    seconds: 1, seed: 4,
+    kit: { crash: { ...GRID, physics: plate }, ride: { ...GRID, physics: { ...plate, felt: 0.003 } }, hihat: { ...HATS, physics: { ...plate, tilt: 2, clamp: 0.14, late: 0.3 } } },
+    events: [hit(0.01, 'crash'), hit(0.01, 'ride'), hit(0.01, 'hihat'), hit(0.4, 'hihat', 0.5)],
+  });
+});
+
 // what the browser harness checked kernel by kernel (test/browser, before step 4): a buried kick with a port, the
 // toms' close mic as strokes land in different places, the floor tom, a slapped bass rattling on its frets, a hard
 // vertical pick, and the ride handed between its modes and the grid by its crash and the finger

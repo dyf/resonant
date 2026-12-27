@@ -1,9 +1,11 @@
 import { lit } from '../lang/geometry.js';
 import { controlOf } from '../lang/control.js';
+import { physicsOf } from '../lang/own.js';
 import { DAMPING, MALLET, slider, hold, about } from './controls.js';
 import { DRUM_GESTURES, PEDAL_GESTURES } from './gestures.js';
 import { tuneSource } from './tune.js';
 import { thickOf, SPOTS } from './hammered.js';
+import { METAL } from './cymbal.js';
 import { STICK } from '../engine/stick.js';
 /**
  * Hi-hat: two 14" cymbals facing each other, laid out side by side on the grid (top cymbal left, bottom right). Each is
@@ -24,17 +26,25 @@ import { STICK } from '../engine/stick.js';
  * SHAPE holds what the fit to recorded strokes found, one hat for open, half-open, closed and the foot.
  */
 export const SHAPE = {
-  // as the cymbals' (src/instruments/cymbal.js SHAPES): stiff at a thickness of 1.07 mm, 900 g a cymbal
+  // as the cymbals' (src/instruments/cymbal.js METAL): stiff at a thickness of 1.07 mm, 900 g a cymbal
   stiff: 1.856, bell: 0.4469, shoulder: 0.6468, rim: 0.147, uneven: 0.3, spot: 0.147, stretch: 479.4, lift: 0.05442,
-  ring: 33.66, metal: 1.857e-8, air: 1.345e-5, heat: 17.73, heatHz: 2439,
-  bottom: 0.873,                       // the bottom cymbal's stiffness over the top's
-  clamp: 0.1116, seat: 2391, late: 0.1404,   // the clutch's felts: their radius (of the cymbal's), the tone a cell alone on them would have (Hz), their loss factor
-  hard: 270.3, sticky: 0.03511, rub: 0.000626,   // where they touch: stiffness, viscosity, and what rubbing takes of the motion, a 48 kHz sample
-  shut: 1.462,                         // s: pressed together, the pair stops this fast (60 dB)
-  tilt: 4.51,                          // mm: how much further apart the bottom one's tilt puts the near rims than the far, each radius
-  slit: 0.003535,                      // m: the way out for the air at the rim
-  grams: 52, speed: 14.07, touch: 0.188, high: 3.859, strike: 0.78,   // the stick, its tip in a full stroke (m/s, ms), the microphone's height and where the stick was (radii)
+  ring: 33.66, metal: 1.857e-8, air: 1.345e-5, heat: 17.73, heatHz: 2439, seat: 2391,
+  speed: 14.07, touch: 0.188, high: 3.859, strike: 0.78,
+  // its own
+  bottom: 0.873, clamp: 0.1116, late: 0.1404, hard: 270.3, sticky: 0.03511, rub: 0.000626, shut: 1.462, tilt: 4.51, slit: 0.003535, grams: 52,
 };
+const OWN = [...METAL,
+  ['bottom', 'share', 0.3, 3, 'how stiff the bottom cymbal is, of the top one'],
+  ['clamp', 'radii', 0.02, 0.4, 'how far out the felts of the clutch hold the top cymbal'],
+  ['late', '', 0, 1, 'how much those felts give a little late: their loss factor'],
+  ['hard', '', 1, 1e5, 'how stiff the cymbals are where they touch'],
+  ['sticky', '', 0, 10, 'what a touch loses as they close'],
+  ['rub', 'share', 0, 0.5, 'what rubbing takes of the motion where they touch, a 48 kHz sample'],
+  ['shut', 's', 0.005, 100, 'pressed together, how soon the pair stops, 60 dB down'],
+  ['tilt', 'mm', 0, 12, 'how much further apart the tilt of the bottom one puts the near rims than the far, each radius'],
+  ['slit', 'm', 1e-4, 0.1, 'the way out for the air at the rim'],
+  ['grams', 'g', 5, 300, 'how heavy the stick is'],
+];
 const RADIUS = 14 * 0.0127;             // m
 const XC = 16 / 31, RD = 13.75 / 31;    // disc centre offset and radius in units of the grid's R (31/64 of its side): each cymbal on half the grid's width as the cymbal's plate on its grid (27.5 of 64 cells), some empty cells between them, so the plate stencils never reach across
 const R_UNIT = 37.1;                    // the plate radius the fitted values are per cell of (src/instruments/cymbal.js)
@@ -47,7 +57,7 @@ const GRAMS = 900, AREA = Math.PI * RADIUS ** 2;
 const RIM_WAVE = 0.5;
 /** How much thicker than the fitted hat's (1 at tension 0.4): 0.75 to 1.8 mm, 630 to 1530 g a cymbal. */
 const THICKER = 'pow(2.43, tension - 0.4)';
-const MU = `(${lit(SHAPE.stiff)} * ${THICKER} * pow(R / ${lit(R_UNIT / RD)}, 2.0) * tn)`;
+const MU = `(own_stiff * ${THICKER} * pow(R / ${lit(R_UNIT / RD)}, 2.0) * tn)`;
 
 // the two discs (top cymbal x < 0): rho, distance from the disc's centre in disc radii; xl, across it
 const DISC = [
@@ -78,6 +88,7 @@ export const hihat = {
       { about: 'The foot coming down while held, the cymbals clapping shut (the "chick"), and back up when let go.' }),
     { ...about(DAMPING, 'A hand on the metal: at 0 nothing touches it, and open its lowest tones ring (60 dB down) for about 30 s; 0.4 s at 1.'), def: 0 },
     { ...about(MALLET, 'What strikes it: a wood stick touches it for a fifth of a millisecond, a bright tick; a felt tip for twelve times as long.'), def: 1, on: 'params' }],
+  physics: physicsOf(OWN, SHAPE),   // (src/lang/own.js)
   look: 2,
   prefer: 'gpu', cpuCost: 1.8,   // where Auto runs it: on the page a CPU thread plays it at half real time, threads together or the GPU in time
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
@@ -108,14 +119,14 @@ export const hihat = {
     least: 'gap',
     fields: {
       // bending stiffness over the top bell's (0 on the rim's ring outside the outline: the free edge, src/engine/grid.js)
-      dk: `let r = rho(x, y); var v = 1.0; if (r >= ${lit(SHAPE.bell)}) { v = ${lit(SHAPE.shoulder)} + (${lit(SHAPE.rim - SHAPE.shoulder)}*(r - ${lit(SHAPE.bell)}))/${lit(1 - SHAPE.bell)}; }
-        var t = 0.0; if (x < 0.0) { t = thickTop(xl(x, y), y/${lit(RD)}, ${lit(SHAPE.spot)}); } else { t = thickLow(xl(x, y), y/${lit(RD)}, ${lit(SHAPE.spot)}); }
-        v = min(1.0, v*exp(${lit(3 * SHAPE.uneven)}*max(-2.0, min(2.0, t)))); if (r >= 1.0) { v = 0.0; } if (x > 0.0) { v = v*${lit(SHAPE.bottom)}; } return v;`,
+      dk: `let r = rho(x, y); var v = 1.0; if (r >= own_bell) { v = own_shoulder + ((own_rim - own_shoulder)*(r - own_bell))/(1.0 - own_bell); }
+        var t = 0.0; if (x < 0.0) { t = thickTop(xl(x, y), y/${lit(RD)}, own_spot); } else { t = thickLow(xl(x, y), y/${lit(RD)}, own_spot); }
+        v = min(1.0, v*exp((3.0*own_uneven)*max(-2.0, min(2.0, t)))); if (r >= 1.0) { v = 0.0; } if (x > 0.0) { v = v*own_bottom; } return v;`,
       top: 'var v = 0.0; if (x < 0.0) { v = 1.0; } return v;',
-      clamp: `var v = 0.0; if (rho(x, y) < ${lit(SHAPE.clamp)}) { v = 1.0; } return v;`,
+      clamp: `var v = 0.0; if (rho(x, y) < own_clamp) { v = 1.0; } return v;`,
       // the cymbals bow towards each other: 14 mm apart at the middle more than at the rim; the bottom one is
       // tilted, so its edge meets the top first on the side away from the player (x > 0 locally)
-      gap: `let r = rho(x, y); var v = 1e9; if (x < 0.0) { v = ${lit(MM)}*max(0.0, 14.0*pow(max(0.0, 1.0 - r), 1.5) + ${lit(SHAPE.tilt)}*(1.0 - xl(x, y)) + wavy(x, y)*pow(min(r, 1.0), 4.0)); } return v;`,
+      gap: `let r = rho(x, y); var v = 1e9; if (x < 0.0) { v = ${lit(MM)}*max(0.0, 14.0*pow(max(0.0, 1.0 - r), 1.5) + own_tilt*(1.0 - xl(x, y)) + wavy(x, y)*pow(min(r, 1.0), 4.0)); } return v;`,
     },
   },
   hit: { width: [0.0163 * RD, 0.024 * RD], seconds: [0.25, 0], amp: 1 },   // the tip's width (radii): a + b (1 - hard); how long the stick rings on (s); its speed
@@ -135,27 +146,27 @@ export const hihat = {
       let r = (K * fs) / 48000.0; let dt = 1.0 / (fs * K);   // steps per 48 kHz sample; a step (s)
       let cells = R * ${lit(RD)}; let h2 = pow(cells / ${lit(R_UNIT)}, 2.0);   // a cymbal's radius in cells; per cell: a slope's square, a Laplacian
       let mu = ${MU} / r; let th = ${THICKER};
-      let T60 = ${lit(SHAPE.ring)} * pow(1.0 - damp, 4.5) + 0.4 * damp;
-      let heat = ${lit(2 * Math.PI * SHAPE.heatHz)};
+      let T60 = own_ring * pow(1.0 - damp, 4.5) + 0.4 * damp;
+      let heat = ${lit(2 * Math.PI)} * own_heatHz;
       $mu2 = mu * mu; $s0 = (6.9 * dt) / T60;
-      $s1 = (((${lit(SHAPE.metal)} + 2e-5 * damp) * 4.0) / r) * h2; $s2 = ((${lit(SHAPE.air)} * 4.0) / r) * h2 * h2;
-      $vk = ((${lit(SHAPE.stretch)} * pow(2.0 * wash, 2.0)) / (r * r)) * h2 * h2;
-      $hd = (${lit((2 * SHAPE.heat) / 8.686)} / heat) * mu * mu; $hr = 1.0 - exp(-heat * dt);
+      $s1 = (((own_metal + 2e-5 * damp) * 4.0) / r) * h2; $s2 = ((own_air * 4.0) / r) * h2 * h2;
+      $vk = ((own_stretch * pow(2.0 * wash, 2.0)) / (r * r)) * h2 * h2;
+      $hd = (((2.0 * own_heat) / 8.686) / heat) * mu * mu; $hr = 1.0 - exp(-heat * dt);
       // the clutch's felts: a spring, and beside it one that lets go within the time sound takes to cross them, for their loss factor
-      let rk = pow(${lit(2 * Math.PI * SHAPE.seat)} * dt, 2.0) / th;
-      $rk = rk; $fk = rk * ${lit(2 * SHAPE.late * (SHAPE.late + Math.sqrt(1 + SHAPE.late ** 2)))}; $fr = exp(${lit(-2 * Math.PI * SHAPE.seat * SHAPE.clamp)} * dt);
-      $sc = (6.9 * dt) / ${lit(SHAPE.shut)};
-      $ck = ${lit(SHAPE.hard)} / (r * r * th); $cv = ${lit(SHAPE.sticky)} / (r * th); $cf = 1.0 - pow(${lit(1 - SHAPE.rub)}, 1.0 / r);
+      let rk = pow((${lit(2 * Math.PI)} * own_seat) * dt, 2.0) / th;
+      $rk = rk; $fk = rk * ((2.0 * own_late) * (own_late + sqrt(1.0 + own_late * own_late))); $fr = exp(-((${lit(2 * Math.PI)} * own_seat) * own_clamp) * dt);
+      $sc = (6.9 * dt) / own_shut;
+      $ck = own_hard / (r * r * th); $cv = own_sticky / (r * th); $cf = 1.0 - pow(1.0 - own_rub, 1.0 / r);
       // the stick, as the cymbal's
-      let stm = (${lit((SHAPE.grams / STICK.rigid) * (Math.PI / GRAMS))} * pow(cells + 1.09, 2.0)) / th;
-      let stv = ${lit(SHAPE.speed * 1000 * MM)} * dt;
-      let w = (3141.59265358979 * dt) / (${lit(SHAPE.touch)} * pow(12.0, 1.0 - hard));
+      let stm = (((own_grams / ${lit(STICK.rigid)}) * ${lit(Math.PI / GRAMS)}) * pow(cells + 1.09, 2.0)) / th;
+      let stv = ((own_speed * 1000.0) * ${lit(MM)}) * dt;
+      let w = (3141.59265358979 * dt) / (own_touch * pow(12.0, 1.0 - hard));
       $stm = stm; $stv = stv; $stk = (stm * w * w) / pow(stv / w, 0.5);
-      $eh = ${lit(SHAPE.high)}; $er = ${lit(RADIUS / 343)} * fs; $es = ${lit(SHAPE.strike)};
-      $sh = pow(${lit((2 * BRONZE * SHAPE.lift) / RADIUS)} * dt, 2.0);
+      $eh = own_high; $er = ${lit(RADIUS / 343)} * fs; $es = own_strike;
+      $sh = pow(((${lit(2 * BRONZE)} * own_lift) / ${lit(RADIUS)}) * dt, 2.0);
       // the air: a cell's side and the rim's slit (m), a pascal's push, and what leaves at the rim as the cymbal's motion
       let cell = ${lit(RADIUS)} / cells;
-      $ax = cell; $al = ${lit(SHAPE.slit)}; $af = (dt * dt * ${lit((1000 * MM * AREA) / (GRAMS / 1000))}) / th; $ab = cell * dt * ${lit((1000 * MM) / AREA)};`,
+      $ax = cell; $al = own_slit; $af = (dt * dt * ${lit((1000 * MM * AREA) / (GRAMS / 1000))}) / th; $ab = cell * dt * ${lit((1000 * MM) / AREA)};`,
   },
   steps(ui, fs, R) { return controlOf(this).steps(ui, fs, R); },
   setParams(ui, fs, K, R) { return controlOf(this).setParams(ui, fs, K, R); },

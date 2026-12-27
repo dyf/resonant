@@ -369,6 +369,7 @@ class GridVoice : public Voice {
     d.G = grid_.G;
     d.R = grid_.R;
     d.shape = ui_->word("shape", "");
+    d.own = ownValues(spec_, ui_->setting(def));
     d.K = K_;
     d.frad = frad_;
     d.mk = mk_;
@@ -440,7 +441,7 @@ class GridVoice : public Voice {
     const auto chosen = session_.gridSizeOf(pieceOf());
     const unsigned G = std::max(spec_.coarsest, std::min(max, chosen.value_or(session_.fine ? spec_.fine : spec_.cpu.G))) / (spec_.plate > 0 ? 4 : 1) * (spec_.plate > 0 ? 4 : 1);   // (two plates: each on an even half)
     const double R = (spec_.cpu.R * G) / spec_.cpu.G;
-    grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""));
+    grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""), ownValues(spec_, ui_->setting(def)));
     fs_ = ui_->num("simRate", NAN);
     K_ = stepsFor(spec_, ui_->setting(def), fs_, R);
     P_ = paramsFor(spec_, ui_->setting(def), fs_, K_, R);
@@ -560,7 +561,8 @@ class StringVoice : public StringHands {
     if (again) restart(std::move(ui));
     else start(std::move(ui));
     const StringsDef &d = stringsDef(def.id);
-    StringSetup st{def.id, fs_, stringTablesFor(def.id, *ui_), d.outGain, d.amp, stringAmpFor(def.id, *ui_), audio().now()};
+    StringSetup st{def.id, fs_, stringTablesFor(def.id, *ui_), d.outGain, d.amp, stringAmpFor(def.id, *ui_), audio().now(),
+                   stringPhysics(def.id, *ui_).P};
     audio().voice(id, st);
     postMix();
     if (again) bendAgain();
@@ -789,9 +791,9 @@ Value valueOf(const Json &v) {
 }  // namespace
 
 /** A piece's physical values kept, each number under its own name (resonant/physics.hpp). */
-static void putPhysics(Settings &s, const Json &values) {
+static void putPhysics(const InstrumentDef &def, Settings &s, const Json &values) {
   for (const auto &[k, v] : values.object()) {
-    const PhysicsField &f = *physicsField(k);
+    const PhysicsField &f = *physicsField(def, k);
     if (f.count == 1) s.set(physicsKey(f, 0), v.number());
     else
       for (std::size_t i = 0; i < f.count; i++) s.set(physicsKey(f, i), v.array().at(i).number());
@@ -825,8 +827,8 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
       gpuGridSize_[piece] = value.num("gpu") ? std::optional<unsigned>(unsigned(*value.num("gpu"))) : std::nullopt;
     }
     else if (key == "physics") {
-      putPhysics(s, value);
-      need("params");
+      putPhysics(def, s, value);
+      need(def.kind == "kick" ? "params" : "rebuild");   // (a drum's heads are retuned as they ring; the others are built again)
     } else s.set(key, valueOf(value));
     const ControlDef *c = nullptr;
     for (const ControlDef &x : def.controls)
@@ -1094,7 +1096,7 @@ void Offline::start(const Json &scoreIn, bool stems) {
           s.gridSizeOf(p) = v.num("cpu") ? std::optional<unsigned>(unsigned(*v.num("cpu"))) : std::nullopt;
           s.gridSizeOf(p, true) = v.num("gpu") ? std::optional<unsigned>(unsigned(*v.num("gpu"))) : std::nullopt;
         }
-        else if (key == "physics") putPhysics(st, v);
+        else if (key == "physics") putPhysics(*instrument(piece(p)->inst), st, v);
         else st.set(key, valueOf(v));
       }
   }

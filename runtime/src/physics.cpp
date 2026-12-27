@@ -1,18 +1,33 @@
 #include "resonant/physics.hpp"
 
+#include <algorithm>
+#include <functional>
+#include <map>
+#include <span>
 #include <string>
+
+#include "resonant/spec.hpp"
 
 namespace resonant {
 
 namespace {
+/* ---- the drums with two heads: the kick, the toms, the snare ---- */
+
 using D = DrumPhysics;
 using S = std::span<double>;
+struct DrumField {
+  std::string_view id, unit;
+  double min, max;
+  std::string_view about;
+  S (*at)(D &);        // its number, or numbers (none: this drum hasn't it)
+  std::size_t count;
+};
 constexpr double KG = 1e4;   // a loss or a stiffness with no natural most
 
 // (src/kick/model.js KICK_DEFAULTS says more of each)
 #define ONE(name) [](D &d) -> S { return {&d.P.name, 1}; }, 1
 #define SOME(name) [](D &d) -> S { return d.P.name; }, std::tuple_size_v<decltype(KickParams::name)>
-const std::vector<PhysicsField> FIELDS = {
+const std::vector<DrumField> DRUM = {
     {"a", "m", 0.05, 0.6, "the heads' radius", ONE(a)},
     {"L", "m", 0.02, 1.5, "the shell's depth", ONE(L)},
     {"sigB", "kg/m2", 0.03, 5, "the struck head's weight", ONE(sigB)},
@@ -55,11 +70,85 @@ const std::vector<PhysicsField> FIELDS = {
 };
 #undef ONE
 #undef SOME
+
+/* ---- the strings: the bass and the guitar ---- */
+
+using P = StringParams;
+struct StringField {
+  std::string_view id, unit;
+  double min, max;
+  std::string_view about;
+  std::function<double *(P &, std::size_t)> at;   // its number, or a string's or a resonance's (none: the hands', below)
+  enum { one, string, neck, pair } each = one;
+};
+#define VALUE(x) [](P &p, std::size_t) { return &p.x; }
+#define STRING(x) [](P &p, std::size_t i) { return &p.strings[i].x; }, StringField::string
+#define NECK(x) [](P &p, std::size_t i) { return &p.necks[i].x; }, StringField::neck
+// (src/strings/model.js says more of each)
+const std::vector<StringField> STRINGS = {
+    {"openHz", "Hz", 20, 1000, "each string's pitch, open", STRING(f)},
+    {"tension", "N", 10, 600, "each string's tension", STRING(T)},
+    {"stiffness", "", 1e-6, 0.01, "how much each string's own stiffness stretches its overtones (its inharmonicity B)", STRING(B)},
+    {"core", "m", 5e-5, 3e-3, "each string's steel core, which is what stretches as it swings", STRING(core)},
+    {"pole", "m", 5e-4, 0.02, "how high each string is over the pickups' poles", STRING(pole)},
+    {"loss", "1/s", 0, 100, "what a string loses at every pitch", VALUE(s0)},
+    {"lossHz", "1/s per Hz", 0, 0.1, "what it loses more, the higher the pitch", VALUE(s1)},
+    {"lossOvertone", "1/s per overtone", 0, 20, "the same, by the overtone's number: alike on every string", VALUE(sn)},
+    {"lossHz2", "1/s per Hz2", 0, 1e-3, "the same, by the pitch squared", VALUE(s2)},
+    {"vertical", "", 0.1, 30, "the losses up and down over those along the body", VALUE(vertical)},
+    {"split", "share", 0, 0.05, "how much higher the string swings along the body than up and down", VALUE(split)},
+    {"give", "m/N", 1e-9, 1e-4, "how far the bridge gives: the strings ring each other through it", VALUE(give)},
+    {"neckHz", "Hz", 5, 5000, "the neck's own resonances, which take from the strings", NECK(f)},
+    {"neckQ", "", 0.5, 500, "how sharp they are", NECK(Q)},
+    {"neckKg", "kg", 0.01, 1000, "how much of the neck moves with each", NECK(kg)},
+    {"pickupNeck", "m", 0.01, 0.4, "the neck pickup, from the bridge", VALUE(pickups.neck)},
+    {"pickupBridge", "m", 0.005, 0.4, "the bridge pickup, from the bridge", VALUE(pickups.bridge)},
+    {"aperture", "m", 0, 0.1, "how much of a string a pickup hears", VALUE(pickups.aperture)},
+    {"offCentre", "m", 0, 0.02, "how far beside the poles' middle the strings are", VALUE(pickups.offCentre)},
+    {"blend", "share", 0, 1, "the two pickups: 0 the neck's, 1 the bridge's", nullptr},
+    {"coil", "Hz, Q", 0.1, 3e4, "the pickups' coils with the cable: where they ring, and how sharply", nullptr, StringField::pair},
+    {"direct", "", 0, 1, "1: no amp, the pickups straight into the recorder", nullptr},
+    {"action", "m", 1e-4, 0.01, "how high the strings are over the 12th fret", nullptr},
+    {"relief", "m", 0, 5e-3, "the neck's bow", VALUE(relief)},
+    {"touch", "1/s", 0, 1e4, "how fast a finger holding a string stills it", VALUE(touch)},
+    {"handAt", "m", 0.005, 0.8, "where the string is plucked, from the bridge", nullptr},
+    {"handWidth", "m", 0, 0.1, "how much of the string the finger or pick covers", nullptr},
+    {"handAngle", "rad", -4, 4, "which way it pulls: 0 up from the body, pi/2 along it", nullptr},
+    {"handTime", "s", 1e-4, 0.5, "how long it pulls (a hard stroke 0.8 of it, a soft one 1.3)", nullptr},
+    {"handSlip", "s", 0, 0.05, "how long the string takes to slip off it", nullptr},
+    {"handDeep", "m", 1e-5, 0.03, "how far a stroke at velocity 1 pulls the string", nullptr},
+};
+#undef VALUE
+#undef STRING
+#undef NECK
+std::size_t countOf(const StringField &f, const P &p) {
+  return f.each == StringField::string ? p.strings.size() : f.each == StringField::neck ? p.necks.size() : f.each == StringField::pair ? 2 : 1;
+}
+
+std::vector<PhysicsField> fieldsOf(const InstrumentDef &def) {
+  std::vector<PhysicsField> out;
+  if (def.kind == "kick")
+    for (const DrumField &f : DRUM) out.push_back({f.id, f.unit, f.min, f.max, f.about, f.count});
+  else if (def.kind == "strings") {
+    const P &p = *stringsDef(def.id).P;
+    for (const StringField &f : STRINGS)
+      if (f.id != "give" || p.give > 0) out.push_back({f.id, f.unit, f.min, f.max, f.about, countOf(f, p)});
+  } else if (const Spec *s = spec(def.id))
+    for (const PhysicsValue &f : s->physics) out.push_back({f.id, f.unit, f.min, f.max, f.about, 1});
+  return out;
+}
 }  // namespace
 
-const std::vector<PhysicsField> &physicsFields() { return FIELDS; }
-const PhysicsField *physicsField(std::string_view id) {
-  for (const PhysicsField &f : FIELDS)
+const std::vector<PhysicsField> &physicsFields(const InstrumentDef &def) {
+  static const std::map<std::string, std::vector<PhysicsField>, std::less<>> all = [] {
+    std::map<std::string, std::vector<PhysicsField>, std::less<>> m;
+    for (const InstrumentDef &d : instruments()) m[d.id] = fieldsOf(d);
+    return m;
+  }();
+  return all.at(def.id);
+}
+const PhysicsField *physicsField(const InstrumentDef &def, std::string_view id) {
+  for (const PhysicsField &f : physicsFields(def))
     if (f.id == id) return &f;
   return nullptr;
 }
@@ -73,13 +162,71 @@ DrumPhysics drumPhysics(std::string_view inst, const Settings &ui) {
   DrumPhysics d{kickModelParams(inst, ui), kickBeater(inst, ui.num("hard", 0.8)), kickSpeed(inst, 1)};
   // the microphone placed is the one over the kit: close by the head is another
   const bool close = ui.word("kmic", kickMicDefault(inst)) == "top";
-  for (const PhysicsField &f : FIELDS) {
+  for (const DrumField &f : DRUM) {
     if (close && f.id == "topMic") continue;
-    const std::span<double> at = f.at(d);
+    const S at = f.at(d);
     for (std::size_t i = 0; i < at.size(); i++)
-      if (const auto v = ui.num(physicsKey(f, i))) at[i] = *v;
+      if (const auto v = ui.num(physicsKey({f.id, {}, 0, 0, {}, f.count}, i))) at[i] = *v;
   }
   return d;
+}
+
+StringPhysics stringPhysics(std::string_view inst, const Settings &ui) {
+  StringPhysics x{*stringsDef(inst).P};
+  bool own = false;
+  for (const PhysicsField &f : physicsFields(*instrument(inst))) {
+    const auto def = std::find_if(STRINGS.begin(), STRINGS.end(), [&](const StringField &s) { return s.id == f.id; });
+    if (!def->at) continue;
+    for (std::size_t i = 0; i < f.count; i++)
+      if (const auto v = ui.num(physicsKey(f, i))) {
+        *def->at(x.P, i) = *v;
+        own = true;
+      }
+  }
+  // no more modes than the kernels hold (low, limp strings have the most): the highest go first
+  const unsigned most = assembly(x.P.name)->maxModes, row = 256;
+  while (own) {
+    unsigned all = 0, longest = 0;
+    for (unsigned n : modeCounts(x.P)) {
+      all += 2 * n;
+      longest = std::max(longest, n);
+    }
+    if (all <= most && longest <= row) break;
+    x.P.fmax *= 0.97;
+  }
+  return x;
+}
+
+std::vector<std::vector<double>> physicsNow(const InstrumentDef &def, const Settings &ui) {
+  std::vector<std::vector<double>> out;
+  if (def.kind == "kick") {
+    DrumPhysics d = drumPhysics(def.id, ui);
+    for (const DrumField &f : DRUM) {
+      const S at = f.at(d);
+      out.emplace_back(at.begin(), at.end());
+    }
+  } else if (def.kind == "strings") {
+    P p = stringPhysics(def.id, ui).P;
+    const TableOpts t = stringTablesFor(def.id, ui);
+    const AmpKnobs amp = stringAmpFor(def.id, ui);
+    const std::array<double, 2> coil = coilOf(stringsDef(def.id).amp, amp);
+    const StringHand h = stringHand(def.id, ui, 0);
+    const std::map<std::string_view, std::vector<double>> rest = {
+        {"blend", {t.pickup}},     {"coil", {coil[0], coil[1]}}, {"direct", {amp.direct.value_or(0)}}, {"action", {t.action}},
+        {"handAt", {h.at}},        {"handWidth", {h.width}},     {"handAngle", {h.angle}},             {"handTime", {h.time}},
+        {"handSlip", {h.slip}},    {"handDeep", {h.deep}}};
+    for (const PhysicsField &f : physicsFields(def)) {
+      const auto s = std::find_if(STRINGS.begin(), STRINGS.end(), [&](const StringField &x) { return x.id == f.id; });
+      if (!s->at) {
+        out.push_back(rest.at(f.id));
+        continue;
+      }
+      out.emplace_back();
+      for (std::size_t i = 0; i < f.count; i++) out.back().push_back(*s->at(p, i));
+    }
+  } else if (const Spec *s = spec(def.id))
+    for (double v : ownValues(*s, ui.setting(def))) out.push_back({v});
+  return out;
 }
 
 }  // namespace resonant

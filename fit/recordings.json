@@ -13,6 +13,20 @@
    "licence": "CC-BY-4.0",
    "repo": "sfzinstruments/WilkinsonAudio.NakedDrums",
    "commit": "407732a548606ac715ad8f3fbac63d9f4df77c0d"
+  },
+  "basses": {
+   "title": "Black And Blue Basses",
+   "by": "Karoryfer Samples",
+   "licence": "CC0-1.0",
+   "repo": "sfzinstruments/karoryfer.black-and-blue-basses",
+   "commit": "6e7d674cdb41be7a54dbccb15472401ad01099b9"
+  },
+  "guitars": {
+   "title": "Black And Green Guitars",
+   "by": "Karoryfer Samples",
+   "licence": "CC0-1.0",
+   "repo": "sfzinstruments/karoryfer.black-and-green-guitars",
+   "commit": "b3b3249d37dc977a1a297bd2dc053e6d9b6b805c"
   }
  },
  "recordings": {
@@ -208,11 +222,17 @@
    "blob": "e246de4772144dbe0789ac0b101d0fff93e6539d",
    "about": "hat open v3"
   },
-  "naked-hat-pedal-v1": {
-   "source": "naked",
-   "path": "Wilkinson Audio/Naked Drums/Samples/HatMic_E2_10_eight-UYMT.flac",
-   "blob": "6d9e65cd61884f45c3058b0487a6cf2148000110",
-   "about": "hat pedal v1"
+  "hat-pedal-1": {
+   "source": "virtuosity",
+   "path": "Samples/oh/hh/oh_hh_pedal_vl3_rr1.flac",
+   "blob": "b04694f0d97136ef5e17555d20e8fb1b421ed8b4",
+   "about": "hi-hat shut by the foot, hard, take 1, over the kit"
+  },
+  "hat-pedal-2": {
+   "source": "virtuosity",
+   "path": "Samples/oh/hh/oh_hh_pedal_vl3_rr2.flac",
+   "blob": "95a807856df71ba4d07eef217945a1a60099bfc1",
+   "about": "hi-hat shut by the foot, hard, take 2, over the kit"
   },
   "naked-hat-tight-v2": {
    "source": "naked",
@@ -249,6 +269,150 @@
    "path": "Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_50_one-6FQE.flac",
    "blob": "2b6b4b132621755bab225789298db655a534118a",
    "about": "kick sub v5"
+  },
+  "bass-e2-f": {
+   "source": "basses",
+   "path": "Samples/darkblack/reg/darkblack_e2_f_rr1.wav",
+   "blob": "b39081db8745c9b74a9253e8af7d671debf557ac",
+   "about": "bass, the open E string, hard, from its pickups"
+  },
+  "bass-e2-mf": {
+   "source": "basses",
+   "path": "Samples/darkblack/reg/darkblack_e2_mf_rr1.wav",
+   "blob": "9199bd3c39e9a1c23fb10b58c7d3cc70119e916e",
+   "about": "bass, the open E string, medium, from its pickups"
+  },
+  "bass-a2-f": {
+   "source": "basses",
+   "path": "Samples/darkblack/reg/darkblack_a2_f_rr1.wav",
+   "blob": "215ef6448d9dbb98738867b3aca21daa0ae6c6f9",
+   "about": "bass, the open A string, hard, from its pickups"
+  },
+  "bass-a2-mf": {
+   "source": "basses",
+   "path": "Samples/darkblack/reg/darkblack_a2_mf_rr1.wav",
+   "blob": "b9251fdc3b62185877ca6d3fcec884cced513b6f",
+   "about": "bass, the open A string, medium, from its pickups"
+  },
+  "bass-g2-f": {
+   "source": "basses",
+   "path": "Samples/darkblack/reg/darkblack_g2_f_rr1.wav",
+   "blob": "5f93871c65646080f81cc4d7b4c2ec05f116cde5",
+   "about": "bass, the E string's third fret, hard, from its pickups"
+  },
+  "bass-g2-mf": {
+   "source": "basses",
+   "path": "Samples/darkblack/reg/darkblack_g2_mf_rr1.wav",
+   "blob": "88e0b409220deaecbc343948a9b22988ecef62b7",
+   "about": "bass, the E string's third fret, medium, from its pickups"
+  },
+  "bass-d3-f": {
+   "source": "basses",
+   "path": "Samples/darkblack/reg/darkblack_d3_f_rr1.wav",
+   "blob": "578d2002e7313fb90311ae36db1024235d00e1f8",
+   "about": "bass, the open D string, hard, from its pickups"
+  },
+  "bass-d3-mf": {
+   "source": "basses",
+   "path": "Samples/darkblack/reg/darkblack_d3_mf_rr1.wav",
+   "blob": "0f3f402c86fb9b6d1d577affa43c52a7f137274e",
+   "about": "bass, the open D string, medium, from its pickups"
+  },
+  "bass-g3-f": {
+   "source": "basses",
+   "path": "Samples/darkblack/reg/darkblack_g3_f_rr1.wav",
+   "blob": "2e64ef61ec7b17a3cef6e02e2c15b57b90bfdfa5",
+   "about": "bass, the open G string, hard, from its pickups"
+  },
+  "bass-g3-mf": {
+   "source": "basses",
+   "path": "Samples/darkblack/reg/darkblack_g3_mf_rr1.wav",
+   "blob": "2a57d61edb2e6a2af26e3013cd21b4b3751b5b78",
+   "about": "bass, the open G string, medium, from its pickups"
+  },
+  "guitar-e3": {
+   "source": "guitars",
+   "path": "Samples/black/ord/twang_e3_f_rr1.wav",
+   "blob": "88ba131aa045329eb94729f642ae9cd34d5650e8",
+   "about": "electric guitar, open string 6, hard, from its pickups"
+  },
+  "guitar-a3": {
+   "source": "guitars",
+   "path": "Samples/black/ord/twang_a3_f_rr1.wav",
+   "blob": "0c9ded1918e0bf0a023d702bd7ae18abb26f66b4",
+   "about": "electric guitar, open string 5, hard, from its pickups"
+  },
+  "guitar-d4": {
+   "source": "guitars",
+   "path": "Samples/black/ord/twang_d4_f_rr1.wav",
+   "blob": "70053c0ed4a8f0918f1063bd308b7f01f93e72fa",
+   "about": "electric guitar, open string 4, hard, from its pickups"
+  },
+  "guitar-g4": {
+   "source": "guitars",
+   "path": "Samples/black/ord/twang_g4_f_rr1.wav",
+   "blob": "3aa166d18715f6881d14e34cc43efd6d3bd08799",
+   "about": "electric guitar, open string 3, hard, from its pickups"
+  },
+  "guitar-b4": {
+   "source": "guitars",
+   "path": "Samples/black/ord/twang_b4_f_rr1.wav",
+   "blob": "5f789342d11e653195ba755f071bb40fad176f03",
+   "about": "electric guitar, open string 2, hard, from its pickups"
+  },
+  "guitar-e5": {
+   "source": "guitars",
+   "path": "Samples/black/ord/twang_e5_f_rr1.wav",
+   "blob": "7004334fa956b78be9e21cad2902da030bca06d7",
+   "about": "electric guitar, open string 1, hard, from its pickups"
+  },
+  "crash-medium-1": {
+   "source": "virtuosity",
+   "path": "Samples/oh/crash/oh_crash_crash_vl2_rr1.flac",
+   "blob": "b6af432414327be04e97d23bc6c5dd3cc1c3e439",
+   "about": "crash, medium, take 1, over the kit"
+  },
+  "crash-medium-2": {
+   "source": "virtuosity",
+   "path": "Samples/oh/crash/oh_crash_crash_vl2_rr2.flac",
+   "blob": "c9cb2131b03410a6ecc38f495d96c20a6e41b61d",
+   "about": "crash, medium, take 2, over the kit"
+  },
+  "crash-soft-1": {
+   "source": "virtuosity",
+   "path": "Samples/oh/crash/oh_crash_crash_vl1_rr1.flac",
+   "blob": "8cbe9cb0bc2d8d42703148c18828bd1b8b58f5d0",
+   "about": "crash, soft, take 1, over the kit"
+  },
+  "crash-soft-2": {
+   "source": "virtuosity",
+   "path": "Samples/oh/crash/oh_crash_crash_vl1_rr2.flac",
+   "blob": "c24484922e87b16234b38b5d786440e281e055d4",
+   "about": "crash, soft, take 2, over the kit"
+  },
+  "ride-medium-1": {
+   "source": "virtuosity",
+   "path": "Samples/oh/ride/oh_ride_ride_vl2_rr1.flac",
+   "blob": "7bd3f5b5998be54c876097ff622598b2587b39a3",
+   "about": "ride, medium, take 1, over the kit"
+  },
+  "ride-medium-2": {
+   "source": "virtuosity",
+   "path": "Samples/oh/ride/oh_ride_ride_vl2_rr2.flac",
+   "blob": "03fafaa977b558d53caed373cda79cfe89fdb0e6",
+   "about": "ride, medium, take 2, over the kit"
+  },
+  "ride-soft-1": {
+   "source": "virtuosity",
+   "path": "Samples/oh/ride/oh_ride_ride_vl1_rr1.flac",
+   "blob": "aff84ed9a051aabe7582efecfbe8f46ca35e24df",
+   "about": "ride, soft, take 1, over the kit"
+  },
+  "ride-soft-2": {
+   "source": "virtuosity",
+   "path": "Samples/oh/ride/oh_ride_ride_vl1_rr2.flac",
+   "blob": "34f479c844eabaa7ff1440310fc42fa5b467c638",
+   "about": "ride, soft, take 2, over the kit"
   }
  }
 }

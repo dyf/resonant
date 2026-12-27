@@ -254,7 +254,7 @@ Each render plays the score from the start: the same bytes as `resonant-render`'
 stems (with `stems=True`), the observations and inspections asked for, the rate, the threads used and `unders`
 (GPU batches that came late). A mistake in the score (above) is a `ValueError` where it is made (`add`,
 `set`, `strike`, ..., `load_score`), not at the render, but for a stroke off its instrument: a piece's settings are its instrument's controls
-(`resonant pieces --controls`) and `backend`, `mic`, `gridSize`, `simRate`, and for a drum `physics`, its physical values by name
+(`resonant pieces --controls`) and `backend`, `mic`, `gridSize`, `simRate`, and `physics`, its physical values by name
 (`docs/fitting.md`); a `set` event may name the
 master's `vol` and `room` too. On the CPU an offline render gives the cymbals finer grids than the
 page plays live (`grid.fine` in `src/instruments`, else the GPU's grid: hi-hat 88, crash and ride 64; the GPU plays the
