@@ -26,13 +26,13 @@ def strike(piece, t=0.):
 
 
 def songs():
-    """name: (score, options). Several voices on several threads, and a grid's rows across them"""
+    """name, score. Several voices on several threads, and a grid's rows across them"""
     for f in sorted((ROOT / 'examples').glob('*.json')):
-        yield f.stem, json.loads(f.read_text(encoding='utf-8')), ['--seconds', '0.3']
+        yield f.stem, dict(json.loads(f.read_text(encoding='utf-8')), seconds=0.3)
     kit = ['snare', 'kick', 'tom1', 'floor', 'ride', 'crash', 'hihat']
     strings = [dict(t=0.02, piece=p, gesture='note', on=True, pitch=n, vel=0.8) for p, n in (('bass', 28), ('guitar', 40))]
-    yield 'kit', dict(seconds=0.2, kit={p: {} for p in [*kit, 'bass', 'guitar']}, events=[strike(p, 0.01) for p in kit] + strings), []
-    yield 'hihat', dict(seconds=0.1, kit=dict(hihat={}), events=[strike('hihat'), strike('hihat', 0.05)]), []
+    yield 'kit', dict(seconds=0.2, kit={p: {} for p in [*kit, 'bass', 'guitar']}, events=[strike(p, 0.01) for p in kit] + strings)
+    yield 'hihat', dict(seconds=0.1, kit=dict(hihat={}), events=[strike('hihat'), strike('hihat', 0.05)])
 
 
 def odd():
@@ -66,12 +66,12 @@ def run(name, *cmd, ends=(0, 1)):
 def main():
     jobs, render = [], BUILD / f'resonant-render{EXT}'
     with tempfile.TemporaryDirectory() as d:
-        def add(name, content, *options, ends):
+        def add(name, content, ends):
             f = Path(d) / (name if '.' in name else f'{name}.json')
             f.write_bytes(content if isinstance(content, bytes) else json.dumps(content).encode())
-            jobs.append((name, render, f, f'{f}.wav', '--backend', 'cpu', '--threads', '3', *options, ends))
-        for name, score, options in songs():
-            add(name, score, *options, ends=(0,))
+            jobs.append((name, render, f, f'{f}.wav', '--backend', 'cpu', '--threads', '3', ends))
+        for name, score in songs():
+            add(name, score, ends=(0,))
         if KIND == 'address':
             for name, content in odd():
                 add(name, content, ends=(0, 1))
