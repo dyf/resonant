@@ -54,6 +54,22 @@ export function cStick(spec, p) {
   const missing = STICK_PARAMS.filter((n) => !spec.params.includes(n));
   if (missing.length) throw new Error(`${spec.id}: a stick needs the parameters ${missing.join(', ')}`);
   const two = !!spec.plate, E = two ? 'EG' : 'G', EE = two ? '(EG*EG)' : 'NN';   // the ears' own grid: one plate's
+  // the blocks' speeds, of this part's rows
+  const blocks = `for (ix j = rA; j < rZ; j++) { const float *r0 = ${p}EV + 2u*j*${E}, *r1 = r0 + ${E}; float *o = ${p}EV + ${EE} + j*half2;
+        KIT_ROW for (ix i = 0; i < half2; i++) o[i] = r0[2u*i] + r0[2u*i + 1u] + r1[2u*i] + r1[2u*i + 1u]; }`;
+  // what leaves the plate now is laid into the ring at the times it arrives, each part its own delays
+  const arrive = (t, v, ring) => `for (unsigned g = ${v}A; g < ${v}Z; g++) {
+        /* four sums side by side: one alone would wait for each addition before the next */
+        float a = 0, b = 0, c = 0, d = 0; unsigned e = ${p}${t}[g]; const unsigned z = ${p}${t}[g + 1u];
+        for (; e + 4u <= z; e += 4u) { a += ${p}EW[e]*${p}EV[${p}EC[e]]; b += ${p}EW[e + 1u]*${p}EV[${p}EC[e + 1u]]; c += ${p}EW[e + 2u]*${p}EV[${p}EC[e + 2u]]; d += ${p}EW[e + 3u]*${p}EV[${p}EC[e + 3u]]; }
+        for (; e < z; e++) a += ${p}EW[e]*${p}EV[${p}EC[e]];
+        a += b + c + d;
+        ${p}${ring}[(at0 + oi + g) & ${EAR_RING - 1}u] += a;
+      }`;
+  const paths = `${arrive('ES', 'g', 'EO')}${two ? `
+      /* the plates' difference, and the rim's air */
+      ${arrive('E2', 'h', 'EL')}` : ''}
+      SYNC();   /* part 0 adds to the ring and reads it */`;
   return {
     // SK: the sticks of the four hits, then the stick's sound a sample ago, and where in the ring the next sample is;
     // ES, EC, EW: for each delay, which entries of EV (cells, then blocks) arrive, and how strongly (earTable)
@@ -87,7 +103,13 @@ export function cStick(spec, p) {
   }
   const float stIn = ${STICK.contact}f/Q.ah;   /* steps it may touch for */
   const float eg = sinf(${EAR_CROSS / 2}f/Q.er)/cosf(${EAR_CROSS / 2}f/Q.er);   /* the paths' high-pass */${two ? `
-  const ix EG = G/2u;` : ''}`,
+  const ix EG = G/2u;` : ''}
+  /* the delays whose sums this part takes: about as many entries to each part */
+  unsigned gA = 0, gZ = 0${two ? ', hA = 0, hZ = 0' : ''};
+  { ${[['ES', 'g'], ...(two ? [['E2', 'h']] : [])].map(([t, v]) => `const ix ${v}0 = ${p}${t}[0], ${v}n = ${p}${t}[${EAR_RING}] - ${v}0;
+    while (${v}A < ${EAR_RING}u && ${p}${t}[${v}A] < ${v}0 + ${v}n*tid_/nt_) ${v}A++;
+    ${v}Z = ${v}A; while (${v}Z < ${EAR_RING}u && ${p}${t}[${v}Z] < ${v}0 + ${v}n*(tid_ + 1u)/nt_) ${v}Z++;`).join('\n    ')} }
+  const unsigned at0 = (unsigned)SK[${4 * STICK_WORDS + M}];   /* the ring's place at the batch's start */`,
     // each step: the force of each stick, from the plate as it is now (before this step's cells)
     force: `
     for (int h = 0; h < 4; h++) {
@@ -114,42 +136,30 @@ export function cStick(spec, p) {
     if (s % Q.K == 0u) {
       const float per = 1/(48000.f*Q.ah);
       /* one plate's grid: the mean of the facing cells, (its blocks), half their difference, and the air blown out at the rim */
-      for (ix j = EG*tid_/nt_; j < EG*(tid_ + 1u)/nt_; j++) {
+      const ix half2 = EG/2u, rA = half2*tid_/nt_, rZ = half2*(tid_ + 1u)/nt_;   /* rows in twos: a block's */
+      for (ix j = 2u*rA; j < 2u*rZ; j++) {
         const ix at = (j + EG/2u)*G; const float *a1 = A + U + at, *a0 = A + V + at, *b1 = a1 + EG, *b0 = a0 + EG, *mk = ${p}M + at, *bl = ${p}BL + at;
         float *mean = ${p}EV + j*EG, *half = mean + EG*EG*5u/4u, *blow = half + EG*EG;
         KIT_ROW for (ix i = 0; i < EG; i++) { const float x = a1[i] - a0[i] + actV*mk[i], y = b1[i] - b0[i]; mean[i] = .5f*(x + y)*per; half[i] = .5f*(x - y)*per; blow[i] = bl[i]*per; }
       }
+      ${blocks}
       SYNC();
+      ${paths}
     }` : `
     if (s % Q.K == 0u) {
       const float *Au = A + U, *Av = A + V, per = 1/(48000.f*Q.ah);
-      /* (whole vectors each: cells left over are rounded another way, and any number of parts must give the same bits) */
-      const ix kA = NN*tid_/nt_/KIT_VW*KIT_VW, kZ = tid_ + 1u == nt_ ? NN : NN*(tid_ + 1u)/nt_/KIT_VW*KIT_VW;
-      KIT_ROW for (ix k = kA; k < kZ; k++) ${p}EV[k] = (Au[k] - Av[k])*per;   /* (0 outside the plate) */
+      const ix half2 = G/2u, rA = half2*tid_/nt_, rZ = half2*(tid_ + 1u)/nt_;   /* rows in twos: a block's */
+      for (ix j = 2u*rA; j < 2u*rZ; j++) KIT_ROW for (ix k = j*G; k < (j + 1u)*G; k++) ${p}EV[k] = (Au[k] - Av[k])*per;   /* (0 outside the plate) */
+      ${blocks}
       SYNC();
+      ${paths}
     }`,
-    // then (part 0) what leaves the plate now is laid into the ring at the times it arrives
+    // then (part 0) the rest of the sound: the lows, the filter, the stick
     hear: `
       if (s % Q.K == 0u) {
         const ix half = ${E}/2u;
-        for (ix j = 0; j < half; j++) { const float *r0 = ${p}EV + 2u*j*${E}, *r1 = r0 + ${E}; float *o = ${p}EV + ${EE} + j*half;
-          KIT_ROW for (ix i = 0; i < half; i++) o[i] = r0[2u*i] + r0[2u*i + 1u] + r1[2u*i] + r1[2u*i + 1u]; }
-        unsigned at = (unsigned)SK[${4 * STICK_WORDS + M}];
-        for (unsigned g = 0; g < ${EAR_RING}u && ${p}ES[g] < ${p}ES[${EAR_RING}]; g++) {
-          /* four sums side by side: one alone would wait for each addition before the next */
-          float a = 0, b = 0, c = 0, d = 0; unsigned e = ${p}ES[g]; const unsigned z = ${p}ES[g + 1u];
-          for (; e + 4u <= z; e += 4u) { a += ${p}EW[e]*${p}EV[${p}EC[e]]; b += ${p}EW[e + 1u]*${p}EV[${p}EC[e + 1u]]; c += ${p}EW[e + 2u]*${p}EV[${p}EC[e + 2u]]; d += ${p}EW[e + 3u]*${p}EV[${p}EC[e + 3u]]; }
-          for (; e < z; e++) a += ${p}EW[e]*${p}EV[${p}EC[e]];
-          a += b + c + d;
-          ${p}EO[(at + g) & ${EAR_RING - 1}u] += a;
-        }
-${two ? `        for (unsigned g = 0; g < ${EAR_RING}u && ${p}E2[g] < ${p}E2[${EAR_RING}]; g++) {   /* the plates' difference, and the rim's air */
-          float a = 0, b = 0, c = 0, d = 0; unsigned e = ${p}E2[g]; const unsigned z = ${p}E2[g + 1u];
-          for (; e + 4u <= z; e += 4u) { a += ${p}EW[e]*${p}EV[${p}EC[e]]; b += ${p}EW[e + 1u]*${p}EV[${p}EC[e + 1u]]; c += ${p}EW[e + 2u]*${p}EV[${p}EC[e + 2u]]; d += ${p}EW[e + 3u]*${p}EV[${p}EC[e + 3u]]; }
-          for (; e < z; e++) a += ${p}EW[e]*${p}EV[${p}EC[e]];
-          ${p}EL[(at + g) & ${EAR_RING - 1}u] += a + b + c + d;
-        }
-` : ''}        /* the lows: how much of each smooth shape is moving, and its sound laid out over the samples to come */
+        const unsigned at = (at0 + oi) & ${EAR_RING - 1}u;
+        /* the lows: how much of each smooth shape is moving, and its sound laid out over the samples to come */
         const ix hh = half*half; float mv_[${EAR_SHAPES}];
         for (ix a = 0; a < ${EAR_SHAPES}u; a += 4u) {
           const float *o = ${p}EV + ${EE}, *q0 = ${p}LS + a*hh, *q1 = q0 + hh, *q2 = q1 + hh, *q3 = q2 + hh; float z0 = 0, z1 = 0, z2 = 0, z3 = 0;
