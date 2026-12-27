@@ -125,7 +125,7 @@ test('GPU voices sound as the CPU\'s: physical values given by name', { skip, ti
 
 // what the browser harness checked kernel by kernel (test/browser, before step 4): a buried kick with a port, the
 // toms' close mic as strokes land in different places, the floor tom, a slapped bass rattling on its frets, a hard
-// vertical pick, and the ride handed between its modes and the grid by its crash and the finger
+// vertical pick, and the ride crashed and held by the finger
 test('GPU voices sound as the CPU\'s: the corners the kernels have', { skip, timeout: 900000 }, async () => {
   await compare('corners', {
     seconds: 1.6, seed: 5,

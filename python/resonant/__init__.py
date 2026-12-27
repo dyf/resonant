@@ -95,9 +95,9 @@ class Observation:
     t: float
     piece: str
     backend: str
-    engine: str            # grid, modal, modes, asleep, ...
+    engine: str            # grid, modes, asleep, ...
     asleep: bool
-    modes: int             # modes in use (a modal engine), else 0
+    modes: int             # modes in use (the kick, toms, strings), else 0
     load: float            # simulating time over audio time, as last reported
     u: np.ndarray | None = None    # (G, G) displacement on the grid, row by row; None without a grid picture
     e: np.ndarray | None = None    # (G, G) energy (the picture's glow)
@@ -114,14 +114,11 @@ class Inspection:
     taken: float            # the time of the sample it was taken at: t to within a sample, unless asked too late
     sample: int             # that sample, counted at the sim's rate fs since its voice was built
     fs: float
-    engine: str             # grid, modal (a grid instrument's modes), modes (the kick, toms, strings), asleep
-    u: np.ndarray | None = None      # (G, G): a grid instrument's displacement (the modes' field when modal); the
-                                        # kick's and toms' batter on their drawing grid
-    up: np.ndarray | None = None     # (G, G): the grid's displacement one step before (the grid engine)
-    e: np.ndarray | None = None      # (G, G): the grid's energy (modal: the drawn envelope)
-    x: np.ndarray | None = None      # the modes' amplitudes now (a grid instrument with modes; on the grid: its
-    y: np.ndarray | None = None      # motion projected on them) and one step before
-    freqs: np.ndarray | None = None  # the modes' frequencies (Hz)
+    engine: str             # grid, modes (the kick, toms, strings), asleep
+    u: np.ndarray | None = None      # (G, G): a grid instrument's displacement; the kick's and toms' batter on
+                                        # their drawing grid
+    up: np.ndarray | None = None     # (G, G): the grid's displacement one step before
+    e: np.ndarray | None = None      # (G, G): the grid's energy
     arrays: dict[str, np.ndarray | None] = field(default_factory=dict)   # an assembly's state arrays by name (kick,
                                                                          # toms, strings)
     values: dict[str, float] = field(default_factory=dict)    # and its scalar states (the kick: beater.force, ...)

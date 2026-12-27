@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 #include <optional>
 #include <stdexcept>
 
@@ -125,7 +124,7 @@ void Ring::amp(const AmpKnobs &k) {
 
 void Ring::gain(double g) {
   gain_ = g;
-  if (pick_) pick_->set(d_.pickup->pickup, float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs_) * gain_), pickupNear(d_.pickup->nearHz, fs_), pickupCancel(d_.pickup->cancelHz, fs_));
+  if (pick_) pick_->set(d_.pickup->pickup, float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs_) * gain_), pickupNear(d_.pickup->nearHz, fs_));
   if (amp_) amp_->set({}, gain_);
 }
 
@@ -138,9 +137,9 @@ void Ring::samples(std::span<const float> s, double fs) {
     if (rs_) rs_->setRates(fs, rate);
     else rs_ = std::make_unique<Resampler>(fs, rate);
     if (d_.pickup) {
-      const float g = float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs) * gain_), lows = pickupNear(d_.pickup->nearHz, fs), cancel = pickupCancel(d_.pickup->cancelHz, fs);
-      if (pick_) pick_->set(d_.pickup->pickup, g, lows, cancel);
-      else pick_ = std::make_unique<Pickup>(d_.pickup->pickup, g, lows, cancel);
+      const float g = float(pickupGain(d_.pickup->pickup, d_.pickup->gain, REF_RATE, fs) * gain_), lows = pickupNear(d_.pickup->nearHz, fs);
+      if (pick_) pick_->set(d_.pickup->pickup, g, lows);
+      else pick_ = std::make_unique<Pickup>(d_.pickup->pickup, g, lows);
     }
     if (d_.amp) {
       if (!amp_ || ampFs_ != fs) {
@@ -270,14 +269,11 @@ GridSim::GridSim(Post post, const GridSetup &d, Host host)
       spec_(specOf(d.inst)),
       core_(spec_),
       K_(d.K),
-      pickup_(spec_.pickup, gainAt(spec_, d.fs), pickupNear(spec_.nearHz, d.fs), pickupCancel(spec_.cancelHz, d.fs)),
+      pickup_(spec_.pickup, gainAt(spec_, d.fs), pickupNear(spec_.nearHz, d.fs)),
       obuf_(1024),
       R_(d.R),
-      shape_(d.shape),
-      cfg_(d.cfg) {
+      shape_(d.shape) {
   core_.setup(buildGrid(spec_, d.G, d.R, d.shape, d.own));
-  // a plate coupling with no modes to wait for (the hi-hat): the stretching crash needs only the mask
-  if (spec_.coupling == CouplingKind::stretch && !spec_.modal.on) core_.setStress(nullptr);
   ex_.frad = d.frad;
   ex_.mk = d.mk;
   if (d.actZ) ex_.act.z = *d.actZ;
@@ -286,7 +282,7 @@ GridSim::GridSim(Post post, const GridSetup &d, Host host)
   if (d.actW) ex_.act.w = *d.actW;
 }
 
-void GridSim::rated(double fs) { pickup_.set(spec_.pickup, gainAt(spec_, fs), pickupNear(spec_.nearHz, fs), pickupCancel(spec_.cancelHz, fs)); }
+void GridSim::rated(double fs) { pickup_.set(spec_.pickup, gainAt(spec_, fs), pickupNear(spec_.nearHz, fs)); }
 
 void GridSim::skipped(int n) {
   for (Hit &h : ex_.hits)
@@ -299,23 +295,12 @@ bool GridSim::pushing() const {
 }
 
 void GridSim::onMessage(const GridMsg &msg) {
-  if (!std::holds_alternative<GridModes>(msg) && !std::holds_alternative<GridParams>(msg)) wake();
+  if (!std::holds_alternative<GridParams>(msg)) wake();
   std::visit(
       Visit{
-          [&](const GridModes &d) {
-            if (d.cfg != cfg_) return;   // for an older configuration
-            if (modal_) return;          // rebuilt on the same grid: the same modes, ringing
-            auto m = std::make_unique<ModalEngine>(spec_);
-            m->setModes(d.modes, core_.grid(), d.ops, d.airy);
-            core_.setStress(d.airy.get());
-            if (!P_.empty()) m->setParams(P_.data(), K_, fs_);
-            m->setMic(int(ex_.mk));
-            modal_ = std::move(m);
-            airy_ = d.airy;
-          },
           [&](const GridParams &d) {
             const bool stepsChanged = d.K != K_;
-            if (stepsChanged) {   // step count changed: keep the motion of both engines
+            if (stepsChanged) {   // step count changed: keep the motion
               const double ratio = double(d.K) / K_;
               const auto c = core_.cur(), p = core_.prev();
               const std::vector<float> cur(c.begin(), c.end());
@@ -323,12 +308,10 @@ void GridSim::onMessage(const GridMsg &msg) {
               retime(cur.data(), prev.data(), prev.data(), cur.size(), ratio);
               core_.setState(cur, prev, lastLaplacian(prev));
               core_.retimeSticks(ratio);
-              if (modal_) modal_->retime(ratio);
               K_ = d.K;
             }
             rampTo(ex_, spec_, d.P.data(), P_.empty() ? nullptr : P_.data(), fs_, stepsChanged);
             P_ = d.P;
-            if (modal_) modal_->setParams(P_.data(), K_, fs_);
           },
           [&](const GridHit &d) {
             Hit h = d.h;
@@ -342,10 +325,7 @@ void GridSim::onMessage(const GridMsg &msg) {
             ex_.fpos[1] = d.pos[1];
             if (d.rub != 0) ex_.rub = std::max(ex_.rub, d.rub);
           },
-          [&](const GridMic &d) {
-            ex_.mk = d.mk;
-            if (modal_) modal_->setMic(int(d.mk));
-          },
+          [&](const GridMic &d) { ex_.mk = d.mk; },
           [&](const GridAct &d) {   // the hi-hat pedal: new target and rate
             if (d.z) ex_.act.z = *d.z;
             if (d.v) ex_.act.v = *d.v;
@@ -356,7 +336,6 @@ void GridSim::onMessage(const GridMsg &msg) {
             core_.reset();
             bridge_.clear();
             bridged_ = 0;
-            if (modal_) modal_->reset();
           },
       },
       msg);
@@ -377,7 +356,6 @@ float bridgeAt(const std::vector<float> &b, std::size_t i, float x) {
 float GridSim::nextRaw() {
   if (asleep_ || P_.empty()) return raw_.back();
   Excitation ex = ex_;
-  if (engine_ == "modal" && modal_->ready()) return ModalEngine(*modal_).run(1, ex)[0];
   if (!scratch_) scratch_ = std::make_unique<Core>(spec_);
   scratch_->copyFrom(core_);
   const float x = scratch_->run(1, P_.data(), ex, K_, fs_)[0];
@@ -439,7 +417,7 @@ void GridSim::newStep(double fs, unsigned K) {
   float two[2] = {before(line, 2 * was / fs), before(line, was / fs)};
   if (spec_.stick && fs != was) {   // what is in the air is laid out by the old samples: the old rate plays it out
     std::vector<float> on;
-    if (!asleep_ && !P_.empty() && engine_ == "grid") on = goesOn(fs);
+    if (!asleep_ && !P_.empty()) on = goesOn(fs);
     bridge_ = std::move(on);
     bridged_ = 0;
     core_.hush();
@@ -455,7 +433,6 @@ void GridSim::newStep(double fs, unsigned K) {
       retime(w.data(), wo.data(), wo.data(), w.size(), ratio);
     }
     core_.setState(c, p, lastLaplacian(p));
-    if (modal_) modal_->retime(ratio);
   }
   core_.retimeSticks(ratio);
   const double k = fs / was;   // the hits, in samples
@@ -478,7 +455,6 @@ void GridSim::rebuild(const GridSetup &d) {
   // a late hit: the session does not send it again (as StringSim::rebuild)
   std::erase_if(ex_.hits, [&](const Hit &h) { return d.again && h.at && *h.at > *d.again; });
   const unsigned G = core_.grid().G;
-  cfg_ = d.cfg;
   Grid grid = buildGrid(spec_, d.G, d.R, d.shape, d.own);
   if (d.G == G && d.R == R_ && d.shape == shape_ && grid.inside == core_.grid().inside && grid.fields == core_.grid().fields) {
     newStep(d.fs, d.K);
@@ -488,15 +464,10 @@ void GridSim::rebuild(const GridSetup &d) {
       if (d.actW) ex_.act.w = *d.actW;
     }
     ex_.mk = d.mk;
-    if (modal_) modal_->setMic(int(d.mk));
     return;
   }
   // another grid: at rest, with the hits not yet begun and the finger where they were on the instrument
   std::erase_if(ex_.hits, [&](const Hit &h) { return h.startS < ex_.samp; });
-  modal_.reset();
-  airy_.reset();
-  engine_ = "grid";
-  since_ = 0;
   newStep(d.fs, d.K);
   bridge_.clear();
   bridged_ = 0;
@@ -511,7 +482,6 @@ void GridSim::rebuild(const GridSetup &d) {
   R_ = d.R;
   shape_ = d.shape;
   core_.setup(std::move(grid));
-  core_.setStress(nullptr);
   std::fill(raw_.begin(), raw_.end(), 0.0f);
   rated(fs_);
   ex_.frad = d.frad;
@@ -521,7 +491,7 @@ void GridSim::rebuild(const GridSetup &d) {
 }
 
 std::span<const float> GridSim::produce(unsigned n) {
-  const auto x = step(n);
+  const auto x = core_.run(n, P_.data(), ex_, K_, fs_);
   if (x.size() > obuf_.size()) obuf_.assign(2 * x.size(), 0.0f);
   std::copy(x.begin(), x.end(), obuf_.begin());
   overlay(obuf_.data(), x.size());
@@ -532,34 +502,7 @@ std::span<const float> GridSim::produce(unsigned n) {
   return {obuf_.data(), x.size()};
 }
 
-std::span<const float> GridSim::step(unsigned L) {
-  ModalEngine *m = modal_ && modal_->ready() ? modal_.get() : nullptr;
-  if (engine_ == "modal" && (!m || needsGrid(spec_, P_.data(), ex_, L))) {
-    if (m) {
-      const GridState s = m->toGrid();
-      core_.setState(s.cur, s.prev, s.carries, s.e);
-    }
-    engine_ = "grid";
-    since_ = 0;
-  }
-  if (engine_ == "grid") {
-    const auto out = core_.run(L, P_.data(), ex_, K_, fs_);
-    gridRan_ = true;
-    since_ += L / fs_;
-    if (m && canUseModes(spec_, P_.data(), core_.grid(), ex_, core_.cur().data(), core_.prev().data(), since_, L,
-                         m->ctx())) {
-      m->fromGrid(core_.cur().data(), core_.prev().data());
-      m->setGlow(core_.energy().data());
-      engine_ = "modal";
-    }
-    return out;
-  }
-  const auto out = m->run(L, ex_);
-  advance(ex_, L, fs_);
-  return out;
-}
-
-void GridSim::report(unsigned L) {
+void GridSim::report(unsigned) {
   Report r;
   r.load = load();
   if (asleep_) {
@@ -568,61 +511,25 @@ void GridSim::report(unsigned L) {
     post_(r);
     return;
   }
-  if (engine_ == "modal") {
-    const auto [u, e] = modal_->field(pm::exp((-double(VIS_BLOCKS) * L) / (engine::glowTime * host_.rate)));
-    r.u.assign(u.begin(), u.end());
-    r.e.assign(e.begin(), e.end());
-  } else {
-    const auto u = core_.cur(), e = core_.energy();
-    r.u.assign(u.begin(), u.end());
-    r.e.assign(e.begin(), e.end());
-  }
-  r.engine = gridRan_ ? "grid" : engine_;
-  r.modes = modal_ ? modal_->count() : 0;
-  gridRan_ = false;   // report the grid if it ran at all since the last report
+  const auto u = core_.cur(), e = core_.energy();
+  r.u.assign(u.begin(), u.end());
+  r.e.assign(e.begin(), e.end());
+  r.engine = "grid";
   post_(r);
 }
 
-Inspection GridSim::stateAt(unsigned a, unsigned n) {
+Inspection GridSim::stateAt(unsigned a, unsigned) {
   Inspection s;
-  const Grid &g = core_.grid();
-  s.G = g.G;
-  ModalEngine *m = modal_ && modal_->ready() ? modal_.get() : nullptr;
-  // the engine this batch runs on: step()'s choice (asleep, n = 0: as it is)
-  const bool grid = engine_ == "grid" || (n && (!m || needsGrid(spec_, P_.data(), ex_, n)));
-  std::optional<ModalEngine> mc;
-  if (m) mc.emplace(*m);
+  s.G = core_.grid().G;
+  s.engine = "grid";
+  if (!scratch_) scratch_ = std::make_unique<Core>(spec_);
+  scratch_->copyFrom(core_);
   Excitation ex = ex_;
-  if (grid) {
-    if (!scratch_) scratch_ = std::make_unique<Core>(spec_);
-    scratch_->copyFrom(core_);
-    if (engine_ == "modal" && mc) {   // this batch hands over to the grid first
-      const GridState st = mc->toGrid();
-      scratch_->setState(st.cur, st.prev, st.carries, st.e);
-    }
-    if (a) scratch_->run(a, P_.data(), ex, K_, fs_);
-    const auto u = scratch_->cur(), up = scratch_->prev(), e = scratch_->energy();
-    s.u.assign(u.begin(), u.end());
-    s.up.assign(up.begin(), up.end());
-    s.e.assign(e.begin(), e.end());
-    if (mc) mc->fromGrid(s.u.data(), s.up.data());   // the modes' share of the grid's motion
-    s.engine = "grid";
-  } else {
-    if (a) mc->run(a, ex);
-    const auto [u, e] = mc->field(1);
-    s.u.assign(u.begin(), u.end());
-    s.e.assign(e.begin(), e.end());
-    s.engine = "modal";
-  }
-  if (mc) {
-    const unsigned M = std::min<unsigned>(mc->count(), unsigned(mc->x().size()));   // the modes in use (audible)
-    s.x.assign(mc->x().begin(), mc->x().begin() + M);
-    s.y.assign(mc->y().begin(), mc->y().begin() + M);
-    const Bank &b = mc->bank();
-    s.freqs.resize(mc->count());
-    for (unsigned i = 0; i < s.freqs.size(); i++)
-      s.freqs[i] = float(std::acos(std::clamp(double(b.cos[i]), -1.0, 1.0)) * b.fs * b.K / (2 * std::numbers::pi));
-  }
+  if (a) scratch_->run(a, P_.data(), ex, K_, fs_);
+  const auto u = scratch_->cur(), up = scratch_->prev(), e = scratch_->energy();
+  s.u.assign(u.begin(), u.end());
+  s.up.assign(up.begin(), up.end());
+  s.e.assign(e.begin(), e.end());
   return s;
 }
 

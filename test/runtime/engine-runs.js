@@ -22,16 +22,6 @@ export async function page() {
   return { M, call, str: (p) => M.UTF8ToString(p) };
 }
 
-/** The modes the page asked for (the request's bytes), solved by the other module and handed over. */
-function solve({ M, call, str }, p, en, b) {
-  const dv = new DataView(b.buffer), s = (o) => { const n = dv.getUint32(o, true); return [new TextDecoder().decode(b.subarray(o + 4, o + 4 + n)), o + 4 + n]; };
-  const [key, o1] = s(0), [inst, o2] = s(o1), G = dv.getUint32(o2, true), R = dv.getFloat64(o2 + 4, true), [shape] = s(o2 + 12);
-  en.with([inst, shape], (a, na, b2, nb) => en.check(en.x.en_solve(a, na, G, R, b2, nb)));
-  const [solved] = en.out(), q = M._malloc(solved.length);
-  M.HEAPU8.set(solved, q);
-  try { assert.ok(call('pg_provide', p, key, q, solved.length), str(M._pg_error())); } finally { M._free(q); }
-}
-
 /** A run of the session: the pieces built, the master posted, the gestures given; then n blocks rendered. */
 export async function run({ local, pieces, gestures, blocks, seed = 1 }) {
   const { M, call, str } = await page();
@@ -40,16 +30,12 @@ export async function run({ local, pieces, gestures, blocks, seed = 1 }) {
   assert.ok(p, str(M._pg_error()));
   const mix = local ? null : en.check(en.x.en_mix_new(RATE));
   const seen = new Set();
-  /** Deliver what the page said: to the mix (its bytes), modes requests (solved by the other module). */
+  /** Deliver what the page said: to the mix. */
   const deliver = () => {
     for (let i = 0; i < M._pg_out_count(p); i++) {
       const ptr = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(ptr, ptr + M._pg_out_len(p, i));
-      if (M._pg_out_tag(p, i) === 0) {
-        seen.add(head(b).kind);
-        en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
-      } else {
-        solve({ M, call, str }, p, en, b);
-      }
+      seen.add(head(b).kind);
+      en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
     }
     M._pg_out_clear(p);
   };
@@ -89,8 +75,7 @@ export async function rebuiltAt({ piece = 'bass', gestures = NOTE, lag = 0, at =
   const deliver = () => {
     for (let i = 0; i < M._pg_out_count(p); i++) {
       const ptr = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(ptr, ptr + M._pg_out_len(p, i));
-      if (M._pg_out_tag(p, i) === 0) en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
-      else solve({ M, call, str }, p, en, b);
+      en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
     }
     M._pg_out_clear(p);
   };

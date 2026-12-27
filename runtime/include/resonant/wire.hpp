@@ -51,9 +51,6 @@ Bytes encode(const FromMix &m);
 /** Throws std::runtime_error on bytes that are not a whole message. */
 ToMix decodeToMix(std::span<const std::uint8_t> b);
 FromMix decodeFromMix(std::span<const std::uint8_t> b);
-/** A grid's modes, from the modes worker to the page's session. */
-Bytes encodeSolved(const Session::Solved &s);
-Session::Solved decodeSolved(std::span<const std::uint8_t> b);
 
 /** The session's end: Audio whose calls become bytes sent; receive() takes the mix's bytes back. */
 class WireAudio : public Audio {

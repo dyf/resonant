@@ -1,8 +1,7 @@
 // The band as the engine sees it (src/core): the mix (mixer.js), the voices that play each piece on the CPU
 // (voices.js: their CPU half), the session that keeps the kit's pieces, their settings and voices and turns gestures
 // and control changes into what the voices do (session.js), and the offline renderer that drives it by sample time
-// (offline.js). Everything here is synchronous: where the JavaScript awaits a voice's modes (built in a worker),
-// building queues the solve and settle() runs it, which is where the offline renderer waits for them too.
+// (offline.js). Everything here is synchronous.
 #pragma once
 #include <atomic>
 #include <array>
@@ -240,11 +239,6 @@ class Voice {
   virtual void call(std::string_view) {}
   virtual void setMic(std::array<double, 2>) {}
   virtual void clear() {}
-  /** The modes this voice waits for (a grid instrument with modes, since its last build): solved by settle(). */
-  virtual bool wantsModes() const { return false; }
-  /** Whether the modes it waits for are solved (the session's cache has them). */
-  virtual bool modesReady() const { return false; }
-  virtual void loadModes() {}
   /** Simulate ahead of the clock (the GPU's voices; the CPU's run in the mix). */
   virtual void tick(const Clock &) {}
   /** Its last batch was as long as one may be and it still isn't as far ahead as it should: it wants another. */
@@ -344,8 +338,6 @@ class Session {
   std::vector<std::function<void()>> drumsAhead(const std::vector<std::string> &pieces);
   /** Rebuild every voice, first (if given) one piece. */
   void buildAll(const std::string &first = {});
-  /** Solve every mode set a voice waits for and hand it over (the JavaScript's settle). */
-  void settle();
   Voice *voiceFor(const std::string &piece);
   Voice *voice(const std::string &piece);
   /** A gesture for a piece; nullptr if it could not play. */
@@ -369,25 +361,6 @@ class Session {
   /** The pieces with voices, in the order they were first built. */
   std::vector<std::string> pieces() const;
   double rand() { return random_(); }
-  /** Modes solved so far, by instrument and grid (src/modal/solver.js caches the same way). */
-  struct Solved {
-    std::shared_ptr<const Modes> modes;
-    std::shared_ptr<const Operators> ops;
-    std::shared_ptr<const StressModes> airy;
-  };
-  const Solved &solve(const Spec &spec, const Grid &grid);
-  bool cached(const Spec &spec, const Grid &grid) const;
-  /** Whether settle() has run: the render has started. */
-  bool settled() const { return settled_; }
-  /**
-   * Modes solved elsewhere (the page's modes worker): from now on a voice that needs modes not cached asks for them
-   * (by key, once), and they are loaded when provide() brings them, as the JavaScript's solver does.
-   */
-  using ModesRequest = std::function<void(const std::string &key, const Spec &spec, const Grid &grid, const std::string &shape)>;
-  void solveElsewhere(ModesRequest request);
-  void provide(const std::string &key, Solved s);
-  /** A voice's modes are wanted: asked for, if they are solved elsewhere and not yet cached or asked for. */
-  void need(const Spec &spec, const Grid &grid, const std::string &shape);
   /** A report from a voice's sim, by the voice's id. */
   void onReport(const std::string &id, const Report &r);
   Voice *voiceById(const std::string &id);
@@ -403,16 +376,7 @@ class Session {
   std::vector<std::pair<std::string, std::unique_ptr<Voice>>> voices_;
   unsigned vid_ = 0;
   Seeded random_;
-  std::map<std::string, Solved> solved_;
-  bool settled_ = false;
-  ModesRequest request_;
-  std::vector<std::string> asked_;
 };
-
-/** The key modes are cached under: the instrument and the grid's size (not its shape), as src/modal/solver.js. */
-std::string solveKey(const Spec &spec, const Grid &grid);
-/** Solve a grid's modes: its operators probed, the modes up to the instrument's bound, the stress modes. */
-Session::Solved solveFor(const Spec &spec, const Grid &grid);
 
 /**
  * The offline renderer (src/core/offline.js): a session driven by sample time. Events reach the voices with their

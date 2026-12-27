@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { makeExcitation, addHit } from '../../src/engine/params.js';
-import { cpuCore, coupledCore, goldens, maxAbs, rms } from './helpers.js';
+import { cpuCore, coreOn, goldens, maxAbs, rms } from './helpers.js';
 
 for (const g of goldens()) {
   test(`CPU engine matches the NumPy reference: ${g.name}`, async () => {
@@ -12,7 +12,7 @@ for (const g of goldens()) {
     assert.equal(grid.ix.length, g.cells, 'same inside cells as the reference');
     const P = spec.setParams(g.ui, g.fs, g.K, g.R);
     for (const n of spec.params) assert.ok(Math.abs(P[n] - g.params[n]) <= 1e-12 + 1e-9 * Math.abs(g.params[n]), `param ${n}`);
-    const core = await coupledCore(spec, grid);
+    const core = coreOn(spec, grid);
     const ex = makeExcitation(); ex.mk = g.mic;
     for (const h of g.hits) addHit(ex, h, h.startS);
     const out = [];
@@ -38,7 +38,7 @@ test('cymbal: hard rolls at maximum thickness and wash fade away afterwards', as
   const spec = INSTRUMENTS.cymbal, ui = { tension: 1, damp: 0, wash: 1 };
   const level = (a, t) => rms(a, Math.round(t * 48000), 4800);
   for (const [G, amp] of [[28, 0.5], [28, 1.5], [40, 0.5]]) {        // 0.5 is the page's strongest hit; 1.5 is margin
-    const R = (12 * G) / 28, grid = buildGrid(spec, G, R, ui), core = await coupledCore(spec, grid);
+    const R = (12 * G) / 28, grid = buildGrid(spec, G, R, ui), core = coreOn(spec, grid);
     // the grid's own step count (the plate per cell is softer on a coarser grid: fewer steps)
     const K = spec.steps(ui, 48000, R), P = spec.setParams(ui, 48000, K, R), ex = makeExcitation(); ex.mk = grid.ix[grid.ix.length >> 2];
     const out = [];

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { makeExcitation, addHit, makeOutput } from '../../src/engine/params.js';
-import { coupledCore, rms } from './helpers.js';
+import { coreOn, rms } from './helpers.js';
 
 const spec = INSTRUMENTS.hihat, G = 72, R = spec.grid.cpu.R, fs = 48000;
 const grid = buildGrid(spec, G, R, {});
@@ -12,7 +12,7 @@ const pairs = [...grid.ix].filter((k) => grid.fields.gap[k] < 1e8 && grid.inside
 
 /** Play a script of events ({at: seconds, hit?: strength, pedal?, rate?: Hz}) and record output and worst overlap. */
 async function play(ui, script, seconds, set = {}) {
-  const K = spec.steps(ui, fs, R), P = { ...spec.setParams(ui, fs, K, R), ...set }, core = await coupledCore(spec, grid), ex = makeExcitation(), out = makeOutput(spec, fs);
+  const K = spec.steps(ui, fs, R), P = { ...spec.setParams(ui, fs, K, R), ...set }, core = coreOn(spec, grid), ex = makeExcitation(), out = makeOutput(spec, fs);
   const z = spec.rodTarget(script[0]?.pedal0 ?? 0); Object.assign(ex.act, { z, v: 0, T: z, w: 2 * Math.PI * 12 });
   ex.mk = grid.ix[0];
   for (let b = 0; b < 40; b++) core.run(128, P, ex, K, fs);                      // settle

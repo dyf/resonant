@@ -6,7 +6,7 @@
  *
  * What the rewrite changes, per instrument:
  *   - its storage buffers become regions of three shared ones: rw (state, tape, carries, stress-weighted fields),
- *     ro (fields, stress modes / mask), rou (the inside-cell list); bases are constants
+ *     ro (fields, the inside-cell mask), rou (the inside-cell list); bases are constants
  *   - its parameter block becomes its own uniform binding, Q_i
  *   - its workgroup memory becomes a region of one shared array W: only one instrument runs in a workgroup, so they
  *     overlap, and the kit needs only the largest instrument's (the drum's two grids fill all 32 KB). The u32
@@ -22,8 +22,7 @@ import { EAR_WGSL } from './stick.js';
 import { tokens, text, closing, declarations, isName } from './wgsl-tokens.js';
 import { ph, expand, kernelNumbers } from './wgsl-template.js';
 
-/** Where an instrument's data sits in the shared buffers (in 4-byte words). */
-export const KIT_BUFFERS = ['rw', 'ro', 'rou'];
+/** Which shared buffer holds each of an instrument's regions. */
 export const STORAGE = { st: 'rw', tape: 'rw', cr: 'rw', cp: 'rw', fld: 'ro', psi: 'ro', md: 'ro', ix: 'rou' };   // md, ix: a kick's model
 
 const MATH_NAMES = new Set(declarations(tokens(MATH_WGSL)).map((d) => d.name));

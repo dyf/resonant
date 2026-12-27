@@ -3,8 +3,7 @@
  * runtime/src/core.cpp), generated from the same instrument definitions: the same grid, the same hits, fingers,
  * pedal and retunings must make the same sound, within a tolerance (docs/native.md, module 10; this was the
  * browser harness's test_gpu_matches_cpu). Each instrument alone; several as one kit, a voice joining mid-run (the
- * kit rebuilt, the others' state carried across); a step-length change (retime); a state written in (as the modes
- * hand over). The crash is chaotic, so it must match tightly at first and loosely after.
+ * kit rebuilt, the others' state carried across); a step-length change (retime). The crash is chaotic, so it must match tightly at first and loosely after.
  * Skipped without the webgpu package, without a GPU, or without the runtime's GPU build (npm run runtime).
  */
 import { test } from 'node:test';
@@ -12,8 +11,6 @@ import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { buildGrid } from '../../src/engine/grid.js';
 import { layout, makeExcitation, packParams, addHit, retime, carriesFor, rampTo } from '../../src/engine/params.js';
-import { airyModes } from '../../src/engine/coupling.js';
-import { probeOperators } from '../../src/modal/modes.js';
 import { gpuSkip, openGpu, settle, withHeap, takeBatches } from './gpu-helpers.js';
 import { rt, specIndex, withStr, cppCore } from '../engine.js';
 
@@ -69,22 +66,16 @@ CASES['hihat-chick-crash'] = chaotic(hihat(72, 34.875, { ...HH, wash: 1.0 }, 0.9
 for (const [name, wash] of [['cymbal-retime', 0], ['cymbal-retime-crash', 1]])
   CASES[name] = { ...scenario('cymbal', 28, 12, { ...UI, wash }, HEARD), batches: [{ k: 40 }, { k: 40, K: 3 }, { k: 40, K: 6 }, { k: 40, K: 4 }] };
 
-/** A scenario's voice: its grid, stress modes and excitation (one for each side). */
+/** A scenario's voice: its grid and excitation (one for each side). */
 function voice(sc) {
   const spec = INSTRUMENTS[sc.instrument], grid = buildGrid(spec, sc.G, sc.R, sc.ui);
-  let airy = null;
-  if (spec.coupling) {
-    let L = null;
-    if (spec.coupling.kind !== 'stretch') { const p = cppCore(spec); L = probeOperators(p, spec, grid).L; p.close(); }
-    airy = airyModes(L, grid, spec.coupling.airyModes, spec.coupling.kind);
-  }
   const fresh = () => {
     const ex = makeExcitation(); ex.mk = grid.ix[Math.floor(grid.ix.length * sc.mic)]; ex.frad = 0.05 * sc.R;
     if (sc.act) Object.assign(ex.act, sc.act);
     for (const h of sc.hits) addHit(ex, h, h.startS);
     return ex;
   };
-  return { sc, spec, grid, airy, fresh, lay: layout(spec) };
+  return { sc, spec, grid, fresh, lay: layout(spec) };
 }
 const steer = (ex, b) => {
   if (b.act) Object.assign(ex.act, b.act);   // the pedal: a new target and rate
@@ -102,7 +93,7 @@ function controls(v) {
 /** The CPU's run of a scenario. */
 function onCpu(v) {
   const core = cppCore(v.spec), ex = v.fresh(), out = [], { P, retune } = controls(v);
-  core.setup(v.grid, v.sc.ui.shape); core.setAiry(v.airy);
+  core.setup(v.grid, v.sc.ui.shape);
   let K = v.spec.stepsPerSample.gpu;
   for (const b of v.sc.batches) {
     steer(ex, b);
@@ -120,7 +111,6 @@ function onCpu(v) {
 /** A GPU voice for a scenario, in the kit. */
 function gpuVoice(v) {
   const h = withStr(v.sc.ui.shape ?? 'default', (sh) => rt._rs_gpu_add_voice(specIndex(v.spec.id), v.sc.G, v.sc.R, sh));
-  if (v.spec.coupling?.kind === 'stretch') rt._rs_gpu_set_airy(h);
   return { ...v, h, ex: v.fresh(), K: v.spec.stepsPerSample.gpu, ctl: controls(v), out: [] };
 }
 /** One batch for a GPU voice (inside a frame, or a frame of its own). */
@@ -232,22 +222,3 @@ for (const [name, scs] of Object.entries(KITS)) {
     } finally { for (const x of vs) if (x.g) rt._rs_gpu_release(x.g.h); }
   });
 }
-
-test('the GPU matches the CPU from a state written in (as the modes hand over)', { skip }, async () => {
-  await openGpu();
-  const sc = { ...CASES['cymbal-clean'], hits: [] }, v = voice(sc), NN = v.grid.NN;
-  const cur = new Float32Array(NN), prev = new Float32Array(NN);
-  for (const c of v.grid.ix) { const x = (c % v.grid.G) / v.grid.G - 0.5, y = Math.floor(c / v.grid.G) / v.grid.G - 0.5; cur[c] = 1e-3 * Math.cos(9 * x) * Math.cos(7 * y); prev[c] = 0.98 * cur[c]; }
-  const g = gpuVoice(v);
-  try {
-    withHeap([cur, prev], (c, p) => rt._rs_gpu_write_state(g.h, c, p, 0, 0, -1));
-    const b = { k: 600 };
-    dispatch(g, b); await settle();
-    g.out.push(...takeBatches(g.h).flatMap((x) => [...x.s]));
-    const core = cppCore(v.spec), ex = v.fresh();
-    core.setup(v.grid, sc.ui.shape); core.setAiry(v.airy);
-    core.setState({ cur, prev, carries: carriesFor(v.spec, v.grid, cur, prev) });
-    close('written in', g.out, [...core.run(b.k, controls(v).P(v.spec.stepsPerSample.gpu), ex, v.spec.stepsPerSample.gpu, fs)], { tol: 2e-2 });   // (it starts at full speed: as sharp a push as there is)
-    core.close();
-  } finally { rt._rs_gpu_release(g.h); }
-});

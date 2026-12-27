@@ -210,7 +210,7 @@ def test_gpu_references():
 @pytest.mark.skipif(not R.EXE.exists(), reason='needs the native runtime: npm run runtime')
 @pytest.mark.parametrize('G', [40, 48, 56])
 def test_one_grid_size_one_plate(G):
-    """A grid size given to both backends is the same plate on both: the ride without wash (linear: its modes, no
+    """A grid size given to both backends is the same plate on both: the ride without wash (linear: no
     chaos) sounds the same, window by window. With the cymbal's two R / G apart the mic and the strokes sat elsewhere on
     the plate, the GPU 14-19% louder at these sizes; measured now within 0.1%."""
     hits = [{'t': 0.01, 'piece': 'ride', 'gesture': 'strike', 'vel': 1}, {'t': 0.3, 'piece': 'ride', 'gesture': 'strike', 'vel': 0.6}]

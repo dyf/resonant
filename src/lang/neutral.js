@@ -293,4 +293,3 @@ export function compile(src, opts) {
   if (!src || !src.trim()) return '';
   return write(parse(src, opts), opts);
 }
-export { parse as parseNeutral };

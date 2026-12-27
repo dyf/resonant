@@ -1,8 +1,7 @@
 // The engine as the page holds it (docs/native.md, step 4): engine-page, built by Emscripten with its JavaScript (the
 // GPU's WebGPU comes through emdawnwebgpu). The session, its voices and the GPU's live here; the mix is in the audio
-// worklet, the CPU voices simulate there or in voice threads (runtime/engine/engine.cpp), and modes are solved in the
-// modes worker: what goes to them leaves through the outbox as bytes, what comes back arrives by pg_receive and
-// pg_provide. src/app/engine.js is the page's side of this.
+// worklet, and the CPU voices simulate there or in voice threads (runtime/engine/engine.cpp): what goes to them leaves
+// through the outbox as bytes, what comes back arrives by pg_receive. src/app/engine.js is the page's side of this.
 //
 // local: the mix in here instead (pg_render), every message still crossing the wire: the same as the page's threads
 // would make of it, for tests.
@@ -13,10 +12,10 @@
 #include <string>
 #include <vector>
 
+#include "resonant/eigh.hpp"
 #include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
 #include "resonant/kick.hpp"
-#include "resonant/modes.hpp"
 #include "resonant/score.hpp"
 #include "resonant/session.hpp"
 #include "resonant/wire.hpp"
@@ -31,13 +30,6 @@ using namespace resonant;
 
 namespace {
 
-/** What the page has to say: to the mix (bytes), a modes request (key, instrument, G, R, shape). */
-enum Tag : int { TO_MIX = 0, SOLVE = 1 };
-struct Out {
-  int tag;
-  Bytes b;
-};
-
 std::string error;
 template <class F>
 bool guard(F &&f) {
@@ -50,16 +42,6 @@ bool guard(F &&f) {
     error = "the engine failed";
   }
   return false;
-}
-
-void putString(Bytes &b, const std::string &s) {
-  const auto n = std::uint32_t(s.size());
-  b.insert(b.end(), reinterpret_cast<const std::uint8_t *>(&n), reinterpret_cast<const std::uint8_t *>(&n) + 4);
-  b.insert(b.end(), s.begin(), s.end());
-}
-template <class T>
-void putNumber(Bytes &b, T x) {
-  b.insert(b.end(), reinterpret_cast<const std::uint8_t *>(&x), reinterpret_cast<const std::uint8_t *>(&x) + sizeof x);
 }
 
 std::string jstr(const std::string &s) {
@@ -155,26 +137,16 @@ struct Page {
         audio(rate, [this] { return now; },
               [this, local](Bytes b) {
                 if (local) end->receive(b);
-                else out.push_back({TO_MIX, std::move(b)});
+                else out.push_back(std::move(b));
               }),
         end(local ? std::make_unique<MixEnd>(mixer, [this](Bytes b) { audio.receive(b); }) : nullptr),
-        session(audio, seed, gpu) {
-    session.solveElsewhere([this](const std::string &key, const Spec &spec, const Grid &grid, const std::string &shape) {
-      Bytes b;
-      putString(b, key);
-      putString(b, spec.id);
-      putNumber(b, std::uint32_t(grid.G));
-      putNumber(b, grid.R);
-      putString(b, shape);
-      out.push_back({SOLVE, std::move(b)});
-    });
-  }
+        session(audio, seed, gpu) {}
   double now = 0;
   Mixer mixer;   // local only
   WireAudio audio;
   std::unique_ptr<MixEnd> end;
   Session session;
-  std::vector<Out> out;
+  std::vector<Bytes> out;   // to the mix
   std::vector<float> lr;
   std::string text;
   // the GPU, once it opens
@@ -202,18 +174,13 @@ API void pg_rate(Page *p, double rate) { p->audio.setRate(rate); }
 API void pg_now(Page *p, double t) { p->now = t; }
 
 API unsigned pg_out_count(Page *p) { return unsigned(p->out.size()); }
-API int pg_out_tag(Page *p, unsigned i) { return p->out[i].tag; }
-API const std::uint8_t *pg_out_ptr(Page *p, unsigned i) { return p->out[i].b.data(); }
-API unsigned pg_out_len(Page *p, unsigned i) { return unsigned(p->out[i].b.size()); }
+API const std::uint8_t *pg_out_ptr(Page *p, unsigned i) { return p->out[i].data(); }
+API unsigned pg_out_len(Page *p, unsigned i) { return unsigned(p->out[i].size()); }
 API void pg_out_clear(Page *p) { p->out.clear(); }
 
 /** Bytes from the mix or a voice thread (wire.hpp FromMix: a report, a dropout). */
 API int pg_receive(Page *p, const std::uint8_t *b, std::size_t n) {
   return guard([&] { p->audio.receive({b, n}); });
-}
-/** A modes request's answer (key: the request's; the modes worker's bytes). */
-API int pg_provide(Page *p, const char *key, const std::uint8_t *b, std::size_t n) {
-  return guard([&] { p->session.provide(key, decodeSolved({b, n})); });
 }
 
 /** Build a piece's voice where the page placed it (backend: cpu, gpu; empty: as its settings say). Its id, or "". */

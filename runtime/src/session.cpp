@@ -12,8 +12,6 @@
 
 #include "resonant/geometry.hpp"
 #include "resonant/kick.hpp"
-#include "resonant/modes.hpp"
-#include "resonant/coupling.hpp"
 #include "resonant/params.hpp"
 #include "resonant/physics.hpp"
 #include "resonant/pmath.hpp"
@@ -440,13 +438,13 @@ void Voice::gesture(const Gesture &e) {
 
 namespace {
 
-/* A grid instrument (drum, cymbal, hi-hat, snare) on the CPU: grid and modes in its sim. */
+/* A grid instrument (drum, cymbal, hi-hat, snare) on the CPU, in its sim. */
 class GridVoice : public Voice {
  public:
   GridVoice(std::string id, const InstrumentDef &d, Session &s, const Spec &spec) : Voice(std::move(id), d, s), spec_(spec) {}
 
   bool configure(std::shared_ptr<Settings> ui, std::array<double, 2> mic) override {
-    const int c = ++cfg;
+    ++cfg;
     busy = true;
     setup(std::move(ui), mic);
     GridSetup d;
@@ -459,7 +457,6 @@ class GridVoice : public Voice {
     d.K = K_;
     d.frad = frad_;
     d.mk = mk_;
-    d.cfg = c;
     d.again = audio().now();
     if (act_) {
       // a pedal already down presses the cymbals from where they just touch (0): begun pressed, at rest and so
@@ -473,11 +470,6 @@ class GridVoice : public Voice {
     postMix();
     sendParams();
     busy = false;
-    // the modes: the JavaScript solves them behind a timer, which the offline renderer waits for only before it
-    // starts (settle); a rebuild after that gets them at once only if they are cached (by instrument and grid size)
-    modesFor_ = spec_.modal.on ? c : 0;
-    if (modesFor_) session_.need(spec_, grid_, ui_->word("shape", ""));
-    if (modesFor_ && session_.settled() && session_.cached(spec_, grid_)) loadModes();
     return true;
   }
   void update() override {
@@ -491,17 +483,8 @@ class GridVoice : public Voice {
     send(GridMic{mk_});
   }
   void clear() override { send(Clear{}); }
-  bool wantsModes() const override { return modesFor_ != 0; }
-  bool modesReady() const override { return session_.cached(spec_, grid_); }
   std::vector<double> controlParams() const override { return {P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size())}; }
   unsigned maxGrid() const override { return spec_.kernels.gmax(); }
-  void loadModes() override {
-    const int c = modesFor_;
-    modesFor_ = 0;
-    if (c != cfg) return;
-    const Session::Solved &m = session_.solve(spec_, grid_);
-    send(GridModes{c, m.modes, m.ops, m.airy});
-  }
 
  protected:
   void strike(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) override {
@@ -546,7 +529,6 @@ class GridVoice : public Voice {
   std::uint32_t mk_ = 0;
   std::optional<std::pair<double, double>> act_;
   std::optional<std::array<double, 2>> fpos_;
-  int modesFor_ = 0;
 };
 
 /** A two-head drum by its settings, its head shapes as high as its detail reaches (kHz; 0: it has no such setting). */
@@ -795,49 +777,6 @@ void Session::buildAll(const std::string &first) {
     if (p != first) build(p);
 }
 
-void Session::settle() {
-  // (modes solved elsewhere come when they come: provide())
-  if (!request_)
-    for (auto &[p, v] : voices_)
-      if (v->wantsModes()) v->loadModes();
-  settled_ = true;
-}
-
-std::string solveKey(const Spec &spec, const Grid &grid) {
-  char key[96];
-  std::snprintf(key, sizeof key, "%s:%u:%.17g", spec.id.c_str(), grid.G, grid.R);
-  return key;
-}
-
-Session::Solved solveFor(const Spec &spec, const Grid &grid) {
-  Core core(spec);
-  auto ops = std::make_shared<const Operators>(probeOperators(core, grid));
-  auto modes = std::make_shared<const Modes>(solveModes(ops->at("B"), ops->at("L"), grid, lambdaBound(spec)));
-  std::shared_ptr<const StressModes> airy;
-  if (spec.airyModes) airy = std::make_shared<const StressModes>(airyModes(ops->at("L"), grid, spec.airyModes, spec.coupling));
-  return {modes, ops, airy};
-}
-
-void Session::solveElsewhere(ModesRequest request) {
-  request_ = std::move(request);
-  settled_ = true;   // the page has no start to wait at: modes load as they come
-}
-
-void Session::need(const Spec &spec, const Grid &grid, const std::string &shape) {
-  if (!request_) return;
-  const std::string key = solveKey(spec, grid);
-  if (solved_.count(key) || std::find(asked_.begin(), asked_.end(), key) != asked_.end()) return;
-  asked_.push_back(key);
-  request_(key, spec, grid, shape);
-}
-
-void Session::provide(const std::string &key, Solved s) {
-  std::erase(asked_, key);
-  solved_[key] = std::move(s);
-  for (auto &[p, v] : voices_)
-    if (v->wantsModes() && v->modesReady()) v->loadModes();
-}
-
 Voice *Session::voiceById(const std::string &id) {
   for (auto &[p, v] : voices_)
     if (v->id == id) return v.get();
@@ -846,16 +785,6 @@ Voice *Session::voiceById(const std::string &id) {
 
 void Session::onReport(const std::string &id, const Report &r) {
   if (Voice *v = voiceById(id)) v->onReport(r);
-}
-
-bool Session::cached(const Spec &spec, const Grid &grid) const { return solved_.count(solveKey(spec, grid)) != 0; }
-
-const Session::Solved &Session::solve(const Spec &spec, const Grid &grid) {
-  // as src/modal/solver.js: cached by instrument and grid size (not shape)
-  const std::string key = solveKey(spec, grid);
-  auto it = solved_.find(key);
-  if (it != solved_.end()) return it->second;
-  return solved_[key] = solveFor(spec, grid);
 }
 
 Voice *Session::voiceFor(const std::string &piece) {
@@ -1221,7 +1150,6 @@ void Offline::start(const Json &scoreIn, bool stems) {
   if (mixer_.threads() > 1) mixer_.beside(s.drumsAhead(pieces));
   for (const std::string &p : pieces)
     if (!s.build(p)) throw std::runtime_error(p + ": could not build its voice");
-  s.settle();
   s.postMaster();
   const double last = events.empty() ? 0 : events.back()->num("t").value_or(0);
   const auto seconds = score.num("seconds");

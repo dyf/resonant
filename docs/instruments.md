@@ -336,8 +336,7 @@ to 12 kHz. All six are fitted as the bass's are, to a real guitar's open strings
 ## Playing a kit
 
 Every instrument that has been played stays alive as a **voice** (in the engine's session), whichever engine runs it:
-the grid on the GPU with modes on the page, the grid and modes on the CPU, or a modal assembly (the two-head
-drums, the strings) on either. Every kind has a CPU and a GPU voice (`runtime/src/session.cpp`,
+a grid, or a modal assembly (the two-head drums, the strings). Every kind has a CPU and a GPU voice (`runtime/src/session.cpp`,
 `gpu_voices.cpp`); the CPU side (`runtime/src/sim.cpp`) runs in a worker or the worklet. The modal GPU voices
 share one batching core (`GpuModal`): events at their samples, lowered into table writes and kernel events, a
 batch cut short where two events would write the same tables.
@@ -466,8 +465,7 @@ does it for them, so the page does no per-sample work.
 - Nothing above half the simulation rate is heard (16 kHz at 32 kHz).
 - The hi-hat's cymbals are flat plates (no bell, no cone), so only the outer
   rim band ever meets, and what stops the rest of the face when they are shut is
-  one loss, the same everywhere. No friction along the surfaces. There is no
-  modal hand-off: contact is always possible. Pressed together, the chattering
+  one loss, the same everywhere. No friction along the surfaces. Pressed together, the chattering
   rims are chaotic, so the GPU and the CPU agree on a stroke's first samples and
   its level, not every sample (`test/runtime/gpu.test.js`).
 - The kick's shell does not vibrate, and the beater makes no sound of its own. Its front mic hears only the heads' and port's

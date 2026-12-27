@@ -11,11 +11,8 @@
  * Module 1 (parameters) reads: id, params, ramps, finger (damp, push), output (pickup, gain).
  * Module 2 (grids) reads: fields, the geometry (kit.json carries its source; the C++ gets it compiled), the grid
  * sizes.
- * Module 4 (the grid core) reads: carries, the coupling (none, stretch, or von Karman with its number of stress
- * modes); the C++ gets each instrument's kernels (dist/kit.c) as function pointers.
- * Module 5 (mode shapes) reads: spec.modal, as data. Its functions of the parameters (coef, nonlinear) must each be
- * one parameter, which this checks and names by index; the bound on audible eigenvalues (kMin, through lambdaBound)
- * is a number per instrument, computed here.
+ * Module 4 (the grid core) reads: carries, the coupling (none or stretch); the C++ gets each instrument's kernels
+ * (dist/kit.c) as function pointers.
  * Modules 6 and 7 (the kick, the strings) read the assemblies (src/parts), in dist/kit_assemblies.inc: each one's counts, parameters,
  * states, per-mode arrays, other arrays (each one's size a count plus a constant, which this checks), outputs and
  * events, and its run function in dist/kit.c.
@@ -28,7 +25,6 @@ import { fileURLToPath } from 'node:url';
 import { INSTRUMENTS } from '../src/instruments/index.js';
 import { compileGeometry, cppGeometry, cppName } from '../src/lang/geometry.js';
 import { controlInputs, cppControl, cppControlName } from '../src/lang/control.js';
-import { lambdaBound } from '../src/modal/bank.js';
 import { DRUM2, SNARE2, DRUM2_CAP, DRUM2_CARRY } from '../src/parts/drum2.js';
 import { BASS, GUITAR } from '../src/parts/strings.js';
 import { kick } from '../src/instruments/kick.js';
@@ -75,44 +71,17 @@ export function assembliesInc(list = ASSEMBLIES) {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PICKUP = { displacement: 0, velocity: 1, acceleration: 2 };
-const COUPLING = { none: 'CouplingKind::none', stretch: 'CouplingKind::stretch', vk: 'CouplingKind::vk' };
+const COUPLING = { none: 'CouplingKind::none', stretch: 'CouplingKind::stretch' };
 const KERNELS = ['size', 'init', 'setG', 'gmax', 'addr', 'cur', 'reset', 'run', 'runPart'];
-
-/** The parameter (by index) that fn of the parameters returns, checked on two assignments; -1 without fn. */
-function paramOf(spec, fn, what) {
-  if (!fn) return -1;
-  const at = (f) => Object.fromEntries(spec.params.map((p, i) => [p, f(i)]));
-  const a = fn(at((i) => 1 + i / 64)), b = fn(at((i) => 7 + 3 * i));
-  const i = spec.params.findIndex((p, n) => a === 1 + n / 64 && b === 7 + 3 * n);
-  if (i < 0) throw new Error(`${spec.id}: modal.${what} must be one parameter, for the C++ runtime`);
-  return i;
-}
-
-/** spec.modal as data (null without one). */
-function modalData(spec) {
-  const m = spec.modal;
-  if (!m) return null;
-  const idx = (p) => { const i = spec.params.indexOf(p); if (i < 0) throw new Error(`${spec.id}: no parameter ${p}`); return i; };
-  const coef = (w) => paramOf(spec, (P) => m.coef(P)[w], `coef().${w}`);
-  const has = (w) => m.coef(Object.fromEntries(spec.params.map((p) => [p, 1])))[w] !== undefined;
-  return {
-    operators: Object.entries(m.operators).map(([name, op]) => ({ name, params: Object.entries(op.params).map(([p, v]) => [idx(p), v]), sign: op.sign })),
-    k: coef('k'), s0: coef('s0'), s1: coef('s1'), s2: has('s2') ? coef('s2') : -1, nonlinear: paramOf(spec, m.nonlinear, 'nonlinear'),
-    lambdaMax: lambdaBound(spec),
-    carries: Object.entries(m.carries ?? {}).map(([name, c]) => ({ name, op: c.op, of: c.of })),
-  };
-}
 
 export function kitData() {
   return Object.values(INSTRUMENTS).map((s) => ({
     id: s.id, params: s.params, ramps: s.ramps ?? [], finger: { damp: s.finger.damp, push: s.finger.push ?? 1 },
-    output: { pickup: PICKUP[s.output.pickup], gain: s.output.gain, near: s.output.near ?? 0, cancel: s.output.cancel ?? 0 },
+    output: { pickup: PICKUP[s.output.pickup], gain: s.output.gain, near: s.output.near ?? 0 },
     fields: s.fields, masks: Object.keys(compileGeometry(s).masks), geometry: s.geometry,
-    // min: the fewest cells across; fine: cells across on the CPU offline; tunedR: the R of the grid it was tuned on
-    grid: { cpu: s.grid.cpu, gpu: s.grid.gpu, min: s.grid.min ?? 16, fine: s.grid.fine ?? Math.max(s.grid.cpu.G, s.grid.gpu.G),
-      tunedR: ((s.grid.tuned ?? s.grid.gpu.G) * s.grid.gpu.R) / s.grid.gpu.G },
-    carries: s.carries ?? [], coupling: s.coupling ? { kind: s.coupling.kind, airyModes: s.coupling.airyModes } : null,
-    modal: modalData(s),
+    // min: the fewest cells across; fine: cells across on the CPU offline
+    grid: { cpu: s.grid.cpu, gpu: s.grid.gpu, min: s.grid.min ?? 16, fine: s.grid.fine ?? Math.max(s.grid.cpu.G, s.grid.gpu.G) },
+    carries: s.carries ?? [], coupling: s.coupling ? { kind: s.coupling.kind } : null,
     control: { inputs: controlInputs(s), extra: s.control.extra ?? [], steps: s.control.steps, params: s.control.params },
   }));
 }
@@ -124,14 +93,6 @@ const text = (v) => '"' + [...Buffer.from(v, 'utf8')].map((b) => (b >= 0x80 ? '\
 const num = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));
 const list = (xs) => `{${xs.map(str).join(', ')}}`;
 
-/** resonant::Modal's initialiser. */
-function modalInc(m) {
-  if (!m) return '{}';
-  const ops = m.operators.map((o) => `{${str(o.name)}, {${o.params.map(([i, v]) => `{${i}, ${num(v)}}`).join(', ')}}, ${num(o.sign)}}`).join(', ');
-  const carries = m.carries.map((c) => `{${str(c.name)}, ${str(c.op)}, ${c.of === 'prev'}}`).join(', ');
-  return `{true, {${ops}}, ${m.k}, ${m.s0}, ${m.s1}, ${m.s2}, ${m.nonlinear}, ${num(m.lambdaMax)}, {${carries}}}`;
-}
-
 /** C++ aggregate initialisers for resonant::Spec, one per instrument (runtime/include/resonant/spec.hpp). */
 export function specsInc(data) {
   const grid = (g) => `{${g.G}, ${num(g.R)}}`;
@@ -139,12 +100,10 @@ export function specsInc(data) {
     const spec = INSTRUMENTS[s.id];
     const own = compileGeometry(spec).fields, fieldsOf = (v) => s.fields.map((f) => cppName(spec, 'field', f, own[f][v] ? v : 'default')).join(', ');
     const masks = s.masks.map((v) => `{${str(v)}, ${cppName(spec, 'mask', v)}, {${fieldsOf(v)}}, ${spec.geometry.edge === 'free'}}`).join(', ');
-    return `{${str(s.id)}, ${list(s.params)}, ${list(s.ramps)}, ${num(s.finger.damp)}, ${num(s.finger.push)}, ${s.output.pickup}, ${num(s.output.gain)}, ${num(s.output.near)}, ${num(s.output.cancel)},\n` +
-      ` ${list(s.fields)}, {${masks}}, ${grid(s.grid.cpu)}, ${grid(s.grid.gpu)}, ${s.grid.min}, ${s.grid.fine}, ${num(s.grid.tunedR)},
+    return `{${str(s.id)}, ${list(s.params)}, ${list(s.ramps)}, ${num(s.finger.damp)}, ${num(s.finger.push)}, ${s.output.pickup}, ${num(s.output.gain)}, ${num(s.output.near)},\n` +
+      ` ${list(s.fields)}, {${masks}}, ${grid(s.grid.cpu)}, ${grid(s.grid.gpu)}, ${s.grid.min}, ${s.grid.fine},
 ` +
-      ` ${list(s.carries)}, ${COUPLING[s.coupling?.kind ?? 'none']}, ${s.coupling?.airyModes ?? 0},
-` +
-      ` ${modalInc(s.modal)},
+      ` ${list(s.carries)}, ${COUPLING[s.coupling?.kind ?? 'none']},
 ` +
       ` {${[...KERNELS.map((k) => `${s.id}_${k}`), s.coupling ? `${s.id}_vkInit` : 'nullptr'].join(', ')}},
 ` +

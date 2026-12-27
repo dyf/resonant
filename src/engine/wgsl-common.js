@@ -12,8 +12,8 @@ import { SHELL_SHAPES } from './shell.js';
  * per thread, which the path without subgroups writes before folding.
  */
 export const redFloats = (NA, WG) => Math.max(NA * Math.max(WG / 4, 32), WG);
-/** The most sums at once: stretching crash 3 (two SAV dot products and sum q^2), a shell its smooth shapes, von Karman its stress modes + 2. */
-export const sumsPerStep = (spec) => (spec.shell ? SHELL_SHAPES : spec.coupling.kind === 'stretch' ? 3 : spec.coupling.airyModes + 2);
+/** The most sums at once: stretching crash 3 (two SAV dot products and sum q^2), a shell its smooth shapes. */
+export const sumsPerStep = (spec) => (spec.shell ? SHELL_SHAPES : 3);
 
 /** Bindings every kernel declares (8, the split kernels' exchange, is added by them). */
 export const BINDINGS_WGSL = `@group(0) @binding(0) var<uniform> Q: Params;
@@ -52,9 +52,6 @@ fn hsh(x: u32) -> f32 {
   return f32(h) / 4294967295.0 * 2.0 - 1.0;
 }`;
 
-/** The stretching crash's slope terms (A: displacement in workgroup memory, row length G; mask bits MB). */
-export const STRETCH_WGSL = stretchWGSL();
-/** metal: MT holds the cells that stretch, not all those inside (src/engine/coupling.js cStretch). */
 /**
  * The cells a stretching plate's step reads, each read once and kept in registers: a workgroup's memory is what its threads
  * wait for. near(m)(dx, dy): the register's name in slot m, undefined for a cell further off. nearWGSL: the reads.

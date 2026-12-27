@@ -102,7 +102,7 @@ def test_while_stepping():
     assert [(o.piece, o.t) for o in got] == [(o.piece, o.t) for o in whole]
     for a, b in zip(got, whole):
         assert a.engine == b.engine and a.sample == b.sample
-        for k in ('u', 'up', 'e', 'x', 'y'):
+        for k in ('u', 'up', 'e'):
             assert (getattr(a, k) is None) == (getattr(b, k) is None) and (getattr(a, k) is None or np.array_equal(getattr(a, k), getattr(b, k))), (a.piece, a.t, k)
         assert a.arrays.keys() == b.arrays.keys() and all(np.array_equal(a.arrays[k], b.arrays[k]) for k in a.arrays)
 

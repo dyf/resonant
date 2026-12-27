@@ -44,33 +44,8 @@ struct Kernels {
   void (*vkInit)(void *S);            // the plate coupling's start (nullptr without one)
 };
 
-/** The plate coupling (src/engine/coupling.js): none, stretching, or von Karman through stress modes. */
-enum class CouplingKind { none = 0, stretch = 1, vk = 2 };
-
-/** One operator to probe (src/modal/modes.js): the parameters that switch it on (by index), and its sign. */
-struct Probe {
-  std::string name;
-  std::vector<std::pair<int, double>> params;
-  double sign;
-};
-/** A carried value rebuilt from the modes (the operator applied to the displacement now or before). */
-struct ModalCarry {
-  std::string name, op;
-  bool ofPrev;
-};
-/**
- * The linear part, for playing with modes (spec.modal; build/kit-data.js). One explicit step is
- *   (1 + s0) u' = 2u - (1 - s0) u_ - k B u + s1 L (u - u_) - s2 B (u - u_)
- * with k, s0, s1, s2 parameters (by index; s2 -1: none) and B, L probed. nonlinear: the plate coupling's strength
- * (-1: none).
- */
-struct Modal {
-  bool on = false;
-  std::vector<Probe> operators;
-  int k = -1, s0 = -1, s1 = -1, s2 = -1, nonlinear = -1;
-  double lambdaMax = 0;   // the largest eigenvalue that can ever be audible (src/modal/bank.js lambdaBound)
-  std::vector<ModalCarry> carries;
-};
+/** The plate coupling (src/engine/coupling.js): none, or stretching. */
+enum class CouplingKind { none = 0, stretch = 1 };
 
 /**
  * The controls as physics (spec.control, src/lang/control.js): the inputs (named controls, with their defaults, in
@@ -104,17 +79,13 @@ struct Spec {
   int pickup;                        // PickupKind
   double gain;
   double nearHz;                     // an acceleration pickup hears velocity as much there (pickupNear), 0: not at all
-  double cancelHz;                   // below it the plate's two faces cancel in the air (pickupCancel), 0: they don't
   std::vector<std::string> fields;   // per-cell fields, in the kernels' order
   std::vector<Outline> outlines;     // the first is the default
   GridSize cpu, gpu;                 // default grids
   unsigned coarsest;                 // the fewest cells across it is played on, whatever is asked for
   unsigned fine;                     // cells across on the CPU in an offline render (Session::fine)
-  double tunedR;                     // R of the grid the instrument was tuned on (grid.tuned, else the GPU's)
   std::vector<std::string> carries;  // per-cell values carried from step to step
   CouplingKind coupling;
-  unsigned airyModes;                // the stress modes the von Karman coupling wants
-  Modal modal;
   Kernels kernels;
   Control control;
   bool stick = false;                // struck by a stick and heard by a microphone in the air (src/engine/stick.js)

@@ -32,7 +32,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
 export const CPU_GRID_MAX = 128;
 
-/** Write the engine's C (every instrument's kernels, the modal and assembly engines, the DSP) to outDir/kit.c. */
+/** Write the engine's C (every instrument's kernels, the assembly engine, the DSP) to outDir/kit.c. */
 export function writeKitC(outDir = dist) {
   mkdirSync(outDir, { recursive: true });
   const cfgs = {};
@@ -62,13 +62,11 @@ export async function build() {
   const wasm = readFileSync(join(dist, 'runtime', 'engine.wasm'));
   const template = readFileSync(join(root, 'src/app/ui.html'), 'utf8');
   const worklet = await bundle('src/cpu/worklet.js', false);
-  const worker = await bundle('src/modal/worker.js', false);
   const voiceWorker = await bundle('src/cpu/voice-worker.js', false);
   for (const dev of [false, true]) {
     const app = await bundle('src/app/main.js', dev);
     const page = template
       .replace('{{WORKLET}}', () => worklet)
-      .replace('{{MODES_WORKER}}', () => worker)
       .replace('{{VOICE_WORKER}}', () => voiceWorker)
       .replace('{{WASM}}', () => wasm.toString('base64'))
       .replace('{{APP}}', () => app);

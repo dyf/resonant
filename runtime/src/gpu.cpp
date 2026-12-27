@@ -6,7 +6,6 @@
 #include <regex>
 #include <stdexcept>
 
-#include "resonant/coupling.hpp"
 #include "resonant/ears.hpp"
 #include "resonant/params.hpp"
 #include "resonant/shell.hpp"
@@ -15,6 +14,7 @@ namespace resonant {
 
 namespace {
 constexpr unsigned MAX_IN_FLIGHT = 3;
+constexpr double VK_EPS = 1e-12;   // src/engine/coupling.js
 // an instrument with a stick (src/engine/stick.js wgslStick: STICK_AT, SHELL_WAS, STICK_STATE, EAR_MOST, GPU_RING, LOW_RING, EAR_CROSS, EAR_ENTRIES)
 constexpr unsigned STICK_AT = 8, SHELL_WAS = 4 * 24 + STICK_SHAPES + 6, STICK_STATE = SHELL_WAS + 1, EAR_MOST = 384, GPU_RING = 2048, LOW_RING = 4096, STICK_ROWS = 2048;
 static_assert(STICK_CAPACITY == GPU_RING - EAR_MOST);
@@ -211,7 +211,7 @@ WGPUBuffer GpuEngine::buffer(std::size_t bytes, WGPUBufferUsage usage) const {
 /* ------------------------------ sizes ------------------------------ */
 
 namespace {
-unsigned sumsPerStep(const Spec &s) { return s.shell ? SHELL_SHAPES : s.coupling == CouplingKind::stretch ? 3 : s.airyModes + 2; }
+unsigned sumsPerStep(const Spec &s) { return s.shell ? SHELL_SHAPES : 3; }
 }  // namespace
 
 unsigned GpuEngine::wgFor(const Spec &spec) const { return spec.coupling != CouplingKind::none ? kitWG() : WG; }
@@ -260,7 +260,7 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   const unsigned EN = unsigned(k->grid.NN), ears = spec.stick ? earEntries(spec) * EN : 0;
   k->words[CP] = spec.stick ? GPU_RING * (EN + EN / 4 + (k->split ? 2 * EN : 0)) + LOW_RING / 4 * EAR_SHAPES + STICK_CAPACITY + STICK_ROWS * STICK_SHAPES : coupled ? 3 * NN : 0;
   k->words[FLD] = unsigned(spec.fields.size()) * NN;
-  k->words[PSI] = !coupled ? 0 : spec.coupling == CouplingKind::stretch ? NN : (spec.airyModes + 2) * NI;
+  k->words[PSI] = coupled ? NN : 0;
   if (ears) k->words[PSI] += ears + EAR_SHAPES * EN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES + SHELL_SHAPES * SHELL_SHAPES;
   k->words[IX] = NI + (ears ? 4 + ears : 0);
   for (int r = 0; r < int(wgsl::REGIONS.size()); r++) {
@@ -272,7 +272,7 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   GpuKernel *raw = k.get();
   slots_.push_back(std::move(k));
   dirty_ = true;   // placed at the next frame (its writes wait till then)
-  // its constant data: fields, the inside cells in the kernel's order, the coupling's r at rest
+  // its constant data: fields, the inside cells in the kernel's order, and as a mask for the coupling
   if (!spec.fields.empty()) {
     std::vector<float> f(spec.fields.size() * NN);
     for (std::size_t i = 0; i < spec.fields.size(); i++) std::copy(grid.fields[i].begin(), grid.fields[i].end(), f.begin() + i * NN);
@@ -284,7 +284,12 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
     const std::vector<float> inv = shellInverse(k_grid);
     put(raw, PSI, std::size_t(NN + ears + EAR_SHAPES * EN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES) * 4, inv.data(), inv.size() * 4);
   }
-  writeCoupling(raw, float(std::sqrt(2 * VK_EPS)));
+  if (coupled) {
+    std::vector<float> mask(NN, 0.f);
+    for (std::uint32_t c : raw->order) mask[c] = 1;
+    put(raw, PSI, 0, mask.data(), mask.size() * 4);
+  }
+  restCoupling(raw);
   return raw;
 }
 
@@ -512,24 +517,9 @@ void GpuEngine::put(GpuKernel *k, int region, std::size_t off, const void *data,
   wgpuQueueWriteBuffer(queue_, arena_[wgsl::ARENA_OF[region]], std::uint64_t(k->bases[region]) * 4 + off, data, bytes);
 }
 
-void GpuEngine::writeCoupling(GpuKernel *k, float r, float vk, float q2) {
-  if (!k || k->kind) return;
-  const float v[4] = {r, k->na, vk, q2};
+void GpuEngine::restCoupling(GpuKernel *k) {
+  const float v[4] = {float(std::sqrt(2 * VK_EPS)), 1, -1, 0};   // r, on, the strength r is for (-1: none yet), sum q^2
   for (unsigned p = 0; p < (k->split ? 2u : 1u); p++) put(k, wgsl::ST, std::size_t(k->NN) * 12 + 16 * p, v, sizeof v);
-}
-
-void GpuEngine::setAiry(GpuKernel *k, const float *psi, std::size_t n, unsigned na) {
-  if (!k || !k->spec || k->spec->coupling == CouplingKind::none) return;
-  if (k->spec->coupling == CouplingKind::stretch) {   // no stress modes: the table holds the inside-cell mask
-    std::vector<float> mask(k->NN, 0.f);
-    for (std::uint32_t c : k->order) mask[c] = 1;
-    put(k, wgsl::PSI, 0, mask.data(), mask.size() * 4);
-    k->na = 1;
-  } else {
-    k->na = psi ? float(na) : 0;
-    if (psi) put(k, wgsl::PSI, 0, psi, n * 4);
-  }
-  writeCoupling(k, float(std::sqrt(2 * VK_EPS)));
 }
 
 void GpuEngine::listen(GpuKernel *k) {
@@ -582,30 +572,9 @@ void GpuEngine::clear(GpuKernel *k) {
   const std::vector<float> z(std::size_t(k->NN) * 3, 0.f);
   put(k, wgsl::ST, 0, z.data(), z.size() * 4);
   if (k->spec->stick) put(k, wgsl::ST, std::size_t(3 * k->NN + STICK_AT) * 4, z.data(), STICK_STATE * 4);   // (and with it, the ring counts as empty)
-  writeCoupling(k, float(std::sqrt(2 * VK_EPS)));
+  restCoupling(k);
   const std::vector<float> c(std::max<std::size_t>(4, (k->spec->carries.size() + (k->split ? AIR_KEPT : 0)) * k->NI), 0.f);
   put(k, wgsl::CR, 0, c.data(), c.size() * 4);
-}
-
-void GpuEngine::writeState(GpuKernel *k, const float *cur, const float *prev, const std::map<std::string, const float *> &carries,
-                           const float *e, float r, float vk) {
-  if (!k || k->kind) return;
-  writeCoupling(k, r, vk);
-  const std::size_t NN = k->NN, NI = k->NI;
-  std::vector<float> st(3 * NN, 0.f);
-  std::copy(cur, cur + NN, st.begin());
-  std::copy(prev, prev + NN, st.begin() + NN);
-  if (e) std::copy(e, e + NN, st.begin() + 2 * NN);
-  put(k, wgsl::ST, 0, st.data(), st.size() * 4);
-  const float none = 0;   // (a curved plate's sample before this was another state's)
-  if (k->spec->shell) put(k, wgsl::ST, (3 * NN + STICK_AT + SHELL_WAS) * 4, &none, 4);
-  std::vector<float> cr(std::max<std::size_t>(4, k->spec->carries.size() * NI), 0.f);
-  for (std::size_t ci = 0; ci < k->spec->carries.size(); ci++) {
-    const auto g = carries.find(k->spec->carries[ci]);
-    if (g == carries.end() || !g->second) continue;
-    for (std::size_t n = 0; n < NI; n++) cr[ci * NI + n] = g->second[k->order[n]];
-  }
-  put(k, wgsl::CR, 0, cr.data(), cr.size() * 4);
 }
 
 void GpuEngine::retime(double ratio, GpuKernel *k) {

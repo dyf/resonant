@@ -3,7 +3,7 @@ import { AudioOut } from './audio.js';
 import { Renderer } from './draw.js';
 import { Meter } from './meter.js';
 import { runBench } from './bench.js';
-import { Band, specOf, cpuCost, TAPE_CAPACITY, openGpu, modesWorker } from './engine.js';
+import { Band, specOf, cpuCost, TAPE_CAPACITY, openGpu } from './engine.js';
 import { ThreadPool } from './pool.js';
 import { MidiIn } from './midi.js';
 import { PIECES, keyName, BASS_KEYS } from '../core/kit.js';
@@ -56,7 +56,7 @@ const meter = new Meter({ pct: $('gpuPct'), bar: $('gpuBar'), note: $('gpuNote')
 const audio = new AudioOut({ workletSource: $('worklet-src').textContent, wasm, onMessage: onWorkletMessage });
 const clock = new Clock(audio);   // one output delay for every voice
 const solver = new Solver();      // Auto: where each piece runs and how finely (src/app/solver.js)
-let gpu = null, modes = null, pool = null, poolFor = null;
+let gpu = null, pool = null, poolFor = null;
 // the session (src/app/engine.js: the engine's) runs the band; the page is its realtime driver: the sound card, threads, Auto
 const env = {
   get gpu() { return gpu; }, audio, wasm,
@@ -75,10 +75,6 @@ const env = {
   // the grid sizes the solver chose, under a piece's own
   gridSize: (inst) => solver.sizes(inst, settingsFor(inst).gridSize ?? {}),
   fail,
-  // the modes worker (src/modal/worker.js): one, started when a voice first wants modes
-  modes: () => {
-    return (modes ??= modesWorker($('modes-worker').textContent, wasm));
-  },
   under: () => clock.under(),
   load: (v, wall, gpuFrac) => {
     if (v.backend === 'cpu' && Number.isFinite(wall)) v.cpuLoad = v.cpuLoad == null ? wall : 0.8 * v.cpuLoad + 0.2 * wall;
@@ -409,8 +405,8 @@ async function startSong({ name, score }) {
     if (s.master?.room != null) { remember('', 'room', shared.room, s.master.room); setMaster('room', s.master.room); }
     for (const [p, values] of Object.entries(s.kit ?? {})) { await songSets(p, values); if (left()) return; }
     for (const p of pieces) { await session.voiceFor(p); if (left()) return; }
-    // every voice in place, and the modes that were being worked out when there were any
-    for (const t = performance.now(); performance.now() - t < 15000 && (session.solving || pieces.some((p) => voices.get(p)?.refresh().busy ?? true));) await new Promise((r) => setTimeout(r, 50));
+    // every voice in place
+    for (const t = performance.now(); performance.now() - t < 15000 && pieces.some((p) => voices.get(p)?.refresh().busy ?? true);) await new Promise((r) => setTimeout(r, 50));
     if (left()) return;
     clock.song(true);
     songTimer = setInterval(() => {

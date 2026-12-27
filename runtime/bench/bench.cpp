@@ -6,8 +6,7 @@
 //   core     Core::run: the runtime packs the parameter block (hits, ramps, finger) and runs the kernels
 //   kernels  the same blocks, written beforehand, and the kernels alone (Core::runBlock)
 //
-// Then the mode shapes (module 5): probing the cymbal's operators, solving for its modes and its von Karman stress
-// modes, on its CPU and GPU grids. And the kick (module 6): building its model, and playing a second of a stroke; the strings (module 7) alike.
+// Then the kick (module 6): building its model, and playing a second of a stroke; the strings (module 7) alike.
 //
 // Best of five, one thread. Needs dist/runtime/bench-params.txt (node runtime/bench/params.js).
 //
@@ -24,10 +23,8 @@
 
 #include "kit.h"
 #include "resonant/core.hpp"
-#include "resonant/coupling.hpp"
 #include "resonant/kick.hpp"
 #include "resonant/strings.hpp"
-#include "resonant/modes.hpp"
 
 using namespace resonant;
 using Clock = std::chrono::steady_clock;
@@ -84,7 +81,6 @@ int main(int argc, char **argv) {
     for (int rep = 0; rep < 5; rep++) {
       for (int way = 0; way < 2; way++) {
         core.reset();
-        core.setStress(nullptr);
         Excitation ex = struck(core.grid());
         const auto t0 = Clock::now();
         for (unsigned c = 0; c < CALLS; c++) {
@@ -97,31 +93,6 @@ int main(int argc, char **argv) {
       }
     }
     std::printf("%-8s %10.1f %10.1f %8.1f%%%s\n", id.c_str(), best[0], best[1], 100 * (best[0] - best[1]) / best[1], sink == 12345 ? "!" : "");
-  }
-
-  // mode shapes
-  const Spec *cy = spec("cymbal");
-  if (!cy) return 0;
-  std::printf("\n%-14s %8s %8s %8s %8s   (ms, best of 5)\n", "cymbal modes", "probe", "solve", "stress", "modes");
-  for (const GridSize &gs : {cy->cpu, cy->gpu}) {
-    const Grid grid = buildGrid(*cy, gs.G, gs.R, "default");
-    double best[3] = {1e9, 1e9, 1e9};
-    unsigned count = 0;
-    for (int rep = 0; rep < 5; rep++) {
-      Core core(*cy);
-      const auto t0 = Clock::now();
-      const Operators ops = probeOperators(core, grid);
-      const auto t1 = Clock::now();
-      const Modes m = solveModes(ops.at("B"), ops.at("L"), grid, lambdaBound(*cy));
-      const auto t2 = Clock::now();
-      const StressModes a = airyModes(ops.at("L"), grid, cy->airyModes, CouplingKind::vk);
-      const auto t3 = Clock::now();
-      best[0] = std::min(best[0], ms(t0, t1));
-      best[1] = std::min(best[1], ms(t1, t2));
-      best[2] = std::min(best[2], ms(t2, t3));
-      count = m.count + 0 * a.na;
-    }
-    std::printf("G = %-10u %8.1f %8.1f %8.1f %8u\n", gs.G, best[0], best[1], best[2], count);
   }
 
   // the kick (module 6): building its model, and a second of a stroke

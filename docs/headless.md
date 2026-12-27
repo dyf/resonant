@@ -14,15 +14,15 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
 ## The layers
 
 ```
-  kernels      dist/kit.c             generated: every instrument's grid kernels, the modal and assembly
-                                      engines, the DSP's per-sample C (src/engine, src/modal, src/parts, src/dsp)
+  kernels      dist/kit.c             generated: every instrument's grid kernels, the assembly engine,
+                                      the DSP's per-sample C (src/engine, src/parts, src/dsp)
      |
-  physics      runtime/src/core.cpp, coupling.cpp, modes.cpp, modal.cpp, kick.cpp, strings.cpp, dsp.cpp,
-               assembly.cpp           the grid core, the plate coupling, modes, the two-head drums, the
-                                      strings, pickups, amps, resampler, master bus (no I/O, no clock)
+  physics      runtime/src/core.cpp, eigh.cpp, kick.cpp, strings.cpp, dsp.cpp, assembly.cpp
+                                      the grid core, an eigensolver, the two-head drums, the strings,
+                                      pickups, amps, resampler, master bus (no I/O, no clock)
      |
   voices       sim.cpp                a voice simulating on the CPU (wherever it runs), and sleep
-               session.cpp (Voice)    a playing instrument: gestures to messages, grid and modes, the hands
+               session.cpp (Voice)    a playing instrument: gestures to messages, the hands
                gpu.cpp, gpu_voices.cpp  the GPU host and its voices: kernels, batches, read-back (on WebGPU's
                                       C API: Dawn natively and in Node's tests, the browser's WebGPU in the page)
      |
@@ -37,12 +37,12 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
                python/module.cpp      natively, for Python: resonant._resonant (python/resonant: Session)
                engine/page.cpp        the page's module (engine-page.mjs): the session and the GPU in the
                                       page
-               engine/engine.cpp      engine.wasm: the mix in the audio worklet, CPU voices in threads, modes
+               engine/engine.cpp      engine.wasm: the mix in the audio worklet, CPU voices in threads
                src/app/*              the page: realtime clock, Auto, threads, controls, input, picture
 ```
 
-The page's JavaScript (`src/app`, and the thin hosts `src/cpu/worklet.js`, `src/cpu/voice-worker.js`,
-`src/modal/worker.js`) only routes bytes between the engine's copies on each thread, draws, and listens. The
+The page's JavaScript (`src/app`, and the thin hosts `src/cpu/worklet.js`, `src/cpu/voice-worker.js`)
+only routes bytes between the engine's copies on each thread, draws, and listens. The
 JavaScript under `src/engine`, `src/modal`, `src/kick`, `src/strings`, `src/parts`, `src/lang` and
 `src/instruments` is the build's: it generates the kernels, the WGSL and the instruments' data the engine is
 compiled with, and the tests use it as a reference.
@@ -66,7 +66,6 @@ Dawn the wait is the event loop's, which is why the steps are separate).
 | the mix | the audio worklet (`engine.wasm`) | in-process |
 | CPU voices | voice threads, or the worklet | side by side on a thread pool (`--threads`); a slow grid's rows across up to six |
 | the GPU | the browser's WebGPU | Dawn linked in, or none |
-| modes | solved in the modes worker | solved in the same thread |
 | placing | Auto: CPU or GPU by measured load | the score's choice |
 | random | the session's generator, seeded from the clock | seeded |
 
@@ -268,8 +267,7 @@ observation is the latest by the end of the block its time falls in.
 For analysis, a piece's own state at any sample: `render(inspect=[times])` (or `{piece: times}`), then
 `sim.inspect("snare")`, gives `Inspection`s: what the sim holds at the sample a stroke at that time would start
 on (`taken`, `sample`), not a picture of it. A grid instrument: its displacement `u` on every cell, a step
-before `up`, its energy `e`, and with modes their amplitudes `x` and `y` (on the grid, its motion projected on
-them) and frequencies `freqs`; the kick and toms: their assembly's state arrays (`arrays`: the modes `q`,
+before `up`, its energy `e`; the kick and toms: their assembly's state arrays (`arrays`: the modes `q`,
 `qp`, ...), the beater (`values`) and the batter on its drawing grid; the bass and guitar: their arrays and
 each string's shape. The CPU's voices only. Each is taken on a copy of the sim run up to that sample from its
 batch's start, so the sound is the same bytes as without.

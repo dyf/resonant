@@ -9,7 +9,7 @@
 #include <set>
 #include <stdexcept>
 
-#include "resonant/modes.hpp"
+#include "resonant/eigh.hpp"
 #include "resonant/params.hpp"
 #include "resonant/pmath.hpp"
 
