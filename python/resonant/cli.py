@@ -4,6 +4,7 @@
                                [--seed n] [--bits 16|24|32] [--threads n] [--spectrogram out.png]
     resonant midi song.mid [-o score.json]   the score a MIDI file plays (the page's MIDI mapping)
     resonant notation song.txt [-o out.txt] [--score]   a text in the notation in its standard spelling (or as a score, JSON)
+    resonant compare truth.txt guess.txt [--tolerance 50] [--json]   how far a guessed score is from the true one
     resonant pieces [--controls | --json]   the kit's pieces, their instruments, gestures and controls (what each does)
 
 The WAV files are byte for byte resonant-render's (float32, or PCM with --bits 16 or 24). Messages go to stderr;
@@ -15,7 +16,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import Session, __version__, instruments, midi_score, notation_score, pieces, standard_notation, write_wav
+from . import Session, __version__, compare_scores, instruments, midi_score, notation_score, pieces, standard_notation, write_wav
 
 
 def _render(a) -> int:
@@ -70,6 +71,23 @@ def _notation(a) -> int:
         Path(a.out).write_text(out, encoding='utf-8', newline='\n')
     else:
         print(out, end='')
+    return 0
+
+
+def _compare(a) -> int:
+    c = compare_scores(a.truth, a.guess, a.tolerance / 1000)
+    if a.json:
+        print(json.dumps({'distance': c.distance, 'f': c.f, 'precision': c.precision, 'recall': c.recall,
+                          'pieces': c.pieces(), 'confusions': c.confusions()}, indent=1))
+        return 0
+    print(f'distance {c.distance:.3f} (0: the same, 1: nothing in common)')
+    print(f'{len(c.pairs)} sounds found, {len(c.missed)} missed, {len(c.extra)} extra (within {a.tolerance:g} ms)')
+    for p, v in c.pieces().items():
+        print(f"  {p:8s} found {v['found']:4d}  missed {v['missed']:4d}  extra {v['extra']:4d}"
+              + (f"  off by {v['off']:.1f} ms ({abs(v['late']):.1f} {'late' if v['late'] >= 0 else 'early'} on average)" if v['found'] else '')
+              + (f", strength by {v['vel']:.2f}" if v['vel'] is not None else ''))
+    for what, n in c.confusions().items():
+        print(f'  heard as something else: {what}, {n} time{"s" if n != 1 else ""}')
     return 0
 
 
@@ -132,6 +150,12 @@ def main(argv=None) -> int:
     n.add_argument('-o', '--out', help='the file to write (default: stdout)')
     n.add_argument('--score', action='store_true', help='as the score it plays (JSON) instead')
     n.set_defaults(run=_notation)
+    c = sub.add_parser('compare', help='how far a guessed score is from the true one (docs/notation.md)')
+    c.add_argument('truth', help='the true score: JSON, a text in the notation, or a MIDI file')
+    c.add_argument('guess', help='the guessed one')
+    c.add_argument('--tolerance', type=float, default=50, metavar='MS', help='how far apart in time two sounds can be and be the same (default 50)')
+    c.add_argument('--json', action='store_true', help='as JSON')
+    c.set_defaults(run=_compare)
     p = sub.add_parser('pieces', help='list the kit\'s pieces')
     p.add_argument('--controls', action='store_true', help='with their controls: range, default and what each does')
     p.add_argument('--json', action='store_true', help='everything as JSON: gestures, and controls with their values')

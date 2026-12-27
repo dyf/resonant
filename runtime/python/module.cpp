@@ -302,10 +302,15 @@ NB_MODULE(_resonant, m) {
       nb::dict preset;
       for (const auto &[k, v] : p.preset) preset[k.c_str()] = value(v);
       d["preset"] = preset;
+      nb::dict spots;
+      for (const auto &[k, at] : p.spots) spots[k.c_str()] = nb::make_tuple(at[0], at[1]);
+      d["spots"] = spots;
+      const InstrumentDef &def = *instrument(p.inst);
+      d["strings"] = def.kind == "strings" ? stringsDef(def.id).open : std::vector<int>{};
       out.append(d);
     }
     return out;
-  }, "The kit's pieces: [{id, instrument, name, gain, preset}] (gain: its level in the mix; preset: where its\ncontrols differ from the instrument's defaults).");
+  }, "The kit's pieces: [{id, instrument, name, gain, preset, spots, strings}] (gain: its level in the mix; preset: where its\ncontrols differ from the instrument's defaults; spots: its named places; strings: their open pitches, MIDI notes).");
   m.def("instruments", [] {
     nb::list out;
     for (const InstrumentDef &i : instruments()) {

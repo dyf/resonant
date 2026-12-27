@@ -104,6 +104,36 @@ sixteenth and the other a triplet, so they stay different.
 | hammer-on or a soft pluck, an upstroke | write what is heard; not marked is the plain one |
 | other instruments | `also`, with a word for each |
 
+## How close two transcriptions are
+
+`resonant compare truth.txt guess.txt` (Python: `compare_scores`) says how far a guessed score is from the true one, from
+0 (the same sounds) to 1 (nothing in common), and what went wrong:
+
+```
+distance 0.263 (0: the same, 1: nothing in common)
+3 sounds found, 1 missed, 1 extra (within 50 ms)
+  kick     found    2  missed    0  extra    0  off by 0.0 ms (0.0 late on average), strength by 0.00
+  ...
+  heard as something else: snare -> tom1, 1 time
+```
+
+It compares what is heard, not how it is written: strokes, the foot's chick, chokes, scratches, and notes (a chord is its
+notes). Each sound is paired with one of the other score's if it is the same piece doing the same thing, begins within
+50 ms (`--tolerance`) and, for a note, is within half a semitone where it starts. The pairing is the cheapest there is:
+
+| | costs, as a share of a sound missed and another made up |
+|---|---|
+| time | up to 1/4, in proportion: at the tolerance |
+| strength | up to 1/4: from silent to full |
+| length (notes, chokes) | up to 1/4: 1 less the shorter over the longer |
+| way of playing | up to 1/4: another spot; hammered, slid or plucked; how far the hi-hat's pedal is down; semitones bent apart |
+
+- **Not compared**, since it can't be heard or isn't played: the string, an exact spot, an upstroke, settings and levels, `also`.
+- **Not compared either: bars and beats.** Two texts that put the same sounds in different metres are at 0.
+- The found, missed and extra counts are the usual precision and recall (`.precision`, `.recall`, `.f`), at the usual 50 ms.
+- A recording's loudness says little about how hard each piece was struck, so a transcriber can be off in strength and right
+  in all else: the figures for each piece show it apart.
+
 ## What it can't say yet
 
 Found by writing the passages. The first three need work in the engine too.
