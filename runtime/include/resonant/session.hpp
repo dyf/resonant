@@ -4,6 +4,7 @@
 // (offline.js). Everything here is synchronous: where the JavaScript awaits a voice's modes (built in a worker),
 // building queues the solve and settle() runs it, which is where the offline renderer waits for them too.
 #pragma once
+#include <atomic>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -119,9 +120,8 @@ class Mixer : public Audio {
   /**
    * How many threads simulate the voices (docs/native.md, step 6; 0: one per hardware thread). Each block they
    * render side by side, each into its own buffer; then they are mixed in their order on the calling thread, and
-   * what they reported meanwhile is passed on. A grid voice that costs more than its share of the threads (all the
-   * voices' cost over the thread count) gets helpers for the block, and its batches run as parts across them (step
-   * 12, resonant/crew.hpp). The output is the same for any count. Natively only: in WebAssembly (the page's
+   * what they reported meanwhile is passed on. The grid voices the others would wait for get helpers for the block, as
+   * far as there are cores for them (plan), and their batches run as parts across them (step 12, resonant/crew.hpp). The output is the same for any count. Natively only: in WebAssembly (the page's
    * modules have no threads) the voices run on the calling thread.
    */
   void threads(unsigned n);
@@ -143,10 +143,15 @@ class Mixer : public Audio {
     std::vector<Report> reports;
     unsigned unders = 0;
     double cost = 0;   // its last block's thread time (s: wall time times its parts): the costliest start first
-    unsigned parts = 1;            // this block: its own thread and parts - 1 helpers (a grid voice over its share)
+    unsigned parts = 1;            // this block: its own thread and parts - 1 helpers (a grid voice the others would wait for)
+    std::atomic<int> domain{-1};   // and the cache domain they run on (plan)
+    std::atomic<bool> begun{false};    // a thread has it
+    std::atomic<unsigned> asked{0};    // helpers sent to it
     std::unique_ptr<Crew> crew;    // (a grid voice's, made when it is first split)
   };
   Entry &entry(const std::string &id);
+  /** How many parts each voice takes in the block to come, and on which cache domain, from what the last one cost. */
+  void plan();
   double rate_;
   std::function<double()> now_;
   std::vector<std::unique_ptr<Entry>> voices_;   // (each in place: the sims' callbacks hold their entry)
@@ -154,7 +159,6 @@ class Mixer : public Audio {
   bool running_ = false;   // the voices are rendering: reports and under-runs wait in their entries
   std::vector<unsigned> order_;
   // the block's work for the pool: (voice, 0) renders voice, (voice, h > 0) is its helper h
-  std::vector<std::pair<unsigned, unsigned>> work_;
   std::map<std::string, Level> levels_;
   double gain_ = 1, send_ = 0.15;
   Bus bus_;
