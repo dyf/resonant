@@ -18,8 +18,6 @@ from together import together
 PY = R.ROOT / 'build-native' / 'python'
 pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not (PY / 'resonant' / 'cli.py').exists() or not R.EXE.exists(),
                                 reason='needs the Python module and resonant-render: uv sync && npm run runtime')]
-if str(PY) not in sys.path:
-    sys.path.insert(0, str(PY))
 
 
 def varlen(n):

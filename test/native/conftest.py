@@ -3,6 +3,7 @@ pytest comes to it. The others go first, one after another with the machine to t
 (@pytest.mark.alone), and those that take a fixture (but tmp_path), which belong to one test at a time.
 What a test took is said in core-seconds: seconds times the cores it held (all of them, by itself)."""
 import shutil
+import sys
 import tempfile
 import threading
 from concurrent.futures import Future
@@ -11,6 +12,10 @@ from pathlib import Path
 import pytest
 
 from together import CORES, USED
+
+PY = Path(__file__).resolve().parents[2] / 'build-native' / 'python'
+if str(PY) not in sys.path:   # (the module as built here: npm run runtime)
+    sys.path.insert(0, str(PY))
 
 STARTED = {}   # a test's id: its result to be, and the core-seconds of the sounds it made
 

@@ -193,7 +193,7 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
   c += "fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: vec3u";
   if (subgroups) c += ", @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32";
   c += ") {\n  let w = wid.x;\n  " + calls + "\n}\n";
-  return {std::move(c), unsigned(WF)};
+  return {std::move(c)};
 }
 
 std::string_view earWGSL() { return KIT_EAR; }

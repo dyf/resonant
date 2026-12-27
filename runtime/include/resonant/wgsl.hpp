@@ -89,7 +89,6 @@ struct KitVoice {
 };
 struct Kit {
   std::string code;
-  unsigned workgroupWords = 0;
 };
 /** The kit's kernel for its voices, a workgroup each, in order (wgsl-kit.js kitFromTemplates). */
 Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups);

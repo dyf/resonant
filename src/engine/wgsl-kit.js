@@ -122,7 +122,7 @@ function renamer({ arrays, wu, suffixed, i }) {
 
 /**
  * The kit's kernel. voices: [{ spec, grid, bases }] in workgroup order; a two-head drum (kick, tom) is
- * { modal: true, name, bases }: its modal kernel (src/kick/wgsl.js). Returns { code, workgroupWords }; dispatch a workgroup a voice.
+ * { modal: true, name, bases }: its modal kernel (src/kick/wgsl.js). Returns { code }; dispatch a workgroup a voice.
  */
 export function genWGSLKit(voices, WG, { subgroups = false } = {}) {
   const parts = voices.map((v, i) => rewrite(v.modal ? v.kind.wgsl({ subgroups, WG, kit: true }) : genWGSL(v.spec, v.grid, WG, { subgroups }), i, v.bases));
@@ -150,7 +150,7 @@ fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: ve
   ${calls.join('\n  ')}
 }
 `;
-  return { code, workgroupWords: WF };
+  return { code };
 }
 
 /** The step-length change pass for one instrument of the kit (its own small pipeline, on the shared buffers). */

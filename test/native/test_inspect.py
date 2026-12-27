@@ -6,7 +6,6 @@ an assembly's arrays), taken on a copy of its sim run up to that sample from the
 What makes it right: the sound is the same with it as without; on the shaped drum (one grid step a
 sample) each state's displacement is the next one's step before, to the bit, across the sims' batches; a stroke due inside a batch shows at its sample.
 """
-import sys
 
 import numpy as np
 import pytest
@@ -16,8 +15,6 @@ from together import rendered
 
 PY = R.ROOT / 'build-native' / 'python'
 pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(), reason='needs the Python module: npm run runtime')]
-if str(PY) not in sys.path:
-    sys.path.insert(0, str(PY))
 RATE = 48000
 
 
