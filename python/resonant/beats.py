@@ -102,7 +102,7 @@ def _marks(sounds: list[Sound], beats: np.ndarray) -> tuple[np.ndarray, np.ndarr
     gap = np.median(np.diff(beats)) if len(beats) > 1 else 0.5
     for s in sounds:
         i = int(np.argmin(np.abs(beats - s.t)))
-        if abs(beats[i] - s.t) < min(0.07, gap / 6):
+        if s.what != 'choke' and abs(beats[i] - s.t) < min(0.07, gap / 6):   # (a finger put down is not a stroke)
             v = 0.7 if s.vel is None else s.vel
             low[i] += LOW.get(s.piece, 0) * v
             any_[i] = 1
@@ -120,29 +120,30 @@ def _metre(low: np.ndarray, snare: np.ndarray, metre: int | None) -> tuple[float
         for k in range(min(m, n)):
             at = np.arange(k, n, m)
             rest = np.setdiff1d(np.arange(n), at)
-            score = low[at].mean() - (low[rest].mean() if len(rest) else 0) - snare[at].mean() - 0.1 * (k > 0)
+            score = low[at].mean() - (low[rest].mean() if len(rest) else 0) - snare[at].mean()
             if m == 4:
                 back = np.concatenate([at - 3, at - 1, at + 1, at + 3])
                 back = np.unique(back[(back >= 0) & (back < n)])
-                score += 0.25 + (0.6 * snare[back].mean() if len(back) else 0)
+                score += 0.6 * snare[back].mean() if len(back) else 0
+            score = score * len(at) / (len(at) + 1) + 0.25 * (m == 4) - 0.3 * (k > 0)   # (a few bars say little: most music is in four, from the one)
             if best is None or score > best[0] + 1e-9:
                 best = (score, m, k)
     return best
 
 
 # What speaks for a way of counting, and how much. Fitted (a softmax over each song's candidates) on 38 short grooves of 25
-# kinds, each as written and with 8 ms of noise; on kinds left out of the fit it picked the right beat 80% of the time, and
-# 91% but for a factor of two.
-WEIGHTS = {'steps': -0.258,     # nats an onset costs to write
-           'beats': -3.313,     # beats an onset
-           'tempo': 1.421,      # octaves above the usual tempo
-           'tempo2': -2.221,    # that squared
-           'metre': 2.076,      # how well the bars fit (_metre)
-           'onbeat': 1.945,     # the share of what is played that is on a beat
-           'empty': -2.714,     # the share of the beats with nothing on them
-           'low': 2.072,        # the low end on a beat
-           'snare': 5.855,      # the share of the beats with a hard snare stroke
-           'shift': -0.418}     # counted between the strongest places
+# kinds, each as written and with 8 ms of noise; on kinds left out of the fit it picked the right beat about 70% of the time,
+# and over 80% but for a factor of two.
+WEIGHTS = {'steps': -0.248,     # nats an onset costs to write
+           'beats': -2.97,     # beats an onset
+           'tempo': 1.201,      # octaves above the usual tempo
+           'tempo2': -2.199,    # that squared
+           'metre': 2.852,      # how well the bars fit (_metre)
+           'onbeat': 1.932,     # the share of what is played that is on a beat
+           'empty': -2.592,     # the share of the beats with nothing on them
+           'low': 2.247,        # the low end on a beat
+           'snare': 5.817,      # the share of the beats with a hard snare stroke
+           'shift': -0.243}     # counted between the strongest places
 
 
 def candidates(events: list[dict], sounds: list[Sound], tempo: float | None = None, metre: int | None = None) -> list[tuple[list[float], np.ndarray]]:

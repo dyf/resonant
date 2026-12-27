@@ -111,8 +111,8 @@ writes it in bars:
 
 - **The bars** are a MIDI file's own (its tempos and time signatures). For a score they are found from when things are
   played: `--tempo 96` and `--metre 3/4` say what is known. A found tempo is a guess, and can be twice or half what a person
-  would count. On short grooves of kinds it was not fitted to, it was right 80% of the time, and 91% but for a factor of
-  two; it looks only for 4/4 and 3/4.
+  would count. On short grooves of kinds it was not fitted to, it was right about 70% of the time, and over 80% but for a
+  factor of two; it looks only for 4/4 and 3/4.
 - **The steps** of each beat are the coarsest that explain what is played in it, on every line together, and what is left is
   written as milliseconds. How loosely the players keep time is judged from the whole piece. Given the right bars, all of the example
   passages' notes come back on the step they were written on, and with 10 ms of random error on each, 98% do.

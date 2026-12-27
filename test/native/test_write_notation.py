@@ -124,14 +124,14 @@ def test_what_it_leaves_out():
     n = lambda t, on, pitch, **k: {'t': t, 'piece': 'bass', 'gesture': 'note', 'on': on, 'pitch': pitch, **k}
     s = {'kit': {'snare': {'tension': 0.7, 'gridSize': {'cpu': 60}}, 'bass': {'backend': 'cpu'}}, 'master': {'volume': 0.5}, 'seed': 3, 'events': [
         {'t': 0, 'piece': 'snare', 'gesture': 'press', 'on': True, 'u': [0, 0]}, {'t': 1.9, 'piece': 'snare', 'set': {'tension': 0.4}},
-        {'t': 0, 'piece': 'snare', 'gesture': 'strike', 'vel': 0.5}, n(0, True, 28), n(1, False, 28), n(1.5, True, 33),
-        {'t': 2, 'piece': 'snare', 'gesture': 'strike', 'vel': 0.5}, {'t': 2, 'piece': 'guitar', 'gesture': 'chord', 'on': True, 'mute': True, 'frets': [0, 2, 2, 0, 0, 0]}]}
+        {'t': 0, 'piece': 'snare', 'gesture': 'strike', 'vel': 0.4}, n(0, True, 28), n(1, False, 28), n(1.5, True, 33),
+        {'t': 2, 'piece': 'snare', 'gesture': 'strike', 'vel': 0.4}, {'t': 2, 'piece': 'guitar', 'gesture': 'chord', 'on': True, 'mute': True, 'frets': [0, 2, 2, 0, 0, 0]}]}
     with pytest.warns(UserWarning) as said:
         text = resonant.write_notation(s, tempo=120, metre='4/4')
     for what in ("the snare's gridSize", "the bass's backend", 'a finger on the snare', 'settings changed inside a bar', 'scratches on the guitar'):
         assert what in str(said[0].message)
-    assert text.splitlines() == ['resonant 1', 'seed 3', 'set master volume=0.5', 'set snare tension=0.7', 'bar 4/4 120', 'snare 5 | . | . | .', 'bass E1 | - | . | A1',
-                                 'set snare tension=0.4', 'bar', 'snare 5 | . | . | .', 'bass - | - | - | -']
+    assert text.splitlines() == ['resonant 1', 'seed 3', 'set master volume=0.5', 'set snare tension=0.7', 'bar 4/4 120', 'snare 4 | . | . | .', 'bass E1 | - | . | A1',
+                                 'set snare tension=0.4', 'bar', 'snare 4 | . | . | .', 'bass - | - | - | -']
 
 
 def test_bends_and_quick_notes():
