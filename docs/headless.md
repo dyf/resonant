@@ -202,6 +202,7 @@ resonant render score.json|song.mid [-o out.wav] [--backend cpu|gpu] [--stems di
                 [--bits 16|24|32] [--threads n] [--spectrogram out.png]
 resonant midi song.mid [-o score.json]
 resonant notation song.txt [-o out.txt] [--score]
+resonant compare truth.txt guess.txt [--tolerance 50] [--json]
 resonant pieces [--controls | --json]
 ```
 

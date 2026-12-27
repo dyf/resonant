@@ -156,7 +156,7 @@ if(NOT EMSCRIPTEN)
       find_package(nanobind CONFIG REQUIRED)
       set(PY_OUT "${CMAKE_BINARY_DIR}/python/resonant")
       set(PY_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__init__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/cli.py"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/picture.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/py.typed")
+        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/picture.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/compare.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/py.typed")
       # in a wheel, Python's stable ABI: one for every Python from 3.12 (python/pyproject.toml wheel.py-api; before
       # that nanobind builds for the one Python)
       if(SKBUILD)

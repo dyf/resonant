@@ -23,17 +23,20 @@ from os import PathLike
 import numpy as np
 
 from . import _resonant, picture
+from . import compare as _compare
+from .compare import Comparison, Sound
 
 __version__ = '0.1.0'   # (python/pyproject.toml reads it from here)
 
 __all__ = ['Session', 'Running', 'Render', 'Observation', 'Inspection', 'pieces', 'instruments', 'physics', 'midi_score', 'notation_score', 'standard_notation',
-           'write_wav', 'has_gpu', '__version__']
+           'compare_scores', 'Comparison', 'Sound',           'write_wav', 'has_gpu', '__version__']
 
 has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine without an adapter still has none
 
 
 def pieces() -> list[dict]:
-    """The kit's pieces: [{id, instrument, name, gain}] (gain: its level in the mix)."""
+    """The kit's pieces: [{id, instrument, name, gain, preset, spots, strings}] (gain: its level in the mix; spots: its
+    named places, {name: (x, y)}; strings: their open pitches, as MIDI notes)."""
     return _resonant.pieces()
 
 
@@ -87,6 +90,18 @@ def notation_score(text: str) -> dict:
 def standard_notation(text: str) -> str:
     """The same music in the notation's one standard spelling: two texts that say the same come out the same."""
     return _resonant.standard_notation(text)
+
+
+def compare_scores(truth: str | PathLike | dict, guess: str | PathLike | dict, tolerance: float = 0.05) -> Comparison:
+    """How far a guessed score is from the true one, by what is heard: .distance is 0 for the same sounds and 1 for nothing
+    in common; .f, .precision, .recall, .pieces() and .confusions() say where it went wrong (docs/notation.md). Each is
+    a path or dict as load_score takes, or a text in the notation itself. tolerance (s): how far apart in time two
+    sounds can be and still be the same one."""
+    def heard(x):
+        s = Session().load_score(notation_score(x) if isinstance(x, str) and '\n' in x else x)
+        end = s.seconds if s.seconds is not None else max((e['t'] for e in s.events), default=0) + 2
+        return _compare.sounds(s.kit, s.events, end)
+    return _compare.compare(heard(truth), heard(guess), tolerance)
 
 
 def instruments() -> list[dict]:
