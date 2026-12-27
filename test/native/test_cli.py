@@ -96,5 +96,9 @@ def test_errors(tmp_path):
     (tmp_path / 'bad.json').write_text(json.dumps({'events': [R.hit(0, 'nothing')]}), encoding='utf-8')
     r = resonant('render', tmp_path / 'bad.json')
     assert r.returncode == 1 and "no piece 'nothing'" in r.stderr
+    for deep in (300, 200000):   # the engine's limit, then Python's own
+        (tmp_path / 'deep.json').write_text('{"events": ' + '[' * deep + ']' * deep + '}', encoding='utf-8')
+        r = resonant('render', tmp_path / 'deep.json')
+        assert r.returncode == 1 and r.stderr.startswith('resonant: ') and 'nested too deeply' in r.stderr, r.stderr
     r = resonant('render', tmp_path / 'bad.json', '--bits', 8)
     assert r.returncode == 2   # argparse: not one of 16, 24, 32

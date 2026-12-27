@@ -136,7 +136,7 @@ static __attribute__((noinline)) ${ret} ${p}${name}_(${p}S *S_, const ix Gv_, ${
   const ${p}Params Q = S_->Q; (void)Q; ${arrays.map(([n]) => `(void)${n};`).join(' ')}
   ${body}
 }
-EXPORT ${ret} ${p}${name}(${p}S *S_${extra.params}) { ${ret === 'void' ? '' : 'return '}${p}${name}_(S_, S_->G_, ${arrays.map(([n]) => `S_->${n}`).join(', ')}${extra.args}); }`;
+EXPORT ${ret} ${p}${name}(void *s_${extra.params}) { ${p}S *S_ = s_; ${ret === 'void' ? '' : 'return '}${p}${name}_(S_, S_->G_, ${arrays.map(([n]) => `S_->${n}`).join(', ')}${extra.args}); }`;
 
   // The finger's weight per cell is the same at every step of a batch (where it is and how wide), so the kernels
   // make it once a batch (FG) rather than an expf per cell per step, and sweep a held finger without a per-cell
@@ -193,14 +193,16 @@ ${CT ? `${contactSolve('c', CT).replace(/float contactF\(/g, `float ${p}contactF
 #define contactF(...) ${p}contactF(&Q, __VA_ARGS__)` : ''}
 
 EXPORT unsigned ${p}size(void) { return sizeof(${p}S); }
-EXPORT void ${p}init(${p}S *S_) {
+EXPORT void ${p}init(void *s_) {
+  ${p}S *S_ = s_;
   for (ix i = 0; i < sizeof(${p}Params) / 4; i++) ((unsigned *)&${p}AT(Q))[i] = 0;
   ${p}G = ${cfg.G}u; ${p}cu = 0; ${p}NPAIRS = 0;
   ${cc ? cc.init : ''}
 }
-EXPORT void ${p}setG(${p}S *S_, unsigned g) { ${p}G = g; }
+EXPORT void ${p}setG(void *s_, unsigned g) { ${p}S *S_ = s_; ${p}G = g; }
 EXPORT unsigned ${p}gmax(void) { return GM; }
-EXPORT void *${p}addr(${p}S *S_, int w) {
+EXPORT void *${p}addr(void *s_, int w) {
+  ${p}S *S_ = s_;
   switch (w) {
     case 0: return &${p}AT(Q); case 1: return ${p}AT(A); case 2: return ${p}AT(${p}E); case 4: return ${p}AT(${p}TAPE);
     case 5: return ${p}AT(${p}M); case 6: return ${p}AT(${p}LO); case 7: return ${p}AT(${p}HI);
@@ -210,7 +212,7 @@ EXPORT void *${p}addr(${p}S *S_, int w) {
   }
   return 0;
 }
-EXPORT unsigned ${p}cur(${p}S *S_) { return ${p}cu; }
+EXPORT unsigned ${p}cur(void *s_) { ${p}S *S_ = s_; return ${p}cu; }
 ${kernel('reset', 'void', `
   for (ix i = 0; i < 2*NN; i++) A[i] = 0;
   for (ix i = 0; i < NN; i++) ${p}E[i] = 0;
@@ -372,7 +374,7 @@ ${st ? st.force : `    for (int h = 0; h < 4; h++) {
   #undef SYNC
   return oi;`, { params: ', const unsigned tid_, const unsigned nt_, void (*sync_)(void *), void *ctx_', args: ', tid_, nt_, sync_, ctx_' })}
 /* one batch on the calling thread alone */
-EXPORT unsigned ${p}run(${p}S *S_) { return ${p}runPart(S_, 0u, 1u, 0, 0); }
+EXPORT unsigned ${p}run(void *s_) { return ${p}runPart(s_, 0u, 1u, 0, 0); }
 ${CT ? '#undef contactF' : ''}
 #undef GM
 #undef G

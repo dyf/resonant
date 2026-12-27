@@ -78,6 +78,9 @@ def test_errors(tmp_path):
     (tmp_path / 's.json').write_text('{"events": [', encoding='utf-8')
     r = subprocess.run([str(R.EXE), str(tmp_path / 's.json'), str(tmp_path / 'o.wav')], capture_output=True, text=True)
     assert r.returncode == 1 and 'JSON' in r.stderr
+    (tmp_path / 's.json').write_text('[' * 200000 + ']' * 200000, encoding='utf-8')   # (it ran out of stack)
+    r = subprocess.run([str(R.EXE), str(tmp_path / 's.json'), str(tmp_path / 'o.wav')], capture_output=True, text=True)
+    assert r.returncode == 1 and 'nested too deeply' in r.stderr
 
 
 def test_wav(tmp_path):

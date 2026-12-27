@@ -1,6 +1,6 @@
 """Fast-ish time stepping of the prototype: prune modes the beater and the air can't reach, sparse coupling."""
 import numpy as np, scipy.sparse as sp
-from kick import Kick, RHO, C_AIR
+from kick import RHO, C_AIR
 from scipy.special import jv
 
 def simulate(k, seconds, v0=3.0, mb=0.1, Kf=4e7, pf=2.3, hold=0.0, nonlinear=True, mic=(0.05, 0.0, 0.12), thr=1e-3, radiation=True):

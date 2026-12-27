@@ -5,7 +5,11 @@
 name = "resonant-tests"
 version = "0"
 requires-python = ">=3.10"
-dependencies = ["numpy", "pytest", "playwright", "nanobind"]
+dependencies = ["numpy", "pytest", "playwright", "nanobind", "ruff"]
 
 [tool.uv]
 package = false
+
+# mistakes, not style: what can't be parsed, names undefined or never used
+[tool.ruff.lint]
+select = ["E9", "F", "PLE"]

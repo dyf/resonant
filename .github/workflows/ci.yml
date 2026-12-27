@@ -21,6 +21,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Linters
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: npm ci
+      - run: npm run lint
+
+  sanitize:
+    name: Sanitizers (${{ matrix.kind }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [address, thread]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build
+      - run: node build/runtime.js ${{ matrix.kind }}
+      - run: uv run python test/sanitize.py ${{ matrix.kind }}
+
   node:
     name: Unit and engine tests (${{ matrix.part }})
     runs-on: ubuntu-24.04

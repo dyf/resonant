@@ -190,6 +190,12 @@ class Session:
     def load_score(self, score: str | PathLike | dict) -> 'Session':
         """A score (docs/headless.md), as a path to its JSON or as a dict: replaces the pieces, master and events.
         A path to a MIDI file loads the score it makes (midi_score)."""
+        try:
+            return self._load(score)
+        except RecursionError:
+            raise ValueError('the score is nested too deeply') from None
+
+    def _load(self, score) -> 'Session':
         left_out = 0
         if not isinstance(score, dict):
             with open(score, 'rb') as f:
