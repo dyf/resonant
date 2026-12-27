@@ -27,6 +27,11 @@ class Pool {
   /** f(i) for every i in [0, n) (n below 2^20), across the pool; returns when all are done. An exception from f is
    * rethrown here. */
   void run(unsigned n, const std::function<void(unsigned)> &f);
+  /** f() once on every thread that comes before `over()` holds, the calling thread's first; returns when it holds and every
+   * f begun is done. For work the threads share out themselves: one that finds nothing to do leaves its place to no one, and
+   * one that is still waking may come late. Whoever makes over() true calls stir(). */
+  void each(const std::function<void()> &f, const std::function<bool()> &over);
+  void stir();
   /** The machine's hardware threads (at least 1). */
   static unsigned hardware();
   /** The cache domain (the cores sharing a last-level cache: one of a Ryzen's dies) the calling thread runs on, from
@@ -38,15 +43,20 @@ class Pool {
   static unsigned domains();
   /** Calls f with the calling thread on a core of its own: one that no other thread is on by this call (the one it is
    * on, if free), then back as it was. Its cache domain's, or with `anywhere` whichever domain's has the most free (its
-   * own, if as many). Where every core is taken, and off Windows, just calls f. For the mix's voices: a
+   * own, if as many), or `domain`'s if one is given. Where every core is taken, and off Windows, just calls f. For the mix's voices: a
    * split voice's parts two to a core (its two hardware threads) are hardly faster than one, its barriers wait for the
    * slowest, and another voice beside a part slows it the same way. */
-  static void onOwnCore(const std::function<void()> &f, bool anywhere = false);
+  static void onOwnCore(const std::function<void()> &f, bool anywhere = false, int domain = -1);
+  /** How many of this pool's threads each cache domain can run at once with a core to each (where the platform does not
+   * say what the cores are: how many threads it has). */
+  const std::vector<unsigned> &seats() const { return seats_; }
 
  private:
   void work();
   void take(std::uint64_t run);
+  std::uint64_t start(unsigned n, const std::function<void(unsigned)> &f, bool once);
   std::vector<std::thread> workers_;
+  std::vector<unsigned> seats_;
   std::mutex m_;
   std::condition_variable wake_, done_;
   const std::function<void(unsigned)> *f_ = nullptr;
@@ -56,6 +66,7 @@ class Pool {
   std::atomic<unsigned> left_{0};
   std::uint64_t run_ = 0;   // (under m_) the run going on, for workers that wake
   bool stop_ = false;
+  std::atomic<bool> once_{false};   // each(): a thread takes one index of the run, no more
   std::exception_ptr error_;
 };
 

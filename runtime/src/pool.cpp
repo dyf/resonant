@@ -157,13 +157,25 @@ struct Domains {
   bool settle(unsigned, Was &) const { return false; }
   void leave(const Was &) const {}
 #endif
-  // the pool's thread i's domain (0: the caller's): the domains filled in turn, so that a few threads share one
+  // how many cores a domain has (0: not known)
+  unsigned coresIn(unsigned d) const {
+    unsigned n = 0;
+    for (unsigned c = 0; c < cores.size(); c++) n += in(c, d);
+    return n;
+  }
+  // the pool's thread i's domain (0: the caller's): the domains filled in turn, so that a few threads share one; a thread
+  // for each core of them all first, where the cores are known, then the cores' second threads
   unsigned of(unsigned i) const {
     const unsigned D = count();
     if (D < 2) return 0;
+    for (unsigned d = 0, at = i; d < D; d++) {
+      const unsigned n = coresIn(d);
+      if (at < n) return d;
+      at -= n;
+    }
     unsigned total = 0;
     for (unsigned d = 0; d < D; d++) total += width(d);
-    i %= total;
+    i = (i - unsigned(cores.size())) % total;
     for (unsigned d = 0; d < D; d++) {
       if (i < width(d)) return d;
       i -= width(d);
@@ -178,7 +190,15 @@ const Domains &machine() {
 }
 }  // namespace
 
-void Pool::onOwnCore(const std::function<void()> &f, bool anywhere) {
+namespace {
+// the caller's thread on the first domain while it takes part (as thread 0), then back as it was
+struct Hold {
+  Domains::Was was = machine().stay(0);
+  ~Hold() { machine().back(was); }
+};
+}  // namespace
+
+void Pool::onOwnCore(const std::function<void()> &f, bool anywhere, int domain) {
   const Domains &m = machine();
   const unsigned n = unsigned(m.cores.size());
   static const std::unique_ptr<std::atomic<bool>[]> taken(new std::atomic<bool>[n ? n : 1]());
@@ -204,7 +224,8 @@ void Pool::onOwnCore(const std::function<void()> &f, bool anywhere) {
   if (n > 1) {
     const unsigned at = m.core();
     unsigned d = m.here();
-    if (anywhere && m.count() > 1) {
+    if (domain >= 0) d = unsigned(domain) % m.count();
+    else if (anywhere && m.count() > 1) {
       const auto free = [&](unsigned dom) {
         unsigned k = 0;
         for (unsigned c = 0; c < n; c++) k += m.in(c, dom) && !taken[c].load(std::memory_order_relaxed);
@@ -236,6 +257,11 @@ unsigned Pool::hardware() {
 Pool::Pool(unsigned threads) {
 #ifndef __EMSCRIPTEN__
   const unsigned n = threads ? threads : hardware();
+  const Domains &m = machine();
+  seats_.assign(m.count(), 0);
+  for (unsigned i = 0; i < n; i++) seats_[m.of(i)]++;
+  for (unsigned d = 0; d < m.count(); d++)
+    if (const unsigned c = m.coresIn(d)) seats_[d] = std::min(seats_[d], c);
   // each worker on one cache domain, the first filled first (the caller's thread too, while it runs: run)
   for (unsigned i = 1; i < n; i++) workers_.emplace_back([this, i] {
     machine().stay(machine().of(i));
@@ -243,6 +269,7 @@ Pool::Pool(unsigned threads) {
   });
 #else
   (void)threads;
+  seats_.assign(1, 1);
 #endif
 }
 
@@ -271,10 +298,12 @@ void Pool::take(std::uint64_t run) {
       std::lock_guard lk(m_);
       if (!error_) error_ = std::current_exception();
     }
+    const bool once = once_.load(std::memory_order_relaxed);   // (before the run can end)
     if (left_.fetch_sub(1, std::memory_order_acq_rel) == 1) {
       std::lock_guard lk(m_);
       done_.notify_all();
     }
+    if (once) return;
   }
 }
 
@@ -306,14 +335,41 @@ void Pool::run(unsigned n, const std::function<void(unsigned)> &f) {
     for (unsigned i = 0; i < n; i++) f(i);
     return;
   }
-  // the caller's thread on the first domain while it takes part (as thread 0), then back as it was
-  struct Hold {
-    Domains::Was was = machine().stay(0);
-    ~Hold() { machine().back(was); }
-  } hold;
+  const Hold hold;
+  take(start(n, f, false));
+  {
+    std::unique_lock lk(m_);
+    done_.wait(lk, [&] { return left_.load() == 0; });
+    if (error_) std::rethrow_exception(error_);
+  }
+}
+
+void Pool::stir() {
+  { std::lock_guard lk(m_); }   // (whoever checks over() is asleep, or has yet to look)
+  done_.notify_all();
+}
+
+void Pool::each(const std::function<void()> &f, const std::function<bool()> &over) {
+  if (workers_.empty()) return f();
+  const Hold hold;
+  const std::function<void(unsigned)> g = [&](unsigned) { f(); };
+  const unsigned n = size();
+  take(start(n, g, true));
+  std::unique_lock lk(m_);
+  done_.wait(lk, [&] { return over() || error_; });
+  // no one else may begin: the places not taken are given up
+  std::uint64_t s = state_.load(std::memory_order_acquire);
+  while (!state_.compare_exchange_weak(s, (s & ~MASK) | n, std::memory_order_acq_rel, std::memory_order_acquire)) {}
+  left_.fetch_sub(n - std::min(n, unsigned(s & MASK)), std::memory_order_acq_rel);
+  done_.wait(lk, [&] { return left_.load() == 0; });
+  if (error_) std::rethrow_exception(error_);
+}
+
+std::uint64_t Pool::start(unsigned n, const std::function<void(unsigned)> &f, bool once) {
   std::uint64_t run;
   {
     std::lock_guard lk(m_);
+    once_.store(once, std::memory_order_relaxed);
     run = ++run_ & 0xffffff;
     run_ = run;
     f_ = &f;
@@ -323,12 +379,7 @@ void Pool::run(unsigned n, const std::function<void(unsigned)> &f) {
   }
   // only as many as there are calls for the others (a worker still busy from the last run sees this one on its way back)
   for (unsigned k = std::min<unsigned>(n - 1, unsigned(workers_.size())); k--;) wake_.notify_one();
-  take(run);
-  {
-    std::unique_lock lk(m_);
-    done_.wait(lk, [&] { return left_.load() == 0; });
-    if (error_) std::rethrow_exception(error_);
-  }
+  return run;
 }
 
 }  // namespace resonant

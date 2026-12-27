@@ -187,8 +187,8 @@ build-native/resonant-render score.json out.wav [--backend cpu|gpu] [--rate 4800
 
 Writes a stereo WAV of the mix after the master bus (32-bit float unless `--bits`), and with `--stems` one
 mono WAV per piece before its level and pan. `--threads`: how many threads render the voices, each block
-(default: one per hardware thread), and a grid voice too slow for its share has its rows split across up to six of
-them. The voices are mixed in their order after, and a split grid adds up its sums in a fixed order, so the output
+(default: one per hardware thread), and the slowest grid voices have their rows split across up to six of them, as far
+as there are cores. The voices are mixed in their order after, and a split grid adds up its sums in a fixed order, so the output
 is the same for any count (`docs/native.md`, steps 6 and 12).
 
 With the Python package installed (below), the same as a command, with the same bytes as `resonant-render`:

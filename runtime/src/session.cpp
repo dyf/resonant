@@ -151,6 +151,50 @@ void Mixer::to(const std::string &id, const VoiceMsg &m) {
              m);
 }
 
+// A block takes as long as its slowest voice. So whichever voice is slowest gets one more core, again and again, until it
+// can take no more or the cores run out: each split voice's parts on one cache domain, with a core to each, and enough of
+// the rest left for the voices on one thread, which take turns. (More parts than cores is worse than fewer: two on one
+// core hardly run faster than one, and every other part waits for them at each barrier.)
+void Mixer::plan() {
+  for (const auto &e : voices_) e->parts = 1, e->domain = -1;
+  if (!pool_) return;
+  const std::vector<unsigned> &seats = pool_->seats();
+  const unsigned most = std::min(SPLIT_MOST, *std::max_element(seats.begin(), seats.end()));
+  // the voices onto the domains, the largest first, each where most is free; whether there was room
+  std::vector<double> room;
+  const auto fits = [&](double pace) {
+    room.assign(seats.begin(), seats.end());
+    double free = 0;
+    for (const bool split : {true, false})
+      for (unsigned n = most; n; n--)   // (order_: the costliest first)
+        for (const unsigned v : order_) {
+          Entry &e = *voices_[v];
+          if (e.parts != n || (n > 1) != split) continue;
+          const auto at = std::max_element(room.begin(), room.end());
+          e.domain = int(at - room.begin());
+          if (split && *at < n) return false;
+          *at -= split ? n : pace > 0 ? e.cost / pace : 0;
+        }
+    for (const double r : room) free += r;
+    return free > -1e-9;
+  };
+  const auto slowest = [&] {
+    Entry *s = nullptr;
+    for (const unsigned v : order_)
+      if (Entry &e = *voices_[v]; !s || e.cost / e.parts > s->cost / s->parts) s = &e;
+    return s;
+  };
+  for (Entry *e; (e = slowest()) && e->parts < most && e->cost > SPLIT_LEAST && dynamic_cast<GridSim *>(e->src.get());) {
+    e->parts++;
+    const Entry *s = slowest();
+    if (fits(s->cost / s->parts)) continue;
+    e->parts--;
+    break;
+  }
+  const Entry *s = slowest();
+  fits(s ? s->cost / s->parts : 0);
+}
+
 std::pair<const float *, const float *> Mixer::render(unsigned L) {
   if (L > 1024) throw std::invalid_argument("dsp: block too long");
   l_.assign(L, 0.0f);
@@ -160,61 +204,99 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
   order_.resize(voices_.size());
   for (unsigned i = 0; i < order_.size(); i++) order_[i] = i;
   std::stable_sort(order_.begin(), order_.end(), [&](unsigned a, unsigned b) { return voices_[a]->cost > voices_[b]->cost; });
-  // a grid voice that costs more than its share of the threads gets helpers: its parts take their places right after
-  // it, so the pool hands them out while it runs (the bits are the same however many join: resonant/crew.hpp)
-  const unsigned T = threads();
-  double total = 0;
-  for (const auto &e : voices_) total += e->cost;
-  const double share = total / T;
-  work_.clear();
-  for (unsigned v : order_) {
-    Entry &e = *voices_[v];
-    e.parts = 1;
-    if (T > 1 && share > 0 && e.cost > share && e.cost > SPLIT_LEAST && dynamic_cast<GridSim *>(e.src.get()))
-      e.parts = std::min({SPLIT_MOST, T, unsigned(std::ceil(e.cost / share))});
-    // its helpers' places: parts - 1 for each cache domain, since only threads on the owner's join it (the others
-    // move straight on)
-    unsigned places = 1;
-    if (e.parts > 1) {
-      if (!e.crew) e.crew = std::make_unique<Crew>();
-      e.crew->open(e.parts - 1);
-      places += (e.parts - 1) * Pool::domains();
+  plan();
+  for (const auto &e : voices_) {
+    e->begun.store(false, std::memory_order_relaxed);
+    e->asked.store(0, std::memory_order_relaxed);
+    if (e->parts > 1) {
+      if (!e->crew) e->crew = std::make_unique<Crew>();
+      e->crew->open(e->parts - 1);
     }
-    for (unsigned h = 0; h < places; h++) work_.push_back({v, h});
   }
   running_ = true;
   try {
-    const std::function<void(unsigned)> one = [&](unsigned k) {
-      const auto [v, h] = work_[k];
-      Entry &e = *voices_[v];
-      if (h) { e.crew->help(); return; }
+    std::atomic<unsigned> played{0};
+    const auto over = [&] { return played.load(std::memory_order_acquire) == voices_.size(); };
+    const auto play = [&](Entry &e) {
       e.out.assign(L, 0.0f);
-      if (!e.src) {
-        if (e.parts > 1) e.crew->close();
-        return;
-      }
       Crew *const was = Crew::own(e.parts > 1 ? e.crew.get() : nullptr);
       const auto t0 = std::chrono::steady_clock::now();
-      try {
-        const auto play = [&] {
-          if (e.parts > 1) e.crew->home(Pool::here());
-          e.src->mixInto(e.out.data(), L);
-        };
-        // on a core of its own, where the most are free (and each of a split voice's helpers beside it: Crew::help)
-        if (pool_) Pool::onOwnCore(play, true);
-        else play();
-      } catch (...) {
+      const auto done = [&] {
         Crew::own(was);
-        if (e.parts > 1) e.crew->close();
+        if (e.parts > 1) e.crew->close();   // its helpers go on to the other voices
+        played.fetch_add(1, std::memory_order_acq_rel);
+        if (pool_ && over()) pool_->stir();
+      };
+      try {
+        const auto run = [&] {
+          if (e.parts > 1) {
+            e.domain.store(int(Pool::here()), std::memory_order_relaxed);   // (where it could not be seated as planned)
+            e.crew->home(Pool::here());
+          }
+          if (e.src) e.src->mixInto(e.out.data(), L);
+        };
+        // on a core of its own, on the domain planned (and each of a split voice's helpers beside it: Crew::help)
+        if (pool_) Pool::onOwnCore(run, false, e.parts > 1 ? e.domain.load(std::memory_order_relaxed) : -1);
+        else run();
+      } catch (...) {
+        done();
         throw;
       }
       // its threads' time: the wall time by the threads it took (so it stays split, rather than flipping each block)
       e.cost = (e.parts > 1 ? e.crew->most() : 1) * std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-      Crew::own(was);
-      if (e.parts > 1) e.crew->close();   // its helpers go on to the other voices
+      done();
     };
-    if (pool_) pool_->run(unsigned(work_.size()), one);
-    else for (unsigned k = 0; k < work_.size(); k++) one(k);
+    // Each thread looks for what it can do till nothing is left: a split voice to play (its own domain's first), then a
+    // helper's place on its domain, then a voice on one thread, the costliest first. No more threads of a domain at once
+    // than it has cores (seats): the rest would only slow those down, and the ones at work go on till all is done. The
+    // bits are the same whoever does what (resonant/crew.hpp)
+    std::vector<std::atomic<unsigned>> busy(pool_ ? pool_->seats().size() : 0);
+    const auto enter = [&](int d) {
+      if (busy[d].fetch_add(1, std::memory_order_acq_rel) < pool_->seats()[d]) return true;
+      busy[d].fetch_sub(1, std::memory_order_acq_rel);
+      return false;
+    };
+    const auto leave = [&](int d) { busy[d].fetch_sub(1, std::memory_order_acq_rel); };
+    const std::function<void()> work = [&] {
+      const int here = int(Pool::here());
+      const auto next = [&](bool split, bool mine) -> Entry * {
+        for (const unsigned v : order_) {
+          Entry &e = *voices_[v];
+          if ((e.parts > 1) == split && (!mine || e.domain.load(std::memory_order_relaxed) == here) &&
+              !e.begun.load(std::memory_order_relaxed) && !e.begun.exchange(true, std::memory_order_acq_rel)) return &e;
+        }
+        return nullptr;
+      };
+      const auto help = [&] {
+        for (const unsigned v : order_) {
+          Entry &e = *voices_[v];
+          if (e.parts > 1 && e.domain.load(std::memory_order_relaxed) == here && e.asked.load(std::memory_order_relaxed) < e.parts - 1 &&
+              e.asked.fetch_add(1, std::memory_order_acq_rel) < e.parts - 1) {
+            e.crew->help();
+            return true;
+          }
+        }
+        return false;
+      };
+      if (!pool_) {
+        while (Entry *e = next(false, false)) play(*e);
+        return;
+      }
+      Entry *e;
+      while ((e = next(true, true)) || (e = next(true, false))) {   // (the plan left it cores: it need not ask)
+        const int d = e->domain.load(std::memory_order_relaxed);
+        busy[d].fetch_add(1, std::memory_order_acq_rel);
+        play(*e);
+        leave(d);
+      }
+      while (enter(here)) {
+        const bool did = help() || ((e = next(false, false)) && (play(*e), true));
+        leave(here);
+        if (!did) return;
+      }
+    };
+    if (pool_) pool_->each(work, over);
+    else work();
   } catch (...) {
     running_ = false;
     throw;

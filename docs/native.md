@@ -702,8 +702,8 @@ between steps.
     - Built on the branch `native-browser-threads` (PR 27), not merged. Its one fix that stays: the finger's
       table in each voice's state (it was a static, shared between the crash and the ride on threads).
 12. **One grid across threads.** *(Done natively; the page keeps a worker a voice.)* The slowest voice, the
-    hi-hat, set the pace of every thread count. Now a grid voice that costs more than its share of the
-    threads runs its rows on several at once, with the same bytes as on one.
+    hi-hat, set the pace of every thread count. Now a grid voice that the others would wait for
+    runs its rows on several at once, with the same bytes as on one.
     - *Fixed bands.* `reset` cuts a grid's inside rows into `KIT_NB` = 12 bands of about equal cell counts
       (`p_BAND`; the hi-hat's contact pairs by band too, `p_PBAND`). A batch runs as part t of n
       (`p_runPart(S, t, n, sync, ctx)`; `p_run` is part 0 of 1), each part its bands, 12 / n of them, a barrier
@@ -722,15 +722,18 @@ between steps.
       first waits a few microseconds for them); one that comes late takes the next batch or none, so the
       crew never waits on a thread the pool has not handed out. `Core::runBlock` runs through the calling
       thread's crew when it has one.
-    - *Which voices, which threads.* `Mixer::render` splits a grid voice whose cost is above its share
-      (total / threads) into up to 6 parts (`SPLIT_MOST`; 3 and 4 were slower), its helpers' places right
-      after it. Its cost is then wall time by the threads it took, so it stays split. The barriers rule
-      where the helpers run: on this Ryzen two parts on one die (CCD) take the hi-hat's block 399 µs against
-      573 on one thread, but on two dies 880. So the pool's threads stay on one cache domain each, filling
-      the first first (the caller's thread too while it runs the pool), and a helper joins only an owner on
-      its own domain (`Pool::here`, from Windows' and Linux's cache topology; one domain elsewhere). Its
-      places are repeated for each domain, and the others move straight on. The pool's threads spin about
-      50 µs before they sleep, so the helpers are awake when a block starts.
+    - *Which voices, which threads.* A block takes as long as its slowest voice, so `Mixer::plan` gives whichever
+      voice is slowest (by its last block's cost) one more core, again and again, up to 6 parts (`SPLIT_MOST`; 3 and 4
+      were slower), till the cores run out. Cores, not hardware threads: two parts on one core hardly run faster than
+      one, and the rest wait for them at every barrier. A split voice's cost is wall time by the threads it took, so it
+      stays split. The barriers rule where the helpers run: on this Ryzen two parts on one die (CCD) take the hi-hat's
+      block 399 µs against 573 on one thread, but on two dies 880. So the pool's threads stay on one cache domain
+      each, a thread for every core of them all first (the caller's thread too while it runs the pool), the plan puts
+      a voice's parts on one domain, and a helper joins only an owner on its own (`Pool::here`, from Windows' and
+      Linux's cache topology; one domain elsewhere). Each thread has one turn a block (`Pool::each`): it looks for
+      what it can do (a split voice to play, a helper's place on its domain, a voice on one thread) till nothing is
+      left, never more of them on a domain than it has cores. The pool's threads spin about 50 µs before they
+      sleep, so the helpers are awake when a block starts.
     - *Not in the page*: its WebAssembly has no threads (step 11). Tried there in step 11's threaded build,
       it was slower: WebAssembly has no pause instruction, so a spinning helper takes its core from the
       thread beside it (the hi-hat alone about 1.5x slower on 4 threads than on one).
@@ -959,6 +962,52 @@ between steps.
       err moved by a dB or more, enough to move the hat between the GPU and the CPU. The hi-hat's costs in it are the
       page's: natively 48² costs 1.3 of 42², in WebAssembly 1.66.
     - *Checked:* `test_real.py`'s wash test, now over eight strokes a grid.
+## Offline speed
+
+One command measures it, with nothing else running (`runtime/bench/offline.py`; how many threads, as arguments):
+
+```
+uv run python runtime/bench/offline.py
+```
+
+Seconds of time for a second of sound at 48 kHz, on the grids offline renders take, on a Ryzen 9 9900X (12 cores), before
+the speedups of December 2026 and after:
+
+| | all threads (24) | one thread | setup, once a render |
+|---|---|---|---|
+| all ten | 3.07 → 1.17 | 9.52 → 8.50 | 0.25 s |
+| hi-hat | 1.39 → 1.07 | 5.15 → 4.23 | 0.05 s |
+| ride | 0.60 → 0.50 | 1.67 → 1.53 | 0.03 s |
+| crash | 0.53 → 0.44 | 1.45 → 1.29 | 0.03 s |
+| snare | 0.72, 0.76 | 0.71 | 0.09 s |
+| the others, each | 0.16 or less | the same | 0.03 s or less |
+
+The bits are the same before and after, and for any number of threads. What made the difference (timed on the way, all ten
+starting from 2.68: the old sharing out varied from run to run):
+
+- *Cores, not threads* (step 12, "Which voices, which threads"): all ten from 2.68 to 1.50. Voices had asked for up to 24
+  parts on 12 cores, and helpers' places went to threads that could not use them.
+- *The microphone's sums* shared out over a split voice's parts, each its own delays: from 1.50 to 1.33.
+- *The arrays' places.* Each was 64 KB, so the same cell of twenty of them fell in one set of the first cache, which holds
+  twelve: `KIT_STAGGER` puts five cache lines between them (7 to 10% on one thread).
+- *Reading less.* The hi-hat's two plates read their smooth shapes, which are the same, once (4%), and a band of rows
+  where nothing touches skips the contact (3%).
+
+Where a step of the hi-hat went on one thread before that: the sweep 46%, the air 14%, the smooth part of the bending 14%,
+stretching 13%, contact 7%, the microphone 5%.
+
+Tried or worked out, and not taken:
+
+- *One big implicit step a sample, by a sparse direct solver.* One plate's factor (2,348 cells) has 113,000 nonzeros by
+  minimum degree (136,000 by nested dissection), so the two plates' solves take at least 10.5 µs a sample (blocks of that
+  many numbers, streamed; SuperLU itself took 184), against about 43 for the five sweeps. But that step (the trapezoidal
+  rule) puts 5 kHz 59 cents flat and 10 kHz 211. One that keeps them (6 cents at 10 kHz) solves in complex numbers, twice
+  the data and four times the arithmetic: about what the sweeps take. The contact, the air and the stretching would have
+  to do with one step a sample too, and a solve does not split over cores as a sweep does. It should win on much finer
+  grids, where the sweeps need more steps.
+- *AVX-512* (16 cells at a time): 4 to 6% once the arrays were moved apart, and other bits.
+- *More shapes side by side* in the smooth part's sums, and *each gap worked out once* in the air's: nothing.
+
 ## Toolchain (Windows first, all per-user)
 
 - LLVM clang for the native build: on Windows llvm-mingw (github.com/mstorsjo/llvm-mingw, per-user, in
