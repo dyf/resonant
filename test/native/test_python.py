@@ -11,7 +11,6 @@ import importlib
 import json
 import re
 import subprocess
-import sys
 
 import numpy as np
 import pytest
@@ -23,8 +22,6 @@ from together import rendered
 PY = R.ROOT / 'build-native' / 'python'
 pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(),
                                 reason='needs the Python module: uv sync && npm run runtime')]
-if str(PY) not in sys.path:
-    sys.path.insert(0, str(PY))
 
 
 resonant = importlib.import_module('resonant') if (PY / 'resonant' / '__init__.py').exists() else None
@@ -267,6 +264,15 @@ MISTAKES = [
     ({'master': {'volume': 6}}, 'volume is 6: it goes from 0 to 1'),
     ({'bpm': 120}, "a score has no field 'bpm'"),
     ({'rate': 0}, 'rate is 0'),
+    ({'seed': .5}, 'seed must be a whole number'),
+    ({'tempo': 100, 'events': [ev('kick')]}, "tempo is the patterns'"),
+    ({'feel': .5, 'events': [ev('kick')]}, "feel is the patterns'"),
+    ({'master': 1}, 'master must be an object'),
+    ({'kit': {'snare': 1}}, 'its settings must be an object'),
+    ({'kit': {'snare': {'mic': [1]}}}, r'mic must be \[x, y\]'),
+    ({'kit': {'snare': {'gridSize': 48}}}, 'gridSize must be an object such as'),
+    ({'events': [1]}, 'event 1: an event must be an object'),
+    ({'events': [{'t': 1, 'piece': 'snare', 'set': 1}]}, 'event 1 .*set must be an object'),
 ]
 
 

@@ -426,12 +426,6 @@ void GridSim::newStep(double fs, unsigned K) {
     const auto cur = core_.cur(), prev = core_.prev();
     std::vector<float> c(cur.begin(), cur.end()), p(cur.size());
     retime(c.data(), prev.data(), p.data(), p.size(), ratio);
-    const auto &names = spec_.carries;
-    const auto find = [&](const char *n) { return std::size_t(std::find(names.begin(), names.end(), n) - names.begin()); };
-    if (find("wo") < names.size()) {   // the snare's wires, now and a step ago
-      const auto w = core_.carry(find("w")), wo = core_.carry(find("wo"));
-      retime(w.data(), wo.data(), wo.data(), w.size(), ratio);
-    }
     core_.setState(c, p, lastLaplacian(p));
   }
   core_.retimeSticks(ratio);

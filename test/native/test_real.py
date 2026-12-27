@@ -4,7 +4,6 @@ quietly leave them.
 
     npm run runtime && uv run pytest test/native/test_real.py
 """
-import sys
 
 import numpy as np
 import pytest
@@ -14,8 +13,6 @@ from together import once, rendered, session, together
 
 PY = R.ROOT / 'build-native' / 'python'
 pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(), reason='needs the Python module: uv sync && npm run runtime')]
-if str(PY) not in sys.path:
-    sys.path.insert(0, str(PY))
 FS = 48000
 
 

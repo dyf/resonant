@@ -4,7 +4,6 @@ so on the CPU the steps join into a whole render's bytes:
 
     npm run runtime && uv run pytest test/native/test_stepping.py
 """
-import sys
 
 import numpy as np
 import pytest
@@ -14,8 +13,6 @@ from together import cores
 
 PY = R.ROOT / 'build-native' / 'python'
 pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(), reason='needs the Python module: npm run runtime')]
-if str(PY) not in sys.path:
-    sys.path.insert(0, str(PY))
 RATE = 48000
 
 
