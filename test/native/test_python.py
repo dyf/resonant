@@ -252,7 +252,7 @@ MISTAKES = [
     ({'events': [ev('guitar', 'bend')]}, 'needs semis or vib'),
     ({'events': [{'t': 1, 'piece': 'snare'}]}, 'needs a gesture'),
     ({'events': [{'t': 1, 'gesture': 'strike'}]}, 'needs a piece'),
-    ({'events': [{'t': -1, 'piece': 'snare', 'gesture': 'strike'}]}, 'must be a number, 0 or more'),
+    ({'events': [{'t': -1, 'piece': 'snare', 'gesture': 'strike'}]}, 'it goes from 0 to 86400'),
     ({'events': [{'t': 1, 'piece': 'snare', 'set': {'tension': 50}}]}, 'tension is 50: it goes from 0 to 1'),
     ({'events': [{'t': 1, 'piece': 'snare', 'set': {'tension': 0.5}, 'vel': 1}]}, "a set event has no field 'vel'"),
     ({'events': {'t': 1}}, 'events must be a list'),

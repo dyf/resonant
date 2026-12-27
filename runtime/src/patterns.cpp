@@ -332,7 +332,7 @@ Json expandScore(const Json &score, std::optional<std::uint32_t> seed) {
   Json::Array events;
   if (const Json *e = score.get("events")) events = e->array();
   PatternEvents p = patternEvents(*patterns, score.get("tempo"), score.get("feel"),
-                                  seed ? *seed : std::uint32_t(long(score.num("seed").value_or(1))));
+                                  seed ? *seed : std::uint32_t(score.num("seed").value_or(1)));
   for (Json &e : p.events) events.push_back(std::move(e));
   Json::Object out;
   for (const auto &kv : score.object())

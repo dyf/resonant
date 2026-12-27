@@ -20,6 +20,7 @@ namespace {
 constexpr double PI = std::numbers::pi;
 constexpr unsigned MMAX = 40;
 constexpr double XMAX = 520;
+constexpr unsigned WIRED_MOST = 4096;   // the bottom head's shapes the wires' kernel has room for (src/parts/components.js eu)
 constexpr unsigned CHUNK = 32;   // src/parts/components.js: air-coupling entries a GPU subgroup sums
 /** The states that carry over when a drum is retuned (src/parts/drum2.js DRUM2_CARRY). */
 const char *const DRUM2_CARRY[] = {"r_batter", "r_reso", "UMm", "UMf0", "UMf1", "Qf0", "Qf1", "zb",
@@ -752,6 +753,9 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &P, double fs) {
   K.M = M;
   K.Mb = Mb;
   K.Mr = unsigned(kept.size()) - Mb;
+  if (wired && K.Mr > WIRED_MOST)
+    throw std::invalid_argument("the bottom head is too slack: " + std::to_string(K.Mr) + " of its shapes sound below " + std::to_string(int(P.fmaxR)) +
+                                " Hz, and there is room for " + std::to_string(WIRED_MOST) + " (tune it higher: physics fR)");
   K.port = port;
   K.NC = NC;
 

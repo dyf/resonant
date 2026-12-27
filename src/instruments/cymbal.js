@@ -38,7 +38,7 @@ export const METAL = [
   ['heat', 'dB/s', 0, 200, 'what the bronze loses as heat flows between its two faces'],
   ['heatHz', 'Hz', 50, 2e4, 'where that levels off'],
   ['speed', 'm/s', 0.1, 60, 'the tip of the stick in a full stroke (velocity 1)'],
-  ['touch', 'ms', 0.02, 10, 'how long a wood tip stays on the metal'],
+  ['touch', 'ms', 0.05, 10, 'how long a wood tip stays on the metal'],
   ['high', 'radii', 0.3, 30, 'how high over the plate the microphone is'],
   ['strike', 'radii', 0, 1.2, 'how far out the stick is as the microphone hears it (a gesture says where its stroke lands)'],
 ];

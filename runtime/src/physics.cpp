@@ -97,7 +97,7 @@ const std::vector<StringField> STRINGS = {
     {"lossHz2", "1/s per Hz2", 0, 1e-3, "the same, by the pitch squared", VALUE(s2)},
     {"vertical", "", 0.1, 30, "the losses up and down over those along the body", VALUE(vertical)},
     {"split", "share", 0, 0.05, "how much higher the string swings along the body than up and down", VALUE(split)},
-    {"give", "m/N", 1e-9, 1e-4, "how far the bridge gives: the strings ring each other through it", VALUE(give)},
+    {"give", "m/N", 1e-9, 1e-5, "how far the bridge gives: the strings ring each other through it", VALUE(give)},
     {"neckHz", "Hz", 5, 5000, "the neck's own resonances, which take from the strings", NECK(f)},
     {"neckQ", "", 0.5, 500, "how sharp they are", NECK(Q)},
     {"neckKg", "kg", 0.01, 1000, "how much of the neck moves with each", NECK(kg)},

@@ -253,12 +253,12 @@ Each render plays the score from the start: the same bytes as `resonant-render`'
 stems (with `stems=True`), the observations and inspections asked for, the rate, the threads used and `unders`
 (GPU batches that came late). A mistake in the score (above) is a `ValueError` where it is made (`add`,
 `set`, `strike`, ..., `load_score`), not at the render, but for a stroke off its instrument: a piece's settings are its instrument's controls
-(`resonant pieces --controls`) and `backend`, `mic`, `gridSize`, `simRate`, and `physics`, its physical values by name
+(`resonant pieces --controls`) and `backend`, `mic`, `gridSize`, `simRate` (32,000 to 192,000 Hz), and `physics`, its physical values by name
 (`docs/fitting.md`); a `set` event may name the
 master's `vol` and `room` too. On the CPU an offline render gives the cymbals finer grids than the
 page plays live (`grid.fine` in `src/instruments`, else the GPU's grid: hi-hat 88, crash and ride 64; the GPU plays the
 hi-hat and the cymbals on 48 live, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
-`gridSize={"cpu": 44}` chooses another. The snare has no grid: its size is how high its bottom head goes, in kHz (17 offline, 6 live to
+`gridSize={"cpu": 44}` chooses another (the GPU takes an even one, the hi-hat a multiple of 4: the next below). The snare has no grid: its size is how high its bottom head goes, in kHz (17 offline, 6 live to
 begin with; `gridSize={"cpu": 8}`: 8), and it plays on the CPU even with `backend="gpu"`. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
 modes, a string instrument's strings, the kick's beater. Sims send one every 12 blocks (32 ms at 48 kHz); an

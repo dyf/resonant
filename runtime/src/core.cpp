@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <new>
 #include <stdexcept>
 
@@ -109,7 +110,7 @@ void Core::copyFrom(const Core &o) {
   if (&o.spec_ != &spec_) throw std::invalid_argument("copyFrom: another instrument's core");
   grid_ = o.grid_;
   plate_ = o.plate_;
-  std::copy(o.ear_, o.ear_ + 3, ear_);
+  std::copy(std::begin(o.ear_), std::end(o.ear_), ear_);
   std::memcpy(S_.get(), o.S_.get(), spec_.kernels.size());   // the state holds no pointers
 }
 

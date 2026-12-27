@@ -71,7 +71,11 @@ def test_errors(tmp_path):
     """What the engine refuses, the native renderer refuses too, with the reason. (backend gpu without a GPU:
     'no GPU', which test_gpu.py's renders skip on.)"""
     for score, why in [({'events': [R.hit(0, 'cowbell')]}, "no piece 'cowbell'"),
-                       ({'kit': {'kick': {'kmic': 'top'}}, 'events': [R.hit(0, 'kick')]}, 'kmic can\'t be "top"')]:
+                       ({'kit': {'kick': {'kmic': 'top'}}, 'events': [R.hit(0, 'kick')]}, 'kmic can\'t be "top"'),
+                       ({'kit': {'snare': {'simRate': 8000}}}, 'simRate is 8000: it goes from 32000 to 192000'),
+                       ({'seconds': 1e300, 'kit': {'snare': {}}}, 'seconds is 1e+300'), ({'events': [{**R.hit(0, 'kick'), 't': 1e9}]}, 'it goes from 0 to 86400'),
+                       ({'kit': {'snare': {'physics': {'fR': 10}}}, 'events': [R.hit(0, 'snare')]}, 'the bottom head is too slack'),   # (it wrote past a table)
+                       ({'seed': 2**32}, 'seed is'), ({'seed': 1.5}, 'whole number')]:
         (tmp_path / 's.json').write_text(json.dumps(score), encoding='utf-8')
         r = subprocess.run([str(R.EXE), str(tmp_path / 's.json'), str(tmp_path / 'o.wav')], capture_output=True, text=True)
         assert r.returncode == 1 and why in r.stderr, (score, r.stderr)
@@ -81,6 +85,11 @@ def test_errors(tmp_path):
     (tmp_path / 's.json').write_text('[' * 200000 + ']' * 200000, encoding='utf-8')   # (it ran out of stack)
     r = subprocess.run([str(R.EXE), str(tmp_path / 's.json'), str(tmp_path / 'o.wav')], capture_output=True, text=True)
     assert r.returncode == 1 and 'nested too deeply' in r.stderr
+
+    (tmp_path / 's.json').write_text(json.dumps({'seconds': 0.01, 'events': [R.hit(0, 'kick')]}), encoding='utf-8')
+    for option, value in [('--rate', '1'), ('--rate', 'abc'), ('--threads', '-1'), ('--seed', '-1'), ('--seed', '1.5')]:
+        r = subprocess.run([str(R.EXE), str(tmp_path / 's.json'), str(tmp_path / 'o.wav'), option, value], capture_output=True, text=True, timeout=60)
+        assert r.returncode == 1 and f'{option} takes a' in r.stderr and value in r.stderr, r.stderr
 
 
 def test_wav(tmp_path):

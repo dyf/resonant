@@ -222,3 +222,13 @@ def test_one_grid_size_one_plate(G):
     for i in range(0, len(a), n):
         r = np.sqrt(np.mean(b[i:i + n] ** 2) / np.mean(a[i:i + n] ** 2))
         assert abs(r - 1) < 0.01, f'G {G}: at {i / 48000:.1f} s the GPU\'s ride is {r:.3f} of the CPU\'s'
+
+
+@pytest.mark.skipif(not R.EXE.exists(), reason='needs the native runtime: npm run runtime')
+@pytest.mark.parametrize('piece, G, even', [('ride', 45, 44), ('hihat', 74, 72)])
+def test_an_odd_grid_size_is_the_one_below(piece, G, even):
+    """the kernels take the cells two by two, the hi-hat's cymbals each on an even half: a ride of 45 cells rang four
+    times too loud, a hi-hat of 74 was an error"""
+    sound = lambda g: render({'seconds': .3, 'seed': 2, 'kit': {piece: {'gridSize': {'gpu': g}}}, 'events': [R.hit(0, piece)]}, 'gpu')[0][piece]
+    a, b = sound(even), sound(G)
+    assert np.abs(a).max() > .05 and np.abs(a - b).max() < .01 * np.abs(a).max()

@@ -174,6 +174,10 @@ class Session:
         and 1. threads: how many simulate the voices (0: one per hardware thread)."""
         if backend not in (None, 'cpu', 'gpu'):
             raise ValueError(f"backend is 'cpu' or 'gpu', not {backend!r}")
+        if seed is not None and not (seed == int(seed) and 0 <= seed < 2**32):
+            raise ValueError(f'seed is a whole number from 0 to {2**32 - 1}, not {seed!r}')
+        if not 0 <= threads <= 1024:
+            raise ValueError(f'threads: 0 (one per hardware thread) to 1024, not {threads!r}')
         self.rate, self.backend, self.seed, self.threads = rate, backend, seed, int(threads)
         self.kit: dict[str, dict] = {}        # {piece: its settings}
         self.events: list[dict] = []

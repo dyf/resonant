@@ -100,5 +100,15 @@ def test_errors(tmp_path):
         (tmp_path / 'deep.json').write_text('{"events": ' + '[' * deep + ']' * deep + '}', encoding='utf-8')
         r = resonant('render', tmp_path / 'deep.json')
         assert r.returncode == 1 and r.stderr.startswith('resonant: ') and 'nested too deeply' in r.stderr, r.stderr
+    r = resonant('render', tmp_path / 'bad.json', '--threads', -1)
+    assert r.returncode == 1 and 'threads: 0' in r.stderr
+    r = resonant('render', tmp_path / 'bad.json', '--seed', 2**32)
+    assert r.returncode == 1 and 'seed is a whole number' in r.stderr
+    score = {'seconds': 0.2, 'seed': 3_000_000_000, 'events': [R.hit(0, 'snare'), R.hit(0.1, 'snare')]}   # (past a Windows long)
+    (tmp_path / 'seed.json').write_text(json.dumps(score), encoding='utf-8')
+    r = resonant('render', tmp_path / 'seed.json', '-o', tmp_path / 'a.wav')
+    assert r.returncode == 0, r.stderr
+    assert native(tmp_path / 'seed.json', tmp_path / 'b.wav').returncode == 0
+    assert (tmp_path / 'a.wav').read_bytes() == (tmp_path / 'b.wav').read_bytes()
     r = resonant('render', tmp_path / 'bad.json', '--bits', 8)
     assert r.returncode == 2   # argparse: not one of 16, 24, 32

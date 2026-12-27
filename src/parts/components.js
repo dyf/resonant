@@ -137,7 +137,7 @@ mx = mx_;`,
  * through every mode, the beater through its mass), so a stiff face on a tight head cannot destabilise the step.
  * A foot (foot: N, leg: N s/m, what the leg gives) rests on the pedal after each stroke (one at no speed is none): it catches the
  * beater back m off the head, and leans it there; hold
- * is a harder push on top. Strokes (sV: speed, sHold: a push held after it, land: switch to the next landing's weights KINn) and releases.
+ * is a harder push on top. (The leg takes no more in a step than the beater's motion: mb/h.) Strokes (sV: speed, sHold: a push held after it, land: switch to the next landing's weights KINn) and releases.
  */
 export const contact = ({ part }) => ({
   perMode: { KIN: 'state' }, arrays: [{ name: 'KINn', kind: 'state', size: (c) => c.M, next: true }],
@@ -167,7 +167,7 @@ if (d0_ > 0.0) {
 Fc = Fx_;
 dprev = d0_ - cc_*Fc;
 var leg_ = 0.0;
-if (hold > 0.0) { leg_ = 150.0*vb; } else if (push > 0.0) { leg_ = leg*vb; }
+if (hold > 0.0) { leg_ = min(150.0, mb/h)*vb; } else if (push > 0.0) { leg_ = min(leg, mb/h)*vb; }
 vb += (on_ - Fc - leg_) / mb * h; zb += vb*h;
 if (hold == 0.0 && zb < -back && vb < 0.0) { vb = 0.0; }`,
   p3: { force: { [part]: '@UDH*@KIN*Fc' } },
@@ -258,7 +258,7 @@ if (QP) {
   const unsigned cb[5] = { e0, ce0, ce1, ce2, e1 };
   /* (rows of points ROW apart: whole vectors, what is past the row's end far off the head) */
   float hc[4][${QR}], pc[4][${QR}], gf[4][${QR}], de[4][${QR}], wq[4][${QR}], ff[4][${QR}], fo[4][${QR}], hr[${RP + ROW}] = {0}, pr[4][${RP + ROW}];
-  float eu[4096];
+  float eu[4096];   /* (no more: runtime/src/kick.cpp WIRED_MOST) */
   for (unsigned i = e0; i < e1; i++) eu[i - e0] = pa_step(u[i], up[i], K1[i], K2[i], 0.0f);
   #define SPREAD(o, g) wires_spread(NV, o, WV + (g)*${WIRES / 2}*NV, hr);
   #define GATHER(o, g) { const float *V_ = WV + (g)*${WIRES / 2}*NV; for (unsigned v = 0; v < NV; v++) { float A_[${ROW}] = {0}; for (unsigned l = 0; l < ${WIRES / 2}; l++) { const float v_ = V_[l*NV + v], *I_ = pc[g] + l*${ROW}; for (unsigned r = 0; r < ${ROW}; r++) A_[r] += v_*I_[r]; } for (unsigned r = 0; r < ${HP}; r++) (o)[v*${HP} + r] = A_[r]; } }
