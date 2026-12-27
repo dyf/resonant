@@ -1,9 +1,9 @@
 // Render a score (docs/headless.md) with the C++ runtime, natively:
 //
-//   resonant-render score.json|song.mid out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--backend cpu|gpu]
+//   resonant-render score.json|song.txt|song.mid out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--backend cpu|gpu]
 //                                      [--threads n]
 //
-// A MIDI file plays as the score it makes (resonant/midi.hpp). The score's rate, seed and backend are used unless
+// A MIDI file plays as the score it makes (resonant/midi.hpp), and so does a text in the notation (docs/notation.md). The score's rate, seed and backend are used unless
 // given here. --threads: how many threads simulate the voices
 // (default: one per hardware thread); the output is the same for any count (docs/native.md, step 6). With backend gpu the pieces run on the GPU (Dawn,
 // docs/native.md module 10) when the build has one and the machine an adapter; otherwise "no GPU". The WAV is float32
@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "resonant/midi.hpp"
+#include "resonant/notation.hpp"
 #include "resonant/score.hpp"
 #include "resonant/session.hpp"
 #include "resonant/wav.hpp"
@@ -78,7 +79,7 @@ int main(int argc, char **argv) {
       else pos.push_back(a);
     }
     if (pos.size() != 2 || (bits != 16 && bits != 24 && bits != 32) || (!backend.empty() && backend != "cpu" && backend != "gpu")) {
-      std::cerr << "usage: resonant-render score.json|song.mid out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--backend cpu|gpu] [--threads n]\n";
+      std::cerr << "usage: resonant-render score.json|song.txt|song.mid out.wav [--rate 48000] [--seed n] [--bits 16|24|32] [--stems dir] [--backend cpu|gpu] [--threads n]\n";
       return 2;
     }
     std::ifstream f(pos[0], std::ios::binary);
@@ -88,7 +89,7 @@ int main(int argc, char **argv) {
     const std::string text = ss.str();
     const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t *>(text.data()), text.size());
     unsigned leftOut = 0;
-    Json score = isMidi(bytes) ? midiScore(bytes, &leftOut) : Json::parse(text);   // a MIDI file plays as its score
+    Json score = isMidi(bytes) ? midiScore(bytes, &leftOut) : scoreFrom(text);   // a MIDI file plays as its score
     if (leftOut) std::cerr << pos[0] << ": " << leftOut << " notes left out: nothing in the kit plays them\n";
     if (!backend.empty()) {   // the score's backend, replaced
       checkScore(score);

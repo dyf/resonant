@@ -1,0 +1,17 @@
+resonant 1
+# A big finish: slowing down, a roll, and the crash grabbed.
+set hihat pedal=0.9
+bar 4/4 120
+ride  X | x | X | x
+snare . | X | . | X
+kick  X | . | X | .
+bass  D2 | - | A1 | .
+bar 2/4 104
+snare 23345678 | 789X
+floor . | 6789
+kick  X | X
+bass  D2! | .
+bar 4/4 80 "last"
+crash X | . | choke | .
+kick  X | . | . | .
+bass  D2! | - | . | .

@@ -1,0 +1,118 @@
+# The music notation
+
+A plain text that says what each piece of the kit plays: bar by bar, beat by beat, and how many milliseconds off the
+beat. It is for people and agents to write, and for a model to write from a recording, so everything in it is either
+something that can be heard or can be left out.
+
+```
+resonant 1
+set hihat pedal=0.85
+bar 4/4 112 "groove"
+kick X | ...7 | X.7. | .
+snare . | X..g | .g | X+8
+hihat Xx | Xx | Xx | Xx
+bass E1! - . E1 | G1 . | A1 - . B1 | D2 .
+bar "fill"
+snare xxx | . | . | {3-28 X}
+tom1 . | xxX | . | .
+floor . | . | xxX | .
+```
+
+It plays wherever a score does: `resonant render song.txt`, `resonant-render song.txt out.wav`, and Python's
+`Session().load_score('song.txt')`. JSON scores and their patterns (`docs/headless.md`) play as they did. Eleven
+passages in different styles are in `examples/passages`.
+
+## Lines
+
+| line | |
+|---|---|
+| `resonant 1` | the first line: the notation and its version |
+| `start 0.42` | when the first bar begins, in seconds (0 if not given) |
+| `seed 4` | for what the player scatters (where strokes land) |
+| `set hihat pedal=0.85` | a piece's settings, or `master`'s `volume` and `room`: from the next bar on |
+| `bar 4/4 112 "verse" x2` | a bar: its metre, tempo and name, and how often it is played. The metre and tempo stay until changed |
+| `snare . \| X \| . \| X` | what a piece plays in the bar |
+| `also voice keys` | sounds in the bar that the kit has not: noted, not played |
+| `# ...` | a comment |
+
+- **A beat** is what the metre's lower number says, and the tempo counts those: a bar of 6/8 at 180 has six beats and
+  lasts two seconds.
+- **`|` goes between beats.** The steps in a beat divide it evenly, however many there are: `x` is a quarter note, `xxx` a
+  triplet, `7 . . 5` two sixteenths. So a triplet can stand beside sixteenths, and a miscounted beat is an error that says
+  which.
+- **A bar with its own tempo** is how time drifts: `bar 118.4`. **A pickup** is a short first bar.
+- **A piece without a line** in a bar plays nothing there, and what rang on it stops at the bar.
+- **Two lines for one piece** in a bar are two voices: a bass under a tune on the guitar.
+
+The settings are how the instruments are set up, not what is played, so a transcription can leave them out.
+
+## Steps
+
+**On every line:**
+
+| | |
+|---|---|
+| `.` | nothing: what rings is let go |
+| `-` | what rings is held |
+| `+9`, `-3` after a step | played 9 ms late, 3 ms early. After a `.`: let go late or early |
+| `{3-28 X}` | things on one step: a flam (here), a drag, two strings plucked together |
+
+**Drums and cymbals:**
+
+| | |
+|---|---|
+| `1` to `9`, `X` | a stroke and how hard, in tenths; `X` is 10. `x` is 7, `g` (a ghost note) 3 |
+| `X..g` | steps may be written without spaces when each is a single character |
+| `6@side`, `X@rim`, `8@bell` | a stroke on a named spot: the snare's `side` (a side stick) and `rim`, the ride's `bell` |
+| `7@0.3,-0.1` | a stroke on an exact spot: the centre is 0,0 and the rim 1 from it |
+| `choke` | a crash or ride grabbed, until the next `.` |
+
+**`pedal`, the hi-hat's:** `0` (open) to `100` (shut) moves it; `f` stamps it (the chick) and holds it down through `-`.
+
+**Bass and guitar:**
+
+| | |
+|---|---|
+| `E1`, `F#2`, `Bb1` | a note; C4 is middle C |
+| `(0-2-2-0-0-0)`, `(Em)` | a chord strummed: its frets from the lowest string (`x`: not played), or its name |
+| `u(Em)` | strummed upwards |
+| `x`, `ux` | a scratch: the strings of the chord or note before it, muted |
+| `E1:9`, `E1!` | how hard, 1 to 10; `!` is 10. Not given: 8 (a scratch: 7) |
+| `hC4`, `/C4` | the string still ringing is hammered on (or pulled off) to C4, or slid there |
+| `C4@G` | on the G string |
+| `C4^1`, `-^2`, `-^0` | bent by semitones: as it starts, and while it is held |
+| `C4~0.3`, `-~0.3` | vibrato and its depth in semitones |
+
+The order after a note is velocity, string, bend, vibrato, milliseconds: `D4:9@G^1~0.2+12`.
+
+## The standard spelling
+
+The same music can be typed in many ways. `resonant notation song.txt` (Python: `standard_notation`) writes it in one:
+bars written out, each beat in the fewest steps that hold it, strokes as digits, chords as frets, sharps, pieces in the
+kit's order, and as few voices as the notes need. Writing the result again changes nothing, and it plays exactly the same
+events. Comments are lost. A model should be trained on this spelling, and compared in it.
+
+It keeps what the text claims: `7+40` on sixteenths and a stroke on a triplet may land at the same moment, but one is a late
+sixteenth and the other a triplet, so they stay different.
+
+## What a listener can't tell
+
+| | |
+|---|---|
+| string and fret, exact spot | optional. Without one the engine picks, and the text doesn't claim to know |
+| seed, settings, levels | in `set` and `seed` lines, apart from the notes |
+| hammer-on or a soft pluck, an upstroke | write what is heard; not marked is the plain one |
+| other instruments | `also`, with a word for each |
+
+## What it can't say yet
+
+Found by writing the passages. The first three need work in the engine too.
+
+- **A real choke.** `choke` rests one finger on the cymbal, which quietens a crash by about 7 dB in 0.3 s. A hand's grip stops it.
+- **Brushes, mallets rolled on a cymbal, harmonics, a swell** on a note already ringing.
+- **One finger's bend.** A bend moves every string of the instrument that rings, so a bent note over a held one can't be said.
+- **The same note on two strings at once**, or two chords ringing over each other.
+- **How fast a chord is strummed**, and a chord with some strings let go and others held.
+- **A setting changed inside a bar.** It waits for the next.
+- **Velocities finer than tenths**, and times finer than a millisecond.
+- **Swing as a rule.** It is written as played, in triplets or milliseconds.

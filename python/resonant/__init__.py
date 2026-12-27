@@ -26,7 +26,7 @@ from . import _resonant, picture
 
 __version__ = '0.1.0'   # (python/pyproject.toml reads it from here)
 
-__all__ = ['Session', 'Running', 'Render', 'Observation', 'Inspection', 'pieces', 'instruments', 'physics', 'midi_score',
+__all__ = ['Session', 'Running', 'Render', 'Observation', 'Inspection', 'pieces', 'instruments', 'physics', 'midi_score', 'notation_score', 'standard_notation',
            'write_wav', 'has_gpu', '__version__']
 
 has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine without an adapter still has none
@@ -63,6 +63,12 @@ def _check_settings(piece: str, settings: dict) -> None:
     _resonant.check_settings(piece, json.dumps(settings))
 
 
+def _is_notation(text: str) -> bool:
+    """Whether the text's first word, past comments, is the notation's."""
+    lines = (line.strip() for line in text.lstrip('\ufeff').splitlines())
+    return next((line for line in lines if line and not line.startswith('#')), '').startswith('resonant')
+
+
 def midi_score(data: bytes | str | PathLike) -> dict:
     """A MIDI file (its bytes, or a path) as a score, the way the page plays live MIDI (src/app/midi.js): channel 10
     by the General MIDI drum map, channel 2 the guitar, the others the bass; the foot controller moves the hi-hat's
@@ -71,6 +77,16 @@ def midi_score(data: bytes | str | PathLike) -> dict:
         with open(data, 'rb') as f:
             data = f.read()
     return json.loads(_resonant.midi_score(bytes(data))[0])
+
+
+def notation_score(text: str) -> dict:
+    """A text in the music notation (docs/notation.md) as the score it plays: its kit, its events, its seconds."""
+    return json.loads(_resonant.notation_score(text))
+
+
+def standard_notation(text: str) -> str:
+    """The same music in the notation's one standard spelling: two texts that say the same come out the same."""
+    return _resonant.standard_notation(text)
 
 
 def instruments() -> list[dict]:
@@ -193,7 +209,7 @@ class Session:
 
     def load_score(self, score: str | PathLike | dict) -> 'Session':
         """A score (docs/headless.md), as a path to its JSON or as a dict: replaces the pieces, master and events.
-        A path to a MIDI file loads the score it makes (midi_score)."""
+        A path to a MIDI file, or to a text in the notation, loads the score it makes (midi_score, notation_score)."""
         try:
             return self._load(score)
         except RecursionError:
@@ -208,7 +224,8 @@ class Session:
                 text, left_out = _resonant.midi_score(data)
                 score = json.loads(text)
             else:
-                score = json.loads(data.decode('utf-8'))
+                text = data.decode('utf-8')
+                score = notation_score(text) if _is_notation(text) else json.loads(text)
         if isinstance(score, dict):   # the kit, a piece's settings, the events or the master may be null: none given
             kit = score.get('kit') or {}
             score = {**score, 'events': score.get('events') or [], 'master': score.get('master') or {},

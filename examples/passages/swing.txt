@@ -1,0 +1,17 @@
+resonant 1
+# Jazz time: the ride a little ahead, the kick felt more than heard, the foot closing the hi-hat on two and four.
+bar 4/4 176 "head"
+ride  7-6 | 8-5 . 5-4 | 7-6 | 8-5 . 5-4
+pedal . | f+4 . . | . | f+4 . .
+kick  2 | 2 | 2 | 2
+bass  D2:7+6 | F2:7+8 | A2:7+5 | C3:7+9
+bar
+ride  7-7 | 8-5 . 5-3 | 7-6 | 8-4 . 5-4
+snare . | . . 4+6 | . | 2 . 5@side+8
+pedal . | f+5 . . | . | f+3 . .
+kick  2 | 2 | 2 . 6 | .
+bass  B2:7+7 | G#2:7+6 | E2:7+8 | D2:7+6 . C#2:5
+bar
+ride  8@bell-6 | 8-5 . 5-4 | 7-6 | 8-5 . 5-4
+pedal . | f+4 . . | . | f+4 . .
+bass  C2:7+6 | E2:7+8 | G2:7+5 | B2:7+7

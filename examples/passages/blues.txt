@@ -1,0 +1,15 @@
+resonant 1
+# A slow blues lick: a bend and its release, a hammer-on, a slide and a pull-off.
+set guitar drive=0.45
+bar 4/4 66 "answer"
+guitar . . D4@G:9 | -^2 - | -^0 - hE4 | hD4 - C4@G
+hihat x.5 | x.5 | x.5 | x.5
+snare . | X | . | X
+kick  X | . | X.x | .
+bass  A1 | - | - | E2
+bar
+guitar A3@G:9+15 | -~0.4 | - | /C4 - hA3 -
+hihat x.5 | x.5 | x.5 | x.5
+snare . | X | . | X
+kick  X | . | X.x | .
+bass  A1 | - | - | .

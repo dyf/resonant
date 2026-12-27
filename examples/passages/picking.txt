@@ -1,0 +1,11 @@
+resonant 1
+# Travis picking: the thumb's steady bass under a tune on the upper strings, some notes ringing over the next.
+start 0.25
+set guitar hand=finger drive=0
+bar 4/4 96
+guitar C3@A:7 | E3@D:5 | G2@E:7 | E3@D:5
+guitar E4@e:8 | - G3:5 | - C4@B:7 | - .
+guitar . | . | {A3@G E4@e} - | - .
+bar "end" 84
+guitar C3@A:7 | - | - | .
+guitar {E4@e C4@B:7+4 G3:6-6} | - | - | .

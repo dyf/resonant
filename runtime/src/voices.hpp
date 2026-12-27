@@ -116,7 +116,16 @@ class StringHands : public Voice, private HandState {
     // a note while another is held on the last string played: legato on it, if it is within reach there
     const int leg = lastS_ >= 0 && playing_[std::size_t(lastS_)] ? lastS_ : -1;
     std::optional<Held> p;
-    if (e.s) p = Held{unsigned(*e.s), e.fret.value_or(0)};
+    bool joined = false;   // from a note it names: on that one's string, hammered or slid to
+    if (e.from && e.pitch) {
+      if (const auto was = held_.find(pitchKey(*e.from)); was != held_.end() && playing_[was->second.s] == was->first) {
+        const int fret = *e.pitch - d.open[was->second.s];
+        joined = fret >= 0 && fret <= int(d.P->frets);
+        if (joined) p = Held{was->second.s, fret};
+      }
+    }
+    if (joined) {
+    } else if (e.s) p = Held{unsigned(*e.s), e.fret.value_or(0)};
     else {
       std::vector<bool> busy(playing_.size());
       for (std::size_t s = 0; s < playing_.size(); s++) busy[s] = playing_[s].has_value();
@@ -127,8 +136,8 @@ class StringHands : public Voice, private HandState {
     const Key key = pitchKey(e.pitch ? *e.pitch : d.open[p->s] + p->fret);
     lastS_ = int(p->s);
     held_[key] = *p;
-    if (playing_[p->s] && (int(p->s) == leg || e.slide)) {
-      legatoTo(e.at, p->s, p->fret, e.slide || legatoOf(*ui_) == "slide");
+    if (playing_[p->s] && (joined || int(p->s) == leg || e.slide)) {
+      legatoTo(e.at, p->s, p->fret, e.slide || (!joined && legatoOf(*ui_) == "slide"));
     } else {
       stack_[p->s].clear();
       play(e.at, p->s, p->fret, pluckHow(def.id, *ui_, p->s, p->fret, vel), holdDamp(def.id, *ui_));

@@ -1058,6 +1058,7 @@ Gesture gestureOf(const Json &e, std::optional<double> at) {
   if (auto p = e.num("pitch")) g.pitch = int(*p);
   if (auto s = e.num("s")) g.s = int(*s);
   if (auto f = e.num("fret")) g.fret = int(*f);
+  if (auto f = e.num("from")) g.from = int(*f);
   g.slide = e.truthy("slide");
   g.semis = e.num("semis").value_or(0);
   g.vib = e.num("vib").value_or(0);

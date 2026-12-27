@@ -112,6 +112,7 @@ struct Piece {
   std::vector<GmNote> gm;
   std::vector<std::pair<int, std::string>> cc;   // MIDI controllers that move it: controller, gesture
   int melodic = -1;   // the MIDI channel (0-15) its notes come on; -1 none, -2 every channel no other piece takes but 10
+  std::vector<std::pair<std::string, std::array<double, 2>>> spots;   // places on it with names (docs/notation.md)
 };
 const std::vector<Piece> &pieces();
 const Piece *piece(std::string_view id);

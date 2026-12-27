@@ -1,0 +1,17 @@
+resonant 1
+# Greensleeves (traditional), on the guitar alone, its time pulled about: the first note is before the first bar.
+set guitar hand=finger drive=0
+bar 1/8 150 "pickup"
+guitar A3:6
+bar 6/8 150
+guitar C4:8 | - | D4:6 | E4:8~0.2 | - F4:5 | E4:6
+guitar A2:6 | - | - | - | - | .
+bar 144
+guitar D4:8+12 | - | B3:6 | G3:7 | - A3:5 | B3:6
+guitar G2:6 | - | - | - | - | .
+bar 150
+guitar C4:8 | - | A3:6 | A3:7 | - G#3:5 | A3:6
+guitar A2:6 | - | - | - | - | .
+bar 128 "held back"
+guitar B3:8 | - | G#3:6 | E3:7+20 | -~0.3 | .+40
+guitar E2:6 | - | - | - | - | .+40

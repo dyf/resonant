@@ -1,0 +1,10 @@
+resonant 1
+# One drop: nothing on one, the kick and side stick together on three, the guitar's chops up between the beats.
+set hihat pedal=0.85
+bar 4/4 74 x2
+hihat x.5 | x.5 | X.5 | x55
+snare . | . | X@side | .
+kick  . | . | X | .
+guitar . u(x-x-5-5-5-5):7 . x:3 | . u(x-x-5-5-5-5):7 . . | . u(x-x-5-5-5-5):7 . ux:3 | . u(x-x-5-5-5-5):7 . .
+bass  A1! - . | . C2 | D2 - C2 | A1 . .
+also organ voice

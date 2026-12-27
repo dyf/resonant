@@ -1,0 +1,14 @@
+resonant 1
+# Seven eighths to the bar, felt as two, two and three.
+set hihat pedal=0.8
+bar 7/8 260 "two and two and three" x2
+hihat X | x | X | x | X | x | x
+snare . | . | X | . | . | . | X
+kick  X | . | . | . | X | x | .
+guitar (0-2-2-x-x-x)! | - | x | (0-2-2-x-x-x) | (3-5-5-x-x-x) | - | .
+bass  E1! | - | . | E1 | G1 | - | .
+bar 4/4 130 "straight"
+crash X | . | . | .
+snare . | X | . | X
+kick  X | .x | X | .
+bass  E1! | - | - | .

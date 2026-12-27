@@ -119,7 +119,7 @@ std::vector<std::string> fieldsOf(const std::string &gesture) {
   if (gesture == "press") return {"on", "u", "rub"};
   if (gesture == "pedal") return {"value", "fast", "follow"};
   if (gesture == "foot") return {"down"};
-  if (gesture == "note") return {"on", "pitch", "vel", "s", "fret", "slide"};
+  if (gesture == "note") return {"on", "pitch", "vel", "s", "fret", "slide", "from"};
   if (gesture == "chord") return {"on", "frets", "vel", "up", "mute", "name"};
   if (gesture == "bend") return {"semis", "vib"};
   return {};
@@ -140,7 +140,7 @@ void checkGesture(const Json &e, const Piece &p, const InstrumentDef &def) {
     if (k == "vel" || k == "rub" || k == "value") number(v, on + k, 0, 1);
     else if (k == "where" || k == "u") spot(v, on + k);
     else if (k == "on" || k == "down" || k == "fast" || k == "follow" || k == "slide" || k == "up" || k == "mute") flag(v, on + k);
-    else if (k == "pitch") whole(v, on + k, 0, 127);
+    else if (k == "pitch" || k == "from") whole(v, on + k, 0, 127);
     else if (k == "s") whole(v, on + k, 0, count - 1);
     else if (k == "fret") whole(v, on + k, 0, frets);
     else if (k == "semis") number(v, on + k, -12, 12);

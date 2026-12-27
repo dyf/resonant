@@ -178,7 +178,7 @@ struct Gesture {
   double rub = 0;
   double value = 0;   // pedal
   bool fast = false, follow = false, down = false;
-  std::optional<int> pitch, s, fret;   // note
+  std::optional<int> pitch, s, fret, from;   // note (from: the pitch held that it is hammered or slid to from, on its string)
   bool slide = false;
   double semis = 0, vib = 0;   // bend
   std::vector<std::optional<int>> frets;   // chord
