@@ -196,6 +196,27 @@ double above(double w, double cut) {
   const double x = (2 * PI * cut) / w, r = x * x, r3 = r * r * r;
   return 1 / (1 + r3 * r3);
 }
+// Built for AVX2 where the kernels are too (CMakeLists.txt KIT_ARCH): a drum's setup 5 to 15% shorter,
+// and the same bits (no fused steps)
+#if defined(__x86_64__) || defined(_M_X64)
+#define RESONANT_WIDE __attribute__((target("avx2")))
+#else
+#define RESONANT_WIDE
+#endif
+/** One ring of the head as the mic hears it, by frequency (q) and shape (m): the turning c + i s summed over its angles. */
+RESONANT_WIDE void ringSums(std::size_t NF, std::size_t nm, std::size_t NT, const double *__restrict ct, const double *__restrict dc,
+                            const double *__restrict ds, double *__restrict c, double *__restrict s, double *__restrict u, double *__restrict v) {
+  for (std::size_t q = 0; q < NF; q++, u += nm, v += nm)
+    for (std::size_t t = 0; t < NT; t++) {
+      const double x = c[t], y = s[t], *__restrict k = ct + t * nm;
+      for (std::size_t m = 0; m < nm; m++) {
+        u[m] += x * k[m];
+        v[m] += y * k[m];
+      }
+      c[t] = x * dc[t] - y * ds[t];
+      s[t] = y * dc[t] + x * ds[t];
+    }
+}
 /** The close mic with the time sound takes to it from each point of the head (src/kick/model.js travelMic). */
 void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm, std::vector<float> &TOP0, std::vector<float> &TOS0, double cut = 0, int head = 0,
                double share = 1) {
@@ -223,7 +244,7 @@ void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm
     }
   }
   const double mid = 0.5 * (near + far);
-  std::vector<double> A(NF * nm * NR), B(NF * nm * NR), u(nm), v(nm), c(NT), s(NT), dc(NT), ds(NT);
+  std::vector<double> A(NF * nm * NR), B(NF * nm * NR), u(NF * nm), v(NF * nm), c(NT), s(NT), dc(NT), ds(NT);
   for (std::size_t r = 0; r < NR; r++) {
     for (std::size_t t = 0; t < NT; t++) {
       const double y = R[r * NT + t], p = (dw * (y - mid)) / C_AIR;
@@ -232,22 +253,12 @@ void travelMic(const std::vector<HeadMode> &kept, double a, double fm, double hm
       c[t] = dc[t] / y;
       s[t] = -ds[t] / y;
     }
-    for (std::size_t q = 0; q < NF; q++) {
-      std::fill(u.begin(), u.end(), 0);
-      std::fill(v.begin(), v.end(), 0);
-      for (std::size_t t = 0; t < NT; t++) {
-        const double x = c[t], y = s[t], *k = &ct[t * nm];
-        for (std::size_t m = 0; m < nm; m++) {
-          u[m] += x * k[m];
-          v[m] += y * k[m];
-        }
-        c[t] = x * dc[t] - y * ds[t];
-        s[t] = y * dc[t] + x * ds[t];
-      }
-      for (std::size_t m = 0; m < nm; m++) {
-        A[(q * nm + m) * NR + r] = u[m];
-        B[(q * nm + m) * NR + r] = v[m];
-      }
+    std::fill(u.begin(), u.end(), 0);
+    std::fill(v.begin(), v.end(), 0);
+    ringSums(NF, nm, NT, ct.data(), dc.data(), ds.data(), c.data(), s.data(), u.data(), v.data());
+    for (std::size_t i = 0; i < NF * nm; i++) {
+      A[i * NR + r] = u[i];
+      B[i * NR + r] = v[i];
     }
   }
   const double dA = (a / double(NR)) * ((2 * PI) / double(NT));
@@ -973,6 +984,40 @@ KickDisplay kickDisplay(const KickModel &model, const Grid &grid, double fmax) {
   return D;
 }
 
+DrumMade drumMade(const KickParams &P, double fs, const Grid &grid, double fmax) {
+  const auto make = [&] {
+    DrumMade d{kickModel(P, fs), nullptr};
+    d.display = std::make_shared<const KickDisplay>(kickDisplay(*d.model, grid, fmax));
+    return d;
+  };
+#ifdef __EMSCRIPTEN__
+  return make();   // (the page builds a drum once, and has less memory)
+#else
+  struct Kept {
+    KickParams P;
+    double fs, fmax, R;
+    unsigned G;
+    DrumMade made;
+  };
+  constexpr std::size_t MOST = 6;
+  static std::mutex lock;
+  static std::vector<Kept> kept;   // the last used last
+  {
+    std::lock_guard<std::mutex> g(lock);
+    for (auto it = kept.begin(); it != kept.end(); ++it)
+      if (it->fs == fs && it->fmax == fmax && it->R == grid.R && it->G == grid.G && it->P == P) {
+        std::rotate(it, it + 1, kept.end());
+        return kept.back().made;
+      }
+  }
+  const DrumMade d = make();   // (not under the lock: other drums are made meanwhile)
+  std::lock_guard<std::mutex> g(lock);
+  if (kept.size() == MOST) kept.erase(kept.begin());
+  kept.push_back({P, fs, fmax, grid.R, grid.G, d});
+  return d;
+#endif
+}
+
 /* ------------------------------ engine ------------------------------ */
 
 AsmModel drum2Model(const KickModel &m) {
@@ -1099,6 +1144,16 @@ void KickEngine::setModel(std::shared_ptr<const KickModel> m) {
 
 void KickEngine::settle() {
   // laid flat across the head they pull it up and rattle on it for a moment: that moment, played ahead of time with a loss that stills them
+  // (once for a model: the next engine to play it starts from there)
+  const std::array<double, 5> with{beater_->K, beater_->p, beater_->lam, outside_.front, outside_.top};
+  {
+    std::lock_guard<std::mutex> g(model_->cacheLock);
+    if (const auto &s = model_->settled; s && s->with == with) {
+      still_ = s->block;
+      c_->restore(still_);
+      return;
+    }
+  }
   c_->set("wset", 300 * model_->h);
   for (unsigned left = unsigned(jsRound(0.075 * model_->fs)); left;) {
     const unsigned n = std::min(OUT_MAX, left);
@@ -1111,6 +1166,8 @@ void KickEngine::settle() {
   std::fill(line.begin(), line.end(), 0.0f);
   setTop(mic());
   still_.assign(c_->block().begin(), c_->block().end());
+  std::lock_guard<std::mutex> g(model_->cacheLock);
+  model_->settled = std::make_shared<const KickModel::Settled>(KickModel::Settled{with, still_});
 }
 
 void KickEngine::rebuild(std::shared_ptr<const KickModel> m) {

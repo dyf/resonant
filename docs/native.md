@@ -993,7 +993,21 @@ starting from 2.68: the old sharing out varied from run to run):
 - *Reading less.* The hi-hat's two plates read their smooth shapes, which are the same, once (4%), and a band of rows
   where nothing touches skips the contact (3%).
 
-Where a step of the hi-hat went on one thread before that: the sweep 46%, the air 14%, the smooth part of the bending 14%,
+Then the setup. Most of it was the two-head drums' models, their pictures, and the snare's wires, which are played for 75 ms
+until they lie still. All of that follows from the drum's physics and the rate, so natively the last six drums are kept
+(`drumMade`), and those a render needs are made side by side. In ms, for a render of 3 ms (so with the first blocks in it):
+
+| | the first in a process | the same drums again |
+|---|---|---|
+| all ten, all threads | 438 → 300 | 262 → 72 |
+| all ten, one thread | 508 → 475 | 335 → 149 |
+| snare, one thread | 153 → 147 | 106 → 5 |
+| kick, one thread | 110 → 106 | 34 → 1 |
+
+A fit gains where it plays several strokes on one drum. A drum whose physics changed is made again, 4 to 16% faster than
+before (the close mic's sums, on AVX2). About 80 ms of a process's first drum are the zeros of the Bessel functions.
+
+Where a step of the hi-hat went on one thread before all this: the sweep 46%, the air 14%, the smooth part of the bending 14%,
 stretching 13%, contact 7%, the microphone 5%.
 
 Tried or worked out, and not taken:

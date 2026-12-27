@@ -62,6 +62,7 @@ struct KickParams {
   // the snare's own: the floor under it (m down, what share comes back off it) and its wires (kg, Hz, m, N/m, s, 1/s, m2/s, share, m)
   std::array<double, 2> floor = {0, 0};
   std::array<double, 9> wires = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+  bool operator==(const KickParams &) const = default;
 };
 /** The snare wires: how many, and the points along each (src/kick/model.js). */
 inline constexpr unsigned WIRES = 20, POINTS = 28;
@@ -127,6 +128,12 @@ struct KickModel {
   mutable std::mutex cacheLock;
   mutable std::map<double, std::shared_ptr<const std::vector<float>>> strikeCache;
   mutable std::map<int, std::shared_ptr<const std::vector<float>>> micCache;
+  // the snare's assembly once its wires lie still (KickEngine::settle), and the settings it was stilled with
+  struct Settled {
+    std::array<double, 5> with;
+    std::vector<std::uint32_t> block;
+  };
+  mutable std::shared_ptr<const Settled> settled;
 };
 
 /** The model the engine runs, at simulation rate fs. */
@@ -143,6 +150,14 @@ struct KickDisplay {
   std::vector<float> basis;
 };
 KickDisplay kickDisplay(const KickModel &model, const Grid &grid, double fmax = 500);
+
+/** A drum's model and its display. Natively the last few made are kept (as many as a kit has drums, and one more): the
+ *  same drum again, as in each render of a fit's strokes, is not worked out again. From any thread. */
+struct DrumMade {
+  std::shared_ptr<const KickModel> model;
+  std::shared_ptr<const KickDisplay> display;
+};
+DrumMade drumMade(const KickParams &p, double fs, const Grid &grid, double fmax);
 
 /* ------------------------------ engine ------------------------------ */
 
