@@ -56,6 +56,9 @@ EXPORT void kit_ftz(void) {}
 #define UNUSED __attribute__((unused))
 typedef __SIZE_TYPE__ ix;   /* a grid index: pointer-wide, so a 64-bit vectoriser need not prove 32-bit sums never wrap */
 #define KIT_ALIGN __attribute__((aligned(64)))   /* a state array starts on a cache line (and an AVX-512 vector) */
+/* added to each grid array's length (5 cache lines): the arrays, 64 KB each, would otherwise all start at the same place
+   in the cache's sets, and a sweep reads the same cell of some twenty of them at once: more than a set holds */
+#define KIT_STAGGER 80u
 #define KIT_NB 12u   /* a grid's bands of rows (runPart): parts take whole bands; 12 splits evenly 1, 2, 3, 4 and 6 ways */
 /* A row's inside span [lo, hi) grown to whole vectors of KIT_VW cells, within its row (of g cells): the vectorised
    loop then has no scalar remainder, where short rows (a 36-cell cymbal's 23, a 40-cell hi-hat's 15) spent most of
@@ -179,7 +182,7 @@ ${spec.carries.map((c) => `#define C_${c} ${p}C_${c}`).join('\n')}
 typedef struct { float hit[16]; float ht[16]; ${qFields} } ${p}Params;
 typedef struct {
   ${p}Params Q; unsigned G_, cu_, NPAIRS_;   /* NPAIRS: how many PAIRS, the top cells facing an inside bottom cell (built by reset) */
-  ${arrays.map(([n, t, len]) => `${t} ${n}[${len}] KIT_ALIGN;`).join('\n  ')}
+  ${arrays.map(([n, t, len]) => `${t} ${n}[${len}${/GM\*GM/.test(len) ? ' + KIT_STAGGER' : ''}] KIT_ALIGN;`).join('\n  ')}
 } ${p}S;
 #define ${p}G (S_->G_)
 #define ${p}cu (S_->cu_)
@@ -313,6 +316,11 @@ ${st ? st.force : `    for (int h = 0; h < 4; h++) {
       }
 #else
       enum { CT_N = 64 };
+      { /* nothing in this band touches: nothing to do (open, that is most of the time) */
+        float near = 1e9f;
+        for (ix j = ${p}BAND[c]; j < ${p}BAND[c + 1u]; j++) { ix lo = ${p}LO[j], hi = ${p}HI[j] > OFF ? ${p}HI[j] - OFF : 0u; if (hi <= lo) continue; KIT_PAD(lo, hi, OFF); KIT_ROW for (ix i = lo; i < hi; i++) { const ix k = j*G + i; near = fminf(near, F_${CT.field}[k] + actZ + A[V + k] - A[V + k + OFF]); } }
+        if (!(near < 0)) { ${cc ? cc.chunkEnd : ''} continue; }
+      }
       /* CT_N pairs at a time, gathered into short arrays (the last lot filled up with pairs that never meet), so that
          the solve runs in whole vectors; then what it changed put back */
       for (ix n0 = ${p}PBAND[c]; n0 < ${p}PBAND[c + 1u]; n0 += CT_N) {
