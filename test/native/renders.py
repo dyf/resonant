@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 import kernels as K
+from together import cores, once, rendered
 
 ROOT = Path(__file__).resolve().parents[2]
 EXE = ROOT / 'build-native' / ('resonant-render.exe' if sys.platform == 'win32' else 'resonant-render')
@@ -50,9 +51,39 @@ SCORES = {
 
 def read_wav(path):
     """The float32 channels of a WAV file (format 3), as wavBytes writes them."""
-    b = Path(path).read_bytes()
+    return wav(Path(path).read_bytes())
+
+
+def wav(b):
     C = int.from_bytes(b[22:24], 'little')
     return np.frombuffer(b[44:], dtype='<f4').reshape(-1, C).T
+
+
+def run(*cmd, threads=1, **more):
+    """a command, when the cores it uses are free"""
+    with cores(threads):
+        return subprocess.run([str(c) for c in cmd], **{'capture_output': True, 'text': True, 'cwd': ROOT, **more})
+
+
+@once
+def files(score, threads=1):
+    """resonant-render's files for a score, { 'mix': bytes, piece: bytes }, and what it said"""
+    d = Path(tempfile.mkdtemp(prefix='resonant-'))
+    try:
+        (d / 'stems').mkdir()
+        (d / 'score.json').write_text(json.dumps(score), encoding='utf-8')
+        r = run(EXE, d / 'score.json', d / 'out.wav', '--stems', d / 'stems', '--threads', threads, threads=threads)
+        assert r.returncode == 0, r.stderr
+        return {'mix': (d / 'out.wav').read_bytes(), **{f.stem: f.read_bytes() for f in (d / 'stems').glob('*.wav')}}, r.stderr
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+@once
+def whole(name, seconds):
+    """a score of SCORES, its first seconds rendered in one go by the Python module, with its stems"""
+    import resonant
+    return rendered(resonant.Session(threads=1).load_score(dict(SCORES[name], seconds=seconds)), stems=True)
 
 
 def render(score, native):
@@ -62,10 +93,10 @@ def render(score, native):
         (d / 'stems').mkdir()
         (d / 'score.json').write_text(json.dumps(score), encoding='utf-8')
         if native:
-            cmd = [str(EXE), str(d / 'score.json'), str(d / 'out.wav'), '--stems', str(d / 'stems')]
+            for p, b in files(score)[0].items():
+                (d / 'out.wav' if p == 'mix' else d / 'stems' / f'{p}.wav').write_bytes(b)
         else:
-            cmd = ['node', str(ROOT / 'test' / 'native' / 'wasm_render.mjs'), str(d / 'score.json'), str(d / 'out.wav'), str(d / 'stems')]
-        subprocess.run(cmd, check=True, capture_output=True, cwd=ROOT)
+            run('node', ROOT / 'test' / 'native' / 'wasm_render.mjs', d / 'score.json', d / 'out.wav', d / 'stems', check=True)
         out = {'mix': read_wav(d / 'out.wav')}
         for f in (d / 'stems').glob('*.wav'):
             out[f.stem] = read_wav(f)[0]

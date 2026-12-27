@@ -8,49 +8,15 @@
  * in each way a control can (new parameters, a rebuild, the pedal, a voice's setters,
  * the mic, the master, the sample rate). The C++ renders twice: its session beside the mix, and with every message
  * between them crossing the wire as bytes and back (resonant/wire.hpp), as between the page and the audio thread.
+ * (The longest scores: session-long.test.js.)
  */
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { rt, skip } from '../engine.js';
 import { frozen } from '../fixtures/frozen.js';
+import { hit, same } from './session-scores.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const MOD = join(ROOT, 'dist', 'runtime', 'runtime_test.mjs');
-const skip = existsSync(MOD) ? false : 'needs the runtime built by Emscripten: npm run runtime';
-const rt = skip ? null : await (await import('file://' + MOD.replace(/\\/g, '/'))).default();
-
-/** The C++ render of a score: { left, right, stems }; wire: its messages cross the wire to the mix and back. */
-function native(score, rate, seed, wire = false) {
-  const sp = rt.stringToNewUTF8(JSON.stringify(score));
-  const o = rt._rs_offline_render(sp, rate, seed, 1, wire ? 1 : 0);
-  rt._free(sp);
-  try {
-    const err = rt.UTF8ToString(rt._rs_rendered_error(o));
-    if (err) throw new Error(err);
-    const n = rt._rs_rendered_length(o), f32 = (p) => new Float32Array(rt.HEAPU8.buffer, p, n).slice();
-    const stems = {};
-    for (let i = 0; i < rt._rs_rendered_stems(o); i++) stems[rt.UTF8ToString(rt._rs_rendered_stem_name(o, i))] = f32(rt._rs_rendered_stem(o, i));
-    return { left: f32(rt._rs_rendered_left(o)), right: f32(rt._rs_rendered_right(o)), stems };
-  } finally { rt._rs_rendered_free(o); }
-}
-const peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const check = skip ? null : frozen('session');
-/** A score rendered by the C++, beside the mix and over the wire, each as the JavaScript's Offline rendered it. */
-async function same(name, score, { rate = 48000, seed = score.seed ?? 1 } = {}) {
-  let a;
-  for (const wire of [false, true]) {
-    const b = native(score, rate, seed, wire), what = wire ? `${name} (over the wire)` : name;
-    for (const [p, x] of Object.entries(b.stems)) assert.ok(peak(x) > 0, `${what}: stem ${p} is silent`);
-    check(`${name}: stems`, Object.keys(b.stems).sort());
-    for (const [p, x] of Object.entries(b.stems)) check(`${name}: stem ${p}`, x);
-    for (const ch of ['left', 'right']) check(`${name}: ${ch}`, b[ch]);
-    a ??= b;
-  }
-  return a;
-}
-const hit = (t, piece, vel = 1, more = {}) => ({ t, piece, gesture: 'strike', vel, ...more });
 
 test('session: the master gain', { skip }, () => {
   check('master gain', Float64Array.from({ length: 101 }, (_, i) => rt._rs_master_gain(i / 100)));
@@ -68,16 +34,12 @@ test('session: the pan, over every pan and level', { skip }, () => {
   check('pan gains', all);
 });
 
+describe('session: scores', { concurrency: true }, () => {   // (each waits for its renders)
 test('session: every piece, struck where its player lands, alone and together', { skip, timeout: 900000 }, async () => {
   const play = (piece, t) => piece === 'bass' ? [{ t, piece, gesture: 'note', on: true, pitch: 40, vel: 0.9 }]
     : piece === 'guitar' ? [{ t, piece, gesture: 'chord', on: true, frets: [0, 2, 2, 1, 0, 0], vel: 0.9 }] : [hit(t, piece)];
   const pieces = ['kick', 'snare', 'hihat', 'tom1', 'floor', 'crash', 'ride', 'drum', 'bass', 'guitar'];
   await same('all', { seconds: 0.5, seed: 3, kit: Object.fromEntries(pieces.map((p) => [p, {}])), events: pieces.flatMap((p, i) => play(p, 0.01 * i)) });
-});
-
-test('session: the groove example', { skip, timeout: 900000 }, async () => {
-  const score = JSON.parse(readFileSync(join(ROOT, 'examples', 'groove.json'), 'utf8'));
-  await same('groove', { ...score, seconds: 2.5 });
 });
 
 test('session: drum gestures and settings mid-score', { skip, timeout: 900000 }, async () => {
@@ -152,16 +114,4 @@ test('session: notes, legato, bends and chords', { skip, timeout: 900000 }, asyn
 test('session: another output rate, seed and tail', { skip, timeout: 900000 }, async () => {
   await same('44.1', { tail: 0.4, kit: { snare: { simRate: 96000 }, bass: {} }, events: [hit(0, 'snare'), hit(0.1, 'snare', 0.4), { t: 0.12, piece: 'bass', gesture: 'note', on: true, pitch: 36 }] }, { rate: 44100, seed: 77 });
 });
-
-test('session: cymbals made as the other kind mid-score, and ties in time', { skip, timeout: 900000 }, async () => {
-  // each rebuilt as another plate on a grid of the same size: it starts from rest
-  const ties = ['kick', 'snare', 'hihat', 'tom1', 'floor', 'crash', 'drum'].flatMap((p) => [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65].map((v) => hit(0.6, p, v)));
-  await same('kinds', {
-    seconds: 2.4, seed: 21, kit: { ride: {}, crash: {} },
-    events: [
-      hit(0, 'ride', 0.6), { t: 0.3, piece: 'ride', set: { shape: 'crash' } }, hit(0.35, 'ride', 0.5),
-      { t: 0.5, piece: 'crash', set: { shape: 'ride' } }, hit(0.55, 'crash', 0.4),
-      ...ties,   // events at one time keep the score's order (they draw the scatter in turn)
-    ],
-  });
 });

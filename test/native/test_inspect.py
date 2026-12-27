@@ -12,9 +12,10 @@ import numpy as np
 import pytest
 
 import renders as R
+from together import rendered
 
 PY = R.ROOT / 'build-native' / 'python'
-pytestmark = pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(), reason='needs the Python module: npm run runtime')
+pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(), reason='needs the Python module: npm run runtime')]
 if str(PY) not in sys.path:
     sys.path.insert(0, str(PY))
 RATE = 48000
@@ -31,10 +32,10 @@ def test_the_sound_is_the_same(threads):
     import resonant
     score = dict(R.SCORES['groove'], seconds=3)
     s = resonant.Session(threads=threads).load_score(score)
-    ra = s.render(stems=True)
+    ra = R.whole('groove', 3)
     a, astems = ra.mix, ra.stems
     times = samples(0.5, 40) + [0.0, 1.0, 1.7, 2.999]
-    rb = s.render(stems=True, inspect=times)
+    rb = rendered(s, stems=True, inspect=times)
     b, bstems = rb.mix, rb.stems
     assert np.array_equal(a, b)
     assert all(np.array_equal(astems[p], bstems[p]) for p in astems)

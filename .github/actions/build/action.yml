@@ -27,9 +27,9 @@ runs:
         version: 7.0.5
         actions-cache-folder: emsdk-cache
 
-    - name: Ninja
+    - name: Ninja and ccache
       shell: bash
-      run: sudo apt-get update && sudo apt-get install -y ninja-build
+      run: sudo apt-get update && sudo apt-get install -y ninja-build ccache
 
     # Dawn's Emscripten port (and natively, Dawn), fetched and checked by hash (build/dawn.js)
     - uses: actions/cache@v6
@@ -48,13 +48,30 @@ runs:
       shell: bash
       run: uv run playwright install --with-deps chromium
 
+    # what the compilers made last time: ccache takes it only for the same source, headers, options and compiler
+    - uses: actions/cache@v6
+      with:
+        path: ~/.cache/ccache
+        key: ccache-${{ runner.os }}-${{ inputs.native }}-${{ hashFiles('runtime/**', 'src/**', 'build/**') }}
+        restore-keys: ccache-${{ runner.os }}-${{ inputs.native }}-
+
     - name: Build the page and the engine's WebAssembly
       shell: bash
-      run: npm run build
+      env:
+        EM_COMPILER_WRAPPER: ccache
+        CCACHE_COMPILERCHECK: content
+      run: |
+        npm run build
+        ccache --show-stats
 
     - name: Build the native kernels, their traces and the native engine
       if: inputs.native == 'true'
       shell: bash
+      env:
+        CMAKE_C_COMPILER_LAUNCHER: ccache
+        CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        CCACHE_COMPILERCHECK: content
       run: |
         npm run native
         node build/runtime.js native
+        ccache --show-stats

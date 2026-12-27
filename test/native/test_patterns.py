@@ -14,10 +14,11 @@ import numpy as np
 import pytest
 
 import renders as R
+from together import together
 
 PY = R.ROOT / 'build-native' / 'python'
-pytestmark = pytest.mark.skipif(not (PY / 'resonant' / 'picture.py').exists() or not R.EXE.exists(),
-                                reason='needs the Python module and resonant-render: uv sync && npm run runtime')
+pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not (PY / 'resonant' / 'picture.py').exists() or not R.EXE.exists(),
+                                reason='needs the Python module and resonant-render: uv sync && npm run runtime')]
 if str(PY) not in sys.path:
     sys.path.insert(0, str(PY))
 
@@ -180,7 +181,7 @@ def test_mistakes(score, why, tmp_path):
     with pytest.raises(ValueError, match=why):
         resonant.Session().load_score(score)
     (tmp_path / 's.json').write_text(json.dumps(score), encoding='utf-8')
-    r = subprocess.run([str(R.EXE), str(tmp_path / 's.json'), str(tmp_path / 'o.wav')], capture_output=True, text=True)
+    r = R.run(R.EXE, tmp_path / 's.json', tmp_path / 'o.wav')
     assert r.returncode == 1 and re.search(why, r.stderr), r.stderr
 
 
@@ -270,13 +271,14 @@ def test_command(tmp_path):
     """resonant render --spectrogram, on the example; a MIDI file's notes left out are counted"""
     from test_midi import SONG
     env = dict(os.environ, PYTHONPATH=str(PY))
-    run = lambda *a: subprocess.run([sys.executable, '-m', 'resonant', 'render', *map(str, a)], capture_output=True, text=True,
-                                    env=env, cwd=R.ROOT)
-    r = run('examples/patterns.json', '-o', tmp_path / 'a.wav', '--spectrogram', tmp_path / 'a.png')
+    run = lambda *a: R.run(sys.executable, '-m', 'resonant', 'render', *a, '--threads', 1, env=env)
+    (tmp_path / 'song.mid').write_bytes(SONG)
+    r, song, n = together(lambda f: f(), (
+        lambda: run('examples/patterns.json', '-o', tmp_path / 'a.wav', '--spectrogram', tmp_path / 'a.png'),
+        lambda: run(tmp_path / 'song.mid', '-o', tmp_path / 'b.wav'),
+        lambda: R.run(R.EXE, tmp_path / 'song.mid', tmp_path / 'c.wav', '--threads', 1)))
     assert r.returncode == 0, r.stderr
     assert re.search(r'  kick +loud +-\d', r.stderr) and 'no sound' not in r.stderr, r.stderr
     assert read_png((tmp_path / 'a.png').read_bytes()).shape[1] == 1200
-    (tmp_path / 'song.mid').write_bytes(SONG)
-    assert '2 notes left out' in run(tmp_path / 'song.mid', '-o', tmp_path / 'b.wav').stderr
-    n = subprocess.run([str(R.EXE), str(tmp_path / 'song.mid'), str(tmp_path / 'c.wav')], capture_output=True, text=True)
+    assert '2 notes left out' in song.stderr
     assert '2 notes left out' in n.stderr

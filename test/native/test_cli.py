@@ -5,7 +5,6 @@ writes, with its options:
 """
 import json
 import os
-import subprocess
 import sys
 
 import pytest
@@ -13,18 +12,22 @@ import pytest
 import renders as R
 
 PY = R.ROOT / 'build-native' / 'python'
-pytestmark = pytest.mark.skipif(not (PY / 'resonant' / 'cli.py').exists() or not R.EXE.exists(),
-                                reason='needs the Python module and resonant-render: uv sync && npm run runtime')
+pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not (PY / 'resonant' / 'cli.py').exists() or not R.EXE.exists(),
+                                reason='needs the Python module and resonant-render: uv sync && npm run runtime')]
+
+
+def threads(args):
+    """how many a command will use: all of them, unless it says or renders nothing"""
+    return 1 if args[0] == 'pieces' else args[args.index('--threads') + 1] if '--threads' in args else 0
 
 
 def resonant(*args, cwd=None):
     env = dict(os.environ, PYTHONPATH=str(PY))
-    return subprocess.run([sys.executable, '-m', 'resonant', *map(str, args)], capture_output=True, text=True,
-                          encoding='utf-8', env=env, cwd=cwd or R.ROOT)
+    return R.run(sys.executable, '-m', 'resonant', *args, threads=threads(args), encoding='utf-8', env=env, cwd=cwd or R.ROOT)
 
 
 def native(*args):
-    return subprocess.run([str(R.EXE), *map(str, args)], capture_output=True, text=True, cwd=R.ROOT)
+    return R.run(R.EXE, *args, threads=threads(args))
 
 
 def files(d):
@@ -34,12 +37,13 @@ def files(d):
 @pytest.mark.parametrize('bits', [32, 24, 16])
 @pytest.mark.parametrize('name', sorted(R.SCORES))
 def test_same_bytes_as_resonant_render(name, bits, tmp_path):
-    score = dict(R.SCORES[name], seconds=2)
+    # at 16 and 24 bits, what the files hold: less of it, on a thread each
+    score, one = (dict(R.SCORES[name], seconds=2), ()) if bits == 32 else (dict(R.SCORES[name], seconds=1), ('--threads', 1))
     (tmp_path / 'score.json').write_text(json.dumps(score), encoding='utf-8')
-    a = resonant('render', tmp_path / 'score.json', '-o', tmp_path / 'a.wav', '--stems', tmp_path / 'as', '--bits', bits)
+    a = resonant('render', tmp_path / 'score.json', '-o', tmp_path / 'a.wav', '--stems', tmp_path / 'as', '--bits', bits, *one)
     assert a.returncode == 0, a.stderr
     assert 'rendered in' in a.stderr
-    b = native(tmp_path / 'score.json', tmp_path / 'b.wav', '--stems', tmp_path / 'bs', '--bits', bits)
+    b = native(tmp_path / 'score.json', tmp_path / 'b.wav', '--stems', tmp_path / 'bs', '--bits', bits, *one)
     assert b.returncode == 0, b.stderr
     assert (tmp_path / 'a.wav').read_bytes() == (tmp_path / 'b.wav').read_bytes(), f'{name}: the mix differs ({bits} bits)'
     assert files(tmp_path / 'as') == files(tmp_path / 'bs'), f'{name}: the stems differ ({bits} bits)'

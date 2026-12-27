@@ -6,86 +6,22 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { Engine, head, MIX } from '../../src/engine/host.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Engine, MIX } from '../../src/engine/host.js';
+import { elsewhere } from './elsewhere.js';
+import { L, RATE, ROOT, WASM, page, skip } from './engine-runs.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PAGE = join(ROOT, 'dist', 'runtime', 'engine-page.mjs'), WASM = join(ROOT, 'dist', 'runtime', 'engine.wasm');
-const skip = existsSync(PAGE) && existsSync(WASM) ? false : 'needs the engine built: npm run runtime';
-const RATE = 48000, L = 128;
-
-/** The page's module, with C strings handled. */
-async function page() {
-  const M = await (await import('file://' + PAGE.replace(/\\/g, '/'))).default();
-  const call = (name, ...args) => {
-    const strs = [];
-    const a = args.map((x) => (typeof x === 'string' ? (strs.push(M.stringToNewUTF8(x)), strs.at(-1)) : x));
-    try { return M[`_${name}`](...a); } finally { for (const p of strs) M._free(p); }
-  };
-  return { M, call, str: (p) => M.UTF8ToString(p) };
-}
-
-/** The modes the page asked for (the request's bytes), solved by the other module and handed over. */
-function solve({ M, call, str }, p, en, b) {
-  const dv = new DataView(b.buffer), s = (o) => { const n = dv.getUint32(o, true); return [new TextDecoder().decode(b.subarray(o + 4, o + 4 + n)), o + 4 + n]; };
-  const [key, o1] = s(0), [inst, o2] = s(o1), G = dv.getUint32(o2, true), R = dv.getFloat64(o2 + 4, true), [shape] = s(o2 + 12);
-  en.with([inst, shape], (a, na, b2, nb) => en.check(en.x.en_solve(a, na, G, R, b2, nb)));
-  const [solved] = en.out(), q = M._malloc(solved.length);
-  M.HEAPU8.set(solved, q);
-  try { assert.ok(call('pg_provide', p, key, q, solved.length), str(M._pg_error())); } finally { M._free(q); }
-}
-
-/** A run of the session: the pieces built, the master posted, the gestures given; then n blocks rendered. */
-async function run({ local, pieces, gestures, blocks, seed = 1 }) {
-  const { M, call, str } = await page();
-  const en = new Engine(new WebAssembly.Module(readFileSync(WASM)));
-  const p = call('pg_new', RATE, seed, local ? 1 : 0);
-  assert.ok(p, str(M._pg_error()));
-  const mix = local ? null : en.check(en.x.en_mix_new(RATE));
-  const seen = new Set();
-  /** Deliver what the page said: to the mix (its bytes), modes requests (solved by the other module). */
-  const deliver = () => {
-    for (let i = 0; i < M._pg_out_count(p); i++) {
-      const ptr = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(ptr, ptr + M._pg_out_len(p, i));
-      if (M._pg_out_tag(p, i) === 0) {
-        seen.add(head(b).kind);
-        en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
-      } else {
-        solve({ M, call, str }, p, en, b);
-      }
-    }
-    M._pg_out_clear(p);
-  };
-  for (const piece of pieces) assert.ok(str(call('pg_build', p, piece, 'cpu')), `${piece}: built`);
-  M._pg_master(p);
-  const left = new Float32Array(blocks * L), right = new Float32Array(blocks * L);
-  for (let k = 0; k < blocks; k++) {
-    const t = (k * L) / RATE;
-    M._pg_now(p, t);
-    if (!local) en.x.en_mix_now(mix, t);   // the worklet's clock as its messages arrive
-    // each gesture a little before it is due, with its time (as the page schedules them)
-    for (const [piece, g] of gestures) if (g.t <= t + 0.03 && g.t > t + 0.03 - L / RATE) assert.equal(call('pg_perform', p, piece, JSON.stringify(g)), 1, `${piece}: played`);
-    deliver();
-    let lr;
-    if (local) { const q = M._pg_render(p, L); lr = M.HEAPF32.subarray(q / 4, q / 4 + 2 * L); }
-    else {
-      const q = en.check(en.x.en_mix_render(mix, L));
-      lr = en.f32.subarray(q / 4, q / 4 + 2 * L);
-      for (const b of en.out()) { const q2 = M._malloc(b.length); M.HEAPU8.set(b, q2); try { M._pg_receive(p, q2, b.length); } finally { M._free(q2); } }
-    }
-    left.set(lr.subarray(0, L), k * L); right.set(lr.subarray(L), k * L);
-  }
-  const views = Object.fromEntries(pieces.map((x) => [x, { engine: str(call('pg_engine', p, x)), modes: call('pg_modes', p, x), n: call('pg_surface_n', p, x) }]));
-  return { left, right, views, seen };
-}
+const RUNS = new URL('./engine-runs.js', import.meta.url);
+/** A run in a worker thread, so that a test's many go side by side. */
+const run = (opts) => elsewhere(RUNS, 'run', opts), rebuiltAt = (opts) => elsewhere(RUNS, 'rebuiltAt', opts);
+const STRUCK = 0.52;   // seconds rendered where a stroke is listened to: its levels up to the fifth 0.1 s (of whole blocks)
 
 const bits = (x) => new Uint32Array(x.buffer, x.byteOffset, x.length);
 function firstDiff(a, b) { const x = bits(a), y = bits(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return i; return -1; }
 const peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 
-test('engine: the page\'s controls through the session\'s set: new parameters, a rebuild where the page placed it', { skip, timeout: 120000 }, async () => {
+test('engine: the page\'s controls through the session\'s set: new parameters, a rebuild where the page placed it', { skip, timeout: 600000 }, async () => {
   const { M, call, str } = await page();
   const p = call('pg_new', RATE, 1, 1);
   const info = () => JSON.parse(str(call('pg_info', p, 'drum')));
@@ -106,56 +42,7 @@ test('engine: the page\'s controls through the session\'s set: new parameters, a
   assert.notEqual(rebuilt.cells, before.cells, 'its new shape');
 });
 
-/**
- * A piece's gestures (a bass note, on at 0.2 s, off at 1 s) with the sound `lag` seconds behind the session's clock, as
- * on a machine too slow for real time; at `at` (the session's time) built again at `rate`. The level (rms) of each
- * 0.1 s of sound; and jump, the sharpest corner (second difference) around the build, over the loudest sample.
- */
-const NOTE = [{ gesture: 'note', on: true, pitch: 40, vel: 0.9, t: 0.2 }, { gesture: 'note', on: false, pitch: 40, t: 1 }];
-async function rebuiltAt({ piece = 'bass', gestures = NOTE, lag = 0, at = Infinity, rate = RATE, look = at, grid }) {
-  const { M, call, str } = await page();
-  const en = new Engine(new WebAssembly.Module(readFileSync(WASM)));
-  const p = call('pg_new', RATE, 1, 0), mix = en.check(en.x.en_mix_new(RATE));
-  const deliver = () => {
-    for (let i = 0; i < M._pg_out_count(p); i++) {
-      const ptr = M._pg_out_ptr(p, i), b = M.HEAPU8.slice(ptr, ptr + M._pg_out_len(p, i));
-      if (M._pg_out_tag(p, i) === 0) en.with([b], (q, n) => en.check(en.x.en_mix_receive(mix, q, n)));
-      else solve({ M, call, str }, p, en, b);
-    }
-    M._pg_out_clear(p);
-  };
-  assert.ok(str(call('pg_build', p, piece, 'cpu')), str(M._pg_error()));
-  M._pg_master(p);
-  for (const g of gestures) assert.equal(call('pg_perform', p, piece, JSON.stringify(g)), 1);
-  const levels = [], blocks = Math.ceil((1.6 * RATE) / L), per = Math.round((0.1 * RATE) / L);
-  let built = false, sum = 0, x1 = 0, x2 = 0, top = 0;
-  levels.jump = 0;
-  for (let k = 0; k < blocks; k++) {
-    const t = (k * L) / RATE;
-    M._pg_now(p, t + lag); en.x.en_mix_now(mix, t);
-    if (!built && t + lag >= at) {
-      built = true;
-      if (grid) assert.equal(call('pg_set', p, piece, JSON.stringify({ gridSize: { cpu: grid } }), -1), 1, str(M._pg_error()));   // (it rebuilds)
-      else {
-        assert.ok(call('pg_put_shared', p, JSON.stringify({ simRate: rate })), str(M._pg_error()));
-        assert.ok(str(call('pg_build', p, piece, 'cpu')), str(M._pg_error()));
-      }
-    }
-    deliver();
-    const q = en.check(en.x.en_mix_render(mix, L)), x = en.f32.subarray(q / 4, q / 4 + L);
-    for (const v of x) {
-      sum += v * v; top = Math.max(top, Math.abs(v));
-      if (Math.abs(t + lag - look) < 0.02) levels.jump = Math.max(levels.jump, Math.abs(v - 2 * x1 + x2));
-      x2 = x1; x1 = v;
-    }
-    en.out();   // its reports: not wanted here
-    if ((k + 1) % per === 0) { levels.push(Math.sqrt(sum / (per * L))); sum = 0; }
-  }
-  levels.jump /= top;
-  return levels;
-}
-
-test('engine: a string built again (Auto lowering the rate) plays its note on: before it is due, late, and ringing', { skip, timeout: 120000 }, async () => {
+test('engine: a string built again (Auto lowering the rate) plays its note on: before it is due, late, and ringing', { skip, timeout: 600000 }, async () => {
   const alone = await rebuiltAt({});
   assert.ok(alone[3] > 0.01 && alone[13] < 0.05 * alone[8], `it plays, and is let go: ${alone}`);
   const cases = {
@@ -164,8 +51,7 @@ test('engine: a string built again (Auto lowering the rate) plays its note on: b
     'the same, its release due too': { lag: 0.9, at: 1.05 },
     'ringing (it was cut)': { at: 0.5 },
   };
-  for (const [name, c] of Object.entries(cases))
-    for (const rate of [RATE, 40000, 32000]) {
+  await Promise.all(Object.entries(cases).flatMap(([name, c]) => [RATE, 40000, 32000].map(async (rate) => {
       const got = await rebuiltAt({ ...c, rate });
       for (const i of [3, 5, 6, 8]) {   // once, not twice, and as loud as without
         const dB = 20 * Math.log10(got[i] / alone[i]);
@@ -173,29 +59,27 @@ test('engine: a string built again (Auto lowering the rate) plays its note on: b
       }
       assert.ok(got[13] < 0.05 * got[8], `${name}, ${rate} Hz: let go (${got[13]} against ${got[8]})`);
       if (name.startsWith('ringing')) assert.ok(got.jump < 0.004, `${rate} Hz: no click where it changes over: ${got.jump}`);
-    }
+    })));
 });
 
-test('engine: a kick and a tom built again play their stroke and ring on: before it is due, late, and ringing', { skip, timeout: 120000 }, async () => {
-  for (const [piece, u] of [['kick', [0.1, 0]], ['tom1', [0.05, 0.1]], ['floor', [0.2, 0.3]]]) {
-    const gestures = [{ gesture: 'strike', u, vel: 0.9, t: 0.2 }], look = 0.26;
-    const alone = await rebuiltAt({ piece, gestures, look });
-    const at = {};   // the same at each rate all along: what is yet to come sounds as it does there
-    for (const rate of [40000, 32000]) at[rate] = await rebuiltAt({ piece, gestures, at: 0, rate });
-    at[RATE] = alone;
+test('engine: a kick and a tom built again play their stroke and ring on: before it is due, late, and ringing', { skip, timeout: 600000 }, async () => {
+  await Promise.all([['kick', [0.1, 0]], ['tom1', [0.05, 0.1]], ['floor', [0.2, 0.3]]].map(async ([piece, u]) => {
+    const gestures = [{ gesture: 'strike', u, vel: 0.9, t: 0.2 }], look = 0.26, seconds = STRUCK;
+    // the same at each rate all along: what is yet to come sounds as it does there
+    const [alone, at40, at32] = await Promise.all([{ look }, { at: 0, rate: 40000 }, { at: 0, rate: 32000 }].map((c) => rebuiltAt({ piece, gestures, seconds, ...c })));
+    const at = { [RATE]: alone, 40000: at40, 32000: at32 };
     assert.ok(alone[2] > 0.01, `${piece} plays: ${alone}`);
     const cases = { 'before it is due': { at: 0.1 }, 'late': { lag: 0.15, at: 0.3 }, 'ringing': { at: look } };
-    for (const [name, c] of Object.entries(cases))
-      for (const rate of [RATE, 40000, 32000]) {
-        const got = await rebuiltAt({ piece, gestures, ...c, rate });
+    await Promise.all(Object.entries(cases).flatMap(([name, c]) => [RATE, 40000, 32000].map(async (rate) => {
+        const got = await rebuiltAt({ piece, gestures, seconds, ...c, rate });
         for (const i of [2, 3, 4]) {
           const dB = 20 * Math.log10(got[i] / (name === 'ringing' ? alone : at[rate])[i]);
           assert.ok(Math.abs(dB) < 1.5, `${piece}, ${name}, ${rate} Hz: ${dB.toFixed(1)} dB at ${i / 10} s`);
         }
         // no click where it changes over (a resampler or an amp started from silence: 0.03 to 0.1)
         if (name === 'ringing') assert.ok(got.jump < 1.5 * alone.jump + 0.004, `${piece}, ${rate} Hz: a corner of ${got.jump}, ${alone.jump} alone`);
-      }
-  }
+      })));
+  }));
 });
 
 /** The stroke at 0.2 s, once, as loud as it should be while it rings (a rate alone changes these by up to 1.3 dB). */
@@ -206,26 +90,24 @@ function near(got, want, what) {
   }
 }
 
-test('engine: a snare and cymbals built again play their stroke and ring on: before it is due, late, and ringing', { skip, timeout: 300000 }, async () => {
-  for (const [piece, u] of [['snare', [0.1, 0.2]], ['crash', [0.6, 0.3]], ['ride', [0.6, 0.3]], ['hihat', [-0.5, 0.2]]]) {
+test('engine: a snare and cymbals built again play their stroke and ring on: before it is due, late, and ringing', { skip, timeout: 600000 }, async () => {
+  await Promise.all([['snare', [0.1, 0.2]], ['crash', [0.6, 0.3]], ['ride', [0.6, 0.3]], ['hihat', [-0.5, 0.2]]].map(async ([piece, u]) => {
     // (the ride softer: a hard stroke's click drives the master's limiter, by how much depending on where between
     // samples it falls, and the ringing after it was up to 1.7 dB quieter or louder with it)
-    const gestures = [{ gesture: 'strike', u, vel: piece === 'ride' ? 0.4 : 0.9, t: 0.2 }], look = 0.26;
-    const alone = await rebuiltAt({ piece, gestures, look });
-    const at = { [RATE]: alone };
-    for (const rate of [40000, 32000]) at[rate] = await rebuiltAt({ piece, gestures, at: 0, rate });
+    const gestures = [{ gesture: 'strike', u, vel: piece === 'ride' ? 0.4 : 0.9, t: 0.2 }], look = 0.26, seconds = STRUCK;
+    const [alone, at40, at32] = await Promise.all([{ look }, { at: 0, rate: 40000 }, { at: 0, rate: 32000 }].map((c) => rebuiltAt({ piece, gestures, seconds, ...c })));
+    const at = { [RATE]: alone, 40000: at40, 32000: at32 };
     assert.ok(alone[2] > 1e-3, `${piece} plays: ${alone}`);
     const cases = { 'before it is due': { at: 0.1 }, 'late': { lag: 0.15, at: 0.3 }, 'ringing': { at: look } };
-    for (const [name, c] of Object.entries(cases))
-      for (const rate of [RATE, 40000, 32000]) {
-        const got = await rebuiltAt({ piece, gestures, ...c, rate });
+    await Promise.all(Object.entries(cases).flatMap(([name, c]) => [RATE, 40000, 32000].map(async (rate) => {
+        const got = await rebuiltAt({ piece, gestures, seconds, ...c, rate });
         near(got, name === 'ringing' ? alone : at[rate], `${piece}, ${name}, ${rate} Hz`);
         if (name === 'ringing') assert.ok(got.jump < 1.2 * alone.jump, `${piece}, ${rate} Hz: a corner of ${got.jump}, ${alone.jump} alone`);
-      }
+      })));
     // another grid (the snare: its bottom head to another pitch, kHz): what rings is cut (its motion is that grid's), but a late stroke still comes, where it was
-    const grid = piece === 'snare' ? 8 : 44, there = await rebuiltAt({ piece, gestures, at: 0, grid });
-    near(await rebuiltAt({ piece, gestures, lag: 0.15, at: 0.3, grid }), there, `${piece}, late, on a grid of ${grid}`);
-  }
+    const grid = piece === 'snare' ? 8 : 44, [there, late] = await Promise.all([{ at: 0 }, { lag: 0.15, at: 0.3 }].map((c) => rebuiltAt({ piece, gestures, seconds, grid, ...c })));
+    near(late, there, `${piece}, late, on a grid of ${grid}`);
+  }));
 });
 
 test('engine: a voice thread that fell behind and carries on from now still plays the note queued on it', { skip }, async () => {
@@ -334,7 +216,7 @@ test('engine: the mix and the modes in another module play the same, to the bit'
     ['guitar', { gesture: 'chord', on: true, frets: [0, 2, 2, 1, 0, 0], vel: 0.9, t: 0.25 }],
   ];
   const opts = { pieces, gestures, blocks: Math.ceil((1.5 * RATE) / L), seed: 5 };
-  const a = await run({ ...opts, local: true }), b = await run({ ...opts, local: false });
+  const [a, b] = await Promise.all([true, false].map((local) => run({ ...opts, local })));
   for (const ch of ['left', 'right']) {
     const i = firstDiff(a[ch], b[ch]);
     assert.equal(i, -1, `${ch} differs from sample ${i} (${a[ch][i]} against ${b[ch][i]})`);

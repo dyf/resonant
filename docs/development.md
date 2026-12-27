@@ -19,13 +19,49 @@ npm test             # build, unit tests (node), browser tests (pytest + headles
 npm run runtime      # the C++ engine both ways: build-wasm (the engine's tests) and build-native
 npm run test:runtime # the engine against frozen outputs, its GPU against its CPU (node)
 npm run test:native  # the native build, its threads, the Python module and the command (pytest)
+npm run test:node    # test:unit and test:runtime together, the longest files first, and what each took
 npm run golden       # regenerate test/golden/ from the NumPy reference
 npm run golden:spectra  # regenerate test/spectra/golden.json (the modal instruments' fingerprints)
 ```
 
 CI (`.github/workflows/ci.yml`, on Linux) builds all of it and runs every suite on each pull request and each
-push to `main`, in jobs side by side (the unit and engine tests, the native tests, the browser tests); a push to `main` also keeps the built page (`resonant.html`, `resonant-dev.html`) as an artifact
-of the run, for 90 days. There is no GPU there: the native GPU tests skip, and the page's run on software WebGPU.
+push to `main`, each suite in parts on machines side by side (below); a push to `main` also keeps the built page
+(`resonant.html`, `resonant-dev.html`) as an artifact of the run, for 90 days. There is no GPU there: the native GPU
+tests skip, and the page's run on software WebGPU.
+
+### How long the tests take
+
+Nearly all of it is sound being made. So:
+
+- **A native test makes its sounds on one core each,** and many tests run at once. The engine gives the same bits on any
+  number of threads (`test_threads.py`), and its waiting threads spin, so more of them than cores is far slower.
+  `test/native/together.py` has what a test needs: `rendered(session)` for a sound, `together(f, jobs)` for several at
+  once, `once(f)` for one that several tests listen to. A file marked `side_by_side` starts all its tests together; a
+  test that times something is marked `alone`, and has the machine to itself.
+- **A Node test makes its sounds in worker threads:** `elsewhere(url, name, ...args)` (`test/runtime/elsewhere.js`).
+- **Make only as much sound as the check listens to.**
+
+`RESONANT_TEST_CORES=12` leaves the rest of the machine to others.
+
+| | Before issue 85 | December 2026 |
+|---|---|---|
+| Everything on GitHub, side by side | 39 min | 6.5 min |
+| Native suite, Ryzen 9900X | 17 min | 7.4 min |
+| Node's tests, there | | 2.1 min |
+| Browser suite, there | 8.3 min | 5.3 min |
+
+The longest single sounds set the floor: Node's `references.test.js` renders 8 s of the groove on one thread, two
+minutes there and four on GitHub.
+
+On GitHub each suite is split into parts: `pytest --part 2/10 test/native`, `node test/node.js --part 2/5`. Together the
+parts are every test, each once, a new one too. They are balanced by what each test took there
+(`test/native/times.json` in core-seconds, `test/browser/times.json`, and `SECONDS` in `test/node.js`), and a run warns
+of a test that took over twice that and 20 s. When the times have changed for a reason, take them from a run:
+
+```sh
+gh run download <run> --repo dyf/resonant --pattern "times-*" --dir times
+uv run python test/times.py times
+```
 
 The native renderer alone, and the Python package in an environment of its own (not the tests' `.venv`, which
 imports the build in `build-native/python`):

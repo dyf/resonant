@@ -7,27 +7,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, skip } from '../engine.js';
+import { elsewhere } from './elsewhere.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const MOD = join(ROOT, 'dist', 'runtime', 'runtime_test.mjs');
-const skip = existsSync(MOD) ? false : 'needs the runtime built by Emscripten: npm run runtime';
-const rt = skip ? null : await (await import('file://' + MOD.replace(/\\/g, '/'))).default();
-
-/** Each piece's view after the score; wire: over the wire. */
-function views(score, { wire = false } = {}) {
-  const sp = rt.stringToNewUTF8(JSON.stringify(score));
-  const r = rt._rs_views(sp, 48000, score.seed ?? 1, wire ? 1 : 0, -1);
-  rt._free(sp);
-  try {
-    const v = JSON.parse(rt.UTF8ToString(r));
-    if (v.error) throw new Error(v.error);
-    return v;
-  } finally { rt._free(r); }
-}
-
+const views = (score, wire) => elsewhere(new URL('./session-runs.js', import.meta.url), 'views', score, { wire });
 const PIECES = ['kick', 'snare', 'hihat', 'tom1', 'crash', 'drum', 'bass', 'guitar'];
 const play = (p, t) => p === 'bass' ? { t, piece: p, gesture: 'note', on: true, pitch: 40, vel: 0.9 }
   : p === 'guitar' ? { t, piece: p, gesture: 'chord', on: true, frets: [0, 2, 2, 1, 0, 0], vel: 0.9 }
@@ -35,10 +20,12 @@ const play = (p, t) => p === 'bass' ? { t, piece: p, gesture: 'note', on: true, 
 const ALL = { seconds: 1.2, seed: 3, kit: Object.fromEntries(PIECES.map((p) => [p, {}])), events: PIECES.map((p, i) => play(p, 0.01 * i)) };
 const EMPTY = '14650fb0739d0383';   // the hash of nothing
 
-test('wire: every voice reports the same over the wire', { skip, timeout: 600000 }, () => {
+test('wire: every voice reports the same over the wire', { skip, timeout: 600000 }, async () => {
   const groove = JSON.parse(readFileSync(join(ROOT, 'examples', 'groove.json'), 'utf8'));
-  for (const [name, score] of [['all', ALL], ['groove', { ...groove, seconds: 2 }]]) {
-    const a = views(score), b = views(score, { wire: true });
+  const scores = [['all', ALL], ['groove', { ...groove, seconds: 2 }]];
+  const seen = await Promise.all(scores.map(([, score]) => Promise.all([views(score, false), views(score, true)])));
+  for (const [i, [name]] of scores.entries()) {
+    const [a, b] = seen[i];
     assert.deepEqual(b, a, name);
     for (const [p, v] of Object.entries(a)) {
       assert.ok(v.engine, `${name}: ${p} reported nothing`);
@@ -46,7 +33,7 @@ test('wire: every voice reports the same over the wire', { skip, timeout: 600000
       else assert.ok(v.n > 0 && v.u !== EMPTY, `${name}: ${p} drew no surface`);
     }
   }
-  const a = views(ALL);
+  const a = seen[0][0];
   assert.ok(a.kick.beater && a.tom1.beater, 'the kick and tom draw their beaters');
   assert.ok(a.kick.modes > 0 && a.bass.modes > 0, 'the voices with modes report them');
   assert.deepEqual(a.crash.engines, ['grid'], 'a cymbal plays on its grid alone');

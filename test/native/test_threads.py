@@ -13,20 +13,21 @@ from pathlib import Path
 import pytest
 
 import renders as R
+from together import CORES, cores
 
-pytestmark = pytest.mark.skipif(not R.EXE.exists(), reason='needs the native runtime: cmake --build build-native')
+pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not R.EXE.exists(), reason='needs the native runtime: cmake --build build-native')]
 THREADS = sorted({1, 2, max(os.cpu_count() or 1, 3)})
 
 
 def render_bytes(score, threads, backend=None):
     """{ 'mix': bytes, piece: bytes } and stderr, by resonant-render with this many threads"""
+    if not backend:
+        return R.files(score, threads)
     d = Path(tempfile.mkdtemp(prefix='resonant-'))
     try:
         (d / 'stems').mkdir()
         (d / 'score.json').write_text(json.dumps(score), encoding='utf-8')
-        cmd = [str(R.EXE), str(d / 'score.json'), str(d / 'out.wav'), '--stems', str(d / 'stems'), '--threads', str(threads)]
-        if backend:
-            cmd += ['--backend', backend]
+        cmd = [str(R.EXE), str(d / 'score.json'), str(d / 'out.wav'), '--stems', str(d / 'stems'), '--threads', str(threads), '--backend', backend]
         r = subprocess.run(cmd, capture_output=True, text=True, cwd=R.ROOT)
         if r.returncode == 1 and 'no GPU' in r.stderr:
             pytest.skip('resonant-render has no GPU: ' + r.stderr.strip())
@@ -60,10 +61,9 @@ def hihat_alone(seconds):
 
 def test_one_voice_split_the_same():
     """the hi-hat alone, its rows on as many threads as the mix gives it: the same bytes as one thread's"""
-    score = hihat_alone(2)
-    ref, _ = render_bytes(score, 1)
+    # more threads than cores wait on each other most of the time, many times as long: less of it for those
     for n in sorted({2, 4, 8, *THREADS[1:]}):
-        out, _ = render_bytes(score, n)
+        ref, out = (render_bytes(hihat_alone(2 if n <= CORES else 0.3), k)[0] for k in (1, n))
         assert out == ref, f'the hi-hat alone on {n} threads differs from one thread\'s'
 
 
@@ -71,24 +71,25 @@ def test_one_voice_split_the_same():
 def test_one_cymbal_split_the_same(piece):
     """a cymbal alone, its rows on several threads: the same bytes as one thread's. Its microphone hears every cell of
     the plate, so it must have read them all before any thread moves its own (once it had not: loud, false highs)"""
-    for G in (64, 52, 36):
-        score = {'seconds': 0.6, 'seed': 5, 'kit': {piece: {'gridSize': {'cpu': G}}},
+    def score(G, n):   # (both strokes; with more threads than cores, as above, the first)
+        return {'seconds': 0.6 if n <= CORES else 0.15, 'seed': 5, 'kit': {piece: {'gridSize': {'cpu': G}}},
                  'events': [{'t': 0.02, 'piece': piece, 'gesture': 'strike', 'vel': 0.8}, {'t': 0.3, 'piece': piece, 'gesture': 'strike', 'vel': 0.5}]}
-        ref, _ = render_bytes(score, 1)
+    for G in (64, 52, 36):
         for n in sorted({2, 3, 4, 5, 8, *THREADS[1:]}):   # 3 and 5: shares that are not whole vectors
-            out, _ = render_bytes(score, n)
+            ref, out = (render_bytes(score(G, n), k)[0] for k in (1, n))
             assert out == ref, f'the {piece} alone on {n} threads differs from one thread\'s on a grid of {G}'
 
 
+@pytest.mark.alone
 @pytest.mark.skipif((os.cpu_count() or 1) < 4, reason='needs 4 hardware threads')
 def test_one_voice_split_faster():
     """the hi-hat alone takes clearly less time on 4 threads than on 1: its rows were split (measured: 0.63x)"""
     import time
-    score = hihat_alone(4)
 
     def best(n):
         times = []
-        for _ in range(2):
+        for again in range(2):
+            score = dict(hihat_alone(2), seed=100 + again)   # (one not rendered yet)
             t = time.perf_counter()
             render_bytes(score, n)
             times.append(time.perf_counter() - t)
@@ -114,7 +115,8 @@ CREW_TEST = R.ROOT / 'build-native' / ('crew_test.exe' if os.name == 'nt' else '
 def test_late_helper_sits_the_batch_out(run):
     """a helper that joins after the owner has counted a batch's parts, before it is offered, takes no part in it and
     takes part in the next (runtime/test/crew.cpp holds that window open; without the check the barrier hangs)"""
-    r = subprocess.run([str(CREW_TEST)], capture_output=True, text=True, timeout=60)
+    with cores(3):
+        r = subprocess.run([str(CREW_TEST)], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and r.stdout.rstrip().endswith(('ok', 'fewer than 3 CPUs')), r.stdout + r.stderr
 
 
@@ -122,6 +124,7 @@ SEATS_TEST = CREW_TEST.with_name(CREW_TEST.name.replace('crew', 'seats'))
 
 
 @pytest.mark.skipif(not SEATS_TEST.exists(), reason='needs build-native/seats_test')
+@pytest.mark.alone
 def test_a_core_each():
     """two threads in Pool::onOwnCore at once are kept to two cores, and may run anywhere again after it, an exception
     included (runtime/test/seats.cpp)"""

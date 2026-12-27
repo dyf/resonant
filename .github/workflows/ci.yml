@@ -1,7 +1,7 @@
 # Build everything and run every suite; on main, keep the built page (dist/resonant.html) as an artifact.
 #
-# Three jobs side by side, each building what it needs (.github/actions/build): the native suite and the browser
-# suite take most of the time, so one after the other in one job took twice as long.
+# Each suite in parts on machines side by side, each building what it needs (.github/actions/build, two minutes at most).
+# The parts are balanced by what each test took (docs/development.md), and together they are every test, a new one too.
 #
 # Linux, without a GPU: the native build has no Dawn here (build/dawn.js has Windows's only), so its GPU tests skip;
 # the page's WebGPU tests run on Chromium's software WebGPU (SwiftShader), as they do locally.
@@ -21,36 +21,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  unit-and-engine:
-    name: Unit and engine tests
+  node:
+    name: Unit and engine tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/5, 2/5, 3/5, 4/5, 5/5]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build
 
-      - name: Unit tests
-        run: npm run test:unit
+      - name: Unit and engine tests
+        run: node test/node.js --part ${{ matrix.part }}
 
-      - name: Engine tests
-        run: npm run test:runtime
-
-  # In three parts: the machines' speeds differ so much that all of it in one took from 30 minutes to over 60.
-  # The last part is every file the others don't name, so a new one can't be missed.
   native:
     name: Native tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - part: python
-            files: test/native/test_python.py
-          - part: real
-            files: test/native/test_real.py
-          - part: rest
-            files: test/native --ignore=test/native/test_python.py --ignore=test/native/test_real.py
+        part: [1/10, 2/10, 3/10, 4/10, 5/10, 6/10, 7/10, 8/10, 9/10, 10/10]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build
@@ -58,23 +51,34 @@ jobs:
           native: 'true'
 
       - name: Native tests
-        run: uv run pytest -q ${{ matrix.files }}
+        run: uv run pytest -q --durations=15 --part ${{ matrix.part }} --times ${{ runner.temp }}/times.json test/native
         env:
           RESONANT_KEEP_RENDERS: ${{ runner.temp }}/renders
+
+      - name: Keep the tests' times
+        uses: actions/upload-artifact@v7
+        with:
+          name: times-native-${{ strategy.job-index }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/times.json
+          retention-days: 14
 
       - name: Keep the native tests' renders
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: native-renders-${{ matrix.part }}-${{ github.run_attempt }}
+          name: native-renders-${{ strategy.job-index }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/renders
           if-no-files-found: ignore
           retention-days: 14
 
   browser:
-    name: Browser tests
+    name: Browser tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build
@@ -82,10 +86,17 @@ jobs:
           browser: 'true'
 
       - name: Browser tests
-        run: uv run pytest -q test/browser
+        run: uv run pytest -q --durations=15 --part ${{ matrix.part }} --times ${{ runner.temp }}/times.json test/browser
+
+      - name: Keep the tests' times
+        uses: actions/upload-artifact@v7
+        with:
+          name: times-browser-${{ strategy.job-index }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/times.json
+          retention-days: 14
 
       - name: Keep the page
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && strategy.job-index == 0
         uses: actions/upload-artifact@v7
         with:
           name: resonant-page-${{ github.sha }}

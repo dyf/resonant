@@ -7,6 +7,7 @@
 - a caller whose thread flushes subnormal floats to zero gets those bytes too, and keeps its mode;
 - observation: a piece's picture at chosen times, still before its stroke and moving after, as the page draws it.
 """
+import importlib
 import json
 import re
 import subprocess
@@ -17,27 +18,25 @@ import pytest
 
 import kernels as K
 import renders as R
+from together import rendered
 
 PY = R.ROOT / 'build-native' / 'python'
-pytestmark = pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(),
-                                reason='needs the Python module: uv sync && npm run runtime')
+pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not (PY / 'resonant' / '__init__.py').exists(),
+                                reason='needs the Python module: uv sync && npm run runtime')]
 if str(PY) not in sys.path:
     sys.path.insert(0, str(PY))
 
 
-@pytest.fixture(scope='module')
-def resonant():
-    import resonant
-    return resonant
+resonant = importlib.import_module('resonant') if (PY / 'resonant' / '__init__.py').exists() else None
 
 
 def native(score, tmp_path, backend=None):
     """{ 'mix': (2, N), piece: (N,) } by resonant-render, float32 as written"""
+    if not backend:
+        return {p: x if p == 'mix' else x[0] for p, x in ((p, R.wav(b)) for p, b in R.files(score)[0].items())}
     (tmp_path / 'stems').mkdir(exist_ok=True)
     (tmp_path / 'score.json').write_text(json.dumps(score), encoding='utf-8')
-    cmd = [str(R.EXE), str(tmp_path / 'score.json'), str(tmp_path / 'out.wav'), '--stems', str(tmp_path / 'stems')]
-    if backend:
-        cmd += ['--backend', backend]
+    cmd = [str(R.EXE), str(tmp_path / 'score.json'), str(tmp_path / 'out.wav'), '--stems', str(tmp_path / 'stems'), '--backend', backend]
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=R.ROOT)
     if r.returncode == 1 and 'no GPU' in r.stderr:
         pytest.skip('no GPU: ' + r.stderr.strip())
@@ -49,10 +48,11 @@ def native(score, tmp_path, backend=None):
 
 
 @pytest.mark.parametrize('name', sorted(R.SCORES))
-def test_same_as_the_renderer(resonant, name, tmp_path):
-    ref = native(R.SCORES[name], tmp_path)
+def test_same_as_the_renderer(name, tmp_path):
+    score = dict(R.SCORES[name], seconds=3)
+    ref = native(score, tmp_path)
     for threads in (1, 0):
-        r = resonant.Session(threads=threads).load_score(R.SCORES[name]).render(stems=True)
+        r = rendered(resonant.Session(threads=threads).load_score(score), stems=True)
         mix, stems = r.mix, r.stems
         assert r.rate == R.SCORES[name].get('rate', 48000) and r.unders == 0 and r.threads >= 1
         assert mix.dtype == np.float32 and mix.shape == ref['mix'].shape
@@ -62,7 +62,8 @@ def test_same_as_the_renderer(resonant, name, tmp_path):
             assert np.array_equal(x, ref[p]), f'{name}: {p} differs from resonant-render\'s'
 
 
-def test_same_as_the_renderer_gpu(resonant, tmp_path):
+@pytest.mark.alone
+def test_same_as_the_renderer_gpu(tmp_path):
     ref = native(R.SCORES['groove'], tmp_path, 'gpu')
     s = resonant.Session(backend='gpu').load_score(R.SCORES['groove'])
     assert s.score()['backend'] == 'gpu'
@@ -74,7 +75,7 @@ def test_same_as_the_renderer_gpu(resonant, tmp_path):
     assert np.array_equal(s.render().mix, ref['mix']), 'GPU: a later render in the same process differs'
 
 
-def test_session_makes_the_score(resonant):
+def test_session_makes_the_score():
     s = (resonant.Session(rate=44100, seed=3).add('drum', shape='star').master(volume=0.7)
          .set('drum', at=0.2, tension=0.8).strike('drum', velocity=0.6, at=0.25, where=[0.1, 0])
          .note('bass', 40, at=0.3).gesture('guitar', 'chord', at=0.4, on=True, frets=[None, 3, 2, 0, 1, 0]))
@@ -92,7 +93,7 @@ def test_session_makes_the_score(resonant):
     assert g.score()['seed'] == R.SCORES['groove'].get('seed', 1)
 
 
-def test_built_by_hand_plays_as_loaded(resonant):
+def test_built_by_hand_plays_as_loaded():
     score = {'seconds': 1.5, 'kit': {'tom1': {'tension': 0.7}, 'bass': {}},
              'events': [R.hit(0.1, 'tom1', 0.8), R.note(0.2, 'bass', 43), {'t': 0.6, 'piece': 'tom1', 'set': {'tension': 0.4}},
                         R.hit(0.7, 'tom1'), R.note(1.0, 'bass', 43, on=False)]}
@@ -102,7 +103,7 @@ def test_built_by_hand_plays_as_loaded(resonant):
     assert np.array_equal(a, s.render(seconds=1.5).mix)
 
 
-def test_observe(resonant):
+def test_observe():
     s = resonant.Session().add('drum').add('guitar').strike('drum', at=0.5).gesture(
         'guitar', 'chord', at=0.5, on=True, frets=[0, 2, 2, 1, 0, 0])
     s.render(seconds=1, observe=[0.25, 0.6, 0.9])
@@ -123,14 +124,14 @@ def test_observe(resonant):
     assert len(again) == 1 and np.array_equal(again[0].u, after.u)
 
 
-def test_observe_by_piece_and_end(resonant):
+def test_observe_by_piece_and_end():
     s = resonant.Session().add('drum').add('tom1').strike('drum', at=0.1).strike('tom1', at=0.1)
     r = s.render(seconds=0.5, observe={'drum': [0.2], 'tom1': [0.3, 9]})
     assert r is s.last and r.stems is None
     assert [(o.piece, o.t) for o in r.observations] == [('drum', 0.2), ('tom1', 0.3), ('tom1', 9.0)]
 
 
-def test_errors(resonant):
+def test_errors():
     # a piece or setting the kit doesn't have: where it is named, not at the render
     with pytest.raises(ValueError, match='no piece'):
         resonant.Session().strike('nothing')
@@ -156,7 +157,7 @@ def test_errors(resonant):
         resonant.Session(backend='tpu')
 
 
-def test_catalogue(resonant):
+def test_catalogue():
     ids = [p['id'] for p in resonant.pieces()]
     assert {'kick', 'snare', 'hihat', 'drum', 'bass', 'guitar'} <= set(ids)
     insts = {i['id']: i for i in resonant.instruments()}
@@ -164,7 +165,7 @@ def test_catalogue(resonant):
     assert all({'id', 'kind', 'default', 'min', 'max', 'options'} <= set(c) for i in insts.values() for c in i['controls'])
 
 
-def test_render_result(resonant):
+def test_render_result():
     s = resonant.Session().add('snare').strike('snare', at=0.05)
     r = s.render(seconds=0.5, stems=True, observe=[0.1], inspect=[0.1])
     assert isinstance(r, resonant.Render) and r.mix.shape == (2, 24000) and r.seconds == 0.5 and r.rate == 48000
@@ -174,14 +175,14 @@ def test_render_result(resonant):
     assert s.render(seconds=0.5).stems is None
 
 
-def test_master_settings(resonant):
+def test_master_settings():
     s = resonant.Session().add('snare').master(volume=0.5, room=0.2)
     assert s.master_settings == {'volume': 0.5, 'room': 0.2} and s.score()['master'] == s.master_settings
     g = resonant.Session().load_score({'kit': {'snare': {}}, 'master': {'volume': 0.3}})
     assert g.master_settings == {'volume': 0.3}
 
 
-def test_write_wav(resonant, tmp_path):
+def test_write_wav(tmp_path):
     """the same bytes as the command line's (and so resonant-render's), the mix and a stem, at each depth"""
     r = resonant.Session().add('snare').strike('snare', at=0.01).render(seconds=0.2, stems=True)
     n = r.mix.shape[1]
@@ -199,14 +200,14 @@ def test_write_wav(resonant, tmp_path):
         resonant.write_wav(tmp_path / 'x.wav', np.zeros((2, 2, 2)), r.rate)
 
 
-def test_version_and_types(resonant):
+def test_version_and_types():
     toml = (R.ROOT / 'python' / 'pyproject.toml').read_text(encoding='utf-8')
     assert 'dynamic = ["version"]' in toml, 'pyproject.toml reads the version from __init__.py'
     assert re.fullmatch(r'\d+\.\d+\.\d+', resonant.__version__)
     assert (PY / 'resonant' / 'py.typed').exists() and (R.ROOT / 'python' / 'resonant' / 'py.typed').exists()
 
 
-def test_times_and_copies(resonant):
+def test_times_and_copies():
     s = resonant.Session().add('drum').strike('drum', at=0.1)
     for ask in (s.observe, s.inspect):
         with pytest.raises(ValueError, match='one time or more'):
@@ -270,7 +271,7 @@ MISTAKES = [
 
 
 @pytest.mark.parametrize('score, why', MISTAKES, ids=[w[:40] for _, w in MISTAKES])
-def test_mistakes(resonant, score, why, tmp_path):
+def test_mistakes(score, why, tmp_path):
     """a mistake in a score is an error, not silence: in Python where the score is loaded, and from resonant-render"""
     with pytest.raises(ValueError, match=why):
         resonant.Session().load_score(score)
@@ -280,12 +281,12 @@ def test_mistakes(resonant, score, why, tmp_path):
             with s.start() as run, pytest.raises(ValueError, match=why):
                 run._add({k: v for k, v in e.items() if k != 't'}, e['t'])
     (tmp_path / 'bad.json').write_text(json.dumps(score), encoding='utf-8')
-    r = subprocess.run([str(R.EXE), str(tmp_path / 'bad.json'), str(tmp_path / 'out.wav')], capture_output=True, text=True)
+    r = R.run(R.EXE, tmp_path / 'bad.json', tmp_path / 'out.wav')
     assert r.returncode == 1 and re.search(why, r.stderr), r.stderr
     assert not (tmp_path / 'out.wav').exists()
 
 
-def test_mistakes_where_they_are_made(resonant):
+def test_mistakes_where_they_are_made():
     s = resonant.Session().add('snare')
     for make, why in [(lambda: s.strike('snare', velocty=0.1), 'velocty'), (lambda: s.strike('snare', velocity=2), 'vel is 2'),
                       (lambda: s.strike('bass'), 'no gesture'), (lambda: s.note('bass', 100), 'pitch is 100'),
@@ -296,14 +297,14 @@ def test_mistakes_where_they_are_made(resonant):
     assert s.events == [] and s.kit == {'snare': {}} and s.master_settings == {}, 'a refused change left something'
 
 
-def test_strike_without_vel(resonant):
+def test_strike_without_vel():
     """vel is 1 unless given, for a stroke at an exact spot (u) too: it rendered as NaN"""
     mixes = [resonant.Session().load_score({'events': [ev('snare', u=[0.3, 0], **v)]}).render(seconds=0.7).mix
              for v in ({}, {'vel': 1})]
     assert np.isfinite(mixes[0]).all() and np.array_equal(*mixes)
 
 
-def test_off_the_instrument(resonant):
+def test_off_the_instrument():
     """a stroke or a finger that misses, for the shape the drum has then; the rim itself still plays"""
     def play(piece, **e):
         s = resonant.Session().add(piece)
@@ -325,16 +326,16 @@ def test_off_the_instrument(resonant):
         s.render(seconds=0.3)
 
 
-def test_whatever_the_callers_float_mode(resonant, tmp_path):
+def test_whatever_the_callers_float_mode(tmp_path):
     """the engine computes in its own mode (runtime/include/resonant/floatmode.hpp) and gives the thread's back"""
     lib = K.load()
     lib.kit_ftz()   # this thread flushes subnormals to zero from here on
     tiny = np.full(4, 1e-39, np.float32)
     flushes = bool((tiny * np.float32(0.5) == 0).all())
-    score = R.SCORES['groove']
+    score = dict(R.SCORES['groove'], seconds=3)
     ref = native(score, tmp_path)
     for threads in (1, 4):
-        r = resonant.Session(threads=threads).load_score(score).render(stems=True)
+        r = rendered(resonant.Session(threads=threads).load_score(score), stems=True)
         for p, x in r.stems.items():
             assert np.array_equal(x, ref[p]), f'{p}: not resonant-render\'s bytes ({threads} threads)'
     assert bool((tiny * np.float32(0.5) == 0).all()) == flushes

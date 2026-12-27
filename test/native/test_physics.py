@@ -1,15 +1,17 @@
 """Every piece's physical values by name (resonant.physics, a piece's `physics` setting; docs/headless.md): given back as
 they are they change nothing, each one given otherwise is played, and what isn't one is refused."""
-from concurrent.futures import ThreadPoolExecutor
-
 import numpy as np
 import pytest
 import resonant
 
+from together import once, rendered, together
+
+pytestmark = pytest.mark.side_by_side
 PIECES = {'bass': {}, 'guitar': {}, 'crash': {}, 'ride': {}, 'hihat': {'pedal': .72}}
 SECONDS = .25
 
 
+@once
 def played(piece, seconds=SECONDS, **settings):
     s = resonant.Session(rate=48000, seed=1, threads=1).add(piece, **{**PIECES[piece], **settings})
     if piece in ('bass', 'guitar'):   # two strings of it, the second pulled hard
@@ -17,7 +19,7 @@ def played(piece, seconds=SECONDS, **settings):
         s.note(piece, low, at=.01, velocity=.7).note(piece, low + 7, at=.05, velocity=1.)
     else:
         s.strike(piece, 1., at=.01)
-    x = np.asarray(s.render(seconds=seconds, stems=True).stems[piece], float)
+    x = np.asarray(rendered(s, seconds, stems=True).stems[piece], float)
     assert np.isfinite(x).all() and np.abs(x).max() > 1e-4
     return x
 
@@ -44,9 +46,8 @@ def test_each_is_played(piece):
             n[0], y = y, n
             y[0] = n[0]
         tries[k] = y
-    with ThreadPoolExecutor(4) as ex:
-        out = ex.map(lambda k: played(piece, physics={k: tries[k]}), tries)
-        assert [k for k, x in zip(tries, out) if np.array_equal(now, x)] == []
+    out = together(lambda k: played(piece, physics={k: tries[k]}), tries)
+    assert [k for k, x in zip(tries, out) if np.array_equal(now, x)] == []
 
 
 def test_a_crash_and_a_ride_have_their_own():
