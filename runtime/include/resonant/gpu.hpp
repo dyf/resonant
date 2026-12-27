@@ -75,7 +75,8 @@ struct GpuKernel {
   std::chrono::steady_clock::time_point lastDone{};
   struct Readback { WGPUBuffer tape = nullptr, state = nullptr, time = nullptr; bool busy = false; };
   std::vector<Readback> pool;
-  std::map<std::uint64_t, std::pair<std::vector<float>, std::vector<float>>> pending;
+  struct Result { bool ok; std::vector<float> samples, state; GpuOn on; };
+  std::map<std::uint64_t, Result> pending;   // read back, waiting for one sent before it
 };
 
 class GpuEngine {

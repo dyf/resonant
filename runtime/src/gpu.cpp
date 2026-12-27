@@ -770,15 +770,16 @@ void GpuEngine::deliver(Job &j) {
   const auto now = std::chrono::steady_clock::now();
   const double wall = ms(now - std::max(j.t0, K.lastDone));
   K.lastDone = now;
-  if (K.dropped || j.failed) return;   // its voice was rebuilt or removed meanwhile
-  if (j.on.timing) j.on.timing(wall, gpuMs, j.k / j.fs * 1000);
-  K.pending[j.seq] = {std::move(samples), std::move(state)};
+  if (K.dropped) return;   // its voice was rebuilt or removed meanwhile
+  if (!j.failed && j.on.timing) j.on.timing(wall, gpuMs, j.k / j.fs * 1000);
+  K.pending[j.seq] = {!j.failed, std::move(samples), std::move(state), std::move(j.on)};
   for (auto it = K.pending.find(K.next); it != K.pending.end(); it = K.pending.find(K.next)) {   // in submission order
-    auto [s, v] = std::move(it->second);
+    GpuKernel::Result r = std::move(it->second);
     K.pending.erase(it);
     K.next++;
-    if (j.on.samples) j.on.samples(std::move(s));
-    if (j.on.vis) j.on.vis(std::move(v));
+    if (!r.ok) continue;   // (one lost: the next go on without it)
+    if (r.on.samples) r.on.samples(std::move(r.samples));
+    if (r.on.vis) r.on.vis(std::move(r.state));
   }
 }
 

@@ -639,7 +639,8 @@ document.addEventListener('keydown', (e) => {
   }
   // the kit's keys play each instrument, on show or not
   for (const [inst, k] of Object.entries(PIECES)) if (e.code === k.key) { e.preventDefault(); play(inst, e.shiftKey ? 0.5 : 1); }
-  if (BASS_KEYS[e.code] != null) { e.preventDefault(); perform('bass', { gesture: 'note', on: true, pitch: BASS_KEYS[e.code], vel: e.shiftKey ? 0.45 : 0.85 }); }
+  if (BASS_KEYS[e.code] != null) { e.preventDefault(); bassHeld.add(e.code); perform('bass', { gesture: 'note', on: true, pitch: BASS_KEYS[e.code], vel: e.shiftKey ? 0.45 : 0.85 }); }
+  if (e.code === 'KeyF') setFoot(true);
   // the arrows bend (up: a whole step) and shake (down: vibrato) whichever strings were played last
   if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && !e.repeat && lastStrings) {
     e.preventDefault();
@@ -654,14 +655,19 @@ document.addEventListener('keydown', (e) => {
     perform('guitar', { gesture: 'chord', on: true, ...(lastChord ?? chordsOn(chordKeys)[0]), mute: scratch, up: e.shiftKey, vel: e.shiftKey ? 0.7 : 0.9 });
   }
 });
-document.addEventListener('keyup', (e) => {
-  if (BASS_KEYS[e.code] != null) perform('bass', { gesture: 'note', on: false, pitch: BASS_KEYS[e.code] });
+const bassHeld = new Set();
+function keyUp(e) {
+  if (bassHeld.delete(e.code)) perform('bass', { gesture: 'note', on: false, pitch: BASS_KEYS[e.code] });
   if (e.code === chordHeld) { chordHeld = null; perform('guitar', { gesture: 'chord', on: false }); }   // (not a chord another has replaced)
   if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && lastStrings && arrows[e.code]) {
     arrows[e.code] = false;
     perform(lastStrings, { gesture: 'bend', semis: arrows.ArrowUp ? 2 : 0, vib: arrows.ArrowDown ? 0.35 : 0 });
   }
-});
+  if (e.code === 'KeyF') setFoot(false);
+}
+document.addEventListener('keyup', keyUp);
+// another window takes the keys: what is held is let go (its keyup goes there)
+window.addEventListener('blur', () => { for (const code of [...bassHeld, chordHeld, 'ArrowUp', 'ArrowDown', 'KeyF']) if (code) keyUp({ code }); lift(); });
 
 function segmented(id, onPick) {
   const el = $(id);
@@ -762,8 +768,6 @@ segmented('inst', (v) => { if (layout === 'kit' && !KIT_PIECES.includes(v)) setL
 segmented('layout', (v) => { setLayout(v); });
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; session.postMaster(); });
 $('room').addEventListener('input', (e) => { shared.room = +e.target.value; session.postMaster(); });
-document.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !typing(e.target)) setFoot(true); });
-document.addEventListener('keyup', (e) => { if (e.code === 'KeyF') setFoot(false); });
 const gridSlider = $('gridsz');
 gridSlider.addEventListener('input', () => { const G = gridSlider.value; $('gridLab').textContent = `${voice?.spec.detail ? `${G} kHz` : `${G}×${G}`} · release to rebuild`; });
 gridSlider.addEventListener('change', () => { (ui.gridSize ??= {})[voice.backend] = +gridSlider.value; configure(); });

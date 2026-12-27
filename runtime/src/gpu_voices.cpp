@@ -191,7 +191,8 @@ class GpuGridVoice : public GpuTimed<Voice> {
     for (const std::string &p : session_.pieces())
       if (session_.voice(p) == this) piece = p;
     const auto chosen = session_.gridSizeOf(piece, true);
-    const unsigned G = std::max(spec_.coarsest, std::min(max, chosen.value_or(spec_.gpu.G)));
+    const unsigned step = spec_.plate > 0 ? 4 : 2;   // (the kernels and the microphone take its cells two by two; two plates: each on an even half)
+    const unsigned G = std::max(spec_.coarsest, std::min(max, chosen.value_or(spec_.gpu.G))) / step * step;
     const double R = (spec_.gpu.R * G) / spec_.gpu.G;
     grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""), ownValues(spec_, ui_->setting(def)));
     fs_ = ui_->num("simRate", NAN);

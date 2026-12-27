@@ -317,6 +317,23 @@ def test_guitar_chords_and_scratch(page, server):
     assert not page.errors, page.errors
 
 
+def test_held_keys_are_let_go(page, server):
+    """Ctrl+F is the browser's search, not the hi-hat's foot; and the foot held as another window takes the keys comes up"""
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=cpu')
+    wait_status(page, 'Drum on the')
+    page.click('#inst button[data-v=hihat]')
+    wait_status(page, 'Hi-hat on the CPU', timeout=120000)
+    foot = lambda: page.get_attribute('#foot', 'aria-pressed')
+    page.keyboard.down('Control'); page.keyboard.down('f')
+    assert foot() == 'false'
+    page.keyboard.up('f'); page.keyboard.up('Control'); page.keyboard.down('f')
+    assert foot() == 'true'
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    assert foot() == 'false'
+    page.keyboard.up('f')
+    assert not page.errors, page.errors
+
+
 def test_songs(page, server):
     """A song played live: every piece it uses sounds, its settings show while it plays and go back after; Stop stops
     it; a score of one's own opens, and one with a mistake says what is wrong."""
