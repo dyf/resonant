@@ -82,7 +82,7 @@ def instruments() -> list[dict]:
 
 
 def physics(piece: str, **settings) -> dict[str, dict]:
-    """The physical values a drum (the kick, a tom, the snare) plays with, its settings given: {id: {value, unit, min,
+    """The physical values a piece (any but `drum`) plays with, its settings given: {id: {value, unit, min,
     max, about}}. value: a number, or a list of them. A piece takes others by the same names: add(piece,
     physics={'fB': 200, 'mount': [0, 4, 3]}), over what its controls make of them."""
     return {f.pop('id'): f for f in _resonant.physics(piece, json.dumps(settings))}
@@ -220,7 +220,7 @@ class Session:
         return self
 
     def add(self, piece: str, **settings) -> 'Session':
-        """A piece in the kit, with settings (its controls' ids: tension=0.8, ...; mic=[x, y]; gridSize={...}; a drum's
+        """A piece in the kit, with settings (its controls' ids: tension=0.8, ...; mic=[x, y]; gridSize={...}; its
         physical values, physics={...}: resonant.physics(piece) has their names)."""
         _check_settings(piece, settings)
         self.kit.setdefault(piece, {}).update(settings)
