@@ -42,7 +42,7 @@ export class Solver {
     this.seen = new Map();      // piece -> { backend, G, peak, seconds, fresh }: its busiest on its option
     this.cost = new Map();      // piece:backend:G -> the busiest load measured there (kept across moves)
     this.last = new Map();      // piece -> when it was last heard awake (ms)
-    this.gpuMax = 0; this.gpuStrikes = 0; this.rateDown = 0;
+    this.gpuSum = this.gpuBatches = 0; this.gpuStrikes = 0; this.rateDown = 0;
   }
 
   /** A piece's options on a backend ([{ backend, G, err, cost, def }], coarsest first), or one without a grid. */
@@ -78,12 +78,13 @@ export class Solver {
     const k = `${piece}:cpu:${G}`;
     this.cost.set(k, Math.max(this.cost.get(k) ?? 0, load));
   }
-  gpuSample(load) { if (Number.isFinite(load)) this.gpuMax = Math.max(this.gpuMax, load); }
+  gpuSample(load) { if (Number.isFinite(load)) { this.gpuSum += load; this.gpuBatches++; } }
   /** Once a second: true when the GPU has been overloaded long enough. */
   second() {
     for (const s of this.seen.values()) { if (s.fresh) s.seconds++; s.fresh = false; }
-    this.gpuStrikes = this.gpuMax > GPU_OVER.load ? this.gpuStrikes + 1 : 0;
-    this.gpuMax = 0;
+    // the second's mean: one batch may take long, a short one looks it, and neither means the GPU can't keep up
+    this.gpuStrikes = this.gpuBatches && this.gpuSum / this.gpuBatches > GPU_OVER.load ? this.gpuStrikes + 1 : 0;
+    this.gpuSum = this.gpuBatches = 0;
     if (this.gpuStrikes < GPU_OVER.seconds) return false;
     this.gpuStrikes = 0;
     return true;

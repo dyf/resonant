@@ -85,7 +85,8 @@ const env = {
     // what the solver goes by: a voice's busiest while it plays (and that it is being played); the GPU's batches
     if (!session.capture) {
       if (!v.asleep) solver.sample(v.piece, v.backend, v.size, wall);
-      if (v.backend === 'gpu') solver.gpuSample(wall);
+      // (its own time where it can be told: a batch's round trip is a few ms more, which are not work)
+      if (v.backend === 'gpu') solver.gpuSample(gpuFrac ?? wall);
     }
     if (v === voice) meter.sample(wall, gpuFrac);
   },

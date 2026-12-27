@@ -115,6 +115,15 @@ test('solver: overloaded, a size down and capped there; at the coarsest, moved f
   assert.equal(s.sizes('snare').cpu, 64);
 });
 
+test('solver: a slow batch now and then is not a GPU overloaded', () => {
+  const s = new Solver();
+  for (let i = 0; i < 3 * GPU_OVER.seconds; i++) {
+    for (let b = 0; b < 20; b++) s.gpuSample(b ? 0.75 : 2);
+    assert.equal(s.second(), false);
+    assert.ok(!s.gpuBusy);
+  }
+});
+
 test('solver: the GPU overloaded a few seconds running steps down its finest grid, and closes the GPU to moves', () => {
   const s = new Solver(Q);
   for (let i = 0; i < GPU_OVER.seconds - 1; i++) { s.gpuSample(1.2); assert.equal(s.second(), false); }
