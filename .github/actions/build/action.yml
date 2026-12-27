@@ -48,17 +48,21 @@ runs:
       shell: bash
       run: uv run playwright install --with-deps chromium
 
-    - name: Build the page and the engine's WebAssembly
-      shell: bash
-      run: npm run build
-
-    # what the native compiler made last time: ccache takes it only for the same source, headers, options and compiler
+    # what the compilers made last time: ccache takes it only for the same source, headers, options and compiler
     - uses: actions/cache@v6
-      if: inputs.native == 'true'
       with:
         path: ~/.cache/ccache
-        key: ccache-${{ runner.os }}-${{ hashFiles('runtime/**', 'src/**', 'build/**') }}
-        restore-keys: ccache-${{ runner.os }}-
+        key: ccache-${{ runner.os }}-${{ inputs.native }}-${{ hashFiles('runtime/**', 'src/**', 'build/**') }}
+        restore-keys: ccache-${{ runner.os }}-${{ inputs.native }}-
+
+    - name: Build the page and the engine's WebAssembly
+      shell: bash
+      env:
+        EM_COMPILER_WRAPPER: ccache
+        CCACHE_COMPILERCHECK: content
+      run: |
+        npm run build
+        ccache --show-stats
 
     - name: Build the native kernels, their traces and the native engine
       if: inputs.native == 'true'
