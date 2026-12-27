@@ -222,11 +222,17 @@
    "blob": "e246de4772144dbe0789ac0b101d0fff93e6539d",
    "about": "hat open v3"
   },
-  "naked-hat-pedal-v1": {
-   "source": "naked",
-   "path": "Wilkinson Audio/Naked Drums/Samples/HatMic_E2_10_eight-UYMT.flac",
-   "blob": "6d9e65cd61884f45c3058b0487a6cf2148000110",
-   "about": "hat pedal v1"
+  "hat-pedal-1": {
+   "source": "virtuosity",
+   "path": "Samples/oh/hh/oh_hh_pedal_vl3_rr1.flac",
+   "blob": "b04694f0d97136ef5e17555d20e8fb1b421ed8b4",
+   "about": "hi-hat shut by the foot, hard, take 1, over the kit"
+  },
+  "hat-pedal-2": {
+   "source": "virtuosity",
+   "path": "Samples/oh/hh/oh_hh_pedal_vl3_rr2.flac",
+   "blob": "95a807856df71ba4d07eef217945a1a60099bfc1",
+   "about": "hi-hat shut by the foot, hard, take 2, over the kit"
   },
   "naked-hat-tight-v2": {
    "source": "naked",

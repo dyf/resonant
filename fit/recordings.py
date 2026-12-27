@@ -67,6 +67,8 @@ def load(name: str) -> np.ndarray:
     if kept.exists() and kept.stat().st_mtime >= p.stat().st_mtime:
         return np.load(kept).astype(float)
     x = read(p)
+    if not np.abs(x).max(initial=0) > 0:
+        raise ValueError(f'{name}: the recording is silent')
     part = kept.with_name(f'{kept.stem}.{os.getpid()}.npy')
     np.save(part, x.astype(np.float32))
     part.replace(kept)

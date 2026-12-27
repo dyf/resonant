@@ -248,6 +248,15 @@ def test_wav_round_trip(tmp_path):
     assert rate == FS and np.abs(y[:, 0] - x).max() < 1e-4
 
 
+def test_a_silent_recording_is_named(tmp_path, monkeypatch):
+    """a library has empty layers too: a fit to one says which, before it starts"""
+    monkeypatch.setenv('RESONANT_RECORDINGS', str(tmp_path))
+    monkeypatch.setitem(recordings.RECORDINGS, 'nothing', {'path': 'nothing.wav'})
+    flac.write_wav(tmp_path / 'nothing.wav', np.zeros(2000))
+    with pytest.raises(ValueError, match='nothing: the recording is silent'):
+        recordings.load('nothing')
+
+
 def test_flac():
     """a frame written by hand: 16 samples, a fixed second-order predictor, Rice-coded, then a constant one"""
     x = [0, 3, 5, 6, 9, 14, 13, 10, 4, -5, -9, -9, -4, 2, 6, 7]

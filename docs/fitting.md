@@ -25,7 +25,7 @@ recordings, and judged by ear; these fits repeat that in the open.
   report, which plays the grid offline renders do.
 
 Tries take from a tenth of a second of one core (a note) to ten seconds (the hi-hat's four strokes). On 20 cores 8000
-tries of the bass take about a quarter of an hour, and 3000 of the hi-hat about half an hour.
+tries of the bass take about a quarter of an hour, and 3000 of the crash or the ride about 40 minutes.
 
 ## What comes out
 

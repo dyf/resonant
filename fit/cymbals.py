@@ -59,14 +59,14 @@ CYMBALS = {
     'ride': Fit(
         piece='ride', settings={'mic': [0.112, 0.195]}, low=200, lone=CYMBAL, strokes=struck('ride'), land=(0.0, 1.0),
         params=(*metal((1.2, 3.0), (150, 5000)), *STAND, *stick(), Param('strike', 0.4, 0.85, 'on the bow, between the bell and the edge'), *over((1.5, 8.0)), *SOFTER)),
-    # one hat, its pedal in three places and stamped. Half open and by the foot are heard by the microphone beside it. A
-    # drum rings along at 320 Hz in the foot's recording, so that is compared from over it
+    # one hat, its pedal in three places and stamped. Half open is heard by the microphone beside it; the foot by the one
+    # over another kit, where a drum rings along at 320 Hz, so that is compared from over it
     'hihat': Fit(
         piece='hihat', settings={'mic': [-0.3946, 0.2115], 'pedal': 0.58}, quick={'gridSize': {'cpu': 96}}, low=200, lone=CYMBAL, land=(_X, _R),
         strokes=(Stroke('open', ('naked-hat-open-oh-v3', 'naked-hat-open-oh-v2'), 1.0, weight=1.4, mic='over'),
                  Stroke('half', ('naked-hat-half-v3', 'naked-hat-half-v2'), 0.9, settings={'pedal': 0.61}, mic='near'),
                  Stroke('closed', ('naked-hat-closed-oh-v3', 'naked-hat-closed-oh-v2'), 0.9, 0.7, settings={'pedal': 0.72}, mic='over'),
-                 Stroke('foot', ('naked-hat-pedal-v1',), 1.0, 0.6, 0.8, settings={'pedal': 0.5}, mic='near', gesture='foot', low=500)),
+                 Stroke('foot', ('hat-pedal-1', 'hat-pedal-2'), 1.0, 0.6, 0.8, settings={'pedal': 0.5}, mic='kit', gesture='foot', low=500)),
         params=(*metal((1.0, 4.3), (200, 1500)), *stick(),
                 Param('bell', 0.2, 0.5, 'a cup of 3 to 7 inches on 14'), Param('lift', 0.03, 0.17, 'dished by 0.6 to 3 cm'),
                 Param('seat', 100.0, 3000.0, 'the clutch\'s felts, screwed down on it'), Param('clamp', 0.08, 0.14, 'felts of 3 to 5 cm'),
@@ -76,7 +76,7 @@ CYMBALS = {
                 Param('tilt', 0.1, 6.0, 'the screw under the bottom one, up to 6 mm at the edge'), Param('slit', 0.003, 0.08, 'the edges together, to as far apart as they go'),
                 Param('strike', 0.6, 0.97, 'on the bow, to the edge'), Param('strike:closed', 0.55, 0.95, 'another place'), Param('strike:half', 0.55, 0.95, 'another place'),
                 *over((2.0, 9.0), (_X - _R, _X + _R), (-_R, _R)),
-                Param('high:half', 0.4, 3.0, 'the microphone beside it: 7 to 50 cm'), Param('high:foot', 0.4, 3.0, 'the same'),
+                Param('high:half', 0.4, 3.0, 'the microphone beside it: 7 to 50 cm'), Param('high:foot', 2.0, 9.0, OVER + 'the other kit\'s'),
                 Param('pedal:open', 0.2, 0.6, '3.5 mm to a hair apart'), Param('pedal:half', 0.58, 0.68, 'touching here and there'),
                 Param('pedal:closed', 0.66, 0.98, 'pressed 0.3 to 1.5 mm past where they touch'), Param('pedal:foot', 0.1, 0.58, 'open, before the foot comes down'),
                 Param('velocity:half', 0.4, 1.0, 'much the same stroke'), Param('velocity:closed', 0.4, 1.0, 'much the same stroke'))),
