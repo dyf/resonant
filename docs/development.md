@@ -43,7 +43,7 @@ Nearly all of it is sound being made. So:
 
 `RESONANT_TEST_CORES=12` leaves the rest of the machine to others.
 
-On GitHub each suite is split into parts: `pytest --part 2/8 test/native`, `node test/node.js --part 2/4`. Together the
+On GitHub each suite is split into parts: `pytest --part 2/10 test/native`, `node test/node.js --part 2/5`. Together the
 parts are every test, each once, a new one too. They are balanced by what each test took there
 (`test/native/times.json` in core-seconds, `test/browser/times.json`, and `SECONDS` in `test/node.js`), and a run warns
 of a test that took over twice that and 20 s. When the times have changed for a reason, take them from a run:
