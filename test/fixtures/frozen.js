@@ -13,8 +13,9 @@
  * JavaScript, on the inputs those tests had: equal to the bit, so the fixtures are the JavaScript's outputs, except
  * where the JavaScript's own test allowed a tolerance (dsp.json: two compilers of one C, within -120 dB), where they
  * are the engine's outputs that met it. A deliberate change to what the engine produces re-records them:
- * RESONANT_RECORD=1 node --test test/runtime/<file>, then review the diff. Recording writes only the keys a run
- * checked; a key no longer checked is dropped.
+ * RESONANT_RECORD=1 node --test --test-concurrency=1 test/runtime/<file>, then review the diff. Recording writes the keys a
+ * run checked over those there: another test file may have its own beside them (session.json has two). Delete a file first to
+ * drop the keys nothing checks any more.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -70,7 +71,8 @@ function load(name) {
     hooked = true;
     process.on('exit', () => {
       for (const g of files.values()) {
-        const sorted = Object.fromEntries(Object.keys(g.seen).sort().map((k) => [k, g.seen[k]]));
+        const all = { ...(existsSync(g.path) ? JSON.parse(readFileSync(g.path, 'utf8')) : {}), ...g.seen };
+        const sorted = Object.fromEntries(Object.keys(all).sort().map((k) => [k, all[k]]));
         writeFileSync(g.path, JSON.stringify(sorted, null, 1) + '\n');
       }
     });

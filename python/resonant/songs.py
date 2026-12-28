@@ -659,7 +659,8 @@ def kit(settings: dict, pieces: set[str], c: Chance) -> dict[str, dict[str, str]
             s.setdefault('hand', c.weighed({'pick': 0.8, 'finger': 0.2}))
             for a in (('where', 0.45, 0.2), ('action', 0.4, 0.12, 0.15), ('pickup', 0.65, 0.25), ('age', 0.3, 0.2), ('tone', 0.5, 0.15, 0.1), ('mid', 0.5, 0.18), ('drive', 0.25, 0.12)):
                 _slider(c, s, *a)
-        s['level'] = _number(round(c.near(fader(p, s) if p in STRINGS else 0, 1.5, -16, 12), 1))
+        # (a cymbal only ever turned down: its high ring is the first thing to stick out)
+        s['level'] = _number(round(c.near(fader(p, s) if p in STRINGS else 0, 1.5, -16, 0 if p in ('hihat', 'crash', 'ride') else 12), 1))
         if c.happens(0.7):
             s['pan'] = _number(c.near(PANS[p], 0.18, -0.8, 0.8))
     out['master'] = {'volume': f'{c.between(0.4, 0.7):.2f}', 'room': f'{c.weighed({0.0: 0.15, 0.1: 0.35, 0.2: 0.3, 0.35: 0.2}) + c.between(0, 0.1):.2f}'}
