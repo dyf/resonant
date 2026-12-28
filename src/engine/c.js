@@ -2,6 +2,8 @@ import { compileInstrument, emit } from '../lang/lang.js';
 import { layout } from './params.js';
 import { contactSolve, shutShare } from './contact.js';
 import { ASSEMBLY_C, emitC } from '../parts/assembly.js';
+import { emitProgramC } from '../parts/program.js';
+import { PIANO } from '../piano/step.js';
 import { DRUM2, SNARE2 } from '../parts/drum2.js';
 import { BASS, GUITAR } from '../parts/strings.js';
 import { cCoupling } from './coupling.js';
@@ -392,5 +394,5 @@ ${spec.carries.map((c) => `#undef C_${c}`).join('\n')}
 
 /** Full C translation unit for all instruments. cfgs: {id: {G, GMAX}} */
 export function genCProgram(instruments, cfgs) {
-  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n') + ASSEMBLY_C + emitC(DRUM2) + emitC(SNARE2) + emitC(BASS) + emitC(GUITAR);
+  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n') + ASSEMBLY_C + emitC(DRUM2) + emitC(SNARE2) + emitC(BASS) + emitC(GUITAR) + emitProgramC(PIANO);
 }

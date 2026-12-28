@@ -336,7 +336,7 @@ to 12 kHz. All six are fitted as the bass's are, to a real guitar's open strings
 ## The piano
 
 A 2 m grand: 88 keys, their hammers, 230 strings, two bridges, a soundboard, dampers and three pedals, heard by two microphones
-over the strings (`runtime/src/piano.cpp`; the step, `piano_step.cpp`). It plays on the CPU only. Everything is fitted to one real
+over the strings (`runtime/src/piano.cpp`; the step, `src/piano/step.js`, in the language). It plays on the CPU only (below). Everything is fitted to one real
 piano (a Yamaha C5: [fitting.md](fitting.md), and [headless.md](headless.md) for how close it is).
 
 - **Hammers:** a weight of 10 g in the bass to 5 in the treble flies at its strings, and its felt pushes back as a power of how far it is
@@ -357,6 +357,11 @@ piano (a Yamaha C5: [fitting.md](fitting.md), and [headless.md](headless.md) for
   of the keys down when it is pressed; the left one moves the hammers over, to miss one string of three.
 - **How much it plays live:** in the page it takes one thread. On a Ryzen 9 9900X that thread runs one note at 4.5 times real time, 16
   notes a second with the pedal never lifted at 1.9, and all 88 keys at once at 1.5. A computer half as fast plays all but the last two.
+
+**Why not on the GPU:** the step compiles for it too, and gives the same sound (within -100 dB). But everything meets at the bridges every
+sample, and a GPU's threads take 12 µs just to add up what they each have, before a string has moved. One processor thread
+plays a whole note in 1.6 µs a sample, all 88 keys in 14. (An RTX 5070 Ti against a Ryzen 9 9900X, native: 0.2 times real time against 13 for one
+note, 0.08 against 1.5 for all 88.)
 
 On the page, a click plays the key under it (harder nearer its front), and dragging runs along the keys. With the piano on
 show the computer's letters are its keys, and the space bar the right pedal.

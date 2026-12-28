@@ -1,4 +1,4 @@
-// The grand piano: see resonant/piano.hpp. The steps themselves are in piano_step.cpp.
+// The grand piano: see resonant/piano.hpp. Its step is written in the language: src/piano/step.js.
 #include "resonant/piano.hpp"
 
 #include <algorithm>
@@ -7,7 +7,8 @@
 #include <numbers>
 #include <utility>
 
-#include "piano_step.hpp"
+#include "kit_programs.h"
+#include "piano_state.hpp"
 #include "resonant/pmath.hpp"
 
 namespace resonant {
@@ -55,35 +56,31 @@ struct Line {
   }
 };
 PianoForm put(PianoState &s, const std::vector<Line> &lines, double slack) {
+  PianoTones &x = s.tones;
   PianoForm f;
-  f.at = unsigned(s.tones.size());
+  f.at = unsigned(x.u.size());
   f.lines = unsigned(lines.size());
   f.n = unsigned(lines[0].w.size());
-  f.act = f.blocks = (f.n + 7) / 8;
+  f.act = f.len = (f.n + 7) / 8 * 8;
   f.slack = slack;
-  for (const Line &l : lines)
-    for (unsigned i = 0; i < f.n; i += 8) {
-      Tone x{};
-      Blow b{};
-      for (unsigned j = 0; j < 8 && i + j < f.n; j++) {
-        const unsigned m = i + j;
-        x.c[j] = float(l.c[m]);
-        b.hit[j] = float(l.hit[m]);
-        b.sh[j] = float(s.h * s.h * pm::exp(-l.dec[m] * s.h) * l.hit[m]);
-        b.kn[j] = float(l.k[m]);
-        b.w[j] = float(l.w[m] * s.h);
-        b.dec[j] = float(l.dec[m] * s.h);
-        b.felt[j] = float(l.felt[m] * s.h);
-        b.pull[j] = float(std::fabs(l.c[m]) * sq(l.w[m]));
-      }
-      s.tones.push_back(x);
-      s.blows.push_back(b);
+  const std::size_t to = f.at + f.lines * f.len;
+  for (auto *v : {&x.u, &x.v, &x.k1, &x.k2, &x.c, &x.hit, &x.sh, &x.kn, &x.w, &x.dec, &x.felt, &x.pull}) v->resize(to, 0);
+  for (unsigned l = 0; l < f.lines; l++)
+    for (unsigned m = 0; m < f.n; m++) {
+      const Line &q = lines[l];
+      const std::size_t i = f.at + l * f.len + m;
+      x.c[i] = float(q.c[m]);
+      x.hit[i] = float(q.hit[m]);
+      x.sh[i] = float(s.h * s.h * pm::exp(-q.dec[m] * s.h) * q.hit[m]);
+      x.kn[i] = float(q.k[m]);
+      x.w[i] = float(q.w[m] * s.h);
+      x.dec[i] = float(q.dec[m] * s.h);
+      x.felt[i] = float(q.felt[m] * s.h);
+      x.pull[i] = float(std::fabs(q.c[m]) * sq(q.w[m]));
     }
   return f;
 }
 }  // namespace
-
-double pianoPow(double x, double p) { return pm::pow(x, p); }
 
 const std::array<PianoWire, PIANO_KEYS> &pianoWires() {
   static const std::array<PianoWire, PIANO_KEYS> W = {{
@@ -279,41 +276,38 @@ void PianoEngine::setModel(const PianoParams &P, std::shared_ptr<const PianoBoar
 
   board_ = std::move(board);
   const PianoBoard &b = *board_;
-  const std::size_t M = b.w.size(), blocks = (M + 7) / 8;
+  const std::size_t M = b.w.size(), Q = (M + 7) / 8 * 8;
   const auto [A, L] = P.board;
   const double nm = 1 / std::sqrt(P.rho * P.thick * A * L);
-  s.plate.assign(blocks, Plate{});
-  s.ph.assign(blocks * N, v8{});
-  s.pg.assign(blocks * N, v8{});
-  s.knockOn.assign(blocks, v8{});
-  s.push.assign(blocks, v8{});
+  PianoPlate &p = s.plate;
+  for (auto *v : {&p.q, &p.r, &p.k1, &p.k2, &p.Ma, &p.Mb, &p.Sa, &p.Sb, &s.knockOn, &s.push}) v->assign(Q, 0);
+  s.ph.assign(Q * N, 0);
+  s.pg.assign(Q * N, 0);
   std::array<std::array<double, 2>, N> at;
   for (unsigned a = 0; a < N; a++) at[a] = placeOf(P, NODES[a]);
   for (std::size_t i = 0; i < M; i++) {
-    const std::size_t z = i / 8, j = i % 8;
     const double w = b.w[i], dec = w * (P.boardLoss + P.boardLossHz * w / 2 / PI / 1000) / 2, R = pm::exp(-dec * h), g = h * h * R;
-    Plate &p = s.plate[z];
-    p.k1[j] = float(1 + R * R - 2 * R * pm::cos(std::sqrt(std::max(0.0, w * w - dec * dec)) * h));
-    p.k2[j] = float(1 - R * R);
-    p.Ma[j] = 0.5f * (b.La[i] + b.Ra[i]);
-    p.Sa[j] = 0.5f * (b.La[i] - b.Ra[i]);
-    p.Mb[j] = float(0.5 * h * (b.Lb[i] + b.Rb[i]));
-    p.Sb[j] = float(0.5 * h * (b.Lb[i] - b.Rb[i]));
+    p.k1[i] = float(1 + R * R - 2 * R * pm::cos(std::sqrt(std::max(0.0, w * w - dec * dec)) * h));
+    p.k2[i] = float(1 - R * R);
+    p.Ma[i] = 0.5f * (b.La[i] + b.Ra[i]);
+    p.Sa[i] = 0.5f * (b.La[i] - b.Ra[i]);
+    p.Mb[i] = float(0.5 * h * (b.Lb[i] + b.Rb[i]));
+    p.Sb[i] = float(0.5 * h * (b.Lb[i] - b.Rb[i]));
     std::array<double, N> x;
     for (unsigned a = 0; a < N; a++) {
       x[a] = nm * bent(b.kx[i], A, at[a][0] * A) * bent(b.ky[i], L, at[a][1] * L);
-      s.ph[z * N + a][j] = float(x[a]);
-      s.pg[z * N + a][j] = float(g * x[a]);
+      s.ph[a * Q + i] = float(x[a]);
+      s.pg[a * Q + i] = float(g * x[a]);
     }
-    s.knockOn[z][j] = float(g * nm * bent(b.kx[i], A, 0.15) * bent(b.ky[i], L, 0.12));
+    s.knockOn[i] = float(g * nm * bent(b.kx[i], A, 0.15) * bent(b.ky[i], L, 0.12));
     for (unsigned a = 0; a < N; a++)
       for (unsigned c = 0; c < N; c++) s.Phi[a * N + c] += g * x[a] * x[c];
   }
   const unsigned wait = unsigned(P.knockAt * fs), beat = std::max(1u, unsigned(P.knockTime * fs));
-  double all_ = 0;
-  s.knock.assign(wait + beat, 0);
-  for (unsigned i = 0; i < beat; i++) all_ += s.knock[wait + i] = sq(pm::sin(PI * (i + 0.5) / beat));
-  for (double &x : s.knock) x *= P.knock / 5 / (all_ * h);
+  std::vector<double> knock(wait + beat, 0);
+  double all = 0;
+  for (unsigned i = 0; i < beat; i++) all += knock[wait + i] = sq(pm::sin(PI * (i + 0.5) / beat));
+  for (const double x : knock) s.knock.push_back(float(x * P.knock / 5 / (all * h)));
 
   if (s_) {   // the same piano otherwise: what rings goes on
     const PianoState &o = *s_;
@@ -338,24 +332,19 @@ void PianoEngine::setModel(const PianoParams &P, std::shared_ptr<const PianoBoar
       for (auto &v : k.vl) for (double &x : v) x *= rate;
       PianoForm &f = k.f();
       const PianoForm &g = was.f();
-      f.act = std::min(f.blocks, g.act);
+      f.act = std::min(f.len, g.act);
       for (unsigned l = 0; l < f.lines; l++)
-        for (unsigned i = 0; i < f.act; i++) {
-          s.tones[f.at + l * f.blocks + i].u = o.tones[g.at + l * g.blocks + i].u;
-          s.tones[f.at + l * f.blocks + i].v = o.tones[g.at + l * g.blocks + i].v * rate;
+        for (unsigned i = 0; i < std::min(f.act, f.n); i++) {   // (the places past its tones stay empty)
+          s.tones.u[f.at + l * f.len + i] = o.tones.u[g.at + l * g.len + i];
+          s.tones.v[f.at + l * f.len + i] = o.tones.v[g.at + l * g.len + i] * rate;
         }
-      if (f.act == f.blocks)   // the last block's empty places stay so
-        for (unsigned l = 0; l < f.lines; l++)
-          for (unsigned j = f.n % 8; j && j < 8; j++) s.tones[f.at + (l + 1) * f.blocks - 1].u[j] = s.tones[f.at + (l + 1) * f.blocks - 1].v[j] = 0;
     }
-    if (o.plate.size() == s.plate.size())
-      for (std::size_t i = 0; i < s.plate.size(); i++) {
-        s.plate[i].q = o.plate[i].q;
-        s.plate[i].r = o.plate[i].r * rate;
-        for (unsigned j = 0; j < 8; j++) {   // where the mics' sums stand, so that the change makes no click
-          s.wasM += double(s.plate[i].Ma[j]) * s.plate[i].r[j];
-          s.wasS += double(s.plate[i].Sa[j]) * s.plate[i].r[j];
-        }
+    if (o.plate.q.size() == Q)
+      for (std::size_t i = 0; i < Q; i++) {
+        p.q[i] = o.plate.q[i];
+        p.r[i] = o.plate.r[i] * rate;
+        s.wasM += double(p.Ma[i]) * p.r[i];   // where the mics' sums stand, so that the change makes no click
+        s.wasS += double(p.Sa[i]) * p.r[i];
       }
     for (PianoHammer m : o.hammers) {
       m.t0 = when(m.t0);
@@ -412,27 +401,30 @@ void PianoEngine::join() {
 void PianoEngine::take(int key, bool apart) {
   PianoState &s = *s_;
   PianoKey &k = s.keys[std::size_t(key)];
-  if (apart && k.frame.empty()) {
+  if (apart && !k.frame) {
     const PianoBoard &b = *board_;
     const auto [A, L] = P_.board;
     const double nm = 1 / std::sqrt(P_.rho * P_.thick * A * L), x = placeOf(P_, unsigned(key) + 1)[0] * A, far = 1 - alongKeys(P_.at, key + 1);
-    k.frame.assign(s.plate.size(), v8{});
+    k.frame = unsigned(s.frames.size()) + 1;
+    s.frames.resize(s.frames.size() + s.plate.q.size(), 0);
     for (std::size_t i = 0; i < b.w.size(); i++) {
       const double w = b.w[i], dec = w * (P_.boardLoss + P_.boardLossHz * w / 2 / PI / 1000) / 2;
-      k.frame[i / 8][i % 8] = float(s.h * s.h * pm::exp(-dec * s.h) * P_.frame * far * nm * bent(b.kx[i], A, x) * bent(b.ky[i], L, 0.1));
+      s.frames[k.frame - 1 + i] = float(s.h * s.h * pm::exp(-dec * s.h) * P_.frame * far * nm * bent(b.kx[i], A, x) * bent(b.ky[i], L, 0.1));
     }
   }
   if (k.now == unsigned(apart)) return;
   const PianoForm &was = k.f();
   k.now = apart;
   PianoForm &f = k.f();
-  f.act = f.blocks;
-  for (unsigned i = f.at; i < f.at + f.lines * f.blocks; i++) s.tones[i].u = s.tones[i].v = v8{};
+  f.act = f.len;
+  PianoTones &x = s.tones;
+  std::fill_n(x.u.begin() + f.at, f.lines * f.len, 0.f);
+  std::fill_n(x.v.begin() + f.at, f.lines * f.len, 0.f);
   const float each = float(1 / std::sqrt(double(k.strings)));
   for (unsigned c = 0; c < k.strings; c++)
-    for (unsigned i = 0; i < std::min(f.blocks, was.act); i++) {
-      s.tones[f.at + 2 * c * f.blocks + i].u = s.tones[was.at + i].u * each;
-      s.tones[f.at + 2 * c * f.blocks + i].v = s.tones[was.at + i].v * each;
+    for (unsigned i = 0; i < std::min(f.len, was.act); i++) {
+      x.u[f.at + 2 * c * f.len + i] = x.u[was.at + i] * each;
+      x.v[f.at + 2 * c * f.len + i] = x.v[was.at + i] * each;
     }
   k.gl = {};
   k.vl = {};
@@ -453,14 +445,13 @@ void PianoEngine::strike(int pitch, double speed) {
     k.level = 0;
     pianoDamp(s, k, k.f());
   }
-  for (PianoKey &o : s.keys) o.f().act = o.now ? std::max(o.f().act, std::min(o.f().blocks, o.form[0].blocks)) : o.f().blocks;   // they may all ring along
-  k.f().act = k.f().blocks;
+  for (PianoKey &o : s.keys) o.f().act = o.now ? std::max(o.f().act, std::min(o.f().len, o.form[0].len)) : o.f().len;   // they may all ring along
+  k.f().act = k.f().len;
   PianoHammer m{key, true, s.t, 0, speed * s.h, speed, {}};
   const PianoForm &f = k.f();
   for (unsigned c = 0; c < k.struck; c++) {   // it comes from under the lowest of its strings
     double x = 0;
-    for (unsigned i = f.at + 2 * c * f.blocks; i < f.at + (2 * c + 1) * f.blocks; i++)
-      for (unsigned j = 0; j < 8; j++) x += double(s.blows[i].hit[j]) * s.tones[i].u[j];
+    for (unsigned i = f.at + 2 * c * f.len; i < f.at + (2 * c + 1) * f.len; i++) x += double(s.tones.hit[i]) * s.tones.u[i];
     m.head = std::min(m.head, x);
   }
   std::erase_if(s.hammers, [&](const PianoHammer &x) { return x.key == key; });   // the same key again: its hammer comes back
@@ -484,6 +475,81 @@ void PianoEngine::soft(bool on) {
   if (s_) s_->soft = on;
 }
 
+void PianoEngine::Tables::clear() {
+  for (auto *v : {&at, &len, &lines, &act, &node, &hAt, &hLen, &hStr, &hNode, &hAge, &hFrame, &lAt, &lM, &lNode}) v->clear();
+  for (auto *v : {&share, &hShare, &hKg, &hK, &hP, &gs, &cs, &head, &hv, &force, &lShare, &lEA, &lNorm, &lK0, &along, &gl, &gv}) v->clear();
+  for (auto *v : {&hSpeed, &on, &slope}) v->clear();
+}
+
+/** n samples, nothing played within them: what the step (src/piano/step.js) goes by, laid out for it, and what it changed taken back. */
+void PianoEngine::steps(unsigned n, float *mid, float *side) {
+  PianoState &s = *s_;
+  static constexpr std::array<double, PIANO_LONG> SIGN = {-1, 1, -1, 1, -1, 1, -1, 1};
+  Tables &T = tables_;
+  T.clear();
+  for (const PianoKey &k : s.keys) {
+    const PianoForm &f = k.f();
+    T.at.push_back(f.at), T.len.push_back(f.len), T.lines.push_back(f.act ? f.lines : 0), T.act.push_back(f.act), T.node.push_back(k.node), T.share.push_back(k.share);
+  }
+  for (const PianoHammer &m : s.hammers) {
+    const PianoKey &k = s.keys[m.key];
+    const PianoForm &f = k.form[1];
+    T.hAt.push_back(f.at), T.hLen.push_back(f.len), T.hStr.push_back(k.struck), T.hNode.push_back(k.node), T.hShare.push_back(k.share);
+    T.hAge.push_back(unsigned(s.t - m.t0)), T.hSpeed.push_back(float(m.speed)), T.hFrame.push_back(k.frame - 1);
+    T.hKg.push_back(k.kg), T.hK.push_back(k.K), T.hP.push_back(k.p), T.on.push_back(m.on), T.head.push_back(m.head), T.hv.push_back(m.vh);
+    T.gs.insert(T.gs.end(), k.gs.begin(), k.gs.end());
+    T.cs.insert(T.cs.end(), k.cs.begin(), k.cs.end());
+    T.force.insert(T.force.end(), m.f.begin(), m.f.end());
+  }
+  const auto stretched = [&](const auto &each) {
+    if (s.lever != 0)
+      for (PianoKey &k : s.keys)
+        if (k.now && k.loud)
+          for (unsigned c = 0; c < k.strings; c++) each(k, c);
+  };
+  stretched([&](const PianoKey &k, unsigned c) {
+    const PianoForm &f = k.f();
+    T.lAt.push_back(f.at + 2 * c * f.len), T.lM.push_back(std::min(f.act, PIANO_STRETCH)), T.lNode.push_back(k.node), T.lShare.push_back(k.share);
+    T.lEA.push_back(k.EA), T.lNorm.push_back(k.norm2), T.lK0.push_back(k.k0);
+    for (const auto &o : k.along) T.along.insert(T.along.end(), o.begin(), o.end());
+    T.gl.insert(T.gl.end(), k.gl[c].begin(), k.gl[c].end());
+    T.gv.insert(T.gv.end(), k.vl[c].begin(), k.vl[c].end());
+  });
+  T.slope.assign(T.lAt.size() * (PIANO_STRETCH + PIANO_LONG), 0);
+  PianoTones &x = s.tones;
+  PianoPlate &p = s.plate;
+  piano_block D{
+      .K = unsigned(s.keys.size()), .Q = unsigned(p.q.size()), .H = unsigned(s.hammers.size()), .KN = unsigned(s.knock.size()), .S = unsigned(T.lAt.size()),
+      .h = s.h, .h2 = s.h * s.h, .loss = s.feltLoss, .lever = s.lever, .wasM = s.wasM, .wasS = s.wasS,
+      .AT = T.at.data(), .LEN = T.len.data(), .LINES = T.lines.data(), .ACT = T.act.data(), .NODE = T.node.data(), .SHARE = T.share.data(),
+      .U = x.u.data(), .V = x.v.data(), .K1 = x.k1.data(), .K2 = x.k2.data(), .C = x.c.data(), .HIT = x.hit.data(), .SH = x.sh.data(), .KN_ = x.kn.data(),
+      .HAT = T.hAt.data(), .HLEN = T.hLen.data(), .HSTR = T.hStr.data(), .HNODE = T.hNode.data(), .HSHARE = T.hShare.data(), .HAGE = T.hAge.data(),
+      .HSPEED = T.hSpeed.data(), .HFR = T.hFrame.data(), .HKG = T.hKg.data(), .HK = T.hK.data(), .HP = T.hP.data(), .HGS = T.gs.data(), .HCS = T.cs.data(),
+      .HON = T.on.data(), .HEAD = T.head.data(), .HV = T.hv.data(), .HF = T.force.data(),
+      .LAT = T.lAt.data(), .LM = T.lM.data(), .LNODE = T.lNode.data(), .LSHARE = T.lShare.data(), .LEA = T.lEA.data(), .LN2 = T.lNorm.data(), .LK0 = T.lK0.data(),
+      .LMODE = T.along.data(), .LSIGN = SIGN.data(), .SLOPE = T.slope.data(), .GL = T.gl.data(), .GV = T.gv.data(),
+      .BQ = p.q.data(), .BR = p.r.data(), .BK1 = p.k1.data(), .BK2 = p.k2.data(), .PH = s.ph.data(), .PG = s.pg.data(), .KON = s.knockOn.data(),
+      .FRAME = s.frames.data(), .PUSH = s.push.data(), .KNOCK = s.knock.data(), .MA = p.Ma.data(), .MB = p.Mb.data(), .SA = p.Sa.data(), .SB = p.Sb.data(),
+      .PHI = s.Phi.data(), .WEIGHT = s.S.data(), .INV = s.inv.data(), .out_mid = mid, .out_side = side};
+  piano_run(&D, n);
+  s.t += n;
+  s.wasM = D.wasM;
+  s.wasS = D.wasS;
+  for (std::size_t m = 0; m < s.hammers.size(); m++) {
+    PianoHammer &o = s.hammers[m];
+    o.on = T.on[m] > 0.5f;
+    o.head = T.head[m];
+    o.vh = T.hv[m];
+    std::copy_n(&T.force[3 * m], 3, o.f.begin());
+  }
+  std::size_t e = 0;
+  stretched([&](PianoKey &k, unsigned c) {
+    std::copy_n(&T.gl[e], PIANO_LONG, k.gl[c].begin());
+    std::copy_n(&T.gv[e], PIANO_LONG, k.vl[c].begin());
+    e += PIANO_LONG;
+  });
+}
+
 std::pair<std::span<const float>, std::span<const float>> PianoEngine::run(unsigned n) {
   mid_.assign(n, 0);
   side_.assign(n, 0);
@@ -492,10 +558,11 @@ std::pair<std::span<const float>, std::span<const float>> PianoEngine::run(unsig
       PianoState &s = *s_;
       if (s.t % PIANO_EVERY == 0) {
         if (pianoLook(s)) join();
-        std::erase_if(s.hammers, [&](const PianoHammer &m) { return !m.on && s.t - m.t0 >= std::int64_t(s.knock.size()); });
+        if (std::erase_if(s.hammers, [&](const PianoHammer &m) { return !m.on && s.t - m.t0 >= std::int64_t(s.knock.size()); }) && s.hammers.empty())
+          std::fill(s.push.begin(), s.push.end(), 0.f);
       }
       const unsigned m = std::min(n - a, unsigned(PIANO_EVERY - s.t % PIANO_EVERY));
-      pianoSteps(s, m, &mid_[a], &side_[a]);
+      steps(m, &mid_[a], &side_[a]);
       a += m;
     }
   return {mid_, side_};
@@ -513,7 +580,7 @@ void PianoEngine::reset() {
 unsigned PianoEngine::modes() const {
   if (!s_) return 0;
   unsigned n = unsigned(board_->w.size());
-  for (const PianoKey &k : s_->keys) n += k.f().lines * std::min(k.f().n, 8 * k.f().act);
+  for (const PianoKey &k : s_->keys) n += k.f().lines * std::min(k.f().n, k.f().act);
   return n;
 }
 
@@ -523,8 +590,7 @@ void PianoEngine::keys(std::span<float> pull, std::span<float> down) const {
     const PianoForm &f = k.f();
     double e = 0;
     for (unsigned l = 0; l < f.lines; l++)
-      for (unsigned i = f.at + l * f.blocks; i < f.at + l * f.blocks + f.act; i++)
-        for (unsigned j = 0; j < 8; j++) e += sq(double(s_->blows[i].pull[j]) * s_->tones[i].u[j]);
+      for (unsigned i = f.at + l * f.len; i < f.at + l * f.len + f.act; i++) e += sq(double(s_->tones.pull[i]) * s_->tones.u[i]);
     if (a < pull.size()) pull[a] = float(std::sqrt(e));
     if (a < down.size()) down[a] = k.held ? 1 : 0;
   }

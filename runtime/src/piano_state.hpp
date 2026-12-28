@@ -1,25 +1,36 @@
-// The piano as it is stepped (resonant/piano.hpp): private to piano.cpp, which sets it up, and piano_step.cpp, which is
-// compiled as the kernels are. Eight modes side by side, a block's motion and values together.
+// The piano's state (resonant/piano.hpp): private to piano.cpp, which sets it up and plays it, and piano_look.cpp, which is
+// compiled as the kernels are. The step itself is written in the language (src/piano/step.js; dist/kit_programs.h).
 #pragma once
 #include <array>
 #include <cstdint>
+#include <new>
 #include <vector>
 
 namespace resonant {
 
 inline constexpr unsigned PIANO_NODES = 9, PIANO_LONG = 8;   // where the bridges are joined to the board; lengthwise modes a string
+inline constexpr unsigned PIANO_STRETCH = 96;                // the overtones that stretch a string
 inline constexpr unsigned PIANO_EVERY = 64;                  // samples between looks at the dampers
 
-typedef float v8 __attribute__((vector_size(32)));   // (in WebAssembly, two halves)
-
-struct Tone {   // eight overtones of one string, or of a key's strings lumped as one: displacement, its change a step, values
-  v8 u, v, k1, k2, c;
+/** Floats that start on a cache line, so that no eight of them lie across two. */
+template <class T> struct OnLine {
+  using value_type = T;
+  static constexpr std::align_val_t LINE{64};
+  OnLine() = default;
+  template <class U> OnLine(const OnLine<U> &) {}
+  T *allocate(std::size_t n) { return static_cast<T *>(::operator new(n * sizeof(T), LINE)); }
+  void deallocate(T *p, std::size_t) { ::operator delete(p, LINE); }
+  bool operator==(const OnLine &) const = default;
 };
-struct Blow {   // the same eight as the hammer and the string's stretch see them; and what sets k1 and k2, a step
-  v8 hit, sh, kn, w, dec, felt, pull;
+using Floats = std::vector<float, OnLine<float>>;
+
+/** The overtones of every form of every key, a value each. Their lines are padded to eights, with ones that never move. */
+struct PianoTones {
+  Floats u, v, k1, k2, c;                   // displacement, its change a step; what the step takes; the bridge's share
+  Floats hit, sh, kn, w, dec, felt, pull;   // as the hammer and the string's stretch see them; and what sets k1 and k2, a step
 };
 struct PianoForm {   // a key's strings, lumped (one line) or apart (two a string: up and down, sideways)
-  unsigned at = 0, lines = 0, n = 0, blocks = 0, act = 0;   // first tone; modes a line, blocks a line, blocks still sounding
+  unsigned at = 0, lines = 0, n = 0, len = 0, act = 0;   // first tone; tones a line, places a line, places still sounding
   double slack = 0;    // kg: what of the strings' weight follows the bridge, but for the modes'
 };
 struct PianoKey {
@@ -37,12 +48,12 @@ struct PianoKey {
   std::array<double, 3> gs{};
   std::array<std::array<double, 3>, PIANO_LONG> along{};
   std::array<std::array<double, PIANO_LONG>, 3> gl{}, vl{};
-  std::vector<v8> frame;           // what the board gets of its hammer's push through the frame (made at its first stroke)
+  unsigned frame = 0;              // where in PianoState::frames is what the board gets of its hammer's push, from 1 (made at its first stroke)
   PianoForm &f() { return form[now]; }
   const PianoForm &f() const { return form[now]; }
 };
-struct Plate {   // eight of the board's modes; what the mics' middle and side hear
-  v8 q, r, k1, k2, Ma, Mb, Sa, Sb;
+struct PianoPlate {   // the board's modes; what the mics' middle and side hear
+  Floats q, r, k1, k2, Ma, Mb, Sa, Sb;
 };
 struct PianoHammer {
   unsigned key;
@@ -56,25 +67,20 @@ struct PianoState {
   bool sostenuto = false, soft = false;
   std::int64_t t = 0, last = -(std::int64_t(1) << 40);   // the last stroke
   std::vector<PianoKey> keys;   // the 88, then the lengths behind the bridge
-  std::vector<Tone> tones;
-  std::vector<Blow> blows;
-  std::vector<Plate> plate;
-  std::vector<v8> ph, pg, knockOn, push;   // the nodes on the board (a block's side by side), and pushes on them; the knock's place
-  std::vector<double> knock;               // N at 1 m/s, from the stroke on
+  PianoTones tones;
+  PianoPlate plate;
+  Floats ph, pg, knockOn, push, frames;   // the nodes on the board, one after another, and pushes on them; the knock's place
+  std::vector<float> knock;                           // N at 1 m/s, from the stroke on
   std::vector<PianoHammer> hammers;
   std::array<double, PIANO_NODES * PIANO_NODES> Phi{}, S{}, inv{};
   double wasM = 0, wasS = 0;
 };
 
-/** pm::pow, compiled as it must be (piano.cpp). */
-double pianoPow(double x, double p);
 /** k1 and k2 of a form's modes at the key's damper level. */
 void pianoDamp(PianoState &s, const PianoKey &k, const PianoForm &f);
 /** The dampers move (once every PIANO_EVERY samples), what no longer sounds is left out, silent keys' strings are lumped again.
  * True: some were. */
 bool pianoLook(PianoState &s);
-/** n samples, nothing played within them. */
-void pianoSteps(PianoState &s, unsigned n, float *mid, float *side);
 /** What one mic hears of each of n modes: sums over the board's 40 x 40 points (resonant/piano.hpp pianoBoard). */
 void pianoHeard(unsigned n, const float *w, const float *sx, const float *sy, const float *dist, const float *round, float *re, float *im);
 
