@@ -21,8 +21,7 @@ constexpr double PI = std::numbers::pi;
 constexpr unsigned MMAX = 40;
 constexpr double XMAX = 520;
 constexpr unsigned WIRED_MOST = 4096;   // the bottom head's shapes the wires' kernel has room for (src/parts/components.js eu)
-constexpr unsigned CHUNK = 32;   // src/parts/components.js: air-coupling entries a GPU subgroup sums
-/** The states that carry over when a drum is retuned (src/parts/drum2.js DRUM2_CARRY). */
+/** The states that carry over when a drum is retuned (src/parts/drum2.js): all of them. */
 const char *const DRUM2_CARRY[] = {"r_batter", "r_reso", "UMm", "UMf0", "UMf1", "Qf0", "Qf1", "zb",
                                    "vb", "hold", "push", "dprev", "UnPrev", "UfPrev", "wm1", "wm2", "xm1", "Fc", "mx", "my1", "my2", "round"};
 
@@ -1083,38 +1082,15 @@ DrumMade drumMade(const KickParams &P, double fs, const Grid &grid, double fmax)
 
 AsmModel drum2Model(const KickModel &m) {
   const unsigned M = m.M, NC = m.NC, nnz = unsigned(m.val.size());
-  // the coupling by columns (mode i: which air modes push it, and how much)
-  std::vector<std::uint32_t> colPtr(M + 1, 0), rowT(nnz);
-  std::vector<float> valT(nnz);
-  for (unsigned o = 0; o < nnz; o++) colPtr[std::size_t(m.col[o]) + 1]++;
-  for (unsigned i = 0; i < M; i++) colPtr[i + 1] += colPtr[i];
-  std::vector<std::uint32_t> fill(colPtr.begin(), colPtr.begin() + M);
-  for (unsigned k = 0; k < NC; k++)
-    for (std::int32_t o = m.rowPtr[k]; o < m.rowPtr[k + 1]; o++) {
-      const std::uint32_t j = fill[std::size_t(m.col[std::size_t(o)])]++;
-      rowT[j] = k;
-      valT[j] = m.val[std::size_t(o)];
-    }
-  // each row in chunks of CHUNK entries (a GPU subgroup sums one)
-  std::vector<std::uint32_t> chStart, chLen, rowCh(NC + 1);
-  for (unsigned k = 0; k < NC; k++) {
-    rowCh[k] = std::uint32_t(chStart.size());
-    for (std::int32_t o = m.rowPtr[k]; o < m.rowPtr[k + 1]; o += CHUNK) {
-      chStart.push_back(std::uint32_t(o));
-      chLen.push_back(std::uint32_t(std::min<std::int32_t>(CHUNK, m.rowPtr[k + 1] - o)));
-    }
-  }
-  rowCh[NC] = std::uint32_t(chStart.size());
   const unsigned DLEN = unsigned(std::max(1.0, m.front.delay));
   const double h = m.h;
   AsmModel A;
-  A.counts = {{"M", M}, {"e0", m.Mb}, {"e1", M}, {"NC", NC}, {"NCH", unsigned(chStart.size())}, {"nnz", nnz}, {"DLEN", DLEN}};
+  A.counts = {{"M", M}, {"e0", m.Mb}, {"e1", M}, {"NC", NC}, {"nnz", nnz}, {"DLEN", DLEN}};
   A.arrays = {{"K1", m.K1}, {"K2", m.K2}, {"UD", m.UD}, {"UDH", m.UDH}, {"LAM", m.LAM}, {"VOL", m.VOL}, {"KIN", m.KIN},
               {"TOP", m.TOP}, {"TOS", m.TOS}, {"KINn", m.KIN}, {"TOPn", m.TOP}, {"TOSn", m.TOS}, {"CW", m.CW}, {"B1", m.B1}, {"B2", m.B2},
-              {"CUDH", m.CUDH}, {"OUT", m.OUT}, {"val", m.val}, {"valT", valT}};
+              {"CUDH", m.CUDH}, {"OUT", m.OUT}, {"val", m.val}};
   A.indices = {{"rowPtr", std::vector<std::uint32_t>(m.rowPtr.begin(), m.rowPtr.end())},
-               {"col", std::vector<std::uint32_t>(m.col.begin(), m.col.end())},
-               {"colPtr", colPtr}, {"rowT", rowT}, {"chStart", chStart}, {"chLen", chLen}, {"rowCh", rowCh}};
+               {"col", std::vector<std::uint32_t>(m.col.begin(), m.col.end())}};
   A.params = {{"h", h}, {"betaB", m.betaB * h * h}, {"betaR", m.betaR * h * h}, {"eps", 1e-12}, {"stretch", m.stretch},
               {"Mm", m.room.Mm}, {"Rm", m.room.Rm}, {"Mf", m.room.Mf}, {"Rf", m.room.Rf}, {"Cf", m.room.Cf},
               {"mb", m.beaterMass}, {"foot", m.P.foot}, {"leg", m.P.leg}, {"back", m.P.back}, {"micKeep", 1 / (1 + 2 * PI * m.P.micCut * h)}, {"gFront", m.front.gain}, {"shade", 1 / (1 + m.P.a / C_AIR / h)}, {"gTop", 0}};

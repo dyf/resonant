@@ -101,8 +101,9 @@ void Mixer::voice(const std::string &id, const VoiceSetup &d) {
   };
   std::visit(overloaded{
                  [&](const RingSetup &s) {
-                   Ring::Setup r{s.pickup.empty() ? nullptr : spec(s.pickup), s.amp, s.knobs, s.gain};
-                   add(id, std::make_unique<Ring>(host(), r, [this, e] {
+                   const Spec *pickup = spec(s.pickup);
+                   if (!pickup) throw std::invalid_argument("no instrument " + s.pickup);
+                   add(id, std::make_unique<Ring>(host(), *pickup, [this, e] {
                      if (running_) { e->unders++; return; }
                      unders++;
                      if (onUnder) onUnder(e->id);
@@ -151,9 +152,6 @@ void Mixer::to(const std::string &id, const VoiceMsg &m) {
                    std::visit(overloaded{
                                   [&](const RingSamples &x) { r->samples(x.s, x.fs); },
                                   [&](const RingIdle &) { r->idle(); },
-                                  [&](const RingAmp &a) { r->amp(a.knobs); },
-                                  [&](const RingGain &a) { r->gain(a.g); },
-                                  [&](const Clear &) { r->clear(); },
                               },
                               g);
                  },
@@ -789,7 +787,7 @@ Voice *Session::build(const std::string &piece, std::optional<std::string> place
   if (onGpu && !gpu_) throw std::invalid_argument(piece + ": the GPU engine was asked for, but there is no GPU");
   const Piece &k = *resonant::piece(piece);
   const InstrumentDef &def = *instrument(k.inst);
-  const bool there = onGpu && !def.cpuOnly;   // (the snare plays on the CPU wherever the rest does)
+  const bool there = onGpu && !def.cpuOnly;   // (all but the grid instruments play on the CPU wherever the rest does)
   const std::string backend = there ? "gpu" : "cpu";
   Voice *v = voice(piece);
   // every build starts a new simulation: the gestures sent ahead that are not due yet are played again on it, in

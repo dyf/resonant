@@ -29,5 +29,4 @@ export const snare = {
   // how high its bottom head goes (kHz): the wires rattle it at every pitch, and its shapes to 17 kHz take more than a thread in
   // the page. Live as far as there is room (Auto's steps, src/app/quality.js), offline all the way
   detail: { live: 6, fine: 17, min: 4, max: 17 },
-  cpuOnly: true,                // there is no GPU engine for the wires: they read too much memory each sample for one
 };

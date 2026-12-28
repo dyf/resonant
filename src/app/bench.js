@@ -7,9 +7,9 @@
  *   on the CPU   the session's messages for the voice, given to a voice thread of its own (src/cpu/voice-worker.js),
  *                which simulates n blocks as fast as it can
  *
- * Each instrument at each simulation rate, then the kit together: the grids in the GPU's kit kernel and on CPU
- * threads (one after another, and all at once), the whole kit on the GPU, and the whole kit as Auto places it
- * (plates on the GPU and heads on CPU threads, both at once). Real-time factors: above 1 keeps up.
+ * Each instrument at each simulation rate (on the GPU, the grid instruments: the rest have no GPU engine), then the
+ * kit together: the grids in the GPU's kit kernel and on CPU threads (one after another, and all at once), and the
+ * whole kit as Auto places it (plates on the GPU and heads on CPU threads, both at once). Real-time factors: above 1 keeps up.
  */
 import { PIECES } from '../core/kit.js';
 import { specOf } from './engine.js';
@@ -108,21 +108,19 @@ export async function runBench({ band, output, threads }) {
   const blocks = 750, audioMs = (blocks * 128 * 1000) / 48000;
 
   try {
-    // each instrument: on the GPU at every rate, on a CPU thread at two
+    // each instrument: a grid on the GPU at every rate, all on a CPU thread at two
     for (const piece of [...GRIDS, 'kick', 'floor', 'bass', 'guitar']) {
       const grid = GRIDS.includes(piece), spec = specOf(piece);
       const name = grid ? spec.name : PIECES[piece].name;   // a grid by its instrument (the crash is the cymbal)
-      if (gpu) {
-        // a grid at every rate, and a cymbal both crashing (its wash) and ringing clean (a finger on it); the rest
-        // at 48 kHz
+      if (gpu && grid) {
+        // at every rate, and a cymbal both crashing (its wash) and ringing clean (a finger on it)
         // (a software GPU at 48 kHz only: its grids take many seconds a rate, and its rates tell nothing)
-        const runs = grid ? [...(software ? [48000] : RATES).map((fs) => [fs, spec.coupling ? 'crash' : 'full', {}]), ...(spec.coupling ? [[48000, 'no wash', { wash: 0 }, true]] : [])] : [[48000, '', {}]];
+        const runs = [...(software ? [48000] : RATES).map((fs) => [fs, spec.coupling ? 'crash' : 'full', {}]), ...(spec.coupling ? [[48000, 'no wash', { wash: 0 }, true]] : [])];
         for (const [fs, label, values, hold] of runs) {
           const r = await withRate(fs, () => withSettings([piece], values, () => onGpu([piece], undefined, hold)));
-          const v = r?.vs[0], head = `${name} GPU${label ? ' ' + label : ''} at ${fs / 1000} kHz`;
+          const v = r?.vs[0], head = `${name} GPU ${label} at ${fs / 1000} kHz`;
           if (!r) { log(`${head}: not built`); continue; }
-          const what = grid ? `${v.info.K} steps/sample (${v.info.G}×${v.info.G})` : `${v.info.modes.toLocaleString()} modes`;
-          log(`${head}, ${what}: wall ${x(r.wall)} real time${Number.isFinite(r.own) ? `; GPU alone ${x(r.own)}` : ''}`);
+          log(`${head}, ${v.info.K} steps/sample (${v.info.G}×${v.info.G}): wall ${x(r.wall)} real time${Number.isFinite(r.own) ? `; GPU alone ${x(r.own)}` : ''}`);
           band.drop(piece);
         }
       }
@@ -143,10 +141,6 @@ export async function runBench({ band, output, threads }) {
       const r = await onGpu(GRIDS);
       if (r) log(`Kit GPU (${r.vs.map((v) => v.spec.name).join(', ')}), one kernel: wall ${x(r.wall)} real time${Number.isFinite(r.own) ? `; GPU alone ${x(r.own)}` : ''}`);
       for (const p of GRIDS) band.drop(p);
-      const whole = [...GRIDS, 'kick', 'tom1', 'tom2', 'floor'];
-      const w = await onGpu(whole);
-      if (w) log(`Whole kit GPU (${w.vs.map((v) => v.name).join(', ')}), one kernel: wall ${x(w.wall)} real time${Number.isFinite(w.own) ? `; GPU alone ${x(w.own)}` : ''}`);
-      for (const p of whole) band.drop(p);
     }
     const t = await onThreads(GRIDS);
     if (t) {

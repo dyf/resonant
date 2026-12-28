@@ -4,10 +4,12 @@ A physically modelled band: drums, cymbals and hi-hat, kick and toms, an electri
 grand piano. Every sound is the instrument itself (a head, a plate, a string) simulated at audio rate and heard through a
 virtual microphone or pickup. Nothing is a recording.
 
-It plays live in the browser, on the GPU (WebGPU) or the CPU (WebAssembly), with every piece vibrating on screen.
+It plays live in the browser, the cymbals and hi-hat on the GPU (WebGPU) where there is one and the rest on the CPU
+(WebAssembly), with every piece vibrating on screen.
 The same engine also renders scores to WAV files, from the command line or from Python.
 
-Each instrument's physics is written once, in a small checked language, and compiled to both a GPU kernel and C.
+Each instrument's physics is written once, in a small checked language, and compiled to C and, for the cymbals, the hi-hat
+and a drum of any shape, to a GPU kernel too.
 
 ## Play it in the browser
 

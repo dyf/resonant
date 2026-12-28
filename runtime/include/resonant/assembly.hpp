@@ -21,7 +21,6 @@ struct AsmArray {
   ArrayKind kind;
   int sizeCount;   // the count (by index) its size follows
   int sizeAdd;     // plus this
-  bool next = false;   // a state array the host writes and the GPU does not read back
 };
 struct AsmEvent {
   std::string name;
@@ -36,12 +35,7 @@ struct AssemblyDef {
   std::vector<std::string> outputs;
   std::vector<AsmEvent> events;
   void (*run)(unsigned *H, unsigned n);
-  // the GPU's (src/parts/assembly.js gpuLayout): which per-mode arrays are state, the most any model needs (a kit
-  // slot is sized for it), and the states a retuning carries over
-  std::vector<std::string> statePerMode;
-  std::vector<std::pair<std::string, unsigned>> cap;
-  unsigned maxModes = 2048;
-  std::vector<std::string> carry;
+  unsigned maxModes;   // the most a model of it may have
 };
 const std::vector<AssemblyDef> &assemblies();
 const AssemblyDef *assembly(std::string_view id);

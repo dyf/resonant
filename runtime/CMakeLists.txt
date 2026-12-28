@@ -46,7 +46,7 @@ endif()
 set(KIT_SOURCES $<TARGET_OBJECTS:kit> $<TARGET_OBJECTS:piano_look>)
 
 set(RESONANT_SOURCES src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/ears.cpp src/shell.cpp src/eigh.cpp
-  src/assembly.cpp src/kick.cpp src/strings.cpp src/piano.cpp src/sim.cpp src/instruments.cpp src/physics.cpp src/json.cpp src/session.cpp src/wire.cpp src/wgsl.cpp src/gpu_layout.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp src/score.cpp src/notation.cpp)
+  src/assembly.cpp src/kick.cpp src/strings.cpp src/piano.cpp src/sim.cpp src/instruments.cpp src/physics.cpp src/json.cpp src/session.cpp src/wire.cpp src/wgsl.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp src/score.cpp src/notation.cpp)
 add_library(resonant STATIC ${RESONANT_SOURCES} ${KIT_SOURCES})
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
 if(NOT EMSCRIPTEN)   # the mix's voice threads (src/pool.cpp; under Emscripten the voices run on the calling thread)

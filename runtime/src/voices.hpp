@@ -1,5 +1,4 @@
-// What the CPU's and the GPU's voices of a kind share: a private header of the
-// runtime's, for session.cpp and gpu_voices.cpp.
+// The hands on a string instrument: a private header of the runtime's, for session.cpp.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -33,10 +32,10 @@ struct HandState {
 };
 
 /**
- * A string instrument (bass, guitar), on either engine: notes become what a player's hands do. A note picks a
+ * A string instrument (bass, guitar): notes become what a player's hands do. A note picks a
  * string and fret near where the fretting hand is, frees the string, stops it at the fret and plucks it; letting
  * the note go damps it. A chord: a fret per string (or none), strummed down or up, the strings a few ms apart.
- * The engine gives sendNote, sendOff and sendBend.
+ * The voice (session.cpp) gives sendNote, sendOff and sendBend.
  */
 class StringHands : public Voice, private HandState {
  public:

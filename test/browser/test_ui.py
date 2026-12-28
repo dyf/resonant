@@ -195,7 +195,7 @@ def test_cpu_voices_without_threads(page, server):
 
 def test_snare_wires_throw_off(page, server):
     """The snare shows its own controls; throwing the snares off and on rebuilds nothing and keeps it playing. (On the
-    CPU even where the rest are on the GPU: it has no GPU engine.)"""
+    CPU even where the grids are on the GPU: it has no GPU engine.)"""
     page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
     page.click('#inst button[data-v=snare]')
@@ -237,16 +237,15 @@ def test_auto_places_each_instrument(page, server):
     assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)
 
 
-@pytest.mark.parametrize('engine', ['cpu', 'gpu'])
 @pytest.mark.parametrize('inst', ['bass', 'guitar'])
-def test_strings_play(page, server, engine, inst):
+def test_strings_play(page, server, inst):
     """A string instrument on show: a click on a string at a fret plays it; keys play notes (the bass) or strum
     chords (the guitar); its strings are drawn moving."""
-    page.goto(f'{server}/dist/resonant.html#view=piece&engine={engine}')
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=cpu')
     wait_status(page, 'Drum on the')
     page.click(f'#inst button[data-v={inst}]')
     name = inst.capitalize()
-    wait_status(page, f'{name} on the ' + ('CPU' if engine == 'cpu' else 'GPU'), timeout=120000)
+    wait_status(page, f'{name} on the CPU', timeout=120000)
     assert 'Click a string' in page.inner_text('#hint')
     page.evaluate('scrollTo(0, 0)')                      # the picker's click scrolled the page
     box = page.locator('#fig').bounding_box()
@@ -256,15 +255,13 @@ def test_strings_play(page, server, engine, inst):
     top = box['height'] * 0.5 - gap * (n - 1) / 2
     page.mouse.move(box['x'] + box['width'] * 0.3, box['y'] + top + (n - 2) * gap)
     page.mouse.down(); page.wait_for_timeout(300); page.mouse.up()
-    # the first click starts the sound, and every voice is made again for it (software WebGPU recompiles the kit)
+    # the first click starts the sound, and every voice is made again for it
     page.wait_for_function(f'() => {{ const v = kitVoices.get("{inst}"); return v && !v.busy; }}', timeout=120000)
     page.wait_for_timeout(1000)
     page.evaluate('kitPeaks()')
     key = 'z' if inst == 'bass' else '1'
     page.keyboard.down(key); page.wait_for_timeout(400); page.keyboard.up(key)
-    # software WebGPU runs the kit's kernel far slower than real time (a guitar's chord under 1% of it): the note comes
-    # some batches late, each many seconds long there (17 s in all on a fast desktop, over 80 s on a slow CI machine)
-    late = time.monotonic() + (300 if engine == 'gpu' else 60)
+    late = time.monotonic() + 60
     while True:
         page.wait_for_timeout(800)
         peaks = page.evaluate('kitPeaks()')
@@ -272,7 +269,7 @@ def test_strings_play(page, server, engine, inst):
             break
     did = page.evaluate('i => { const { timings, load, asleep } = kitVoices.get(i).refresh().info; return { timings, load, asleep }; }', inst)
     assert peaks[inst]['peak'] > 1e-3, (peaks[inst], did)   # (timings: the batches done)
-    assert peaks[inst]['where'] == 'gpu' if engine == 'gpu' else peaks[inst]['where'].startswith('WebAssembly in a thread'), peaks[inst]
+    assert peaks[inst]['where'].startswith('WebAssembly in a thread'), peaks[inst]
     note = page.inner_text('#note') + page.inner_text('#hz')
     assert ('E1' in note or 'string' in note) if inst == 'bass' else 'E5' in note, note
     assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)

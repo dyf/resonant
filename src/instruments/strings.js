@@ -26,7 +26,7 @@ const AGE = (def) => slider('age', 'Strings', ['new, bright', 'old, dull'], def,
 
 function stringSpec({ id, name, neck, open, controls }) {
   return {
-    id, name, kind: 'strings', prefer: 'cpu', cpuCost: 0.1, open, controls,
+    id, name, kind: 'strings', cpuOnly: true, prefer: 'cpu', cpuCost: 0.1, open, controls,
     maxFret: neck.frets, scale: neck.scale, stringNames: neck.strings, pickups: [neck.pickups.neck, neck.pickups.bridge],
     gestures: ['note', 'chord', 'bend'],
     noteName, hz,

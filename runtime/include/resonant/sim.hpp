@@ -95,41 +95,29 @@ class Source {
 };
 
 /**
- * Plays samples sent to it at the simulation's rate (a GPU voice's): through the voice's pickup or amp, its gain, and
+ * Plays samples sent to it at the simulation's rate (a GPU voice's): through its instrument's pickup and
  * the converter to the sound card's rate.
  */
 class Ring : public Source {
  public:
-  struct Setup {
-    const Spec *pickup = nullptr;   // a grid instrument's pickup
-    std::optional<AmpKind> amp;     // a string instrument's amp, with its knobs
-    AmpKnobs knobs;
-    double gain = 1;
-  };
   /** under: the samples ran out mid-stream. */
-  Ring(Host host, Setup d, std::function<void()> under);
+  Ring(Host host, const Spec &spec, std::function<void()> under);
   void samples(std::span<const float> s, double fs);
   /** The sender is asleep: no samples is no dropout. */
   void idle() { fed_ = false; }
-  void amp(const AmpKnobs &k);
-  void gain(double g);
-  void clear() {
-    if (amp_) amp_->reset();
-  }
   void mixInto(float *mix, unsigned L) override;
 
  private:
   static constexpr unsigned RING = 32768;
   Host host_;
-  Setup d_;
+  const Spec &spec_;
   std::function<void()> under_;
   std::vector<float> ring_ = std::vector<float>(RING), x_, y_;
   unsigned w_ = 0, r_ = 0, n_ = 0;
   bool fed_ = false;
-  double fs_ = 0, gain_, ampFs_ = 0, underAt_ = -1;
+  double fs_ = 0, underAt_ = -1;
   std::unique_ptr<Resampler> rs_;
-  std::unique_ptr<Pickup> pick_;
-  std::unique_ptr<StringAmp> amp_;
+  Pickup pick_{0, 1};
 };
 
 /** A voice that simulates here: produce(n) gives n samples at its rate fs; they are resampled and queued. */

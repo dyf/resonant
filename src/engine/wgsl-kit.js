@@ -23,17 +23,17 @@ import { tokens, text, closing, declarations, isName } from './wgsl-tokens.js';
 import { ph, expand, kernelNumbers } from './wgsl-template.js';
 
 /** Which shared buffer holds each of an instrument's regions. */
-export const STORAGE = { st: 'rw', tape: 'rw', cr: 'rw', cp: 'rw', fld: 'ro', psi: 'ro', md: 'ro', ix: 'rou' };   // md, ix: a kick's model
+export const STORAGE = { st: 'rw', tape: 'rw', cr: 'rw', cp: 'rw', fld: 'ro', psi: 'ro', ix: 'rou' };
 
 const MATH_NAMES = new Set(declarations(tokens(MATH_WGSL)).map((d) => d.name));
 
 /**
- * Rewrite one instrument's kernel. bases: word offsets of its regions ({st, tape, cr, cp, fld, psi, md, ix});
+ * Rewrite one instrument's kernel. bases: word offsets of its regions ({st, tape, cr, cp, fld, psi, ix});
  * i: its index (names and binding). Returns { code, struct, run, params, wf }: the rewritten code, its parameter
  * struct, its run function's name and parameter names, and the workgroup words it needs (wf). It works on the
  * kernel's tokens and top-level declarations (src/engine/wgsl-tokens.js), not on patterns in its text.
  */
-function rewrite(code, i, bases) {
+export function rewrite(code, i, bases) {
   const decls = declarations(tokens(code)), template = typeof i === 'string';
   let struct = '', wf = 0, run = null;
   const wg = {}, wu = {}, suffixed = new Set(), keep = [], wgList = [];
@@ -121,11 +121,10 @@ function renamer({ arrays, wu, suffixed, i }) {
 }
 
 /**
- * The kit's kernel. voices: [{ spec, grid, bases }] in workgroup order; a two-head drum (kick, tom) is
- * { modal: true, name, bases }: its modal kernel (src/kick/wgsl.js). Returns { code }; dispatch a workgroup a voice.
+ * The kit's kernel. voices: [{ spec, grid, bases }] in workgroup order. Returns { code }; dispatch a workgroup a voice.
  */
 export function genWGSLKit(voices, WG, { subgroups = false } = {}) {
-  const parts = voices.map((v, i) => rewrite(v.modal ? v.kind.wgsl({ subgroups, WG, kit: true }) : genWGSL(v.spec, v.grid, WG, { subgroups }), i, v.bases));
+  const parts = voices.map((v, i) => rewrite(genWGSL(v.spec, v.grid, WG, { subgroups }), i, v.bases));
   return assembleKit(voices, parts, WG, subgroups);
 }
 
@@ -134,7 +133,7 @@ function assembleKit(voices, parts, WG, subgroups) {
   const WF = Math.max(1, ...parts.map((p) => p.wf));
   const calls = parts.map((p, i) => `${i ? 'else ' : ''}if (w == ${i}u) { ${p.run}(${p.params.join(', ')}); }`);
   const sg = subgroups ? ', @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32' : '';
-  const code = `${subgroups ? 'enable subgroups;\n' : ''}// the kit: ${voices.map((v) => (v.modal ? `${v.name} (modes)` : `${v.spec.name} ${v.grid.G}x${v.grid.G}`)).join(', ')}; ${WG} threads a workgroup
+  const code = `${subgroups ? 'enable subgroups;\n' : ''}// the kit: ${voices.map((v) => `${v.spec.name} ${v.grid.G}x${v.grid.G}`).join(', ')}; ${WG} threads a workgroup
 ${parts.map((p) => p.struct).join('\n')}
 ${parts.map((_p, i) => `@group(0) @binding(${i}) var<uniform> Q_${i}: Params_${i};`).join('\n')}
 @group(0) @binding(${parts.length}) var<storage, read_write> rw: array<f32>;
@@ -180,25 +179,20 @@ export const gridKernelKind = (spec) => (spec.contact ? 'split' : spec.coupling 
 const kitPart = (p) => ({ code: p.code, struct: p.struct, params: p.params, wg: p.wg });
 /** A grid instrument's kit-ready kernel as a template (its numbers, index and bases as placeholders). */
 export const gridTemplate = (spec, subgroups) => kitPart(rewrite(genWGSL(spec, null, null, { subgroups, template: true }), ph('I'), TEMPLATE_BASES));
-/** A modal kind's (the kick's, the strings') kit-ready kernel for WG threads as a template. */
-export const modalTemplate = (kind, WG, subgroups) => kitPart(rewrite(kind.wgsl({ subgroups, WG, kit: true }), ph('I'), TEMPLATE_BASES));
 /** A grid instrument's step-change pass in the kit as a template. */
 export const retimeTemplate = (spec) => genRetimeWGSLKit(spec, null, TEMPLATE_BASES, { template: true });
 
 /**
- * Every template the hosts need: { grid: { id: { kind, NA, kernel: [without subgroups, with], retime } },
- * modal: { kind: { WG: [without, with] } } } for the kit's workgroup sizes. The build writes it (build/kit-data.js:
+ * Every template the hosts need: { grid: { id: { kind, NA, kernel: [without subgroups, with], retime } } }. The build writes it (build/kit-data.js:
  * dist/kit_wgsl.inc for the C++ host; the page's bundle gets it as globalThis.__RESONANT_WGSL__).
  */
-export const KIT_WG = [256, 512];
-export function kitTemplates(specs, kinds, WGs = KIT_WG) {
-  const grid = {}, modal = {};
+export function kitTemplates(specs) {
+  const grid = {};
   for (const s of specs) {
     grid[s.id] = { name: s.name, kind: gridKernelKind(s), NA: s.coupling && !s.contact ? sumsPerStep(s) : 0,
       kernel: [false, true].map((sg) => gridTemplate(s, sg)), retime: retimeTemplate(s) };
   }
-  for (const k of kinds) modal[k.name] = Object.fromEntries(WGs.map((WG) => [WG, [false, true].map((sg) => modalTemplate(k, WG, sg))]));
-  return { math: MATH_WGSL, ear: EAR_WGSL, grid, modal };
+  return { math: MATH_WGSL, ear: EAR_WGSL, grid };
 }
 
 // the templates: the build's (the page), else made from the generators on first use (and kept)
@@ -206,7 +200,6 @@ const made = new Map();
 const builtTemplates = () => (globalThis.__RESONANT_WGSL_BUILT__ ? globalThis.__RESONANT_WGSL__ : null);
 const once = (key, f) => { if (!made.has(key)) made.set(key, f()); return made.get(key); };
 const gridT = (spec, sg) => builtTemplates()?.grid[spec.id]?.kernel[+sg] ?? once(`g:${spec.id}:${sg}`, () => gridTemplate(spec, sg));
-const modalT = (kind, WG, sg) => builtTemplates()?.modal[kind.name]?.[WG]?.[+sg] ?? once(`m:${kind.name}:${WG}:${sg}`, () => modalTemplate(kind, WG, sg));
 const retimeT = (spec) => builtTemplates()?.grid[spec.id]?.retime ?? once(`r:${spec.id}`, () => retimeTemplate(spec));
 
 /** A grid instrument's kernel numbers for its grid (as wgsl-template.js kernelNumbers). */
@@ -227,8 +220,7 @@ function fill(t, i, bases, numbers = {}) {
 
 /** The kit's kernel from the templates: the same text genWGSLKit writes (voices as there). */
 export function kitFromTemplates(voices, WG, { subgroups = false } = {}) {
-  const parts = voices.map((v, i) => (v.modal ? fill(modalT(v.kind, WG, subgroups), i, v.bases)
-    : fill(gridT(v.spec, subgroups), i, v.bases, gridNumbers(v.spec, v.grid, WG))));
+  const parts = voices.map((v, i) => fill(gridT(v.spec, subgroups), i, v.bases, gridNumbers(v.spec, v.grid, WG)));
   return assembleKit(voices, parts, WG, subgroups);
 }
 

@@ -124,6 +124,7 @@ def windows_db(x, rate=48000, win=0.125):
     return np.array([20 * np.log10(np.abs(x[i:i + n]).max() + 1e-12) for i in range(0, len(x), n)])
 
 
+# the pieces with a GPU engine: the others play on the CPU in a score for the GPU too
 SPEC_OF = {'drum': 'drum', 'hihat': 'hihat', 'crash': 'cymbal', 'ride': 'cymbal'}
 
 
@@ -137,7 +138,7 @@ def on_gpu_grids(score):
 
 
 @pytest.mark.skipif(not R.EXE.exists(), reason='needs the native runtime: npm run runtime')
-@pytest.mark.parametrize('name', sorted(R.SCORES))
+@pytest.mark.parametrize('name', sorted(n for n, s in R.SCORES.items() if SPEC_OF.keys() & s['kit'].keys()))
 def test_render_matches_the_cpu(name):
     score = R.SCORES[name]
     gpu, err = render(score, 'gpu')
@@ -159,13 +160,13 @@ def test_render_matches_the_cpu(name):
 
 
 # Calibrated on the RTX 5070 Ti, with every velocity changed by 1e-6 or 1e-5 (a rounding's worth, as another device
-# would round): the chaotic pieces moved by 0.30 dB at most in spectrum, 0.59 in envelope (the snare); the groove 0.16
-# and 0.28; the others (their contacts amplify it) stayed within -50 dB. A stroke 10% softer moved the crash, ride,
-# snare and hi-hat 0.90 to 1.46 dB in spectrum (their envelopes 0.41-0.72: no use) and a tom to -9 dB.
-GPU_LINEAR_DB = -40                               # the pieces that are not chaotic: their waveform
-GPU_CHAOS = {'spectrum': 0.6, 'envelope': 1.0}    # the snare (on the CPU, as everywhere), hi-hat, crash, ride
+# would round): the chaotic pieces moved by 0.30 dB at most in spectrum, 0.59 in envelope; the groove 0.16
+# and 0.28; the drum stayed within -50 dB. A stroke 10% softer moved the crash, ride
+# and hi-hat 0.90 to 1.46 dB in spectrum (their envelopes 0.41-0.72: no use).
+GPU_LINEAR_DB = -40                               # the drum, which is not chaotic: its waveform
+GPU_CHAOS = {'spectrum': 0.6, 'envelope': 1.0}    # the hi-hat, crash, ride
 GPU_MIX = {'spectrum': 0.5, 'envelope': 0.6}      # the groove
-CHAOTIC = {'snare', 'hihat', 'crash', 'ride'}
+CHAOTIC = {'hihat', 'crash', 'ride'}
 
 
 def reference_errors(refs):
@@ -196,7 +197,7 @@ def reference_failures(errors):
 
 @pytest.mark.skipif(not R.EXE.exists(), reason='needs the native runtime: npm run runtime')
 def test_gpu_references():
-    """Each piece alone and the groove on the GPU, against the GPU's references (gpu_references.py: recorded on an
+    """Each grid piece alone and the groove on the GPU, against the GPU's references (gpu_references.py: recorded on an
     RTX 5070 Ti). Another GPU rounds differently: hence tolerances, calibrated above."""
     import gpu_references as GR
     refs = GR.render_all()

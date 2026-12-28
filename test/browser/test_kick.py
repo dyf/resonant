@@ -37,33 +37,28 @@ def test_kick_plays(page, server):
     print('kick load', load)
 
 
-def test_kick_and_toms_on_the_gpu(page, server):
-    """With the GPU engine the kick and toms run on its modal kernel (checked against the CPU in test/runtime/gpu*.test.js);
-    here: they build, a stroke is heard, retuning carries on. Software WebGPU runs it far slower than real time."""
-    from test_ui import wait_status, centre
+def test_only_the_grids_go_to_the_gpu(page, server):
+    """With the GPU engine chosen the kick, the toms and the strings play on the CPU all the same (they have no GPU
+    engine): they say so, a stroke or a note is heard, and a retuning carries on."""
     page.goto(f'{server}/dist/resonant.html#view=piece&engine=gpu')
     wait_status(page, 'Drum on the GPU')
     cx, cy = centre(page)
     page.mouse.click(cx + 60, cy - 30)                     # starts audio
-    page.click('#inst button[data-v=tom1]')
-    wait_status(page, 'Tom 1 on the GPU', timeout=120000)
-
-    def heard(inst, key):
+    for inst, name, key in [('tom1', 'Tom 1', 'u'), ('kick', 'Kick', 'j'), ('bass', 'Bass', 'z')]:
+        page.click(f'#inst button[data-v={inst}]')
+        wait_status(page, f'{name} on the CPU')
+        page.wait_for_function('i => { const v = kitVoices.get(i); return v && !v.busy; }', arg=inst, timeout=60000)
         page.evaluate('kitPeaks()')
-        page.keyboard.press(key)
+        page.keyboard.down(key); page.wait_for_timeout(200); page.keyboard.up(key)
         for _ in range(60):
             page.wait_for_timeout(500)
             p = page.evaluate('kitPeaks()')[inst]
-            assert p['where'] == 'gpu'
             if p['peak'] > 1e-3:
-                return
-        raise AssertionError(f'{inst}: nothing heard; meter {page.inner_text("#mTitle")} {page.inner_text("#gpuPct")}; {page.inner_text("#stat")}')
-    page.wait_for_timeout(1500)
-    heard('tom1', 'u')
+                break
+        assert p['peak'] > 1e-3 and p['where'].startswith('WebAssembly in a thread'), (inst, p)
+    page.click('#inst button[data-v=tom1]')
+    wait_status(page, 'Tom 1 on the CPU')
     hz = page.inner_text('#hz')
-    page.evaluate('() => { const w = document.getElementById("tension"); w.value = 0.8; w.dispatchEvent(new Event("input")); }')
-    # the new tuning waits for the GPU to finish its batches (seconds, in software), then takes over the motion
-    page.wait_for_function('hz => document.getElementById("hz").textContent !== hz', arg=hz, timeout=90000)
-    page.click('#inst button[data-v=kick]')   # software WebGPU can't run tom and kick in step: only see that it builds
-    wait_status(page, 'Kick on the GPU', timeout=120000)
+    set_slider(page, 'tension', 0.8)
+    page.wait_for_function('hz => document.getElementById("hz").textContent !== hz', arg=hz, timeout=30000)
     assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)

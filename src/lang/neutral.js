@@ -1,14 +1,12 @@
 /**
- * The assemblies' neutral language (src/parts): parsed, checked and typed once, then written as C (the CPU's
- * WebAssembly) or WGSL (the GPU). A typo, an unknown name or a wrong argument count is an error at build time with
+ * The neutral language of the instruments made of modes (src/parts): parsed, checked and typed once, then written as C
+ * (assemblies and programs) or WGSL (programs). A typo, an unknown name or a wrong argument count is an error at build time with
  * the line it is on, not a compile error in generated code far away.
  *
  *   stmt   := 'let' NAME '=' expr ';' | 'var' NAME '=' expr ';'
  *           | lvalue ('=' | '+=' | '-=' | '*=' | '/=') expr ';'      lvalue: NAME | @NAME | NAME '[' expr ']'
  *           | 'if' '(' expr ')' block ('else' (block | if-stmt))?
  *           | 'repeat' '(' NAME | INT ')' block | 'once' block | block | 'break' ';'
- *           | '__raw' '(' INT ')' ';'?                a piece of target code, kept as it is (opts.raws); in an
- *                                                     expression, a float written in target code
  *           | 'for' '(' NAME ':' expr '..' expr ('by' '8')? ')' block      one after another, up to but not with the second
  *           | 'over' '(' NAME ':' expr '..' expr ('by' '8')? ')' block     side by side, in any order (below); by 8: their
  *                                                     number is a multiple of eight (the leftovers are dropped), so C's
@@ -39,7 +37,6 @@
  *             { type, mut: false (it cannot change), model: true (an array of the model: the rules above) }
  *   ref(n)    how @n (this mode's value of n) is written; refs: the names @ may use (all, if not given)
  *   index(name, k)   how an array element is written (k: the index, written); default name[k]
- *   raws      target code for __raw(n)
  *   keep      true: the code's own top-level names stay declared after it (added to names), for the code that
  *             follows it in the same function (a step's phases share their scalars)
  *   workers   (wgsl) the threads that share an over
@@ -65,7 +62,7 @@ const TAKEN = new Set(('as asm auto become bool case cast catch char class commo
   + 'match meta mod module move mut namespace new nil null of operator out override package pass patch precise private protected ptr pub public ref register '
   + 'require resource restrict return self set shared short signed sizeof smooth static std struct super switch target template this throw trait true try type '
   + 'typedef typeof u32 union unless unsigned using varying vec2 vec3 vec4 virtual void volatile while with yield').split(' '));
-const KEYWORDS = new Set(['let', 'var', 'if', 'else', 'repeat', 'once', 'break', '__raw', 'for', 'over', 'array', 'sum', 'gather']);
+const KEYWORDS = new Set(['let', 'var', 'if', 'else', 'repeat', 'once', 'break', 'for', 'over', 'array', 'sum', 'gather']);
 const CAST = { f: 'float', d: 'double', idx: 'unsigned' };
 /** Constants take the type of what they stand beside: this one as t. */
 const as = (e, t) => (e.type === t || !e.con ? e : { ...e, type: t, ...(e.l ? { l: as(e.l, t), r: as(e.r, t) } : {}), ...(e.e ? { e: as(e.e, t) } : {}) });
@@ -193,11 +190,6 @@ function parse(src, opts) {
     }
     if (t.t === 'kw' && t.v === 'once') { next(); return { k: 'once', body: block() }; }
     if (t.t === 'kw' && t.v === 'break') { next(); expect(';'); if (!loops) err('break outside a repeat', t); return { k: 'break' }; }
-    if (t.t === 'kw' && t.v === '__raw') {
-      next(); const n = rawRef();
-      if (is(';')) next();
-      return { k: 'raw', n };
-    }
     if (is('{')) return block();
     // an assignment
     const lv = lvalue();
@@ -259,14 +251,8 @@ function parse(src, opts) {
     if (is('!')) { const t = next(); const e = unary(); if (e.type !== 'b') err("'!' needs a comparison", t); return { k: 'not', e, type: 'b' }; }
     return atom();
   }
-  function rawRef() {
-    expect('('); const n = next(); expect(')');
-    if (n.t !== 'int' || opts.raws?.[+n.v] == null) err('no such raw code', n);
-    return +n.v;
-  }
   function atom() {
     const t = next();
-    if (t.t === 'kw' && t.v === '__raw') return { k: 'rawx', n: rawRef(), type: 'f' };   // a float in target code
     if (t.t === 'float') return { k: 'num', v: t.v, type: 'f', con: true };
     if (t.t === 'int') return { k: 'num', v: t.v, type: 'i', lit: true, con: true };
     if (t.t === 'mode') { if (opts.refs && !opts.refs.includes(t.v)) err(`no per-mode value '@${t.v}' here`, t); return { k: 'mode', name: t.v, type: 'f' }; }
@@ -421,7 +407,6 @@ function write(ast, o) {
       case 'mode': return ref(e.name);
       case 'index': return index(e.name, ex(e.i));
       case 'paren': return `(${ex(e.e)})`;
-      case 'rawx': return `(${o.raws[e.n]})`;
       case 'neg': return `-${ex(e.e)}`;
       case 'not': return `!${ex(e.e)}`;
       case 'bin': return `${ex(e.l)} ${e.o} ${ex(e.r)}`;
@@ -483,7 +468,6 @@ function write(ast, o) {
       }
       case 'once': return C ? st(s.body, ind) : `${pad}if (li == 0u) ${st(s.body, ind).trimStart()}`;
       case 'break': return `${pad}break;`;
-      case 'raw': return o.raws[s.n];
     }
     throw new Error(s.k);
   };

@@ -16,8 +16,8 @@ import { QUALITY } from './quality.js';
  *          the most, err gained per thread used, weighted by how recently the piece was played, if it still fits:
  *          its busiest load at most UP.share of its share of a thread, the threads together under their cap, and
  *          on the GPU only while the GPU isn't overloaded. A grid size up, or the other backend if that sounds
- *          better (the snare has none there). A CPU voice must have played its option a while first.
- *   Over   the CPU's busiest voice goes a size down; at its coarsest it moves to the GPU (Auto); with nowhere to go,
+ *          better (only the grid instruments play there). A CPU voice must have played its option a while first.
+ *   Over   the CPU's busiest voice goes a size down; at its coarsest a grid moves to the GPU (Auto); with nowhere to go,
  *          the whole kit's simulation rate goes a step down (48, 40, 32 kHz; what it costs each piece is small:
  *          quality.js rates). The GPU overloaded (batches over GPU_OVER.load of their sound's time for a few seconds):
  *          its finest grid a size down, then the rate. What was stepped down stays at most there, and what moved stays
@@ -33,12 +33,16 @@ export const RATES = [48000, 40000, 32000];
 
 /** Whether a lower simulation rate would let a piece of this load keep up: a stiff one (the hi-hat) takes more steps a sample there. */
 export const rateSaves = (load, spec, ui, { fs, K, R }) => RATES.some((r) => r < fs && load * r * (spec.steps && R > 0 ? spec.steps(ui, r, R) : K) < fs * K);
-/** What the page says of pieces ([name, load]) no choice of Auto's lets this computer play in time; hasGpu: there is one, not used. */
+/** What the page says of pieces ([name, load, cpuOnly]) no choice of Auto's lets this computer play in time; hasGpu: there is one, not used. */
 export function cantText(pieces, hasGpu) {
   if (!pieces.length) return '';
   const names = pieces.map(([n]) => n).join(' and '), one = pieces.length === 1, most = Math.max(...pieces.map(([, l]) => l));
+  // only the grid instruments can go to the graphics card
+  const could = pieces.filter(([, , cpuOnly]) => !cpuOnly).map(([n]) => n), all = could.length === pieces.length, those = could.join(' and ');
   return `${names}: too much for this computer's processor (${most.toFixed(1)} times what one thread can do), so ${one ? 'it breaks' : 'they break'} up. ` +
-    (hasGpu ? `Set Engine to Auto to play ${one ? 'it' : 'them'} on the graphics card.` : 'It takes a graphics card, and a browser with WebGPU.');
+    (!could.length ? 'It takes a faster one.'
+      : hasGpu ? `Set Engine to Auto to play ${!all ? those : one ? 'it' : 'them'} on the graphics card.`
+        : `${all ? 'It' : those} take${all || could.length === 1 ? 's' : ''} a graphics card, and a browser with WebGPU.`);
 }
 
 const key = (piece, backend) => `${piece}:${backend}`;
