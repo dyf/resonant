@@ -59,6 +59,12 @@ const FNS = {
   d: { n: 1, c: null, w: 'f32', t: 'd' },
   idx: { n: 1, c: null, w: 'u32', t: 'i' },
 };
+// Names a program may not take: C or WGSL has them already (those a short name is likely to meet).
+const TAKEN = new Set(('as asm auto become bool case cast catch char class common const continue default delete demote discard do double enum explicit export '
+  + 'extends extern external f16 f32 false final finally float fn friend from get goto handle i32 impl inline inout int interface layout long loop lowp macro '
+  + 'match meta mod module move mut namespace new nil null of operator out override package pass patch precise private protected ptr pub public ref register '
+  + 'require resource restrict return self set shared short signed sizeof smooth static std struct super switch target template this throw trait true try type '
+  + 'typedef typeof u32 union unless unsigned using varying vec2 vec3 vec4 virtual void volatile while with yield').split(' '));
 const KEYWORDS = new Set(['let', 'var', 'if', 'else', 'repeat', 'once', 'break', '__raw', 'for', 'over', 'array', 'sum', 'gather']);
 const CAST = { f: 'float', d: 'double', idx: 'unsigned' };
 /** Constants take the type of what they stand beside: this one as t. */
@@ -125,6 +131,7 @@ function parse(src, opts) {
       const n = next();
       if (n.t !== 'name') err(`expected a name after '${t.v}'`, n);
       if (scopes.at(-1).has(n.v)) err(`'${n.v}' is already declared here`, n);
+      if (TAKEN.has(n.v)) err(`'${n.v}' is a word of C or WGSL: take another name`, n);
       expect('=');
       const e = expr(); expect(';');
       scopes.at(-1).set(n.v, { type: e.type, mut: t.v === 'var' });
@@ -164,6 +171,7 @@ function parse(src, opts) {
       const n = next();
       if (n.t !== 'name') err(`expected a name after '${t.v}'`, n);
       if (scopes.at(-1).has(n.v)) err(`'${n.v}' is already declared here`, n);
+      if (TAKEN.has(n.v)) err(`'${n.v}' is a word of C or WGSL: take another name`, n);
       let size = 0;
       if (t.v === 'array' || is('[')) { expect('['); const s = next(); if (s.t !== 'int' || !+s.v) err(`the size of '${n.v}' must be a number`, s); size = +s.v; expect(']'); }
       expect('='); const e = expr(); expect(';');

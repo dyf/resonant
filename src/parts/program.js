@@ -99,12 +99,12 @@ export function wgslBlock(p) {
 
 export function emitProgramWGSL(p, { WG = 256, subgroups = false } = {}) {
   const L = wgslBlock(p), of = Object.fromEntries(p.arrays.map((a) => [a.name, L.buffer(a)]));
-  const x = code(p, { target: 'wgsl', workers: WG, index: (n, k) => (of[n] ? `${of[n]}[Q.o_${n} + (${k})]` : `${n}[${k}]`) });
+  const x = code(p, { target: 'wgsl', workers: WG, index: (n, k) => (of[n] ? `${of[n]}[given_.o_${n} + (${k})]` : `${n}[${k}]`) });
   const fields = ['n: u32', ...p.counts.map((c) => `${c}: u32`), ...p.params.map(([c]) => `${c}: f32`), ...p.arrays.map((a) => `o_${a.name}: u32`)];
   while (fields.length < L.size) fields.push(`pad${fields.length}: u32`);
   return `${subgroups ? 'enable subgroups;\n' : ''}// program ${p.id} (src/parts/program.js)
 struct Params { ${fields.join(', ')} };
-@group(0) @binding(0) var<uniform> Q: Params;
+@group(0) @binding(0) var<uniform> given_: Params;
 @group(0) @binding(1) var<storage, read_write> st: array<f32>;
 @group(0) @binding(2) var<storage, read> md: array<f32>;
 @group(0) @binding(3) var<storage, read> ix: array<u32>;
@@ -115,18 +115,18 @@ ${sum8(subgroups, WG)}
 @compute @workgroup_size(${WG})
 fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32' : ''}) {
   ${subgroups ? '' : 'let sgi = 0u; let sgs = 1u;'}
-  ${p.counts.map((c) => `let ${c} = Q.${c};`).join(' ')}
-  ${p.params.map(([c]) => `let ${c} = Q.${c};`).join(' ')}
+  ${p.counts.map((c) => `let ${c} = given_.${c};`).join(' ')}
+  ${p.params.map(([c]) => `let ${c} = given_.${c};`).join(' ')}
   ${p.states.map(([c], i) => `var ${c} = st[${i}];`).join(' ')}
-  let n = Q.n;
+  let n = given_.n;
   var at_ = 0u;
 ${x.before}
   workgroupBarrier(); storageBarrier();
-  for (var t = 0u; t < Q.n; t++) {
+  for (var t = 0u; t < given_.n; t++) {
     at_ = 0u;
 ${p.outputs.map((o) => `var out_${o} = 0.0;`).join(' ')}
 ${x.step}
-    if (li == 0u) { ${p.outputs.map((o, k) => `tape[${k ? `${k}u*Q.n + ` : ''}t] = out_${o};`).join(' ')} }
+    if (li == 0u) { ${p.outputs.map((o, k) => `tape[${k ? `${k}u*given_.n + ` : ''}t] = out_${o};`).join(' ')} }
   }
   workgroupBarrier(); storageBarrier();
 ${x.after}

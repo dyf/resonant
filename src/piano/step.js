@@ -199,17 +199,17 @@ export const PIANO = program({
       fs[a] = f(F[a] - z/h2);
     }
     // what that leaves the board, and the mics hear: Mb on its speed, Ma on its speed's change
-    sum hm = 0.0; sum hs = 0.0; sum am = 0.0; sum as = 0.0;
+    sum hm = 0.0; sum hs = 0.0; sum cm = 0.0; sum cs = 0.0;
     over (i : 0 .. Q by 8) {
       var r = BR[i];
       for (a : 0 .. 9) { r += PG[a*Q + i]*fs[a]; }
       BR[i] = r; BQ[i] += r;
-      hm += MB[i]*r; hs += SB[i]*r; am += MA[i]*r; as += SA[i]*r;
+      hm += MB[i]*r; hs += SB[i]*r; cm += MA[i]*r; cs += SA[i]*r;
     }
-    gather hm, hs, am, as;
-    out_mid = f((d(hm) + d(am) - wasM)/h2);
-    out_side = f((d(hs) + d(as) - wasS)/h2);
-    wasM = d(am); wasS = d(as);
+    gather hm, hs, cm, cs;
+    out_mid = f((d(hm) + d(cm) - wasM)/h2);
+    out_side = f((d(hs) + d(cs) - wasS)/h2);
+    wasM = d(cm); wasS = d(cs);
   `,
   after: `
     for (k : 0 .. K) {

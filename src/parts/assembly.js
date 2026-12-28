@@ -26,7 +26,8 @@
  * index). Per-mode code reads and writes this mode's values as @NAME (u, up, K1, ...; @ul, @un: its explicit and
  * final new values) and any declared array as NAME[k]. Names must be declared: an assembly's counts, params,
  * states, arrays, sums and outputs, an event's arguments, and what earlier phases of the step declared at their
- * top level; whole numbers are indices, and mixing them with floats needs f(x) or idx(x).
+ * top level; whole numbers are indices, and mixing them with floats needs f(x) or idx(x). (It has loops too, for steps
+ * that don't fit these phases: program.js.)
  */
 
 /* --------------------------- the neutral language --------------------------- */
