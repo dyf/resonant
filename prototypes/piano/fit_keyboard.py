@@ -15,7 +15,7 @@ from fit.loss import DRUM, RING, Target
 from fit.search import Param as Q, cma
 
 import measure as M
-import piano as P4
+import piano7 as P4
 
 FS, SEC = 48000, 2.2
 NOTES = {'A0': 1, 'C2': 16, 'D#3': 31, 'C4': 40, 'A4': 49, 'F#5': 58, 'D#6': 67, 'C7': 76, 'F#7': 82}
@@ -30,8 +30,9 @@ PARAMS = [
     Q('FLow', 0.5, 20.0, 'N at 0.3 mm: 3 measured at C2'), Q('FMid', 1.0, 35.0, '7 at C4'), Q('FTop', 10.0, 400.0, '27 at C7, and harder at the end'), Q('frame', 0.003, 1.0, 'what the iron hands on'),
     Q('pLow', 2.0, 3.2, 'the same', log=False), Q('pMid', 2.2, 3.4, 'the same', log=False), Q('pTop', 2.4, 4.0, 'the same', log=False),
     Q('felt', 0.01, 0.8, 'what the felt loses'), Q('atLow', 0.10, 0.135, 'an eighth'), Q('atMid', 0.10, 0.135, 'the same'), Q('atTop', 0.045, 0.11, 'nearer the end'), Q('width', 0.002, 0.012, 'a hammer tip'),
-    Q('plateX', 1.1, 1.5, 'a 2 m grand'), Q('plateY', 1.2, 1.9, 'the same'), Q('thick', 0.006, 0.0105, 'spruce'), Q('Ex', 0.8e10, 1.6e10, 'along the grain'), Q('Ey', 0.25e10, 1.6e10, 'across it, with ribs'), Q('rho', 380, 640, 'with its ribs'),
-    Q('eta0', 0.005, 0.05, 'spruce'), Q('eta1', 0.0003, 0.03, 'more higher up'), Q('bridgeKg', 0.05, 5.0, 'the bridge by the string'),
+    Q('plateX', 1.1, 1.5, 'a 2 m grand'), Q('plateY', 1.2, 1.9, 'the same'), Q('thick', 0.006, 0.0105, 'spruce'), Q('Ex', 0.8e10, 1.6e10, 'along the grain'), Q('Ey', 0.25e10, 1.6e10, 'across it, with ribs'), Q('rho', 480, 1000, 'spruce 400, with its ribs and bridges spread over it'),
+    Q('crown', 12.0, 40.0, 'm, the sphere it is a part of: 18 is usual'), Q('rim', 0.1, 0.8, 'm more to go, round the case'),
+    Q('eta0', 0.015, 0.035, 'a finished board: 2%, give or take 1 (Ege and Boutillon)'), Q('eta1', 0.0003, 0.01, 'more higher up'), Q('bridgeKg', 0.05, 5.0, 'the bridge by the string'),
     Q('mx', 0.1, 1.0, 'two microphones over the strings', log=False), Q('my', 0.05, 1.2, 'the same', log=False), Q('gap', 0.1, 0.7, 'between them'), Q('mz', 0.17, 0.5, 'over the board'),
     *(Q(n, a, b, 'a bridge, as a part of the board', log=False) for n, a, b in (
         ('bassX0', .6, .92), ('bassY0', .65, .92), ('bassX1', .4, .85), ('bassY1', .6, .9), ('longX0', .5, .85), ('longY0', .6, .92), ('longX1', .3, .7), ('longY1', .35, .75), ('longX2', .06, .35), ('longY2', .06, .35))),
@@ -52,6 +53,33 @@ def between(x, f0):
             m = (q >= lo) & (q < hi)
             out.append(10 * np.log10(S[m & far].sum() + 1e-14) - g if np.mean(far[m]) > .25 else np.nan)
     return np.array(out)
+
+
+def tones(x, f0, count=10):
+    """the first overtones' pitch (Hz) and level (dB) over 1.4 s, both microphones together"""
+    n = 1 << 16
+    X = np.sqrt((np.abs(np.fft.rfft(x[2400:2400 + n] * np.hanning(n)[:, None], 2 * n, axis=0))**2).sum(1))
+    B, df, out = float(np.interp(np.log(f0), LF, LB)), 48000 / 2 / n, []
+    for k in range(1, count + 1):
+        f = k * f0 * np.sqrt(1 + B * k * k)
+        if f > 12000:
+            break
+        i, w = int(f / df), max(6, int(.02 * f / df))
+        j = i - w + int(np.argmax(X[i - w:i + w + 1]))
+        a, b, c = np.log(X[j - 1:j + 2] + 1e-9)
+        out.append(((j + .5 * (a - c) / (a - 2 * b + c + 1e-12)) * df, 20 * np.log10(X[j] + 1e-9)))
+    return np.array(out).T
+
+
+def off_by(got, real):
+    """how far each overtone is from the real one: dB (each against its own note's loudest four) and cents, those
+    within 50 dB of the loudest; one the real piano hardly has counts only for being too loud"""
+    a, b = (q[1] - np.sort(q[1])[-4:].mean() for q in (got, real))
+    d = np.clip(a - np.maximum(b, -45), -30, 30)
+    d[(b < -45) & (d < 0)] = 0
+    heard = b > b.max() - 30
+    c = np.clip(1200 * np.log2(got[0] / real[0]), -40, 40)[heard]
+    return float(np.sqrt(np.mean(d**2))), float(np.sqrt(np.mean(c**2)))
 
 
 LF = np.log([r['f0'] for r in P4.KEYS[:-2]])
@@ -75,7 +103,7 @@ def prepare():
         f0 = P4.KEYS[(key - 1) // 3]['f0']
         for v in LAYERS:
             x = load(name, v)
-            out[name, v] = (key, f0, levels(x), between(x, f0), Target([x[:, 1], x[:, 0]], low=float(np.clip(.8 * f0, 40, 400)), heard=1.4, lone=DRUM, fade=RING))
+            out[name, v] = (key, f0, levels(x), between(x, f0), tones(x, f0), Target([x[:, 1], x[:, 0]], low=float(np.clip(.8 * f0, 40, 400)), heard=1.4, lone=DRUM, fade=RING))
     return out
 
 
@@ -96,8 +124,8 @@ def parts(v):
     global DATA
     if DATA is None:
         DATA = prepare()
-    near, wash, lev = {}, {}, {}
-    for (name, layer), (key, f0, T, B, target) in DATA.items():
+    near, wash, lev, each, cents = {}, {}, {}, {}, {}
+    for (name, layer), (key, f0, T, B, real, target) in DATA.items():
         x = sound(v, key, layer)
         if not np.abs(x).max() > 0:
             return dict(cost=1e3)
@@ -105,10 +133,11 @@ def parts(v):
         d = between(x, f0) - B
         wash[name, layer] = float(np.sqrt(np.nanmean(np.clip(d, -25, 25)**2)))
         lev[name, layer] = levels(x) - T
+        each[name, layer], cents[name, layer] = off_by(tones(x, f0), real)
     g = float(np.median([q[0] for q in lev.values()]))
     loud = {k: float(np.sqrt(np.mean(np.clip(q - g, -25, 25)**2))) for k, q in lev.items()}
     m = lambda z: float(np.mean(list(z.values())))
-    return dict(cost=m(near) + m(wash) / 6 + m(loud) / 4, near=near, wash=wash, loud=loud, start={k: float(q[0] - g) for k, q in lev.items()}, gain=g)
+    return dict(cost=m(near) + m(wash) / 6 + m(loud) / 4 + m(each) / 5 + m(cents) / 4, each=each, cents=cents, near=near, wash=wash, loud=loud, start={k: float(q[0] - g) for k, q in lev.items()}, gain=g)
 
 
 def cost(u):
@@ -124,7 +153,7 @@ if __name__ == '__main__':
     if len(sys.argv) > 4:
         start |= {k: a for k, a in json.loads(Path(__file__).with_name(sys.argv[4]).read_text()).items() if 'fit7' not in sys.argv[4] or (k[0] not in 'KF' and k not in ('pTop', 'knock'))} | (dict(pTop=3.0, MhTop=6e-3, knock=.2) if 'fit7' in sys.argv[4] else {})
     u0 = np.array([p.place(start[p.id]) for p in PARAMS])
-    out = Path(__file__).with_name(f'fit8-{seed}.json')
+    out = Path(__file__).with_name(f'fit10-{seed}.json')
     t0 = time.time()
     with ProcessPoolExecutor(workers) as ex:
         last = [0]
@@ -140,6 +169,6 @@ if __name__ == '__main__':
     r = parts(v)
     print(f'seed {seed}: from {cost(u0):.3f} to {low:.3f} in {made} tries, {time.time() - t0:.0f} s')
     for k in r['near']:
-        print(f"  {k[0]:4s} v{k[1]:<2d} near {r['near'][k]:.2f} wash {r['wash'][k]:.1f} dB, loudness over time {r['loud'][k]:.1f} dB, at the start {r['start'][k]:+.1f}")
+        print(f"  {k[0]:4s} v{k[1]:<2d} near {r['near'][k]:.2f} wash {r['wash'][k]:.1f} dB, loudness over time {r['loud'][k]:.1f} dB, at the start {r['start'][k]:+.1f}; overtones {r['each'][k]:.1f} dB, {r['cents'][k]:.1f} cents")
     print({k: float(f'{a:.4g}') for k, a in v.items()})
     print('at a limit:', [p.id for p in PARAMS if p.at_limit(v[p.id])])

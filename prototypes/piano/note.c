@@ -2,6 +2,7 @@
 // ribbed plate. The strings' modes are those of a string held still at both ends, plus the straight line that follows the
 // bridge: u = y x/L + sum a_n psi_n. That line and the modes share no stretch energy, only mass, so the join is one scalar a
 // step and never adds energy.
+#include <malloc.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,19 +29,27 @@ static Osc osc(double w, double dec, double h) {   // exact frequency and decay
 // EA (c0/2 + sum (-1)^j (k_j g_j + C_j/2)), of which `lever` pushes on the plate as the bridge rocks.
 //   C_j = norm^2 (sum b_n b_(n+j) + 1/2 sum b_n b_(j-n)), b_n = k_n a_n;  g_j'' = -wl_j^2 g_j - (EA / 2 mu) k_j C_j
 #define J 8
+static float *fl(const double *a, int n) { float *b = _aligned_malloc(4 * n + 64, 64); for (int i = 0; i < n; i++) b[i] = (float)a[i]; return b; }
+static float *zero(int n) { float *b = _aligned_malloc(4 * n + 64, 64); memset(b, 0, 4 * n + 64); return b; }
 API int note(int S, int N, int O, const double *knock, int nk, const double *phk, const double *phf, const double *kn, double norm2, double EA, double mu, const double *kl, const double *wl, double decl, double lever, const double *w, const double *dec, const double *hit, const double *c, double slack,
          int P, const double *wq, const double *decq, const double *phi, const double *raL, const double *rbL, const double *raR,
          const double *rbR, double Mh, double K, double p, double loss, double vel, double h, int n, int skip, float *out,
          double *force, int nf) {
   const int M = 2 * S * N + O;
   Osc *so = malloc(sizeof(Osc) * M), *po = malloc(sizeof(Osc) * P);
-  double *u = calloc(M, 8), *v = calloc(M, 8), *q = calloc(P, 8), *r = calloc(P, 8);   // v, r: the last step's change
-  double *au = calloc(M, 8), *aq = calloc(P, 8);
+  float *restrict u = zero(M), *restrict v = zero(M), *restrict q = zero(P), *restrict r = zero(P);   // v, r: the last step's change
+  float *restrict au = zero(M), *restrict aq = zero(P);
   for (int i = 0; i < M; i++) so[i] = osc(w[i], dec[i], h);
   for (int i = 0; i < P; i++) po[i] = osc(wq[i], decq[i], h);
   double Phi = 0, cc = 0;
   for (int i = 0; i < P; i++) Phi += phi[i] * phi[i] * po[i].g;
   for (int i = 0; i < M; i++) cc += c[i] * c[i] * so[i].g;
+  float *restrict s1 = zero(M), *restrict s2 = zero(M), *restrict sh = zero(M), *restrict p1 = zero(P), *restrict p2 = zero(P), *restrict pg = zero(P);
+  for (int i = 0; i < M; i++) s1[i] = so[i].k1, s2[i] = so[i].k2, sh[i] = i < 2 * S * N ? so[i].g * hit[i] : 0;
+  for (int i = 0; i < P; i++) p1[i] = po[i].k1, p2[i] = po[i].k2, pg[i] = po[i].g * phi[i];
+  float *restrict cf = fl(c, M), *restrict ph = fl(phi, P), *restrict La = fl(raL, P), *restrict Lb = fl(rbL, P), *restrict Ra = fl(raR, P), *restrict Rb = fl(rbR, P);
+  float *restrict kk = zero(P), *restrict kr = zero(P);
+  for (int i = 0; i < P; i++) kk[i] = po[i].g * phk[i], kr[i] = po[i].g * phf[i];
   // everything in steps: d2 = change of the change; the bridge's: Y = sum phi dq2
   const double h2 = h * h, D = 1 / (1 + Phi * (slack / h2 + 0) );
   double xh[3], vh = vel * h, y = 0;
@@ -59,7 +68,7 @@ API int note(int S, int N, int O, const double *knock, int nk, const double *phk
       double most = -1;
       for (int s = 0; s < S; s++) {
         double us = 0;
-        const double *H = hit + 2 * s * N, *U = u + 2 * s * N;
+        const double *H = hit + 2 * s * N, *U0 = 0; const float *U = u + 2 * s * N; (void)U0;
         for (int i = 0; i < N; i++) us += H[i] * U[i];
         const double d = head - us, rate = (d - comp0[s]) / h;
         comp0[s] = d;
@@ -75,20 +84,21 @@ API int note(int S, int N, int O, const double *knock, int nk, const double *phk
     double ca = 0, Y = 0;
     for (int s = 0; s < S; s++) {
       const int a = 2 * s * N;
-      const double f = F[s];
-      double z = 0;
+      const float f = F[s];
+      float z = 0;
 #pragma clang loop vectorize(enable)
       for (int i = a; i < a + 2 * N; i++) {
-        au[i] = -so[i].k1 * u[i] - so[i].k2 * v[i] + so[i].g * hit[i] * f;
-        z += c[i] * au[i];
+        au[i] = sh[i] * f - s1[i] * u[i] - s2[i] * v[i];
+        z += cf[i] * au[i];
       }
       ca += z;
     }
-#pragma clang loop vectorize(enable)
-    for (int i = 2 * S * N; i < M; i++) { au[i] = -so[i].k1 * u[i] - so[i].k2 * v[i]; ca += c[i] * au[i]; }
+float zo = 0;
+    for (int i = 2 * S * N; i < M; i++) { au[i] = -s1[i] * u[i] - s2[i] * v[i]; zo += cf[i] * au[i]; }
+    ca += zo;
     double Fl = 0;
     if (lever != 0) for (int s = 0; s < S; s++) {
-      const double *U = u + 2 * s * N;
+      const float *U = u + 2 * s * N;
       double c0 = 0;
       for (int i = 0; i < 112 + J; i++) b[i] = 0;
       for (int i = 0; i < NL; i++) { b[i] = kn[i] * U[i]; c0 += b[i] * b[i]; }
@@ -108,25 +118,30 @@ API int note(int S, int N, int O, const double *knock, int nk, const double *phk
     }
     lastFl = lever * Fl;
     const double kf = t < nk ? knock[t] : 0;
-#pragma clang loop vectorize(enable)
-    for (int i = 0; i < P; i++) { aq[i] = po[i].g * (phk[i] * kf + phf[i] * Fs + phi[i] * lastFl) + -po[i].k1 * q[i] - po[i].k2 * r[i]; Y += phi[i] * aq[i]; }
+const float kF = kf, fF = Fs, lF = lastFl;
+    float Yf = 0;
+    for (int i = 0; i < P; i++) { aq[i] = kk[i] * kF + kr[i] * fF + pg[i] * lF - p1[i] * q[i] - p2[i] * r[i]; Yf += ph[i] * aq[i]; }
+    Y = Yf;
     // bridge: B = force x h^2 on the plate = -(sum c a'' + m Y''), a'' = au - c Y''
     const double e = Phi / h2;
     const double Y2 = (Y - e * ca) / (1 + e * slack);
     const double B = -(ca + slack * Y2) / h2;
-    double L = 0, Ri = 0;
-    for (int i = 0; i < M; i++) { v[i] += au[i] - c[i] * Y2; u[i] += v[i]; }
+    const float Yy = Y2, Bf = B;
+    float L = 0, Ri = 0;
+    for (int i = 0; i < M; i++) { v[i] += au[i] - cf[i] * Yy; u[i] += v[i]; }
     for (int i = 0; i < P; i++) {
-      const double d = aq[i] + po[i].g * phi[i] * B;
+      const float d = aq[i] + pg[i] * Bf;
       r[i] += d; q[i] += r[i];
-      L += raL[i] * d + rbL[i] * r[i];
-      Ri += raR[i] * d + rbR[i] * r[i];
+      L += La[i] * d + Lb[i] * r[i];
+      Ri += Ra[i] * d + Rb[i] * r[i];
     }
     y += Y2;
     if (t % skip == 0) { out[2 * (t / skip)] = (float)(L / h2); out[2 * (t / skip) + 1] = (float)(Ri / h2); }
     if (!(fabs(L) < 1e9)) { bad = 1; break; }
   }
   (void)D; (void)cc; (void)y;
-  free(so); free(po); free(u); free(v); free(q); free(r); free(au); free(aq);
+  free(so); free(po);
+  float *all[] = {u, v, q, r, au, aq, s1, s2, sh, p1, p2, pg, cf, ph, La, Lb, Ra, Rb, kk, kr};
+  for (int i = 0; i < 20; i++) _aligned_free(all[i]);
   return bad;
 }

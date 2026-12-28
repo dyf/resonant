@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent
-lib = C.CDLL(str(HERE / 'note.dll'))
+lib = C.CDLL(str(HERE / 'note8.dll'))
 D = np.ctypeslib.ndpointer(np.float64)
 lib.note.argtypes = [C.c_int, C.c_int, C.c_int, D, C.c_int, D, D, D, C.c_double, C.c_double, C.c_double, D, D, C.c_double, C.c_double, D, D, D, D, C.c_double, C.c_int, D, D, D, D, D, D, D] + [C.c_double] * 6 + [C.c_int, C.c_int, np.ctypeslib.ndpointer(np.float32), D, C.c_int]
 RHO, E = 7850.0, 2.02e11   # piano wire
@@ -18,7 +18,7 @@ DEFAULT = dict(
     split=1e-4, lean=0.12,                                        # sideways: how much higher; how much of it the bridge follows
     Mh=8.7e-3, K=4.5e9, p=2.6, felt=0.25, tilt=0.08, at=0.12, width=0.008, even=0.0,
     plateX=1.35, plateY=1.75, thick=0.0085, Ex=1.15e10, Ey=0.95e10, rho=420.0, eta0=0.02, bridgeKg=1.0,
-    bx=0.42, by=0.55, mx=0.35, my=0.30, gap=0.2, mz=0.25)
+    crown=18.0, rim=0.3, bx=0.42, by=0.55, mx=0.35, my=0.30, gap=0.2, mz=0.25)
 
 
 def air(f, d, mu):
@@ -58,32 +58,46 @@ def others(P, over_hz=9000.0):
     return np.concatenate(w), np.concatenate(dec), np.concatenate(c), slack
 
 
+def shape(k, L, x):
+    """a glued edge's bending shapes (a beam held flat at both ends), mean square 1; k = (m + 1/2) pi / L"""
+    k, x = np.broadcast_arrays(k, x)
+    even = np.where(np.round(k * L / np.pi - .5).astype(int) % 2, -1.0, 1.0)
+    return np.sqrt(2) * np.sin(k * x - np.pi / 4) + np.exp(-k * x) - even * np.exp(-k * (L - x))
+
+
 def plate(P, fmax):
-    """a spruce plate stiff along the grain, its ribs making up for it across; held at the rim"""
-    m = np.arange(1, 90)
+    """a spruce plate stiff along the grain, its ribs making up for it across; glued to the rim (Warburton), and
+    crowned, part of a sphere, which its lowest modes must stretch"""
+    m = np.arange(1, 90) + .5
     a, b, t = P['plateX'], P['plateY'], P['thick']
     Dx, Dy = P['Ex'] * t**3 / 12, P['Ey'] * t**3 / 12
     X, Y = np.meshgrid(m, m, indexing='ij')
     kx, ky = X * np.pi / a, Y * np.pi / b
+    jx, jy = kx**2 * (1 - 2 / (X * np.pi)), ky**2 * (1 - 2 / (Y * np.pi))
     sig = P['rho'] * t
-    w = np.sqrt((Dx * kx**4 + 1.0 * np.sqrt(Dx * Dy) * kx**2 * ky**2 + Dy * ky**4) / sig)
+    w = np.sqrt((Dx * kx**4 + 1.0 * np.sqrt(Dx * Dy) * jx * jy + Dy * ky**4) / sig + np.sqrt(P['Ex'] * P['Ey']) / P['rho'] / P['crown']**2)
     k = w < 2 * np.pi * fmax
     kx, ky, w = kx[k], ky[k], w[k]
-    norm = 2 / np.sqrt(sig * a * b)
+    norm = 1 / np.sqrt(sig * a * b)
     return kx, ky, w, norm, sig
 
 
 def radiated(P, kx, ky, w, norm, at):
-    """what a mic hears of each mode at its own pitch: the plate's points, each by its distance (Rayleigh)"""
+    """what a mic hears of each mode at its own pitch: the plate's points, each by its distance (Rayleigh), less
+    what comes from the underside, pushing the other way, round the nearest way past the rim"""
     n = 40
-    x, y = (np.arange(n) + .5) / n * P['plateX'], (np.arange(n) + .5) / n * P['plateY']
+    A, B = P['plateX'], P['plateY']
+    x, y = (np.arange(n) + .5) / n * A, (np.arange(n) + .5) / n * B
     R = np.sqrt((x[:, None] - at[0])**2 + (y[None] - at[1])**2 + at[2]**2)
-    dS = P['plateX'] * P['plateY'] / n**2
-    SX, SY = np.sin(np.outer(kx, x)), np.sin(np.outer(ky, y))
+    q, o = np.linspace(0, 1, 30), np.zeros(30)
+    ex, ey = np.r_[q * A, q * A, o, o + A], np.r_[o, o + B, q * B, q * B]
+    round_ = (np.sqrt((x[:, None, None] - ex)**2 + (y[None, :, None] - ey)**2) + np.sqrt((ex - at[0])**2 + (ey - at[1])**2 + at[2]**2)).min(2) + P['rim']
+    dS = A * B / n**2
+    SX, SY = shape(kx[:, None], A, x[None]), shape(ky[:, None], B, y[None])
     G = np.empty(len(w), complex)
     for i, om in enumerate(w):
         # points closer than half a wave of the plate can't be told apart on the grid: those modes cancel but for the edge
-        G[i] = np.sum(SX[i][:, None] * SY[i][None] * np.exp(-1j * om * R / 343) / R)
+        G[i] = SX[i] @ (np.exp(-1j * om * R / 343) / R - np.exp(-1j * om * round_ / 343) / round_) @ SY[i]
     return 1.2 / (2 * np.pi) * norm * dS * G
 
 
@@ -99,7 +113,7 @@ def strings(key):
     cents = np.array([r['cents'] for r in KEYS])
     B = np.array([r['B'] for r in KEYS])
     good = k < 80
-    hz = 440 * 2**((key - 49) / 12) * 2**(np.polyval(np.polyfit(k[good], cents[good], 5), min(key, 82)) / 1200)
+    hz = 440 * 2**((key - 49) / 12) * 2**(np.interp(key, k[good], cents[good]) / 1200)   # as this piano was tuned
     count = 1 if key <= 9 else 2 if key <= 18 else 3
     if key > WOUND:
         m = (k > WOUND) & good
@@ -166,7 +180,7 @@ def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0):
         CACHE['o', ok] = others(P)
     ow, od, oc, osl = CACHE['o', ok]
     slack += osl
-    pk = tuple(P[q] for q in ('plateX', 'plateY', 'thick', 'Ex', 'Ey', 'rho', 'mx', 'my', 'gap', 'mz'))
+    pk = tuple(P[q] for q in ('plateX', 'plateY', 'thick', 'Ex', 'Ey', 'rho', 'mx', 'my', 'gap', 'mz', 'crown', 'rim'))
     if pk not in CACHE:
         if len(CACHE) > 6:
             CACHE.clear()
@@ -180,11 +194,12 @@ def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0):
     else:
         x = np.interp(key, [WOUND + 1, 40, 88], [P['longX0'], P['longX1'], P['longX2']])
         y = np.interp(key, [WOUND + 1, 40, 88], [P['longY0'], P['longY1'], P['longY2']])
-    phi = nm * np.sin(kx * x * P['plateX']) * np.sin(ky * y * P['plateY'])
+    A, B = P['plateX'], P['plateY']
+    phi = nm * shape(kx, A, x * A) * shape(ky, B, y * B)
     out = np.zeros(2 * int(seconds * 48000) + 2, np.float32)
     F = np.zeros(int(.02 * fs))
     wh = wq * h
-    bad = lib.note(S, N, len(ow), knock, len(knock), nm * np.sin(kx * 0.15) * np.sin(ky * 0.12), P['frame'] * (1 - at) * nm * np.sin(kx * x * P['plateX']) * np.sin(ky * 0.1), k, 2 / (mu * L), E * np.pi / 4 * d**2, mu, np.arange(1, 9) * np.pi / L, wl,
+    bad = lib.note(S, N, len(ow), knock, len(knock), nm * shape(kx, A, 0.15) * shape(ky, B, 0.12), P['frame'] * (1 - at) * nm * shape(kx, A, x * A) * shape(ky, B, 0.1), k, 2 / (mu * L), E * np.pi / 4 * d**2, mu, np.arange(1, 9) * np.pi / L, wl,
                    wl[0] / 2 / P['longQ'], P['lever'], np.r_[np.concatenate(W), ow], np.r_[np.concatenate(DEC), od], np.concatenate(HIT), np.r_[np.concatenate(CB), oc], slack + P['bridgeKg'], len(wq), wq,
                    wq * (P['eta0'] + P['eta1'] * wq / 2 / np.pi / 1000) / 2, phi, GL.real.copy(), -GL.imag * wh, GR.real.copy(), -GR.imag * wh,
                    across(P, 'Mh', key), across(P, 'F', key) / 3e-4**across(P, 'p', key), across(P, 'p', key), P['felt'], vel, h, int(seconds * fs), over, out, F, len(F))
@@ -194,10 +209,10 @@ def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0):
     return (x, F, len(wq), N) if full else x
 
 
-C4 = json.loads((HERE / 'middle_c.json').read_text())
+C4 = json.loads((HERE / 'fit6-1.json').read_text())
 DEFAULT = {k: v for k, v in C4.items() if k in ('s0', 'eta', 'Q', 'others', 'othersLoss', 'behind', 'lever', 'longQ', 'knock', 'knockMs', 'knockAt', 'split', 'lean', 'tilt', 'felt', 'width',
                                                'plateX', 'plateY', 'thick', 'Ex', 'Ey', 'rho', 'eta0', 'eta1', 'bridgeKg', 'mx', 'my', 'gap', 'mz')} | dict(
-    spread=0.5, copper=1.5, MhLow=11.5e-3, MhMid=C4['Mh'], MhTop=6e-3, FLow=3.2, FMid=C4['K'] * 3e-4**C4['p'], FTop=45.0, frame=0.1,   # N: the felt at 0.3 mm
+    crown=18.0, rim=0.3, spread=0.5, copper=1.5, MhLow=11.5e-3, MhMid=C4['Mh'], MhTop=6e-3, FLow=3.2, FMid=C4['K'] * 3e-4**C4['p'], FTop=45.0, frame=0.1,   # N: the felt at 0.3 mm
      pLow=2.4, pMid=C4['p'], pTop=3.0, atLow=0.12, atMid=C4['at'], atTop=0.07,
     bassX0=.75, bassY0=.85, bassX1=.55, bassY1=.75, longX0=.7, longY0=.8, longX1=C4['bx'] / C4['plateX'], longY1=C4['by'] / C4['plateY'], longX2=.2, longY2=.2)
 
