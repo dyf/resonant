@@ -43,6 +43,7 @@ x64, Python 3.11 or later) and install it:
 ```sh
 pip install ./resonant-0.1.0-cp312-abi3-win_amd64.whl   # the file you downloaded
 resonant render examples/funk.txt -o funk.wav --spectrogram funk.png
+resonant render examples/piano.txt -o piano.wav
 resonant pieces --controls                      # every piece, its gestures, and what each control does
 ```
 

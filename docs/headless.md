@@ -14,11 +14,11 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
 ## The layers
 
 ```
-  kernels      dist/kit.c             generated: every instrument's grid kernels, the assembly engine,
+  kernels      dist/kit.c             generated: the grid instruments' kernels, the assembly engine,
                                       the DSP's per-sample C (src/engine, src/parts, src/dsp)
      |
-  physics      runtime/src/core.cpp, eigh.cpp, kick.cpp, strings.cpp, dsp.cpp, assembly.cpp
-                                      the grid core, an eigensolver, the two-head drums, the strings,
+  physics      runtime/src/core.cpp, eigh.cpp, kick.cpp, strings.cpp, piano.cpp, dsp.cpp, assembly.cpp
+                                      the grid core, an eigensolver, the two-head drums, the strings, the piano,
                                       pickups, amps, resampler, master bus (no I/O, no clock)
      |
   voices       sim.cpp                a voice simulating on the CPU (wherever it runs), and sleep
@@ -236,7 +236,7 @@ For analysis, a piece's own state at any sample: `render(inspect=[times])` (or `
 on (`taken`, `sample`), not a picture of it. A grid instrument: its displacement `u` on every cell, a step
 before `up`, its energy `e`; the kick and toms: their assembly's state arrays (`arrays`: the modes `q`,
 `qp`, ...), the beater (`values`) and the batter on its drawing grid; the bass and guitar: their arrays and
-each string's shape. The CPU's voices only. Each is taken on a copy of the sim run up to that sample from its
+each string's shape; the piano: which keys are `down` and how hard each one's strings `pull` on the bridge. The CPU's voices only. Each is taken on a copy of the sim run up to that sample from its
 batch's start, so the sound is the same bytes as without.
 
 A render can also go a stretch at a time, with changes on the way (`docs/native.md`, step 10):
