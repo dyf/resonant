@@ -333,6 +333,36 @@ to 12 kHz. All six are fitted as the bass's are, to a real guitar's open strings
 - A strum is up to eighteen events (a damp, a fret and a pluck per string): a batch takes up to 16, and the
   engines split the rest at the sample they fall on.
 
+## The piano
+
+A 2 m grand: 88 keys, their hammers, 230 strings, two bridges, a soundboard, dampers and three pedals, heard by two microphones
+over the strings (`runtime/src/piano.cpp`; the step, `piano_step.cpp`). It plays on the CPU only. Everything is fitted to one real
+piano (a Yamaha C5: [fitting.md](fitting.md), and [headless.md](headless.md) for how close it is).
+
+- **Hammers:** a weight of 10 g in the bass to 5 in the treble flies at its strings, and its felt pushes back as a power of how far it is
+  squeezed, losing some on the way. So a harder stroke is brighter: the felt is stiffer the more it is squeezed, and lets go
+  sooner. The push is solved within each step (Newton's method), so no stiffness blows up.
+- **Strings:** one to three a key, 27 Hz to 4.2 kHz, stiff (their overtones lie above whole multiples: at the top by a semitone and more), each swinging
+  up and down and sideways, and tuned a fraction of a cent apart. They pull on one bridge: together at first, so the note drops fast, then against
+  each other, so what is left rings on. Their pull along their length rocks the bridge too.
+- **Every string is always there.** All 88 keys' strings hang on the bridges, and ring along when their dampers are up. A
+  key not being played has its strings counted as one; a stroke takes them apart. The lengths behind the bridge ring as well.
+- **Soundboard:** a spruce plate 1.3 by 1.4 m, 10.5 mm thick, stiffened by its ribs, crowned, its edge held by the rim: about 1300 modes. Strings, bridges
+  and board are one small set of equations a step, so a string gives its energy to the board at the rate the two together decide: there is no
+  decay to set. The iron frame hands on some of the hammer's push, and the key knocks on its bed.
+- **Microphones:** what each mode sends to each of the two, from every point of the board, less what comes round the rim from
+  underneath. They are the mix's left and right; the piece's stem is the two together.
+- **Dampers:** felt on the strings of keys 1 to 68, over a place and a length, so they take some overtones and leave others; the top 20
+  keys have none, as on a real one. The right pedal lifts them all, as far as it is down; the middle one keeps up those
+  of the keys down when it is pressed; the left one moves the hammers over, to miss one string of three.
+- **How much it plays live:** in the page it takes one thread. On a Ryzen 9 9900X that thread runs one note at 4.5 times real time, 16
+  notes a second with the pedal never lifted at 1.9, and all 88 keys at once at 1.5. A computer half as fast plays all but the last two.
+
+On the page, a click plays the key under it (harder nearer its front), and dragging runs along the keys. With the piano on
+show the computer's letters are its keys, and the space bar the right pedal.
+
+Not modelled: the lid (it is off), the noise of the pedals and of keys coming back up, and the keys' own mechanics.
+
 ## Playing a kit
 
 Every instrument that has been played stays alive as a **voice** (in the engine's session), whichever engine runs it:
@@ -354,12 +384,13 @@ does it for them, so the page does no per-sample work.
 
 - **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
   softer. They play their piece wherever it is (building it the first time), whatever control has focus.
-- **Songs** (`app/player.js`): the page plays a score live on the kit, three of `examples/` or one you open (its
+- **Songs** (`app/player.js`): the page plays a score live on the kit, four of `examples/` or one you open (its
   format: [notation.md](notation.md), or JSON: [headless.md](headless.md)), and you can play along. The engine reads it as the native renderers do,
   mistakes included; each event goes to its voice about a tenth of a second early, with its time. What the song sets
   (the hi-hat's pedal, say) goes back when it is over.
 - **Gestures** (`instruments/gestures.js`): what a performer does to an instrument, as against its controls:
-  strike, press (the finger), for the hi-hat pedal and foot, and for the bass and guitar note and chord.
+  strike, press (the finger), for the hi-hat pedal and foot, for the bass and guitar note and chord, and for the piano
+  note and pedal.
   An instrument lists the gestures it takes. Keys, the pointer, MIDI and the controls that are really gestures
   (the pedal slider, the foot button) all become timed gesture events for a piece, and a voice takes them through
   one method. The pieces' MIDI notes and controllers map to gestures (`kit.js`: the hi-hat's pedal note is the

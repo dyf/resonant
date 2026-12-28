@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <optional>
 #include <stdexcept>
 
@@ -863,6 +864,11 @@ PianoSim::PianoSim(Post post, const PianoSetup &d, Host host) : Sim(std::move(po
 void PianoSim::rebuild(const PianoSetup &d) {
   keepTime();
   for (Due &x : due_) x.n = int(jsRound(x.n * d.fs / fs_));
+  if (d.fs != fs_ || asleep_) was_.clear();
+  else {   // the strings' motion goes on, but another board or other mics would make its sound jump
+    if (was_.size() == 4) was_.erase(was_.begin());
+    was_.push_back({e_, 0});
+  }
   gain_ = d.gain;
   setRate(d.fs);
   e_.setModel(d.P, d.board, d.fs);
@@ -871,7 +877,10 @@ void PianoSim::rebuild(const PianoSetup &d) {
 void PianoSim::onMessage(const PianoMsg &msg) {
   wake();
   std::visit(Visit{
-                 [&](const Clear &) { e_.reset(); },
+                 [&](const Clear &) {
+                   e_.reset();
+                   was_.clear();
+                 },
                  [&](const auto &d) { due_.push_back({delayFor(d.at), Timed{d}}); },
              },
              msg);
@@ -919,6 +928,24 @@ std::span<const float> PianoSim::produce(unsigned n) {
   out_.clear();
   sideOut_.clear();
   play(e_, now, n, &out_, &sideOut_);
+  // just rebuilt: each of what it was fades into the next, the last of them into what it is
+  std::vector<float> mid, side, nextMid, nextSide;
+  for (std::size_t i = 0; i < was_.size(); i++) {
+    nextMid.clear();
+    nextSide.clear();
+    if (i + 1 < was_.size()) play(was_[i + 1].e, now, n, &nextMid, &nextSide);
+    else nextMid = out_, nextSide = sideOut_;
+    if (i == 0) play(was_[0].e, now, n, &mid, &side);
+    for (unsigned k = 0; k < n; k++) {
+      const unsigned at = std::min(was_[i].at + k + 1, FADE);
+      const float w = float(0.5 + 0.5 * pm::cos(std::numbers::pi * at / FADE));
+      mid[k] = nextMid[k] + w * (mid[k] - nextMid[k]);
+      side[k] = nextSide[k] + w * (side[k] - nextSide[k]);
+    }
+    was_[i].at += n;
+  }
+  if (!was_.empty()) out_ = mid, sideOut_ = side;
+  while (!was_.empty() && was_.front().at >= FADE) was_.erase(was_.begin());
   return out_;
 }
 

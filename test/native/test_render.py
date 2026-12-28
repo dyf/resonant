@@ -36,9 +36,9 @@ CHAOTIC = {'snare', 'hihat', 'crash', 'ride'}
 CHAOS_LIMIT, MIX_LIMIT = {'spectrum': 1.5, 'envelope': 1.5}, {'spectrum': 1.2, 'envelope': 0.6}
 
 
-@pytest.mark.parametrize('piece', ['kick', 'snare', 'hihat', 'tom1', 'floor', 'crash', 'ride', 'drum', 'bass', 'guitar'])
+@pytest.mark.parametrize('piece', ['kick', 'snare', 'hihat', 'tom1', 'floor', 'crash', 'ride', 'drum', 'bass', 'guitar', 'piano'])
 def test_onset(piece):
-    ev = (R.note(0, piece, 40, vel=0.9) if piece == 'bass'
+    ev = (R.note(0, piece, 40, vel=0.9) if piece in ('bass', 'piano')
           else {'t': 0, 'piece': piece, 'gesture': 'chord', 'on': True, 'frets': [0, 2, 2, 1, 0, 0], 'vel': 0.9} if piece == 'guitar'
           else R.hit(0, piece))
     score = {'seconds': 0.1, 'kit': {piece: {}}, 'events': [ev]}

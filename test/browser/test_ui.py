@@ -277,6 +277,53 @@ def test_strings_play(page, server, engine, inst):
     assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)
 
 
+def test_piano_plays(page, server):
+    """The piano on show: a click on a key plays it, and dragging along the keys plays them one after another; the letters
+    play it; a note let go is damped, and rings on with the space bar down or a pedal's button on."""
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=cpu')
+    wait_status(page, 'Drum on the')
+    page.click('#inst button[data-v=piano]')
+    wait_status(page, 'Piano on the CPU', timeout=120000)
+    page.keyboard.press('q')                               # starts audio
+    page.wait_for_function('() => { const v = kitVoices.get("piano"); return v && !v.busy; }', timeout=120000)
+    page.wait_for_timeout(1500)
+
+    def peak(ms=250):
+        page.evaluate('kitPeaks()')
+        page.wait_for_timeout(ms)
+        return page.evaluate('kitPeaks()')['piano']['peak']
+    down = '[...(kitVoices.get("piano").refresh().keys?.u ?? [])].flatMap((d, i) => d ? [i + 21] : [])'
+    page.keyboard.down('q'); page.keyboard.down('2')
+    held = peak()
+    assert page.evaluate(down) == [60, 61]
+    page.keyboard.up('q'); page.keyboard.up('2')
+    page.wait_for_timeout(1200)
+    damped = peak()
+    assert held > 1e-2 and damped < held / 20, (held, damped)
+    page.keyboard.down('Space')
+    page.keyboard.press('q')
+    page.wait_for_timeout(1200)
+    rings = peak()
+    page.keyboard.up('Space')
+    page.wait_for_timeout(1200)
+    assert rings > 5 * damped and peak() < rings / 4, (rings, damped)
+    # along the white keys with the pointer (keyboard.js wholeKeyboard), the first of them middle C
+    page.evaluate('scrollTo(0, 0)')
+    box = page.locator('#fig').bounding_box()
+    w = box['width'] * .96
+    h = min(box['height'] * .6, w * .24)
+    x, y = box['x'] + (box['width'] - w) / 2 + w * 23.5 / 52, box['y'] + (box['height'] - h) / 2 + h * .93
+    page.mouse.move(x, y); page.mouse.down(); page.wait_for_timeout(250)
+    assert page.evaluate(down) == [60]
+    page.mouse.move(x + w / 52, y); page.wait_for_timeout(250)
+    assert page.evaluate(down) == [62]
+    page.mouse.up(); page.wait_for_timeout(250)
+    assert page.evaluate(down) == []
+    page.click('#sustain')
+    assert page.get_attribute('#sustain', 'aria-pressed') == 'true'
+    assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)
+
+
 def test_guitar_chords_and_scratch(page, server):
     """The guitar's number keys: another set of chords, moved up the neck; S scratches the last chord's strings, a
     click that is over while the chord still rings; a chord let go doesn't stop the one that replaced it."""

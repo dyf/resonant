@@ -20,7 +20,7 @@ floor . | . | xxX | .
 
 It plays wherever a score does: `resonant render song.txt`, `resonant-render song.txt out.wav`, and Python's
 `Session().load_score('song.txt')`, which also takes the text itself. The page opens one too. `examples/song.txt` and
-`examples/funk.txt` play the whole kit, and eleven passages in different styles are in `examples/passages`. A JSON score
+`examples/funk.txt` play the whole kit, `examples/piano.txt` is a piece for the piano, and eleven passages in different styles are in `examples/passages`. A JSON score
 (`docs/headless.md`) has only times.
 
 ## Lines
@@ -71,6 +71,12 @@ The settings are how the instruments are set up, not what is played, so a transc
 | `choke` | a crash or ride grabbed, until the next `.` |
 
 **`pedal`, the hi-hat's:** `0` (open) to `100` (shut) moves it; `f` stamps it (the chick) and holds it down through `-`.
+
+**Piano:** notes, A0 to C8, with how hard after a colon (`C4`, `C4:9`, `C4!`), and several at once in braces: `{C4 E4 G4:9}`. A note
+rings through `-` until its key is let go. Two lines are two hands.
+
+**`sustain`, `sostenuto` and `soft`, the piano's pedals:** `0` (up) to `100` (down), each on a line of its own. A pedal stays where it is
+until it is moved, through `.` and from bar to bar. `sustain 100 | . | 0 100 | .` lifts it on the third beat and takes it again.
 
 **Bass and guitar:**
 
@@ -144,7 +150,7 @@ notes). Each sound is paired with one of the other score's if it is the same pie
 |---|---|
 | time | up to 1/4, in proportion: at the tolerance |
 | strength | up to 1/4: from silent to full |
-| length (notes, chokes) | up to 1/4: 1 less the shorter over the longer |
+| length (notes, chokes) | up to 1/4: 1 less the shorter over the longer. A piano's note lasts as long as its key or a pedal holds it |
 | way of playing | up to 1/4: another spot; hammered, slid or plucked; how far the hi-hat's pedal is down; semitones bent apart |
 
 - **Not compared**, since it can't be heard or isn't played: the string, an exact spot, an upstroke, settings and levels, `also`.

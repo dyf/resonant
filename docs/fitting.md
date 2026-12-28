@@ -15,7 +15,7 @@ A run has a number of tries (`--tries`) and a seed (`--seed`), never a time limi
 values again, on any number of processes (`--workers`). NumPy is all it needs.
 
 There is a fit for every instrument in the kit: `kick`, `low-tom`, `high-tom`, `snare` (and `snare-off`, with its wires
-off), `bass`, `guitar`, `crash`, `ride` and `hihat`. The values that ship were found by earlier scripts, with the same
+off), `bass`, `guitar`, `crash`, `ride`, `hihat` and `piano`. The values that ship were found by earlier scripts, with the same
 recordings, and judged by ear; these fits repeat that in the open.
 
 - The kick's hears only the microphone inside it: the recording's other one is a loudspeaker's cone, with a resonance
@@ -23,6 +23,10 @@ recordings, and judged by ear; these fits repeat that in the open.
 - The strings' are recorded straight from the pickups, so ours are played without an amp (`direct`).
 - The hi-hat's is one hat, open, half open, closed, and shut by the foot. Its search runs on a coarser grid than its
   report, which plays the grid offline renders do.
+
+- The piano's is one piano for nine notes, soft and hard, and three keys let go. Its strings' pitches, lengths and weights are not
+  searched for: `fit/piano_wires.py` works them out from the pitch and the stretch of 30 recorded notes (`fetch wires`). It
+  hears the recording's two microphones as one.
 
 Tries take from a tenth of a second of one core (a note) to twenty seconds (the hi-hat's four strokes). On 20 cores
 8000 tries of the bass take about a quarter of an hour, 3000 of the crash or the ride about 40 minutes, and 2500 of the
@@ -102,3 +106,9 @@ weights were chosen on those same judgements, so this shows it can agree with a 
 sound. Run it after any change to the loss: several that seemed plain improvements agreed with fewer. How fast a sound
 fades was one of those: counted for the drums it agreed with as few as 32, so it counts for strings alone, whose first
 fits without it died away nearly twice too fast.
+
+A piano has a score of its own (`fit/keys.py`): the loss, and with it what a listener heard wrong while the loss was content.
+These are the wash between a note's tones, each overtone's level and pitch, how loud the notes are against one another as
+they ring, and how a key let go dies away. On the seven sets of clips that were listened to as it was built, it falls from 25 to 11, then 8, as they
+were judged better. It doesn't tell the last two apart (8.0 and 8.4, the one approved): they differ in their dampers, which those clips
+don't play. These parts count for the piano alone.

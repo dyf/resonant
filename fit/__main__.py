@@ -13,7 +13,7 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest='what', required=True)
     sub.add_parser('list', help='the fits there are')
     f = sub.add_parser('fetch', help='download the recordings the fits need')
-    f.add_argument('names', nargs='*', help='fits (all of them)')
+    f.add_argument('names', nargs='*', help='fits, or `wires`: what the piano\'s strings are worked out from (all of them)')
     r = sub.add_parser('run', help='fit an instrument and write the report')
     r.add_argument('name')
     r.add_argument('--tries', type=int, default=6000)
@@ -32,12 +32,13 @@ def main(argv=None) -> int:
         for n, d in FITS.items():
             print(f"{n}: {d.piece}, {len(d.params)} values, strokes {', '.join(s.name for s in d.strokes)}")
         return 0
-    names = (a.names or list(FITS)) if a.what == 'fetch' else [a.name]
-    if unknown := [n for n in names if n not in FITS]:
+    names = (a.names or [*FITS, 'wires']) if a.what == 'fetch' else [a.name]
+    if unknown := [n for n in names if n not in FITS and not (a.what == 'fetch' and n == 'wires')]:
         print(f"no fit {', '.join(unknown)}: there are {', '.join(FITS)}", file=sys.stderr)
         return 2
     if a.what == 'fetch':
-        got = recordings.fetch(t for n in names for s in FITS[n].strokes for t in s.takes)
+        from .piano_wires import RECORDINGS
+        got = recordings.fetch(t for n in names for t in (RECORDINGS if n == 'wires' else (t for s in FITS[n].strokes for t in s.takes)))
         print(f"{len(got)} downloaded to {recordings.folder()}")
         return 0
     from . import fits, report

@@ -13,8 +13,8 @@ import { ROOT, skip } from '../engine.js';
 import { elsewhere } from './elsewhere.js';
 
 const views = (score, wire) => elsewhere(new URL('./session-runs.js', import.meta.url), 'views', score, { wire });
-const PIECES = ['kick', 'snare', 'hihat', 'tom1', 'crash', 'drum', 'bass', 'guitar'];
-const play = (p, t) => p === 'bass' ? { t, piece: p, gesture: 'note', on: true, pitch: 40, vel: 0.9 }
+const PIECES = ['kick', 'snare', 'hihat', 'tom1', 'crash', 'drum', 'bass', 'guitar', 'piano'];
+const play = (p, t) => p === 'bass' || p === 'piano' ? { t, piece: p, gesture: 'note', on: true, pitch: 40, vel: 0.9 }
   : p === 'guitar' ? { t, piece: p, gesture: 'chord', on: true, frets: [0, 2, 2, 1, 0, 0], vel: 0.9 }
   : { t, piece: p, gesture: 'strike', vel: 1 };
 const ALL = { seconds: 1.2, seed: 3, kit: Object.fromEntries(PIECES.map((p) => [p, {}])), events: PIECES.map((p, i) => play(p, 0.01 * i)) };
@@ -30,6 +30,7 @@ test('wire: every voice reports the same over the wire', { skip, timeout: 600000
     for (const [p, v] of Object.entries(a)) {
       assert.ok(v.engine, `${name}: ${p} reported nothing`);
       if (p === 'bass' || p === 'guitar') assert.notEqual(v.strings, EMPTY, `${name}: ${p} drew no strings`);
+      else if (p === 'piano') assert.ok(v.u !== EMPTY && v.modes > 0, `${name}: the piano drew no keys`);
       else assert.ok(v.n > 0 && v.u !== EMPTY, `${name}: ${p} drew no surface`);
     }
   }

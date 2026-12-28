@@ -132,7 +132,7 @@ src/
                         solver.js and quality.js (Auto's choices of engine and grid size, and what each sounds like),
                         clock.js (one output delay; where a voice runs), chords.js (the guitar's keys), player.js and songs.js (songs), audio.js, pool.js and thread.js
                         (worker threads), midi.js, draw.js, kit-view.js (the whole kit's layout), meter.js,
-                        bench.js (dev build only), ui.html
+                        keyboard.js (the piano's keys), bench.js (dev build only), ui.html
                         (markup and styles)
 runtime/                the engine, in C++ (docs/native.md): src/ (the grid core, the drums' and strings' models,
                         DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/

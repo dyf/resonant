@@ -26,8 +26,8 @@ RATE = 48000
 
 
 def pieces():
-    """the kit's pieces, as the CPU's references have them"""
-    return sorted(p.stem for p in (R.ROOT / 'test' / 'reference' / 'renders').glob('*.wav') if p.stem != 'groove')
+    """the kit's pieces, as the CPU's references have them, but the piano: it plays on the CPU alone"""
+    return sorted(p.stem for p in (R.ROOT / 'test' / 'reference' / 'renders').glob('*.wav') if p.stem not in ('groove', 'piano'))
 
 
 def play(piece, t):

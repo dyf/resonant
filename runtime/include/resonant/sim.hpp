@@ -465,6 +465,7 @@ class PianoSim : public Sim {
  protected:
   bool pushing() const override { return !due_.empty() || e_.pushing(); }
   void skipped(int n) override {
+    was_.clear();
     for (Due &x : due_) x.n = std::max(0, x.n - n);
   }
   std::span<const float> produce(unsigned n) override;
@@ -483,6 +484,12 @@ class PianoSim : public Sim {
   void play(PianoEngine &e, const std::vector<Due> &now, unsigned n, std::vector<float> *mid, std::vector<float> *side) const;
   std::vector<Due> dueBy(unsigned n) const;
   PianoEngine e_;
+  static constexpr unsigned FADE = 240;   // samples
+  struct Was {
+    PianoEngine e;
+    unsigned at;   // samples of its fade done
+  };
+  std::vector<Was> was_;   // before each of the last rebuilds, the oldest first, until it has faded out
   double gain_;
   std::vector<Due> due_;
   std::vector<float> out_, sideOut_;

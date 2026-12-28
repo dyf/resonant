@@ -16,6 +16,7 @@ import { kick } from '../../src/instruments/kick.js';
 import { snare } from '../../src/instruments/snare.js';
 import { tom } from '../../src/instruments/tom.js';
 import { bass, guitar, CHORDS } from '../../src/instruments/strings.js';
+import { piano } from '../../src/instruments/piano.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
 import { PEDAL_RATES } from '../../src/instruments/gestures.js';
 import { PIECES } from '../../src/core/kit.js';
@@ -23,7 +24,7 @@ import { BASS_NECK, GUITAR_NECK } from '../../src/strings/necks.js';
 import { rt, skip, f64, withSettings, drum, strings } from '../engine.js';
 import { frozen } from '../fixtures/frozen.js';
 
-const ALL = [...Object.values(INSTRUMENTS), snare, kick, tom, bass, guitar];
+const ALL = [...Object.values(INSTRUMENTS), snare, kick, tom, bass, guitar, piano];
 
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /** Random settings for an instrument's controls: each in range, at an end now and then, or (some) left unset. */

@@ -110,6 +110,20 @@ test('session: notes, legato, bends and chords', { skip, timeout: 900000 }, asyn
   });
 });
 
+test('session: the piano: notes, its three pedals, and settings as it rings', { skip, timeout: 900000 }, async () => {
+  const note = (t, pitch, on = true, vel = 0.8) => ({ t, piece: 'piano', gesture: 'note', on, pitch, vel }), pedal = (t, value, which) => ({ t, piece: 'piano', gesture: 'pedal', value, ...(which && { which }) });
+  await same('piano', {
+    seconds: 1.4, seed: 2, kit: { piano: { hammers: 0.6 } },
+    events: [
+      note(0, 60), note(0.01, 64, true, 0.5), note(0.02, 28, true, 1), note(0.05, 105), note(0.2, 64, false),
+      pedal(0.25, 1), note(0.3, 60, false), note(0.32, 67), note(0.4, 67, false), pedal(0.5, 0.4), pedal(0.6, 0),
+      note(0.62, 72), pedal(0.65, 1, 'sostenuto'), note(0.7, 74), note(0.75, 72, false), note(0.75, 74, false), pedal(0.8, 1, 'soft'), note(0.82, 48),
+      { t: 0.85, piece: 'piano', set: { size: 0.8, age: 0.6 } }, note(0.9, 60, true, 1), pedal(1.0, 0, 'sostenuto'),
+      { t: 1.05, piece: 'piano', set: { simRate: 44100 } }, note(1.1, 62), note(1.2, 62, true, 0.3),
+    ],
+  });
+});
+
 test('session: another output rate, seed and tail', { skip, timeout: 900000 }, async () => {
   await same('44.1', { tail: 0.4, kit: { snare: { simRate: 96000 }, bass: {} }, events: [hit(0, 'snare'), hit(0.1, 'snare', 0.4), { t: 0.12, piece: 'bass', gesture: 'note', on: true, pitch: 36 }] }, { rate: 44100, seed: 77 });
 });

@@ -7,7 +7,7 @@ import resonant
 from together import once, rendered, together
 
 pytestmark = pytest.mark.side_by_side
-PIECES = {'bass': {}, 'guitar': {}, 'crash': {}, 'ride': {}, 'hihat': {'pedal': .72}}
+PIECES = {'bass': {}, 'guitar': {}, 'piano': {}, 'crash': {}, 'ride': {}, 'hihat': {'pedal': .72}}
 SECONDS = .25
 
 
@@ -17,6 +17,8 @@ def played(piece, seconds=SECONDS, **settings):
     if piece in ('bass', 'guitar'):   # two strings of it, the second pulled hard
         low = 28 if piece == 'bass' else 40
         s.note(piece, low, at=.01, velocity=.7).note(piece, low + 7, at=.05, velocity=1.)
+    elif piece == 'piano':            # a low key let go, one held
+        s.note(piece, 48, at=.01, velocity=.7).note(piece, 48, at=.08, on=False).note(piece, 60, at=.05, velocity=1.)
     else:
         s.strike(piece, 1., at=.01)
     x = np.asarray(rendered(s, seconds, stems=True).stems[piece], float)

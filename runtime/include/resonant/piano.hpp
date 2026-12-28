@@ -11,7 +11,7 @@
 //   sound     each mode as two microphones over the strings hear it at its own pitch (Rayleigh), less what comes round the rim
 //             from the underside
 //   dampers   felt lying across the strings of keys 1 to 68, by how much of each overtone moves under it; the pedals
-// Units SI; times in seconds. prototypes/piano has the model it was fitted with.
+// Units SI; times in seconds. Its values were fitted to recordings (fit/piano.py), its strings measured on them (fit/piano_wires.py).
 #pragma once
 #include <array>
 #include <memory>

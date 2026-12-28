@@ -66,6 +66,8 @@ nb::dict snapshot(Offline::Snapshot &&s) {
     strings.append(nb::make_tuple(st.fret, array(std::move(st.y), {n})));
   }
   d["strings"] = strings;
+  const bool keys = !G && v.u.size() == PIANO_KEYS && v.e.size() == PIANO_KEYS;
+  d["keys"] = keys ? nb::object(nb::make_tuple(array(std::move(v.u), {PIANO_KEYS}), array(std::move(v.e), {PIANO_KEYS}))) : nb::none();
   d["beater"] = v.beater ? nb::object(nb::make_tuple(v.beater->first, v.beater->second)) : nb::none();
   return d;
 }

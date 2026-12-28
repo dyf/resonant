@@ -661,6 +661,8 @@ fig.addEventListener('pointerup', lift);
 fig.addEventListener('pointercancel', lift);
 // the kit's keys work wherever the focus is (a control just clicked, say), except where typing goes
 const typing = (t) => t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'range');
+// a button clicked with the pointer gives the focus up, so that the space bar plays (one reached by the keyboard keeps it)
+document.addEventListener('click', (e) => { if (e.detail > 0) e.target.closest?.('button')?.blur(); });
 document.addEventListener('keydown', (e) => {
   if (e.repeat || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;   // (the browser's own shortcuts)
   if (e.code === 'Space') {

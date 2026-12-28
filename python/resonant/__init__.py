@@ -185,12 +185,13 @@ class Observation:
     backend: str
     engine: str            # grid, modes, asleep, ...
     asleep: bool
-    modes: int             # modes in use (the kick, toms, strings), else 0
+    modes: int             # modes in use (the kick, toms, strings, piano), else 0
     load: float            # simulating time over audio time, as last reported
     u: np.ndarray | None = None    # (G, G) displacement on the grid, row by row; None without a grid picture
     e: np.ndarray | None = None    # (G, G) energy (the picture's glow)
     strings: list[tuple] = field(default_factory=list)   # [(fret, y)]: a string instrument's strings
     beater: tuple | None = None    # the kick: (contact force, the beater's position)
+    keys: tuple | None = None      # the piano's 88 from the lowest: (1 where one is down, how hard its strings pull on the bridge, N)
 
 
 @dataclass

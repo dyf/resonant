@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .fits import Fit, Judge, level, pitch
+from .fits import Fit, judge as judge_of, level, pitch
 from .flac import write_wav
 from .loss import NAMES
 from .recordings import RECORDINGS, ROOT, SOURCES
@@ -58,7 +58,7 @@ def clip(x: np.ndarray, peak: float) -> np.ndarray:
 def write(fit: Fit, name: str, result: dict, out: Path) -> str:
     """The report into `out`; its text."""
     out.mkdir(parents=True, exist_ok=True)
-    judge = Judge(fit)
+    judge = judge_of(fit)
     values, before = result['values'], result['start']['values']
     commit = subprocess.run(['git', '-C', str(ROOT), 'describe', '--always', '--dirty'], capture_output=True, text=True).stdout.strip()
     used = {t: RECORDINGS[t] for s in fit.strokes for t in s.takes}
@@ -76,7 +76,7 @@ def write(fit: Fit, name: str, result: dict, out: Path) -> str:
     L += [f"| {p.id} | {before[p.id]:.4g} | {values[p.id]:.4g}{' (limit)' if p.id in limits else ''} | {p.low:.4g} | {p.high:.4g} | {p.why} |" for p in fit.params]
     row = lambda q: ' | '.join('-' if np.isnan(v) else f'{v:.{d}f}' for v, d in q)
     for s in fit.strokes:
-        real = judge.real[s.name]
+        real = judge.real[s.name][:1] if s.gesture == 'release' else judge.real[s.name]
         pad = lambda x: np.r_[x, np.zeros(max(0, int(s.heard * FS) - len(x)))]
         ours = {'REAL': pad(real[0]), 'ANOTHER-TAKE': pad(real[1]) if len(real) > 1 else None, 'NOW': pad(judge._end(fit.play(s), s.heard)), 'OURS': pad(judge._end(fit.play(s, values), s.heard))}
         ours = {k: x for k, x in ours.items() if x is not None}
@@ -84,6 +84,9 @@ def write(fit: Fit, name: str, result: dict, out: Path) -> str:
         for k, x in ours.items():
             t = judge.targets[s.name].terms(x)
             L.append(f"| {k} | {row([(t[n], 2) for n in NAMES])} | {judge.targets[s.name](x):.2f} | {pitch(x, fit.between(s) or (fit.lowest(s), 2000)):.0f} |")
+        if more := {k: e for k, v in (('NOW', None), ('OURS', values)) if (e := judge.extra(s, v))}:
+            L += ['', '| against the recording | ' + ' | '.join(f"{n}, {'cents' if n == 'cents' else 'dB'}" for n in more['OURS']) + ' |', '|---|' + '---|' * len(more['OURS'])]
+            L += [f"| {k} | {row([(v, 1) for v in e.values()])} |" for k, e in more.items()]
         L += ['', '| octave, Hz | ' + ' | '.join(map(str, OCTAVES)) + ' |', '|---|' + '---|' * len(OCTAVES)]
         L += [f'| {k}, level dB | {row([(v, 0) for v in bands(x)])} |' for k, x in ours.items()]
         L += [f'| {k}, 60 dB down, s | {row([(v, 2) for v in fades(x)])} |' for k, x in ours.items()]

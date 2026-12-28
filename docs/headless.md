@@ -121,7 +121,9 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
 | `strike` | drums, cymbals | `vel` 0 to 1 (1 if not given); `where` [x, y]: near that spot, scattered; or `u` [x, y]: exactly there (the centre is [0, 0], the rim 1 from it) |
 | `press` | drums, cymbals | `on`: a finger rests at `u`, or lifts; `rub` 0 to 1: how fast it moves |
 | `pedal` | hi-hat | `value` 0 (open) to 1 (closed); `fast`, `follow`: how quickly the rod goes there |
+| `pedal` | piano | `value` 0 (up) to 1 (down): the right pedal goes part way too; `which`: `sustain` (if not given), `sostenuto` or `soft` |
 | `foot` | hi-hat | `down`: the foot stamps the pedal (the chick), or lets it go |
+| `note` | piano | `on`: the key goes down, or is let go; `pitch` (a MIDI note, 21 to 108); `vel` |
 | `note` | bass, guitar | `on`; `pitch` (a MIDI note: bass 28 to 63, guitar 40 to 86), or string `s` and `fret`; `vel`; `slide`; `from`: the pitch still held that it is hammered (with `slide`: slid) to from, on its string |
 | `chord` | bass, guitar | `on`; `frets`: one a string from the lowest, `null` for a string not played; `vel`; `up`: an upstroke; `mute`: a scratch, the strings held still under the fretting hand |
 | `bend` | bass, guitar | `semis`, `vib`: semitones bent, and the vibrato's depth |
@@ -177,7 +179,8 @@ A Standard MIDI File plays as a score: `resonant-render`, `resonant render` and 
 where they take a score, and `resonant midi` (or `resonant.midi_score`) writes the score it makes, for editing. Its notes become gestures the way the page plays live MIDI (`src/app/midi.js`,
 with the pieces' `gm` notes and `cc` controllers in `src/core/kit.js`): channel 10 plays the drums by the
 General MIDI drum map (a strike lands where the piece's player hits, scattered, unless its note names a spot: a
-rim shot, the bell), channel 2 the guitar and every other channel the bass, by pitch; the pitch wheel bends two
+rim shot, the bell), channel 2 the guitar, channel 3 the piano (and any channel whose program is one of General MIDI's eight pianos, with
+controllers 64, 66 and 67 its pedals) and every other channel the bass, by pitch; the pitch wheel bends the strings two
 semitones either way and the mod wheel adds vibrato; a note no string or piece plays is left out, and how many is said; the foot controller (4) moves the hi-hat's pedal, and the
 pedal note (44) is a quick chick. Times follow the file's tempo map (or SMPTE frames). The kit is the pieces it
 plays, with their defaults: add settings to the written score to change them.
@@ -225,7 +228,7 @@ hi-hat and the cymbals on 48 live, finer grids being too slow for real time with
 `gridSize={"cpu": 44}` chooses another (the GPU takes an even one, the hi-hat a multiple of 4: the next below). The snare has no grid: its size is how high its bottom head goes, in kHz (17 offline, 6 live to
 begin with; `gridSize={"cpu": 8}`: 8), and it plays on the CPU even with `backend="gpu"`. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
-modes, a string instrument's strings, the kick's beater. Sims send one every 12 blocks (32 ms at 48 kHz); an
+modes, a string instrument's strings, the kick's beater, the piano's `keys`. Sims send one every 12 blocks (32 ms at 48 kHz); an
 observation is the latest by the end of the block its time falls in.
 
 For analysis, a piece's own state at any sample: `render(inspect=[times])` (or `{piece: times}`), then
@@ -319,6 +322,16 @@ offline render, the mean of three strokes at 0.7):
 | Loose (pedal 0.61) | 1.8, 1.3, 1.1 s | 1.6, 1.7, 1.4 s |
 | Open (pedal 0.58) | 2.8–7.9, 2.2–3.1, 1.7–1.8 s | 4.7, 2.3, 1.5 s |
 
+The piano is fitted to a Yamaha C5, the Salamander Grand Piano by Alexander Holm (CC BY 3.0), which had two microphones
+12 cm over its strings: nine notes from A0 to F♯7, soft and hard, and keys let go (`fit/piano.py`, [fitting.md](fitting.md)).
+
+| | here, against the recording |
+| --- | --- |
+| Overtones' pitches, the first ten | 0.3 to 3.8 cents off |
+| Overtones' levels, against each note's loudest four | 1 to 9 dB off |
+| Octaves' levels over a note's first 0.3 s, 125 Hz to 4 kHz | mostly within 6 dB |
+| A key let go, over 0.7 s | falls within 3 dB of it at C4 and D♯6, 6 at D♯3 |
+
 Still short of the real ones:
 - The kick's beater bounces on the head 100, 150 and 200 ms after the blow, where the recording has one long thump, and
   after 0.2 s it is too quiet. From 1.4 to 2.8 kHz a hard stroke is about 10 dB short of the recording.
@@ -338,6 +351,10 @@ Still short of the real ones:
 - The hi-hat's loudest single tones are not the recorded one's (590 and 1120 Hz open, where that has 1370 and 4460).
 - On the 72² grid the page plays it on, the hi-hat is duller above about 8 kHz than offline.
 - On the 36² grid the page plays them on without a GPU, the crash and ride lose most of their sizzle, above about 8 kHz.
+- The piano's wash, what sounds between a note's tones, is about right as the hammer lands, then dies away too soon: from 0.3 to 0.8 s
+  it is 10 to 30 dB short above 1 kHz. Its lowest octave has 5 to 10 dB too much at 250 Hz, and over 1 kHz.
+- Several of the piano's values ended at the end of what a real one's can be: its dampers' strength at the top, length, place
+  and how slowly they settle, the soundboard's thickness and the bass bridge's place. They sound right with the rest, but say little about that piano.
 - The crash's lows ring too long: about 10 s at 500 Hz against 5–7, and 10.3 s at 1 kHz.
 - The ride's stroke has 8 to 14 dB too much from 14 to 18 kHz in its first 10 ms. A fit held to that was nearer in numbers,
   and to the ear worse. Its 125 Hz octave is 6 dB over the loudest real ride's just after the stroke.

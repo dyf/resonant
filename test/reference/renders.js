@@ -11,8 +11,8 @@
  * Builds and runs need no float-exact match: a different compiler or vector width rounds differently. errorDb
  * says how far apart two renders are: the error's RMS over the reference's, in dB.
  *
- *   node test/reference/renders.js        rewrite the references from the current build (the engine's test build,
- *                                         npm run runtime)
+ *   node test/reference/renders.js [name ...]   rewrite the references (all, or these) from the current build (the engine's
+ *                                               test build, npm run runtime)
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -28,7 +28,7 @@ export const DIR = join(ROOT, 'test', 'reference', 'renders');
 const RATE = 48000;
 
 /** What each kind of piece plays: a stroke, a note, a chord. */
-export const playOf = (piece, t) => piece === 'bass' ? [{ t, piece, gesture: 'note', on: true, pitch: 40, vel: 0.9 }]
+export const playOf = (piece, t) => piece === 'bass' || piece === 'piano' ? [{ t, piece, gesture: 'note', on: true, pitch: 40, vel: 0.9 }]
   : piece === 'guitar' ? [{ t, piece, gesture: 'chord', on: true, frets: [0, 2, 2, 1, 0, 0], vel: 0.9 }]
   : [{ t, piece, gesture: 'strike', vel: 1 }];
 
@@ -123,12 +123,13 @@ export function bandError(ref, x) {
 
 if (isMainThread && process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(DIR, { recursive: true });
-  const sc = {};
+  const some = process.argv.slice(2), sc = some.length ? scales() : {};
   for (const [name, ch] of Object.entries(await renderAll())) {
+    if (some.length && !some.includes(name)) continue;
     let peak = 0;
     for (const c of ch) for (const v of c) peak = Math.max(peak, Math.abs(v));
     const g = peak < 1 ? 1 : 2 ** Math.ceil(Math.log2(peak * 1.01));
-    if (g !== 1) sc[name] = g;
+    if (g !== 1) sc[name] = g; else delete sc[name];
     writeFileSync(join(DIR, `${name}.wav`), wavBytes(ch.map((c) => c.map((v) => v / g)), RATE, { bits: 24 }));
     console.log(`${name}.wav  peak ${peak.toFixed(3)}${g !== 1 ? `, stored at 1/${g}` : ''}`);
   }
