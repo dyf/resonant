@@ -29,8 +29,11 @@ const startEngine = /[#?&]engine=(auto|gpu|cpu)/.exec(location.href)?.[1] ?? 'au
 let layout = /[#?&]view=(kit|piece)/.exec(location.href)?.[1] ?? (/[#&]bench\b/.test(location.hash) ? 'piece' : 'kit');
 const HINTS = {
   kit: 'Click a piece to play it and show its controls · click its name to see it alone · the keys play the kit',
-  piece: 'Bright = vibrating, dark lines = nodes · Space strikes at random · first click turns sound on',
+  grid: 'Bright = vibrating, dark lines = nodes · Space strikes at random · first click turns sound on',
+  strings: 'Click a string at a fret to play it · drag along the neck to slide, up or down to bend · first click turns sound on',
+  piano: 'Click a key, harder nearer its front, or drag along them · Space is the right pedal · first click turns sound on',
 };
+const showHint = () => { $('hint').textContent = layout === 'kit' ? HINTS.kit : HINTS[specOf(shared.inst).kind] ?? HINTS.grid; };
 const shared = { inst: layout === 'kit' ? 'snare' : 'drum', backend: startEngine, tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, room: 0.15, foot: false };
 // the voice on show
 let voice = null, paused = false;
@@ -193,7 +196,7 @@ window.autoGrids = () => Object.fromEntries([...voices].map(([i, v]) => [i, {   
 let showToken = 0;
 async function show(inst) {
   const token = ++showToken;
-  shared.inst = inst; ui = settingsFor(inst); syncControls();
+  shared.inst = inst; ui = settingsFor(inst); syncControls(); showHint();
   const v = drawable(voices.get(inst)) ? voices.get(inst) : await build(inst);
   if (!v || token !== showToken) return;
   voice = v;
@@ -214,7 +217,6 @@ async function configure() {
 async function setLayout(l, inst = shared.inst) {
   layout = l;
   pressSegment('layout', l);
-  $('hint').textContent = HINTS[l];
   if (l === 'kit') {
     await show(KIT_PIECES.includes(inst) ? inst : 'snare');
     buildKit();
@@ -836,7 +838,6 @@ $('clear').addEventListener('click', () => {
   pressSegment('engine', shared.backend);
   if (!gpu) { shared.backend = 'cpu'; pressSegment('engine', 'cpu'); for (const v of ['gpu', 'auto']) $('engine').querySelector(`[data-v=${v}]`).disabled = true; }
   pressSegment('layout', layout);
-  $('hint').textContent = HINTS[layout];
   await show(shared.inst);
   if (layout === 'kit') buildKit();
   if (voice?.backend === 'gpu') session.perform(shared.inst, { gesture: 'strike', u: [0.4, -0.2], vel: 0.5 });   // a gentle first ripple so the page isn't static

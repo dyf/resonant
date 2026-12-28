@@ -247,6 +247,7 @@ def test_strings_play(page, server, engine, inst):
     page.click(f'#inst button[data-v={inst}]')
     name = inst.capitalize()
     wait_status(page, f'{name} on the ' + ('CPU' if engine == 'cpu' else 'GPU'), timeout=120000)
+    assert 'Click a string' in page.inner_text('#hint')
     page.evaluate('scrollTo(0, 0)')                      # the picker's click scrolled the page
     box = page.locator('#fig').bounding_box()
     # the second string from the bottom at about the fifth fret (draw.js stringGeometry)
@@ -284,6 +285,7 @@ def test_piano_plays(page, server):
     wait_status(page, 'Drum on the')
     page.click('#inst button[data-v=piano]')
     wait_status(page, 'Piano on the CPU', timeout=120000)
+    assert 'Space is the right pedal' in page.inner_text('#hint')
     page.keyboard.press('q')                               # starts audio
     page.wait_for_function('() => { const v = kitVoices.get("piano"); return v && !v.busy; }', timeout=120000)
     page.wait_for_timeout(1500)
