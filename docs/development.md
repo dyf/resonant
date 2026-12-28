@@ -78,7 +78,8 @@ build-native/resonant-render examples/groove.json groove.wav --stems stems --bac
 uv venv ../resonant-env && uv pip install --python ../resonant-env ./python
 ```
 
-`dist/resonant-dev.html#bench` benchmarks every instrument on both engines.
+`dist/resonant-dev.html#bench` benchmarks every kind of instrument but the piano, on both engines (`docs/instruments.md` has the
+piano's speed).
 
 ## Releasing
 
@@ -134,8 +135,8 @@ src/
                         (worker threads), midi.js, draw.js, kit-view.js (the whole kit's layout), meter.js,
                         keyboard.js (the piano's keys), bench.js (dev build only), ui.html
                         (markup and styles)
-runtime/                the engine, in C++ (docs/native.md): src/ (the grid core, the drums' and strings' models,
-                        DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/
+runtime/                the engine, in C++ (docs/native.md): src/ (the grid core, the drums' and strings' models, the piano
+                        (piano.cpp, its step piano_step.cpp, its strings' measured pitches piano_wires.inc), DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/
                         (resonant-render), python/ (the Python module's C++), test/ (the test build's API,
                         the crew's test)
 python/                 the Python package: resonant.Session and the resonant command (docs/headless.md); songs.py
@@ -143,6 +144,7 @@ python/                 the Python package: resonant.Session and the resonant co
 docs/                   notation.md (the music notation), songs.md (songs from a seed), headless.md (scores, the command, Python), instruments.md (the physics),
                         development.md (this), native.md and band-engine.md (the plans, as a record)
 examples/               scores to render; passages/: short pieces in the notation, in different styles
+fit/                    fitting instruments to recordings (docs/fitting.md); keys.py, piano.py and piano_wires.py: the piano
 build/build.js          generate C; build the engine (runtime.js: Emscripten, and natively); esbuild bundles;
                         inline into one HTML
 test/

@@ -4,10 +4,12 @@ A physically modelled band: drums, cymbals and hi-hat, kick and toms, an electri
 grand piano. Every sound is the instrument itself (a head, a plate, a string) simulated at audio rate and heard through a
 virtual microphone or pickup. Nothing is a recording.
 
-It plays live in the browser, on the GPU (WebGPU) or the CPU (WebAssembly), with every piece vibrating on screen.
+It plays live in the browser, on the GPU (WebGPU) or the CPU (WebAssembly; the snare and the piano always there), with
+every piece vibrating on screen.
 The same engine also renders scores to WAV files, from the command line or from Python.
 
-Each instrument's physics is written once, in a small checked language, and compiled to both a GPU kernel and C.
+The physics is written once, in small checked languages, and compiled to both GPU kernels and C; the piano's, which needs
+one processor thread and no GPU, is C++.
 
 ## Play it in the browser
 
@@ -41,6 +43,7 @@ x64, Python 3.11 or later) and install it:
 ```sh
 pip install ./resonant-0.1.0-cp312-abi3-win_amd64.whl   # the file you downloaded
 resonant render examples/funk.txt -o funk.wav --spectrogram funk.png
+resonant render examples/piano.txt -o piano.wav
 resonant pieces --controls                      # every piece, its gestures, and what each control does
 ```
 
