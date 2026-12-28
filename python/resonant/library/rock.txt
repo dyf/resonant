@@ -1,0 +1,326 @@
+resonant 1
+# Driving rock in E minor: a riff, a verse on muted power chords, a wide-open chorus on the ride.
+set guitar drive=0.55 palm=0.2
+set bass hand=pick drive=0.35
+set hihat pedal=0.75
+bar 4/4 124 "intro"
+hihat X | X | X | X
+bass E1! - E1 E1 | - G1 - A1 | - - G1 - | E1 - D2:6 -
+guitar (0-2-2-x-x-x)! - x x | (3-5-5-x-x-x) - - (x-0-2-2-x-x) | - - (3-5-5-x-x-x) - | (0-2-2-x-x-x) - . .
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X | . | X
+kick X | . | X | .
+bass E1! - E1 E1 | - G1 - A1 | - - G1 - | E1 - D2:6 -
+guitar (0-2-2-x-x-x)! - x x | (3-5-5-x-x-x) - - (x-0-2-2-x-x) | - - (3-5-5-x-x-x) - | (0-2-2-x-x-x) - . .
+bar
+hihat X | X | X | X
+bass E1! - E1 E1 | - G1 - A1 | - - G1 - | E1 - D2:6 -
+guitar (0-2-2-x-x-x)! - x x | (3-5-5-x-x-x) - - (x-0-2-2-x-x) | - - (3-5-5-x-x-x) - | (0-2-2-x-x-x) - . .
+bar
+hihat X | . | . | .
+snare . | X.xx | xx.. | .
+tom1 . | . | ..xX | .
+floor . | . | . | xxXX
+kick X | . | X | X
+bass E1! - E1 E1 | - G1 - A1 | - - G1 - | E1 - D2:6 -
+guitar (0-2-2-x-x-x)! - x x | (3-5-5-x-x-x) - - (x-0-2-2-x-x) | - - (3-5-5-x-x-x) - | (0-2-2-x-x-x) - . .
+bar "verse"
+hihat 86 | 86 | 86 | 86
+snare . | X | . | X
+kick X | . | X | .
+bass E1 E1 | E1 E1 | E1 E1 | E1 G1
+guitar (0-2-2-x-x-x) x | (0-2-2-x-x-x) . | (0-2-2-x-x-x) x | (0-2-2-x-x-x) (0-2-2-x-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X..g | .g | X
+kick X | ...7 | X.7. | .
+bass C2 C2 | C2 C2 | D2 D2 | D2 B1
+guitar (x-3-5-5-x-x) x | (x-3-5-5-x-x) . | (x-5-7-7-x-x) x | (x-5-7-7-x-x) (x-5-7-7-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X | . | X
+kick X | . | X | .
+bass E1 E1 | E1 E1 | E1 E1 | E1 G1
+guitar (0-2-2-x-x-x) x | (0-2-2-x-x-x) . | (0-2-2-x-x-x) x | (0-2-2-x-x-x) (0-2-2-x-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X..g | .g | X
+kick X | ...7 | X.7. | .
+bass C2 C2 | C2 C2 | D2 D2 | D2 B1
+guitar (x-3-5-5-x-x) x | (x-3-5-5-x-x) . | (x-5-7-7-x-x) x | (x-5-7-7-x-x) (x-5-7-7-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X | . | X
+kick X | . | X | .
+bass E1 E1 | E1 E1 | E1 E1 | E1 G1
+guitar (0-2-2-x-x-x) x | (0-2-2-x-x-x) . | (0-2-2-x-x-x) x | (0-2-2-x-x-x) (0-2-2-x-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X..g | .g | X
+kick X | ...7 | X.7. | .
+bass C2 C2 | C2 C2 | D2 D2 | D2 B1
+guitar (x-3-5-5-x-x) x | (x-3-5-5-x-x) . | (x-5-7-7-x-x) x | (x-5-7-7-x-x) (x-5-7-7-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X | . | X
+kick X | . | X | .
+bass E1 E1 | E1 E1 | E1 E1 | E1 G1
+guitar (0-2-2-x-x-x) x | (0-2-2-x-x-x) . | (0-2-2-x-x-x) x | (0-2-2-x-x-x) (0-2-2-x-x-x)
+bar
+hihat X | . | . | .
+snare . | X.xx | xx.. | .
+tom1 . | . | ..xX | .
+floor . | . | . | xxXX
+kick X | . | X | X
+bass C2 C2 | C2 C2 | D2 D2 | D2 B1
+guitar (x-3-5-5-x-x) x | (x-3-5-5-x-x) . | (x-5-7-7-x-x) x | (x-5-7-7-x-x) (x-5-7-7-x-x)
+bar "chorus"
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+hihat X | . | . | .
+snare . | X.xx | xx.. | .
+tom1 . | . | ..xX | .
+floor . | . | . | xxXX
+kick X | . | X | X
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar "verse"
+hihat 86 | 86 | 86 | 86
+snare . | X | . | X
+kick X | . | X | .
+bass E1 E1 | E1 E1 | E1 E1 | E1 G1
+guitar (0-2-2-x-x-x) x | (0-2-2-x-x-x) . | (0-2-2-x-x-x) x | (0-2-2-x-x-x) (0-2-2-x-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X..g | .g | X
+kick X | ...7 | X.7. | .
+bass C2 C2 | C2 C2 | D2 D2 | D2 B1
+guitar (x-3-5-5-x-x) x | (x-3-5-5-x-x) . | (x-5-7-7-x-x) x | (x-5-7-7-x-x) (x-5-7-7-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X | . | X
+kick X | . | X | .
+bass E1 E1 | E1 E1 | E1 E1 | E1 G1
+guitar (0-2-2-x-x-x) x | (0-2-2-x-x-x) . | (0-2-2-x-x-x) x | (0-2-2-x-x-x) (0-2-2-x-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X..g | .g | X
+kick X | ...7 | X.7. | .
+bass C2 C2 | C2 C2 | D2 D2 | D2 B1
+guitar (x-3-5-5-x-x) x | (x-3-5-5-x-x) . | (x-5-7-7-x-x) x | (x-5-7-7-x-x) (x-5-7-7-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X | . | X
+kick X | . | X | .
+bass E1 E1 | E1 E1 | E1 E1 | E1 G1
+guitar (0-2-2-x-x-x) x | (0-2-2-x-x-x) . | (0-2-2-x-x-x) x | (0-2-2-x-x-x) (0-2-2-x-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X..g | .g | X
+kick X | ...7 | X.7. | .
+bass C2 C2 | C2 C2 | D2 D2 | D2 B1
+guitar (x-3-5-5-x-x) x | (x-3-5-5-x-x) . | (x-5-7-7-x-x) x | (x-5-7-7-x-x) (x-5-7-7-x-x)
+bar
+hihat 86 | 86 | 86 | 86
+snare . | X | . | X
+kick X | . | X | .
+bass E1 E1 | E1 E1 | E1 E1 | E1 G1
+guitar (0-2-2-x-x-x) x | (0-2-2-x-x-x) . | (0-2-2-x-x-x) x | (0-2-2-x-x-x) (0-2-2-x-x-x)
+bar
+hihat X | . | . | .
+snare . | X.xx | xx.. | .
+tom1 . | . | ..xX | .
+floor . | . | . | xxXX
+kick X | . | X | X
+bass C2 C2 | C2 C2 | D2 D2 | D2 B1
+guitar (x-3-5-5-x-x) x | (x-3-5-5-x-x) . | (x-5-7-7-x-x) x | (x-5-7-7-x-x) (x-5-7-7-x-x)
+bar "chorus"
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+hihat X | . | . | .
+snare . | X.xx | xx.. | .
+tom1 . | . | ..xX | .
+floor . | . | . | xxXX
+kick X | . | X | X
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar "solo"
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass E1 E1 | E1 E1 | G1 G1 | A1 A1
+guitar E4@B:9 - G4@B - | A4@B - -^2 - | -~0.4 - - - | G4@B hA4 - E4@B
+bar
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass E1 E1 | E1 E1 | G1 G1 | A1 A1
+guitar D4@G - E4@B - | G4@B:9 - - hA4 | /B4 -~0.5 - - | - - A4@B G4@B
+bar
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass E1 E1 | E1 E1 | G1 G1 | A1 A1
+guitar B4@e! - - D5@e | - B4@e - A4@e | - - G4@B - | E4@B -~0.4 - .
+bar
+hihat X | . | . | .
+snare . | X.xx | xx.. | .
+tom1 . | . | ..xX | .
+floor . | . | . | xxXX
+kick X | . | X | X
+bass E1 E1 | E1 E1 | G1 G1 | A1 A1
+guitar D4@G:9 - -^2 - | - -^0 D4@G B3@G | - A3@D - B3@G | - -~0.5 - .
+bar "chorus"
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+ride X7 | X7 | X7 | X7
+snare . | X | . | X..g
+kick X.7. | . | X.X. | ..7.
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar
+crash X | . | . | .
+ride .7 | X7 | X7 | X7
+snare . | X | . | X
+kick X.7. | . | X.X. | ..7.
+bass G1! - G1 | - G1 G1 G1 | D2 - D2 | - D2 D2 D2
+guitar (G)! - - | - - u(G) | (D)! - - | - u(D) (D)
+bar
+hihat X | . | . | .
+snare . | X.xx | xx.. | .
+tom1 . | . | ..xX | .
+floor . | . | . | xxXX
+kick X | . | X | X
+bass A1 - A1 | - A1 A1 A1 | C2 - C2 | - C2 D2 D#2
+guitar (x-0-2-2-1-0)! - - | - - u(x-0-2-2-1-0) | (C)! - - | - u(C) (C)
+bar 118 "end"
+crash X | . | . | .
+snare . | . | 3456 | 789X
+kick X | . | . | .
+bass E1! | - | - | .
+guitar (0-2-2-x-x-x)! | - | - | .
+bar 104
+crash X | . | . | .
+kick X | . | . | .
+bass E1! | - | - | .
+guitar (Em)! | - | -~0.2 | .

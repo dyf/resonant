@@ -76,6 +76,10 @@ void checkSetting(const std::string &id, const InstrumentDef &def, const std::st
   }
   if (key == "backend") {
     if (!v.isString() || (v.string() != "cpu" && v.string() != "gpu" && v.string() != "auto")) bad(what + " is 'cpu' or 'gpu', not " + v.dump());
+  } else if (key == "level") {
+    number(v, what, -60, 12);   // dB, a mixer's fader
+  } else if (key == "pan") {
+    number(v, what, -1, 1);
   } else if (key == "mic") {
     spot(v, what);
   } else if (key == "simRate") {

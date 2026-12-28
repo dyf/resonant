@@ -1,0 +1,284 @@
+resonant 1
+# A twelve-bar shuffle in A, played three times: walking bass, a guitar solo with bends in the middle, a turnaround.
+set guitar drive=0.4
+set hihat pedal=0.15
+bar 4/4 112 "intro"
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass E2:9 | G#2 | B2 | A2 . G#2:6
+guitar (x-7-9-9-x-x) . (x-7-9-9-x-x):6 | (x-7-9-11-x-x) . (x-7-9-11-x-x):6 | (x-7-9-9-x-x) . (x-7-9-9-x-x):6 | (x-7-9-11-x-x) . .
+bar
+ride 8 | . | . | .
+snare . | 9.7 | 778 | 9.X
+kick 9 | . | 8 | ..X
+bass A1 | C#2 | D2 | D#2 . E2:6
+guitar (5-7-7-6-5-5) | . | (0-2-2-1-0-0) . (0-2-2-1-0-0):6 | (0-2-2-1-0-0) . .
+bar "verse"
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass A1:9 | C#2 | E2 | F#2
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass G2 | F#2 | E2 | C#2 . D#2:6
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass A1:9 | C#2 | E2 | F#2
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass G2 | F#2 | E2 | C#2 . D#2:6
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass D2:9 | F#2 | A2 | B2
+guitar (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . (x-5-7-9-x-x):6 | (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass D2 | A1 | D2 | D#2 . E2:6
+guitar (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . (x-5-7-9-x-x):6 | (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . (x-5-7-9-x-x):6
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass A1:9 | C#2 | E2 | F#2
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass G2 | F#2 | E2 | C#2 . D#2:6
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass E2:9 | G#2 | B2 | A2 . G#2:6
+guitar (x-7-9-9-x-x) . (x-7-9-9-x-x):6 | (x-7-9-11-x-x) . (x-7-9-11-x-x):6 | (x-7-9-9-x-x) . (x-7-9-9-x-x):6 | (x-7-9-11-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass D2:9 | F#2 | A2 | B2
+guitar (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . (x-5-7-9-x-x):6 | (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass A1 | C#2 | D2 | D#2
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . .
+bar
+ride 8 | . | . | .
+snare . | 9.7 | 778 | 9.X
+kick 9 | . | 8 | ..X
+bass E2 | E1 | G#1 | B1 . G#1:6
+guitar (5-7-7-6-5-5) . . | . | (0-2-2-1-0-0) . (0-2-2-1-0-0):6 | (0-2-2-1-0-0) . .
+bar "solo"
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass A1:9 | C#2 | E2 | F#2
+guitar D4@G:9 - -^2 | - - C4@G | A3@G - - | -~0.4 - .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass G2 | F#2 | E2 | C#2 . D#2:6
+guitar . | A3@G . C4@G | hD4 - hC4 | A3@G . G3@D
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass A1:9 | C#2 | E2 | F#2
+guitar E4@B! - - | G4@B - E4@B | D4@G - hC4 | A3@G - .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass G2 | F#2 | E2 | C#2 . D#2:6
+guitar . . E4@B | G4@B:9 - -^1 | -~0.5 - - | - . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass D2:9 | F#2 | A2 | B2
+guitar A4@e:9 - F#4@B | - A4@e - | C5@e - A4@e | F#4@B - .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass D2 | A1 | D2 | D#2 . E2:6
+guitar D4@G^2 - - | -^0 - C4@G | A3@G - - | -~0.4 - .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass A1:9 | C#2 | E2 | F#2
+guitar C4@G /C#4 - | . . A3@G | C4@G /C#4 - | A3@G - .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass G2 | F#2 | E2 | C#2 . D#2:6
+guitar . | G3@D . A3@D | - . C4@G | hD4 - .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass E2:9 | G#2 | B2 | A2 . G#2:6
+guitar B4@e! - - | G#4@B - B4@e | D5@e - B4@e | G#4@B - .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass D2:9 | F#2 | A2 | B2
+guitar A4@e:9 - - | F#4@B - D4@G | C5@e:9^-1 -^0 - | A4@e - .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass A1 | C#2 | D2 | D#2
+guitar A4@B - G4@B | E4@B - D4@G | C4@G /C#4 - | A3@G - .
+bar
+ride 8 | . | . | .
+snare . | 9.7 | 778 | 9.X
+kick 9 | . | 8 | ..X
+bass E2 | E1 | G#1 | B1 . G#1:6
+guitar A3@G! - - | - . . | (0-2-2-1-0-0) . (0-2-2-1-0-0):6 | (0-2-2-1-0-0) . .
+bar "verse"
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass A1:9 | C#2 | E2 | F#2
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass G2 | F#2 | E2 | C#2 . D#2:6
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass A1:9 | C#2 | E2 | F#2
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass G2 | F#2 | E2 | C#2 . D#2:6
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass D2:9 | F#2 | A2 | B2
+guitar (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . (x-5-7-9-x-x):6 | (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass D2 | A1 | D2 | D#2 . E2:6
+guitar (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . (x-5-7-9-x-x):6 | (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . (x-5-7-9-x-x):6
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass A1:9 | C#2 | E2 | F#2
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass G2 | F#2 | E2 | C#2 . D#2:6
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass E2:9 | G#2 | B2 | A2 . G#2:6
+guitar (x-7-9-9-x-x) . (x-7-9-9-x-x):6 | (x-7-9-11-x-x) . (x-7-9-11-x-x):6 | (x-7-9-9-x-x) . (x-7-9-9-x-x):6 | (x-7-9-11-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare ..3 | 9.3 | ..3 | 9
+kick 9 | ..5 | 8 | .
+pedal . | f . . | . | f . .
+bass D2:9 | F#2 | A2 | B2
+guitar (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . (x-5-7-9-x-x):6 | (x-5-7-7-x-x) . (x-5-7-7-x-x):6 | (x-5-7-9-x-x) . .
+bar
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass A1 | C#2 | D2 | D#2
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . .
+bar
+ride 8 | . | . | .
+snare . | 9.7 | 778 | 9.X
+kick 9 | . | 8 | ..X
+bass E2 | E1 | G#1 | B1 . G#1:6
+guitar (5-7-7-6-5-5) . . | . | (0-2-2-1-0-0) . (0-2-2-1-0-0):6 | (0-2-2-1-0-0) . .
+bar "end"
+ride 8.6 | 8.6 | 8.6 | 8.6
+snare . | 9.3 | . | 9.3
+kick 9 | . | 8.4 | .
+pedal . | f . . | . | f . .
+bass A1:9 | C#2 | E2 | F#2
+guitar (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . (5-7-9-x-x-x):6 | (5-7-7-x-x-x) . (5-7-7-x-x-x):6 | (5-7-9-x-x-x) . .
+bar 108
+ride 8 | . | . | .
+snare . | . | . | 9.X
+kick 9 | . | . | 9.X
+bass A1 | . | . | A#1! . .
+guitar (5-7-7-6-5-5) . . | . | . | (6-8-6-7-6-6)! . .
+bar 72
+crash X | . | . | .
+kick X | . | . | .
+bass A1! | - | - | .
+guitar (5-7-5-6-5-5)! | - | -~0.3 | .

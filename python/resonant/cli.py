@@ -6,6 +6,8 @@
     resonant notation song.txt|score.json|song.mid [-o out.txt] [--score] [--tempo bpm] [--metre 3/4]   a text in the notation in
                                its standard spelling (or as a score, JSON), or a score's or MIDI file's times written in bars
     resonant compare truth.txt guess.txt [--tolerance 50] [--json]   how far a guessed score is from the true one
+    resonant songs -o dir [--count 10] [--first 1] [--seed 1] [--style blues] [--seconds 20-60] [--audio] [--stems] [--quick]
+                               [--rate 48000] [--bits 16|24|32] [--threads n] [--variety]   songs made from a seed, with their audio
     resonant pieces [--controls | --json]   the kit's pieces, their instruments, gestures and controls (what each does)
 
 The WAV files are byte for byte resonant-render's (float32, or PCM with --bits 16 or 24). Messages go to stderr;
@@ -13,12 +15,14 @@ errors exit with 1.
 """
 import argparse
 import json
+import os
 import sys
 import time
 import warnings
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from . import Session, __version__, _is_notation, compare_scores, instruments, midi_score, notation_score, pieces, standard_notation, write_notation, write_wav
+from . import Session, __version__, _is_notation, compare_scores, instruments, midi_score, notation_score, pieces, songs, standard_notation, write_notation, write_wav
 
 
 def _render(a) -> int:
@@ -103,6 +107,52 @@ def _compare(a) -> int:
     return 0
 
 
+QUICK = {'snare': 6, 'hihat': 48, 'crash': 48, 'ride': 48}   # the page's grids
+
+
+def _songs(a) -> int:
+    lo, dash, hi = a.seconds.partition('-')
+    try:
+        seconds = (float(lo), float(hi if dash else lo))
+    except ValueError:
+        raise ValueError(f'--seconds is a length or from-to (20-60), not {a.seconds!r}') from None
+    if a.count < 1 or a.first < 0 or a.threads < 0:
+        raise ValueError('--count is 1 or more, --first and --threads 0 or more')
+    made = {n: songs.song(a.seed, n, a.style, seconds) for n in range(a.first, a.first + a.count)}
+    d = Path(a.out)
+    d.mkdir(parents=True, exist_ok=True)
+    index = d / 'songs.jsonl'   # a line a song: those there already stay, unless made again
+    about = {e['file']: e for e in map(json.loads, index.read_text(encoding='utf-8').splitlines())} if index.exists() else {}
+    for n, m in made.items():
+        (d / f'{n:06d}.txt').write_text(m.text, encoding='utf-8', newline='\n')
+        about[f'{n:06d}.txt'] = {'file': f'{n:06d}.txt', 'seed': a.seed, 'number': n, **m.about}
+    index.write_text(''.join(json.dumps(e) + '\n' for _, e in sorted(about.items())), encoding='utf-8', newline='\n')
+    print(f'{len(made)} songs in {d}', file=sys.stderr)
+    if a.variety:
+        print(json.dumps(songs.variety(list(made.values())), indent=1))
+    if a.audio or a.stems:   # songs side by side: less waiting than one song's pieces side by side
+        cores = a.threads or os.cpu_count() or 1
+        at_once = min(cores, len(made))
+
+        def render(n: int) -> float:
+            s = Session(rate=a.rate, threads=max(1, cores // at_once)).load_score(made[n].text)
+            for p in set(s.kit) & set(QUICK) if a.quick else ():
+                s.add(p, gridSize={'cpu': QUICK[p]})
+            r = s.render(stems=a.stems)
+            write_wav(d / f'{n:06d}.wav', r.mix, r.rate, a.bits)
+            if a.stems:
+                (d / f'{n:06d}').mkdir(exist_ok=True)
+                for p, x in r.stems.items():
+                    write_wav(d / f'{n:06d}' / f'{p}.wav', x, r.rate, a.bits)
+            return r.seconds
+        t0, sound = time.perf_counter(), 0.0
+        with ThreadPoolExecutor(at_once) as ex:
+            for k, f in enumerate(as_completed([ex.submit(render, n) for n in made]), 1):
+                sound += f.result()
+                print(f'{k} of {len(made)} rendered: {sound:.0f} s of sound in {time.perf_counter() - t0:.0f} s', file=sys.stderr)
+    return 0
+
+
 def _pieces(a) -> int:
     if hasattr(sys.stdout, 'reconfigure'):   # the labels' ″ and the like: a pipe on Windows is cp1252 otherwise
         sys.stdout.reconfigure(encoding='utf-8')
@@ -170,6 +220,21 @@ def main(argv=None) -> int:
     c.add_argument('--tolerance', type=float, default=50, metavar='MS', help='how far apart in time two sounds can be and be the same (default 50)')
     c.add_argument('--json', action='store_true', help='as JSON')
     c.set_defaults(run=_compare)
+    g = sub.add_parser('songs', help='make songs from a seed, with their audio, to train on (docs/songs.md)')
+    g.add_argument('-o', '--out', metavar='DIR', required=True, help='where they go: 000001.txt, .wav, a folder of stems; songs.jsonl says what each is')
+    g.add_argument('--count', type=int, default=10, help='how many (default 10)')
+    g.add_argument('--first', type=int, default=1, metavar='N', help='the first one\'s number (default 1): the same seed and number is the same song')
+    g.add_argument('--seed', type=int, default=1, help='the seed (default 1)')
+    g.add_argument('--style', help='only from this song of the library (default: any): ' + ', '.join(sorted(p.stem for p in songs.LIBRARY.glob('*.txt'))))
+    g.add_argument('--seconds', default='20-60', help='about how long, from-to (default 20-60)')
+    g.add_argument('--audio', action='store_true', help='also a WAV file of each')
+    g.add_argument('--stems', action='store_true', help='also a WAV file a piece, before its level and pan (and the mix)')
+    g.add_argument('--quick', action='store_true', help='on the grids the page plays live: about five times as fast, the snare and cymbals a little duller')
+    g.add_argument('--rate', type=float, help='the audio\'s samples a second (default 48000)')
+    g.add_argument('--bits', type=int, choices=[16, 24, 32], default=16, help='16 (default), 24: PCM; 32: float')
+    g.add_argument('--threads', type=int, default=0, help='threads to render with (default 0: one per hardware thread)')
+    g.add_argument('--variety', action='store_true', help='say how varied they are, as JSON: styles, tempos, ways of playing, how alike the closest are')
+    g.set_defaults(run=_songs)
     p = sub.add_parser('pieces', help='list the kit\'s pieces')
     p.add_argument('--controls', action='store_true', help='with their controls: range, default and what each does')
     p.add_argument('--json', action='store_true', help='everything as JSON: gestures, and controls with their values')

@@ -1,0 +1,251 @@
+resonant 1
+# A twelve-bar jazz blues in F: ride and foot, a feathered kick, four in the bar on the bass, chords pushed off the beat.
+set guitar hand=finger drive=0 tone=0.25 pickup=0.1
+set bass tone=0.15 where=0.4
+set hihat pedal=0.12
+bar 4/4 168 "head"
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass F1 | A1 | C2 | D2
+guitar C4@G:7 . D4@G | - . F4@B | . . G#4@B | hA4 - F4@B
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+snare . | ..4 | . | 3
+bass A#1 | D2 | F2 | F#2
+guitar D4@G:7 - . | . . F4@B | G#4@B - F4@B | .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass F2 | D#2 | C2 | A1
+guitar C4@G:7 . D4@G | - . F4@B | . . G#4@B | hA4 - C5@e
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick . | ..6 | . | .
+snare ..3 | . | ..5 | .
+bass F1 | G1 | A1 | B1
+guitar A4@B - - | . | . | . . C5@e
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass A#1 | C2 | D2 | F2
+guitar A#4@e:8 . G#4@B | F4@B . D4@G | . | . . F4@B
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+snare . | ..4 | . | 3
+bass B1 | D2 | F2 | G#2
+guitar D4@G . B3@G | . | . . F4@B | G#4@B . F4@B
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass F2 | E2 | D#2 | D2
+guitar A4@e:8 - - | F4@B - C4@G | . | .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick . | ..6 | . | .
+snare ..3 | . | ..5 | .
+bass D2 | C2 | A1 | F#1
+guitar D4@G . F#4@B | A4@e - - | - . . | .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass G1 | A1 | A#1 | D2
+guitar A#4@e:8 . A4@e | G4@B . F4@B | D4@G . A#3@G | .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+snare . | ..4 | . | 3
+bass C2 | D2 | E2 | G2
+guitar C4@G . E4@B | G4@B . A#4@e | - - - | A4@e . G4@B
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass F2 | A2 | D2 | F#2
+guitar F4@B:8 - - | C4@G - - | D4@G - - | . . C4@G
+bar
+ride 7 | 8.5 | . | .
+snare . | ..5 | 5.6 | 667
+kick . | . | ..7 | .
+pedal . | f . . | . | .
+bass G2 | D2 | C2 | E2
+guitar A#3@G . G3@D | . . C4@G | - . . | .
+bar "solo"
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick . | ..6 | . | .
+snare ..3 | . | ..5 | .
+bass F2 | D2 | C2 | A1
+guitar . . (1-x-1-2-1-x):5 | . | . | (1-x-1-2-1-x):5 . .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass A#1 | A1 | G1 | G#1
+guitar (x-1-3-1-3-x):5 . . | . . (x-1-3-1-3-x):5 | . | . . (x-1-3-1-3-x):5
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+snare . | ..4 | . | 3
+bass A1 | C2 | F2 | D2
+guitar . . (1-x-1-2-1-x):5 | . | . | (1-x-1-2-1-x):5 . .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass C2 | B1 | A1 | A1
+guitar (1-x-1-2-1-x):5 . . | . . (1-x-1-2-1-x):5 | . | . . (1-x-1-2-1-x):5
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick . | ..6 | . | .
+snare ..3 | . | ..5 | .
+bass A#1 | D2 | F2 | D2
+guitar . . (x-1-3-1-3-x):5 | . | . | (x-1-3-1-3-x):5 . .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass B1 | G#1 | F1 | B1
+guitar (x-2-3-1-3-x):5 . . | . . (x-2-3-1-3-x):5 | . | . . (x-2-3-1-3-x):5
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+snare . | ..4 | . | 3
+bass C2 | F2 | A2 | F2
+guitar . . (1-x-1-2-1-x):5 | . | . | (1-x-1-2-1-x):5 . .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass D2 | F#2 | A2 | D2
+guitar (x-5-4-5-4-x):5 . . | . . (x-5-4-5-4-x):5 | . | . . (x-5-4-5-4-x):5
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick . | ..6 | . | .
+snare ..3 | . | ..5 | .
+bass G2 | F2 | D2 | A#1
+guitar . . (3-x-3-3-3-x):5 | . | . | (3-x-3-3-3-x):5 . .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass C2 | G1 | A#1 | B1
+guitar (x-3-2-3-3-x):5 . . | . . (x-3-2-3-3-x):5 | . | . . (x-3-2-3-3-x):5
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+snare . | ..4 | . | 3
+bass C2 | A1 | D2 | C2
+guitar . . (1-x-1-2-1-x):5 | . | . | (x-5-4-5-4-x):5 . .
+bar
+ride 7 | 8.5 | . | .
+snare . | ..5 | 5.6 | 667
+kick . | . | ..7 | .
+pedal . | f . . | . | .
+bass G1 | A#1 | C2 | E2
+guitar (3-x-3-3-3-x):5 . . | . . (3-x-3-3-3-x):5 | . | . . (x-3-2-3-1-x):5
+bar "head"
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass F1 | A1 | C2 | D2
+guitar C4@G:7 . D4@G | - . F4@B | . . G#4@B | hA4 - F4@B
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+snare . | ..4 | . | 3
+bass A#1 | D2 | F2 | F#2
+guitar D4@G:7 - . | . . F4@B | G#4@B - F4@B | .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass F2 | D#2 | C2 | A1
+guitar C4@G:7 . D4@G | - . F4@B | . . G#4@B | hA4 - C5@e
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick . | ..6 | . | .
+snare ..3 | . | ..5 | .
+bass F1 | G1 | A1 | B1
+guitar A4@B - - | . | . | . . C5@e
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass A#1 | C2 | D2 | F2
+guitar A#4@e:8 . G#4@B | F4@B . D4@G | . | . . F4@B
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+snare . | ..4 | . | 3
+bass B1 | D2 | F2 | G#2
+guitar D4@G . B3@G | . | . . F4@B | G#4@B . F4@B
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass F2 | E2 | D#2 | D2
+guitar A4@e:8 - - | F4@B - C4@G | . | .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick . | ..6 | . | .
+snare ..3 | . | ..5 | .
+bass D2 | C2 | A1 | F#1
+guitar D4@G . F#4@B | A4@e - - | - . . | .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass G1 | A1 | A#1 | D2
+guitar A#4@e:8 . A4@e | G4@B . F4@B | D4@G . A#3@G | .
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+snare . | ..4 | . | 3
+bass C2 | D2 | E2 | G2
+guitar C4@G . E4@B | G4@B . A#4@e | - - - | A4@e . G4@B
+bar
+ride 7 | 8.5 | 7 | 8.5
+pedal . | f . . | . | f . .
+kick 2 | 2 | 2 | 2
+bass F2 | A2 | D2 | F#2
+guitar F4@B:8 - - | C4@G - - | D4@G - - | . . C4@G
+bar
+ride 7 | 8.5 | . | .
+snare . | ..5 | 5.6 | 667
+kick . | . | ..7 | .
+pedal . | f . . | . | .
+bass G2 | D2 | C2 | E2
+guitar A#3@G . G3@D | . . C4@G | - . . | .
+bar 160 "end"
+ride 8 | 8.7 | . | .
+snare . | . | ..8 | .
+kick . | . | ..8 | .
+bass F2 | D2 | C2 . F1! | -
+guitar C4@G . D4@G | - . F4@B | . . (1-x-1-2-1-x)! | -
+bar 110
+crash 6 | . | . | .
+kick 5 | . | . | .
+bass F1 | - | - | .
+guitar (1-x-1-2-3-x):5 | - | - | .

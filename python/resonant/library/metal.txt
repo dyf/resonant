@@ -1,0 +1,313 @@
+resonant 1
+# Fast metal in E: palm-muted sixteenths, double kick, a half-time breakdown.
+set guitar drive=0.9 palm=0.55 mid=0.25
+set bass hand=pick drive=0.6
+set kick hard=1 damp=0.6
+set hihat pedal=0.7
+bar 4/4 158 "intro"
+hihat X | X | X | X
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (3-5-5-x-x-x)! - (2-4-4-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (1-3-3-x-x-x)! - (0-2-2-x-x-x)! -
+bar
+hihat X | X | X | X
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | G1! - F#1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (3-5-5-x-x-x)! - (2-4-4-x-x-x)! -
+bar
+snare XxxX | xxXx | . | .
+tom1 . | . | Xxxx | .
+tom2 . | . | . | Xx..
+floor . | . | . | ..XX
+kick 9.9. | 9.9. | 9.9. | 9999
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | F1! - E1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (1-3-3-x-x-x)! - (0-2-2-x-x-x)! -
+bar "verse"
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | G1! - F#1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (3-5-5-x-x-x)! - (2-4-4-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | F1! - E1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (1-3-3-x-x-x)! - (0-2-2-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | G1! - F#1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (3-5-5-x-x-x)! - (2-4-4-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | F1! - E1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (1-3-3-x-x-x)! - (0-2-2-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | G1! - F#1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (3-5-5-x-x-x)! - (2-4-4-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | F1! - E1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (1-3-3-x-x-x)! - (0-2-2-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | G1! - F#1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (3-5-5-x-x-x)! - (2-4-4-x-x-x)! -
+bar
+snare XxxX | xxXx | . | .
+tom1 . | . | Xxxx | .
+tom2 . | . | . | Xx..
+floor . | . | . | ..XX
+kick 9.9. | 9.9. | 9.9. | 9999
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | F1! - E1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (1-3-3-x-x-x)! - (0-2-2-x-x-x)! -
+bar "chorus"
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass E1! E1 | E1 E1 | E1 E1 | E1 E1
+guitar (0-2-2-x-x-x)! - | - - | (0-2-2-x-x-x) - | - (0-2-2-x-x-x)
+bar
+ride X | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass C2! C2 | C2 C2 | C2 C2 | C2 C2
+guitar (x-3-5-5-x-x)! - | - - | (x-3-5-5-x-x) - | - (x-3-5-5-x-x)
+bar
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass G1! G1 | G1 G1 | G1 G1 | G1 G1
+guitar (3-5-5-x-x-x)! - | - - | (3-5-5-x-x-x) - | - (3-5-5-x-x-x)
+bar
+ride X | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass D2! D2 | D2 D2 | D2 D2 | C2 B1
+guitar (x-5-7-7-x-x)! - | - - | (x-3-5-5-x-x)! - | (x-2-4-4-x-x)! -
+bar
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass E1! E1 | E1 E1 | E1 E1 | E1 E1
+guitar (0-2-2-x-x-x)! - | - - | (0-2-2-x-x-x) - | - (0-2-2-x-x-x)
+bar
+ride X | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass C2! C2 | C2 C2 | C2 C2 | C2 C2
+guitar (x-3-5-5-x-x)! - | - - | (x-3-5-5-x-x) - | - (x-3-5-5-x-x)
+bar
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass G1! G1 | G1 G1 | G1 G1 | G1 G1
+guitar (3-5-5-x-x-x)! - | - - | (3-5-5-x-x-x) - | - (3-5-5-x-x-x)
+bar
+snare XxxX | xxXx | . | .
+tom1 . | . | Xxxx | .
+tom2 . | . | . | Xx..
+floor . | . | . | ..XX
+kick 9.9. | 9.9. | 9.9. | 9999
+bass D2! D2 | D2 D2 | D2 D2 | C2 B1
+guitar (x-5-7-7-x-x)! - | - - | (x-3-5-5-x-x)! - | (x-2-4-4-x-x)! -
+bar "verse"
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | G1! - F#1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (3-5-5-x-x-x)! - (2-4-4-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | F1! - E1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (1-3-3-x-x-x)! - (0-2-2-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | G1! - F#1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (3-5-5-x-x-x)! - (2-4-4-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | F1! - E1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (1-3-3-x-x-x)! - (0-2-2-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | G1! - F#1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (3-5-5-x-x-x)! - (2-4-4-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | F1! - E1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (1-3-3-x-x-x)! - (0-2-2-x-x-x)! -
+bar
+hihat X | X | X | X
+snare . | X | . | X
+kick 9.99 | 9.99 | 9.99 | 9.99
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | G1! - F#1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (3-5-5-x-x-x)! - (2-4-4-x-x-x)! -
+bar
+snare XxxX | xxXx | . | .
+tom1 . | . | Xxxx | .
+tom2 . | . | . | Xx..
+floor . | . | . | ..XX
+kick 9.9. | 9.9. | 9.9. | 9999
+bass E1! E1 E1 E1 | E1 E1 E1 E1 | E1! - E1 E1 | F1! - E1! -
+guitar E2@E:9 E2@E:7 E2@E:7 E2@E:7 | E2@E:9 E2@E:7 E2@E:7 E2@E:7 | (0-2-2-x-x-x)! - E2@E:7 E2@E:7 | (1-3-3-x-x-x)! - (0-2-2-x-x-x)! -
+bar "chorus"
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass E1! E1 | E1 E1 | E1 E1 | E1 E1
+guitar (0-2-2-x-x-x)! - | - - | (0-2-2-x-x-x) - | - (0-2-2-x-x-x)
+bar
+ride X | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass C2! C2 | C2 C2 | C2 C2 | C2 C2
+guitar (x-3-5-5-x-x)! - | - - | (x-3-5-5-x-x) - | - (x-3-5-5-x-x)
+bar
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass G1! G1 | G1 G1 | G1 G1 | G1 G1
+guitar (3-5-5-x-x-x)! - | - - | (3-5-5-x-x-x) - | - (3-5-5-x-x-x)
+bar
+ride X | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass D2! D2 | D2 D2 | D2 D2 | C2 B1
+guitar (x-5-7-7-x-x)! - | - - | (x-3-5-5-x-x)! - | (x-2-4-4-x-x)! -
+bar
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass E1! E1 | E1 E1 | E1 E1 | E1 E1
+guitar (0-2-2-x-x-x)! - | - - | (0-2-2-x-x-x) - | - (0-2-2-x-x-x)
+bar
+ride X | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass C2! C2 | C2 C2 | C2 C2 | C2 C2
+guitar (x-3-5-5-x-x)! - | - - | (x-3-5-5-x-x) - | - (x-3-5-5-x-x)
+bar
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass G1! G1 | G1 G1 | G1 G1 | G1 G1
+guitar (3-5-5-x-x-x)! - | - - | (3-5-5-x-x-x) - | - (3-5-5-x-x-x)
+bar
+snare XxxX | xxXx | . | .
+tom1 . | . | Xxxx | .
+tom2 . | . | . | Xx..
+floor . | . | . | ..XX
+kick 9.9. | 9.9. | 9.9. | 9999
+bass D2! D2 | D2 D2 | D2 D2 | C2 B1
+guitar (x-5-7-7-x-x)! - | - - | (x-3-5-5-x-x)! - | (x-2-4-4-x-x)! -
+bar "breakdown" x3
+crash X | . | X | .
+snare . | . | X | .
+kick X..X | ..X. | X..X | ..X.
+bass E1! . . E1! | . . E1! . | F1! . . E1! | . . G1! .
+guitar (0-2-2-x-x-x)! . . (0-2-2-x-x-x)! | . . (0-2-2-x-x-x)! . | (1-3-3-x-x-x)! . . (0-2-2-x-x-x)! | . . (3-5-5-x-x-x)! .
+bar
+snare XxxX | xxXx | . | .
+tom1 . | . | Xxxx | .
+tom2 . | . | . | Xx..
+floor . | . | . | ..XX
+kick 9.9. | 9.9. | 9.9. | 9999
+bass E1! . . E1! | . . E1! . | F1! . . E1! | . . G1! .
+guitar (0-2-2-x-x-x)! . . (0-2-2-x-x-x)! | . . (0-2-2-x-x-x)! . | (1-3-3-x-x-x)! . . (0-2-2-x-x-x)! | . . (3-5-5-x-x-x)! .
+bar "chorus"
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass E1! E1 | E1 E1 | E1 E1 | E1 E1
+guitar (0-2-2-x-x-x)! - | - - | (0-2-2-x-x-x) - | - (0-2-2-x-x-x)
+bar
+ride X | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass C2! C2 | C2 C2 | C2 C2 | C2 C2
+guitar (x-3-5-5-x-x)! - | - - | (x-3-5-5-x-x) - | - (x-3-5-5-x-x)
+bar
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass G1! G1 | G1 G1 | G1 G1 | G1 G1
+guitar (3-5-5-x-x-x)! - | - - | (3-5-5-x-x-x) - | - (3-5-5-x-x-x)
+bar
+ride X | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass D2! D2 | D2 D2 | D2 D2 | C2 B1
+guitar (x-5-7-7-x-x)! - | - - | (x-3-5-5-x-x)! - | (x-2-4-4-x-x)! -
+bar
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass E1! E1 | E1 E1 | E1 E1 | E1 E1
+guitar (0-2-2-x-x-x)! - | - - | (0-2-2-x-x-x) - | - (0-2-2-x-x-x)
+bar
+ride X | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass C2! C2 | C2 C2 | C2 C2 | C2 C2
+guitar (x-3-5-5-x-x)! - | - - | (x-3-5-5-x-x) - | - (x-3-5-5-x-x)
+bar
+crash X | . | . | .
+ride . | X | X | X
+snare . | X | . | X
+kick 9999 | 9999 | 9999 | 9999
+bass G1! G1 | G1 G1 | G1 G1 | G1 G1
+guitar (3-5-5-x-x-x)! - | - - | (3-5-5-x-x-x) - | - (3-5-5-x-x-x)
+bar
+snare XxxX | xxXx | . | .
+tom1 . | . | Xxxx | .
+tom2 . | . | . | Xx..
+floor . | . | . | ..XX
+kick 9.9. | 9.9. | 9.9. | 9999
+bass D2! D2 | D2 D2 | D2 D2 | C2 B1
+guitar (x-5-7-7-x-x)! - | - - | (x-3-5-5-x-x)! - | (x-2-4-4-x-x)! -
+bar "end"
+crash X | . | X | .
+snare . | . | X | .
+kick X..X | ..X. | X..X | ..X.
+bass E1! . . E1! | . . E1! . | F1! . . E1! | . . G1! .
+guitar (0-2-2-x-x-x)! . . (0-2-2-x-x-x)! | . . (0-2-2-x-x-x)! . | (1-3-3-x-x-x)! . . (0-2-2-x-x-x)! | . . (3-5-5-x-x-x)! .
+bar
+crash X | . | . | choke
+kick X | . | . | .
+bass E1! | - | - | .
+guitar (0-2-2-x-x-x)! | - | - | .

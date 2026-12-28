@@ -104,7 +104,7 @@ class Mixer : public Audio {
   }
   void setGain(double g);
   void setRoom(double v);
-  void setMix(const std::string &id, double gain, double pan) { levels_[id] = {gain, pan}; }
+  void setMix(const std::string &id, double gain, double pan) { Level &l = levels_[id]; l.gain = gain; l.pan = pan; }
   /** Add (or replace, in its place) a voice's sim. */
   Source *add(const std::string &id, std::unique_ptr<Source> sim);
   Source *source(const std::string &id);
@@ -134,6 +134,7 @@ class Mixer : public Audio {
  private:
   struct Level {
     double gain = 1, pan = 0;
+    std::optional<std::pair<double, double>> was;   // the gains its last block ended on: a move from them takes a block
   };
   /** A voice in the mix: its sim, its block, and what it reported while the voices ran (passed on after). */
   struct Entry {
@@ -227,7 +228,7 @@ class Voice {
   std::string backend = "cpu";
   bool busy = true;
   int cfg = 0;
-  double gain = 1, pan = 0;
+  double gain = 1;   // the piece's place in the kit's mix; its fader (level, pan) is a setting
 
   /** Build (or rebuild) for the settings; false if superseded. */
   virtual bool configure(std::shared_ptr<Settings> ui, std::array<double, 2> mic) = 0;
@@ -237,6 +238,8 @@ class Voice {
   /** One of the voice's setters by name (a control's `on`: setBeater, setKickMic, setStrings, setAmp). */
   virtual void call(std::string_view) {}
   virtual void setMic(std::array<double, 2>) {}
+  /** Its level and pan to the mix. */
+  void postMix();
   virtual void clear() {}
   /** Simulate ahead of the clock (the GPU's voices; the CPU's run in the mix). */
   virtual void tick(const Clock &) {}
@@ -272,7 +275,6 @@ class Voice {
   /** The rod's target from the pedal and the foot (the foot holds it down), and the rate it moves at. */
   std::optional<std::pair<double, double>> rodAt(double rate) const;
   void moveRod(double rate);
-  void postMix();
   Audio &audio();
   double rand();
   /** The piece this voice plays. */
@@ -305,7 +307,7 @@ class GpuHost {
 
 /** What any piece's settings may name beside its instrument's controls (Session::set reads them; checkSettings,
  * resonant/score.hpp, checks names against them). */
-inline constexpr std::array<const char *, 4> ANY_PIECE_SETTINGS{"backend", "mic", "gridSize", "simRate"};
+inline constexpr std::array<const char *, 6> ANY_PIECE_SETTINGS{"level", "pan", "backend", "mic", "gridSize", "simRate"};
 /** What a set event may name besides: the master's. */
 inline constexpr std::array<const char *, 2> MASTER_SETTINGS{"vol", "room"};
 

@@ -789,7 +789,7 @@ between steps.
     - *Names checked where they are named.* A piece or setting the kit doesn't have is a `ValueError` from
       `add`, `set`, `strike`, `note`, `gesture`, `load_score` and the running render's methods, naming what is
       wrong and what there is. A piece's settings are its instrument's controls and `backend`, `mic`,
-      `gridSize`, `simRate` (what `Session::set` reads); a `set` event may name the master's `vol` and `room`.
+      `gridSize`, `simRate` (later `level` and `pan` too; what `Session::set` reads); a `set` event may name the master's `vol` and `room`.
       Before, an unknown piece failed at the render and an unknown setting was kept and ignored.
     - `Session.master_` is `master_settings`; `resonant.write_wav(path, audio, rate, bits)` writes the
       command's bytes (it uses it now); `resonant.__version__` (`python/pyproject.toml` reads it from there;

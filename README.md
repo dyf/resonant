@@ -79,6 +79,7 @@ that says what's allowed, never silence. MIDI files render too.
 ## Documentation
 
 - [docs/notation.md](docs/notation.md): the music notation, a plain text of bars and beats that plays as a score.
+- [docs/songs.md](docs/songs.md): making any number of songs from a seed, with their audio, to train on.
 - [docs/headless.md](docs/headless.md): JSON scores, gestures, MIDI, the command and the Python API, and
   how the kit compares with recordings of real instruments.
 - [docs/fitting.md](docs/fitting.md): fitting an instrument's physical values to recordings.

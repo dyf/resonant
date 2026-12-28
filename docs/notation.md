@@ -41,6 +41,8 @@ It plays wherever a score does: `resonant render song.txt`, `resonant-render son
 - **`|` goes between beats.** The steps in a beat divide it evenly, however many there are: `x` is a quarter note, `xxx` a
   triplet, `7 . . 5` two sixteenths. So a triplet can stand beside sixteenths, and a miscounted beat is an error that says
   which.
+- **Louder and softer** are the strokes' own strengths: a crescendo is numbers that rise. There is no sign for it, as
+  there is none for swing, so there is one way to write what is played.
 - **A bar with its own tempo** is how time drifts: `bar 118.4`. **A pickup** is a short first bar.
 - **A piece without a line** in a bar plays nothing there, and what rang on it stops at the bar.
 - **Two lines for one piece** in a bar are two voices: a bass under a tune on the guitar.

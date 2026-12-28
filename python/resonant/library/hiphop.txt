@@ -1,0 +1,161 @@
+resonant 1
+# A slow head-nodder in C minor: a heavy kick, a cracking snare, one bass figure, a chopped guitar phrase.
+set guitar hand=finger drive=0 tone=0.3
+set bass tone=0.05 age=0.9 pickup=0
+set kick tension=0.2
+set snare tension=0.75 damp=0.3
+set hihat pedal=0.9
+bar 4/4 86 "intro" x2
+guitar D#4@B:7 - . G4@e | - . F4@e - | D#4@B - C4@G - | . . A#3@G .
+bar "verse"
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass C2! - . . | . . . C2 | D#2 - . . | F2 . D#2 .
+guitar D#4@B:7 - . G4@e | - . F4@e - | D#4@B - C4@G - | . . A#3@G .
+bar
+hihat 7575 | 7575 | 7535 | 7575
+snare . | X | ...3 | X
+kick X..8 | . | ..XX | .
+bass C2! - . . | . . . G1 | A#1 - . . | . . B1 .
+guitar C4@G:7 - - . | . | . . D#4@B - | D4@B - C4@G .
+bar
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass C2! - . . | . . . C2 | D#2 - . . | F2 . D#2 .
+guitar D#4@B:7 - . G4@e | - . F4@e - | D#4@B - C4@G - | . . A#3@G .
+bar
+hihat 7575 | 7575 | 7535 | 7575
+snare . | X | ...3 | X
+kick X..8 | . | ..XX | .
+bass C2! - . . | . . . G1 | A#1 - . . | . . B1 .
+guitar C4@G:7 - - . | . | . . D#4@B - | D4@B - C4@G .
+bar
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass C2! - . . | . . . C2 | D#2 - . . | F2 . D#2 .
+guitar D#4@B:7 - . G4@e | - . F4@e - | D#4@B - C4@G - | . . A#3@G .
+bar
+hihat 7575 | 7575 | 7535 | 7575
+snare . | X | ...3 | X
+kick X..8 | . | ..XX | .
+bass C2! - . . | . . . G1 | A#1 - . . | . . B1 .
+guitar C4@G:7 - - . | . | . . D#4@B - | D4@B - C4@G .
+bar
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass C2! - . . | . . . C2 | D#2 - . . | F2 . D#2 .
+guitar D#4@B:7 - . G4@e | - . F4@e - | D#4@B - C4@G - | . . A#3@G .
+bar
+hihat 7575 | 7575 | 7 | .
+snare . | X | ..X. | X.XX
+kick X..8 | . | X | .
+bass C2! - . . | . . . G1 | A#1 - . . | . . B1 .
+guitar C4@G:7 - - . | . | . . D#4@B - | D4@B - C4@G .
+bar "hook"
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass G#1! - . . | . . . G#1 | A#1 - . . | A#1 . . .
+guitar (4-6-6-5-4-4):7 - - - | - . . . | (6-8-8-7-6-6):7 - - - | - . . .
+bar
+hihat 7575 | 7575 | 7535 | 7575
+snare . | X | ...3 | X
+kick X..8 | . | ..XX | .
+bass C2! - . . | . . . C2 | C2 - . . | G1 . A#1 .
+guitar (x-3-5-5-4-3):7 - - - | - - - . | . . (x-x-5-5-4-3):6 . | . . (x-x-5-5-4-3):6 .
+bar
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass G#1! - . . | . . . G#1 | A#1 - . . | A#1 . . .
+guitar (4-6-6-5-4-4):7 - - - | - . . . | (6-8-8-7-6-6):7 - - - | - . . .
+bar
+hihat 7575 | 7575 | 7 | .
+snare . | X | ..X. | X.XX
+kick X..8 | . | X | .
+bass C2! - . . | . . . C2 | C2 - . . | G1 . A#1 .
+guitar (x-3-5-5-4-3):7 - - - | - - - . | . . (x-x-5-5-4-3):6 . | . . (x-x-5-5-4-3):6 .
+bar "verse"
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass C2! - . . | . . . C2 | D#2 - . . | F2 . D#2 .
+guitar D#4@B:7 - . G4@e | - . F4@e - | D#4@B - C4@G - | . . A#3@G .
+bar
+hihat 7575 | 7575 | 7535 | 7575
+snare . | X | ...3 | X
+kick X..8 | . | ..XX | .
+bass C2! - . . | . . . G1 | A#1 - . . | . . B1 .
+guitar C4@G:7 - - . | . | . . D#4@B - | D4@B - C4@G .
+bar
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass C2! - . . | . . . C2 | D#2 - . . | F2 . D#2 .
+guitar D#4@B:7 - . G4@e | - . F4@e - | D#4@B - C4@G - | . . A#3@G .
+bar
+hihat 7575 | 7575 | 7535 | 7575
+snare . | X | ...3 | X
+kick X..8 | . | ..XX | .
+bass C2! - . . | . . . G1 | A#1 - . . | . . B1 .
+guitar C4@G:7 - - . | . | . . D#4@B - | D4@B - C4@G .
+bar
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass C2! - . . | . . . C2 | D#2 - . . | F2 . D#2 .
+guitar D#4@B:7 - . G4@e | - . F4@e - | D#4@B - C4@G - | . . A#3@G .
+bar
+hihat 7575 | 7575 | 7535 | 7575
+snare . | X | ...3 | X
+kick X..8 | . | ..XX | .
+bass C2! - . . | . . . G1 | A#1 - . . | . . B1 .
+guitar C4@G:7 - - . | . | . . D#4@B - | D4@B - C4@G .
+bar
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass C2! - . . | . . . C2 | D#2 - . . | F2 . D#2 .
+guitar D#4@B:7 - . G4@e | - . F4@e - | D#4@B - C4@G - | . . A#3@G .
+bar
+hihat 7575 | 7575 | 7 | .
+snare . | X | ..X. | X.XX
+kick X..8 | . | X | .
+bass C2! - . . | . . . G1 | A#1 - . . | . . B1 .
+guitar C4@G:7 - - . | . | . . D#4@B - | D4@B - C4@G .
+bar "break" x2
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass C2! - . . | . . . C2 | D#2 - . . | F2 . D#2 .
+bar "hook"
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass G#1! - . . | . . . G#1 | A#1 - . . | A#1 . . .
+guitar (4-6-6-5-4-4):7 - - - | - . . . | (6-8-8-7-6-6):7 - - - | - . . .
+bar
+hihat 7575 | 7575 | 7535 | 7575
+snare . | X | ...3 | X
+kick X..8 | . | ..XX | .
+bass C2! - . . | . . . C2 | C2 - . . | G1 . A#1 .
+guitar (x-3-5-5-4-3):7 - - - | - - - . | . . (x-x-5-5-4-3):6 . | . . (x-x-5-5-4-3):6 .
+bar
+hihat 7575 | 7575 | 7575 | 75.7
+snare . | X | . | X
+kick X..8 | . | ..X. | .8..
+bass G#1! - . . | . . . G#1 | A#1 - . . | A#1 . . .
+guitar (4-6-6-5-4-4):7 - - - | - . . . | (6-8-8-7-6-6):7 - - - | - . . .
+bar
+hihat 7575 | 7575 | 7 | .
+snare . | X | ..X. | X.XX
+kick X..8 | . | X | .
+bass C2! - . . | . . . C2 | C2 - . . | G1 . A#1 .
+guitar (x-3-5-5-4-3):7 - - - | - - - . | . . (x-x-5-5-4-3):6 . | . . (x-x-5-5-4-3):6 .
+bar "end"
+kick X | . | . | .
+bass C2! | - | - | .
+guitar (x-3-5-3-4-3):6 | - | - | .

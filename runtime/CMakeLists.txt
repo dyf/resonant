@@ -156,7 +156,8 @@ if(NOT EMSCRIPTEN)
       find_package(nanobind CONFIG REQUIRED)
       set(PY_OUT "${CMAKE_BINARY_DIR}/python/resonant")
       set(PY_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__init__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/cli.py"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/picture.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/compare.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/beats.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/py.typed")
+        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/__main__.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/picture.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/compare.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/beats.py" "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/songs.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/py.typed")
       # in a wheel, Python's stable ABI: one for every Python from 3.12 (python/pyproject.toml wheel.py-api; before
       # that nanobind builds for the one Python)
       if(SKBUILD)
@@ -178,7 +179,14 @@ if(NOT EMSCRIPTEN)
         target_link_options(_resonant PRIVATE -static)   # only Python's DLL, the C runtime's and Dawn's
       endif()
       # the package's Python files beside it, copied again whenever one changes (not only when the module relinks)
+      file(GLOB PY_LIBRARY CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../python/resonant/library/*.txt")   # songs.py's
       set(PY_COPIED "")
+      foreach(src ${PY_LIBRARY})
+        get_filename_component(name "${src}" NAME)
+        add_custom_command(OUTPUT "${PY_OUT}/library/${name}" COMMAND ${CMAKE_COMMAND} -E make_directory "${PY_OUT}/library"
+          COMMAND ${CMAKE_COMMAND} -E copy_if_different "${src}" "${PY_OUT}/library/${name}" DEPENDS "${src}")
+        list(APPEND PY_COPIED "${PY_OUT}/library/${name}")
+      endforeach()
       foreach(src ${PY_SOURCES})
         get_filename_component(name "${src}" NAME)
         add_custom_command(OUTPUT "${PY_OUT}/${name}" COMMAND ${CMAKE_COMMAND} -E copy_if_different "${src}" "${PY_OUT}/${name}"

@@ -1,0 +1,247 @@
+resonant 1
+# Seven eighths to the bar, two and two and three, with a straight four-four chorus.
+set guitar drive=0.35
+set bass hand=pick drive=0.25
+set hihat pedal=0.78
+bar 7/8 252 "intro"
+hihat 8 | 6 | 8 | 6 | 8 | 6 | 6
+snare . | . | 9 | . | . | . | 9
+kick 9 | . | . | . | 9 | 6 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | B3@G:8 | A3@G:6 | F#3@D:6
+bar
+hihat 8 | 6 | 8 | 6 | 8 | 6 | 6
+snare . | . | 9 | . | . | . | 9
+kick 9 | . | . | . | 9 | 6 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | D4@B:8 | A3@G:6 | F#3@D:6
+bar
+hihat 8 | 6 | 8 | 6 | 8 | 6 | 6
+snare . | . | 9 | . | . | . | 9
+kick 9 | . | . | . | 9 | 6 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | B3@G:8 | A3@G:6 | F#3@D:6
+bar
+hihat 8 | . | . | . | . | . | .
+snare . | . | 9 | 77 | . | . | .
+tom1 . | . | . | . | 88 | . | .
+tom2 . | . | . | . | . | 88 | .
+floor . | . | . | . | . | . | 9X
+kick 9 | . | . | . | 9 | . | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | D4@B:8 | A3@G:6 | F#3@D:6
+bar "verse"
+hihat 8 | 6 | 8 | 6 | 8 | 6 | 6
+snare . | . | 9 | . | . | . | 9
+kick 9 | . | . | . | 9 | 6 | .
+bass B1! | - | F#2:6 | - | A2 | B2 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | B3@G:8 | A3@G:6 | F#3@D:6
+bar
+ride 8 | 6 | 8@bell | 6 | 8 | 6 | 8@bell
+snare . | . | 9 | .3 | . | . | 9
+kick 9 | .7 | . | . | 9 | 7 | .
+bass B1! | - | F#2:6 | - | E2 | D2 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | D4@B:8 | A3@G:6 | F#3@D:6
+bar
+hihat 8 | 6 | 8 | 6 | 8 | 6 | 6
+snare . | . | 9 | . | . | . | 9
+kick 9 | . | . | . | 9 | 6 | .
+bass G1! | - | D2:6 | - | F#2 | G2 | .
+guitar G2@E:8 | D3@A:6 | G3@D:7 | B3@G:6 | D4@B:8 | B3@G:6 | G3@D:6
+bar
+ride 8 | 6 | 8@bell | 6 | 8 | 6 | 8@bell
+snare . | . | 9 | .3 | . | . | 9
+kick 9 | .7 | . | . | 9 | 7 | .
+bass A1! | - | E2:6 | - | C#2 | A1 | .
+guitar A2@E:8 | E3@A:6 | A3@D:7 | C#4@G:6 | E4@B:8 | C#4@G:6 | A3@D:6
+bar
+hihat 8 | 6 | 8 | 6 | 8 | 6 | 6
+snare . | . | 9 | . | . | . | 9
+kick 9 | . | . | . | 9 | 6 | .
+bass B1! | - | F#2:6 | - | A2 | B2 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | B3@G:8 | A3@G:6 | F#3@D:6
+bar
+ride 8 | 6 | 8@bell | 6 | 8 | 6 | 8@bell
+snare . | . | 9 | .3 | . | . | 9
+kick 9 | .7 | . | . | 9 | 7 | .
+bass B1! | - | F#2:6 | - | E2 | D2 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | D4@B:8 | A3@G:6 | F#3@D:6
+bar
+hihat 8 | 6 | 8 | 6 | 8 | 6 | 6
+snare . | . | 9 | . | . | . | 9
+kick 9 | . | . | . | 9 | 6 | .
+bass G1! | - | D2:6 | - | F#2 | G2 | .
+guitar G2@E:8 | D3@A:6 | G3@D:7 | B3@G:6 | D4@B:8 | B3@G:6 | G3@D:6
+bar
+hihat 8 | . | . | . | . | . | .
+snare . | . | 9 | 77 | . | . | .
+tom1 . | . | . | . | 88 | . | .
+tom2 . | . | . | . | . | 88 | .
+floor . | . | . | . | . | . | 9X
+kick 9 | . | . | . | 9 | . | .
+bass A1! | - | E2:6 | - | C#2 | A1 | .
+guitar A2@E:8 | E3@A:6 | A3@D:7 | C#4@G:6 | E4@B:8 | C#4@G:6 | A3@D:6
+bar 4/4 126 "chorus"
+crash 9 | . | . | .
+ride .6 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass G1 G1 | G1 G1 | A1 A1 | A1 A1
+guitar (3-5-5-x-x-x)! - | - u(3-5-5-x-x-x) | (x-0-2-2-x-x)! - | - u(x-0-2-2-x-x)
+bar
+ride 86 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass B1 B1 | B1 B1 | B1 A1 | F#1 A1
+guitar (x-2-4-4-x-x)! - | - u(x-2-4-4-x-x) | - u(x-2-4-4-x-x) | (x-2-4-4-x-x) .
+bar
+crash 9 | . | . | .
+ride .6 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass G1 G1 | G1 G1 | A1 A1 | A1 A1
+guitar (3-5-5-x-x-x)! - | - u(3-5-5-x-x-x) | (x-0-2-2-x-x)! - | - u(x-0-2-2-x-x)
+bar
+ride 86 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass B1 B1 | B1 B1 | B1 A1 | F#1 A1
+guitar (x-2-4-4-x-x)! - | - u(x-2-4-4-x-x) | - u(x-2-4-4-x-x) | (x-2-4-4-x-x) .
+bar
+crash 9 | . | . | .
+ride .6 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass G1 G1 | G1 G1 | A1 A1 | A1 A1
+guitar (3-5-5-x-x-x)! - | - u(3-5-5-x-x-x) | (x-0-2-2-x-x)! - | - u(x-0-2-2-x-x)
+bar
+ride 86 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass B1 B1 | B1 B1 | B1 A1 | F#1 A1
+guitar (x-2-4-4-x-x)! - | - u(x-2-4-4-x-x) | - u(x-2-4-4-x-x) | (x-2-4-4-x-x) .
+bar
+crash 9 | . | . | .
+ride .6 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass G1 G1 | G1 G1 | A1 A1 | A1 A1
+guitar (3-5-5-x-x-x)! - | - u(3-5-5-x-x-x) | (x-0-2-2-x-x)! - | - u(x-0-2-2-x-x)
+bar
+snare X | X.xx | . | .
+tom1 . | . | xxxx | .
+floor . | . | . | X.X.
+kick X | . | X | X
+bass B1 B1 | B1 B1 | B1 A1 | F#1 A1
+guitar (x-2-4-4-x-x)! - | - u(x-2-4-4-x-x) | - u(x-2-4-4-x-x) | (x-2-4-4-x-x) .
+bar 7/8 252 "verse"
+hihat 8 | 6 | 8 | 6 | 8 | 6 | 6
+snare . | . | 9 | . | . | . | 9
+kick 9 | . | . | . | 9 | 6 | .
+bass B1! | - | F#2:6 | - | A2 | B2 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | B3@G:8 | A3@G:6 | F#3@D:6
+bar
+ride 8 | 6 | 8@bell | 6 | 8 | 6 | 8@bell
+snare . | . | 9 | .3 | . | . | 9
+kick 9 | .7 | . | . | 9 | 7 | .
+bass B1! | - | F#2:6 | - | E2 | D2 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | D4@B:8 | A3@G:6 | F#3@D:6
+bar
+hihat 8 | 6 | 8 | 6 | 8 | 6 | 6
+snare . | . | 9 | . | . | . | 9
+kick 9 | . | . | . | 9 | 6 | .
+bass G1! | - | D2:6 | - | F#2 | G2 | .
+guitar G2@E:8 | D3@A:6 | G3@D:7 | B3@G:6 | D4@B:8 | B3@G:6 | G3@D:6
+bar
+ride 8 | 6 | 8@bell | 6 | 8 | 6 | 8@bell
+snare . | . | 9 | .3 | . | . | 9
+kick 9 | .7 | . | . | 9 | 7 | .
+bass A1! | - | E2:6 | - | C#2 | A1 | .
+guitar A2@E:8 | E3@A:6 | A3@D:7 | C#4@G:6 | E4@B:8 | C#4@G:6 | A3@D:6
+bar
+hihat 8 | 6 | 8 | 6 | 8 | 6 | 6
+snare . | . | 9 | . | . | . | 9
+kick 9 | . | . | . | 9 | 6 | .
+bass B1! | - | F#2:6 | - | A2 | B2 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | B3@G:8 | A3@G:6 | F#3@D:6
+bar
+ride 8 | 6 | 8@bell | 6 | 8 | 6 | 8@bell
+snare . | . | 9 | .3 | . | . | 9
+kick 9 | .7 | . | . | 9 | 7 | .
+bass B1! | - | F#2:6 | - | E2 | D2 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | D4@B:8 | A3@G:6 | F#3@D:6
+bar
+hihat 8 | 6 | 8 | 6 | 8 | 6 | 6
+snare . | . | 9 | . | . | . | 9
+kick 9 | . | . | . | 9 | 6 | .
+bass G1! | - | D2:6 | - | F#2 | G2 | .
+guitar G2@E:8 | D3@A:6 | G3@D:7 | B3@G:6 | D4@B:8 | B3@G:6 | G3@D:6
+bar
+hihat 8 | . | . | . | . | . | .
+snare . | . | 9 | 77 | . | . | .
+tom1 . | . | . | . | 88 | . | .
+tom2 . | . | . | . | . | 88 | .
+floor . | . | . | . | . | . | 9X
+kick 9 | . | . | . | 9 | . | .
+bass A1! | - | E2:6 | - | C#2 | A1 | .
+guitar A2@E:8 | E3@A:6 | A3@D:7 | C#4@G:6 | E4@B:8 | C#4@G:6 | A3@D:6
+bar 4/4 126 "chorus"
+crash 9 | . | . | .
+ride .6 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass G1 G1 | G1 G1 | A1 A1 | A1 A1
+guitar (3-5-5-x-x-x)! - | - u(3-5-5-x-x-x) | (x-0-2-2-x-x)! - | - u(x-0-2-2-x-x)
+bar
+ride 86 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass B1 B1 | B1 B1 | B1 A1 | F#1 A1
+guitar (x-2-4-4-x-x)! - | - u(x-2-4-4-x-x) | - u(x-2-4-4-x-x) | (x-2-4-4-x-x) .
+bar
+crash 9 | . | . | .
+ride .6 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass G1 G1 | G1 G1 | A1 A1 | A1 A1
+guitar (3-5-5-x-x-x)! - | - u(3-5-5-x-x-x) | (x-0-2-2-x-x)! - | - u(x-0-2-2-x-x)
+bar
+ride 86 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass B1 B1 | B1 B1 | B1 A1 | F#1 A1
+guitar (x-2-4-4-x-x)! - | - u(x-2-4-4-x-x) | - u(x-2-4-4-x-x) | (x-2-4-4-x-x) .
+bar
+crash 9 | . | . | .
+ride .6 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass G1 G1 | G1 G1 | A1 A1 | A1 A1
+guitar (3-5-5-x-x-x)! - | - u(3-5-5-x-x-x) | (x-0-2-2-x-x)! - | - u(x-0-2-2-x-x)
+bar
+ride 86 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass B1 B1 | B1 B1 | B1 A1 | F#1 A1
+guitar (x-2-4-4-x-x)! - | - u(x-2-4-4-x-x) | - u(x-2-4-4-x-x) | (x-2-4-4-x-x) .
+bar
+crash 9 | . | . | .
+ride .6 | 86 | 86 | 86
+snare . | X | . | X..g
+kick X | .7 | .X | .
+bass G1 G1 | G1 G1 | A1 A1 | A1 A1
+guitar (3-5-5-x-x-x)! - | - u(3-5-5-x-x-x) | (x-0-2-2-x-x)! - | - u(x-0-2-2-x-x)
+bar
+snare X | X.xx | . | .
+tom1 . | . | xxxx | .
+floor . | . | . | X.X.
+kick X | . | X | X
+bass B1 B1 | B1 B1 | B1 A1 | F#1 A1
+guitar (x-2-4-4-x-x)! - | - u(x-2-4-4-x-x) | - u(x-2-4-4-x-x) | (x-2-4-4-x-x) .
+bar 7/8 252 "end"
+ride 8 | 6 | 8@bell | 6 | 8 | 6 | 8@bell
+snare . | . | 9 | .3 | . | . | 9
+kick 9 | .7 | . | . | 9 | 7 | .
+bass B1! | - | F#2:6 | - | A2 | B2 | .
+guitar B2@A:8 | F#3@D:6 | A3@G:7 | F#3@D:6 | B3@G:8 | A3@G:6 | F#3@D:6
+bar
+crash X | . | . | . | . | . | .
+kick X | . | . | . | . | . | .
+bass B1! | - | - | - | - | - | .
+guitar (x-2-4-4-3-2)! | - | - | - | - | - | .

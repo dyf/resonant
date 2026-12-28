@@ -117,10 +117,10 @@ export class Band {
     if (!this.E.call('pg_put', this.p, piece, JSON.stringify(v))) console.warn('settings:', this.E.str(this.E.M._pg_error()));
   }
   putAll(piece, s) { const own = {}; for (const k of Object.keys(s)) own[k] = s[k]; this.put(piece, own); }
-  /** A piece's settings: its instrument's control defaults, the piece's preset and mic, over the shared ones. */
+  /** A piece's settings: its instrument's control defaults, the piece's preset, level, pan and mic, over the shared ones. */
   settingsFor(piece) {
     if (!this.settings[piece]) {
-      const s = Object.assign(Object.create(this.shared), defaultsFor(specOf(piece)), PIECES[piece].preset, { mic: PIECES[piece].mic ?? [0.3, 0] });
+      const s = Object.assign(Object.create(this.shared), defaultsFor(specOf(piece)), PIECES[piece].preset, { level: 0, pan: PIECES[piece].pan ?? 0, mic: PIECES[piece].mic ?? [0.3, 0] });
       this.settings[piece] = this.writeThrough(s, (k, v) => this.put(piece, { [k]: v }));
       this.putAll(piece, s);
     }
