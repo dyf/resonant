@@ -25,7 +25,7 @@ LAYERS = (4, 16)
 PARAMS = [
     Q('spread', 0.1, 2.0, 'cents: what a tuner leaves'), Q('s0', 0.001, 0.15, 'the ends'), Q('eta', 1e-4, 4e-3, 'steel where it bends'), Q('Q', 3e3, 5e4, 'steel wire'), Q('copper', 1.0, 8.0, 'copper rubbing on steel'),
     Q('split', 1e-5, 2e-3, 'up and down against sideways'), Q('lean', 0.01, 0.6, 'how much of sideways the bridge follows'), Q('tilt', 0.01, 0.35, 'how much of the blow goes sideways'),
-    Q('damper', 1.0, 12.0, 'kg/s of felt on a string; its own is 2 to 15'), Q('land', 0.03, 0.15, 's a damper takes to settle'), Q('damperAt', 0.07, 0.25, 'over the hammer'), Q('damperLong', 0.02, 0.06, 'm of felt'),
+    Q('feltLow', 2.0, 60.0, 'kg/s of damper on a string at the bottom: its own is 15'), Q('feltMid', 0.4, 10.0, 'at middle C: its own is 2'), Q('feltTop', 0.2, 10.0, 'at the top'), Q('land', 0.03, 0.15, 's a damper takes to settle'), Q('damperAt', 0.07, 0.25, 'over the hammer'), Q('damperLong', 0.02, 0.06, 'm of felt'),
     Q('othersLoss', 0.5, 40.0, 'short lengths, some of them felted'), Q('behind', 0.1, 1.6, 'the lengths behind the bridge'),
     Q('lever', 0.001, 0.6, 'the lengthwise pull on the bridge'), Q('longQ', 30, 1500, 'steel, held by wood'),
     Q('knock', 0.003, 1.0, 'the blow on the key bed'), Q('knockMs', 1.5, 20.0, 'felt under the key'), Q('knockAt', 0.0, 10.0, 'about when the hammer strikes', log=False),
@@ -167,7 +167,7 @@ if __name__ == '__main__':
     if len(sys.argv) > 4:
         start |= {k: a for k, a in json.loads(Path(__file__).with_name(sys.argv[4]).read_text()).items() if 'fit7' not in sys.argv[4] or (k[0] not in 'KF' and k not in ('pTop', 'knock'))} | (dict(pTop=3.0, MhTop=6e-3, knock=.2) if 'fit7' in sys.argv[4] else {})
     u0 = np.array([p.place(start[p.id]) for p in PARAMS])
-    out = Path(__file__).with_name(f'fit13-{seed}.json')
+    out = Path(__file__).with_name(f'fit14-{seed}.json')
     t0 = time.time()
     with ProcessPoolExecutor(workers) as ex:
         last = [0]

@@ -19,7 +19,7 @@ DEFAULT = dict(
     split=1e-4, lean=0.12,                                        # sideways: how much higher; how much of it the bridge follows
     Mh=8.7e-3, K=4.5e9, p=2.6, felt=0.25, tilt=0.08, at=0.12, width=0.008, even=0.0,
     plateX=1.35, plateY=1.75, thick=0.0085, Ex=1.15e10, Ey=0.95e10, rho=420.0, eta0=0.02, bridgeKg=1.0,
-    crown=18.0, rim=0.3, damper=0.5, damperAt=0.13, damperLong=0.04, bx=0.42, by=0.55, mx=0.35, my=0.30, gap=0.2, mz=0.25)
+    crown=18.0, rim=0.3, feltLow=12.0, feltMid=2.0, feltTop=1.5, damperAt=0.13, damperLong=0.04, bx=0.42, by=0.55, mx=0.35, my=0.30, gap=0.2, mz=0.25)
 
 
 def air(f, d, mu):
@@ -30,11 +30,11 @@ def air(f, d, mu):
 DAMPED = 68         # keys up to here have a damper; the top 20 have none
 
 
-def felted(P, mu, L, n):
+def felted(P, mu, L, n, key):
     """what a damper takes from each overtone, 1/s: felt lying across the string, by how much of the overtone moves under it"""
     x, w = P['damperAt'] * L, min(P['damperLong'], .5 * L) / 2
     k = n * np.pi / L
-    return P['damper'] / (mu * L) * (1 - np.cos(2 * k * x) * np.sinc(2 * k * w / np.pi))
+    return across(P, 'felt', key) / (mu * L) * (1 - np.cos(2 * k * x) * np.sinc(2 * k * w / np.pi))
 
 
 def others(P, struck=0, pedal=0.0, over_hz=9000.0):
@@ -66,7 +66,7 @@ def others(P, struck=0, pedal=0.0, over_hz=9000.0):
 
         def own(n, k, f, T, EI):
             got = P['s0'] + np.pi * f * (P['eta'] * EI * k * k / (T + EI * k * k) + (P['copper'] if key <= WOUND else 1) / P['Q']) + air(f, 2 * np.sqrt(mu / np.pi / RHO), mu)
-            return got if key > DAMPED else got + (1 - pedal) * felted(P, mu, L, n)
+            return got if key > DAMPED else got + (1 - pedal) * felted(P, mu, L, n, key)
         add(hz * 2**(off / 1200), L, d, mu, S, P['others'], own)
     for key in range(30, 89):      # behind the bridge: 20 cm of it in the tenor to 4 cm at the top, tuned by nobody
         hz = 440 * 2**((key - 49) / 12)
@@ -197,7 +197,7 @@ def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0, ped
     knock = np.r_[np.zeros(int(P['knockAt'] * 1e-3 * fs)), pulse]
     wl = np.arange(1, 9) * np.pi / L * np.sqrt(E * np.pi / 4 * d * d / mu)
     wl = np.minimum(wl, .9 * np.pi * fs)
-    ok = tuple(P[q] for q in ('others', 'othersLoss', 'behind', 's0', 'eta', 'Q', 'copper', 'spread', 'damper', 'damperAt', 'damperLong')) + (key, pedal)
+    ok = tuple(P[q] for q in ('others', 'othersLoss', 'behind', 's0', 'eta', 'Q', 'copper', 'spread', 'feltLow', 'feltMid', 'feltTop', 'damperAt', 'damperLong')) + (key, pedal)
     if ('o', ok) not in CACHE:
         CACHE['o', ok] = others(P, key, pedal)
     ow, od, oc, osl = CACHE['o', ok]
@@ -234,7 +234,7 @@ def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0, ped
 C4 = json.loads((HERE / 'middle_c.json').read_text())
 DEFAULT = {k: v for k, v in C4.items() if k in ('s0', 'eta', 'Q', 'others', 'othersLoss', 'behind', 'lever', 'longQ', 'knock', 'knockMs', 'knockAt', 'split', 'lean', 'tilt', 'felt', 'width',
                                                'plateX', 'plateY', 'thick', 'Ex', 'Ey', 'rho', 'eta0', 'eta1', 'bridgeKg', 'mx', 'my', 'gap', 'mz')} | dict(
-    crown=18.0, rim=0.3, damper=0.5, damperAt=0.13, damperLong=0.04, spread=0.5, copper=1.5, MhLow=11.5e-3, MhMid=C4['Mh'], MhTop=6e-3, FLow=3.2, FMid=C4['K'] * 3e-4**C4['p'], FTop=45.0, frame=0.1,   # N: the felt at 0.3 mm
+    crown=18.0, rim=0.3, feltLow=12.0, feltMid=2.0, feltTop=1.5, damperAt=0.13, damperLong=0.04, spread=0.5, copper=1.5, MhLow=11.5e-3, MhMid=C4['Mh'], MhTop=6e-3, FLow=3.2, FMid=C4['K'] * 3e-4**C4['p'], FTop=45.0, frame=0.1,   # N: the felt at 0.3 mm
      pLow=2.4, pMid=C4['p'], pTop=3.0, atLow=0.12, atMid=C4['at'], atTop=0.07,
     bassX0=.75, bassY0=.85, bassX1=.55, bassY1=.75, longX0=.7, longY0=.8, longX1=C4['bx'] / C4['plateX'], longY1=C4['by'] / C4['plateY'], longX2=.2, longY2=.2)
 

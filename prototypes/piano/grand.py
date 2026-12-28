@@ -85,7 +85,7 @@ def play(v, strikes, seconds, pedal=(), over=2, fmax=15000.0, one=None, land=.05
         N = max(3 if full else 1, int(np.sum(n * hz0 * np.sqrt(1 + b * n * n) < (fmax if full else idle_hz))))
         n = n[:N]
         k = n * np.pi / L
-        felt = P9.felted(P, mu, L, n) if key <= P9.DAMPED else 0 * n
+        felt = P9.felted(P, mu, L, n, key) if key <= P9.DAMPED else 0 * n
         norm = np.sqrt(2 / (mu * L))
         share = mu * norm * L * -np.cos(n * np.pi) / (n * np.pi)
         at, width = P9.across(P, 'at', key), P['width'] * np.interp(key, [1, 88], [2.0, 0.7])
