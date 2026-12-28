@@ -229,7 +229,7 @@ def main(argv=None) -> int:
     g.add_argument('--seconds', default='20-60', help='about how long, from-to (default 20-60)')
     g.add_argument('--audio', action='store_true', help='also a WAV file of each')
     g.add_argument('--stems', action='store_true', help='also a WAV file a piece, before its level and pan (and the mix)')
-    g.add_argument('--quick', action='store_true', help='on the grids the page plays live: about five times as fast, the snare and cymbals a little duller')
+    g.add_argument('--quick', action='store_true', help='on the grids the page plays live: about four times as fast, the snare and cymbals a little duller')
     g.add_argument('--rate', type=float, help='the audio\'s samples a second (default 48000)')
     g.add_argument('--bits', type=int, choices=[16, 24, 32], default=16, help='16 (default), 24: PCM; 32: float')
     g.add_argument('--threads', type=int, default=0, help='threads to render with (default 0: one per hardware thread)')

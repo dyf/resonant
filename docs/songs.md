@@ -19,7 +19,7 @@ next ones. `--style blues` stays with one style, `--seconds 20-60` says about ho
 what they cover. From Python, `resonant.songs.song(seed, number)` gives a song's `text` and what it is `about`.
 
 At full detail, 24 songs (583 s) took 473 s on all of a Ryzen 9 9900X. `--quick` renders on the grids the page
-plays live, about five times as fast; the snare and the cymbals lose some of their highest sound.
+plays live, about four times as fast; the snare and the cymbals lose some of their highest sound.
 
 ## How a song is made
 
