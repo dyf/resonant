@@ -18,7 +18,7 @@ import measure as M
 import piano as P4
 
 FS, SEC = 48000, 2.2
-NOTES = {'A0': 1, 'C2': 16, 'A2': 25, 'D#3': 31, 'C4': 40, 'A4': 49, 'F#5': 58, 'D#6': 67, 'C7': 76}
+NOTES = {'A0': 1, 'C2': 16, 'D#3': 31, 'C4': 40, 'A4': 49, 'F#5': 58, 'D#6': 67, 'C7': 76, 'F#7': 82}
 LAYERS = (4, 16)
 PARAMS = [
     Q('spread', 0.1, 2.0, 'cents: what a tuner leaves'), Q('s0', 0.001, 0.15, 'the ends'), Q('eta', 1e-4, 4e-3, 'steel where it bends'), Q('Q', 3e3, 5e4, 'steel wire'), Q('copper', 1.0, 8.0, 'copper rubbing on steel'),
@@ -27,7 +27,7 @@ PARAMS = [
     Q('lever', 0.001, 0.6, 'the lengthwise pull on the bridge'), Q('longQ', 30, 1500, 'steel, held by wood'),
     Q('knock', 0.003, 1.0, 'the blow on the key bed'), Q('knockMs', 1.5, 20.0, 'felt under the key'), Q('knockAt', 0.0, 10.0, 'about when the hammer strikes', log=False),
     Q('MhLow', 9.5e-3, 13e-3, 'bass hammers'), Q('MhMid', 7.5e-3, 10.5e-3, 'middle ones'), Q('MhTop', 4e-3, 7.5e-3, 'the top'),
-    Q('KLow', 2e8, 3e10, 'felt, softest in the bass'), Q('KMid', 1e9, 6e10, 'the middle'), Q('KTop', 1e10, 5e12, 'the top, hard'),
+    Q('FLow', 0.5, 20.0, 'N at 0.3 mm: 3 measured at C2'), Q('FMid', 1.0, 35.0, '7 at C4'), Q('FTop', 10.0, 400.0, '27 at C7, and harder at the end'), Q('frame', 0.003, 1.0, 'what the iron hands on'),
     Q('pLow', 2.0, 3.2, 'the same', log=False), Q('pMid', 2.2, 3.4, 'the same', log=False), Q('pTop', 2.4, 4.0, 'the same', log=False),
     Q('felt', 0.01, 0.8, 'what the felt loses'), Q('atLow', 0.10, 0.135, 'an eighth'), Q('atMid', 0.10, 0.135, 'the same'), Q('atTop', 0.045, 0.11, 'nearer the end'), Q('width', 0.002, 0.012, 'a hammer tip'),
     Q('plateX', 1.1, 1.5, 'a 2 m grand'), Q('plateY', 1.2, 1.9, 'the same'), Q('thick', 0.006, 0.0105, 'spruce'), Q('Ex', 0.8e10, 1.6e10, 'along the grain'), Q('Ey', 0.25e10, 1.6e10, 'across it, with ribs'), Q('rho', 380, 640, 'with its ribs'),
@@ -108,7 +108,7 @@ def parts(v):
     g = float(np.median([q[0] for q in lev.values()]))
     loud = {k: float(np.sqrt(np.mean(np.clip(q - g, -25, 25)**2))) for k, q in lev.items()}
     m = lambda z: float(np.mean(list(z.values())))
-    return dict(cost=m(near) + m(wash) / 6 + m(loud) / 5, near=near, wash=wash, loud=loud, start={k: float(q[0] - g) for k, q in lev.items()}, gain=g)
+    return dict(cost=m(near) + m(wash) / 6 + m(loud) / 4, near=near, wash=wash, loud=loud, start={k: float(q[0] - g) for k, q in lev.items()}, gain=g)
 
 
 def cost(u):
@@ -122,9 +122,9 @@ if __name__ == '__main__':
     seed, tries, workers = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
     start = P4.DEFAULT | {k: P4.C4[k] for k in ('vel4', 'vel16')}
     if len(sys.argv) > 4:
-        start |= json.loads(Path(__file__).with_name(sys.argv[4]).read_text())
+        start |= {k: a for k, a in json.loads(Path(__file__).with_name(sys.argv[4]).read_text()).items() if 'fit7' not in sys.argv[4] or (k[0] not in 'KF' and k not in ('pTop', 'knock'))} | (dict(pTop=3.0, MhTop=6e-3, knock=.2) if 'fit7' in sys.argv[4] else {})
     u0 = np.array([p.place(start[p.id]) for p in PARAMS])
-    out = Path(__file__).with_name(f'fit7-{seed}.json')
+    out = Path(__file__).with_name(f'fit8-{seed}.json')
     t0 = time.time()
     with ProcessPoolExecutor(workers) as ex:
         last = [0]

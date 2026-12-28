@@ -28,7 +28,7 @@ static Osc osc(double w, double dec, double h) {   // exact frequency and decay
 // EA (c0/2 + sum (-1)^j (k_j g_j + C_j/2)), of which `lever` pushes on the plate as the bridge rocks.
 //   C_j = norm^2 (sum b_n b_(n+j) + 1/2 sum b_n b_(j-n)), b_n = k_n a_n;  g_j'' = -wl_j^2 g_j - (EA / 2 mu) k_j C_j
 #define J 8
-API int note(int S, int N, int O, const double *knock, int nk, const double *phk, const double *kn, double norm2, double EA, double mu, const double *kl, const double *wl, double decl, double lever, const double *w, const double *dec, const double *hit, const double *c, double slack,
+API int note(int S, int N, int O, const double *knock, int nk, const double *phk, const double *phf, const double *kn, double norm2, double EA, double mu, const double *kl, const double *wl, double decl, double lever, const double *w, const double *dec, const double *hit, const double *c, double slack,
          int P, const double *wq, const double *decq, const double *phi, const double *raL, const double *rbL, const double *raR,
          const double *rbR, double Mh, double K, double p, double loss, double vel, double h, int n, int skip, float *out,
          double *force, int nf) {
@@ -109,7 +109,7 @@ API int note(int S, int N, int O, const double *knock, int nk, const double *phk
     lastFl = lever * Fl;
     const double kf = t < nk ? knock[t] : 0;
 #pragma clang loop vectorize(enable)
-    for (int i = 0; i < P; i++) { aq[i] = po[i].g * (phk[i] * kf + phi[i] * lastFl) + -po[i].k1 * q[i] - po[i].k2 * r[i]; Y += phi[i] * aq[i]; }
+    for (int i = 0; i < P; i++) { aq[i] = po[i].g * (phk[i] * kf + phf[i] * Fs + phi[i] * lastFl) + -po[i].k1 * q[i] - po[i].k2 * r[i]; Y += phi[i] * aq[i]; }
     // bridge: B = force x h^2 on the plate = -(sum c a'' + m Y''), a'' = au - c Y''
     const double e = Phi / h2;
     const double Y2 = (Y - e * ca) / (1 + e * slack);

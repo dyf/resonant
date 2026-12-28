@@ -8,7 +8,7 @@ import numpy as np
 HERE = Path(__file__).parent
 lib = C.CDLL(str(HERE / 'note.dll'))
 D = np.ctypeslib.ndpointer(np.float64)
-lib.note.argtypes = [C.c_int, C.c_int, C.c_int, D, C.c_int, D, D, C.c_double, C.c_double, C.c_double, D, D, C.c_double, C.c_double, D, D, D, D, C.c_double, C.c_int, D, D, D, D, D, D, D] + [C.c_double] * 6 + [C.c_int, C.c_int, np.ctypeslib.ndpointer(np.float32), D, C.c_int]
+lib.note.argtypes = [C.c_int, C.c_int, C.c_int, D, C.c_int, D, D, D, C.c_double, C.c_double, C.c_double, D, D, C.c_double, C.c_double, D, D, D, D, C.c_double, C.c_int, D, D, D, D, D, D, D] + [C.c_double] * 6 + [C.c_int, C.c_int, np.ctypeslib.ndpointer(np.float32), D, C.c_int]
 RHO, E = 7850.0, 2.02e11   # piano wire
 
 DEFAULT = dict(
@@ -184,10 +184,10 @@ def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0):
     out = np.zeros(2 * int(seconds * 48000) + 2, np.float32)
     F = np.zeros(int(.02 * fs))
     wh = wq * h
-    bad = lib.note(S, N, len(ow), knock, len(knock), nm * np.sin(kx * 0.15) * np.sin(ky * 0.12), k, 2 / (mu * L), E * np.pi / 4 * d**2, mu, np.arange(1, 9) * np.pi / L, wl,
+    bad = lib.note(S, N, len(ow), knock, len(knock), nm * np.sin(kx * 0.15) * np.sin(ky * 0.12), P['frame'] * (1 - at) * nm * np.sin(kx * x * P['plateX']) * np.sin(ky * 0.1), k, 2 / (mu * L), E * np.pi / 4 * d**2, mu, np.arange(1, 9) * np.pi / L, wl,
                    wl[0] / 2 / P['longQ'], P['lever'], np.r_[np.concatenate(W), ow], np.r_[np.concatenate(DEC), od], np.concatenate(HIT), np.r_[np.concatenate(CB), oc], slack + P['bridgeKg'], len(wq), wq,
                    wq * (P['eta0'] + P['eta1'] * wq / 2 / np.pi / 1000) / 2, phi, GL.real.copy(), -GL.imag * wh, GR.real.copy(), -GR.imag * wh,
-                   across(P, 'Mh', key), across(P, 'K', key), across(P, 'p', key), P['felt'], vel, h, int(seconds * fs), over, out, F, len(F))
+                   across(P, 'Mh', key), across(P, 'F', key) / 3e-4**across(P, 'p', key), across(P, 'p', key), P['felt'], vel, h, int(seconds * fs), over, out, F, len(F))
     x = out[:2 * int(seconds * 48000)].reshape(-1, 2).astype(float)
     if bad:
         x[:] = 0
@@ -197,7 +197,8 @@ def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0):
 C4 = json.loads((HERE / 'middle_c.json').read_text())
 DEFAULT = {k: v for k, v in C4.items() if k in ('s0', 'eta', 'Q', 'others', 'othersLoss', 'behind', 'lever', 'longQ', 'knock', 'knockMs', 'knockAt', 'split', 'lean', 'tilt', 'felt', 'width',
                                                'plateX', 'plateY', 'thick', 'Ex', 'Ey', 'rho', 'eta0', 'eta1', 'bridgeKg', 'mx', 'my', 'gap', 'mz')} | dict(
-    spread=0.5, copper=1.5, MhLow=11.5e-3, MhMid=C4['Mh'], MhTop=6e-3, KLow=4e9, KMid=C4['K'], KTop=3e11, pLow=2.4, pMid=C4['p'], pTop=3.0, atLow=0.12, atMid=C4['at'], atTop=0.07,
+    spread=0.5, copper=1.5, MhLow=11.5e-3, MhMid=C4['Mh'], MhTop=6e-3, FLow=3.2, FMid=C4['K'] * 3e-4**C4['p'], FTop=45.0, frame=0.1,   # N: the felt at 0.3 mm
+     pLow=2.4, pMid=C4['p'], pTop=3.0, atLow=0.12, atMid=C4['at'], atTop=0.07,
     bassX0=.75, bassY0=.85, bassX1=.55, bassY1=.75, longX0=.7, longY0=.8, longX1=C4['bx'] / C4['plateX'], longY1=C4['by'] / C4['plateY'], longX2=.2, longY2=.2)
 
 if __name__ == '__main__':
