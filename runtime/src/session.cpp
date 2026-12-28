@@ -312,8 +312,21 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
     if (tap) tap(id, out.data(), L);
     // constant-power pan; the sums are float stores, as the JavaScript's Float32Arrays
     const auto it = levels_.find(id);
-    const Level lv = it == levels_.end() ? Level{} : it->second;
+    Level lv = it == levels_.end() ? Level{} : it->second;
     const auto [gl, gr] = panGains(lv.gain, lv.pan);
+    if (lv.was && *lv.was != std::pair{lv.gain, lv.pan}) {   // a fader moved: over this block, so that it doesn't click
+      const auto [g0, p0] = *lv.was;
+      const auto [l0, r0] = panGains(g0, p0);
+      for (unsigned i = 0; i < L; i++) {
+        const double x = out[i], f = double(i + 1) / L;
+        l_[i] = float(double(l_[i]) + x * (l0 + (gl - l0) * f));
+        r_[i] = float(double(r_[i]) + x * (r0 + (gr - r0) * f));
+        wet_[i] = float(double(wet_[i]) + x * (g0 + (lv.gain - g0) * f));
+      }
+      it->second.was = {lv.gain, lv.pan};
+      continue;
+    }
+    if (it != levels_.end()) it->second.was = {lv.gain, lv.pan};
     for (unsigned i = 0; i < L; i++) {
       const double x = out[i];
       l_[i] = float(double(l_[i]) + x * gl);
@@ -374,7 +387,7 @@ std::uint32_t Voice::micCell() const {
 }
 Audio &Voice::audio() { return session_.audio(); }
 double Voice::rand() { return session_.rand(); }
-void Voice::postMix() { audio().mix(id, gain, pan); }
+void Voice::postMix() { audio().mix(id, gain * std::pow(10, ui_->num("level", 0) / 20), ui_->num("pan", 0)); }
 void Voice::drop() { audio().drop(id); }
 void Voice::onReport(const Report &r) {
   // the engine, the surface (zeros asleep), the strings
@@ -691,6 +704,8 @@ Settings &Session::settingsFor(const std::string &piece) {
     s = std::make_shared<Settings>(shared_);
     defaultsFor(*instrument(p->inst), *s);
     for (const auto &[k, v] : p->preset) s->set(k, v);
+    s->set("level", 0.0);
+    s->set("pan", p->pan);
     mic_[piece] = p->mic.value_or(std::array<double, 2>{0.3, 0});
   }
   return *s;
@@ -743,7 +758,6 @@ Voice *Session::build(const std::string &piece, std::optional<std::string> place
     else if (def.kind == "strings") made = std::make_unique<StringVoice>(id, def, *this);
     else throw std::invalid_argument("no voice for " + def.kind);
     made->gain = k.gain;
-    made->pan = k.pan;
     v = made.get();
     auto it = std::find_if(voices_.begin(), voices_.end(), [&](const auto &x) { return x.first == piece; });
     if (it != voices_.end()) it->second = std::move(made);   // in its place, as a Map keeps a key's
@@ -875,6 +889,7 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
     for (const ControlDef &x : def.controls)
       if (x.id == key) c = &x;
     if (key == "backend" || key == "mic" || key == "gridSize" || key == "shape") need(key == "mic" ? "mic" : "rebuild");
+    else if (key == "level" || key == "pan") need("fader");
     else if (c) need(c->on == "rod" ? "rod:" + key : c->on);
   }
   if (!act) return;
@@ -890,6 +905,7 @@ void Session::set(const std::string &piece, const Json &values, std::optional<do
     if (v->busy) break;
     if (n == "params") v->update();
     else if (n == "mic") v->setMic(mic_.at(piece));
+    else if (n == "fader") v->postMix();
     else if (n.starts_with("rod:")) {
       Gesture g;
       g.gesture = "pedal";

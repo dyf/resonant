@@ -1,0 +1,230 @@
+resonant 1
+# A slow ballad in G, six eighths to the bar: broken chords, a side stick, then the full kit and a sung guitar line.
+set guitar hand=finger drive=0.05
+set bass tone=0.2 where=0.5
+set hihat pedal=0.85
+bar 6/8 162 "intro"
+guitar G2@E:7 | D3@D:5 | B3@B:5 | G4@e:6 | B3@B:5 | D3@D:5
+bar
+guitar E2@E:7 | E3@D:5 | B3@B:5 | G4@e:6 | B3@B:5 | E3@D:5
+bar
+guitar C3@A:7 | G3@G:5 | C4@B:5 | E4@e:6 | C4@B:5 | G3@G:5
+bar
+guitar D3@D:7 | A3@G:5 | D4@B:5 | F#4@e:6 | D4@B:5 | A3@G:5
+bar "verse"
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass G1:7 | - | - | - | - | D2:5
+guitar G2@E:7 | D3@D:5 | B3@B:5 | G4@e:6 | B3@B:5 | D3@D:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass E1:7 | - | - | - | - | B1:5
+guitar E2@E:7 | E3@D:5 | B3@B:5 | G4@e:6 | B3@B:5 | E3@D:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass C2:7 | - | - | - | - | G1:5
+guitar C3@A:7 | G3@G:5 | C4@B:5 | E4@e:6 | C4@B:5 | G3@G:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass D2:7 | - | - | - | C2:5 | B1:5
+guitar D3@D:7 | A3@G:5 | D4@B:5 | F#4@e:6 | D4@B:5 | A3@G:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass G1:7 | - | - | - | - | D2:5
+guitar G2@E:7 | D3@D:5 | B3@B:5 | G4@e:6 | B3@B:5 | D3@D:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass E1:7 | - | - | - | - | B1:5
+guitar E2@E:7 | E3@D:5 | B3@B:5 | G4@e:6 | B3@B:5 | E3@D:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass C2:7 | - | - | - | - | G1:5
+guitar C3@A:7 | G3@G:5 | C4@B:5 | E4@e:6 | C4@B:5 | G3@G:5
+bar
+ride 7 | . | . | . | . | .
+snare . | . | . | 9 | 67 | 78
+kick 9 | . | . | 9 | . | .
+bass D2:7 | - | - | - | C2:5 | B1:5
+guitar D3@D:7 | A3@G:5 | D4@B:5 | F#4@e:6 | D4@B:5 | A3@G:5
+bar "chorus"
+crash 8 | . | . | . | . | .
+ride . | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass C2 | - | - | C2 | - | D2:6
+guitar E4@e:8 | - | - | G4@e | - | A4@e
+bar
+ride 7 | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass D2 | - | - | D2 | - | F#2:6
+guitar B4@e:8 | - | -~0.3 | A4@e | - | -
+bar
+crash 8 | . | . | . | . | .
+ride . | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass B1 | - | - | B1 | - | D2:6
+guitar G4@e:8 | - | - | F#4@e | - | D4@B
+bar
+ride 7 | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass E2 | - | - | E1 | - | F#1:6
+guitar E4@e:8 | - | -~0.3 | - | - | .
+bar
+crash 8 | . | . | . | . | .
+ride . | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass C2 | - | - | C2 | - | D2:6
+guitar E4@e:8 | - | - | G4@e | - | A4@e
+bar
+ride 7 | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass D2 | - | - | D2 | - | A1:6
+guitar D5@e:9 | - | - | B4@e | - | A4@e
+bar
+crash 8 | . | . | . | . | .
+ride . | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass G1 | - | - | B1 | - | C2:6
+guitar G4@e:8 | - | - | - | -~0.3 | .
+bar
+ride 7 | . | . | . | . | .
+snare . | . | . | 9 | 67 | 78
+kick 9 | . | . | 9 | . | .
+bass D2 | - | - | D2 | C2 | B1
+guitar A4@e:7 | - | - | F#4@e | - | .
+bar "verse"
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass G1:7 | - | - | - | - | D2:5
+guitar G2@E:7 | D3@D:5 | B3@B:5 | G4@e:6 | B3@B:5 | D3@D:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass E1:7 | - | - | - | - | B1:5
+guitar E2@E:7 | E3@D:5 | B3@B:5 | G4@e:6 | B3@B:5 | E3@D:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass C2:7 | - | - | - | - | G1:5
+guitar C3@A:7 | G3@G:5 | C4@B:5 | E4@e:6 | C4@B:5 | G3@G:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass D2:7 | - | - | - | C2:5 | B1:5
+guitar D3@D:7 | A3@G:5 | D4@B:5 | F#4@e:6 | D4@B:5 | A3@G:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass G1:7 | - | - | - | - | D2:5
+guitar G2@E:7 | D3@D:5 | B3@B:5 | G4@e:6 | B3@B:5 | D3@D:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass E1:7 | - | - | - | - | B1:5
+guitar E2@E:7 | E3@D:5 | B3@B:5 | G4@e:6 | B3@B:5 | E3@D:5
+bar
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass C2:7 | - | - | - | - | G1:5
+guitar C3@A:7 | G3@G:5 | C4@B:5 | E4@e:6 | C4@B:5 | G3@G:5
+bar
+ride 7 | . | . | . | . | .
+snare . | . | . | 9 | 67 | 78
+kick 9 | . | . | 9 | . | .
+bass D2:7 | - | - | - | C2:5 | B1:5
+guitar D3@D:7 | A3@G:5 | D4@B:5 | F#4@e:6 | D4@B:5 | A3@G:5
+bar "chorus"
+crash 8 | . | . | . | . | .
+ride . | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass C2 | - | - | C2 | - | D2:6
+guitar E4@e:8 | - | - | G4@e | - | A4@e
+bar
+ride 7 | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass D2 | - | - | D2 | - | F#2:6
+guitar B4@e:8 | - | -~0.3 | A4@e | - | -
+bar
+crash 8 | . | . | . | . | .
+ride . | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass B1 | - | - | B1 | - | D2:6
+guitar G4@e:8 | - | - | F#4@e | - | D4@B
+bar
+ride 7 | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass E2 | - | - | E1 | - | F#1:6
+guitar E4@e:8 | - | -~0.3 | - | - | .
+bar
+crash 8 | . | . | . | . | .
+ride . | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass C2 | - | - | C2 | - | D2:6
+guitar E4@e:8 | - | - | G4@e | - | A4@e
+bar
+ride 7 | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass D2 | - | - | D2 | - | A1:6
+guitar D5@e:9 | - | - | B4@e | - | A4@e
+bar
+crash 8 | . | . | . | . | .
+ride . | 5 | 5 | 7 | 5 | 5
+snare . | . | . | 9 | . | .g
+kick 9 | . | . | . | .7 | 7
+bass G1 | - | - | B1 | - | C2:6
+guitar G4@e:8 | - | - | - | -~0.3 | .
+bar
+ride 7 | . | . | . | . | .
+snare . | . | . | 9 | 67 | 78
+kick 9 | . | . | 9 | . | .
+bass D2 | - | - | D2 | C2 | B1
+guitar A4@e:7 | - | - | F#4@e | - | .
+bar 158 "end"
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass C2:6 | - | - | - | - | -
+guitar C3@A:7 | G3@G:5 | C4@B:5 | E4@e:6 | C4@B:5 | G3@G:5
+bar 140
+hihat 6 | 4 | 4 | 6 | 4 | 4
+snare . | . | . | 7@side | . | .
+kick 8 | . | . | . | . | 5
+bass D2:6 | - | - | - | - | -
+guitar D3@D:7 | A3@G:5 | D4@B:5 | F#4@e:6 | D4@B:5 | A3@G:5
+bar 110
+crash 4 | . | . | . | . | .
+kick 6 | . | . | . | . | .
+bass G1:6 | - | - | - | - | .
+guitar (3-2-0-0-0-3):6 | - | - | - | - | .

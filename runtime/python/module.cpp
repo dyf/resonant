@@ -299,6 +299,7 @@ NB_MODULE(_resonant, m) {
       d["instrument"] = p.inst;
       d["name"] = p.name;
       d["gain"] = p.gain;
+      d["pan"] = p.pan;
       nb::dict preset;
       for (const auto &[k, v] : p.preset) preset[k.c_str()] = value(v);
       d["preset"] = preset;
@@ -310,7 +311,7 @@ NB_MODULE(_resonant, m) {
       out.append(d);
     }
     return out;
-  }, "The kit's pieces: [{id, instrument, name, gain, preset, spots, strings}] (gain: its level in the mix; preset: where its\ncontrols differ from the instrument's defaults; spots: its named places; strings: their open pitches, MIDI notes).");
+  }, "The kit's pieces: [{id, instrument, name, gain, pan, preset, spots, strings}] (gain, pan: its place in the mix; preset: where its\ncontrols differ from the instrument's defaults; spots: its named places; strings: their open pitches, MIDI notes).");
   m.def("instruments", [] {
     nb::list out;
     for (const InstrumentDef &i : instruments()) {

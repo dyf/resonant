@@ -1,0 +1,264 @@
+resonant 1
+# A folk waltz in D: a fingerpicked guitar, then a tune over held bass notes, soft drums, slowing to its end.
+set guitar hand=finger drive=0
+set bass tone=0.2
+set snare hard=0.4 damp=0.3
+set hihat pedal=0.7
+bar 3/4 128 "intro"
+guitar D3@D:7 A3@G:5 | D4@B:6 A3@G:5 | F#4@e:6 A3@G:5
+bar
+guitar A2@A:7 A3@G:5 | C#4@B:6 A3@G:5 | E4@e:6 A3@G:5
+bar
+guitar B2@A:7 B3@G:5 | D4@B:6 B3@G:5 | F#4@e:6 B3@G:5
+bar
+guitar G2@E:7 G3@G:5 | B3@B:6 G3@G:5 | G4@e:6 G3@G:5
+bar "verse"
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass D2:6 | - | A1:5
+guitar D3@D:7 A3@G:5 | D4@B:6 A3@G:5 | F#4@e:6 A3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass A1:6 | - | E2:5
+guitar A2@A:7 A3@G:5 | C#4@B:6 A3@G:5 | E4@e:6 A3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass B1:6 | - | F#2:5
+guitar B2@A:7 B3@G:5 | D4@B:6 B3@G:5 | F#4@e:6 B3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass G1:6 | - | D2:5
+guitar G2@E:7 G3@G:5 | B3@B:6 G3@G:5 | G4@e:6 G3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass D2:6 | - | A1:5
+guitar D3@D:7 A3@G:5 | D4@B:6 A3@G:5 | F#4@e:6 A3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass A1:6 | - | E2:5
+guitar A2@A:7 A3@G:5 | C#4@B:6 A3@G:5 | E4@e:6 A3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass B1:6 | - | F#2:5
+guitar B2@A:7 B3@G:5 | D4@B:6 B3@G:5 | F#4@e:6 B3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass G1:6 | - | D2:5
+guitar G2@E:7 G3@G:5 | B3@B:6 G3@G:5 | G4@e:6 G3@G:5
+bar "tune"
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass D2:7 | - | .
+guitar F#4@e:7 - | - A4@e | F#4@e -
+guitar D3@D:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass A1:7 | - | .
+guitar E4@e:7 - | - C#4@B | E4@e -
+guitar A2@A:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass B1:7 | - | .
+guitar D4@B:7 - | - E4@e | F#4@e -
+guitar B2@A:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass G1:7 | - | .
+guitar D4@B:7 - | B3@G - | - -
+guitar G2@E:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass D2:7 | - | .
+guitar F#4@e:7 - | - A4@e | B4@e -
+guitar D3@D:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass G1:7 | - | .
+guitar A4@e:7 - | G4@e - | E4@B -
+guitar G2@E:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass A1:7 | - | .
+guitar F#4@e:7 - | E4@e - | C#4@B -
+guitar A2@A:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass D2:7 | - | .
+guitar D4@B:7 - | -~0.2 | .
+guitar D3@D:6 | - | .
+bar "verse"
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass D2:6 | - | A1:5
+guitar D3@D:7 A3@G:5 | D4@B:6 A3@G:5 | F#4@e:6 A3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass A1:6 | - | E2:5
+guitar A2@A:7 A3@G:5 | C#4@B:6 A3@G:5 | E4@e:6 A3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass B1:6 | - | F#2:5
+guitar B2@A:7 B3@G:5 | D4@B:6 B3@G:5 | F#4@e:6 B3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass G1:6 | - | D2:5
+guitar G2@E:7 G3@G:5 | B3@B:6 G3@G:5 | G4@e:6 G3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass D2:6 | - | A1:5
+guitar D3@D:7 A3@G:5 | D4@B:6 A3@G:5 | F#4@e:6 A3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass A1:6 | - | E2:5
+guitar A2@A:7 A3@G:5 | C#4@B:6 A3@G:5 | E4@e:6 A3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass B1:6 | - | F#2:5
+guitar B2@A:7 B3@G:5 | D4@B:6 B3@G:5 | F#4@e:6 B3@G:5
+bar
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass G1:6 | - | D2:5
+guitar G2@E:7 G3@G:5 | B3@B:6 G3@G:5 | G4@e:6 G3@G:5
+bar "tune"
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass D2:7 | - | .
+guitar F#4@e:7 - | - A4@e | F#4@e -
+guitar D3@D:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass A1:7 | - | .
+guitar E4@e:7 - | - C#4@B | E4@e -
+guitar A2@A:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass B1:7 | - | .
+guitar D4@B:7 - | - E4@e | F#4@e -
+guitar B2@A:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass G1:7 | - | .
+guitar D4@B:7 - | B3@G - | - -
+guitar G2@E:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass D2:7 | - | .
+guitar F#4@e:7 - | - A4@e | B4@e -
+guitar D3@D:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass G1:7 | - | .
+guitar A4@e:7 - | G4@e - | E4@B -
+guitar G2@E:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass A1:7 | - | .
+guitar F#4@e:7 - | E4@e - | C#4@B -
+guitar A2@A:6 | - | -
+bar
+ride 6 | 4 | 4
+kick 6 | . | .
+pedal 15 | f . | f .
+bass D2:7 | - | .
+guitar D4@B:7 - | -~0.2 | .
+guitar D3@D:6 | - | .
+bar 126 "end"
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass G1:6 | - | -
+guitar G2@E:7 G3@G:5 | B3@B:6 G3@G:5 | G4@e:6 G3@G:5
+bar 118
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass A1:6 | - | -
+guitar A2@A:7 A3@G:5 | C#4@B:6 A3@G:5 | E4@e:6 A3@G:5
+bar 104
+hihat . | 5 | 5
+pedal 70 | . | .
+snare . | 3 | 3
+kick 6 | . | .
+bass D2:6 | - | -
+guitar D3@D:7 A3@G:5 | D4@B:6 A3@G:5 | F#4@e:6 A3@G:5
+bar 84
+crash 3 | . | .
+kick 5 | . | .
+bass D2:6 | - | .
+guitar (x-x-0-2-3-2):6 | - | .

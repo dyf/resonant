@@ -1,0 +1,240 @@
+resonant 1
+# A bossa nova in D minor: a side stick, eighths on the closed hi-hat, thumbed bass and plucked chords; a tune in the middle.
+set guitar hand=finger drive=0 tone=0.4
+set bass hand=thumb
+set hihat pedal=0.92
+bar 4/4 134 "intro"
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+guitar (x-5-7-5-6-5):6 | . (x-5-7-5-6-5):5 | - . | (x-5-7-5-6-5):6 .
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+guitar . (x-5-7-5-6-5):6 | - . | (x-5-7-5-6-5):6 - | . (x-5-7-5-6-5):5
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+guitar (3-x-3-3-3-x):6 | . (3-x-3-3-3-x):5 | - . | (3-x-3-3-3-x):6 .
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+guitar . (5-x-5-6-5-x):6 | - . | (5-x-5-6-5-x):6 - | . (5-x-5-6-5-x):5
+bar "verse"
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass D2 | - A1:6 | A1 | - D2:6
+guitar (x-5-7-5-6-5):6 | . (x-5-7-5-6-5):5 | - . | (x-5-7-5-6-5):6 .
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass D2 | - A1:6 | A1 | - D2:6
+guitar . (x-5-7-5-6-5):6 | - . | (x-5-7-5-6-5):6 - | . (x-5-7-5-6-5):5
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass G1 | - D2:6 | D2 | - G1:6
+guitar (3-x-3-3-3-x):6 | . (3-x-3-3-3-x):5 | - . | (3-x-3-3-3-x):6 .
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass C2 | - G1:6 | G1 | - C2:6
+guitar . (x-3-2-3-1-x):6 | - . | (x-3-2-3-1-x):6 - | . (x-3-2-3-1-x):5
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass F1 | - C2:6 | C2 | - F1:6
+guitar (1-x-2-2-1-x):6 | . (1-x-2-2-1-x):5 | - . | (1-x-2-2-1-x):6 .
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass A#1 | - F2:6 | F2 | - A#1:6
+guitar . (x-1-3-2-3-1):6 | - . | (x-1-3-2-3-1):6 - | . (x-1-3-2-3-1):5
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass E2 | - A#1:6 | A#1 | - E2:6
+guitar (x-7-8-7-8-x):6 | . (x-7-8-7-8-x):5 | - . | (x-7-8-7-8-x):6 .
+bar
+hihat 64 | 64 | 64 | .
+kick 7 | .4 | 7 | .
+snare . | . | . | 4567
+bass A1 | - E2:6 | E2 | - A1:6
+guitar . (5-x-5-6-5-x):6 | - . | (5-x-5-6-5-x):6 - | . (5-x-5-6-5-x):5
+bar "tune"
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass D2 | - A1:6 | A1 | - D2:6
+guitar A4@e:7 | - G4@e | F4@B - | - E4@B
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass D2 | - A1:6 | A1 | - D2:6
+guitar D4@B:7 - | - | . D4@B | E4@B F4@B
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass G1 | - D2:6 | D2 | - G1:6
+guitar D5@e:8 | - C5@e | A#4@B - | - A4@B
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass C2 | - G1:6 | G1 | - C2:6
+guitar G4@B:7 - | -~0.3 | . | G4@B A4@B
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass F1 | - C2:6 | C2 | - F1:6
+guitar C5@e:8 | - A#4@e | A4@e - | - G4@e
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass A#1 | - F2:6 | F2 | - A#1:6
+guitar F4@B:7 - | - D4@B | . | F4@B G4@B
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass E2 | - A#1:6 | A#1 | - E2:6
+guitar A#4@e:8 | - A4@e | G4@B - | - E4@B
+bar
+hihat 64 | 64 | 64 | .
+kick 7 | .4 | 7 | .
+snare . | . | . | 4567
+bass A1 | - E2:6 | E2 | - A1:6
+guitar C#4@B:7 - | -~0.3 | - | .
+bar "verse"
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass D2 | - A1:6 | A1 | - D2:6
+guitar (x-5-7-5-6-5):6 | . (x-5-7-5-6-5):5 | - . | (x-5-7-5-6-5):6 .
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass D2 | - A1:6 | A1 | - D2:6
+guitar . (x-5-7-5-6-5):6 | - . | (x-5-7-5-6-5):6 - | . (x-5-7-5-6-5):5
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass G1 | - D2:6 | D2 | - G1:6
+guitar (3-x-3-3-3-x):6 | . (3-x-3-3-3-x):5 | - . | (3-x-3-3-3-x):6 .
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass C2 | - G1:6 | G1 | - C2:6
+guitar . (x-3-2-3-1-x):6 | - . | (x-3-2-3-1-x):6 - | . (x-3-2-3-1-x):5
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass F1 | - C2:6 | C2 | - F1:6
+guitar (1-x-2-2-1-x):6 | . (1-x-2-2-1-x):5 | - . | (1-x-2-2-1-x):6 .
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass A#1 | - F2:6 | F2 | - A#1:6
+guitar . (x-1-3-2-3-1):6 | - . | (x-1-3-2-3-1):6 - | . (x-1-3-2-3-1):5
+bar
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass E2 | - A#1:6 | A#1 | - E2:6
+guitar (x-7-8-7-8-x):6 | . (x-7-8-7-8-x):5 | - . | (x-7-8-7-8-x):6 .
+bar
+hihat 64 | 64 | 64 | .
+kick 7 | .4 | 7 | .
+snare . | . | . | 4567
+bass A1 | - E2:6 | E2 | - A1:6
+guitar . (5-x-5-6-5-x):6 | - . | (5-x-5-6-5-x):6 - | . (5-x-5-6-5-x):5
+bar "tune"
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass D2 | - A1:6 | A1 | - D2:6
+guitar A4@e:7 | - G4@e | F4@B - | - E4@B
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass D2 | - A1:6 | A1 | - D2:6
+guitar D4@B:7 - | - | . D4@B | E4@B F4@B
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass G1 | - D2:6 | D2 | - G1:6
+guitar D5@e:8 | - C5@e | A#4@B - | - A4@B
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass C2 | - G1:6 | G1 | - C2:6
+guitar G4@B:7 - | -~0.3 | . | G4@B A4@B
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass F1 | - C2:6 | C2 | - F1:6
+guitar C5@e:8 | - A#4@e | A4@e - | - G4@e
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass A#1 | - F2:6 | F2 | - A#1:6
+guitar F4@B:7 - | - D4@B | . | F4@B G4@B
+bar
+ride 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass E2 | - A#1:6 | A#1 | - E2:6
+guitar A#4@e:8 | - A4@e | G4@B - | - E4@B
+bar
+hihat 64 | 64 | 64 | .
+kick 7 | .4 | 7 | .
+snare . | . | . | 4567
+bass A1 | - E2:6 | E2 | - A1:6
+guitar C#4@B:7 - | -~0.3 | - | .
+bar "end"
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass D2 | - A1:6 | A1 | - D2:6
+guitar (x-5-7-5-6-5):6 | . (x-5-7-5-6-5):5 | - . | (x-5-7-5-6-5):6 .
+bar 130
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare . | 6@side | . 6@side | .
+bass G1 | - D2:6 | D2 | - G1:6
+guitar . (3-x-3-3-3-x):6 | - . | (3-x-3-3-3-x):6 - | . (3-x-3-3-3-x):5
+bar 120
+hihat 64 | 64 | 64 | 64
+kick 7 | .4 | 7 | .4
+snare 6@side | . 6@side | . | 6@side
+bass A1 | - E2:6 | E2 | - A1:6
+guitar (5-x-5-6-5-x):6 | . (5-x-5-6-5-x):5 | - . | (5-x-5-6-5-x):6 .
+bar 100
+crash 4 | . | . | .
+kick 5 | . | . | .
+bass D2 | - | - | .
+guitar (x-5-3-5-5-x):6 | - | - | .

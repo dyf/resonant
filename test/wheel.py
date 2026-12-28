@@ -44,6 +44,9 @@ except ValueError as e:
 else:
     raise AssertionError('no cowbell in the kit, and no error')
 
+# the songs it makes others from came with it
+assert resonant.standard_notation(resonant.songs.song(1, 1).text) and len(resonant.songs.library()) >= 14
+
 # the command
 exe = Path(sys.executable).parent / ('resonant.exe' if sys.platform == 'win32' else 'resonant')
 with tempfile.TemporaryDirectory() as d:

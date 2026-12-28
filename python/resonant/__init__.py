@@ -26,18 +26,20 @@ import numpy as np
 from . import _resonant, picture
 from . import beats as _beats
 from . import compare as _compare
+from . import songs
 from .compare import Comparison, Sound
 
 __version__ = '0.1.0'   # (python/pyproject.toml reads it from here)
 
 __all__ = ['Session', 'Running', 'Render', 'Observation', 'Inspection', 'pieces', 'instruments', 'physics', 'midi_score', 'notation_score', 'standard_notation',
-           'write_notation',           'compare_scores', 'Comparison', 'Sound',           'write_wav', 'has_gpu', '__version__']
+           'write_notation',
+           'compare_scores', 'Comparison', 'Sound', 'songs', 'write_wav', 'has_gpu', '__version__']
 
 has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine without an adapter still has none
 
 
 def pieces() -> list[dict]:
-    """The kit's pieces: [{id, instrument, name, gain, preset, spots, strings}] (gain: its level in the mix; spots: its
+    """The kit's pieces: [{id, instrument, name, gain, pan, preset, spots, strings}] (gain, pan: its place in the mix; spots: its
     named places, {name: (x, y)}; strings: their open pitches, as MIDI notes)."""
     return _resonant.pieces()
 
@@ -221,6 +223,7 @@ class Render:
     threads: int = 0                 # the threads that simulated the voices
     unders: int = 0                  # GPU batches that came late (should be 0 offline)
     events: list[dict] = field(default_factory=list)   # what was played (Session.render: the score's events)
+    kit: dict[str, dict] = field(default_factory=dict)  # and the pieces' settings, their levels in it (Session.render)
 
     @property
     def seconds(self) -> float:
@@ -232,7 +235,7 @@ class Render:
         master, so they compare with each other. silent: its hits and notes that made no sound, as their times (s).
         The pieces need the stems: render(stems=True)."""
         gains = {p['id']: p['gain'] for p in _resonant.pieces()}
-        return picture.levels(self.mix, self.stems or {}, self.rate, self.events, gains)
+        return picture.levels(self.mix, self.stems or {}, self.rate, self.events, gains, self.kit)
 
     def spectrogram(self, path: str | PathLike, width: int = 1200) -> None:
         """A picture (PNG) of the sound: the mix, then each piece (with stems=True), time across and frequency up, the
@@ -389,7 +392,7 @@ class Session:
             ins = [o for o in ins if o.t in iwanted[o.piece]]
         self.last = Render(mix=r['mix'], rate=float(r['rate']), stems=r['stems'] if stems else None,
                            observations=obs, inspections=ins, threads=int(r['threads']), unders=int(r['unders']),
-                           events=s['events'])
+                           events=s['events'], kit=s['kit'])
         return self.last
 
     def inspect(self, piece: str, at: Sequence[float] | None = None) -> list[Inspection]:

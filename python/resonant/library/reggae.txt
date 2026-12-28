@@ -1,0 +1,268 @@
+resonant 1
+# One drop in A minor: the kick and side stick on three, the guitar chopping between the beats, a round bass melody.
+set guitar drive=0 tone=0.6
+set bass tone=0.1 pickup=0.1 age=0.8
+set hihat pedal=0.86
+bar 4/4 74 "intro"
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+hihat 7 | . | . | .
+snare X@rim | . . X@rim | . | .
+tom1 . | . | 7.7 | .
+tom2 . | . | . | 7
+floor . | . | . | ..9
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar "verse"
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass A1! - . | . . E1 | G1 - A1 | . . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass D2! - . | . . F2 | E2 - D2 | A1 . .
+guitar . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass A1! - . | . . E1 | G1 - A1 | . . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass D2! - . | . . F2 | E2 - D2 | A1 . .
+guitar . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7
+bar
+hihat 7 | . | . | .
+snare X@rim | . . X@rim | . | .
+tom1 . | . | 7.7 | .
+tom2 . | . | . | 7
+floor . | . | . | ..9
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar "chorus"
+crash 7 | . | . | .
+hihat ..5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass F1! - . | A1 . C2 | . . . | C2 . A1
+guitar . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass G1! - . | B1 . D2 | . . . | D2 . B1
+guitar . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7
+bar
+crash 7 | . | . | .
+hihat ..5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass C2! - . | E2 . G2 | . . . | G2 . E2
+guitar . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass A1! - . | A1 . G1 | . . . | E1 . G1
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+crash 7 | . | . | .
+hihat ..5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass F1! - . | A1 . C2 | . . . | C2 . A1
+guitar . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass G1! - . | B1 . D2 | . . . | D2 . B1
+guitar . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7
+bar
+crash 7 | . | . | .
+hihat ..5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass C2! - . | E2 . G2 | . . . | G2 . E2
+guitar . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7
+bar
+hihat 7 | . | . | .
+snare X@rim | . . X@rim | . | .
+tom1 . | . | 7.7 | .
+tom2 . | . | . | 7
+floor . | . | . | ..9
+kick . | . | X | .
+bass A1! - . | A1 . G1 | . . . | E1 . G1
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar "verse"
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass A1! - . | . . E1 | G1 - A1 | . . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass D2! - . | . . F2 | E2 - D2 | A1 . .
+guitar . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass A1! - . | . . E1 | G1 - A1 | . . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass D2! - . | . . F2 | E2 - D2 | A1 . .
+guitar . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7 | . . u(x-x-7-7-6-5):7
+bar
+hihat 7 | . | . | .
+snare X@rim | . . X@rim | . | .
+tom1 . | . | 7.7 | .
+tom2 . | . | . | 7
+floor . | . | . | ..9
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar "dub"
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+bar
+snare . | . | 9@side | .
+kick . | . | X | .
+hihat 7 | . | 7 | .
+bass A1! - . | . . E1 | G1 - A1 | . . .
+guitar . . u(x-x-7-5-5-5):7 | . | . | .
+bar
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+bar
+hihat 7 | . | . | .
+snare X@rim | . . X@rim | . | .
+tom1 . | . | 7.7 | .
+tom2 . | . | . | 7
+floor . | . | . | ..9
+kick . | . | X | .
+bass A1! - . | . . E1 | G1 - A1 | . . .
+guitar . . u(x-x-7-5-5-5):7 | . | . | .
+bar "chorus"
+crash 7 | . | . | .
+hihat ..5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass F1! - . | A1 . C2 | . . . | C2 . A1
+guitar . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass G1! - . | B1 . D2 | . . . | D2 . B1
+guitar . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7
+bar
+crash 7 | . | . | .
+hihat ..5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass C2! - . | E2 . G2 | . . . | G2 . E2
+guitar . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass A1! - . | A1 . G1 | . . . | E1 . G1
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar
+crash 7 | . | . | .
+hihat ..5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass F1! - . | A1 . C2 | . . . | C2 . A1
+guitar . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7 | . . u(x-x-3-2-1-1):7
+bar
+hihat 7.5 | 7.5 | 8.5 | 7.5
+snare . | . . 4@side | 9@side | . . 5@side
+kick . | . | X | .
+bass G1! - . | B1 . D2 | . . . | D2 . B1
+guitar . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7 | . . u(x-x-5-4-3-3):7
+bar
+crash 7 | . | . | .
+hihat ..5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass C2! - . | E2 . G2 | . . . | G2 . E2
+guitar . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7 | . . u(x-x-5-5-5-3):7
+bar
+hihat 7 | . | . | .
+snare X@rim | . . X@rim | . | .
+tom1 . | . | 7.7 | .
+tom2 . | . | . | 7
+floor . | . | . | ..9
+kick . | . | X | .
+bass A1! - . | A1 . G1 | . . . | E1 . G1
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar "end"
+hihat 7.5 | 7.5 | 8.5 | 755
+snare . | . | 9@side | .
+kick . | . | X | .
+bass A1! - . | . . C2 | D2 - C2 | A1 . .
+guitar . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7 | . . u(x-x-7-5-5-5):7
+bar 66
+crash 6 | . | . | .
+kick 9 | . | . | .
+bass A1! | - | . | .
+guitar (x-0-2-2-1-0):7 | - | - | .

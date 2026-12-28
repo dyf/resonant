@@ -1,0 +1,247 @@
+resonant 1
+# A train beat in G: two-beat bass, a guitar that plays bass note then chord, a flatpicked break.
+set guitar drive=0.12 tone=0.75 where=0.7
+set bass tone=0.25
+set snare hard=0.5
+set hihat pedal=0.15
+bar 4/4 196 "intro"
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass G1 | - . | D2 | - .
+guitar G3@G B3@B | D4@B E4@e | G4@e E4@e | D4@B B3@B
+bar
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass G1 | - . | D2 | - .
+guitar G3@G A3@G | hB3 G3@G | E3@D G3@G | D3@D .
+bar
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass G1 | - . | D2 | - .
+guitar G3@G B3@B | D4@B E4@e | G4@e:9 - | F4@e D4@B
+bar
+snare 4567 | 89X. | 7788 | X
+kick 9 | . | 9 | 9
+bass G1 | - . | D2 | - .
+guitar C4@B hD4 | B3@B G3@G | A3@G F#3@D | G3@G! -
+bar "verse"
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass G1 | . | D2 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass G1 | . | B1 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass C2 | . | G1 | .
+guitar C3@A:8 | (x-x-2-0-1-0):6 | G2@E:8 | (x-x-2-0-1-0):6 u(x-x-2-0-1-0):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass G1 | . | D2 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass G1 | . | D2 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass E2 | . | B1 | .
+guitar E2@E:8 | (x-x-2-0-0-0):6 | B2@A:8 | (x-x-2-0-0-0):6 u(x-x-2-0-0-0):5
+bar
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass A1 | . | D2 | .
+guitar A2@E:8 | (x-x-0-2-3-2):6 | D3@A:8 | (x-x-0-2-3-2):6 u(x-x-0-2-3-2):5
+bar
+snare 4567 | 89X. | 7788 | X
+kick 9 | . | 9 | 9
+bass G1 | . | A1 | B1
+guitar G2@E:8 | (x-x-0-0-0-3):6 | A2@E:7 | B2@A:7
+bar "chorus"
+crash 8 | . | . | .
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass C2 | . | G1 | .
+guitar C3@A:8 | (x-x-2-0-1-0):6 | G2@E:8 | (x-x-2-0-1-0):6 u(x-x-2-0-1-0):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass C2 | . | E2 | .
+guitar C3@A:8 | (x-x-2-0-1-0):6 | G2@E:8 | (x-x-2-0-1-0):6 u(x-x-2-0-1-0):5
+bar
+crash 8 | . | . | .
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass G1 | . | D2 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass G1 | . | B1 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+crash 8 | . | . | .
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass C2 | . | G1 | .
+guitar C3@A:8 | (x-x-2-0-1-0):6 | G2@E:8 | (x-x-2-0-1-0):6 u(x-x-2-0-1-0):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass C2 | . | C#2 | .
+guitar C3@A:8 | (x-x-2-0-1-0):6 | G2@E:8 | (x-x-2-0-1-0):6 u(x-x-2-0-1-0):5
+bar
+crash 8 | . | . | .
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass D2 | . | A1 | .
+guitar D3@A:8 | (x-x-0-2-3-2):6 | A2@E:8 | (x-x-0-2-3-2):6 u(x-x-0-2-3-2):5
+bar
+snare 4567 | 89X. | 7788 | X
+kick 9 | . | 9 | 9
+bass D2 | C2 | B1 | A1
+guitar (x-x-0-2-3-2)! | - | . | .
+bar "break"
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass G1 | . | D2 | .
+guitar G4@e:8 F4@e | D4@B B3@B | G3@G A3@G | hB3 D4@B
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass C2 | . | G1 | .
+guitar E4@e:8 G4@e | E4@e C4@B | G3@G A#3@G | hB3 G3@G
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass D2 | . | A1 | .
+guitar F#4@e:8 A4@e | F#4@e D4@B | A3@G C4@B | D4@B F#4@e
+bar
+snare 4567 | 89X. | 7788 | X
+kick 9 | . | 9 | 9
+bass G1 | . | D2 | .
+guitar G4@e:9 D4@B | B3@B G3@G | D3@D F3@D | hF#3 G3@G
+bar "verse"
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass G1 | . | D2 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass G1 | . | B1 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass C2 | . | G1 | .
+guitar C3@A:8 | (x-x-2-0-1-0):6 | G2@E:8 | (x-x-2-0-1-0):6 u(x-x-2-0-1-0):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass G1 | . | D2 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass G1 | . | D2 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass E2 | . | B1 | .
+guitar E2@E:8 | (x-x-2-0-0-0):6 | B2@A:8 | (x-x-2-0-0-0):6 u(x-x-2-0-0-0):5
+bar
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass A1 | . | D2 | .
+guitar A2@E:8 | (x-x-0-2-3-2):6 | D3@A:8 | (x-x-0-2-3-2):6 u(x-x-0-2-3-2):5
+bar
+snare 4567 | 89X. | 7788 | X
+kick 9 | . | 9 | 9
+bass G1 | . | A1 | B1
+guitar G2@E:8 | (x-x-0-0-0-3):6 | A2@E:7 | B2@A:7
+bar "chorus"
+crash 8 | . | . | .
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass C2 | . | G1 | .
+guitar C3@A:8 | (x-x-2-0-1-0):6 | G2@E:8 | (x-x-2-0-1-0):6 u(x-x-2-0-1-0):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass C2 | . | E2 | .
+guitar C3@A:8 | (x-x-2-0-1-0):6 | G2@E:8 | (x-x-2-0-1-0):6 u(x-x-2-0-1-0):5
+bar
+crash 8 | . | . | .
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass G1 | . | D2 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass G1 | . | B1 | .
+guitar G2@E:8 | (x-x-0-0-0-3):6 | D3@A:8 | (x-x-0-0-0-3):6 u(x-x-0-0-0-3):5
+bar
+crash 8 | . | . | .
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass C2 | . | G1 | .
+guitar C3@A:8 | (x-x-2-0-1-0):6 | G2@E:8 | (x-x-2-0-1-0):6 u(x-x-2-0-1-0):5
+bar
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass C2 | . | C#2 | .
+guitar C3@A:8 | (x-x-2-0-1-0):6 | G2@E:8 | (x-x-2-0-1-0):6 u(x-x-2-0-1-0):5
+bar
+crash 8 | . | . | .
+snare 4454 | 8454 | 4454 | 8445
+kick 9 | . | 9 | .
+pedal . | f . | . | f .
+bass D2 | . | A1 | .
+guitar D3@A:8 | (x-x-0-2-3-2):6 | A2@E:8 | (x-x-0-2-3-2):6 u(x-x-0-2-3-2):5
+bar
+snare 4567 | 89X. | 7788 | X
+kick 9 | . | 9 | 9
+bass D2 | C2 | B1 | A1
+guitar (x-x-0-2-3-2)! | - | . | .
+bar "end"
+snare 4454 | 7454 | 4454 | 7454
+kick 9 | . | 9 | .
+bass D2 | . | D2 | F#2
+guitar D3@D E3@D | F3@D hF#3 | A3@G C4@B | B3@B A3@G
+bar
+crash 8 | . | . | .
+kick 9 | . | . | .
+bass G1! | - | . | .
+guitar (3-2-0-0-0-3)! | - | - | .

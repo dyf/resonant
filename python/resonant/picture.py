@@ -41,7 +41,16 @@ def _plays(events: list[dict]) -> list[dict]:
     return [e for e in events if e.get('gesture') == 'strike' or (e.get('gesture') in ('note', 'chord') and e.get('on'))]
 
 
-def levels(mix: np.ndarray, stems: dict, rate: float, events: list[dict], gains: dict) -> dict[str, dict]:
+def _fader(n: int, rate: float, events: list[dict], piece: str, gain: float, kit: dict) -> np.ndarray:
+    """a piece's gain at each of n samples: its place in the kit's mix, and its level as it is set on the way"""
+    out = np.full(n, gain * 10 ** (kit.get(piece, {}).get('level', 0) / 20))
+    for e in sorted(events, key=lambda e: e.get('t', 0)):
+        if e['piece'] == piece and 'level' in (e.get('set') or {}):
+            out[int(e.get('t', 0) * rate):] = gain * 10 ** (e['set']['level'] / 20)
+    return out
+
+
+def levels(mix: np.ndarray, stems: dict, rate: float, events: list[dict], gains: dict, kit: dict | None = None) -> dict[str, dict]:
     def level(x: np.ndarray) -> dict:   # x: (channels, n)
         n = max(1, int(0.4 * rate))
         power = np.concatenate([[0.0], np.cumsum((x.astype(np.float64) ** 2).mean(0))])
@@ -58,7 +67,7 @@ def levels(mix: np.ndarray, stems: dict, rate: float, events: list[dict], gains:
             a = int(e.get('t', 0) * rate)
             if e['piece'] == p and a < len(x) and _db(float(np.abs(x[a:a + int(0.1 * rate)]).max(initial=0))) < SILENT:
                 silent.append(e.get('t', 0))
-        out[p] = {**level(x[None, :] * gains.get(p, 1)), 'silent': silent}
+        out[p] = {**level(x[None, :] * _fader(len(x), rate, events, p, gains.get(p, 1), kit or {})), 'silent': silent}
     return out
 
 
