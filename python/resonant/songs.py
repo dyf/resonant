@@ -606,6 +606,22 @@ def _slider(c: Chance, settings: dict, name: str, default: float, sd: float, lo:
     settings[name] = _number(c.near(float(settings.get(name, default)), sd, lo, hi))
 
 
+# how loud each hand plays the bass (dB, on the kit's fader; the same line) with its drive at 0, 0.3, 0.5 and 0.9: a player who
+# turns the drive up, or takes a pick, turns the amp down again
+BASS_LOUD = {'finger': (-25, -23, -19, -16), 'pick': (-17, -17, -15, -14), 'thumb': (-31, -29, -25, -19), 'slap': (-27, -25, -21, -16)}
+
+
+def fader(piece: str, s: dict) -> float:
+    """the level (dB) that keeps a bass or a guitar as loud as the kit's own, however it is set"""
+    pickup = float(s.get('pickup', 0.6)) - 0.6
+    if piece == 'guitar':   # (driven it is a little quieter, but it sustains: not turned up for that)
+        return 3 * pickup - 4 * (float(s.get('mid', 0.5)) - 0.5)
+    drive, loud, at = float(s.get('drive', 0.15)), BASS_LOUD[s.get('hand', 'finger')], (0, 0.3, 0.5, 0.9)
+    i = next((i for i in range(2) if drive < at[i + 1]), 2)
+    plays = loud[i] + (loud[i + 1] - loud[i]) * min(1, (drive - at[i]) / (at[i + 1] - at[i]))
+    return -24.5 - plays + 7 * pickup * (1 - drive)
+
+
 PANS = {p['id']: p['pan'] for p in _resonant.pieces()}
 
 
@@ -643,7 +659,8 @@ def kit(settings: dict, pieces: set[str], c: Chance) -> dict[str, dict[str, str]
             s.setdefault('hand', c.weighed({'pick': 0.8, 'finger': 0.2}))
             for a in (('where', 0.45, 0.2), ('action', 0.4, 0.12, 0.15), ('pickup', 0.65, 0.25), ('age', 0.3, 0.2), ('tone', 0.5, 0.15, 0.1), ('mid', 0.5, 0.18), ('drive', 0.25, 0.12)):
                 _slider(c, s, *a)
-        s['level'] = _number(round(c.near(-4 if p == 'bass' else 0, 2.5, -10, 6), 1))
+        # (a cymbal only ever turned down: its high ring is the first thing to stick out)
+        s['level'] = _number(round(c.near(fader(p, s) if p in STRINGS else 0, 1.5, -16, 0 if p in ('hihat', 'crash', 'ride') else 12), 1))
         if c.happens(0.7):
             s['pan'] = _number(c.near(PANS[p], 0.18, -0.8, 0.8))
     out['master'] = {'volume': f'{c.between(0.4, 0.7):.2f}', 'room': f'{c.weighed({0.0: 0.15, 0.1: 0.35, 0.2: 0.3, 0.35: 0.2}) + c.between(0, 0.1):.2f}'}

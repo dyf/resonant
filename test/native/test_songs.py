@@ -150,6 +150,34 @@ def test_the_command(tmp_path):
     assert bad.returncode == 1 and '--seconds is' in bad.stderr
 
 
+def heard(x):
+    """how loud it sounds (dB): the loudest 0.4 s, by the curve broadcasters measure loudness with (ITU-R BS.1770)"""
+    n, z = len(x) + 48000, np.exp(-2j * np.pi * np.fft.rfftfreq(len(x) + 48000))
+    h = (1.53512485958697 - 2.69169618940638 * z + 1.19839281085285 * z**2) / (1 - 1.69065929318241 * z + 0.73248077421585 * z**2)
+    h *= (1 - 2 * z + z**2) / (1 - 1.99004745483398 * z + 0.99007225036621 * z**2)
+    c = np.r_[0, np.cumsum(np.fft.irfft(np.fft.rfft(x, n) * h, n)**2)]
+    return 10 * np.log10((c[19200:] - c[:-19200]).max() / 19200)
+
+
+def test_the_balance():
+    """the kit's levels against each other, as approved by ear (issue 110): the drums over the bass and the guitar, the
+    cymbals under them. By loudness: a drum's peak is 21 dB over its energy, a strummed guitar's 8"""
+    import resonant
+    s = session().load_score('resonant 1\nset guitar drive=0.3\nbar 4/4 120 x2\nkick X | . | X | .\nsnare . | 9 | . | 9\n'
+                             'hihat 86 | 86 | 86 | 86\nbass E1:8 E1:8 | E1:8 E1:8 | G1:8 G1:8 | A1:8 A1:8\n'
+                             'guitar (0-2-2-1-0-0):8 - | u(0-2-2-1-0-0):8 - | (3-2-0-0-0-3):8 - | u(3-2-0-0-0-3):8 -\n'
+                             'bar\nfloor . | . | 99 | 99\ntom1 99 | 99 | . | .\nbar\nride 86 | 86 | 86 | 86\ncrash . | . | . | 9\nbar\n')
+    for p, g in SMALL.items():
+        s.kit[p]['gridSize'] = {'cpu': g}
+    r = rendered(s, stems=True)
+    is_ = {p: heard(r.stems[p].astype(float) * g['gain']) for g in resonant.pieces() if (p := g['id']) in r.stems}
+    over = {p: round(v - is_['snare'], 1) for p, v in is_.items()}
+    assert over == {p: pytest.approx(v, abs=1.5) for p, v in BALANCE.items()}
+
+
+BALANCE = {'kick': -0.8, 'snare': 0.0, 'hihat': -3.8, 'tom1': 3.9, 'floor': 1.5, 'crash': -3.5, 'ride': -10.6, 'bass': -2.2, 'guitar': -2.9}   # dB, against the snare
+
+
 def test_level_and_pan():
     """a piece's fader: dB on what it has in the kit's mix, not on its stem; its pan; both moved on the way without a click"""
     def play(at=None, **settings):
