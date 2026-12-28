@@ -1,12 +1,13 @@
 """One piano note from physical values (note.c does the stepping)."""
 import ctypes as C
+import functools
 import json
 from pathlib import Path
 
 import numpy as np
 
 HERE = Path(__file__).parent
-lib = C.CDLL(str(HERE / 'note8.dll'))
+lib = C.CDLL(str(HERE / 'note.dll'))
 D = np.ctypeslib.ndpointer(np.float64)
 lib.note.argtypes = [C.c_int, C.c_int, C.c_int, D, C.c_int, D, D, D, C.c_double, C.c_double, C.c_double, D, D, C.c_double, C.c_double, D, D, D, D, C.c_double, C.c_int, D, D, D, D, D, D, D] + [C.c_double] * 6 + [C.c_int, C.c_int, np.ctypeslib.ndpointer(np.float32), D, C.c_int]
 RHO, E = 7850.0, 2.02e11   # piano wire
@@ -18,7 +19,7 @@ DEFAULT = dict(
     split=1e-4, lean=0.12,                                        # sideways: how much higher; how much of it the bridge follows
     Mh=8.7e-3, K=4.5e9, p=2.6, felt=0.25, tilt=0.08, at=0.12, width=0.008, even=0.0,
     plateX=1.35, plateY=1.75, thick=0.0085, Ex=1.15e10, Ey=0.95e10, rho=420.0, eta0=0.02, bridgeKg=1.0,
-    crown=18.0, rim=0.3, bx=0.42, by=0.55, mx=0.35, my=0.30, gap=0.2, mz=0.25)
+    crown=18.0, rim=0.3, damper=0.5, damperAt=0.13, damperLong=0.04, bx=0.42, by=0.55, mx=0.35, my=0.30, gap=0.2, mz=0.25)
 
 
 def air(f, d, mu):
@@ -26,35 +27,55 @@ def air(f, d, mu):
     return (2 * np.pi * 1.8e-5 + 2 * np.pi * d * np.sqrt(np.pi * 1.8e-5 * 1.2 * f)) / (2 * mu)
 
 
-def others(P, over_hz=9000.0):
-    """strings no hammer strikes: the top 20 notes', which have no dampers, and what every string has behind the bridge.
+DAMPED = 68         # keys up to here have a damper; the top 20 have none
+
+
+def felted(P, mu, L, n):
+    """what a damper takes from each overtone, 1/s: felt lying across the string, by how much of the overtone moves under it"""
+    x, w = P['damperAt'] * L, min(P['damperLong'], .5 * L) / 2
+    k = n * np.pi / L
+    return P['damper'] / (mu * L) * (1 - np.cos(2 * k * x) * np.sinc(2 * k * w / np.pi))
+
+
+def others(P, struck=0, pedal=0.0, over_hz=9000.0):
+    """every string but the struck key's, a key's two or three moving as one, and what each has behind the bridge.
     (frequency, loss, mass shared with the bridge) of each mode, and the slack"""
     r = np.random.default_rng(3)   # which wire is how far out of tune: any piano has some such spread
     w, dec, c, slack = [], [], [], 0.0
 
-    def add(hz, L, d, wires, lean, loss):
+    def add(hz, L, d, mu, wires, lean, loss, most=400):
         nonlocal slack
-        mu = RHO * np.pi / 4 * d * d
-        n = np.arange(1, max(2, int(over_hz / hz) + 1))
-        n = n[n * hz < over_hz * 1.2][:4]
-        B = np.pi**2 * E * d * d / (64 * RHO * L**4 * hz**2)
-        for _ in range(wires):
-            q = hz * 2**(r.normal(0, 1.0) / 1200)
-            f = n * q * np.sqrt(1 + B * n * n)
-            s = mu * np.sqrt(2 / (mu * L)) * L * -np.cos(n * np.pi) / (n * np.pi)
-            w.append(2 * np.pi * f)
-            dec.append(loss * (f / 2000)**.5 + air(f, d, mu))
-            c.append(s * lean)
-            slack += lean**2 * (mu * L / 3 - np.sum(s**2))
-    for key in range(69, 89):      # the top 20 of 88: middle C is the 40th
-        hz = 440 * 2**((key - 49) / 12)
-        add(hz, 0.0515 * (4186 / hz)**.94, (0.78 + 0.1 * (88 - key) / 20) * 1e-3, 3, P['others'], P['othersLoss'] * .5)
+        EI = E * np.pi / 64 * d**4
+        T = mu * (2 * L * hz)**2
+        n = np.arange(1, most + 1)
+        k = n * np.pi / L
+        f = k * np.sqrt((T + EI * k * k) / mu) / 2 / np.pi
+        n, k, f = n[f < over_hz], k[f < over_hz], f[f < over_hz]
+        if not len(n):
+            n, k, f = np.array([1]), np.array([np.pi / L]), np.array([hz])
+        s = np.sqrt(2 * mu / L) * L * -np.cos(n * np.pi) / (n * np.pi) * np.sqrt(wires)
+        w.append(2 * np.pi * f)
+        dec.append(loss(n, k, f, T, EI))
+        c.append(s * lean)
+        slack += lean**2 * (wires * mu * L / 3 - np.sum(s**2))
+    for key in range(1, 89):
+        off = r.normal(0, P['spread'])
+        if key == struck:
+            continue
+        S, hz, L, d, mu = strings(key)
+
+        def own(n, k, f, T, EI):
+            got = P['s0'] + np.pi * f * (P['eta'] * EI * k * k / (T + EI * k * k) + (P['copper'] if key <= WOUND else 1) / P['Q']) + air(f, 2 * np.sqrt(mu / np.pi / RHO), mu)
+            return got if key > DAMPED else got + (1 - pedal) * felted(P, mu, L, n)
+        add(hz * 2**(off / 1200), L, d, mu, S, P['others'], own)
     for key in range(30, 89):      # behind the bridge: 20 cm of it in the tenor to 4 cm at the top, tuned by nobody
         hz = 440 * 2**((key - 49) / 12)
-        L = 0.0515 * (4186 / hz)**.94
-        L = min(L, 1.6)
+        L = min(0.0515 * (4186 / hz)**.94, 1.6)
         back = 0.20 * (0.04 / 0.20)**((key - 30) / 58) * (1 + r.uniform(-.12, .12))
-        add(2 * L * hz / (2 * back), back, (0.78 + 0.35 * (88 - key) / 58) * 1e-3, 3, P['others'] * P['behind'], P['othersLoss'])
+        d = (0.78 + 0.35 * (88 - key) / 58) * 1e-3
+        mu = RHO * np.pi / 4 * d * d
+        for _ in range(3):
+            add(L * hz / back * 2**(r.normal(0, 1.0) / 1200), back, d, mu, 1, P['others'] * P['behind'], lambda n, k, f, T, EI: P['othersLoss'] * (f / 2000)**.5 + air(f, d, mu), 4)
     return np.concatenate(w), np.concatenate(dec), np.concatenate(c), slack
 
 
@@ -106,6 +127,7 @@ KEYS = json.loads((HERE / 'keys.json').read_text())
 WOUND = 26          # keys up to here (A#2) have copper round a steel core
 
 
+@functools.cache
 def strings(key):
     """a key's strings, from what the recordings measure (pitch, stretch) and a wire maker's table: how many, their
     pitch, length, core, weight. The rest follows: a plain wire's length from its stretch, a wound one's core"""
@@ -137,7 +159,7 @@ def across(P, name, key):
     return float(np.exp(b + (c - b) * x if key > 40 else b + (b - a) * x))
 
 
-def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0):
+def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0, pedal=0.0):
     P = DEFAULT | v
     fs = 48000 * over
     h = 1 / fs
@@ -175,14 +197,14 @@ def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0):
     knock = np.r_[np.zeros(int(P['knockAt'] * 1e-3 * fs)), pulse]
     wl = np.arange(1, 9) * np.pi / L * np.sqrt(E * np.pi / 4 * d * d / mu)
     wl = np.minimum(wl, .9 * np.pi * fs)
-    ok = tuple(P[q] for q in ('others', 'othersLoss', 'behind'))
+    ok = tuple(P[q] for q in ('others', 'othersLoss', 'behind', 's0', 'eta', 'Q', 'copper', 'spread', 'damper', 'damperAt', 'damperLong')) + (key, pedal)
     if ('o', ok) not in CACHE:
-        CACHE['o', ok] = others(P)
+        CACHE['o', ok] = others(P, key, pedal)
     ow, od, oc, osl = CACHE['o', ok]
     slack += osl
     pk = tuple(P[q] for q in ('plateX', 'plateY', 'thick', 'Ex', 'Ey', 'rho', 'mx', 'my', 'gap', 'mz', 'crown', 'rim'))
     if pk not in CACHE:
-        if len(CACHE) > 6:
+        if len(CACHE) > 24:
             CACHE.clear()
         kx, ky, w, nm, sig = plate(P, 9000.0)
         CACHE[pk] = kx, ky, w, nm, *(radiated(P, kx, ky, w, nm, (P['mx'] + g, P['my'], P['mz'])) for g in (0, P['gap']))
@@ -209,10 +231,10 @@ def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0):
     return (x, F, len(wq), N) if full else x
 
 
-C4 = json.loads((HERE / 'fit6-1.json').read_text())
+C4 = json.loads((HERE / 'middle_c.json').read_text())
 DEFAULT = {k: v for k, v in C4.items() if k in ('s0', 'eta', 'Q', 'others', 'othersLoss', 'behind', 'lever', 'longQ', 'knock', 'knockMs', 'knockAt', 'split', 'lean', 'tilt', 'felt', 'width',
                                                'plateX', 'plateY', 'thick', 'Ex', 'Ey', 'rho', 'eta0', 'eta1', 'bridgeKg', 'mx', 'my', 'gap', 'mz')} | dict(
-    crown=18.0, rim=0.3, spread=0.5, copper=1.5, MhLow=11.5e-3, MhMid=C4['Mh'], MhTop=6e-3, FLow=3.2, FMid=C4['K'] * 3e-4**C4['p'], FTop=45.0, frame=0.1,   # N: the felt at 0.3 mm
+    crown=18.0, rim=0.3, damper=0.5, damperAt=0.13, damperLong=0.04, spread=0.5, copper=1.5, MhLow=11.5e-3, MhMid=C4['Mh'], MhTop=6e-3, FLow=3.2, FMid=C4['K'] * 3e-4**C4['p'], FTop=45.0, frame=0.1,   # N: the felt at 0.3 mm
      pLow=2.4, pMid=C4['p'], pTop=3.0, atLow=0.12, atMid=C4['at'], atTop=0.07,
     bassX0=.75, bassY0=.85, bassX1=.55, bassY1=.75, longX0=.7, longY0=.8, longX1=C4['bx'] / C4['plateX'], longY1=C4['by'] / C4['plateY'], longX2=.2, longY2=.2)
 
