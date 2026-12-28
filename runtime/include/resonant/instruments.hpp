@@ -56,7 +56,7 @@ struct InstrumentDef {
   std::optional<HitShape> hit;
   GridSize grid;
   std::optional<std::array<double, 2>> rod;
-  bool cpuOnly = false;   // no GPU engine for it (the snare): it plays on the CPU wherever the rest does
+  bool cpuOnly = false;   // no GPU engine for it (all but the grid instruments): it plays on the CPU wherever the rest does
   std::optional<KhzDetail> detail;
 };
 const std::vector<InstrumentDef> &instruments();

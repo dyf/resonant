@@ -58,14 +58,6 @@ const GridTemplate *gridTemplate(std::string_view id) {
   for (const GridTemplate &t : KIT_GRID) if (t.id == id) return &t;
   return nullptr;
 }
-const ModalTemplate *modalTemplate(std::string_view kind, unsigned WG) {
-  for (const ModalTemplate &t : KIT_MODAL) if (t.kind == kind && t.WG == WG) return &t;
-  return nullptr;
-}
-const ModalKindInfo *modalKind(std::string_view kind) {
-  for (const ModalKindInfo &k : KIT_MODAL_KINDS) if (k.kind == kind) return &k;
-  return nullptr;
-}
 
 Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned NI0, unsigned WG, unsigned NA) {
   const auto ceilDiv = [](std::int64_t a, std::int64_t b) { return b ? (a + b - 1) / b : 0; };
@@ -147,14 +139,7 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
   std::vector<Filled> parts;
   for (std::size_t i = 0; i < voices.size(); i++) {
     const KitVoice &v = voices[i];
-    if (v.grid) {
-      parts.push_back(fill(v.grid->kernel[subgroups], unsigned(i), v.bases,
-                           kernelNumbers(v.grid->kind, v.G, v.NI, v.NI0, WG, v.grid->NA)));
-    } else {
-      const ModalTemplate *t = modalTemplate(v.modal, WG);
-      if (!t) throw std::runtime_error("no kernel template for " + std::string(v.modal) + " at " + std::to_string(WG) + " threads");
-      parts.push_back(fill(t->kernel[subgroups], unsigned(i), v.bases, {}));
-    }
+    parts.push_back(fill(v.grid->kernel[subgroups], unsigned(i), v.bases, kernelNumbers(v.grid->kind, v.G, v.NI, v.NI0, WG, v.grid->NA)));
   }
   std::int64_t WF = 1;
   for (const Filled &p : parts) WF = std::max(WF, p.wf);
@@ -172,7 +157,7 @@ Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
   for (std::size_t i = 0; i < voices.size(); i++) {
     if (i) label += ", ";
     const KitVoice &v = voices[i];
-    label += v.grid ? std::string(v.grid->name) + " " + std::to_string(v.G) + "x" + std::to_string(v.G) : v.name + " (modes)";
+    label += std::string(v.grid->name) + " " + std::to_string(v.G) + "x" + std::to_string(v.G);
   }
   std::string c;
   if (subgroups) c += "enable subgroups;\n";

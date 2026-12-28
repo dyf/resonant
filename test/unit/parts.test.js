@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reindex, emitWGSL, wgslLayout } from '../../src/parts/assembly.js';
 import { compile } from '../../src/lang/neutral.js';
 import { DRUM2 } from '../../src/parts/drum2.js';
 import { skip, KickEngine, drum as twoHeads } from '../engine.js';
@@ -20,7 +19,6 @@ test('the neutral language reads the same on both targets', () => {
   assert.match(w, /for \(var it0_ = 0u; it0_ < 30u; it0_\+\+\)/);
   assert.match(w, /f32\(N\)/);
   assert.match(w, /if \(li == 0u\) \{\s*st\[o \+ \(u32\(b\)\)\] = a;\s*\}/);
-  assert.equal(reindex('a[b[i] + 1] + a[2]', 'a', (k) => `st[o + (${k})]`), 'st[o + (b[i] + 1)] + st[o + (2)]');
 });
 
 test('the neutral language: mistakes are errors, with where they are', () => {
@@ -37,16 +35,8 @@ test('the neutral language: mistakes are errors, with where they are', () => {
   bad('@q = 1.0;', /no per-mode value '@q'/);
 });
 
-test('the drum assembly lays out its parameter block and state for the GPU', () => {
-  const L = wgslLayout(DRUM2);
-  assert.equal(L.u32[0], 'n');
-  for (const k of ['M', 'e0', 'e1', 'NC', 'DLEN']) assert.ok(L.u32.includes(k), k);
-  for (const k of ['h', 'Kb', 'betaB']) assert.ok(L.f32.includes(k), k);
+test('the drum assembly takes a stroke and its release as events', () => {
   assert.deepEqual(DRUM2.events.map((e) => [e.name, e.args]), [['stroke', ['sV', 'sHold', 'land']], ['release', []]]);
-  for (const k of ['r_batter', 'r_reso', 'zb', 'Fc', 'hold', 'wm1']) assert.ok(k in L.states, k);
-  const w = emitWGSL(DRUM2, { WG: 256 });
-  assert.match(w, /@compute @workgroup_size\(256\)\nfn main\(/);
-  assert.deepEqual(w.match(/@\w+/g).filter((x) => !['@compute', '@group', '@binding', '@builtin', '@workgroup_size'].includes(x)), []);   // every per-mode reference resolved
 });
 
 /** The kick's drum2 assembly in the engine, its beater and both mics set, to drive directly. */

@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tokens, text, declarations } from '../../src/engine/wgsl-tokens.js';
-import { genWGSLKit } from '../../src/engine/wgsl-kit.js';
-import { DRUM2_KIND } from '../../src/kick/wgsl.js';
-import { GUITAR_KIND } from '../../src/strings/wgsl.js';
+import { genWGSLKit, rewrite } from '../../src/engine/wgsl-kit.js';
+import { buildGrid } from '../../src/engine/grid.js';
+import { INSTRUMENTS } from '../../src/instruments/index.js';
 
 // WGSL as tokens (src/engine/wgsl-tokens.js) and the kit's rewrite on them (src/engine/wgsl-kit.js)
 const SRC = `enable subgroups;
@@ -31,22 +31,21 @@ test('wgsl tokens: written back exactly; a module split into its declarations', 
 });
 
 test('kit: an instrument rewritten by its structure: regions, W, suffixes, fields and comments left alone', () => {
-  const kind = { wgsl: () => SRC };
-  const { code } = genWGSLKit([{ modal: true, kind, name: 'x', bases: { st: 100 } }], 64);
-  assert.match(code, /struct Params_0 \{ n: u32, st: f32 \};/);                  // the field called st stays
+  const { code, struct } = rewrite(SRC, 0, { st: 100 });
+  assert.match(struct, /struct Params_0 \{ n: u32, st: f32 \};/);                  // the field called st stays
   assert.match(code, /let a = Q_0\.st \+ rw\[100u \+ \(li \+ K_0\)\];/);
   assert.match(code, /W\[0u \+ \(li\)\] = helper_0\(a\);/);                      // a workgroup array: a region of W
   assert.match(code, /W\[64u\] = bitcast<f32>\(li\);/);                         // a u32: bit-cast in
   assert.match(code, /bitcast<u32>\(workgroupUniformLoad\(&W\[64u\]\)\)/);       // and out
   assert.match(code, /rw\[100u \+ \(Q_0\.n\)\] = W\[0u \+ \(0u\)\];/);
   assert.match(code, /fn run_0\(li: u32\)/);
-  assert.match(code, /a comment naming st\[0\] and Q\.x/);                      // comments as they were
+  assert.match(struct, /a comment naming st\[0\] and Q\.x/);                      // comments as they were
   assert.doesNotMatch(code, /var<storage, read_write> st|fn main\(@builtin\(local_invocation_index\) li: u32\) \{\n  let a/);
 });
 
-test('kit: two assemblies in one kernel, each with its own names', () => {
-  const B = { st: 0, tape: 10, md: 20, ix: 30 };
-  const { code } = genWGSLKit([{ modal: true, kind: DRUM2_KIND, name: 'kick', bases: B }, { modal: true, kind: GUITAR_KIND, name: 'guitar', bases: { st: 1000, tape: 2000, md: 3000, ix: 4000 } }], 256);
+test('kit: two instruments in one kernel, each with its own names', () => {
+  const voice = (spec, o) => ({ spec, grid: buildGrid(spec, spec.grid.gpu.G, spec.grid.gpu.R), bases: { st: o, tape: o + 10, cr: o + 20, cp: o + 30, fld: o, psi: o + 40, ix: o } });
+  const { code } = genWGSLKit([voice(INSTRUMENTS.drum, 0), voice(INSTRUMENTS.hihat, 1000)], 256);
   assert.match(code, /if \(w == 1u\)/);
   assert.match(code, /fn run_0\(/); assert.match(code, /fn run_1\(/);
   assert.match(code, /struct Params_0 \{/); assert.match(code, /struct Params_1 \{/);

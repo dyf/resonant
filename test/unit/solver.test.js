@@ -38,7 +38,7 @@ test("solver: a piece starts on its own default, not the table's coarsest, and s
   assert.ok(!s.down('drum', 'cpu'), 'at its coarsest');
 });
 
-test("solver: the generated table is whole: every piece has both backends (the snare the CPU only), coarsest first, one default each, the CPU's costing 1", () => {
+test("solver: the generated table is whole: every grid piece has both backends (the snare the CPU only), coarsest first, one default each, the CPU's costing 1", () => {
   for (const [p, os] of Object.entries(QUALITY.pieces)) {
     for (const b of ['cpu', 'gpu']) {
       const G = os.filter((o) => o.backend === b).map((o) => o.G);
@@ -124,6 +124,10 @@ test('a lower rate is not enough for the hi-hat on a CPU, and is for a piece jus
   assert.equal(cantText([], true), '');
   assert.match(cantText([['Hi-hat', 1.93]], false), /^Hi-hat: .*1\.9 times.*WebGPU/);
   assert.match(cantText([['Hi-hat', 1.93]], true), /Auto/);
+  // a piece without a GPU engine: no graphics card helps it
+  assert.match(cantText([['Piano', 1.2, true]], true), /takes a faster one\.$/);
+  assert.match(cantText([['Piano', 1.2, true], ['Hi-hat', 1.9]], true), /^Piano and Hi-hat: .*Auto to play Hi-hat on the graphics card/);
+  assert.match(cantText([['Piano', 1.2, true], ['Hi-hat', 1.9]], false), /Hi-hat takes a graphics card/);
 });
 
 test('solver: a slow batch now and then is not a GPU overloaded', () => {

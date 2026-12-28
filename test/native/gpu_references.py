@@ -1,8 +1,8 @@
 """The GPU's references (docs/native.md, step 0's, for the GPU: step 9): what the engine sounds like on the GPU, kept
 as 24-bit WAVs in test/reference/renders/gpu, as test/reference/renders.js keeps the CPU's:
 
-    <piece>.wav   each piece of the kit alone (its stem), played once at 50 ms, 1 s long
-    groove.wav    examples/groove.json on the GPU, the whole mix
+    <piece>.wav   each grid piece alone (its stem of the kit played together), struck once at 50 ms, 1 s long
+    groove.wav    examples/groove.json on the GPU, the whole mix, its other pieces on the CPU
 
 rendered by the native runtime (build-native/resonant-render --backend gpu). A stem can peak above 1: each file is
 written scaled down by a power of two where it would clip, the factors in scales.json. Another GPU, or another
@@ -25,9 +25,10 @@ DIR = R.ROOT / 'test' / 'reference' / 'renders' / 'gpu'
 RATE = 48000
 
 
-def pieces():
-    """the kit's pieces, as the CPU's references have them, but the piano: it plays on the CPU alone"""
-    return sorted(p.stem for p in (R.ROOT / 'test' / 'reference' / 'renders').glob('*.wav') if p.stem not in ('groove', 'piano'))
+PIECES = ['crash', 'drum', 'hihat', 'ride']   # those with a GPU engine: the ones kept
+# what is played: the others too, on the CPU beside them (each stroke draws from the session's random numbers in turn, so
+# without theirs the hi-hat's and the ride's would land differently from the recorded ones)
+KIT = ['bass', 'crash', 'drum', 'floor', 'guitar', 'hihat', 'kick', 'ride', 'snare', 'tom1', 'tom2']
 
 
 def play(piece, t):
@@ -60,11 +61,10 @@ def gpu_render(score):
 
 def render_all():
     """every reference rendered now: { name: (channels, N) }, or None without a GPU"""
-    ps = pieces()
-    kit = gpu_render({'rate': RATE, 'seconds': 1, 'seed': 1, 'kit': {p: {} for p in ps}, 'events': [play(p, 0.05) for p in ps]})
+    kit = gpu_render({'rate': RATE, 'seconds': 1, 'seed': 1, 'kit': {p: {} for p in KIT}, 'events': [play(p, 0.05) for p in KIT]})
     if kit is None:
         return None
-    out = {p: kit[p][None, :] for p in ps}
+    out = {p: kit[p][None, :] for p in PIECES}
     groove = json.loads((R.ROOT / 'examples' / 'groove.json').read_text(encoding='utf-8'))
     out['groove'] = gpu_render({**groove, 'backend': 'gpu'})['mix']
     return out
@@ -95,7 +95,7 @@ def load(name):
 
 
 def names():
-    return pieces() + ['groove']
+    return PIECES + ['groove']
 
 
 if __name__ == '__main__':

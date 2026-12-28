@@ -8,6 +8,9 @@ strings, continuous gestures, notes that end, voices that line up in time, and m
 gives. This plan reshapes the engine for that, in stages. After each stage the kit sounds the same and every
 test passes; the kit is the check that nothing broke.
 
+*Since then the assemblies' GPU kernels are gone: one CPU thread plays the kick, toms and strings several times faster than a
+GPU did (`docs/instruments.md`, "Only the grids on the GPU"). What this says of them on the GPU is the record.*
+
 ## Stage 1: one clock, voices placed per instrument
 
 - **One output delay for every voice.** Every gesture (key, click, MIDI note, sequenced note) is placed on the

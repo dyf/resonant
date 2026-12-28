@@ -41,9 +41,9 @@ export class Clock {
 
 /**
  * Where a voice runs. choice: 'gpu', 'cpu' or 'auto'; auto puts each instrument where it runs best
- * (spec.prefer, else the GPU): the plates on the GPU, where they get big grids; the heads and strings on CPU
- * threads, which play them at several times real time, while the CPU has room for them (cpuRoom(spec), when
- * given), else the GPU. Without WebGPU, everything on the CPU; what has no GPU engine (spec.cpuOnly: the snare), always.
+ * (spec.prefer, else the GPU): the plates on the GPU, where they get big grids; the shaped drum on a CPU thread
+ * while the CPU has room for it (cpuRoom(spec), when given), else the GPU. Without WebGPU, everything on the CPU;
+ * what has no GPU engine (spec.cpuOnly: the heads, the strings and the piano), always.
  */
 export function placeVoice(spec, choice, hasGpu, cpuRoom = null) {
   if (!hasGpu || spec.cpuOnly) return 'cpu';

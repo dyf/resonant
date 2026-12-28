@@ -9,7 +9,7 @@
  *   closeMic({ part })          a mic close to a part (Rayleigh's integral): top
  *   mic(heard)                  what a mic makes of the pressure at it: inside
  *   floorMic({ part })          what the same mic hears of a part facing the floor, off it: bounce
- *   wires({ part })             snare wires lying on a part (C only)
+ *   wires({ part })             snare wires lying on a part
  *   farMic({ near, far })       far-field monopoles of two faces, the near one delayed through the shell: front
  *   tensionModulation(betas)    geometric nonlinearity of membranes or strings through a scalar auxiliary variable
  *                               (energy can only fall), per part a beta (scaled by h^2)
@@ -38,30 +38,17 @@ let pr_${fa} = pm_ + pfa_; let pr_${fb} = pm_ + pfb_;`,
 /**
  * The air in the shell: modes q_k (B1, B2: their exact step) driven by z_k = c_k . u, pushing the parts' modes
  * with -c_k (w_k q_k + z_k); the inside mic pin reads OUT_k (w_k q_k + z_k), both as this step found them (the two all
- * but cancel: read a step apart, they left a hum that grew with the step, and jumped when the rate changed). The coupling is a sparse matrix: in
- * rows on the CPU (and in chunks a subgroup each on the GPU, for z), in columns on the GPU (each mode gathers its
- * push). On the GPU each thread owns one air mode.
+ * but cancel: read a step apart, they left a hum that grew with the step, and jumped when the rate changed). The coupling is a sparse matrix, in rows.
  */
-export const NC_MAX = 256, NCH_MAX = 512, NNZ_MAX = 8192, CHUNK = 32;
 export const shellAir = () => ({
-  counts: ['NC', 'NCH', 'nnz'],
+  counts: ['NC', 'nnz'],
   arrays: [
     ...['CW', 'B1', 'B2', 'CUDH', 'OUT'].map((name) => ({ name, kind: 'coef', size: (c) => c.NC })),
-    { name: 'val', kind: 'coef', size: (c) => c.nnz }, { name: 'valT', kind: 'coef', size: (c) => c.nnz },
+    { name: 'val', kind: 'coef', size: (c) => c.nnz },
     { name: 'rowPtr', kind: 'index', size: (c) => c.NC + 1 }, { name: 'col', kind: 'index', size: (c) => c.nnz },
-    { name: 'colPtr', kind: 'index', size: (c) => c.M + 1 }, { name: 'rowT', kind: 'index', size: (c) => c.nnz },
-    { name: 'chStart', kind: 'index', size: (c) => c.NCH }, { name: 'chLen', kind: 'index', size: (c) => c.NCH },
-    { name: 'rowCh', kind: 'index', size: (c) => c.NC + 1 },
     ...['q', 'qp', 'z'].map((name) => ({ name, kind: 'state', size: (c) => c.NC })),
   ],
-  workgroup: [{ name: 'tk', n: NC_MAX }, { name: 'chs', n: NCH_MAX }],
-  load: { wgsl: `
-  let own_ = li < Q.NC;
-  var cw_ = 0.0; var b1_ = 0.0; var b2_ = 0.0; var cudh_ = 0.0; var ow_ = 0.0; var qk_ = 0.0; var qpk_ = 0.0;
-  if (own_) { cw_ = md[Q.o_CW + li]; b1_ = md[Q.o_B1 + li]; b2_ = md[Q.o_B2 + li]; cudh_ = md[Q.o_CUDH + li]; ow_ = md[Q.o_OUT + li]; qk_ = st[Q.o_q + li]; qpk_ = st[Q.o_qp + li]; }` },
-  store: { wgsl: 'if (own_) { st[Q.o_q + li] = qk_; st[Q.o_qp + li] = qpk_; }' },
-  x1: {
-    c: `
+  x1: `
 for (unsigned k = 0; k < NC; k++) {
   float s = 0;
   for (unsigned o = rowPtr[k]; o < rowPtr[k + 1]; o++) s += val[o]*u[col[o]];
@@ -69,53 +56,14 @@ for (unsigned k = 0; k < NC; k++) {
   const float tk = CW[k]*q[k] + s;
   for (unsigned o = rowPtr[k]; o < rowPtr[k + 1]; o++) F_[col[o]] -= val[o]*tk;
 }`,
-    // z_k: with subgroups each chunk of a row is one subgroup's sum (rounds: the same count for every subgroup)
-    wgsl: ({ WG, subgroups }) => (subgroups ? `
-    {
-      let nsg = ${WG}u / sgs; let sid = li / sgs;
-      for (var rd = 0u; rd < (Q.NCH + nsg - 1u) / nsg; rd++) {
-        let c = rd*nsg + sid;
-        var p = 0.0;
-        if (c < Q.NCH) {
-          let s0 = ix[Q.o_chStart + c]; let ln = ix[Q.o_chLen + c];
-          for (var j = sgi; j < ln; j += sgs) { p += md[Q.o_val + s0 + j]*ush[ix[Q.o_col + s0 + j]]; }
-        }
-        let tot = subgroupAdd(p);
-        if (sgi == 0u && c < Q.NCH) { chs[c] = tot; }
-      }
-    }` : `
-    if (li < Q.NC) {
-      var p = 0.0;
-      for (var o = ix[Q.o_rowPtr + li]; o < ix[Q.o_rowPtr + li + 1u]; o++) { p += md[Q.o_val + o]*ush[ix[Q.o_col + o]]; }
-      chs[li] = p;
-    }`),
-  },
-  after1: { wgsl: ({ subgroups }) => `
-    var zk_ = 0.0;
-    if (own_) {
-      ${subgroups ? 'for (var c = ix[Q.o_rowCh + li]; c < ix[Q.o_rowCh + li + 1u]; c++) { zk_ += chs[c]; }' : 'zk_ = chs[li];'}
-      tk[li] = cw_*qk_ + zk_;
-    }
-    workgroupBarrier();` },
-  p2: {
-    pre: { '*': { wgsl: 'var airf_ = 0.0; for (var o = colPtr[i]; o < colPtr[i + 1u]; o++) { airf_ -= valT[o]*tk[rowT[o]]; }' } },
-    force: { '*': { c: 'F_[i]', wgsl: 'airf_' } },
-  },
+  p2: { force: { '*': '@F' } },
   p3: { acc: ['pin'] },
-  x3: {
-    c: `
+  x3: `
 for (unsigned k = 0; k < NC; k++) {
   const float qn = B1[k]*q[k] - B2[k]*qp[k] - CUDH[k]*CW[k]*z[k];
   qp[k] = q[k]; q[k] = qn;
   pin += OUT[k]*(CW[k]*qp[k] + z[k]);
 }`,
-    wgsl: `
-    if (own_) {
-      let qn = b1_*qk_ - b2_*qpk_ - cudh_*cw_*zk_;
-      qpk_ = qk_; qk_ = qn;
-      pin += ow_*(cw_*qpk_ + zk_);
-    }`,
-  },
 });
 
 /**
@@ -140,7 +88,7 @@ mx = mx_;`,
  * is a harder push on top. (The leg takes no more in a step than the beater's motion: mb/h.) Strokes (sV: speed, sHold: a push held after it, land: switch to the next landing's weights KINn) and releases.
  */
 export const contact = ({ part }) => ({
-  perMode: { KIN: 'state' }, arrays: [{ name: 'KINn', kind: 'state', size: (c) => c.M, next: true }],
+  perMode: { KIN: 'state' }, arrays: [{ name: 'KINn', kind: 'state', size: (c) => c.M }],
   params: ['mb', 'Kb', 'pb', 'lb', 'foot', 'leg', 'back'], states: ['zb', 'vb', 'hold', 'push', 'dprev', 'Fc'],
   forces: [{ name: 'Fc', weight: 'KIN', part }],
   p2: { acc: ['wp', 'ck'], mode: { [part]: 'wp += @KIN*@ul; ck += @KIN*@UDH*@KIN;' } },
@@ -184,7 +132,7 @@ if (hold == 0.0 && zb < -back && vb < 0.0) { vb = 0.0; }`,
  * time to the mic turns its phase: TOS_i a_i' on top (0 where the model leaves the travel time out).
  */
 export const closeMic = ({ part }) => ({
-  perMode: { TOP: 'state', TOS: 'state' }, arrays: ['TOPn', 'TOSn'].map((name) => ({ name, kind: 'state', size: (c) => c.M, next: true })),
+  perMode: { TOP: 'state', TOS: 'state' }, arrays: ['TOPn', 'TOSn'].map((name) => ({ name, kind: 'state', size: (c) => c.M })),
   params: ['gTop'], states: ['wm1', 'wm2', 'xm1'],
   p3: { acc: ['wm', 'xm'], mode: { [part]: 'wm += @TOP*@un; xm += @TOS*@un;' } },
   s3: 'let top = (wm - 2.0*wm1 + wm2) / (h*h) + (xm - xm1) / h; wm2 = wm1; wm1 = wm; xm1 = xm;',
@@ -204,7 +152,7 @@ export const floorMic = ({ part }) => ({
   s3: `
 let fnow_ = (fm - 2.0*fm1 + fm2) / (h*h) + (fx - fx1) / h; fm2 = fm1; fm1 = fm; fx1 = fx;
 let bounce = fbuf[idx(fpos)];
-once { fbuf[idx(fpos)] = fnow_; }
+fbuf[idx(fpos)] = fnow_;
 fpos = fpos + 1.0;
 if (fpos >= f(FDL)) { fpos = 0.0; }`,
 });
@@ -240,7 +188,7 @@ static __attribute__((noinline)) void wires_spread(unsigned NV, float *__restric
       { name: 'w0', kind: 'state', size: (c) => c.nWS }, { name: 'w1', kind: 'state', size: (c) => c.nWS },   // the wires now and a step ago, their ends with them
       { name: 'wd', kind: 'state', size: (c) => c.nWP },                                                    // how deep each point was
     ],
-    x1: { c: `
+    x1: `
 if (QP) {
   /* each wire's own step: free of the head */
   float wn[${WIRES * S}];
@@ -333,7 +281,7 @@ if (QP) {
   #undef EACH
   #undef ALL4
   for (unsigned k = 0; k < ${WIRES * S}; k++) { w1[k] = w0[k]; w0[k] = wn[k]; }
-}` },
+}`,
   };
 };
 
@@ -350,7 +298,7 @@ let aN_ = (vel_${near} - UnPrev) / h; let aF_ = (vel_${far} - UfPrev) / h;
 UnPrev = vel_${near}; UfPrev = vel_${far};
 let aNd_ = dbuf[idx(dpos)];
 round += shade*(aN_ - round);
-once { dbuf[idx(dpos)] = round; }
+dbuf[idx(dpos)] = round;
 dpos = dpos + 1.0;
 if (dpos >= f(DLEN)) { dpos = 0.0; }
 let front = gFront*(aF_ + aNd_);`,

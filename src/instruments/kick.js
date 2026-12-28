@@ -24,7 +24,7 @@ export const kick = {
     slider('hard', 'Beater', ['felt', 'plastic'], 0.7, { about: 'The beater\'s face: felt is soft, with less click; plastic is hard, with a sharp click at 4-8 kHz.' }),
   ],
   kind: 'kick',
-  prefer: 'cpu', cpuCost: 0.3,   // where Auto runs it: its modes run at ~6× real time on a CPU thread
+  cpuOnly: true, prefer: 'cpu', cpuCost: 0.3,   // its modes run at ~6× real time on a CPU thread; a GPU was slower
   look: 0,
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },   // drawing only
   fields: [], carries: [], params: [],

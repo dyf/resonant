@@ -16,7 +16,7 @@ const sel = (i) => `str == ${i}.0`;
 /** Per-mode arrays that a `tune` event switches, for one part (str: its index), to the host's next values. */
 export const tunable = (names) => (a) => ({
   perMode: Object.fromEntries(names.map((n) => [n, 'state'])),
-  arrays: names.map((n) => ({ name: `${n}n`, kind: 'state', size: (c) => c.M, next: true })),
+  arrays: names.map((n) => ({ name: `${n}n`, kind: 'state', size: (c) => c.M })),
   events: { tune: { args: ['str'], mode: Object.fromEntries(a.parts.map((p, i) => [p, `if (${sel(i)}) { ${names.map((n) => `@${n} = ${n}n[i];`).join(' ')} }`])) } },
 });
 
@@ -29,7 +29,7 @@ export const tunable = (names) => (a) => ({
 export const hands = (a) => {
   const P = a.parts;
   return {
-    perMode: { PLK: 'state' }, arrays: [{ name: 'PLKn', kind: 'state', size: (c) => c.M, next: true }],
+    perMode: { PLK: 'state' }, arrays: [{ name: 'PLKn', kind: 'state', size: (c) => c.M }],
     params: ['touch'],
     states: P.flatMap((p) => [`tp_${p}`, `fp_${p}`, `tr_${p}`, `ts_${p}`, `dm_${p}`]),
     s1: P.map((p) => `var g_${p} = 0.0; var tc_${p} = 0.0;
@@ -82,11 +82,8 @@ ${P.map((p) => `bt_${p} += (bT_${p} - bt_${p})*bendA; vd_${p} += (vdT_${p} - vd_
  */
 const TOUCH = 4, SWEEPS = 12, MARGIN = 1.7;   // (the margin: G is the step's start's)
 export const frets = (reach) => (a) => {
-  const P = a.parts, start = (p) => (p ? `e${p - 1}` : '0u'), rows = Math.ceil(reach / 8);
-  // the deepest overlaps: q (m), at (which fret), n of them
-  const insert = (v, f, u) => `if (p_ > 0.0${f}) { if (n_ < ${TOUCH}${u}) { at_[n_] = a_; q_[n_] = p_; n_++; }
-        else { ${v} w_ = 0${u}; for (${v} k_ = 1${u}; k_ < ${TOUCH}${u}; k_++) { if (q_[k_] < q_[w_]) { w_ = k_; } } if (p_ > q_[w_]) { at_[w_] = a_; q_[w_] = p_; } } }`;
-  const c = (p, k) => `
+  const P = a.parts, start = (p) => (p ? `e${p - 1}` : '0u');
+  const one = (p, k) => `
   if (${MARGIN}f*G_${p} > lim_${p}) {
     const unsigned s_ = ${start(k)}, N_ = v${k} - s_, f_ = (unsigned)fr_${p};
     const float *__restrict U_ = u + s_, *__restrict L_ = LAM + s_, *__restrict H_ = UDH + s_; float *__restrict W_ = F_ + s_;
@@ -98,7 +95,8 @@ export const frets = (reach) => (a) => {
       const float *__restrict z_ = SZ + a_*NZ; float y_ = 0;
       for (unsigned i = 0; i < N_; i++) y_ += z_[i]*W_[i];
       const float p_ = -(nz_${p}*y_ + g_);
-      ${insert('unsigned', 'f', 'u')}
+      if (p_ > 0.0f) { if (n_ < ${TOUCH}u) { at_[n_] = a_; q_[n_] = p_; n_++; }   /* the deepest overlaps: q_ (m), at_ (which fret), n_ of them */
+        else { unsigned w_ = 0u; for (unsigned k_ = 1u; k_ < ${TOUCH}u; k_++) { if (q_[k_] < q_[w_]) { w_ = k_; } } if (p_ > q_[w_]) { at_[w_] = a_; q_[w_] = p_; } } }
     }
     if (n_) {
       float C_[${TOUCH}][${TOUCH}], P_[${TOUCH}] = {0};
@@ -114,50 +112,13 @@ export const frets = (reach) => (a) => {
       for (unsigned x_ = 0; x_ < n_; x_++) { const float *__restrict z_ = SZ + at_[x_]*NZ; const float w_ = P_[x_]*nz_${p}; for (unsigned i = 0; i < N_; i++) W_[i] += w_*z_[i]*H_[i]; }
     }
   }`;
-  // on the GPU the sums are the workgroup's, so whether to make them must be one answer for all its threads
-  const w = (p, k, { WG, J }) => `
-  if ((near_ & ${1 << k}u) != 0u) {
-    let s_ = ${k ? `Q.e${k - 1}` : '0u'}; let f_ = u32(fr_${p});
-    var y_: array<f32, ${8 * rows}>;
-    for (var j = 0u; j < ${J}u; j++) { let i = li + j*${WG}u; if (i >= s_ && i < Q.v${k}) { for (var a_ = 0u; a_ < ${reach}u; a_++) { y_[a_] += md[Q.o_SZ + a_*Q.NZ + i - s_]*rg_F_[j]; } } }
-    ${Array.from({ length: rows }, (_, r) => `{ let S_ = sum8(vec4f(y_[${8 * r}], y_[${8 * r + 1}], y_[${8 * r + 2}], y_[${8 * r + 3}]), vec4f(y_[${8 * r + 4}], y_[${8 * r + 5}], y_[${8 * r + 6}], y_[${8 * r + 7}]), li, sgi, sgs); for (var b_ = 0u; b_ < 4u; b_++) { y_[${8 * r}u + b_] = S_[0][b_]; y_[${8 * r + 4}u + b_] = S_[1][b_]; } }`).join('\n    ')}
-    var at_: array<u32, ${TOUCH}>; var q_: array<f32, ${TOUCH}>; var n_ = 0u;
-    for (var a_ = 0u; a_ < ${reach}u; a_++) {
-      if (f_ + a_ >= Q.NF) { break; }
-      let p_ = -(nz_${p}*y_[a_] + act_${p}*md[Q.o_FH + a_] + relief*md[Q.o_FR + f_ + a_ + 1u]);
-      ${insert('var', '', 'u')}
-    }
-    var c_: array<f32, 10>;
-    for (var j = 0u; j < ${J}u; j++) { let i = li + j*${WG}u; if (i >= s_ && i < Q.v${k}) {
-      let zo_ = Q.o_SZ + i - s_; var z_: array<f32, ${TOUCH}>; for (var x_ = 0u; x_ < n_; x_++) { z_[x_] = md[zo_ + at_[x_]*Q.NZ]; }
-      var m_ = 0u; for (var x_ = 0u; x_ < ${TOUCH}u; x_++) { for (var b_ = 0u; b_ <= x_; b_++) { c_[m_] += z_[x_]*z_[b_]*rg_UDH[j]; m_++; } }
-    } }
-    { let S_ = sum8(vec4f(c_[0], c_[1], c_[2], c_[3]), vec4f(c_[4], c_[5], c_[6], c_[7]), li, sgi, sgs); for (var b_ = 0u; b_ < 4u; b_++) { c_[b_] = S_[0][b_]; c_[4u + b_] = S_[1][b_]; } }
-    { let S_ = sum8(vec4f(c_[8], c_[9], 0.0, 0.0), vec4f(0.0), li, sgi, sgs); c_[8] = S_[0].x; c_[9] = S_[0].y; }
-    var P_: array<f32, ${TOUCH}>; let nn_ = nz_${p}*nz_${p};
-    for (var r_ = 0u; r_ < ${SWEEPS}u; r_++) { for (var x_ = 0u; x_ < n_; x_++) {
-      var t_ = q_[x_];
-      for (var b_ = 0u; b_ < n_; b_++) { if (b_ != x_) { let hi_ = max(x_, b_); t_ -= nn_*c_[hi_*(hi_ + 1u)/2u + min(x_, b_)]*P_[b_]; } }
-      P_[x_] = max(0.0, Kf*t_/(1.0 + Kf*nn_*c_[x_*(x_ + 1u)/2u + x_]));
-    } }
-    for (var j = 0u; j < ${J}u; j++) { let i = li + j*${WG}u; if (i >= s_ && i < Q.v${k}) {
-      for (var x_ = 0u; x_ < n_; x_++) { rg_F_[j] += P_[x_]*nz_${p}*md[Q.o_SZ + at_[x_]*Q.NZ + i - s_]*rg_UDH[j]; }
-    } }
-  }`;
   return {
     params: ['Kf', 'relief', ...P.map((p) => `nzo_${p}`)],
     counts: ['NZ', 'ZS', 'NF', ...P.map((_, k) => `v${k}`)],
     arrays: [{ name: 'SZ', kind: 'coef', size: (n) => n.ZS }, { name: 'FH', kind: 'coef', size: (n) => n.NF }, { name: 'QF', kind: 'coef', size: (n) => n.NF },
       { name: 'FR', kind: 'coef', size: (n) => n.NF + 1 }, { name: 'BF', kind: 'coef', size: (n) => n.NF + 1 }, { name: 'NW', kind: 'coef', size: (n) => n.NF + 1 }],
     states: P.flatMap((p) => [`fr_${p}`, `act_${p}`, `mx_${p}`, `lim_${p}`, `nz_${p}`]),
-    workgroup: [{ name: 'nearw' }],
-    x2: {
-      c: `{${P.map(c).join('')}\n}`,
-      wgsl: ({ WG, J }) => `{
-  if (li == 0u) { var m_ = 0u; ${P.map((p, k) => `if (${MARGIN}*G_${p} > lim_${p}) { m_ |= ${1 << k}u; }`).join(' ')} nearw = m_; }
-  let near_ = workgroupUniformLoad(&nearw);${P.map((p, k) => w(p, k, { WG, J })).join('')}
-}`,
-    },
+    x2: `{${P.map(one).join('')}\n}`,
     events: {
       tune: {
         args: ['str', 'fr', 'act', 'mx'],

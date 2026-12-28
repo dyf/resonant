@@ -2,7 +2,7 @@
  "test_cymbal.py::test_cymbal_on_the_cpu": 8,
  "test_cymbal.py::test_cymbal_on_the_gpu": 10,
  "test_hihat.py::test_hihat_plays": 24,
- "test_kick.py::test_kick_and_toms_on_the_gpu": 32,
+ "test_kick.py::test_only_the_grids_go_to_the_gpu": 10,
  "test_kick.py::test_kick_plays": 9,
  "test_ui.py::test_a_rebuild_keeps_what_is_not_yet_played[bass]": 11,
  "test_ui.py::test_a_rebuild_keeps_what_is_not_yet_played[snare]": 12,
@@ -20,8 +20,6 @@
  "test_ui.py::test_simulation_rate_and_step_count_changes": 14,
  "test_ui.py::test_snare_wires_throw_off": 6,
  "test_ui.py::test_songs": 8,
- "test_ui.py::test_strings_play[bass-cpu]": 4,
- "test_ui.py::test_strings_play[bass-gpu]": 36,
- "test_ui.py::test_strings_play[guitar-cpu]": 19,
- "test_ui.py::test_strings_play[guitar-gpu]": 65
+ "test_ui.py::test_strings_play[bass]": 4,
+ "test_ui.py::test_strings_play[guitar]": 19
 }

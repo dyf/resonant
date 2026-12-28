@@ -1,8 +1,9 @@
 // The GPU host (docs/native.md, module 10), on WebGPU's C API (webgpu.h):
 // natively Dawn, under Emscripten emdawnwebgpu (the page's navigator.gpu, or Node's in the tests).
 //
+// The grid instruments play here; those made of modes (drums with two heads, strings, the piano) play on the CPU alone.
 // Every GPU voice is part of one kit: its kernel runs beside the others' in one dispatch (runtime/src/wgsl.cpp
-// writes it from the compiler's templates), its arrays are regions of four shared buffers. Between beginFrame()
+// writes it from the compiler's templates), its arrays are regions of three shared buffers. Between beginFrame()
 // and endFrame() each voice may add one batch; endFrame() submits them together and reads each back. Nothing waits:
 // results arrive through callbacks, in each voice's submission order. Natively the callbacks run inside process()
 // (call it often: settle() does until every batch is back); under Emscripten they come from the browser's (or
@@ -28,13 +29,12 @@
 
 namespace resonant {
 
-/** The most simulation samples one batch can produce (per tape). */
+/** The most simulation samples one batch can produce. */
 inline constexpr unsigned TAPE_CAPACITY = 4096;
 /** And of an instrument with a stick: what its ring of sound has room for (src/engine/stick.js EAR_BATCH). */
 inline constexpr unsigned STICK_CAPACITY = 1664;
 
-/** What a batch delivers: its samples (each tape's k, one after the other), the state read back (a grid's
- * u | prev | e, 3 NN floats; a modal kernel's read words), and its timings: the frame's wall time on the GPU,
+/** What a batch delivers: its samples, the state read back (u | prev | e, 3 NN floats), and its timings: the frame's wall time on the GPU,
  * the kit's own (timestamps), the batch's audio length, in ms. */
 struct GpuOn {
   std::function<void(std::vector<float> &&)> samples;
@@ -45,20 +45,17 @@ struct GpuOn {
 /** A voice's place in the kit (the host owns it; release() gives it up). */
 struct GpuKernel {
   ~GpuKernel();
-  const Spec *spec = nullptr;            // a grid voice
+  const Spec *spec = nullptr;
   const wgsl::GridTemplate *tmpl = nullptr;
-  const wgsl::ModalKindInfo *kind = nullptr;   // a modal voice
-  std::string name;
   unsigned G = 0, NN = 0, NI = 0, NI0 = 0;
   bool split = false, dropped = false;
   Grid grid;                             // an instrument with a stick: its grid, for the microphone's table,
   double ear[5] = {-1, 0, 0, 0, 0};      // and the microphone's cell, height, travel, stick's place and rate that is for
   std::vector<std::uint32_t> order;      // the inside cells in the kernel's order
-  std::array<std::uint32_t, 8> words{};  // each region's size, 4-byte words (0: none)
-  std::array<bool, 8> has{};
+  wgsl::Bases words{};                   // each region's size, 4-byte words
   wgsl::Bases bases{};
   std::vector<std::uint8_t> block;       // the parameter block last written
-  unsigned stepsWord = 0;                // where the block says how many steps (a modal kind: its sample count)
+  unsigned stepsWord = 0;                // where the block says how many steps
   WGPUBuffer params = nullptr, rtParams = nullptr;
   WGPUComputePipeline rtPipeline = nullptr;
   WGPUBindGroup rtBind = nullptr;
@@ -109,8 +106,6 @@ class GpuEngine {
 
   /** A grid voice in the kit: its fields and inside cells written, the coupling's r at rest. */
   GpuKernel *addVoice(const Spec &spec, const Grid &grid);
-  /** A modal voice in the kit (kind: drum2, bass, guitar), with nothing loaded yet. */
-  GpuKernel *addModalVoice(std::string name, std::string_view kind);
   /** Give a voice up: results still in flight are dropped, the kit is rebuilt without it. */
   void release(GpuKernel *k);
 
@@ -120,15 +115,10 @@ class GpuEngine {
   void clear(GpuKernel *k);
   /** The step length changes (ratio = old step / new step): queued between batches, keeping the motion. */
   void retime(double ratio, GpuKernel *k);
-  /** A modal voice's model (its floats and indices) and state, from its kind's layout. */
-  void loadModal(GpuKernel *k, const std::vector<float> &floats, const std::vector<std::uint32_t> &indices,
-                 const std::vector<float> &state);
-  /** Write a modal voice's state words from word `at`. */
-  void writeModal(GpuKernel *k, std::size_t at, const float *data, std::size_t n);
 
   void beginFrame();
   void endFrame();
-  /** One batch of k samples with its parameter block (a grid voice's, packed by packParams; a modal kind's), fs
+  /** One batch of k samples with its parameter block (packed by packParams), fs
    * its simulation rate. False (nothing done) when too many are in flight or this frame has one already. */
   bool dispatch(GpuKernel *k, unsigned samples, const void *block, std::size_t bytes, double fs, GpuOn on);
 

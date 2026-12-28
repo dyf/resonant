@@ -4,8 +4,7 @@
  * three mics (inside; close over the batter; far in front). kickModel (runtime/src/kick.cpp) gives its numbers.
  */
 import { assemble } from './assembly.js';
-import { volumeVelocity, room, shellAir, contact, closeMic, floorMic, wires, mic, farMic, tensionModulation, NC_MAX, NCH_MAX, NNZ_MAX } from './components.js';
-import { MMAX } from './assembly.js';
+import { volumeVelocity, room, shellAir, contact, closeMic, floorMic, wires, mic, farMic, tensionModulation } from './components.js';
 
 /** The snare wires: how many, and the points along each that can touch the head (as runtime/include/resonant/kick.hpp has them). */
 const WIRES = 20, POINTS = 28;
@@ -27,7 +26,7 @@ export const DRUM2 = assemble({
   out: 'let out_inside = inside; let out_front = front + gTop*top;',
 });
 
-/** The snare: the same drum with wires on its bottom head, heard off the floor too. On the CPU only: a GPU workgroup can't read the wires' tables fast enough. */
+/** The snare: the same drum with wires on its bottom head, heard off the floor too. */
 export const SNARE2 = assemble({
   id: 'snare2',
   parts: ['batter', 'reso'],
@@ -47,10 +46,3 @@ export const SNARE2 = assemble({
   outputs: ['inside', 'front'],
   out: 'let out_inside = inside; let out_front = front + gTop*(top + bounce);',
 });
-
-export const DLEN_MAX = 256;
-/** The largest model a GPU slot is laid out for. */
-export const DRUM2_CAP = { M: MMAX, e0: MMAX, e1: MMAX, NC: NC_MAX, NCH: NCH_MAX, nnz: NNZ_MAX, DLEN: DLEN_MAX };
-
-/** The states that carry over when a drum is retuned (the rest restart): all of them. */
-export const DRUM2_CARRY = ['r_batter', 'r_reso', 'UMm', 'UMf0', 'UMf1', 'Qf0', 'Qf1', 'zb', 'vb', 'hold', 'push', 'dprev', 'UnPrev', 'UfPrev', 'wm1', 'wm2', 'xm1', 'Fc', 'mx', 'my1', 'my2', 'round'];

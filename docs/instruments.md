@@ -282,9 +282,8 @@ pickups; the stiffness is held to what the recordings measure. Slap and pop, and
   string depends on how high over the pole it is and how far beside it, and the coil's voltage is how fast that changes: a
   wide swing sounds brighter, and the strings' heights set their balance. Then the coils' resonance with the cable
   (the tone knob; its default is the fitted coil), a preamp
-  that saturates smoothly, and a cabinet. The amp is C (`dsp/dsp.c`): in a CPU voice's thread, or the audio thread for the GPU.
-- **Engines:** the `bass` assembly (`parts/strings.js`) on the CPU (about 24× real time in a thread) and on
-  the GPU (in the kit's kernel). The host computes a string's tables for each fret in double precision and
+  that saturates smoothly, and a cabinet. The amp is C (`dsp/dsp.c`): in the voice's thread.
+- **Engine:** the `bass` assembly (`parts/strings.js`), on the CPU (about 24× real time in a thread). The host computes a string's tables for each fret in double precision and
   writes them to the engine's next arrays before the batch whose event switches to them.
 - **Pitch in float32:** every mode advances as u' = 2u − u_prev − K1 u + K2 u_prev, K1 = 2 − 2R cos ωh and
   K2 = 1 − R² kept apart from the 2 and the 1: stored as A1 = 2 − K1 they lose the low modes' pitch to
@@ -336,7 +335,7 @@ to 12 kHz. All six are fitted as the bass's are, to a real guitar's open strings
 ## The piano
 
 A 2 m grand: 88 keys, their hammers, 230 strings, two bridges, a soundboard, dampers and three pedals, heard by two microphones
-over the strings (`runtime/src/piano.cpp`; the step, `piano_step.cpp`). It plays on the CPU only. Everything is fitted to one real
+over the strings (`runtime/src/piano.cpp`; the step, `src/piano/step.js`, in the language). It plays on the CPU only (below). Everything is fitted to one real
 piano (a Yamaha C5: [fitting.md](fitting.md), and [headless.md](headless.md) for how close it is).
 
 - **Hammers:** a weight of 10 g in the bass to 5 in the treble flies at its strings, and its felt pushes back as a power of how far it is
@@ -358,6 +357,11 @@ piano (a Yamaha C5: [fitting.md](fitting.md), and [headless.md](headless.md) for
 - **How much it plays live:** in the page it takes one thread. On a Ryzen 9 9900X that thread runs one note at 4.5 times real time, 16
   notes a second with the pedal never lifted at 1.9, and all 88 keys at once at 1.5. A computer half as fast plays all but the last two.
 
+**Why not on the GPU:** the step compiles for it too, and gives the same sound (within -100 dB). But everything meets at the bridges every
+sample, and a GPU's threads take 12 µs just to add up what they each have, before a string has moved. One processor thread
+plays a whole note in 1.6 µs a sample, all 88 keys in 14. (An RTX 5070 Ti against a Ryzen 9 9900X, native: 0.2 times real time against 13 for one
+note, 0.08 against 1.5 for all 88.)
+
 On the page, a click plays the key under it (harder nearer its front), and dragging runs along the keys. With the piano on
 show the computer's letters are its keys, and the space bar the right pedal.
 
@@ -366,10 +370,9 @@ Not modelled: the lid (it is off), the noise of the pedals and of keys coming ba
 ## Playing a kit
 
 Every instrument that has been played stays alive as a **voice** (in the engine's session), whichever engine runs it:
-a grid, or a modal assembly (the two-head drums, the strings). Every kind has a CPU and a GPU voice (`runtime/src/session.cpp`,
-`gpu_voices.cpp`); the CPU side (`runtime/src/sim.cpp`) runs in a worker or the worklet. The modal GPU voices
-share one batching core (`GpuModal`): events at their samples, lowered into table writes and kernel events, a
-batch cut short where two events would write the same tables.
+a grid, or a modal assembly (the two-head drums, the strings), or the piano. Every kind has a CPU voice (`runtime/src/session.cpp`), whose simulating side (`runtime/src/sim.cpp`)
+runs in a worker or the worklet; the grids have a GPU voice too (`gpu_voices.cpp`). The others are a few hundred modes that
+meet several times a sample, which one CPU thread plays far faster than a GPU ("Only the grids on the GPU", below).
 The kit's pieces are listed in `src/core/kit.js`: each is an instrument with a preset (the crash and ride are both
 the cymbal, a 17" one 0.7 mm thick and a 21" one of 1.6 mm), a mic, a level and pan, a key and its General MIDI
 notes; the picker, the key hint and the MIDI map all come from it. The page's view is the whole kit
@@ -380,7 +383,7 @@ thread (`cpu/worklet.js`) mixes all voices, each at its level and pan as the dru
 gets a small room (Freeverb's combs and allpasses; the Room control), a DC blocker and a look-ahead limiter
 (`dsp/`). Everything per sample after the simulations runs in WebAssembly: the CPU voices do their own pickup,
 amp and rate conversion in their thread; the GPU voices send the page their raw samples and the audio thread
-does it for them, so the page does no per-sample work.
+does their pickup and rate conversion, so the page does no per-sample work.
 
 - **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
   softer. They play their piece wherever it is (building it the first time), whatever control has focus.
@@ -407,15 +410,15 @@ does it for them, so the page does no per-sample work.
   first says where playback is.
 - **Placement:** the engine switch is Auto, GPU or CPU. Auto (the default; `#engine=gpu` or `cpu` in the
   address picks another) puts each instrument where it runs best (`prefer` in its spec): the cymbals and hi-hat
-  on the GPU, where they get big grids, the drums (snare, kick, toms, the shaped drum) on CPU threads, which play
-  them at several times real time. With the whole kit ringing the two engines share the work. Auto keeps to the
-  CPU's budget: a CPU-preferring instrument goes there only if the CPU voices (what they use, measured, or
+  on the GPU, where they get big grids, and the shaped drum on a CPU thread. The snare, kick, toms, strings and piano have no
+  GPU engine (`cpuOnly`) and play on CPU threads whatever the switch says. With the whole kit ringing the two engines share the work. Auto keeps to the
+  CPU's budget: the shaped drum goes there only if the CPU voices (what they use, measured, or
   `cpuCost` in their specs until they have run) leave room for it within 70% of the threads the pool has, else to
   the GPU. From there a solver (`app/solver.js`) improves the whole kit a move at a time, at quiet moments: a
   finer grid, or the other engine, where it sounds nearer the offline render (`app/quality.js`, measured) for
   the least CPU, while there is room; overloaded for three seconds (the busiest thread above 90%, or all of them
   above 85%; the GPU busy for more than 95% of the time, by its own clock where the browser tells it), it steps the busiest piece's grid down, moves it
-  to the GPU, or lowers the simulation rate, and keeps it so until the engine choice changes (docs/native.md
+  (a grid) to the GPU, or lowers the simulation rate, and keeps it so until the engine choice changes (docs/native.md
   step 14). A piece no setting lets a CPU thread play in time is left as it is, and the page says so: the hi-hat
   without a GPU, which takes 1.7 to 2 times real time on its smallest grid (72×72; Ryzen 9 9900X).
 - **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
@@ -448,13 +451,17 @@ does it for them, so the page does no per-sample work.
   its rows split across up to six threads on one die, with the same bytes (docs/native.md step 12): the 8 s
   groove renders in 1.01 s on all threads, against 1.50 s with a thread a voice (measured with an
   earlier and lighter hi-hat; now: docs/headless.md "Speed").
-- **Kick and toms in the kit's kernel:** the two-head modal kernel (`kick/wgsl.js`) is one of the kit's
-  workgroups too: on an RTX 2080 Ti the whole kit, eight instruments (drum, cymbal, hi-hat, snare, kick and
-  three toms) as they were then, ran at about 1× real time with every one of them ringing at once, no slower than the four grid
-  instruments alone. Each modal workgroup keeps its modes' coefficients and previous step in registers and the
-  heads in workgroup memory; the air's coupling goes out in 32-entry chunks, a subgroup each. Alone, a kick
-  runs at 1.5× real time on that card (a CPU core: 3.8×), a floor tom 1.55×, a 10" tom 1.9×. Its time goes on
-  the seven workgroup barriers each sample needs, not on arithmetic.
+- **Only the grids on the GPU:** the kick, toms, bass and guitar had GPU kernels too, and lost them. Each sample their few hundred
+  modes meet seven times or more (the air, the beater, a fret), and a GPU's threads spend their time waiting for each other
+  there, not on arithmetic. Times real time, native, one thread of a Ryzen 9 9900X against an RTX 5070 Ti:
+
+  | | CPU thread | GPU |
+  |---|---|---|
+  | kick | 11.9 | 2.0 |
+  | toms, 10" and 12" | 16.9, 14.9 | 3.1, 2.7 |
+  | floor tom | 6.7 | 0.9 |
+  | bass | 39.4 | 2.5 |
+  | guitar | 34.3 | 1.1 |
 - **What the microphone hears on the GPU** (`engine/stick.js` `EAR_WGSL`): a plate is one workgroup, on one of the GPU's
   many cores, but the microphone's sums of one sample need nothing of the next, so they run after the plates' batch,
   spread over the whole GPU. For 10.7 ms of sound on an RTX 5070 Ti that took the hi-hat (72×72) from 8.9 to 7.8 ms
