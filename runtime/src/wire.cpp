@@ -184,7 +184,7 @@ template <class A> void io(A &a, PianoParams &x) {
   a(x.bridgeKg, x.bass, x.tenor, x.mic, x.gap);
 }
 template <class A> void io(A &a, PianoBoard &x) { a(x.kx, x.ky, x.w, x.La, x.Lb, x.Ra, x.Rb); }
-template <class A> void io(A &a, PianoSetup &x) { a(x.fs, x.gain, x.P, x.board, x.again); }
+template <class A> void io(A &a, PianoSetup &x) { a(x.fs, x.gain, x.P, x.board); }
 template <class A> void io(A &a, PianoKeyMsg &x) { a(x.pitch, x.speed, x.at); }
 template <class A> void io(A &a, PianoPedalMsg &x) { a(x.which, x.value, x.at); }
 

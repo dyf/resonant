@@ -704,13 +704,13 @@ class PianoVoice : public Voice {
     const int c = ++cfg;
     ui_ = std::move(ui);
     fs_ = ui_->num("simRate", NAN);
-    setup(audio().now());
+    setup();
     postMix();
     busy = false;
     return c == cfg;
   }
   void call(std::string_view method) override {
-    if (method == "setPiano") setup(std::nullopt);
+    if (method == "setPiano") setup();
   }
   void clear() override { audio().to(id, VoiceMsg{PianoMsg{Clear{}}}); }
   void gesture(const Gesture &e) override {
@@ -724,9 +724,9 @@ class PianoVoice : public Voice {
   }
 
  private:
-  void setup(std::optional<double> again) {
+  void setup() {
     const PianoParams P = pianoPhysics(def.id, *ui_);
-    audio().voice(id, PianoSetup{fs_, PIANO_GAIN, P, pianoBoard(P), again});
+    audio().voice(id, PianoSetup{fs_, PIANO_GAIN, P, pianoBoard(P)});
   }
 };
 

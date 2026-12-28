@@ -862,10 +862,6 @@ PianoSim::PianoSim(Post post, const PianoSetup &d, Host host) : Sim(std::move(po
 
 void PianoSim::rebuild(const PianoSetup &d) {
   keepTime();
-  std::erase_if(due_, [&](const Due &x) {   // (as StringSim's: the session sends these again)
-    const auto at = std::visit([](const auto &m) { return m.at; }, x.d);
-    return d.again && at && *at > *d.again;
-  });
   for (Due &x : due_) x.n = int(jsRound(x.n * d.fs / fs_));
   gain_ = d.gain;
   setRate(d.fs);

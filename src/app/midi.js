@@ -16,10 +16,11 @@ const CHICK_MS = 90;   // a pedal note (no position controller): the foot down t
 
 /**
  * on.gesture(piece, e, ms): a gesture event (instruments/gestures.js) for a piece of the kit, played at ms on the
- * performance clock; on.status(text). map: from the kit (kit.js midiMap): notes and controllers to gestures.
+ * performance clock; on.status(text); on.takes(channel): the piece that takes a channel's notes just now, over the map's
+ * (the piano while it is on show), or null. map: from the kit (kit.js midiMap): notes and controllers to gestures.
  */
 export class MidiIn {
-  constructor(on, map = midiMap()) { this.on = on; this.map = map; this.access = null; this.inputs = []; this.last = new Map(); }
+  constructor(on, map = midiMap()) { this.on = on; this.map = map; this.access = null; this.inputs = []; this.last = new Map(); this.held = new Map(); this.programs = new Map(); }
 
   /** Ask for MIDI (needs a click: the browser may ask the user). Resolves with a line for the status. */
   async connect() {
@@ -38,11 +39,20 @@ export class MidiIn {
   }
   message(e) {
     const [st, a, b] = e.data, kind = st & 0xf0, ms = e.timeStamp, ch = st & 0x0f;
-    // the melodic instruments take notes on their channels (the guitar 2, the bass the rest but the drums' 10)
-    const mel = this.map.melodic?.(ch);
+    if (kind === 0xc0) { this.programs.set(ch, a); return; }
+    // the melodic instruments take notes on their channels (the guitar 2, the piano 3, the bass the rest but the drums' 10);
+    // General MIDI's first eight programs are pianos on any channel
+    const { piano, pedals } = this.map, own = ch !== 9 && (this.programs.get(ch) < 8 ? piano : this.on.takes?.(ch));
+    let mel = own || this.map.melodic?.(ch);
     if (mel && (kind === 0x90 || kind === 0x80)) {
+      const k = ch * 128 + a, on = kind === 0x90 && b > 0;   // let go where it was played, whatever is on show by then
+      if (on) this.held.set(k, mel); else { mel = this.held.get(k) ?? mel; this.held.delete(k); }
       this.on.gesture(mel, { gesture: 'note', on: kind === 0x90 && b > 0, pitch: a, vel: b / 127 }, ms);
       return;
+    }
+    if (mel && mel === piano) {
+      if (kind === 0xb0 && pedals.has(a)) { this.on.gesture(mel, { gesture: 'pedal', which: pedals.get(a), value: b / 127 }, ms); return; }
+      if (kind === 0xe0 || (kind === 0xb0 && a === 1)) return;   // (it can't bend)
     }
     // the pitch wheel bends (two semitones either way), the mod wheel (CC 1) adds vibrato, on that channel's strings
     if (mel && (kind === 0xe0 || (kind === 0xb0 && a === 1))) {

@@ -6,7 +6,8 @@
  *   slider(id, label, [lo, hi], def, opts)   a range (min 0, max 1, step 0.01 unless opts say otherwise);
  *                                            lo and hi: what the two ends sound like
  *   choice(id, label, options, def, opts)    buttons: options [[value, label], ...]
- *   hold(id, label, text, action, opts)      a button held down (the hi-hat's foot): the page's action named
+ *   hold(id, label, text, action, opts)      a button held down (the hi-hat's foot): the page's action named; opts.latch:
+ *                                            it stays down until pressed again (a piano's pedals)
  *
  * opts.about: what the control does, in a sentence or two, with real units where there are any (how the physics
  * reads it). The page shows it on hover; `resonant pieces --controls` and resonant.instruments() give it to scripts.
@@ -17,6 +18,7 @@
  *   'rebuild'  rebuild the instrument (shape, size)
  *   'next'     nothing now: read at the next hit (the mallet)
  *   'rod'      move the hi-hat's rod (the pedal)
+ *   'setPiano' work the piano's values out again (it rings on)
  *   any other  the voice's method of that name, called with the settings (e.g. the kick's setBeater)
  * Values are numbers unless a choice's are words. id is the settings key the instrument's physics reads.
  */

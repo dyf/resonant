@@ -14,6 +14,7 @@ import { Clock, placeVoice } from './clock.js';
 import { rateSaves, cantText, Solver } from './solver.js';
 import { startThread, refuseThreads, threadsAllowed } from './thread.js';
 import { KIT_PIECES, kitTiles, tileAt } from './kit-view.js';
+import { PIANO_KEYS, keyAt, wholeKeyboard } from './keyboard.js';
 
 /* global __DEV__ */ // replaced at build time: true in the dev build, false in production
 const $ = (id) => document.getElementById(id);
@@ -34,7 +35,8 @@ const shared = { inst: layout === 'kit' ? 'snare' : 'drum', backend: startEngine
 // the voice on show
 let voice = null, paused = false;
 const isStrings = (v) => v?.spec.kind === 'strings';
-const drawable = (v) => !!v && (!!v.grid || isStrings(v));
+const isPiano = (v) => v?.spec.kind === 'piano';
+const drawable = (v) => !!v && (!!v.grid || isStrings(v) || isPiano(v));
 /** How a string instrument is drawn and pointed at: its strings' count and names, scale, frets, pickups. */
 const stringLook = (spec) => ({ n: spec.open.length, names: spec.stringNames, scale: spec.scale, frets: spec.maxFret, pickups: spec.pickups });
 /** The picture for a voice: its grid, or (a string instrument) none: it draws its strings. */
@@ -247,6 +249,14 @@ async function perform(piece, e, ms) {
   if (v.spec.kind === 'strings' && (e.gesture === 'note' || e.gesture === 'chord')) lastStrings = piece;
   session.perform(piece, { ...e, at: e.at ?? clock.at(ms) });
 }
+/** The piano's pedals: held by the space bar while it is on show, or kept down by its buttons. */
+const PIANO = Object.keys(PIECES).find((p) => specOf(p).kind === 'piano'), pianoPedals = { sustain: false, sostenuto: false, soft: false };
+function setPianoPedal(which, down) {
+  if (pianoPedals[which] === down) return;
+  pianoPedals[which] = down;
+  perform(PIANO, { gesture: 'pedal', which, value: down ? 1 : 0 });
+  $(which)?.setAttribute('aria-pressed', String(down));
+}
 /** The piece with a pedal the foot works (the hi-hat): the F key and the foot button play it. */
 const footPiece = () => Object.keys(PIECES).find((p) => specOf(p).gestures?.includes('foot'));
 function setFoot(down) {
@@ -313,10 +323,12 @@ const midi = new MidiIn({
   gesture: (piece, e, ms) => {
     if (e.gesture === 'strike') return play(piece, e.vel, ms, e.u);   // without a place: where its player usually hits
     if (e.gesture === 'note') return perform(piece, e, ms);
+    if (e.which) { pianoPedals[e.which] = e.value >= 0.5; $(e.which)?.setAttribute('aria-pressed', String(e.value >= 0.5)); return perform(piece, e, ms); }
     if (e.gesture === 'pedal') { settingsFor(piece).pedal = e.value; if (shared.inst === piece && $('pedal')) $('pedal').value = e.value; }
     if (e.gesture === 'foot') { shared.foot = e.down; $('foot')?.setAttribute('aria-pressed', String(e.down)); }
     perform(piece, e, ms);
   },
+  takes: (ch) => (shared.inst === PIANO && ch !== 1 ? PIANO : null),   // (channel 2 stays the guitar's)
   status: (t) => { $('midiStat').textContent = t; },
 });
 $('midi').addEventListener('click', async () => {
@@ -328,13 +340,13 @@ $('midi').addEventListener('click', async () => {
 /* --------------------------------- songs -------------------------------- */
 
 const player = new Player({
-  now: () => audio.now, delay: () => clock.delay,
+  now: () => audio.now, delay: () => clock.delay, piano: (piece) => piece === PIANO,
   gesture: ({ t, piece, ...e }, at) => {
     if (e.gesture === 'strike' && !e.u) return session.play(piece, e.vel ?? 1, at, e.where);
     if (e.gesture === 'strike') e.vel ??= 1;
     if (e.gesture === 'press') e.u ??= [0, 0];
     if (e.gesture === 'chord' && e.on) e.name ??= chordName(e.frets);
-    if (e.gesture === 'pedal') pedalled.add(piece);
+    if (e.gesture === 'pedal' && piece !== PIANO) pedalled.add(piece);
     if (e.gesture === 'foot') { shared.foot = e.down; $('foot')?.setAttribute('aria-pressed', String(e.down)); }
     return session.perform(piece, { ...e, at });
   },
@@ -469,6 +481,12 @@ function tick(now) {
     meter.draw(now, voice.backend, voice.backend === 'gpu' && gpu.software, voice.asleep ? 'asleep' : voice.engine);
     return;
   }
+  if (isPiano(voice)) {
+    renderer.clear();
+    renderer.drawKeys(voice.surface, wholeKeyboard(renderer.view.W, renderer.view.H));
+    meter.draw(now, voice.backend, false, voice.asleep ? 'asleep' : voice.engine);
+    return;
+  }
   if (!voice?.grid) return;
   if (voice.surface) { renderer.setSurface(voice.surface); voice.surface = null; }
   renderer.draw({ look: voice.spec.look, shape: voice.spec.look ? 0 : SHAPE_NAMES.indexOf(ui.shape), snapshot: ui.snapshot,
@@ -497,12 +515,13 @@ function drawKit(now) {
   for (const t of tiles) {
     const v = voices.get(t.piece), sel = t.piece === shared.inst, p = PIECES[t.piece];
     const key = p.key ? ` · ${keyName(p.key)}` : '', where = !v ? 'loading…' : v.busy ? 'building…' : `${v.backend === 'gpu' ? 'GPU' : 'CPU'}${v.asleep ? ' · asleep' : ''}`;
-    if (t.kind === 'strip') {
+    if (t.rect) {
       const { x, y, w, h } = t.rect;
-      if (v) renderer.drawStrings(v.strings, stringLook(v.spec), t.rect);
+      if (v && t.kind === 'keys') renderer.drawKeys(v.surface, t.rect);
+      else if (v) renderer.drawStrings(v.strings, stringLook(v.spec), t.rect);
       else renderer.ring(x + w / 2, y + h / 2, w, { h, color: ink, dash: [4, 6], width: 1 });
-      t.name = renderer.label(`${p.name}${key}`, x + w / 2, y - 2, { color: ink, alpha: sel ? 1 : 0.8, underline: t.piece === hoverName });
-      renderer.label(where, x + w / 2, y + h + 8, { color: ink, size: 11, weight: 400, alpha: 0.7 });
+      t.name = renderer.label(`${p.name}${key}`, x + w / 2, y - (t.kind === 'keys' ? 17 : 2), { color: ink, alpha: sel ? 1 : 0.8, underline: t.piece === hoverName });
+      renderer.label(where, x + w / 2, y + h + (t.kind === 'keys' ? 15 : 8), { color: ink, size: 11, weight: 400, alpha: 0.7 });
       if (sel) renderer.ring(x + w / 2, y + h / 2, w + 10, { h: h + 22 });
       continue;
     }
@@ -545,10 +564,12 @@ new ResizeObserver(() => renderer.resize(fig.clientWidth, fig.clientHeight)).obs
  */
 function aim(e, tile) {
   const r = fig.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (layout !== 'kit' && isPiano(voice)) return { piece: shared.inst, v: voice, key: keyAt(px, py, wholeKeyboard(r.width, r.height)) };
   if (layout !== 'kit') return { piece: shared.inst, v: voice, u: renderer.toUnit(px, py), at: isStrings(voice) ? renderer.stringAt(px, py, stringLook(voice.spec)) : null };
   const t = tile ?? tileAt(tiles, px, py);
   if (!t) return null;
   const v = voices.get(t.piece) ?? null;
+  if (t.kind === 'keys') return { piece: t.piece, v, tile: t, key: keyAt(px, py, t.rect) };
   if (t.kind === 'strip') return { piece: t.piece, v, tile: t, at: isStrings(v) ? renderer.stringAt(px, py, stringLook(v.spec), t.rect) : null };
   return { piece: t.piece, v, tile: t, u: [(px - t.pcx) / t.r, (py - t.cy) / t.r] };
 }
@@ -569,6 +590,14 @@ function stringNote(a, on, at) {
     perform(a.piece, { gesture: 'note', on: true, pitch: stringPointer.pitch, s: at.s, fret: at.fret, vel: v });
   } else if (stringPointer) { perform(stringPointer.piece, { gesture: 'note', on: false, pitch: stringPointer.pitch }); stringPointer = null; }
 }
+/** The piano's key under the pointer: along the keys, one after another. */
+function pressKey(key) {
+  const was = drag.key;
+  if (key?.pitch === was?.pitch) return;
+  drag.key = key;
+  if (key) perform(PIANO, { gesture: 'note', on: true, pitch: key.pitch, vel: key.vel });
+  if (was) perform(PIANO, { gesture: 'note', on: false, pitch: was.pitch });
+}
 fig.addEventListener('pointerdown', (e) => {
   const r = fig.getBoundingClientRect(), named = nameAt(e.clientX - r.left, e.clientY - r.top);
   if (named) { ensureAudio(); hoverName = null; fig.style.cursor = ''; setLayout('piece', named); return; }   // a piece's name: that piece alone
@@ -581,6 +610,7 @@ fig.addEventListener('pointerdown', (e) => {
   }
   if (!a?.v) return;   // (not built yet: show builds it)
   if (isStrings(a.v)) { if (a.at) { ensureAudio(); stringNote(a, true, a.at); drag = { tool: 'strings', a, at: a.at, y0: e.clientY }; } return; }
+  if (isPiano(a.v)) { ensureAudio(); drag = { tool: 'keys', a, key: null }; pressKey(a.key); return; }
   const u = a.u, tool = e.button === 2 || e.shiftKey ? 'finger' : shared.tool, t = performance.now();
   drag = { tool, a, u, t };
   if (tool === 'stick') strike(a, u, 1);
@@ -595,6 +625,7 @@ fig.addEventListener('pointermove', (e) => {
   }
   if (hoverName) { hoverName = null; fig.style.cursor = ''; }
   const a = aim(e, drag.a.tile);   // on the piece the drag began on, wherever the pointer has gone
+  if (drag.tool === 'keys') { pressKey(a.key); return; }
   if (drag.tool === 'strings') {
     // along the string: a slide to the fret under the pointer; across it, within its row: a bend (half a row up
     // or down: two semitones); onto another string: a new note there
@@ -622,6 +653,7 @@ fig.addEventListener('pointermove', (e) => {
 });
 const lift = () => {
   if (drag?.tool === 'finger') setFinger(drag.a, false);
+  if (drag?.tool === 'keys') pressKey(null);
   if (drag?.tool === 'strings') { if (drag.bend) perform(stringPointer.piece, { gesture: 'bend', semis: 0, vib: 0 }); stringNote(drag.a, false); }
   drag = null;
 };
@@ -634,7 +666,15 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Space') {
     if (e.target !== document.body) return;   // space presses a focused button
     e.preventDefault();
+    if (shared.inst === PIANO) { setPianoPedal('sustain', true); return; }
     for (let n = 0; n < 50; n++) { const u = [Math.random() * 2 - 1, Math.random() * 2 - 1]; if (voice?.grid && voice.insideAt(u)) { strike({ piece: shared.inst, v: voice }, u, 1); break; } }
+    return;
+  }
+  // with the piano on show the letters and digits are its keys
+  if (shared.inst === PIANO && PIANO_KEYS[e.code] != null) {
+    e.preventDefault();
+    pianoHeld.add(e.code);
+    perform(PIANO, { gesture: 'note', on: true, pitch: PIANO_KEYS[e.code], vel: e.shiftKey ? 0.35 : 0.65 });
     return;
   }
   // the kit's keys play each instrument, on show or not
@@ -655,8 +695,10 @@ document.addEventListener('keydown', (e) => {
     perform('guitar', { gesture: 'chord', on: true, ...(lastChord ?? chordsOn(chordKeys)[0]), mute: scratch, up: e.shiftKey, vel: e.shiftKey ? 0.7 : 0.9 });
   }
 });
-const bassHeld = new Set();
+const bassHeld = new Set(), pianoHeld = new Set();
 function keyUp(e) {
+  if (pianoHeld.delete(e.code)) { perform(PIANO, { gesture: 'note', on: false, pitch: PIANO_KEYS[e.code] }); return; }
+  if (e.code === 'Space') setPianoPedal('sustain', false);
   if (bassHeld.delete(e.code)) perform('bass', { gesture: 'note', on: false, pitch: BASS_KEYS[e.code] });
   if (e.code === chordHeld) { chordHeld = null; perform('guitar', { gesture: 'chord', on: false }); }   // (not a chord another has replaced)
   if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && lastStrings && arrows[e.code]) {
@@ -667,7 +709,7 @@ function keyUp(e) {
 }
 document.addEventListener('keyup', keyUp);
 // another window takes the keys: what is held is let go (its keyup goes there)
-window.addEventListener('blur', () => { for (const code of [...bassHeld, chordHeld, 'ArrowUp', 'ArrowDown', 'KeyF']) if (code) keyUp({ code }); lift(); });
+window.addEventListener('blur', () => { for (const code of [...bassHeld, ...pianoHeld, 'Space', chordHeld, 'ArrowUp', 'ArrowDown', 'KeyF']) if (code) keyUp({ code }); lift(); });
 
 function segmented(id, onPick) {
   const el = $(id);
@@ -689,7 +731,7 @@ function syncControls() {
   const box = $('instControls'), spec = specOf(shared.inst);
   box.replaceChildren(...(spec.controls ?? []).map((c) => control(c)), ...(shared.inst === 'guitar' ? CHORD_CONTROLS.map((c) => control(c, chordKeys, keyHelp)) : []));
 }
-const HOLDS = { foot: setFoot };   // the page actions a held button can drive
+const HOLDS = { foot: setFoot, ...Object.fromEntries(Object.keys(pianoPedals).map((p) => [p, (down) => setPianoPedal(p, down)])) };   // the page actions a held button can drive
 /** One control, drawn: its value kept in values, changed called after each change. */
 function control(c, values = ui, changed = apply) {
   const el0 = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -719,8 +761,13 @@ function control(c, values = ui, changed = apply) {
     const b = el('button', { type: 'button', id: c.id, textContent: c.text });
     b.setAttribute('aria-pressed', 'false');
     const act = HOLDS[c.action];
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); act(true); });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => act(false));
+    if (c.latch) {   // down until pressed again
+      b.setAttribute('aria-pressed', String(!!pianoPedals[c.action]));
+      b.addEventListener('click', () => { act(b.getAttribute('aria-pressed') !== 'true'); b.blur(); });
+    } else {
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); act(true); });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => act(false));
+    }
     return el('div', { className: 'grp', id: `${c.id}Grp` }, el('span', { textContent: c.label }), el('div', { className: 'seg' }, b));
   }
   throw new Error(`unknown control kind ${c.kind}`);
@@ -760,7 +807,8 @@ function keyHelp() {
     `${kbd('1')}…${kbd('0')} guitar chords (${chordsOn(chordKeys).map((c) => c.name).join(' ')}; shift: an upstroke), ${kbd(keyName(SCRATCH_KEY))} a muted scratch on the last one's strings`,
     `${kbd('↑')} bends, ${kbd('↓')} vibrato`,
     'hold a bass key and press another: legato',
-    'with shift, softer. They play an instrument even while another is on show.',
+    'with shift, softer. They play an instrument even while another is on show',
+    `but with the piano on show ${kbd('Z')}…${kbd('/')} and ${kbd('Q')}…${kbd('P')} are its white keys, the rows above them its black ones, and ${kbd('space')} its pedal`,
   ].join('; ');
 }
 keyHelp();

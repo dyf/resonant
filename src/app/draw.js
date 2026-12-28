@@ -1,3 +1,4 @@
+import { LOW, STRINGS, keyRects } from './keyboard.js';
 /**
  * WebGL2 renderer for the vibrating surfaces, plus a 2-D overlay for the mic, the finger and labels. Each piece's
  * picture (a Picture: its grid's mask and its surface) has textures of its own, so one canvas can draw one piece
@@ -204,6 +205,26 @@ export class Renderer {
     c.fillStyle = '#fbf8f3'; c.font = '12px system-ui'; c.textAlign = 'right';
     names.forEach((nm, s) => c.fillText(nm, x0 - 10, g.yOf(s) + 4));
   }
+  /**
+   * The piano's keyboard (keyboard.js) in rect, its strings above the keys. state: each key's { u: 1 while it is down, e: how
+   * hard its strings pull on the bridge (N) }, or none.
+   */
+  drawKeys(state, rect) {
+    const c = this.octx, { x, y, w, h } = rect, top = y + h * STRINGS;
+    c.fillStyle = '#15110f'; c.beginPath(); c.roundRect(x - 8, y - 6, w + 16, h + 12, 6); c.fill();
+    c.fillStyle = '#3a2413'; c.fillRect(x, y, w, top - y - 3);
+    for (const k of keyRects(rect)) {
+      const down = state?.u[k.pitch - LOW] > 0.5, pull = state?.e[k.pitch - LOW] ?? 0;
+      // its strings: brighter by the decibel, from 0.01 N to 30
+      const hot = Math.max(0, Math.min(1, (Math.log10(pull + 1e-9) + 2) / 3.5)), mid = k.x + k.w / 2;
+      c.strokeStyle = `rgb(${120 + 135 * hot},${100 + 60 * hot},${78 - 40 * hot})`; c.lineWidth = Math.max(1, w / 700) * (1 + 1.6 * hot);
+      c.beginPath(); c.moveTo(mid, y + 2); c.lineTo(mid, top - 4); c.stroke();
+      c.fillStyle = down ? '#d9793a' : k.black ? '#1d1816' : '#f4efe4';
+      c.beginPath(); c.roundRect(k.x + 0.5, k.y, k.w - 1, k.h, [0, 0, 2, 2]); c.fill();
+    }
+    c.fillStyle = '#8c1f16'; c.fillRect(x, top - 3, w, 3);   // the felt behind the keys
+  }
+
   /** Where a pointer is on the strings: { s, fret } (fret 0 past the frets: the open string, plucked over the body). */
   stringAt(px, py, { n, scale, frets: FRETS }, rect) {
     const g = this.stringGeometry(n, rect), s = Math.round(n - 1 - (py - g.top) / g.gap);

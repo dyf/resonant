@@ -200,14 +200,26 @@ Json midiScore(std::span<const std::uint8_t> bytes, unsigned *leftOut, Json *bar
     for (auto &f : fields) e.push_back(std::move(f));
     events.push_back({t, Json(std::move(e))});
   };
+  // General MIDI's first eight programs are pianos, on whatever channel; its pedals are three controllers
+  const Piece *piano = nullptr;
+  for (const Piece &p : pieces())
+    if (!piano && instrument(p.inst)->kind == "piano") piano = &p;
+  std::map<int, int> program;
   std::map<int, std::pair<double, double>> wheels;   // a channel's bend (semitones) and vibrato
   std::map<int, double> last;                         // a controller's last value (0-1)
   for (const Raw &m : raw) {
     const double t = seconds(m.tick);
     const int kind = m.status & 0xf0, ch = m.status & 0x0f;
-    const Piece *mel = melodic(ch);
+    if (kind == 0xc0) program[ch] = m.a;
+    const Piece *mel = piano && ch != 9 && program.contains(ch) && program[ch] < 8 ? piano : melodic(ch);
+    const bool keys = mel && mel == piano;
+    if (keys && kind == 0xb0 && (m.a == 64 || m.a == 66 || m.a == 67)) {
+      emit(t, *mel, {{"gesture", std::string("pedal")}, {"which", std::string(m.a == 64 ? "sustain" : m.a == 66 ? "sostenuto" : "soft")}, {"value", m.b / 127.0}});
+      continue;
+    }
+    if (keys && (kind == 0xe0 || (kind == 0xb0 && m.a == 1))) continue;   // (it can't bend)
     if (mel && (kind == 0x90 || kind == 0x80)) {
-      if (!placeNote(mel->inst, m.a)) {   // no string has it
+      if (keys ? m.a < int(PIANO_LOW) || m.a >= int(PIANO_LOW + PIANO_KEYS) : !placeNote(mel->inst, m.a)) {   // no string has it
         if (leftOut && kind == 0x90 && m.b > 0) ++*leftOut;
         continue;
       }

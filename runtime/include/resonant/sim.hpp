@@ -438,7 +438,6 @@ struct PianoSetup {
   double fs = 48000, gain = 1;
   PianoParams P;
   std::shared_ptr<const PianoBoard> board;
-  std::optional<double> again;   // a rebuild: what was sent for after this time is sent again
 };
 struct PianoKeyMsg {
   int pitch;

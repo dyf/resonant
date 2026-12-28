@@ -1,4 +1,4 @@
-import { slider } from './controls.js';
+import { hold, slider } from './controls.js';
 
 /**
  * The grand piano: 88 keys' felt hammers, their strings on two bridges, a spruce soundboard and the dampers, simulated by the
@@ -9,6 +9,9 @@ export const piano = {
   id: 'piano', name: 'Piano', kind: 'piano', prefer: 'cpu', cpuOnly: true, cpuCost: 0.35, low: 21, keys: 88,
   gestures: ['note', 'pedal'],
   controls: [
+    hold('sustain', 'Right pedal', 'Sustain', 'sustain', { latch: true, about: 'Every damper off the strings: what is played rings on, and the other strings ring along. The space bar holds it too.' }),
+    hold('sostenuto', 'Middle pedal', 'Sostenuto', 'sostenuto', { latch: true, about: 'Keeps the dampers up of the keys that are down when it is pressed.' }),
+    hold('soft', 'Left pedal', 'Soft', 'soft', { latch: true, about: 'Moves the hammers over, to strike two of each key\'s three strings.' }),
     slider('hammers', 'Hammers', ['soft, mellow', 'hard, bright'], 0.5,
       { on: 'setPiano', about: 'The hammers\' felt: pricked soft, a quarter as stiff, to lacquered hard, four times as stiff.' }),
     slider('unisons', 'Unisons', ['in tune', 'honky-tonk'], 0.25,

@@ -48,7 +48,6 @@ def play(v, strikes, seconds, pedal=(), over=2, fmax=15000.0, one=None, land=.05
     fs = 48000 * over
     h = 1 / fs
     played = sorted({k for _, k, _, _ in strikes})
-    keys = list(range(1, 89)) + ['behind']
     a = dict(first=[0], each=[], lines=[], strings=[], na=[], wa=[], slack=[], norm2=[], EA=[], mu=[], kl=[], wl=[], Mh=[], K=[], p=[])
     modes = {q: [] for q in ('w', 'dec', 'felt', 'hit', 'c', 'kn')}
     r3 = np.random.default_rng(3)
