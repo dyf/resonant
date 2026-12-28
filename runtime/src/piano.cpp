@@ -283,10 +283,10 @@ void PianoEngine::setModel(const PianoParams &P, std::shared_ptr<const PianoBoar
   const auto [A, L] = P.board;
   const double nm = 1 / std::sqrt(P.rho * P.thick * A * L);
   s.plate.assign(blocks, Plate{});
-  s.ph.assign(blocks * N, all(0));
-  s.pg.assign(blocks * N, all(0));
-  s.knockOn.assign(blocks, all(0));
-  s.push.assign(blocks, all(0));
+  s.ph.assign(blocks * N, v8{});
+  s.pg.assign(blocks * N, v8{});
+  s.knockOn.assign(blocks, v8{});
+  s.push.assign(blocks, v8{});
   std::array<std::array<double, 2>, N> at;
   for (unsigned a = 0; a < N; a++) at[a] = placeOf(P, NODES[a]);
   for (std::size_t i = 0; i < M; i++) {
@@ -416,7 +416,7 @@ void PianoEngine::take(int key, bool apart) {
     const PianoBoard &b = *board_;
     const auto [A, L] = P_.board;
     const double nm = 1 / std::sqrt(P_.rho * P_.thick * A * L), x = placeOf(P_, unsigned(key) + 1)[0] * A, far = 1 - alongKeys(P_.at, key + 1);
-    k.frame.assign(s.plate.size(), all(0));
+    k.frame.assign(s.plate.size(), v8{});
     for (std::size_t i = 0; i < b.w.size(); i++) {
       const double w = b.w[i], dec = w * (P_.boardLoss + P_.boardLossHz * w / 2 / PI / 1000) / 2;
       k.frame[i / 8][i % 8] = float(s.h * s.h * pm::exp(-dec * s.h) * P_.frame * far * nm * bent(b.kx[i], A, x) * bent(b.ky[i], L, 0.1));
@@ -427,7 +427,7 @@ void PianoEngine::take(int key, bool apart) {
   k.now = apart;
   PianoForm &f = k.f();
   f.act = f.blocks;
-  for (unsigned i = f.at; i < f.at + f.lines * f.blocks; i++) s.tones[i].u = s.tones[i].v = all(0);
+  for (unsigned i = f.at; i < f.at + f.lines * f.blocks; i++) s.tones[i].u = s.tones[i].v = v8{};
   const float each = float(1 / std::sqrt(double(k.strings)));
   for (unsigned c = 0; c < k.strings; c++)
     for (unsigned i = 0; i < std::min(f.blocks, was.act); i++) {

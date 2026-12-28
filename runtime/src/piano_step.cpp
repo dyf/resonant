@@ -13,6 +13,7 @@ constexpr unsigned N = PIANO_NODES, J = PIANO_LONG, B = 8;
 constexpr float QUIET = 9e-12f;   // (3e-6 N)^2 on the bridge: an overtone under it is left out
 
 inline float sum(v8 a) { return ((a[0] + a[4]) + (a[1] + a[5])) + ((a[2] + a[6]) + (a[3] + a[7])); }
+inline v8 all(float x) { return v8{x, x, x, x, x, x, x, x}; }
 inline v8 kept(v8 x) { return (v8)((i8)x & ((x > 1e-20f) | (x < -1e-20f))); }   // (numbers that small are slow)
 
 /** The last step's end: what the bridges' move leaves the strings. */

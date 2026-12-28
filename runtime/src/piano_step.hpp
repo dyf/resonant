@@ -11,7 +11,6 @@ inline constexpr unsigned PIANO_NODES = 9, PIANO_LONG = 8;   // where the bridge
 inline constexpr unsigned PIANO_EVERY = 64;                  // samples between looks at the dampers
 
 typedef float v8 __attribute__((vector_size(32)));   // (in WebAssembly, two halves)
-inline v8 all(float x) { return v8{x, x, x, x, x, x, x, x}; }
 
 struct Tone {   // eight overtones of one string, or of a key's strings lumped as one: displacement, its change a step, values
   v8 u, v, k1, k2, c;
