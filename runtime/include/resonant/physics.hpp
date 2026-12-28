@@ -42,5 +42,7 @@ struct StringPhysics {
   StringParams P;
 };
 StringPhysics stringPhysics(std::string_view inst, const Settings &ui);
+/** The same of the piano. */
+PianoParams pianoPhysics(std::string_view inst, const Settings &ui);
 
 }  // namespace resonant

@@ -31,6 +31,7 @@ import { kick } from '../src/instruments/kick.js';
 import { tom } from '../src/instruments/tom.js';
 import { snare } from '../src/instruments/snare.js';
 import { bass, guitar } from '../src/instruments/strings.js';
+import { piano } from '../src/instruments/piano.js';
 import { PIECES } from '../src/core/kit.js';
 import { DRUM_GESTURES } from '../src/instruments/gestures.js';
 import { kitTemplates } from '../src/engine/wgsl-kit.js';
@@ -124,7 +125,7 @@ const pair = (xy) => (xy ? `std::array<double, 2>{${xy.map(num).join(', ')}}` : 
 
 /** Every instrument's controls (resonant::InstrumentDef) and the kit's pieces (resonant::Piece), for the session. */
 export function instrumentsInc() {
-  const all = [...Object.values(INSTRUMENTS), snare, kick, tom, bass, guitar];
+  const all = [...Object.values(INSTRUMENTS), snare, kick, tom, bass, guitar, piano];
   const control = (c) => {
     if (!c.about) throw new Error(`control ${c.id}: no about (what it does: src/instruments/controls.js)`);
     return `{${str(c.kind)}, ${str(c.id)}, ${'def' in c ? value(c.def) : 'std::nullopt'}, ${str(c.on ?? '')}, ` +

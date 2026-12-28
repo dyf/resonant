@@ -247,6 +247,7 @@ def test_strings_play(page, server, engine, inst):
     page.click(f'#inst button[data-v={inst}]')
     name = inst.capitalize()
     wait_status(page, f'{name} on the ' + ('CPU' if engine == 'cpu' else 'GPU'), timeout=120000)
+    assert 'Click a string' in page.inner_text('#hint')
     page.evaluate('scrollTo(0, 0)')                      # the picker's click scrolled the page
     box = page.locator('#fig').bounding_box()
     # the second string from the bottom at about the fifth fret (draw.js stringGeometry)
@@ -274,6 +275,54 @@ def test_strings_play(page, server, engine, inst):
     assert peaks[inst]['where'] == 'gpu' if engine == 'gpu' else peaks[inst]['where'].startswith('WebAssembly in a thread'), peaks[inst]
     note = page.inner_text('#note') + page.inner_text('#hz')
     assert ('E1' in note or 'string' in note) if inst == 'bass' else 'E5' in note, note
+    assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)
+
+
+def test_piano_plays(page, server):
+    """The piano on show: a click on a key plays it, and dragging along the keys plays them one after another; the letters
+    play it; a note let go is damped, and rings on with the space bar down or a pedal's button on."""
+    page.goto(f'{server}/dist/resonant.html#view=piece&engine=cpu')
+    wait_status(page, 'Drum on the')
+    page.click('#inst button[data-v=piano]')
+    wait_status(page, 'Piano on the CPU', timeout=120000)
+    assert 'Space is the right pedal' in page.inner_text('#hint')
+    page.keyboard.press('q')                               # starts audio
+    page.wait_for_function('() => { const v = kitVoices.get("piano"); return v && !v.busy; }', timeout=120000)
+    page.wait_for_timeout(1500)
+
+    def peak(ms=250):
+        page.evaluate('kitPeaks()')
+        page.wait_for_timeout(ms)
+        return page.evaluate('kitPeaks()')['piano']['peak']
+    down = '[...(kitVoices.get("piano").refresh().keys?.u ?? [])].flatMap((d, i) => d ? [i + 21] : [])'
+    page.keyboard.down('q'); page.keyboard.down('2')
+    held = peak()
+    assert page.evaluate(down) == [60, 61]
+    page.keyboard.up('q'); page.keyboard.up('2')
+    page.wait_for_timeout(1200)
+    damped = peak()
+    assert held > 1e-2 and damped < held / 20, (held, damped)
+    page.keyboard.down('Space')
+    page.keyboard.press('q')
+    page.wait_for_timeout(1200)
+    rings = peak()
+    page.keyboard.up('Space')
+    page.wait_for_timeout(1200)
+    assert rings > 5 * damped and peak() < rings / 4, (rings, damped)
+    # along the white keys with the pointer (keyboard.js wholeKeyboard), the first of them middle C
+    page.evaluate('scrollTo(0, 0)')
+    box = page.locator('#fig').bounding_box()
+    w = box['width'] * .96
+    h = min(box['height'] * .6, w * .24)
+    x, y = box['x'] + (box['width'] - w) / 2 + w * 23.5 / 52, box['y'] + (box['height'] - h) / 2 + h * .93
+    page.mouse.move(x, y); page.mouse.down(); page.wait_for_timeout(250)
+    assert page.evaluate(down) == [60]
+    page.mouse.move(x + w / 52, y); page.wait_for_timeout(250)
+    assert page.evaluate(down) == [62]
+    page.mouse.up(); page.wait_for_timeout(250)
+    assert page.evaluate(down) == []
+    page.click('#sustain')
+    assert page.get_attribute('#sustain', 'aria-pressed') == 'true'
     assert not page.inner_text('#err') and not page.errors, (page.inner_text('#err'), page.errors)
 
 
@@ -338,7 +387,7 @@ def test_songs(page, server):
     """A song played live: every piece it uses sounds, its settings show while it plays and go back after; Stop stops
     it; a score of one's own opens, and one with a mistake says what is wrong."""
     page.goto(f'{server}/dist/resonant.html#engine=cpu')
-    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    page.wait_for_function('kitTiles().length === 11 && kitVoices.size >= 11', timeout=120000)
     stat, play = (lambda: page.inner_text('#songStat')), page.locator('#play')
     pedal = "kitVoices.get('hihat').ui.pedal"
     was = page.evaluate(pedal)
@@ -416,7 +465,7 @@ def test_a_rebuild_keeps_what_is_not_yet_played(page, server, piece):
     Played once, not twice either: as loud as the same gesture without a rebuild.
     (The CPU: on the GPU a stroke timed seconds past the output delay is not heard even without a rebuild.)"""
     page.goto(f'{server}/dist/resonant.html#engine=cpu')
-    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    page.wait_for_function('kitTiles().length === 11 && kitVoices.size >= 11', timeout=120000)
     assert page.evaluate(f'kitVoices.get("{piece}").backend') == 'cpu'
     box = page.locator('#fig').bounding_box()
     crash = next(t for t in page.evaluate('kitTiles()') if t['piece'] == 'crash')
@@ -467,7 +516,7 @@ def test_page_says_what_the_cpu_cannot_play(page, server):
     """Without a GPU the hi-hat takes about twice what a thread can do, and has no smaller grid: the page says so, and
     leaves the kit's simulation rate alone, which could not save it."""
     page.goto(f'{server}/dist/resonant.html#engine=cpu')
-    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    page.wait_for_function('kitTiles().length === 11 && kitVoices.size >= 11', timeout=120000)
     assert page.locator('#cant').is_hidden()
     box = page.locator('#fig').bounding_box()
     hat = next(t for t in page.evaluate('kitTiles()') if t['piece'] == 'hihat')
@@ -490,7 +539,7 @@ def test_kit_view(page, server):
     view switch comes back."""
     page.goto(f'{server}/dist/resonant.html#engine=cpu')
     assert page.get_attribute('#layout button[data-v=kit]', 'aria-pressed') == 'true'
-    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    page.wait_for_function('kitTiles().length === 11 && kitVoices.size >= 11', timeout=120000)
     box = page.locator('#fig').bounding_box()
     tiles = {t['piece']: (box['x'] + t['x'], box['y'] + t['y']) for t in page.evaluate('kitTiles()')}
     page.mouse.click(*tiles['snare'])                     # first click starts audio

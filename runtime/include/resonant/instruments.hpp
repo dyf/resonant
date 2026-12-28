@@ -14,6 +14,7 @@
 
 #include "resonant/dsp.hpp"
 #include "resonant/kick.hpp"
+#include "resonant/piano.hpp"
 #include "resonant/spec.hpp"
 #include "resonant/strings.hpp"
 
@@ -44,7 +45,7 @@ struct KhzDetail {
   unsigned live, fine, min, max;
 };
 /**
- * An instrument as the session sees it: its kind (grid, kick, strings), its controls, the gestures it takes, a grid
+ * An instrument as the session sees it: its kind (grid, kick, strings, piano), its controls, the gestures it takes, a grid
  * instrument's hit, the grid it is drawn on (the kick's and toms'), the hi-hat's rod (open, press: the rod's target
  * for a pedal p is open - p (open + press)).
  */
@@ -179,6 +180,13 @@ inline std::string legatoOf(const Settings &ui) { return ui.word("legato", "hamm
 /** The guitar's chord shapes, low E to high e (src/instruments/strings.js CHORDS); a string not played: nothing. */
 using Chord = std::array<std::optional<int>, 6>;
 const std::map<std::string, Chord, std::less<>> &chords();
+
+/* ---- the piano ---- */
+
+/** Pa at the microphones to output units. */
+inline constexpr double PIANO_GAIN = 0.1;
+/** The piano's values from the controls. */
+PianoParams pianoParams(const Settings &ui);
 
 /** The hi-hat's rod follows its pedal at these rates (rad/s): src/instruments/gestures.js PEDAL_RATES. */
 struct PedalRates {

@@ -27,6 +27,13 @@
    "licence": "CC0-1.0",
    "repo": "sfzinstruments/karoryfer.black-and-green-guitars",
    "commit": "b3b3249d37dc977a1a297bd2dc053e6d9b6b805c"
+  },
+  "salamander": {
+   "title": "Salamander Grand Piano V3 (Yamaha C5)",
+   "by": "Alexander Holm",
+   "licence": "CC-BY-3.0",
+   "repo": "sfzinstruments/SalamanderGrandPiano",
+   "commit": "3382bf9496bba2486f5ab0de55a264d1dfc38404"
   }
  },
  "recordings": {
@@ -413,6 +420,330 @@
    "path": "Samples/oh/ride/oh_ride_ride_vl1_rr2.flac",
    "blob": "34f479c844eabaa7ff1440310fc42fa5b467c638",
    "about": "ride, soft, take 2, over the kit"
+  },
+  "piano-A0-v4": {
+   "source": "salamander",
+   "path": "Samples/A0v4.flac",
+   "blob": "535628fa41bfbf9795d2dc8ae5a53304d061b670",
+   "about": "A0, loudness 4 of 16"
+  },
+  "piano-A0-v10": {
+   "source": "salamander",
+   "path": "Samples/A0v10.flac",
+   "blob": "e787a20d6167cbed7cfca6d80d4c1e5c517c07c1",
+   "about": "A0, loudness 10 of 16"
+  },
+  "piano-A0-v16": {
+   "source": "salamander",
+   "path": "Samples/A0v16.flac",
+   "blob": "7c29a8970608feac6e1a907ae560af4b9d802145",
+   "about": "A0, loudness 16 of 16"
+  },
+  "piano-C1-v10": {
+   "source": "salamander",
+   "path": "Samples/C1v10.flac",
+   "blob": "6ed5183c91ebc3e87dfe1cfeb22369416198e0af",
+   "about": "C1, loudness 10 of 16"
+  },
+  "piano-D#1-v10": {
+   "source": "salamander",
+   "path": "Samples/D#1v10.flac",
+   "blob": "b496d5100b4f2bb1c55dda5b708fa6dd777353bc",
+   "about": "D#1, loudness 10 of 16"
+  },
+  "piano-F#1-v10": {
+   "source": "salamander",
+   "path": "Samples/F#1v10.flac",
+   "blob": "5b4fdfb6daa433ffff1ebd0b18ee96aca53866e6",
+   "about": "F#1, loudness 10 of 16"
+  },
+  "piano-A1-v10": {
+   "source": "salamander",
+   "path": "Samples/A1v10.flac",
+   "blob": "20855977760f9944dc7c520028f86e2016f9ff46",
+   "about": "A1, loudness 10 of 16"
+  },
+  "piano-C2-v4": {
+   "source": "salamander",
+   "path": "Samples/C2v4.flac",
+   "blob": "44069876a12eb7010efd1d42952bcec27d1c448b",
+   "about": "C2, loudness 4 of 16"
+  },
+  "piano-C2-v10": {
+   "source": "salamander",
+   "path": "Samples/C2v10.flac",
+   "blob": "9cc0d113f911c0a4b75d67ab1cfc40080c513ec9",
+   "about": "C2, loudness 10 of 16"
+  },
+  "piano-C2-v16": {
+   "source": "salamander",
+   "path": "Samples/C2v16.flac",
+   "blob": "d8d276b57d9f27c28b797f4792dc3102639b4472",
+   "about": "C2, loudness 16 of 16"
+  },
+  "piano-D#2-v10": {
+   "source": "salamander",
+   "path": "Samples/D#2v10.flac",
+   "blob": "fab951535b1b4dbea78eaf35df45729c09186bd2",
+   "about": "D#2, loudness 10 of 16"
+  },
+  "piano-F#2-v10": {
+   "source": "salamander",
+   "path": "Samples/F#2v10.flac",
+   "blob": "59f768d31c6f1fad6dbac2957cbd0cece2c23301",
+   "about": "F#2, loudness 10 of 16"
+  },
+  "piano-A2-v10": {
+   "source": "salamander",
+   "path": "Samples/A2v10.flac",
+   "blob": "d5baac2d9a33a2ac3b11eddc2983760911073449",
+   "about": "A2, loudness 10 of 16"
+  },
+  "piano-C3-v10": {
+   "source": "salamander",
+   "path": "Samples/C3v10.flac",
+   "blob": "8f738c6a688f7c1b7535396d94c263d6786c3e52",
+   "about": "C3, loudness 10 of 16"
+  },
+  "piano-D#3-v4": {
+   "source": "salamander",
+   "path": "Samples/D#3v4.flac",
+   "blob": "c15e1da31dc99ff6adcc3cad8ea22f08201b0dd8",
+   "about": "D#3, loudness 4 of 16"
+  },
+  "piano-D#3-v10": {
+   "source": "salamander",
+   "path": "Samples/D#3v10.flac",
+   "blob": "3cf3301db3a797af410b400cf984bc54013d7cbb",
+   "about": "D#3, loudness 10 of 16"
+  },
+  "piano-D#3-v13": {
+   "source": "salamander",
+   "path": "Samples/D#3v13.flac",
+   "blob": "0e86fb64462bfd0c173abcfde07d0267a823e858",
+   "about": "D#3, loudness 13 of 16"
+  },
+  "piano-D#3-v16": {
+   "source": "salamander",
+   "path": "Samples/D#3v16.flac",
+   "blob": "916f03d03217bad5288b87a6a41be95e6bb95287",
+   "about": "D#3, loudness 16 of 16"
+  },
+  "piano-F#3-v10": {
+   "source": "salamander",
+   "path": "Samples/F#3v10.flac",
+   "blob": "368334bf28e5fb4ab2ce796ce5b4ec9547b8ecd3",
+   "about": "F#3, loudness 10 of 16"
+  },
+  "piano-A3-v10": {
+   "source": "salamander",
+   "path": "Samples/A3v10.flac",
+   "blob": "92766b9a6979abb7d7e2623f89189ba81f012ac0",
+   "about": "A3, loudness 10 of 16"
+  },
+  "piano-C4-v4": {
+   "source": "salamander",
+   "path": "Samples/C4v4.flac",
+   "blob": "e117320966904afc39687b40d6a1285ba2af4083",
+   "about": "C4, loudness 4 of 16"
+  },
+  "piano-C4-v10": {
+   "source": "salamander",
+   "path": "Samples/C4v10.flac",
+   "blob": "b5b7a1ee9237d68f475bb75d7f407a8fb334765e",
+   "about": "C4, loudness 10 of 16"
+  },
+  "piano-C4-v13": {
+   "source": "salamander",
+   "path": "Samples/C4v13.flac",
+   "blob": "29f46c7a7d971465d86403fbf8a8f68ba475165c",
+   "about": "C4, loudness 13 of 16"
+  },
+  "piano-C4-v16": {
+   "source": "salamander",
+   "path": "Samples/C4v16.flac",
+   "blob": "0ab0b0700532f483468a0b299fd2902eaaa59599",
+   "about": "C4, loudness 16 of 16"
+  },
+  "piano-D#4-v10": {
+   "source": "salamander",
+   "path": "Samples/D#4v10.flac",
+   "blob": "ac7f1a68e5e28fe789f7cf734f4b0bc06f268f2a",
+   "about": "D#4, loudness 10 of 16"
+  },
+  "piano-F#4-v10": {
+   "source": "salamander",
+   "path": "Samples/F#4v10.flac",
+   "blob": "73ffb431db8f7b87b3ce87b1bee7a98d37cb227e",
+   "about": "F#4, loudness 10 of 16"
+  },
+  "piano-A4-v4": {
+   "source": "salamander",
+   "path": "Samples/A4v4.flac",
+   "blob": "1a9018881386288b67074613e667fbf8c19495d9",
+   "about": "A4, loudness 4 of 16"
+  },
+  "piano-A4-v10": {
+   "source": "salamander",
+   "path": "Samples/A4v10.flac",
+   "blob": "03f67d4185fb0832dc7d71d1f4b6ab5e6411bdbc",
+   "about": "A4, loudness 10 of 16"
+  },
+  "piano-A4-v16": {
+   "source": "salamander",
+   "path": "Samples/A4v16.flac",
+   "blob": "34afed4c9cc4554da71be6a115049b8866875836",
+   "about": "A4, loudness 16 of 16"
+  },
+  "piano-C5-v10": {
+   "source": "salamander",
+   "path": "Samples/C5v10.flac",
+   "blob": "23ea6cc91183718127e540155e6ab98fa74da143",
+   "about": "C5, loudness 10 of 16"
+  },
+  "piano-D#5-v10": {
+   "source": "salamander",
+   "path": "Samples/D#5v10.flac",
+   "blob": "41757e6312472297d836d636a748887700f7c497",
+   "about": "D#5, loudness 10 of 16"
+  },
+  "piano-F#5-v4": {
+   "source": "salamander",
+   "path": "Samples/F#5v4.flac",
+   "blob": "142a45fd5c55bdabcf3bb7ee19f3934fac8c10c2",
+   "about": "F#5, loudness 4 of 16"
+  },
+  "piano-F#5-v10": {
+   "source": "salamander",
+   "path": "Samples/F#5v10.flac",
+   "blob": "64e705839fb189e5674fe5dcca01ee4ab6ed0298",
+   "about": "F#5, loudness 10 of 16"
+  },
+  "piano-F#5-v16": {
+   "source": "salamander",
+   "path": "Samples/F#5v16.flac",
+   "blob": "61f7121d7256744cfad506c0854db648c8899018",
+   "about": "F#5, loudness 16 of 16"
+  },
+  "piano-A5-v10": {
+   "source": "salamander",
+   "path": "Samples/A5v10.flac",
+   "blob": "365aa2345745b36ce388c30e7cdad1815f953a9d",
+   "about": "A5, loudness 10 of 16"
+  },
+  "piano-C6-v10": {
+   "source": "salamander",
+   "path": "Samples/C6v10.flac",
+   "blob": "c15d8b70374cfdc51c261da5810c61c6a87b2171",
+   "about": "C6, loudness 10 of 16"
+  },
+  "piano-D#6-v4": {
+   "source": "salamander",
+   "path": "Samples/D#6v4.flac",
+   "blob": "1b17d7e0ae76bda00d370b44d82f50f53bb69e42",
+   "about": "D#6, loudness 4 of 16"
+  },
+  "piano-D#6-v10": {
+   "source": "salamander",
+   "path": "Samples/D#6v10.flac",
+   "blob": "f58fc9ef0ce5aac07e3a3bb51abeb8b094866971",
+   "about": "D#6, loudness 10 of 16"
+  },
+  "piano-D#6-v13": {
+   "source": "salamander",
+   "path": "Samples/D#6v13.flac",
+   "blob": "663435207d519e9746f6e8dddac22b61beab1716",
+   "about": "D#6, loudness 13 of 16"
+  },
+  "piano-D#6-v16": {
+   "source": "salamander",
+   "path": "Samples/D#6v16.flac",
+   "blob": "f3bd1f64826e585be71737d532b367ae1ef20434",
+   "about": "D#6, loudness 16 of 16"
+  },
+  "piano-F#6-v10": {
+   "source": "salamander",
+   "path": "Samples/F#6v10.flac",
+   "blob": "37b5207734a463a8d74a31b97c26a62b9ee5b25c",
+   "about": "F#6, loudness 10 of 16"
+  },
+  "piano-A6-v10": {
+   "source": "salamander",
+   "path": "Samples/A6v10.flac",
+   "blob": "89e03b4ea345079836f7ff0f631c120eae3f7a20",
+   "about": "A6, loudness 10 of 16"
+  },
+  "piano-C7-v4": {
+   "source": "salamander",
+   "path": "Samples/C7v4.flac",
+   "blob": "473d480a9216c2cd0d73e8413d42f02de614e388",
+   "about": "C7, loudness 4 of 16"
+  },
+  "piano-C7-v10": {
+   "source": "salamander",
+   "path": "Samples/C7v10.flac",
+   "blob": "d4b101d9bf95ce5658c871a52730aa6bf5d632bd",
+   "about": "C7, loudness 10 of 16"
+  },
+  "piano-C7-v16": {
+   "source": "salamander",
+   "path": "Samples/C7v16.flac",
+   "blob": "bcff7eba0f3530f510e348b95920015a0ea92cb6",
+   "about": "C7, loudness 16 of 16"
+  },
+  "piano-D#7-v10": {
+   "source": "salamander",
+   "path": "Samples/D#7v10.flac",
+   "blob": "049b777d8519a7ce858ef1b73e08eece3b8bea8a",
+   "about": "D#7, loudness 10 of 16"
+  },
+  "piano-F#7-v4": {
+   "source": "salamander",
+   "path": "Samples/F#7v4.flac",
+   "blob": "c1ac67e7d0d4de1a90dab5ffad7507d1d968ec0a",
+   "about": "F#7, loudness 4 of 16"
+  },
+  "piano-F#7-v10": {
+   "source": "salamander",
+   "path": "Samples/F#7v10.flac",
+   "blob": "ab4b49a84c241b5564bb7434d2d163a158395db4",
+   "about": "F#7, loudness 10 of 16"
+  },
+  "piano-F#7-v16": {
+   "source": "salamander",
+   "path": "Samples/F#7v16.flac",
+   "blob": "926ea523daa2cdd1394baa6b9e2d9ea4265e4ecb",
+   "about": "F#7, loudness 16 of 16"
+  },
+  "piano-A7-v10": {
+   "source": "salamander",
+   "path": "Samples/A7v10.flac",
+   "blob": "5f4a735b7a596d44f90c66815c410422267efb11",
+   "about": "A7, loudness 10 of 16"
+  },
+  "piano-C8-v10": {
+   "source": "salamander",
+   "path": "Samples/C8v10.flac",
+   "blob": "8d34eb8753a4048892d5e4876f76bac714ffa6bb",
+   "about": "C8, loudness 10 of 16"
+  },
+  "piano-D#3-let-go": {
+   "source": "salamander",
+   "path": "Samples/harmLD#3.flac",
+   "blob": "9f688b09634999048a8d9704acdc0b9c0cc8169b",
+   "about": "D#3, what still rings once a loud note's key is let go"
+  },
+  "piano-C4-let-go": {
+   "source": "salamander",
+   "path": "Samples/harmLC4.flac",
+   "blob": "90bec8c9ab6de7ddefda97bcd0ec975102558e5b",
+   "about": "C4, what still rings once a loud note's key is let go"
+  },
+  "piano-D#6-let-go": {
+   "source": "salamander",
+   "path": "Samples/harmLD#6.flac",
+   "blob": "dc06392f64f126568d29d4ee934782ebb7e5ea93",
+   "about": "D#6, what still rings once a loud note's key is let go"
   }
  }
 }

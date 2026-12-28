@@ -26,7 +26,7 @@ assert licenses == {'LICENSE', 'LICENSE.nanobind'}, licenses
 # every piece sounds
 s = resonant.Session(seed=1)
 for i, p in enumerate(x['id'] for x in resonant.pieces()):
-    if p == 'bass':
+    if p in ('bass', 'piano'):
         s.note(p, pitch=40, at=0.02 * i)
     elif p == 'guitar':
         s.gesture(p, 'chord', on=True, frets=[0, 2, 2, 0, 0, 0], at=0.02 * i)

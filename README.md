@@ -1,7 +1,7 @@
 # Resonant
 
-A physically modelled band: drums, cymbals and hi-hat, kick and toms, an electric bass and an electric guitar.
-Every sound is the instrument itself (a head, a plate, a string) simulated at audio rate and heard through a
+A physically modelled band: drums, cymbals and hi-hat, kick and toms, an electric bass, an electric guitar and a
+grand piano. Every sound is the instrument itself (a head, a plate, a string) simulated at audio rate and heard through a
 virtual microphone or pickup. Nothing is a recording.
 
 It plays live in the browser, on the GPU (WebGPU) or the CPU (WebAssembly), with every piece vibrating on screen.
@@ -28,8 +28,9 @@ keys to play it:
 | F | the hi-hat's foot |
 | Z to / | the bass, in E minor pentatonic |
 | 1 to 0 | guitar chords (S mutes them) |
+| Z to / and Q to P, with the rows above them | the piano, when it is the piece on show; the space bar is its pedal |
 
-Hold shift to play softer. It also plays from MIDI (an electronic kit, or a keyboard for the bass and guitar),
+Hold shift to play softer. It also plays from MIDI (an electronic kit, or a keyboard for the bass, guitar and piano),
 plays songs live, and lets you change every control while it rings.
 
 ## Render from the command line or Python

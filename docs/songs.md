@@ -63,5 +63,5 @@ because a program is faster, gives the same song for the same seed, and doesn't 
 How alike two songs are (`songs.alike`) is measured bar by bar, each against the most similar bar of the other song: what both play
 over what either plays, whatever the tempo, timing and strengths. The songs of the library are at most 0.39 alike.
 
-The songs are only as varied as the library: it has no brushes, no 5/4 and no second guitar, and the harmony is simple. More songs in it help more than more songs made
+The songs are only as varied as the library: it has no piano, no brushes, no 5/4 and no second guitar, and the harmony is simple. More songs in it help more than more songs made
 from it.

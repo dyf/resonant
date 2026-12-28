@@ -7,7 +7,7 @@
  * foot, a setting) is given when it is due instead.
  *
  * host: { now() (audio time, s), delay() (the output delay, s), gesture(event, at), set(piece, values, at),
- *         changed() (playing or stopped) }.
+ *         piano(piece) (whether it is one: its pedals carry their time too), changed() (playing or stopped) }.
  */
 const AHEAD = 0.08;         // s past the output delay that timed events are given
 const LATE = 0.1;           // s: a stroke this late (the page was held up) is left out; letting go never is
@@ -24,7 +24,7 @@ export class Player {
   play(score, start) {
     if (this.song) this.stop();
     const events = [...(score.events ?? [])].map((e) => ({ ...e, t: e.t ?? 0 })).sort((a, b) => a.t - b.t);
-    const last = events.at(-1)?.t ?? 0, timed = (e) => !e.set && TIMED.has(e.gesture);
+    const last = events.at(-1)?.t ?? 0, timed = (e) => !e.set && (TIMED.has(e.gesture) || this.pedal(e));
     this.song = { start, end: score.seconds ?? last + (score.tail ?? 2), ahead: events.filter(timed), due: events.filter((e) => !timed(e)), held: new Map() };
     this.host.changed();
     this.tick();
@@ -55,12 +55,15 @@ export class Player {
     for (const e of s.held.values()) this.host.gesture(e, at);
     this.host.changed();
   }
+  /** Whether an event is a piano's pedal. */
+  pedal(e) { return e.gesture === 'pedal' && !!this.host.piano?.(e.piece); }
   /** Remember what an event leaves held, as the event that lets go of it. */
   hold(e) {
-    const { held } = this.song, { piece, gesture } = e, key = `${piece} ${gesture}${gesture === 'note' ? ` ${e.pitch ?? `${e.s} ${e.fret}`}` : ''}`;
-    const letGo = { note: { on: false, pitch: e.pitch }, chord: { on: false }, press: { on: false, u: e.u }, foot: { down: false }, bend: { semis: 0, vib: 0 } }[gesture];
+    const { held } = this.song, { piece, gesture } = e, key = `${piece} ${gesture}${gesture === 'note' ? ` ${e.pitch ?? `${e.s} ${e.fret}`}` : e.which ?? ''}`;
+    const letGo = { note: { on: false, pitch: e.pitch }, chord: { on: false }, press: { on: false, u: e.u }, foot: { down: false }, bend: { semis: 0, vib: 0 },
+      pedal: this.pedal(e) && { value: 0, ...(e.which && { which: e.which }) } }[gesture];
     if (!letGo) return;
     held.delete(key);
-    if (gesture === 'bend' ? e.semis || e.vib : gesture === 'foot' ? e.down : e.on) held.set(key, { piece, gesture, ...letGo });
+    if (gesture === 'bend' ? e.semis || e.vib : gesture === 'foot' ? e.down : gesture === 'pedal' ? e.value : e.on) held.set(key, { piece, gesture, ...letGo });
   }
 }

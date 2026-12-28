@@ -210,12 +210,13 @@ test('engine: a score read for the page: the notation as timed events, a mistake
 });
 
 test('engine: the mix in another module plays the same, to the bit', { skip, timeout: 600000 }, async () => {
-  const pieces = ['kick', 'snare', 'hihat', 'tom1', 'crash', 'bass', 'guitar'];
+  const pieces = ['kick', 'snare', 'hihat', 'tom1', 'crash', 'bass', 'guitar', 'piano'];
   const gestures = [
     ['kick', { gesture: 'strike', u: [0.1, 0], vel: 1, t: 0.04 }], ['snare', { gesture: 'strike', u: [0.1, 0.05], vel: 0.9, t: 0.05 }],
     ['hihat', { gesture: 'strike', u: [0.2, 0.1], vel: 0.8, t: 0.1 }], ['tom1', { gesture: 'strike', u: [0.05, 0.1], vel: 1, t: 0.12 }],
     ['crash', { gesture: 'strike', u: [0.3, 0.1], vel: 1, t: 0.15 }], ['bass', { gesture: 'note', on: true, pitch: 40, vel: 0.9, t: 0.2 }],
     ['guitar', { gesture: 'chord', on: true, frets: [0, 2, 2, 1, 0, 0], vel: 0.9, t: 0.25 }],
+    ['piano', { gesture: 'pedal', value: 1, t: 0.02 }], ['piano', { gesture: 'note', on: true, pitch: 60, vel: 0.9, t: 0.22 }],
   ];
   const opts = { pieces, gestures, blocks: Math.ceil((1.5 * RATE) / L), seed: 5 };
   const [a, b] = await Promise.all([true, false].map((local) => run({ ...opts, local })));

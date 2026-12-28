@@ -30,8 +30,9 @@ def songs():
     for f in sorted((ROOT / 'examples').glob('*.json')):
         yield f.stem, dict(json.loads(f.read_text(encoding='utf-8')), seconds=0.3)
     kit = ['snare', 'kick', 'tom1', 'floor', 'ride', 'crash', 'hihat']
-    strings = [dict(t=0.02, piece=p, gesture='note', on=True, pitch=n, vel=0.8) for p, n in (('bass', 28), ('guitar', 40))]
-    yield 'kit', dict(seconds=0.2, kit={p: {} for p in [*kit, 'bass', 'guitar']}, events=[strike(p, 0.01) for p in kit] + strings)
+    strings = [dict(t=0.02, piece=p, gesture='note', on=True, pitch=n, vel=0.8) for p, n in (('bass', 28), ('guitar', 40), ('piano', 48), ('piano', 100))]
+    strings += [dict(t=0.1, piece='piano', set=dict(size=0.7)), dict(t=0.12, piece='piano', gesture='note', on=False, pitch=48)]
+    yield 'kit', dict(seconds=0.2, kit={p: {} for p in [*kit, 'bass', 'guitar', 'piano']}, events=[strike(p, 0.01) for p in kit] + strings)
     yield 'hihat', dict(seconds=0.1, kit=dict(hihat={}), events=[strike('hihat'), strike('hihat', 0.05)])
 
 

@@ -1,0 +1,74 @@
+resonant 1
+# a slow song for the piano alone: the left hand rolls the chords, the right sings, and the pedal changes with the harmony
+seed 7
+set master volume=0.6 room=0.2
+
+bar 4/4 69 "opening"
+piano D2:5 A2:4 | D3:4 F#3:4 | A3:4 F#3:4 | D3:4 A2:4
+piano . | . | F#4:6 - | E4:5 D4:5
+sustain 100 | . | . | .
+bar
+piano B1:5 F#2:4 | B2:4 D3:4 | A3:4 D3:4 | B2:4 F#2:4
+piano C#4:6 - - D4:5 | F#4:5 - | - | .
+sustain 0 100 . . | . | . | .
+bar
+piano G1:5 D2:4 | G2:4 B2:4 | F#3:4 B2:4 | G2:4 D2:4
+piano . | . | B4:6 - | A4:6 F#4:5
+sustain 0 100 . . | . | . | .
+bar 66
+piano A1:5 E2:4 | A2:4 D3:4 | A1:5 E2:4 | G2:4 C#3:4
+piano E4:6 - | - | - | - .
+sustain 0 100 . . | . | 0 100 . . | .
+
+bar 69 "tune"
+piano D2:5 A2:4 | D3:4 F#3:4 | A3:4 F#3:4 | D3:4 A2:4
+piano {F#4:5 A4:7} - | - B4:6 | {A4:5 D5:8} - | - C#5:6
+sustain 0 100 . . | . | . | .
+bar
+piano B1:5 F#2:4 | B2:4 D3:4 | A3:4 D3:4 | B2:4 F#2:4
+piano {F#4:5 D5:7} - - C#5:6 | B4:6 - | {D4:4 A4:6} - | - F#4:5
+sustain 0 100 . . | . | . | .
+bar
+piano E2:5 B2:4 | E3:4 G3:4 | B3:4 G3:4 | E3:4 B2:4
+piano {D4:5 G4:7} - | - A4:6 | {D4:5 B4:7} - | - E5:7
+sustain 0 100 . . | . | . | .
+bar
+piano A1:6 E2:4 | G2:4 C#3:4 | E3:5 C#3:4 | G2:4 E2:4
+piano {G4:6 C#5:8} - | - B4:6 | {E4:5 A4:6} - | - .
+sustain 0 100 . . | . | . | .
+bar
+piano D2:6 A2:5 | D3:5 F#3:5 | C2:6 A2:5 | D3:5 F#3:5
+piano {F#4:6 A4:7} - | - B4:7 | {A4:6 D5:9} - | F#5:9 E5:8
+sustain 0 100 . . | . | 0 100 . . | .
+bar
+piano G1:7 D2:5 | G2:5 B2:5 | A#1:7 F2:5 | G2:5 D3:5
+piano {G4:6 B4:6 D5:9} - | - | {G4:7 D5:9} - | E5:8 D5:8
+sustain 0 100 . . | . | 0 100 . . | .
+bar 67
+piano {A1:8 A2:7} E3:5 | F#3:5 A3:5 | {A1:7 A2:6} E3:5 | G3:5 A3:5
+piano {A4:7 D5:8 F#5:9} - | - E5:7 | {A4:6 C#5:8} - | D5:6 E5:6
+sustain 0 100 . . | . | 0 100 . . | .
+bar 63
+piano {D2:6 A2:5} - | - F#3:4 | A3:4 D4:4 | - -
+piano {F#4:5 D5:7} - | - | - | - -
+sustain 0 100 . . | . | . | .
+
+bar 60 "close"
+soft 100 | . | . | .
+piano G1:5 D2:4 | G2:4 B2:4 | D3:4 G3:4 | - -
+piano . | . | {B3:4 D4:4 F#4:5} - | - -
+sustain 0 100 . . | . | . | .
+bar 54
+piano G1:5 D2:4 | A#2:4 D3:4 | G3:4 - | - -
+piano . | . | {A#3:4 D4:4 E4:5} - | - -
+sustain 0 100 . . | . | . | .
+bar 46
+piano D1:5 D2:4 | A2:4 F#3:4 | A3:4 D4:4 | F#4:3 A4:3
+sustain 0 100 . . | . | . | .
+bar
+piano {D1:2 D5:4 F#5:3 A5:4} - | - | - | -
+sustain 100 | . | . | .
+bar
+piano . | . | . | .
+sustain . | . | 50 | 0
+soft . | . | . | 0

@@ -5,11 +5,12 @@ import { kick } from '../../src/instruments/kick.js';
 import { tom } from '../../src/instruments/tom.js';
 import { snare } from '../../src/instruments/snare.js';
 import { bass, guitar } from '../../src/instruments/strings.js';
+import { piano } from '../../src/instruments/piano.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
 import { GRID_TUNE } from '../../src/instruments/grid-tune.js';
 import { drum, skip } from '../engine.js';
 
-const ALL = { ...INSTRUMENTS, snare, kick, tom, bass, guitar };
+const ALL = { ...INSTRUMENTS, snare, kick, tom, bass, guitar, piano };
 const ON = new Set(['params', 'rebuild', 'next', 'rod']);
 
 test('every instrument declares well-formed controls', () => {

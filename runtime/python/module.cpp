@@ -66,6 +66,8 @@ nb::dict snapshot(Offline::Snapshot &&s) {
     strings.append(nb::make_tuple(st.fret, array(std::move(st.y), {n})));
   }
   d["strings"] = strings;
+  const bool keys = !G && v.u.size() == PIANO_KEYS && v.e.size() == PIANO_KEYS;
+  d["keys"] = keys ? nb::object(nb::make_tuple(array(std::move(v.u), {PIANO_KEYS}), array(std::move(v.e), {PIANO_KEYS}))) : nb::none();
   d["beater"] = v.beater ? nb::object(nb::make_tuple(v.beater->first, v.beater->second)) : nb::none();
   return d;
 }
@@ -307,11 +309,12 @@ NB_MODULE(_resonant, m) {
       for (const auto &[k, at] : p.spots) spots[k.c_str()] = nb::make_tuple(at[0], at[1]);
       d["spots"] = spots;
       const InstrumentDef &def = *instrument(p.inst);
+      d["kind"] = def.kind;
       d["strings"] = def.kind == "strings" ? stringsDef(def.id).open : std::vector<int>{};
       out.append(d);
     }
     return out;
-  }, "The kit's pieces: [{id, instrument, name, gain, pan, preset, spots, strings}] (gain, pan: its place in the mix; preset: where its\ncontrols differ from the instrument's defaults; spots: its named places; strings: their open pitches, MIDI notes).");
+  }, "The kit's pieces: [{id, instrument, kind, name, gain, pan, preset, spots, strings}] (kind: grid, kick, strings or piano;\ngain, pan: its place in the mix; preset: where its controls differ from the instrument's defaults; spots: its named places; strings: their open pitches, MIDI notes).");
   m.def("instruments", [] {
     nb::list out;
     for (const InstrumentDef &i : instruments()) {

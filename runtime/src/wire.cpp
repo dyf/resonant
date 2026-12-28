@@ -177,6 +177,17 @@ template <class A> void io(A &a, StringTablesMsg &x) { a(x.tables, x.at, x.later
 template <class A> void io(A &a, StringBendMsg &x) { a(x.s, x.semis, x.vib, x.at, x.later); }
 template <class A> void io(A &a, StringAmpMsg &x) { a(x.amp); }
 
+template <class A> void io(A &a, PianoParams &x) {
+  a(x.spread, x.s0, x.eta, x.Q, x.copper, x.split, x.lean, x.lever, x.longQ, x.behind, x.behindLoss, x.steel);
+  a(x.hammerKg, x.felt, x.feltP, x.at, x.feltLoss, x.width, x.tilt, x.speed, x.knock, x.knockTime, x.knockAt, x.frame);
+  a(x.damper, x.land, x.damperAt, x.damperLong, x.board, x.thick, x.stiff, x.rho, x.crown, x.rim, x.boardLoss, x.boardLossHz);
+  a(x.bridgeKg, x.bass, x.tenor, x.mic, x.gap);
+}
+template <class A> void io(A &a, PianoBoard &x) { a(x.kx, x.ky, x.w, x.La, x.Lb, x.Ra, x.Rb); }
+template <class A> void io(A &a, PianoSetup &x) { a(x.fs, x.gain, x.P, x.board); }
+template <class A> void io(A &a, PianoKeyMsg &x) { a(x.pitch, x.speed, x.at); }
+template <class A> void io(A &a, PianoPedalMsg &x) { a(x.which, x.value, x.at); }
+
 template <class A> void io(A &a, RingSetup &x) { a(x.pickup, x.amp, x.knobs, x.gain); }
 template <class A> void io(A &a, RingSamples &x) { a(x.s, x.fs); }
 template <class A> void io(A &, RingIdle &) {}

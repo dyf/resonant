@@ -1,0 +1,154 @@
+"""What is compared of a piano's notes besides the loss: parts a listener heard wrong while the loss alone was content.
+
+    haze       between a note's tones there is a wash, of every other string and the soundboard: its level by band and
+               time, only where the recording's stands over its own background
+    overtones  each of the first ten's level against the note's own loudest four, and its pitch
+    loudness   of each note over its first 1.75 s, all of them against one another
+    releases   how what is left dies away once a key is let go, and how loud it is against the note
+
+Each is in units of its own (dB, cents), weighted by how far two fits a listener told apart were from each other.
+"""
+import numpy as np
+
+from .fits import FAILED, Fit, Judge, Stroke
+from .recordings import load
+from .sounds import FS, onset
+
+SECONDS = 2.2                   # of a note, from its onset
+HAZE, OVERTONES, CENTS, LOUD, RELEASE = 1 / 6, 1 / 5, 1 / 4, 1 / 4, 1 / 5   # what a dB, or a cent, of each counts
+BANDS = ((40, 100), (100, 220), (300, 480), (570, 1000), (1000, 2000), (2000, 4000), (4000, 8000))
+TIMES = ((0, .1), (.1, .3), (.3, .8))
+AT = (0, .1, .3, .6, 1.0, 1.6)
+AFTER = (0, .05, .1, .2, .3, .5, .7)
+N = 1 << 15
+F = np.fft.rfftfreq(N, 1 / FS)
+
+
+def note(x: np.ndarray) -> np.ndarray:
+    """a note from its onset, SECONDS long"""
+    x = np.asarray(x, float)[onset(x):][:int(SECONDS * FS)]
+    return np.r_[x, np.zeros(int(SECONDS * FS) - len(x))]
+
+
+def partials(stroke: Stroke, count: int) -> np.ndarray:
+    """where a stiff string's overtones lie (Hz)"""
+    n = np.arange(1, count + 1)
+    return n * stroke.tuned[0] * np.sqrt(1 + stroke.tuned[1] * n * n)
+
+
+def _db(x) -> float:
+    return 10 * np.log10(np.mean(x**2) + 1e-20)
+
+
+def _density(z, keep):
+    """dB a hertz in each band, by its middle bin (a haze's mean is 1/ln 2 of its median)"""
+    p = np.abs(np.fft.rfft(z * np.hanning(len(z)), N))**2 / len(z)
+    out = []
+    for lo, hi in BANDS:
+        m = (F >= lo) & (F < hi)
+        out.append(10 * np.log10(np.median(p[m & keep]) / np.log(2) + 1e-20) if (m & keep).sum() > .25 * m.sum() else np.nan)
+    return np.array(out)
+
+
+def background(names) -> np.ndarray | None:
+    """a recorder's own noise, for each stretch of time and band: the ends of notes long gone by then"""
+    out = []
+    for a, b in TIMES:
+        n = int((b - a) * FS)
+        d = [_density(x[-k * FS // 2 - n:][:n], np.ones(len(F), bool)) for x in (load(t)[:8 * FS] for t in names) for k in (1, 2, 3)]
+        out.append(np.median(d, 0) if d else np.full(len(BANDS), -np.inf))
+    return np.concatenate(out)
+
+
+def haze(x, stroke: Stroke) -> np.ndarray:
+    """dB against the note's first 0.3 s"""
+    away = np.min(np.abs(F[:, None] - partials(stroke, 59)[None]), 1) > 40
+    return np.concatenate([_density(x[int(a * FS):int(b * FS)], away) for a, b in TIMES]) - _db(x[:int(.3 * FS)])
+
+
+def tones(x, stroke: Stroke) -> tuple[np.ndarray, np.ndarray]:
+    """the first ten overtones' pitches (Hz) and levels (dB), over 1.4 s"""
+    n = 1 << 16
+    p = np.abs(np.fft.rfft(x[FS // 20:][:n] * np.hanning(n), 2 * n))
+    df, out = FS / 2 / n, []
+    for f in partials(stroke, 10):
+        if f > 12000:
+            break
+        i, w = int(f / df), max(6, int(.02 * f / df))
+        j = i - w + int(np.argmax(p[i - w:i + w + 1]))
+        a, b, c = np.log(p[j - 1:j + 2] + 1e-9)
+        out.append(((j + .5 * (a - c) / (a - 2 * b + c + 1e-12)) * df, 20 * np.log10(p[j] + 1e-9)))
+    hz, level = np.array(out).T
+    return hz, level
+
+
+def _rms(d) -> float:
+    return float(np.sqrt(np.nanmean(d**2)))
+
+
+class KeyJudge(Judge):
+    def __init__(self, fit: Fit, takes: dict[str, list[np.ndarray]] | None = None):
+        super().__init__(fit, takes)
+        floor = background(() if takes else fit.quiet) + 3
+        self.known = {}
+        for s in fit.strokes:
+            x = self.takes[s.name][0]
+            if s.gesture == 'release':
+                self.known[s.name] = self.falling(x[int(.09 * FS):], self.takes[s.name][1])   # it is loudest there, the damper settled
+            else:
+                x = note(x)
+                self.known[s.name] = haze(x, s), floor - _db(x[:int(.3 * FS)]), tones(x, s), self.over_time(x)
+
+    @staticmethod
+    def over_time(x) -> np.ndarray:
+        return np.array([_db(x[int(a * FS):int((a + .15) * FS)]) for a in AT])
+
+    @staticmethod
+    def falling(after, struck) -> np.ndarray:
+        """dB against the note's own first 0.3 s"""
+        return np.array([_db(after[int(t * FS):][:FS // 25]) for t in AFTER]) - _db(struck[onset(struck):][:int(.3 * FS)])
+
+    def parts(self, s: Stroke, x: np.ndarray) -> dict[str, float]:
+        """a note's parts, dB and cents"""
+        x = note(x)
+        real, floor, (hz, level), _ = self.known[s.name]
+        ours = haze(x, s)
+        wash = np.where(real > floor, ours - real, np.maximum(0, ours - floor))   # over nothing but the recorder's noise, only too much counts
+        f, got = tones(x, s)
+        a, b = (q - np.sort(q)[-4:].mean() for q in (got, level))
+        off = np.clip(a - np.maximum(b, -45), -30, 30)
+        off[(b < -45) & (off < 0)] = 0   # one the real piano hardly has
+        cents = np.clip(1200 * np.log2(f / hz), -40, 40)[b > b.max() - 30]
+        return {'haze': _rms(np.clip(wash, -25, 25)), 'overtones': _rms(off), 'cents': _rms(cents)}
+
+    def extra(self, s: Stroke, values: dict[str, float] | None) -> dict[str, float]:
+        if s.gesture != 'release':
+            return self.parts(s, self.fit.play(s, values, SECONDS + .1))
+        after, struck = self.fit.let_go(s, values, AFTER[-1] + .1)
+        d = np.clip(self.falling(after, struck) - self.known[s.name], -30, 30)
+        return {'fall': float(np.std(d)), 'level': float(np.mean(d))}
+
+    def hear(self, s: Stroke, x: np.ndarray) -> tuple[float, np.ndarray]:
+        """(how far a note is, its loudness over time against the recording's)"""
+        p = self.parts(s, x)
+        return self.targets[s.name](self._end(x, s.heard)) + HAZE * p['haze'] + OVERTONES * p['overtones'] + CENTS * p['cents'], self.over_time(note(x)) - self.known[s.name][3]
+
+    def stroke(self, i: int, values: dict[str, float] | None) -> tuple[float, np.ndarray]:
+        s = self.fit.strokes[i]
+        try:
+            if s.gesture == 'release':
+                e = self.extra(s, values)
+                out = RELEASE * (e['fall'] + .25 * abs(e['level'])), np.zeros(len(AT))
+            else:
+                out = self.hear(s, self.fit.play(s, values, SECONDS + .1, quick=True))
+        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+            return FAILED, np.zeros(len(AT))
+        return out if np.isfinite(out[0]) and np.isfinite(out[1]).all() else (FAILED, np.zeros(len(AT)))
+
+    def total(self, parts) -> float:
+        """the notes' mean, their loudness against one another, and the releases' mean"""
+        hits = [p for p, s in zip(parts, self.fit.strokes) if s.gesture != 'release']
+        gone = [p[0] for p, s in zip(parts, self.fit.strokes) if s.gesture == 'release']
+        g = np.median([p[1][0] for p in hits])
+        loud = np.mean([_rms(np.clip(p[1] - g, -25, 25)) for p in hits])
+        return float(np.mean([p[0] for p in hits]) + LOUD * loud + (np.mean(gone) if gone else 0))

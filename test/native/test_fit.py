@@ -66,7 +66,7 @@ def test_fits_are_playable(name):
     for p in fit.params:
         assert p.why
         k, _, stroke = p.id.partition(':')
-        assert not stroke or stroke in {s.name for s in fit.strokes}
+        assert not stroke or stroke in {n for s in fit.strokes for n in (s.name, s.like)}
         k = k.partition('.')[0]
         if k in have:
             assert have[k]['min'] <= p.low < p.high <= have[k]['max'], p.id
@@ -75,8 +75,8 @@ def test_fits_are_playable(name):
     middle = {p.id: p.value(.5) for p in fit.params}
     for s in fit.strokes:
         assert len(s.takes) >= 2 or s.note or s.gesture == 'foot'
-        assert all(t in recordings.RECORDINGS for t in s.takes)
-        assert np.abs(fit.play(s, middle, .1, quick=True)).max() > 1e-3
+        assert all(t in recordings.RECORDINGS for t in (*s.takes, *fit.quiet))
+        assert np.abs(fit.play(s, middle, .1, quick=True)).max() > (1e-5 if s.gesture == 'release' else 1e-3)
     assert np.abs(fit.play(fit.strokes[0], None, .1, quick=True)).max() > 1e-3
 
 
@@ -134,10 +134,10 @@ def test_a_stroke_with_settings_of_its_own():
 
 def test_a_value_of_one_stroke_alone():
     """where one note is plucked, and one microphone's height, leave the other strokes as they were"""
-    for name, key in (('bass', 'handAt:A-f'), ('hihat', 'high:half'), ('hihat', 'pedal:closed')):
+    for name, key in (('bass', 'handAt:A-f'), ('hihat', 'high:half'), ('hihat', 'pedal:closed'), ('piano', 'velocity:soft')):
         f = FITS[name]
-        one = next(s for s in f.strokes if s.name == key.partition(':')[2])
-        other = next(s for s in f.strokes if s is not one)
+        one = next(s for s in f.strokes if key.partition(':')[2] in (s.name, s.like))
+        other = next(s for s in f.strokes if s is not one and s.like != one.like or not s.like and s is not one)
         v = f.start()
         w = {**v, key: next(p for p in f.params if p.id == key).value(.1)}
         assert not np.array_equal(f.play(one, v, .1, True), f.play(one, w, .1, True)), key
@@ -157,6 +157,41 @@ def test_same_seed_same_values():
     fit, _, takes = known()
     a, b = (fits.run(fit, 37, seed=5, workers=w, takes=takes) for w in (1, 3))
     assert a == b
+
+
+def test_a_pianos_own_score():
+    """what the loss alone doesn't tell of a piano: played by itself it is 0, and each fault is told by its own part"""
+    from fit.keys import SECONDS
+    f = FITS['piano']
+    keep = tuple(s for s in f.strokes if s.name in ('C4-soft', 'C4-hard', 'D#6-hard', 'C4-let-go'))
+    f = dataclasses.replace(f, strokes=keep)
+    v = f.start()
+    takes = {s.name: [f.play(s, v, SECONDS + .1)] for s in keep if s.gesture != 'release'}
+    after, struck = f.let_go(keep[-1], v, 1.)
+    takes['C4-let-go'] = [np.r_[np.zeros(int(.09 * FS)), after], struck]
+    j = fits.judge(f, takes)
+    total = lambda w: j.total([j.stroke(i, w) for i in range(len(keep))])
+    assert total(v) < .05
+    hard = next(s for s in keep if s.name == 'C4-hard')
+    own = j.extra(hard, v)
+    assert max(own.values()) < .01
+    assert j.extra(hard, {**v, 'behind': .1, 'behindLoss': 40.})['haze'] > 1     # the strings behind the bridge gone from the wash
+    assert j.extra(hard, {**v, 'strikeAt.1': .10})['overtones'] > 1             # struck nearer the end
+    assert j.extra(keep[-1], {**v, 'damper.1': 5.})['fall'] > 1                 # a firmer damper
+    assert total({**v, 'velocity:soft': .6}) > total(v) + .2                    # the soft stroke not soft
+
+
+def test_the_pianos_wires():
+    """the engine's table is what is worked out from the measured notes; and a string's pitch and stretch are measured right"""
+    import json
+
+    from fit import piano_wires as W
+    assert W.INC.read_text(encoding='utf-8') == W.table(json.loads(W.MEASURED.read_text(encoding='utf-8')))
+    t = np.arange(2 * FS) / FS
+    for midi, hz, B in ((36, 65.1, 1e-4), (60, 261.4, 3e-4), (84, 1049., 2.5e-3)):
+        x = sum(np.sin(2 * np.pi * k * hz * np.sqrt(1 + B * k * k) * t + k) / k for k in range(1, 30) if k * hz * np.sqrt(1 + B * k * k) < 20000)
+        got = W.stretch(x, midi)
+        assert got[0] == pytest.approx(hz, rel=2e-4) and got[1] == pytest.approx(B, rel=.03)
 
 
 # ---- the loss ----

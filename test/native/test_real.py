@@ -22,11 +22,11 @@ def stem(s, piece, seconds):
 
 @once
 def played(piece, seconds=3, vel=0.7, **controls):
-    """the piece alone, from its stroke (or its open E, plucked)"""
+    """the piece alone, from its stroke (or its open E, plucked; the piano's middle C)"""
     s = session()
     s.add(piece, **controls)
-    if piece in ('bass', 'guitar'):
-        s.note(piece, 28 if piece == 'bass' else 40, at=0.05)
+    if piece in ('bass', 'guitar', 'piano'):
+        s.note(piece, {'bass': 28, 'guitar': 40, 'piano': 60}[piece], at=0.05)
     else:
         s.strike(piece, vel, at=0.05)
     x = stem(s, piece, seconds)

@@ -20,11 +20,12 @@ import { kick } from '../instruments/kick.js';
 import { tom } from '../instruments/tom.js';
 import { snare } from '../instruments/snare.js';
 import { bass, guitar } from '../instruments/strings.js';
+import { piano } from '../instruments/piano.js';
 import { defaultsFor } from '../instruments/controls.js';
 import { PIECES } from '../core/kit.js';
 import { head, MIX } from '../engine/host.js';
 
-export const ALL_INSTRUMENTS = { ...INSTRUMENTS, snare, kick, tom, bass, guitar };
+export const ALL_INSTRUMENTS = { ...INSTRUMENTS, snare, kick, tom, bass, guitar, piano };
 export const specOf = (piece) => {
   const p = PIECES[piece];
   if (!p) throw new Error(`no piece ${piece} in the kit (${Object.keys(PIECES).join(', ')})`);
@@ -310,7 +311,7 @@ class Voice {
     if (!info) return this;
     this.info = info;
     const key = `${info.id}:${info.cfg}:${info.G}:${info.R}:${this.ui.shape}`;
-    if (this.spec.kind !== 'strings' && key !== this.gridKey && info.NN) {
+    if (this.spec.kind !== 'strings' && this.spec.kind !== 'piano' && key !== this.gridKey && info.NN) {
       this.gridKey = key;
       const { M } = E, NN = info.NN;
       const at = (f, n, T = Uint8Array) => { const q = E.call(f, this.p, this.piece); return new T(M.HEAPU8.buffer, q, n).slice(); };
@@ -338,6 +339,12 @@ class Voice {
     return (this.picture = { u: f('pg_surface_u'), e: f('pg_surface_e') });
   }
   set surface(v) { this.picture = v; }
+  /** The piano's keys as last heard of: { u, e } (renderer.drawKeys), or null. */
+  get keys() {
+    const now = this.surface;
+    if (now) { this.lastKeys = now; this.surface = null; }
+    return this.lastKeys ?? null;
+  }
   /** A string instrument's strings: [{ fret, y }] (null asleep). */
   get strings() {
     const E = this.E, n = E.call('pg_strings', this.p, this.piece);
@@ -375,6 +382,7 @@ class Voice {
   setKickMic() { this.call('setKickMic'); }
   setStrings() { this.call('setStrings'); }
   setAmp() { this.call('setAmp'); }
+  setPiano() { this.call('setPiano'); }
 
   /* what the page says of it */
   thread() {
@@ -402,6 +410,10 @@ class Voice {
       if (this.chordOn?.name) return { hz: this.chordOn.name, text: `${this.chordOn.mute ? 'scratch' : 'chord'}, ${this.chordOn.frets.map((f) => f ?? 'x').join(' ')}` };
       return { hz: `${s.hz(n).toFixed(1)} Hz`, text: `${s.noteName(n)}, ${names[i.string] ?? names[0]} string` };
     }
+    if (s.kind === 'piano') {
+      const n = this.notePlayed;
+      return n == null ? { hz: '—', text: 'play a note' } : { hz: `${(440 * 2 ** ((n - 69) / 12)).toFixed(1)} Hz`, text: `${NOTES[n % 12]}${Math.floor(n / 12) - 1}` };
+    }
     // by name, with what only the host derives (_c): the engine's P is just the kernel's block
     const f = i.P ? s.pitch(this.ui, i.fs, i.K, i.R, s.setParams(this.ui, i.fs, i.K, i.R)) : null;
     if (!f) return { hz: s.noPitch[0], text: s.noPitch[1] };
@@ -421,6 +433,10 @@ class Voice {
         `through two pickups and an amp. Click a string at a fret to play it; ${guitar ? 'keys 1 to 0 strum chords, S scratches (shift: an upstroke)' : 'keys Z to / play a riff'}; ` +
         `MIDI notes on ${guitar ? 'channel 2' : 'any channel but 2 and 10'}.`;
     }
+    if (s.kind === 'piano') {
+      return `${name} on the ${this.where()}: 88 keys' strings, their bridges and the soundboard as ${this.modesText()}, ${i.fs.toLocaleString()} steps a second. ` +
+        'Click a key: nearer its front edge is harder. While it is on show the letter and number keys play it, space holds the pedal down, and MIDI notes come to it.';
+    }
     return `${name} on the ${this.where()}: ${i.G}×${i.G} grid, ${i.cells.toLocaleString()} cells, ` +
       `${(i.fs * i.K).toLocaleString()} steps a second.` + gpuNote;
   }
@@ -428,6 +444,7 @@ class Voice {
     if (this.spec.detail) return `bottom head to ${this.size} kHz`;
     if (this.spec.kind === 'kick') return 'drawing only';
     if (this.spec.kind === 'strings') return `${this.spec.open.length} strings`;
+    if (this.spec.kind === 'piano') return `${this.spec.keys} keys`;
     return `${this.info.G}×${this.info.G} · ${this.info.cells.toLocaleString()} cells`;
   }
 }

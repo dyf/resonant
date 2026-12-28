@@ -62,12 +62,16 @@ export const PIECES = {
   guitar: {   // notes on MIDI channel 2, and chords from the number row (src/app/chords.js)
     inst: 'guitar', name: 'Guitar', gain: 0.18, pan: 0.3, melodic: 1,
   },
+  piano: {   // notes on MIDI channel 3
+    inst: 'piano', name: 'Piano', gain: 0.75, pan: 0, melodic: 2,
+  },
 };
 /** The bottom row of keys plays the bass: E minor pentatonic from low E, two octaves. */
 export const BASS_KEYS = { KeyZ: 28, KeyX: 31, KeyC: 33, KeyV: 35, KeyB: 38, KeyN: 40, KeyM: 43, Comma: 45, Period: 47, Slash: 50 };
 /**
  * MIDI to gestures: notes -> {piece, where, scale, gesture}; controllers -> {piece, gesture}; melodic: which piece
- * plays the notes on a channel other than the drums' (10): melodic(channel 0..15) -> piece or null.
+ * plays the notes on a channel other than the drums' (10): melodic(channel 0..15) -> piece or null; pedals: a piano's
+ * three (controller -> which), on its channel.
  */
 export function midiMap(pieces = PIECES) {
   const notes = new Map(), cc = new Map(), mel = Object.entries(pieces).filter(([, p]) => p.melodic != null);
@@ -77,7 +81,8 @@ export function midiMap(pieces = PIECES) {
     for (const [n, [where, scale, gesture = 'strike']] of Object.entries(p.gm ?? {})) notes.set(+n, { piece: id, where, scale, gesture });
     for (const [c, gesture] of Object.entries(p.cc ?? {})) cc.set(+c, { piece: id, gesture });
   }
-  return { notes, cc, melodic };
+  const piano = Object.keys(pieces).find((id) => pieces[id].inst === 'piano') ?? null;
+  return { notes, cc, melodic, piano, pedals: new Map([[64, 'sustain'], [66, 'sostenuto'], [67, 'soft']]) };
 }
 /** The key hint: which key plays what. */
 export const keyName = (code) => ({ Semicolon: ';', Quote: "'" })[code] ?? code.replace(/^Key/, '');

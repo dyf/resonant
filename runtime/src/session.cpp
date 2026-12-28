@@ -121,6 +121,10 @@ void Mixer::voice(const std::string &id, const VoiceSetup &d) {
                    if (auto *was = dynamic_cast<StringSim *>(e->src.get())) was->rebuild(s);
                    else add(id, std::make_unique<StringSim>(post, s, host()));
                  },
+                 [&](const PianoSetup &s) {
+                   if (auto *was = dynamic_cast<PianoSim *>(e->src.get())) was->rebuild(s);
+                   else add(id, std::make_unique<PianoSim>(post, s, host()));
+                 },
              },
              d);
 }
@@ -137,6 +141,9 @@ void Mixer::to(const std::string &id, const VoiceMsg &m) {
                  },
                  [&](const StringMsg &g) {
                    if (auto *x = dynamic_cast<StringSim *>(s)) x->onMessage(g);
+                 },
+                 [&](const PianoMsg &g) {
+                   if (auto *x = dynamic_cast<PianoSim *>(s)) x->onMessage(g);
                  },
                  [&](const RingMsg &g) {
                    auto *r = dynamic_cast<Ring *>(s);
@@ -237,6 +244,8 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
             e.crew->home(Pool::here());
           }
           if (e.src) e.src->mixInto(e.out.data(), L);
+          e.side.assign(e.src && e.src->wide() ? L : 0, 0.0f);
+          if (!e.side.empty()) e.src->sideInto(e.side.data(), L);
         };
         // on a core of its own, on the domain planned (and each of a split voice's helpers beside it: Crew::help)
         if (pool_) Pool::onOwnCore(run, false, e.parts > 1 ? e.domain.load(std::memory_order_relaxed) : -1);
@@ -314,6 +323,12 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
     const auto it = levels_.find(id);
     Level lv = it == levels_.end() ? Level{} : it->second;
     const auto [gl, gr] = panGains(lv.gain, lv.pan);
+    const double g0s = lv.was ? lv.was->first : lv.gain;   // two microphones' difference: the pan moves what they share
+    for (unsigned i = 0; i < ep->side.size(); i++) {
+      const double x = ep->side[i] * (g0s + (lv.gain - g0s) * double(i + 1) / L);
+      l_[i] = float(double(l_[i]) + x);
+      r_[i] = float(double(r_[i]) - x);
+    }
     if (lv.was && *lv.was != std::pair{lv.gain, lv.pan}) {   // a fader moved: over this block, so that it doesn't click
       const auto [g0, p0] = *lv.was;
       const auto [l0, r0] = panGains(g0, p0);
@@ -681,6 +696,40 @@ class StringVoice : public StringHands {
   void send(StringMsg m) { audio().to(id, VoiceMsg{std::move(m)}); }
 };
 
+/* The piano: keys and pedals; its board is worked out here, its strings in its sim. */
+class PianoVoice : public Voice {
+ public:
+  using Voice::Voice;
+  bool configure(std::shared_ptr<Settings> ui, std::array<double, 2>) override {
+    const int c = ++cfg;
+    ui_ = std::move(ui);
+    fs_ = ui_->num("simRate", NAN);
+    setup();
+    postMix();
+    busy = false;
+    return c == cfg;
+  }
+  void call(std::string_view method) override {
+    if (method == "setPiano") setup();
+  }
+  void clear() override { audio().to(id, VoiceMsg{PianoMsg{Clear{}}}); }
+  void gesture(const Gesture &e) override {
+    if (e.gesture == "note" && e.pitch) {
+      const double speed = e.on ? std::max(1e-3, pianoPhysics(def.id, *ui_).speed * e.vel.value_or(0.8)) : 0;
+      audio().to(id, VoiceMsg{PianoMsg{PianoKeyMsg{*e.pitch, speed, e.at}}});
+    } else if (e.gesture == "pedal") {
+      const PianoPedal which = e.which == "sostenuto" ? PianoPedal::sostenuto : e.which == "soft" ? PianoPedal::soft : PianoPedal::sustain;
+      audio().to(id, VoiceMsg{PianoMsg{PianoPedalMsg{which, e.value, e.at}}});
+    }
+  }
+
+ private:
+  void setup() {
+    const PianoParams P = pianoPhysics(def.id, *ui_);
+    audio().voice(id, PianoSetup{fs_, PIANO_GAIN, P, pianoBoard(P)});
+  }
+};
+
 }  // namespace
 
 /* ------------------------------- Session ------------------------------- */
@@ -756,6 +805,7 @@ Voice *Session::build(const std::string &piece, std::optional<std::string> place
     else if (def.kind == "grid") made = std::make_unique<GridVoice>(id, def, *this, *spec(def.id));
     else if (def.kind == "kick") made = std::make_unique<KickVoice>(id, def, *this);
     else if (def.kind == "strings") made = std::make_unique<StringVoice>(id, def, *this);
+    else if (def.kind == "piano") made = std::make_unique<PianoVoice>(id, def, *this);
     else throw std::invalid_argument("no voice for " + def.kind);
     made->gain = k.gain;
     v = made.get();
@@ -1083,6 +1133,7 @@ Gesture gestureOf(const Json &e, std::optional<double> at) {
   g.up = e.truthy("up");
   g.mute = e.truthy("mute");
   g.name = e.str("name").value_or("");
+  g.which = e.str("which").value_or("");
   return g;
 }
 

@@ -166,6 +166,7 @@ def test_the_balance():
     s = session().load_score('resonant 1\nset guitar drive=0.3\nbar 4/4 120 x2\nkick X | . | X | .\nsnare . | 9 | . | 9\n'
                              'hihat 86 | 86 | 86 | 86\nbass E1:8 E1:8 | E1:8 E1:8 | G1:8 G1:8 | A1:8 A1:8\n'
                              'guitar (0-2-2-1-0-0):8 - | u(0-2-2-1-0-0):8 - | (3-2-0-0-0-3):8 - | u(3-2-0-0-0-3):8 -\n'
+                             'piano {E3:8 B3:8 E4:8 G#4:8} - | {E3:8 B3:8 E4:8 G#4:8} - | {G3:8 B3:8 D4:8 G4:8} - | {G3:8 B3:8 D4:8 G4:8} -\n'
                              'bar\nfloor . | . | 99 | 99\ntom1 99 | 99 | . | .\nbar\nride 86 | 86 | 86 | 86\ncrash . | . | . | 9\nbar\n')
     for p, g in SMALL.items():
         s.kit[p]['gridSize'] = {'cpu': g}
@@ -175,7 +176,7 @@ def test_the_balance():
     assert over == {p: pytest.approx(v, abs=1.5) for p, v in BALANCE.items()}
 
 
-BALANCE = {'kick': -0.8, 'snare': 0.0, 'hihat': -3.8, 'tom1': 3.9, 'floor': 1.5, 'crash': -3.5, 'ride': -10.6, 'bass': -2.2, 'guitar': -2.9}   # dB, against the snare
+BALANCE = {'kick': -0.8, 'snare': 0.0, 'hihat': -3.8, 'tom1': 3.9, 'floor': 1.5, 'crash': -3.5, 'ride': -10.6, 'bass': -2.2, 'guitar': -2.9, 'piano': -2.5}   # dB, against the snare
 
 
 def test_level_and_pan():

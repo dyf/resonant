@@ -60,7 +60,7 @@ class KitProcessor extends AudioWorkletProcessor {
     if (d.t === 'idle') { en.x.en_port_idle(this.mix, ...p.id); return; }
     if (d.t !== 'samples') return;
     const [q] = en.put(new Uint8Array(d.s.buffer, d.s.byteOffset, d.s.byteLength));
-    try { en.x.en_port_samples(this.mix, ...p.id, q, d.s.length); } finally { en.free(q); }
+    try { en.x.en_port_samples(this.mix, ...p.id, q, d.wide ? d.s.length / 2 : d.s.length, d.wide ? 1 : 0); } finally { en.free(q); }
   }
   /** What the mix has to say, to the page. */
   flush() { for (const b of this.en.out()) this.port.postMessage({ t: 'b', b }, [b.buffer]); }

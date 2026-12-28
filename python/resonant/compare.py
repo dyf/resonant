@@ -53,6 +53,9 @@ def sounds(kit: dict, events: list[dict], end: float) -> list[Sound]:
         info = pieces[piece]
         ringing: list[tuple[Sound, bool]] = []   # a note, and whether it is a chord's
         choke, bend, vib = None, 0.0, 0.0
+        feet = {'sustain': 0.0, 'sostenuto': 0.0}   # a piano's pedals: what they keep ringing when its key is let go
+        kept: list[tuple[Sound, bool]] = []         # ... in the sostenuto pedal's
+        up: list[tuple[Sound, bool]] = []           # ... and its key already up
         pedal, foot, shut = float((kit.get(piece) or {}).get('pedal', info['preset'].get('pedal', pedal0))), False, []
 
         def let_go(t, which):
@@ -77,6 +80,19 @@ def sounds(kit: dict, events: list[dict], end: float) -> list[Sound]:
                 at = e.get('where') or e.get('u')
                 near = [n for n, xy in info['spots'].items() if at and np.hypot(xy[0] - at[0], xy[1] - at[1]) <= NEAR_SPOT]
                 out.append(Sound(t, piece, 'stroke', float(e.get('vel', 1)), how=near[0] if near else ''))
+            elif g == 'pedal' and info['kind'] == 'piano':
+                which = e.get('which', 'sustain')
+                if which == 'soft':
+                    continue
+                if which == 'sostenuto' and feet[which] < 0.5 <= float(e['value']):
+                    kept = list(ringing)
+                feet[which] = float(e['value'])
+                if feet['sostenuto'] < 0.5:
+                    kept = []
+                for r in [r for r in up if feet['sustain'] < 0.5 and r not in kept]:   # the dampers come down
+                    r[0].end = t
+                    up.remove(r)
+                    ringing.remove(r)
             elif g == 'pedal':
                 pedal = float(e['value'])
                 shut.append((t, 1.0 if foot else pedal))
@@ -101,7 +117,10 @@ def sounds(kit: dict, events: list[dict], end: float) -> list[Sound]:
                 pitch = float(e['pitch']) if 'pitch' in e else float(info['strings'][int(e['s'])] + e['fret'])
                 if e.get('on', True):
                     let_go(t, lambda s, chord: base[id(s)] == pitch)
+                    up = [r for r in up if r in ringing]
                     note(t, e, pitch, False)
+                elif feet['sustain'] >= 0.5 or any(base[id(s)] == pitch for s, _ in kept):
+                    up += [r for r in ringing if base[id(r[0])] == pitch and r[0].t < t and r not in up]
                 else:   # (a note begun at this very time is the next one)
                     let_go(t, lambda s, chord: base[id(s)] == pitch and s.t < t)
             elif g == 'chord':

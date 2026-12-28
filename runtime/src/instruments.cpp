@@ -375,4 +375,29 @@ const PedalRates &pedalRates() {
   return r;
 }
 
+/* ------------------------------ the piano ------------------------------ */
+
+PianoParams pianoParams(const Settings &ui) {
+  PianoParams P;
+  const auto way = [&](const char *id, double def, double most) { return pm::pow(most, 2 * (ui.num(id, def) - def)); };   // 1 at its default
+  // the hammers' felt, as a voicer leaves it: pricked soft, or lacquered and worn hard (which also stiffens faster)
+  const double hard = ui.num("hammers", 0.5) - 0.5;
+  for (unsigned i = 0; i < 3; i++) {
+    P.felt[i] *= pm::pow(4, 2 * hard);
+    P.feltP[i] += 0.6 * hard;
+  }
+  const double loose = ui.num("unisons", 0.25) / 0.25;
+  P.spread *= loose * loose * loose;   // to ten cents: a bar-room piano
+  const double old = way("age", 0.25, 4);
+  P.eta *= old;
+  P.Q /= old;
+  P.steel *= way("stretch", 0.5, 4);
+  for (double &d : P.damper) d *= way("dampers", 0.5, 8);
+  const double size = way("size", 0.5, 1.25);
+  for (double &d : P.board) d *= size;
+  P.thick *= way("board", 0.5, 1.4);
+  P.mic[2] *= way("height", 0.5, 4);
+  return P;
+}
+
 }  // namespace resonant
