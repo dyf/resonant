@@ -20,11 +20,12 @@ import { kick } from '../instruments/kick.js';
 import { tom } from '../instruments/tom.js';
 import { snare } from '../instruments/snare.js';
 import { bass, guitar } from '../instruments/strings.js';
+import { piano } from '../instruments/piano.js';
 import { defaultsFor } from '../instruments/controls.js';
 import { PIECES } from '../core/kit.js';
 import { head, MIX } from '../engine/host.js';
 
-export const ALL_INSTRUMENTS = { ...INSTRUMENTS, snare, kick, tom, bass, guitar };
+export const ALL_INSTRUMENTS = { ...INSTRUMENTS, snare, kick, tom, bass, guitar, piano };
 export const specOf = (piece) => {
   const p = PIECES[piece];
   if (!p) throw new Error(`no piece ${piece} in the kit (${Object.keys(PIECES).join(', ')})`);
@@ -338,6 +339,12 @@ class Voice {
     return (this.picture = { u: f('pg_surface_u'), e: f('pg_surface_e') });
   }
   set surface(v) { this.picture = v; }
+  /** The piano's keys as last heard of: { u, e } (renderer.drawKeys), or null. */
+  get keys() {
+    const now = this.surface;
+    if (now) { this.lastKeys = now; this.surface = null; }
+    return this.lastKeys ?? null;
+  }
   /** A string instrument's strings: [{ fret, y }] (null asleep). */
   get strings() {
     const E = this.E, n = E.call('pg_strings', this.p, this.piece);

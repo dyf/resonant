@@ -338,7 +338,7 @@ def test_songs(page, server):
     """A song played live: every piece it uses sounds, its settings show while it plays and go back after; Stop stops
     it; a score of one's own opens, and one with a mistake says what is wrong."""
     page.goto(f'{server}/dist/resonant.html#engine=cpu')
-    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    page.wait_for_function('kitTiles().length === 11 && kitVoices.size >= 11', timeout=120000)
     stat, play = (lambda: page.inner_text('#songStat')), page.locator('#play')
     pedal = "kitVoices.get('hihat').ui.pedal"
     was = page.evaluate(pedal)
@@ -416,7 +416,7 @@ def test_a_rebuild_keeps_what_is_not_yet_played(page, server, piece):
     Played once, not twice either: as loud as the same gesture without a rebuild.
     (The CPU: on the GPU a stroke timed seconds past the output delay is not heard even without a rebuild.)"""
     page.goto(f'{server}/dist/resonant.html#engine=cpu')
-    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    page.wait_for_function('kitTiles().length === 11 && kitVoices.size >= 11', timeout=120000)
     assert page.evaluate(f'kitVoices.get("{piece}").backend') == 'cpu'
     box = page.locator('#fig').bounding_box()
     crash = next(t for t in page.evaluate('kitTiles()') if t['piece'] == 'crash')
@@ -467,7 +467,7 @@ def test_page_says_what_the_cpu_cannot_play(page, server):
     """Without a GPU the hi-hat takes about twice what a thread can do, and has no smaller grid: the page says so, and
     leaves the kit's simulation rate alone, which could not save it."""
     page.goto(f'{server}/dist/resonant.html#engine=cpu')
-    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    page.wait_for_function('kitTiles().length === 11 && kitVoices.size >= 11', timeout=120000)
     assert page.locator('#cant').is_hidden()
     box = page.locator('#fig').bounding_box()
     hat = next(t for t in page.evaluate('kitTiles()') if t['piece'] == 'hihat')
@@ -490,7 +490,7 @@ def test_kit_view(page, server):
     view switch comes back."""
     page.goto(f'{server}/dist/resonant.html#engine=cpu')
     assert page.get_attribute('#layout button[data-v=kit]', 'aria-pressed') == 'true'
-    page.wait_for_function('kitTiles().length === 10 && kitVoices.size >= 10', timeout=120000)
+    page.wait_for_function('kitTiles().length === 11 && kitVoices.size >= 11', timeout=120000)
     box = page.locator('#fig').bounding_box()
     tiles = {t['piece']: (box['x'] + t['x'], box['y'] + t['y']) for t in page.evaluate('kitTiles()')}
     page.mouse.click(*tiles['snare'])                     # first click starts audio

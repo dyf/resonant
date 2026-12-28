@@ -483,7 +483,7 @@ function tick(now) {
   }
   if (isPiano(voice)) {
     renderer.clear();
-    renderer.drawKeys(voice.surface, wholeKeyboard(renderer.view.W, renderer.view.H));
+    renderer.drawKeys(voice.keys, wholeKeyboard(renderer.view.W, renderer.view.H));
     meter.draw(now, voice.backend, false, voice.asleep ? 'asleep' : voice.engine);
     return;
   }
@@ -517,12 +517,12 @@ function drawKit(now) {
     const key = p.key ? ` · ${keyName(p.key)}` : '', where = !v ? 'loading…' : v.busy ? 'building…' : `${v.backend === 'gpu' ? 'GPU' : 'CPU'}${v.asleep ? ' · asleep' : ''}`;
     if (t.rect) {
       const { x, y, w, h } = t.rect;
-      if (v && t.kind === 'keys') renderer.drawKeys(v.surface, t.rect);
+      if (v && t.kind === 'keys') renderer.drawKeys(v.keys, t.rect);
       else if (v) renderer.drawStrings(v.strings, stringLook(v.spec), t.rect);
       else renderer.ring(x + w / 2, y + h / 2, w, { h, color: ink, dash: [4, 6], width: 1 });
       t.name = renderer.label(`${p.name}${key}`, x + w / 2, y - (t.kind === 'keys' ? 17 : 2), { color: ink, alpha: sel ? 1 : 0.8, underline: t.piece === hoverName });
-      renderer.label(where, x + w / 2, y + h + (t.kind === 'keys' ? 15 : 8), { color: ink, size: 11, weight: 400, alpha: 0.7 });
-      if (sel) renderer.ring(x + w / 2, y + h / 2, w + 10, { h: h + 22 });
+      renderer.label(where, x + w / 2, y + h + (t.kind === 'keys' ? 17 : 8), { color: ink, size: 11, weight: 400, alpha: 0.7 });
+      if (sel) renderer.ring(x + w / 2, y + h / 2, w + (t.kind === 'keys' ? 20 : 10), { h: h + (t.kind === 'keys' ? 16 : 22) });
       continue;
     }
     if (v?.grid) {

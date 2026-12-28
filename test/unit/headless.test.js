@@ -11,7 +11,7 @@ import { PIECES } from '../../src/core/kit.js';
 const RATE = 48000;
 const render = async (score, { stems = false } = {}) => renderOn(score, { rate: RATE, stems });
 /** What each kind of piece plays: a stroke, a note, a chord. */
-const playOf = (piece, t) => piece === 'bass' ? [{ t, piece, gesture: 'note', on: true, pitch: 40, vel: 0.9 }]
+const playOf = (piece, t) => piece === 'bass' || piece === 'piano' ? [{ t, piece, gesture: 'note', on: true, pitch: 40, vel: 0.9 }]
   : piece === 'guitar' ? [{ t, piece, gesture: 'chord', on: true, frets: [0, 2, 2, 1, 0, 0], vel: 0.9 }]
   : [{ t, piece, gesture: 'strike', vel: 1 }];
 const peak = (x, i0 = 0, i1 = x.length) => { let m = 0; for (let i = i0; i < i1; i++) m = Math.max(m, Math.abs(x[i])); return m; };
