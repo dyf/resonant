@@ -5,24 +5,19 @@ import { DRUM2 } from '../../src/parts/drum2.js';
 import { skip, KickEngine, drum as twoHeads } from '../engine.js';
 import { maxAbs } from './helpers.js';
 
-test('the neutral language reads the same on both targets', () => {
-  const code = 'let a = max(x, 1e-30); var b = 0.5*a; repeat (30) { b += 1.0; if (b > f(N)) { break; } } once { buf[idx(b)] = a; }';
+test('the neutral language, written as C', () => {
+  const code = 'let a = max(x, 1e-30); var b = 0.5*a; repeat (30) { b += 1.0; if (b > f(N)) { break; } } buf[idx(b)] = a;';
   const names = { x: 'f', N: 'i', buf: 'f[]' };
-  const c = compile(code, { target: 'c', names });
+  const c = compile(code, { names });
   assert.match(c, /const float a = pa_max\(x, 1e-30f\);/);
   assert.match(c, /float b = 0\.5f \* a;/);
   assert.match(c, /for \(unsigned it0_ = 0u; it0_ < 30u; it0_\+\+\)/);
   assert.match(c, /\(\(float\)\(N\)\)/);
   assert.match(c, /buf\[\(\(unsigned\)\(b\)\)\] = a;/);
-  const w = compile(code, { target: 'wgsl', names, index: (n, k) => `st[o + (${k})]` });
-  assert.match(w, /let a: f32 = max\(x, 1e-30\);/);
-  assert.match(w, /for \(var it0_ = 0u; it0_ < 30u; it0_\+\+\)/);
-  assert.match(w, /f32\(N\)/);
-  assert.match(w, /if \(li == 0u\) \{\s*st\[o \+ \(u32\(b\)\)\] = a;\s*\}/);
 });
 
 test('the neutral language: mistakes are errors, with where they are', () => {
-  const bad = (code, re) => assert.throws(() => compile(code, { target: 'c', names: { x: 'f', N: 'i', buf: 'f[]' }, refs: ['u', 'up'], where: 'test' }), re);
+  const bad = (code, re) => assert.throws(() => compile(code, { names: { x: 'f', N: 'i', buf: 'f[]' }, refs: ['u', 'up'], where: 'test' }), re);
   bad('let a = y;', /unknown name 'y' \(line 1, column 9\)/);
   bad('let a = x; a = 1.0;', /'a' is a let/);
   bad('let a = max(x);', /max takes 2 arguments, not 1/);

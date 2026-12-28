@@ -357,7 +357,7 @@ piano (a Yamaha C5: [fitting.md](fitting.md), and [headless.md](headless.md) for
 - **How much it plays live:** in the page it takes one thread. On a Ryzen 9 9900X that thread runs one note at 4.5 times real time, 16
   notes a second with the pedal never lifted at 1.9, and all 88 keys at once at 1.5. A computer half as fast plays all but the last two.
 
-**Why not on the GPU:** the step compiles for it too, and gives the same sound (within -100 dB). But everything meets at the bridges every
+**Why not on the GPU:** the step was compiled for it too, and gave the same sound (within -100 dB). But everything meets at the bridges every
 sample, and a GPU's threads take 12 µs just to add up what they each have, before a string has moved. One processor thread
 plays a whole note in 1.6 µs a sample, all 88 keys in 14. (An RTX 5070 Ti against a Ryzen 9 9900X, native: 0.2 times real time against 13 for one
 note, 0.08 against 1.5 for all 88.)
