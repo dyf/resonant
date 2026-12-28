@@ -237,6 +237,10 @@ static inline __attribute__((unused)) float pa_step(float u, float up, float K1,
 }
 static inline __attribute__((unused)) float pa_max(float a, float b) { return a > b ? a : b; }   /* no libm: fmaxf may be a call */
 static inline __attribute__((unused)) float pa_min(float a, float b) { return a < b ? a : b; }
+static inline __attribute__((unused)) double pa_maxd(double a, double b) { return a > b ? a : b; }
+static inline __attribute__((unused)) double pa_mind(double a, double b) { return a < b ? a : b; }
+static inline __attribute__((unused)) unsigned pa_maxi(unsigned a, unsigned b) { return a > b ? a : b; }
+static inline __attribute__((unused)) unsigned pa_mini(unsigned a, unsigned b) { return a < b ? a : b; }
 static float pa_powf(float x, float p) {   /* x > 0; exp(p log x) by bit tricks + polynomials */
   union { float f; unsigned u; } v = { x };
   float e = (float)(int)((v.u >> 23) & 255u) - 127.0f;
@@ -381,7 +385,7 @@ ${scalar(X, a.out, `${a.id} out`)}
 }
 
 /** A workgroup-wide sum of two vec4s; every thread gets it. Its barriers also publish workgroup writes before it. */
-function sum8(sg, WG) {
+export function sum8(sg, WG) {
   return sg ? `
 fn sum8(a: vec4f, b: vec4f, li: u32, sgi: u32, sgs: u32) -> array<vec4f, 2> {
   let sa = subgroupAdd(a); let sb = subgroupAdd(b);

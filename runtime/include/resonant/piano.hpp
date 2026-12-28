@@ -86,7 +86,7 @@ struct PianoBoard {
 /** From any thread; the last few made are kept. */
 std::shared_ptr<const PianoBoard> pianoBoard(const PianoParams &P);
 
-struct PianoState;   // src/piano_step.hpp
+struct PianoState;   // src/piano_state.hpp
 
 class PianoEngine {
  public:
@@ -119,10 +119,17 @@ class PianoEngine {
  private:
   void take(int key, bool apart);
   void join();
+  void steps(unsigned n, float *mid, float *side);
   PianoParams P_;
   std::shared_ptr<const PianoBoard> board_;
   std::unique_ptr<PianoState> s_;
   std::vector<float> mid_, side_;
+  struct Tables {   // what a run of steps goes by (PianoEngine::steps), kept for their room
+    std::vector<unsigned> at, len, lines, act, node, hAt, hLen, hStr, hNode, hAge, hFrame, lAt, lM, lNode;
+    std::vector<double> share, hShare, hKg, hK, hP, gs, cs, head, hv, force, lShare, lEA, lNorm, lK0, along, gl, gv;
+    std::vector<float> hSpeed, on, slope;
+    void clear();
+  } tables_;
 };
 
 }  // namespace resonant
