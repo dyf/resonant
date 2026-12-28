@@ -18,7 +18,7 @@ export const PIECES = {
     gm: { 35: [null, 1], 36: [null, 1] },
   },
   snare: {
-    inst: 'snare', name: 'Snare', mic: [0.35, 0.5], gain: 0.9, pan: -0.1, key: 'KeyK', at: [0.2112, 0.1584],
+    inst: 'snare', name: 'Snare', mic: [0.35, 0.5], gain: 1.4, pan: -0.1, key: 'KeyK', at: [0.2112, 0.1584],
     spots: { side: [0.88, 0.2], rim: [0.6, 0.3] },             // a side stick's, a rim shot's
     gm: {
       37: [[0.88, 0.2], 0.4],                                // side stick: a light hit near the rim
@@ -26,30 +26,30 @@ export const PIECES = {
     },
   },
   hihat: {
-    inst: 'hihat', name: 'Hi-hat', mic: [-0.3946, 0.2115], gain: 0.65, pan: -0.45, key: 'KeyL', at: [-0.862, 0],   // struck and heard as the recorded one
+    inst: 'hihat', name: 'Hi-hat', mic: [-0.3946, 0.2115], gain: 0.49, pan: -0.45, key: 'KeyL', at: [-0.862, 0],   // struck and heard as the recorded one
     gm: { 42: [null, 1], 46: [null, 1], 22: [null, 1], 26: [null, 1], 44: [null, 1, 'foot'] },   // closed, open, Roland's edge notes; the pedal
     cc: { 4: 'pedal' },                                    // the foot controller: the pedal's position
   },
   tom1: {
-    inst: 'tom', name: 'Tom 1', preset: { size: 10, tension: 0.35 }, gain: 0.85, pan: -0.2, key: 'KeyU',
+    inst: 'tom', name: 'Tom 1', preset: { size: 10, tension: 0.35 }, gain: 1.05, pan: -0.2, key: 'KeyU',
     gm: { 50: [null, 1], 48: [null, 1] },                    // high tom, hi-mid tom
   },
   tom2: {
-    inst: 'tom', name: 'Tom 2', preset: { size: 12, tension: 0.35 }, gain: 0.85, pan: 0.1, key: 'KeyI',
+    inst: 'tom', name: 'Tom 2', preset: { size: 12, tension: 0.35 }, gain: 1.05, pan: 0.1, key: 'KeyI',
     gm: { 47: [null, 1], 45: [null, 1] },                    // low-mid tom, low tom
   },
   floor: {
-    inst: 'tom', name: 'Floor', preset: { size: 16, tension: 0.25 }, gain: 0.9, pan: 0.35, key: 'KeyO',
+    inst: 'tom', name: 'Floor', preset: { size: 16, tension: 0.25 }, gain: 1.15, pan: 0.35, key: 'KeyO',
     gm: { 43: [null, 1], 41: [null, 1] },                    // high floor tom, low floor tom
   },
   crash: {
     inst: 'cymbal', name: 'Crash', preset: { shape: 'crash', size: 17, tension: 0.2742 },   // 0.73 mm of bronze
-    mic: [0.442, 0.769], gain: 0.8, pan: -0.25, key: 'Semicolon', at: [-0.970, 0],   // struck and heard as the recorded one
+    mic: [0.442, 0.769], gain: 0.4, pan: -0.25, key: 'Semicolon', at: [-0.970, 0],   // struck and heard as the recorded one
     gm: { 49: [null, 1], 57: [null, 1], 52: [null, 1], 55: [[0.7, 0.1], 0.8] },   // crash 1 and 2, china, splash
   },
   ride: {
     inst: 'cymbal', name: 'Ride', preset: { shape: 'ride', size: 21, tension: 0.856 },   // 1.64 mm
-    // (the gain: 2 dB under the hi-hat, near where a ride keeping time sits; louder, its click drives the master's limiter)
+    // (the gain: 1.3 dB under the hi-hat, near where a ride keeping time sits; louder, its click drives the master's limiter)
     mic: [0.112, 0.195], gain: 1, pan: 0.5, key: 'Quote', at: [-0.481, 0], spots: { bell: [0.12, 0.05] },
     gm: { 51: [null, 0.85], 59: [null, 0.85], 53: [[0.12, 0.05], 0.9] },   // ride, ride 2, bell
   },
@@ -57,10 +57,10 @@ export const PIECES = {
     inst: 'drum', name: 'Drum', mic: [0.3, -0.15], gain: 0.9, pan: 0,
   },
   bass: {   // notes, not strokes: MIDI notes on any channel but the drums' (10) and the guitar's (2), and BASS_KEYS
-    inst: 'bass', name: 'Bass', gain: 0.9, pan: 0, melodic: 'rest',
+    inst: 'bass', name: 'Bass', gain: 0.8, pan: 0, melodic: 'rest',
   },
   guitar: {   // notes on MIDI channel 2, and chords from the number row (src/app/chords.js)
-    inst: 'guitar', name: 'Guitar', gain: 0.45, pan: 0.3, melodic: 1,
+    inst: 'guitar', name: 'Guitar', gain: 0.18, pan: 0.3, melodic: 1,
   },
 };
 /** The bottom row of keys plays the bass: E minor pentatonic from low E, two octaves. */
