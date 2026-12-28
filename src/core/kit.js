@@ -62,6 +62,9 @@ export const PIECES = {
   guitar: {   // notes on MIDI channel 2, and chords from the number row (src/app/chords.js)
     inst: 'guitar', name: 'Guitar', gain: 0.18, pan: 0.3, melodic: 1,
   },
+  piano: {   // notes on MIDI channel 3
+    inst: 'piano', name: 'Piano', gain: 1, pan: 0, melodic: 2,
+  },
 };
 /** The bottom row of keys plays the bass: E minor pentatonic from low E, two octaves. */
 export const BASS_KEYS = { KeyZ: 28, KeyX: 31, KeyC: 33, KeyV: 35, KeyB: 38, KeyN: 40, KeyM: 43, Comma: 45, Period: 47, Slash: 50 };

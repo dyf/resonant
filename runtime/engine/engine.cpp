@@ -52,10 +52,13 @@ std::span<const std::uint8_t> bytes(const std::uint8_t *p, std::size_t n) { retu
 class PortRing : public Source {
  public:
   static constexpr unsigned RING = 32768;
-  void samples(const float *s, unsigned n) {
+  /** side: a wide voice's other channel (Source::wide), or none. */
+  void samples(const float *s, const float *side, unsigned n) {
     fed = true;
+    if (side && side_.empty()) side_.assign(RING, 0.0f);
     for (unsigned i = 0; i < n; i++) {
       ring_[w_] = s[i];
+      if (!side_.empty()) side_[w_] = side ? side[i] : 0;
       w_ = (w_ + 1) & (RING - 1);
     }
     n_ = std::min(RING, n_ + n);
@@ -63,18 +66,24 @@ class PortRing : public Source {
   void mixInto(float *mix, unsigned L) override {
     under = fed && n_ < L;
     const unsigned m = std::min(L, n_);
+    block_.assign(side_.empty() ? 0 : L, 0.0f);
     for (unsigned i = 0; i < m; i++) {
       mix[i] = float(double(mix[i]) + ring_[r_]);
+      if (!side_.empty()) block_[i] = side_[r_];
       r_ = (r_ + 1) & (RING - 1);
     }
     n_ -= m;
     played += m;
   }
+  bool wide() const override { return !side_.empty(); }
+  void sideInto(float *mix, unsigned L) override {
+    for (unsigned i = 0; i < std::min<std::size_t>(L, block_.size()); i++) mix[i] += block_[i];
+  }
   bool fed = false, under = false;
   double played = 0;
 
  private:
-  std::vector<float> ring_ = std::vector<float>(RING);
+  std::vector<float> ring_ = std::vector<float>(RING), side_, block_;
   unsigned w_ = 0, r_ = 0, n_ = 0;
 };
 
@@ -150,10 +159,11 @@ API const char *en_mix_peaks(Mix *m) {
 
 /* a voice thread's player: id (UTF-8, n bytes) */
 API void en_port_add(Mix *m, const char *id, std::size_t n) { m->mixer.add(std::string(id, n), std::make_unique<PortRing>()); }
-API int en_port_samples(Mix *m, const char *id, std::size_t n, const float *s, unsigned k) {
+/** k samples; wide: then k of its other channel. */
+API int en_port_samples(Mix *m, const char *id, std::size_t n, const float *s, unsigned k, int wide) {
   auto *p = dynamic_cast<PortRing *>(m->mixer.source(std::string(id, n)));
   if (!p) return 0;
-  p->samples(s, k);
+  p->samples(s, wide ? s + k : nullptr, k);
   return 1;
 }
 API void en_port_idle(Mix *m, const char *id, std::size_t n) {
@@ -197,13 +207,20 @@ API int en_sim_receive(Slot *s, const std::uint8_t *p, std::size_t n) {
     }
   });
 }
-/** The next n blocks of 128 samples, at the output rate (n * 128 floats), valid until the next call. */
+/** Whether its voice has two channels (Source::wide). */
+API int en_sim_wide(Slot *s) { return s->sim && s->sim->wide(); }
+/** The next n blocks of 128 samples, at the output rate (n * 128 floats; a wide voice's, then as many of its other channel),
+ * valid until the next call. */
 API const float *en_sim_make(Slot *s, unsigned n) {
-  s->block.assign(std::size_t(n) * 128, 0.0f);
+  const bool wide = en_sim_wide(s);
+  s->block.assign(std::size_t(n) * (wide ? 256 : 128), 0.0f);
   bool ok = guard([&] {
     if (!s->sim) return;
     // (the time stays where the thread put it, as voice-worker.js's slot computes it once a batch)
-    for (unsigned i = 0; i < n; i++) s->sim->mixInto(s->block.data() + std::size_t(i) * 128, 128);
+    for (unsigned i = 0; i < n; i++) {
+      s->sim->mixInto(s->block.data() + std::size_t(i) * 128, 128);
+      if (wide) s->sim->sideInto(s->block.data() + std::size_t(n + i) * 128, 128);
+    }
   });
   return ok ? s->block.data() : nullptr;
 }

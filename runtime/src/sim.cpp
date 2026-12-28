@@ -44,8 +44,8 @@ double peakOf(std::span<const float> x) {
 
 /* ------------------------------ Sim ------------------------------ */
 
-Sim::Sim(Post post, double fs, Host host)
-    : post_(std::move(post)), fs_(fs), host_(std::move(host)), rs_(fs, host_.rate), fifo_(FIFO, 0.0f) {}
+Sim::Sim(Post post, double fs, Host host, bool wide)
+    : post_(std::move(post)), fs_(fs), host_(std::move(host)), main_(fs, host_.rate), side_(wide ? std::make_unique<Channel>(fs, host_.rate) : nullptr) {}
 
 void Sim::setRate(double fs) {
   if (fs == fs_) return;
@@ -53,20 +53,26 @@ void Sim::setRate(double fs) {
   // The sound goes on across the change: the resampler starts with the last samples as the new rate would have made
   // them, not with silence (a click), and its first output is the one that was next.
   const double was = fs_, next = lag();
-  const auto past = [&](double ago) { return before(tail_, ago * was); };
   fs_ = fs;
-  rs_.setRates(fs, host_.rate);
-  std::vector<float> x(64);
-  for (unsigned i = 0; i < x.size(); i++) x[i] = past(double(x.size() - 1 - i) / fs);
-  y_.clear();
-  rs_.push(x.data(), x.size(), y_);
-  in_ = x.size();
-  out_ = y_.size();
-  const int over = int(jsRound((lag() - next) * host_.rate));   // outputs it would say again, or (< 0) leave out
+  int over = 0;
+  const unsigned waiting = fn_;
+  for (Channel *c : {&main_, side_.get()}) {
+    if (!c) continue;
+    const auto past = [&](double ago) { return before(c->tail, ago * was); };
+    c->rs.setRates(fs, host_.rate);
+    std::vector<float> x(64);
+    for (unsigned i = 0; i < x.size(); i++) x[i] = past(double(x.size() - 1 - i) / fs);
+    c->y.clear();
+    c->rs.push(x.data(), x.size(), c->y);
+    in_ = x.size();
+    out_ = c->y.size();
+    over = int(jsRound((lag() - next) * host_.rate));   // outputs it would say again, or (< 0) leave out
+    fn_ = waiting;
+    for (int i = 0; i < -over; i++) c->fifo[(fr_ + fn_++) & (FIFO - 1)] = past(next - i / host_.rate);
+    std::copy(x.begin(), x.end(), c->tail.end() - std::ptrdiff_t(x.size()));
+    std::fill(c->tail.begin(), c->tail.end() - std::ptrdiff_t(x.size()), x.front());
+  }
   skip_ = std::max(0, over);
-  for (int i = 0; i < -over; i++) fifo_[(fr_ + fn_++) & (FIFO - 1)] = past(next - i / host_.rate);
-  std::copy(x.begin(), x.end(), tail_.end() - std::ptrdiff_t(x.size()));
-  std::fill(tail_.begin(), tail_.end() - std::ptrdiff_t(x.size()), x.front());
   ahead_.reset();
   rated(fs);
 }
@@ -86,19 +92,26 @@ void Sim::keepTime() {
   ahead_ = ahead;
 }
 
-void Sim::resample(const float *x, unsigned n) {
-  y_.clear();
-  rs_.push(x, n, y_);
+void Sim::resample(const float *x, const float *side, unsigned n) {
   in_ += n;
-  out_ += y_.size();
-  if (n >= TAIL) std::copy(x + n - TAIL, x + n, tail_.begin());
-  else {
-    std::copy(tail_.begin() + n, tail_.end(), tail_.begin());
-    std::copy(x, x + n, tail_.end() - n);
+  unsigned from = 0;
+  const unsigned waiting = fn_;
+  for (Channel *c : {&main_, side_.get()}) {
+    if (!c) continue;
+    if (c != &main_) x = side;
+    c->y.clear();
+    c->rs.push(x, n, c->y);
+    if (n >= TAIL) std::copy(x + n - TAIL, x + n, c->tail.begin());
+    else {
+      std::copy(c->tail.begin() + n, c->tail.end(), c->tail.begin());
+      std::copy(x, x + n, c->tail.end() - n);
+    }
+    from = std::min(unsigned(skip_), unsigned(c->y.size()));
+    fn_ = waiting;
+    for (std::size_t i = from; i < c->y.size(); i++) c->fifo[(fr_ + fn_++) & (FIFO - 1)] = c->y[i];
   }
-  const unsigned from = std::min(unsigned(skip_), unsigned(y_.size()));
+  out_ += main_.y.size();
   skip_ -= int(from);
-  for (std::size_t i = from; i < y_.size(); i++) fifo_[(fr_ + fn_++) & (FIFO - 1)] = y_[i];
 }
 
 int Sim::delayFor(std::optional<double> at) const {
@@ -183,6 +196,7 @@ void Ring::mixInto(float *mix, unsigned L) {
 void Sim::mixInto(float *mix, unsigned L) {
   if (!ready()) return;
   const double t0 = nowMs();
+  if (side_) side_->block.assign(L, 0.0f);
   if (asleep_ && fn_ == 0) {   // costs nothing
     take(0, true, L);
     audioMs_ += (L / host_.rate) * 1000;
@@ -200,12 +214,15 @@ void Sim::mixInto(float *mix, unsigned L) {
     const std::span<const float> x = produce(n);
     produced_ += n;
     // silent for a while and nothing pushing it: stop simulating until a message wakes it
-    quiet_ = quietAfter(quiet_, peakOf(x.first(n)), n / fs_, pushing(), silence());
+    const std::span<const float> y = sides();
+    quiet_ = quietAfter(quiet_, std::max(peakOf(x.first(n)), peakOf(y)), n / fs_, pushing(), silence());
     if (quiet_ > SLEEP_AFTER) asleep_ = true;
-    resample(x.data(), n);
+    resample(x.data(), y.data(), n);
   }
   const unsigned m = std::min(L, fn_);
-  for (unsigned i = 0; i < m; i++) mix[i] += fifo_[(fr_ + i) & (FIFO - 1)];
+  for (unsigned i = 0; i < m; i++) mix[i] += main_.fifo[(fr_ + i) & (FIFO - 1)];
+  if (side_)
+    for (unsigned i = 0; i < m; i++) side_->block[i] = side_->fifo[(fr_ + i) & (FIFO - 1)];
   fr_ = (fr_ + m) & (FIFO - 1);
   fn_ -= m;
   busyMs_ += nowMs() - t0;
@@ -834,6 +851,109 @@ void StringSim::report(unsigned) {
   }
   r.engine = "modes";
   r.modes = m.M;
+  post_(r);
+}
+
+/* ------------------------------ PianoSim ------------------------------ */
+
+PianoSim::PianoSim(Post post, const PianoSetup &d, Host host) : Sim(std::move(post), d.fs, std::move(host), true), gain_(d.gain) {
+  e_.setModel(d.P, d.board, d.fs);
+}
+
+void PianoSim::rebuild(const PianoSetup &d) {
+  keepTime();
+  std::erase_if(due_, [&](const Due &x) {   // (as StringSim's: the session sends these again)
+    const auto at = std::visit([](const auto &m) { return m.at; }, x.d);
+    return d.again && at && *at > *d.again;
+  });
+  for (Due &x : due_) x.n = int(jsRound(x.n * d.fs / fs_));
+  gain_ = d.gain;
+  setRate(d.fs);
+  e_.setModel(d.P, d.board, d.fs);
+}
+
+void PianoSim::onMessage(const PianoMsg &msg) {
+  wake();
+  std::visit(Visit{
+                 [&](const Clear &) { e_.reset(); },
+                 [&](const auto &d) { due_.push_back({delayFor(d.at), Timed{d}}); },
+             },
+             msg);
+}
+
+void PianoSim::apply(const Timed &msg, PianoEngine &e) {
+  std::visit(Visit{
+                 [&](const PianoKeyMsg &d) { d.speed > 0 ? e.strike(d.pitch, d.speed) : e.release(d.pitch); },
+                 [&](const PianoPedalMsg &d) {
+                   if (d.which == PianoPedal::sustain) e.sustain(d.value);
+                   else if (d.which == PianoPedal::sostenuto) e.sostenuto(d.value >= 0.5);
+                   else e.soft(d.value >= 0.5);
+                 },
+             },
+             msg);
+}
+
+std::vector<PianoSim::Due> PianoSim::dueBy(unsigned n) const {
+  std::vector<Due> now;
+  for (const Due &x : due_)
+    if (x.n < int(n)) now.push_back(x);
+  std::stable_sort(now.begin(), now.end(), [](const Due &a, const Due &b) { return a.n < b.n; });
+  return now;
+}
+
+void PianoSim::play(PianoEngine &e, const std::vector<Due> &now, unsigned n, std::vector<float> *mid, std::vector<float> *side) const {
+  std::size_t i = 0;
+  for (unsigned t = 0; t < n;) {
+    for (; i < now.size() && now[i].n <= int(t); i++) apply(now[i].d, e);
+    const unsigned to = i < now.size() ? std::min(n, unsigned(now[i].n)) : n;
+    const auto [m, s] = e.run(to - t);
+    if (mid)
+      for (unsigned k = 0; k < to - t; k++) {
+        mid->push_back(float(m[k] * gain_));
+        side->push_back(float(s[k] * gain_));
+      }
+    t = to;
+  }
+}
+
+std::span<const float> PianoSim::produce(unsigned n) {
+  const std::vector<Due> now = dueBy(n);
+  std::erase_if(due_, [&](const Due &x) { return x.n < int(n); });
+  for (Due &x : due_) x.n -= int(n);
+  out_.clear();
+  sideOut_.clear();
+  play(e_, now, n, &out_, &sideOut_);
+  return out_;
+}
+
+Inspection PianoSim::stateAt(unsigned a, unsigned n) {
+  PianoEngine e(e_);
+  std::vector<Due> now = dueBy(n);
+  std::erase_if(now, [&](const Due &x) { return x.n > int(a); });
+  play(e, now, a, nullptr, nullptr);
+  for (const Due &x : now)
+    if (x.n == int(a)) apply(x.d, e);
+  Inspection s;
+  s.engine = "modes";
+  auto &pull = s.arrays["pull"], &down = s.arrays["down"];
+  pull.resize(PIANO_KEYS);
+  down.resize(PIANO_KEYS);
+  e.keys(pull, down);
+  s.values["modes"] = e.modes();
+  return s;
+}
+
+void PianoSim::report(unsigned) {
+  Report r;
+  r.load = load();
+  r.asleep = asleep_;
+  r.engine = asleep_ ? "asleep" : "modes";
+  if (!asleep_) {
+    r.modes = e_.modes();
+    r.u.resize(PIANO_KEYS);   // each key: whether it is down, and how hard its strings pull
+    r.e.resize(PIANO_KEYS);
+    e_.keys(r.e, r.u);
+  }
   post_(r);
 }
 

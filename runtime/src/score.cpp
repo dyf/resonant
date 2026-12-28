@@ -118,11 +118,13 @@ void checkSetting(const std::string &id, const InstrumentDef &def, const std::st
 }
 
 /** The fields a gesture takes, beside t, piece and gesture. */
-std::vector<std::string> fieldsOf(const std::string &gesture) {
+std::vector<std::string> fieldsOf(const std::string &gesture, bool piano) {
   if (gesture == "strike") return {"vel", "where", "u"};
   if (gesture == "press") return {"on", "u", "rub"};
+  if (gesture == "pedal" && piano) return {"value", "which"};
   if (gesture == "pedal") return {"value", "fast", "follow"};
   if (gesture == "foot") return {"down"};
+  if (gesture == "note" && piano) return {"on", "pitch", "vel"};
   if (gesture == "note") return {"on", "pitch", "vel", "s", "fret", "slide", "from"};
   if (gesture == "chord") return {"on", "frets", "vel", "up", "mute", "name"};
   if (gesture == "bend") return {"semis", "vib"};
@@ -134,7 +136,7 @@ void checkGesture(const Json &e, const Piece &p, const InstrumentDef &def) {
   if (!name || !name->isString()) bad("an event for " + p.id + " needs a gesture (" + joined(def.gestures) + ") or a set");
   const std::string &g = name->string();
   if (!has(def.gestures, g)) bad(p.id + " has no gesture " + inQuotes(g) + ": it takes " + joined(def.gestures));
-  const std::vector<std::string> fields = fieldsOf(g);
+  const std::vector<std::string> fields = fieldsOf(g, def.kind == "piano");
   const std::string on = p.id + " " + g + ": ";
   const StringsDef *strings = def.kind == "strings" ? &stringsDef(def.id) : nullptr;
   const double frets = strings ? strings->P->frets : 0, count = strings ? double(strings->open.size()) : 0;
@@ -149,7 +151,10 @@ void checkGesture(const Json &e, const Piece &p, const InstrumentDef &def) {
     else if (k == "fret") whole(v, on + k, 0, frets);
     else if (k == "semis") number(v, on + k, -12, 12);
     else if (k == "vib") number(v, on + k, 0, 12);
-    else if (k == "name" && !v.isString()) bad(on + "name must be a word, not " + v.dump());
+    else if (k == "which") {
+      if (!v.isString() || (v.string() != "sustain" && v.string() != "sostenuto" && v.string() != "soft"))
+        bad(on + "which is 'sustain' (as without it), 'sostenuto' or 'soft', not " + v.dump());
+    } else if (k == "name" && !v.isString()) bad(on + "name must be a word, not " + v.dump());
     else if (k == "frets") {
       if (!v.isArray() || v.array().size() != std::size_t(count))
         bad(on + "frets must be a list of " + text(count) + ", one a string from the lowest (null: not played), not " + v.dump());
@@ -170,7 +175,10 @@ void checkGesture(const Json &e, const Piece &p, const InstrumentDef &def) {
   } else if (g == "note") {
     needs("on", "true: played, false: let go");
     if (!e.truthy("on") || !e.get("s")) needs("pitch", "a MIDI note number");
-    if (e.truthy("on") && !e.get("s")) {   // the note finds its string: one of them must have it
+    if (def.kind == "piano") {
+      const double pitch = *e.num("pitch"), lo = PIANO_LOW, hi = PIANO_LOW + PIANO_KEYS - 1;
+      if (pitch < lo || pitch > hi) bad(on + "pitch is " + text(pitch) + ": the piano's keys go from " + text(lo) + " to " + text(hi));
+    } else if (e.truthy("on") && !e.get("s")) {   // the note finds its string: one of them must have it
       const double pitch = *e.num("pitch"), lo = strings->open.front(), hi = strings->open.back() + frets;
       if (!placeNote(def.id, int(pitch))) bad(on + "pitch is " + text(pitch) + ": the " + p.id + "'s notes go from " + text(lo) + " to " + text(hi));
     }

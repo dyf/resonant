@@ -11,3 +11,4 @@ build-thread/
 python/build/
 /recordings/
 /fits/
+prototypes/piano/*.dll

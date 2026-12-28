@@ -59,8 +59,8 @@ struct RingGain {
   double g;
 };
 using RingMsg = std::variant<RingSamples, RingIdle, RingAmp, RingGain, Clear>;
-using VoiceSetup = std::variant<RingSetup, GridSetup, KickModelMsg, StringSetup>;
-using VoiceMsg = std::variant<GridMsg, KickMsg, StringMsg, RingMsg>;
+using VoiceSetup = std::variant<RingSetup, GridSetup, KickModelMsg, StringSetup, PianoSetup>;
+using VoiceMsg = std::variant<GridMsg, KickMsg, StringMsg, RingMsg, PianoMsg>;
 
 /**
  * Where the voices' sound is made: the mix here (Mixer), or in another thread, the
@@ -140,7 +140,7 @@ class Mixer : public Audio {
   struct Entry {
     std::string id;
     std::unique_ptr<Source> src;
-    std::vector<float> out;
+    std::vector<float> out, side;   // side: a wide voice's
     std::vector<Report> reports;
     unsigned unders = 0;
     double cost = 0;   // its last block's thread time (s: wall time times its parts): the costliest start first
@@ -185,6 +185,7 @@ struct Gesture {
   std::vector<std::optional<int>> frets;   // chord
   bool up = false, mute = false;
   std::string name;
+  std::string which;   // pedal: which of a piano's (none: sustain; sostenuto, soft)
 };
 
 class Session;

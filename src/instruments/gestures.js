@@ -10,6 +10,7 @@
  *                            (a score may give where instead of u: near there, scattered as a player's strokes are)
  *   press  { on, u, rub }    a finger rests on the surface at u (rub 0..1: how fast it moves), or lifts (on false)
  *   pedal  { value, fast }   a pedal moves to value 0 (up) .. 1 (down); fast: it was stamped (follow it quickly)
+ *          { value, which } on a piano, which: sustain (as without it), sostenuto or soft; the sustain pedal may be half down
  *   foot   { down }          the foot stamps the pedal down, or lets it come back up (the hi-hat's chick)
  *
  *   note   { on, pitch, vel, s, fret, slide, from }   a string plucked: the pitch (a MIDI note) finds its string, or s and

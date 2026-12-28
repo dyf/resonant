@@ -19,6 +19,7 @@
 #include "resonant/dsp.hpp"
 #include "resonant/kick.hpp"
 #include "resonant/params.hpp"
+#include "resonant/piano.hpp"
 #include "resonant/strings.hpp"
 
 namespace resonant {
@@ -87,6 +88,10 @@ class Source {
   virtual ~Source() = default;
   /** Add the next L samples at the sound card's rate into mix. */
   virtual void mixInto(float *mix, unsigned L) = 0;
+  /** Heard by two microphones (the piano): mixInto gives their mean, and sideInto, called after it for the same samples,
+   * half of the left's difference from the right's. */
+  virtual bool wide() const { return false; }
+  virtual void sideInto(float *, unsigned) {}
 };
 
 /**
@@ -136,16 +141,23 @@ class Sim : public Source {
   unsigned queued() const { return fn_; }
   double fs() const { return fs_; }
   void mixInto(float *mix, unsigned L) override;
+  bool wide() const override { return bool(side_); }
+  void sideInto(float *mix, unsigned L) override {
+    if (side_)
+      for (unsigned i = 0; i < std::min<std::size_t>(L, side_->block.size()); i++) mix[i] += side_->block[i];
+  }
   /** Its state at output time t (as a stroke at t would start), taken when it simulates that sample. */
   void inspect(double t) { wanted_.push_back(t); }
   /** The states taken since the last call. */
   std::vector<Inspection> taken() { return std::exchange(taken_, {}); }
 
  protected:
-  Sim(Post post, double fs, Host host);
+  Sim(Post post, double fs, Host host, bool wide = false);
   virtual bool pushing() const = 0;
   virtual double silence() const { return SILENT; }
   virtual std::span<const float> produce(unsigned n) = 0;
+  /** A wide voice's other channel, for the samples produce() last gave. */
+  virtual std::span<const float> sides() const { return {}; }
   /** The state a samples into the batch of n about to be produced, taken on a copy (engine, arrays, ...). */
   virtual Inspection stateAt(unsigned a, unsigned n) = 0;
   virtual void report(unsigned L) = 0;
@@ -175,15 +187,20 @@ class Sim : public Source {
   std::vector<Inspection> taken_;
   std::uint64_t produced_ = 0;
   static constexpr unsigned FIFO = 16384;
-  void resample(const float *x, unsigned n);
+  /** A channel on its way to the sound card's rate: the resampler, the last samples made, those waiting to be played. */
+  struct Channel {
+    Channel(double from, double to) : rs(from, to) {}
+    Resampler rs;
+    std::vector<float> tail = std::vector<float>(TAIL), fifo = std::vector<float>(FIFO), y, block;
+  };
+  void resample(const float *x, const float *side, unsigned n);
   /** How long before the last sample made the next output lies (s; at equal rates: a sample after it). */
   double lag() const { return (double(in_) - 1 - double(out_) * (fs_ / host_.rate)) / fs_; }
   static constexpr unsigned TAIL = 128;
-  Resampler rs_;
+  Channel main_;
+  std::unique_ptr<Channel> side_;
   std::uint64_t in_ = 0, out_ = 0;          // the resampler's samples since it started
   int skip_ = 0;                            // outputs to leave out (setRate)
-  std::vector<float> tail_ = std::vector<float>(TAIL);   // the last samples made
-  std::vector<float> fifo_, y_;
   unsigned fr_ = 0, fn_ = 0;
   double quiet_ = 0;
   unsigned blocks_ = 0;
@@ -414,6 +431,62 @@ class StringSim : public Sim {
   std::vector<float> buf_;
   static constexpr unsigned PAST = 8192;   // of the pickups' sound, for an amp at a new rate to settle on
   std::vector<float> past_;
+};
+
+/* the piano's messages */
+struct PianoSetup {
+  double fs = 48000, gain = 1;
+  PianoParams P;
+  std::shared_ptr<const PianoBoard> board;
+  std::optional<double> again;   // a rebuild: what was sent for after this time is sent again
+};
+struct PianoKeyMsg {
+  int pitch;
+  double speed;   // m/s; 0: the key is let go
+  std::optional<double> at;
+};
+enum class PianoPedal { sustain, sostenuto, soft };
+struct PianoPedalMsg {
+  PianoPedal which;
+  double value;
+  std::optional<double> at;
+};
+using PianoMsg = std::variant<PianoKeyMsg, PianoPedalMsg, Clear>;
+
+/** The piano, as two microphones hear it. */
+class PianoSim : public Sim {
+ public:
+  PianoSim(Post post, const PianoSetup &d, Host host);
+  bool ready() const override { return e_.ready(); }
+  void onMessage(const PianoMsg &d);
+  /** Built again (other values, another rate): what rings goes on, and what is due and not yet played still comes. */
+  void rebuild(const PianoSetup &d);
+  PianoEngine &piano() { return e_; }
+
+ protected:
+  bool pushing() const override { return !due_.empty() || e_.pushing(); }
+  void skipped(int n) override {
+    for (Due &x : due_) x.n = std::max(0, x.n - n);
+  }
+  std::span<const float> produce(unsigned n) override;
+  std::span<const float> sides() const override { return sideOut_; }
+  void report(unsigned L) override;
+  Inspection stateAt(unsigned a, unsigned n) override;
+
+ private:
+  using Timed = std::variant<PianoKeyMsg, PianoPedalMsg>;
+  struct Due {
+    int n;
+    Timed d;
+  };
+  static void apply(const Timed &d, PianoEngine &e);
+  /** Run e for n samples, what is due played at its sample; into (none: the sound is not wanted). */
+  void play(PianoEngine &e, const std::vector<Due> &now, unsigned n, std::vector<float> *mid, std::vector<float> *side) const;
+  std::vector<Due> dueBy(unsigned n) const;
+  PianoEngine e_;
+  double gain_;
+  std::vector<Due> due_;
+  std::vector<float> out_, sideOut_;
 };
 
 }  // namespace resonant

@@ -125,10 +125,70 @@ std::size_t countOf(const StringField &f, const P &p) {
   return f.each == StringField::string ? p.strings.size() : f.each == StringField::neck ? p.necks.size() : f.each == StringField::pair ? 2 : 1;
 }
 
+/* ---- the piano ---- */
+
+struct PianoField {
+  std::string_view id, unit;
+  double min, max;
+  std::string_view about;
+  S (*at)(PianoParams &);
+  std::size_t count;
+};
+#define ONE(name) [](PianoParams &p) -> S { return {&p.name, 1}; }, 1
+#define SOME(name) [](PianoParams &p) -> S { return p.name; }, std::tuple_size_v<decltype(PianoParams::name)>
+// (resonant/piano.hpp PianoParams says more of each; three numbers: the lowest key's, middle C's, the highest key's)
+const std::vector<PianoField> PIANO = {
+    {"spread", "cents", 0, 50, "how unalike a key's two or three strings are tuned (standard deviation)", ONE(spread)},
+    {"loss", "1/s", 0, 100, "what a string loses at every pitch", ONE(s0)},
+    {"bendLoss", "", 0, 0.1, "the steel's loss where the string bends", ONE(eta)},
+    {"stringQ", "", 50, 1e6, "the steel's loss everywhere, as a Q", ONE(Q)},
+    {"copper", "", 0.1, 30, "the wound strings' loss over a plain one's", ONE(copper)},
+    {"steel", "", 0.01, 30, "how stiffly the strings bend over real piano wire: it stretches their overtones", ONE(steel)},
+    {"split", "share", 0, 0.05, "how much higher a string is sideways than up and down", ONE(split)},
+    {"lean", "share", 0, 1, "how much of its sideways swing the bridge follows", ONE(lean)},
+    {"lever", "share", 0, 1, "how much of the strings' lengthwise pull rocks the bridge", ONE(lever)},
+    {"longQ", "", 5, 1e5, "how long the strings ring lengthwise", ONE(longQ)},
+    {"behind", "share", 0, 5, "how much the bridge feels the lengths of string behind it", ONE(behind)},
+    {"behindLoss", "1/s", 0, 1e3, "what those lose at 2 kHz", ONE(behindLoss)},
+    {"hammerKg", "kg", 1e-3, 0.1, "the hammers' weight", SOME(hammerKg)},
+    {"felt", "N", 0.01, 1e4, "the felt's push, squeezed by 0.3 mm", SOME(felt)},
+    {"feltP", "", 1.2, 6, "how that stiffens as it is squeezed: force = K x^p", SOME(feltP)},
+    {"strikeAt", "share", 0.01, 0.5, "where the hammer strikes, of the string's length", SOME(at)},
+    {"feltLoss", "s/m", 0, 2, "what the felt loses", ONE(feltLoss)},
+    {"width", "m", 0, 0.05, "how much of the string the felt covers at middle C", ONE(width)},
+    {"tilt", "share", 0, 1, "how much of the blow goes sideways", ONE(tilt)},
+    {"speed", "m/s", 0.05, 20, "a hammer's speed at velocity 1", ONE(speed)},
+    {"knock", "N s", 0, 5, "the key's and the action's knock on the frame, at 5 m/s", ONE(knock)},
+    {"knockTime", "s", 1e-4, 0.05, "how long that lasts", ONE(knockTime)},
+    {"knockAt", "s", 0, 0.1, "how long after the hammer sets off it comes", ONE(knockAt)},
+    {"frame", "share", 0, 5, "how much of a hammer's push the frame passes on to the board", ONE(frame)},
+    {"damper", "N s/m", 1e-4, 100, "how hard the dampers hold the strings", SOME(damper)},
+    {"land", "s", 1e-3, 2, "how long a damper takes to settle on its strings", ONE(land)},
+    {"damperAt", "share", 0.01, 0.5, "where the dampers lie, of the strings' length", ONE(damperAt)},
+    {"damperLong", "m", 1e-3, 0.2, "how long a damper is", ONE(damperLong)},
+    {"board", "m", 0.4, 3, "the soundboard's size: across its bridges' way, and along", SOME(board)},
+    {"thick", "m", 3e-3, 0.03, "its thickness", ONE(thick)},
+    {"boardStiff", "Pa", 1e9, 1e11, "how stiff it is along the grain, and across with its ribs", SOME(stiff)},
+    {"boardKg", "kg/m3", 200, 3000, "its density, with the ribs' and bridges' weight on it", ONE(rho)},
+    {"crown", "m", 2, 1e6, "the radius of its crown", ONE(crown)},
+    {"rim", "m", 0, 3, "how far round the rim the sound of its underside goes", ONE(rim)},
+    {"boardLoss", "", 1e-4, 0.5, "its loss factor", ONE(boardLoss)},
+    {"boardLossHz", "1/kHz", 0, 0.1, "what that gains a kHz", ONE(boardLossHz)},
+    {"bridgeKg", "kg", 0, 10, "the bridges' own weight, at each of nine places", ONE(bridgeKg)},
+    {"bassBridge", "share", 0.02, 0.98, "where the bass bridge lies on the board: under key 1 (across, along), under key 26", SOME(bass)},
+    {"longBridge", "share", 0.02, 0.98, "where the long bridge lies: under keys 27, 40 and 88", SOME(tenor)},
+    {"mic", "m", -10, 10, "the left microphone: across, along, over the board", SOME(mic)},
+    {"micGap", "m", 0, 10, "how far beside it the right one is", ONE(gap)},
+};
+#undef ONE
+#undef SOME
+
 std::vector<PhysicsField> fieldsOf(const InstrumentDef &def) {
   std::vector<PhysicsField> out;
   if (def.kind == "kick")
     for (const DrumField &f : DRUM) out.push_back({f.id, f.unit, f.min, f.max, f.about, f.count});
+  else if (def.kind == "piano")
+    for (const PianoField &f : PIANO) out.push_back({f.id, f.unit, f.min, f.max, f.about, f.count});
   else if (def.kind == "strings") {
     const P &p = *stringsDef(def.id).P;
     for (const StringField &f : STRINGS)
@@ -197,6 +257,16 @@ StringPhysics stringPhysics(std::string_view inst, const Settings &ui) {
   return x;
 }
 
+PianoParams pianoPhysics(std::string_view inst, const Settings &ui) {
+  PianoParams p = pianoParams(ui);
+  for (const PhysicsField &f : physicsFields(*instrument(inst))) {
+    const S at = std::find_if(PIANO.begin(), PIANO.end(), [&](const PianoField &x) { return x.id == f.id; })->at(p);
+    for (std::size_t i = 0; i < f.count; i++)
+      if (const auto v = ui.num(physicsKey(f, i))) at[i] = *v;
+  }
+  return p;
+}
+
 std::vector<std::vector<double>> physicsNow(const InstrumentDef &def, const Settings &ui) {
   std::vector<std::vector<double>> out;
   if (def.kind == "kick") {
@@ -223,6 +293,12 @@ std::vector<std::vector<double>> physicsNow(const InstrumentDef &def, const Sett
       }
       out.emplace_back();
       for (std::size_t i = 0; i < f.count; i++) out.back().push_back(*s->at(p, i));
+    }
+  } else if (def.kind == "piano") {
+    PianoParams p = pianoPhysics(def.id, ui);
+    for (const PianoField &f : PIANO) {
+      const S at = f.at(p);
+      out.emplace_back(at.begin(), at.end());
     }
   } else if (const Spec *s = spec(def.id))
     for (double v : ownValues(*s, ui.setting(def))) out.push_back({v});

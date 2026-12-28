@@ -49,7 +49,7 @@ class Slot {
   make(n) {
     en.x.en_sim_now(this.sim, this.now());
     const q = en.check(en.x.en_sim_make(this.sim, n));
-    const out = en.f32.slice(q / 4, q / 4 + n * BLOCK);
+    const wide = en.x.en_sim_wide(this.sim), out = en.f32.slice(q / 4, q / 4 + n * BLOCK * (wide ? 2 : 1));   // (a wide voice's: both channels)
     this.reports();
     return out;
   }
@@ -79,8 +79,8 @@ class Slot {
     const n = Math.floor(Math.max(0, this.played + this.ahead - this.made) / BLOCK);
     if (!n) return;
     const out = this.make(n);
-    this.made += out.length; this.idle = false;
-    this.port.postMessage({ t: 'samples', s: out }, [out.buffer]);
+    this.made += n * BLOCK; this.idle = false;
+    this.port.postMessage({ t: 'samples', s: out, wide: out.length > n * BLOCK }, [out.buffer]);
   }
 }
 
