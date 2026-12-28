@@ -42,23 +42,14 @@ std::pair<double, double> panGains(double gain, double pan);
 /* What a voice sends where its sound is made. A ring voice plays samples sent to it
    (a GPU voice's); the others simulate there (resonant/sim.hpp). */
 struct RingSetup {
-  std::string pickup;   // a grid instrument's pickup (its spec's id), or none
-  std::optional<AmpKind> amp;   // a string instrument's amp, with its knobs
-  AmpKnobs knobs;
-  double gain = 1;
+  std::string pickup;   // the instrument whose pickup hears it (its spec's id)
 };
 struct RingSamples {
   std::vector<float> s;   // at the simulation's rate fs
   double fs;
 };
 struct RingIdle {};
-struct RingAmp {
-  AmpKnobs knobs;
-};
-struct RingGain {
-  double g;
-};
-using RingMsg = std::variant<RingSamples, RingIdle, RingAmp, RingGain, Clear>;
+using RingMsg = std::variant<RingSamples, RingIdle>;
 using VoiceSetup = std::variant<RingSetup, GridSetup, KickModelMsg, StringSetup, PianoSetup>;
 using VoiceMsg = std::variant<GridMsg, KickMsg, StringMsg, RingMsg, PianoMsg>;
 

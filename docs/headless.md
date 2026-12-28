@@ -43,7 +43,7 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
 
 The page's JavaScript (`src/app`, and the thin hosts `src/cpu/worklet.js`, `src/cpu/voice-worker.js`)
 only routes bytes between the engine's copies on each thread, draws, and listens. The
-JavaScript under `src/engine`, `src/kick`, `src/strings`, `src/parts`, `src/lang` and
+JavaScript under `src/engine`, `src/strings`, `src/parts`, `src/lang` and
 `src/instruments` is the build's: it generates the kernels, the WGSL and the instruments' data the engine is
 compiled with, and the tests use it as a reference.
 
@@ -87,7 +87,7 @@ early, a roll faster than about 20 a second on one piece would lose some.
 
 ### What only realtime has
 
-Auto (moving a voice to the GPU when the CPU is overloaded), the output delay that grows after a dropout,
+Auto (moving a grid to the GPU when the CPU is overloaded), the output delay that grows after a dropout,
 voice threads, the meters and the picture belong to the page. Headless, every piece keeps the backend the
 score gives it for the whole render, so a render is repeatable: the same score, backend and seed give the
 same samples on the same machine. (CPU and GPU differ from each other by rounding, and natively the kernels
@@ -99,7 +99,7 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
 {
   "rate": 48000, "seconds": 4, "backend": "cpu", "seed": 1,
   "master": { "volume": 0.6, "room": 0.15 },
-  "kit": { "kick": {}, "snare": { "tension": 0.7 }, "bass": { "backend": "gpu" } },
+  "kit": { "kick": {}, "snare": { "tension": 0.7 }, "crash": { "backend": "gpu" } },
   "events": [
     { "t": 0.0, "piece": "kick", "gesture": "strike", "vel": 1 },
     { "t": 0.5, "piece": "snare", "gesture": "strike", "u": [0.2, 0.15], "vel": 0.9 },
@@ -226,7 +226,7 @@ master's `vol` and `room` too. On the CPU an offline render gives the cymbals fi
 page plays live (`grid.fine` in `src/instruments`, else the GPU's grid: hi-hat 88, crash and ride 64; the GPU plays the
 hi-hat and the cymbals on 48 live, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
 `gridSize={"cpu": 44}` chooses another (the GPU takes an even one, the hi-hat a multiple of 4: the next below). The snare has no grid: its size is how high its bottom head goes, in kHz (17 offline, 6 live to
-begin with; `gridSize={"cpu": 8}`: 8), and it plays on the CPU even with `backend="gpu"`. An observation is a piece's
+begin with; `gridSize={"cpu": 8}`: 8). Only the grid instruments (the cymbals, hi-hat and shaped drum) have a GPU engine: the others play on the CPU even with `backend="gpu"`. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
 modes, a string instrument's strings, the kick's beater, the piano's `keys`. Sims send one every 12 blocks (32 ms at 48 kHz); an
 observation is the latest by the end of the block its time falls in.

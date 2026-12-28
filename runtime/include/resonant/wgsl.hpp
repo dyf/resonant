@@ -30,26 +30,7 @@ struct GridTemplate {
   std::array<Part, 2> kernel;
   std::string_view retime;
 };
-/** A modal kind's (drum2, bass, guitar) kernel for WG threads, without and with subgroups. */
-struct ModalTemplate {
-  std::string_view kind;
-  unsigned WG;
-  std::array<Part, 2> kernel;
-};
-
-/** A modal kind's sizes (its kernel's layout, src/parts/assembly.js wgslLayout): tapes per sample, the parameter
- * block's words and the word that holds a batch's sample count, its regions' capacity in the kit, and the state
- * words a batch reads back. */
-struct ModalKindInfo {
-  std::string_view kind;
-  unsigned tapes, words, nWord, st, md, ix, read;
-};
-
 const GridTemplate *gridTemplate(std::string_view id);
-const ModalTemplate *modalTemplate(std::string_view kind, unsigned WG);
-const ModalKindInfo *modalKind(std::string_view kind);
-/** The workgroup sizes the kit has templates for. */
-inline constexpr std::array<unsigned, 2> KIT_WG = {256, 512};
 
 using Numbers = std::map<std::string, std::int64_t, std::less<>>;
 
@@ -73,17 +54,15 @@ Split splitCounts(const Grid &grid);
 double splitFloats(unsigned G, unsigned WG);
 
 /** Where a kit voice's regions sit in the shared buffers, in 4-byte words (wgsl-kit.js STORAGE's order). */
-inline constexpr std::array<std::string_view, 8> REGIONS = {"st", "tape", "cr", "cp", "fld", "psi", "md", "ix"};
-enum Region { ST, TAPE, CR, CP, FLD, PSI, MD, IX };
+inline constexpr std::array<std::string_view, 7> REGIONS = {"st", "tape", "cr", "cp", "fld", "psi", "ix"};
+enum Region { ST, TAPE, CR, CP, FLD, PSI, IX };
 /** Which shared buffer each region is in: rw, ro, rou. */
-inline constexpr std::array<int, 8> ARENA_OF = {0, 0, 0, 0, 1, 1, 1, 2};
+inline constexpr std::array<int, REGIONS.size()> ARENA_OF = {0, 0, 0, 0, 1, 1, 2};
 using Bases = std::array<std::uint32_t, REGIONS.size()>;
 
-/** A voice of the kit: a grid instrument (its template, its grid) or a modal kind (name: the voice's own). */
+/** A voice of the kit: a grid instrument (its template, its grid's numbers). */
 struct KitVoice {
   const GridTemplate *grid = nullptr;
-  std::string modal;        // the kind, for a modal voice
-  std::string name;         // a modal voice's name (the kit's header line)
   unsigned G = 0, NI = 0, NI0 = 0;
   Bases bases{};
 };

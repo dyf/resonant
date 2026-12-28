@@ -97,8 +97,8 @@ are made, and by hand. To release:
 src/
   lang/lang.js          the instrument language: tokenizer, parser + checker, WGSL/C emitters
   lang/neutral.js       the assemblies' neutral language (src/parts): parsed, its names and types checked
-                        (an error says which assembly, phase and line), written as C or WGSL; and whole steps
-                        (src/parts/program.js), with loops whose turns run side by side
+                        (an error says which assembly, phase and line), written as C; and whole steps
+                        (src/parts/program.js), with loops whose turns run side by side, as C or WGSL
   instruments/          one file per instrument, plus shapes.js, controls.js and index.js
   engine/
     grid.js             masks, per-cell fields, inside-cell lists, draw mask
@@ -122,14 +122,13 @@ src/
   dsp/                  dsp.c: the signal processing after the simulation, per sample (pickups, the string
                         amps, the sample-rate converter, the limiter, the master bus: room, DC blocker,
                         gain), built into the engine with the kernels
-  parts/                modal assemblies: assembly.js (parts, components, phases, events; emits C and
-                        WGSL; lays models out), components.js (tension modulation, shell air, room,
+  parts/                modal assemblies: assembly.js (parts, components, phases, events; emits C;
+                        lays models out), components.js (tension modulation, shell air, room,
                         contact, mics), strings.js (string components; bass, guitar), drum2.js (kick, toms);
                         program.js (an instrument whose step fits no such phases: written whole)
   piano/step.js         the piano's step, a program
-  kick/wgsl.js          the two-head drums (kick, toms) on the GPU: the drum2 assembly
   strings/              the bass and the guitar: necks.js (their scales, frets, strings and pickups, for the page and
-                        the kernels), wgsl.js (GPU kinds)
+                        the kernels)
   app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
                         and voices, as the page sees them), main.js (controls, input, the picture, Auto),
                         solver.js and quality.js (Auto's choices of engine and grid size, and what each sounds like),

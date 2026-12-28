@@ -943,8 +943,7 @@ API double rs_master_gain(double vol) { return masterGain(vol); }
 API void rs_pan_gains(double gain, double pan, double *o) { const auto [l, r] = panGains(gain, pan); o[0] = l; o[1] = r; }
 
 // module 10: the kit's kernels from the templates (runtime/src/wgsl.cpp). in: JSON
-//   {"WG": 256, "subgroups": false, "voices": [{"spec": "drum", "G": 40, "shape": "round", "bases": {"st": 8, ...}},
-//                                             {"modal": "drum2", "name": "kick", "bases": {...}}]}
+//   {"WG": 256, "subgroups": false, "voices": [{"spec": "drum", "G": 40, "shape": "round", "bases": {"st": 8, ...}}]}
 // out: the kit's code (rs_kit_wgsl), a voice's step-change pass (rs_retime_wgsl: voice i), or "error: ..."
 #include "resonant/json.hpp"
 #include "resonant/wgsl.hpp"
@@ -955,17 +954,12 @@ std::vector<wgsl::KitVoice> kitVoices(const Json &j) {
     wgsl::KitVoice k;
     if (const Json *b = v.get("bases"))
       for (std::size_t r = 0; r < wgsl::REGIONS.size(); r++) k.bases[r] = std::uint32_t(b->num(wgsl::REGIONS[r]).value_or(0));
-    if (auto m = v.str("modal")) {
-      k.modal = *m;
-      k.name = v.str("name").value_or("");
-    } else {
-      const Spec &s = *spec(*v.str("spec"));
-      k.grid = wgsl::gridTemplate(s.id);
-      const unsigned G = unsigned(*v.num("G"));
-      const Grid g = buildGrid(s, G, s.gpu.R * G / s.gpu.G, v.str("shape").value_or(""));
-      k.G = G; k.NI = unsigned(g.ix.size());
-      if (k.grid->kind == "split") { const wgsl::Split sp = wgsl::splitCounts(g); k.NI0 = sp.NI0; }
-    }
+    const Spec &s = *spec(*v.str("spec"));
+    k.grid = wgsl::gridTemplate(s.id);
+    const unsigned G = unsigned(*v.num("G"));
+    const Grid g = buildGrid(s, G, s.gpu.R * G / s.gpu.G, v.str("shape").value_or(""));
+    k.G = G; k.NI = unsigned(g.ix.size());
+    if (k.grid->kind == "split") { const wgsl::Split sp = wgsl::splitCounts(g); k.NI0 = sp.NI0; }
     vs.push_back(std::move(k));
   }
   return vs;
@@ -985,25 +979,6 @@ API const char *rs_retime_wgsl(const char *in, int i) {
     out = wgsl::retimeWGSL(*v.grid, v.G, v.NI, v.bases);
   } catch (const std::exception &e) { out = std::string("error: ") + e.what(); }
   return out.c_str();
-}
-
-// a modal kind (drum2, bass, guitar) as the build's table gives it to the GPU host (kit_wgsl.inc), table = 1, or as
-// the C++ lays its assembly out, table = 0: field 0 tapes (its outputs), 1 words, 2 the word that holds the sample
-// count, 3-5 the state, coefficient and index regions' capacity, 6 the state words read back. -1: no such kind.
-#include "resonant/gpu_layout.hpp"
-API int rs_modal_kind(const char *kind, int table, int field) {
-  if (table) {
-    const wgsl::ModalKindInfo *k = wgsl::modalKind(kind);
-    if (!k) return -1;
-    const unsigned v[] = {k->tapes, k->words, k->nWord, k->st, k->md, k->ix, k->read};
-    return int(v[field]);
-  }
-  const AssemblyDef *a = assembly(kind);
-  if (!a) return -1;
-  const WgslLayout L = wgslLayout(*a);
-  const GpuCapacity c = gpuCapacity(*a);
-  const unsigned v[] = {unsigned(a->outputs.size()), L.words, L.nWord, c.st, c.md, c.ix, c.read};
-  return int(v[field]);
 }
 
 // module 10: the GPU host (runtime/src/gpu.cpp), driven by test/runtime/gpu.test.js on Node's

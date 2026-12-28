@@ -103,10 +103,10 @@ let ui = settingsFor('drum');   // the instrument on show: the controls read and
 /** (Re)build one piece's voice (the session's build: in place, or replaced when its engine changes). */
 const build = (inst) => session.build(inst);
 /**
- * Budget-aware Auto. An instrument that prefers the CPU goes there first if the CPU voices (what they use, measured,
+ * Budget-aware Auto. A grid instrument that prefers the CPU goes there first if the CPU voices (what they use, measured,
  * or their estimates) leave room for it: a share of the pool's threads, or of the audio thread without them; else
  * the GPU. From then on the solver (src/app/solver.js) moves pieces between backends and grid sizes for the whole
- * kit, by what each choice sounds like and the room there is; overloaded, it steps sizes down, moves a piece to
+ * kit, by what each choice sounds like and the room there is; overloaded, it steps sizes down, moves a grid to
  * the GPU, or lowers the simulation rate, and keeps it so until the engine choice changes.
  */
 const CPU_SHARE = 0.7;
@@ -136,7 +136,7 @@ function lowerRate(why) {
 const cant = new Map(), asNow = (v) => `${v.backend} ${v.size} ${v.info.fs}`;
 function showCant() {
   for (const [i, c] of cant) { const v = voices.get(i); if (!v || asNow(v) !== c.as) cant.delete(i); }
-  const text = cantText([...cant].map(([i, c]) => [nameOf(i), c.load]), !!gpu);
+  const text = cantText([...cant].map(([i, c]) => [nameOf(i), c.load, specOf(i).cpuOnly]), !!gpu);
   if ($('cant').textContent !== text) $('cant').textContent = text;
   $('cant').hidden = !text;
 }

@@ -17,7 +17,6 @@
  * array lies in one buffer, at offsets the uniform block gives (wgslBlock).
  */
 import { compile } from '../lang/neutral.js';
-import { sum8 } from './assembly.js';
 
 const parse = (t) => { const [a, b] = t.split(' '); return b ? { state: true, t: b } : { state: false, t: a }; };
 
@@ -95,6 +94,32 @@ ${list.map((p) => `${cBlock(p)}void ${p.id}_run(${p.id}_block *D, unsigned n);`)
 export function wgslBlock(p) {
   const words = ['n', ...p.counts, ...p.params.map(([n]) => n), ...p.arrays.map((a) => `o_${a.name}`)];
   return { words: Object.fromEntries(words.map((n, i) => [n, i])), size: Math.ceil(words.length / 4) * 4, header: Math.ceil(p.states.length / 4) * 4, buffer: (a) => (a.state ? 'st' : a.t === 'i' ? 'ix' : 'md') };
+}
+
+/** A workgroup-wide sum of two vec4s; every thread gets it. Its barriers also publish workgroup writes before it. */
+function sum8(sg, WG) {
+  return sg ? `
+fn sum8(a: vec4f, b: vec4f, li: u32, sgi: u32, sgs: u32) -> array<vec4f, 2> {
+  let sa = subgroupAdd(a); let sb = subgroupAdd(b);
+  if (sgi == 0u) { let o = 8u*(li / sgs); red[o] = sa.x; red[o + 1u] = sa.y; red[o + 2u] = sa.z; red[o + 3u] = sa.w; red[o + 4u] = sb.x; red[o + 5u] = sb.y; red[o + 6u] = sb.z; red[o + 7u] = sb.w; }
+  workgroupBarrier();
+  var ta = vec4f(0.0); var tb = vec4f(0.0);
+  let ns = (${WG}u + sgs - 1u) / sgs;
+  for (var s = 0u; s < ns; s++) { let o = 8u*s; ta += vec4f(red[o], red[o + 1u], red[o + 2u], red[o + 3u]); tb += vec4f(red[o + 4u], red[o + 5u], red[o + 6u], red[o + 7u]); }
+  workgroupBarrier();
+  return array<vec4f, 2>(ta, tb);
+}` : `
+fn sum8(a: vec4f, b: vec4f, li: u32, sgi: u32, sgs: u32) -> array<vec4f, 2> {
+  for (var c = 0u; c < 4u; c++) { red[8u*li + c] = a[c]; red[8u*li + 4u + c] = b[c]; }
+  workgroupBarrier();
+  for (var s = ${WG / 2}u; s > 0u; s >>= 1u) {
+    if (li < s) { for (var c = 0u; c < 8u; c++) { red[8u*li + c] += red[8u*(li + s) + c]; } }
+    workgroupBarrier();
+  }
+  let r = array<vec4f, 2>(vec4f(red[0], red[1], red[2], red[3]), vec4f(red[4], red[5], red[6], red[7]));
+  workgroupBarrier();
+  return r;
+}`;
 }
 
 export function emitProgramWGSL(p, { WG = 256, subgroups = false } = {}) {

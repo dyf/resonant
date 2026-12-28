@@ -188,11 +188,9 @@ template <class A> void io(A &a, PianoSetup &x) { a(x.fs, x.gain, x.P, x.board);
 template <class A> void io(A &a, PianoKeyMsg &x) { a(x.pitch, x.speed, x.at); }
 template <class A> void io(A &a, PianoPedalMsg &x) { a(x.which, x.value, x.at); }
 
-template <class A> void io(A &a, RingSetup &x) { a(x.pickup, x.amp, x.knobs, x.gain); }
+template <class A> void io(A &a, RingSetup &x) { a(x.pickup); }
 template <class A> void io(A &a, RingSamples &x) { a(x.s, x.fs); }
 template <class A> void io(A &, RingIdle &) {}
-template <class A> void io(A &a, RingAmp &x) { a(x.knobs); }
-template <class A> void io(A &a, RingGain &x) { a(x.g); }
 
 template <class A> void io(A &a, MixVoice &x) { a(x.id, x.d); }
 template <class A> void io(A &a, MixTo &x) { a(x.id, x.m); }

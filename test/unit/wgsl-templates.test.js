@@ -1,20 +1,18 @@
 /**
  * The GPU kernels as templates (src/engine/wgsl-template.js, docs/native.md module 10): a kit made from the
  * templates the build writes must be the very text the generators write, for every instrument, outline, grid size,
- * workgroup size and subgroup choice, alone and together with the modal kinds, and so must each step-change pass.
+ * workgroup size and subgroup choice, alone and together, and so must each step-change pass.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { SHAPE_NAMES } from '../../src/instruments/shapes.js';
 import { buildGrid } from '../../src/engine/grid.js';
-import { genWGSLKit, genRetimeWGSLKit, kitFromTemplates, retimeFromTemplate, kitTemplates, KIT_WG } from '../../src/engine/wgsl-kit.js';
+import { genWGSLKit, genRetimeWGSLKit, kitFromTemplates, retimeFromTemplate, kitTemplates } from '../../src/engine/wgsl-kit.js';
 import { expand, kernelNumbers } from '../../src/engine/wgsl-template.js';
-import { DRUM2_KIND } from '../../src/kick/wgsl.js';
-import { BASS_KIND, GUITAR_KIND } from '../../src/strings/wgsl.js';
 
-const SPECS = Object.values(INSTRUMENTS), KINDS = [DRUM2_KIND, BASS_KIND, GUITAR_KIND];
-const B = (i) => ({ st: 1000 * i + 8, tape: 1000 * i + 400, cr: 1000 * i + 600, cp: 1000 * i + 700, fld: 1000 * i + 16, psi: 1000 * i + 300, md: 1000 * i + 50, ix: 1000 * i + 20 });
+const SPECS = Object.values(INSTRUMENTS), KIT_WG = [256, 512];
+const B = (i) => ({ st: 1000 * i + 8, tape: 1000 * i + 400, cr: 1000 * i + 600, cp: 1000 * i + 700, fld: 1000 * i + 16, psi: 1000 * i + 300, ix: 1000 * i + 20 });
 const gridOf = (spec, G, shape = 'round') => buildGrid(spec, G, (spec.grid.gpu.R * G) / spec.grid.gpu.G, { shape });
 
 test('a kit of one instrument from its template is the generated kit, at every size, outline and workgroup size', () => {
@@ -33,20 +31,19 @@ test('a kit of one instrument from its template is the generated kit, at every s
   assert.ok(n > 200, `${n} kits`);
 });
 
-test('mixed kits (grid instruments and modal kinds, in several orders) from the templates are the generated kits', () => {
+test('mixed kits (in several orders) from the templates are the generated kits', () => {
   const all = SPECS.map((spec) => ({ spec, grid: gridOf(spec, spec.grid.gpu.G) }));
-  const modal = KINDS.map((kind) => ({ modal: true, kind, name: kind.name }));
   const small = SPECS.map((spec) => ({ spec, grid: gridOf(spec, 20) }));
-  for (const vs of [[...all, ...modal], [...modal, ...all], [all[0], modal[0], all.at(-1), modal[2], all[1]], [...small, modal[1], ...all], [modal[0], modal[0], modal[1]]]) {
+  for (const vs of [all, [...all].reverse(), [all[0], all.at(-1), all[1]], [...small, ...all], [all[0], small[0], all[0]]]) {
     const voices = vs.map((v, i) => ({ ...v, bases: B(i + 1) }));
     for (const WG of KIT_WG) for (const subgroups of [false, true]) {
-      assert.equal(kitFromTemplates(voices, WG, { subgroups }).code, genWGSLKit(voices, WG, { subgroups }).code, `${voices.map((v) => v.name ?? v.spec.id)} WG ${WG}`);
+      assert.equal(kitFromTemplates(voices, WG, { subgroups }).code, genWGSLKit(voices, WG, { subgroups }).code, `${voices.map((v) => v.spec.id)} WG ${WG}`);
     }
   }
 });
 
 test('the build\'s templates are the ones made on demand, and carry nothing but placeholders for what varies', () => {
-  const T = kitTemplates(SPECS, KINDS);
+  const T = kitTemplates(SPECS);
   for (const spec of SPECS) {
     const t = T.grid[spec.id];
     for (const k of t.kernel) {
@@ -57,7 +54,6 @@ test('the build\'s templates are the ones made on demand, and carry nothing but 
     }
     assert.match(t.retime, /__R_NN__/);
   }
-  for (const kind of KINDS) for (const WG of KIT_WG) assert.equal(T.modal[kind.name][WG].length, 2);
   // JSON round trip: what the page's bundle carries works the same
   const J = JSON.parse(JSON.stringify(T));
   const spec = INSTRUMENTS.drum, grid = gridOf(spec, 40), voices = [{ spec, grid, bases: B(1) }];

@@ -1,6 +1,6 @@
-// The GPU host natively (docs/native.md, module 10): open the GPU, put every grid instrument and a modal voice in
-// the kit, strike each grid voice, run batches frame by frame (callbacks through process()), and print each voice's
-// peak and the time the GPU took. test/native/test_gpu.py runs it. Exit status 0 when every struck voice sounded
+// The GPU host natively (docs/native.md, module 10): open the GPU, put every grid instrument in
+// the kit, strike each, run batches frame by frame (callbacks through process()), and print each voice's
+// peak and the time the GPU took. test/native/test_gpu.py runs it. Exit status 0 when every voice sounded
 // and no device error came; 1 without a GPU; 2 otherwise.
 #include <algorithm>
 #include <cmath>
@@ -55,8 +55,6 @@ int main(int argc, char **argv) {   // the instruments to run (none: all of them
     addHit(v->ex, {G / (s.plate > 0 ? 4.0 : 2.0) + 1.3, G / 2.0 - 2.1, 0.06 * R, 1.0, 24, 3});
     voices.push_back(std::move(v));
   }
-  GpuKernel *kick = gpu->addModalVoice("kick", "drum2");   // in the kit, idle (nothing loaded: its sample count stays 0)
-  (void)kick;
 
   const unsigned k = setting("SMOKE_SAMPLES", 512), frames = setting("SMOKE_FRAMES", 20);
   std::vector<std::uint8_t> block;
