@@ -43,7 +43,7 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
 
 The page's JavaScript (`src/app`, and the thin hosts `src/cpu/worklet.js`, `src/cpu/voice-worker.js`)
 only routes bytes between the engine's copies on each thread, draws, and listens. The
-JavaScript under `src/engine`, `src/kick`, `src/strings`, `src/parts`, `src/lang` and
+JavaScript under `src/engine`, `src/strings`, `src/parts`, `src/lang` and
 `src/instruments` is the build's: it generates the kernels, the WGSL and the instruments' data the engine is
 compiled with, and the tests use it as a reference.
 
