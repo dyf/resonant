@@ -96,7 +96,7 @@ struct Item {
   enum Kind { STROKE, CHOKE, PEDAL, FOOT, NOTE, CHORD, SCRATCH } kind = STROKE;
   int vel = 7, ms = 0;
   std::string spot = {};                         // a stroke: a named spot, or "x,y"; a note: its string's name
-  int value = 0;                                 // the pedal: 0 (open) to 100 (shut); a note: its pitch
+  int value = 0;                                 // a pedal: 0 (the hi-hat's: open) to 100 (shut; a piano's: all the way down); a note: its pitch
   bool up = false;                               // a strum upwards
   char join = 0;                                 // a note from the one before it on its string: h hammered, / slid to
   std::vector<std::optional<int>> frets = {};    // a chord (a scratch: the strings it is on)
@@ -125,9 +125,20 @@ struct Bar {
 };
 struct Lane {
   std::string piece;
-  bool pedal = false;   // the hi-hat's pedal
+  std::string pedal = {};   // the pedal it is of (pedalsOf), or none: what the hands play
   std::vector<Span> spans;
 };
+/** The lines a piece has beside its own, one for each pedal. */
+std::vector<std::string> pedalsOf(const Piece &p) {
+  if (p.id == "hihat") return {"pedal"};
+  if (instrument(p.inst)->kind == "piano") return {"sustain", "sostenuto", "soft"};
+  return {};
+}
+std::vector<std::string> linesOf(const Piece &p) {   // (its own: none)
+  std::vector<std::string> all = pedalsOf(p);
+  all.insert(all.begin(), std::string());
+  return all;
+}
 struct Music {
   double start = 0;
   std::optional<double> seed;
@@ -267,10 +278,11 @@ class LineReader {
  public:
   LineReader(const Lane &lane) : lane_(lane), piece_(*resonant::piece(lane.piece)), def_(*instrument(piece_.inst)) {
     if (def_.kind == "strings") strings_ = &stringsDef(def_.id);
+    keys_ = def_.kind == "piano";
   }
 
   std::vector<Cell> cells(std::string_view word, const std::string &where) const {
-    if (!strings_ && !lane_.pedal && word.find_first_not_of("xXg.123456789") == std::string_view::npos) {   // a run: a character a step
+    if (!strings_ && !keys_ && lane_.pedal.empty() && word.find_first_not_of("xXg.123456789") == std::string_view::npos) {   // a run: a character a step
       std::vector<Cell> out;
       for (char c : word) out.push_back(c == '.' ? Cell{} : Cell{Cell::PLAY, {stroke(std::string_view(&c, 1), where)}});
       return out;
@@ -307,7 +319,30 @@ class LineReader {
   static bool earlier(const Item &a, const Item &b) { return std::tie(a.ms, a.value, a.spot) < std::tie(b.ms, b.value, b.spot); }
 
  private:
-  Item item(std::string_view w, const std::string &where) const { return lane_.pedal ? pedal(w, where) : strings_ ? plucked(w, where) : stroke(w, where); }
+  Item item(std::string_view w, const std::string &where) const { return !lane_.pedal.empty() ? pedal(w, where) : keys_ ? key(w, where) : strings_ ? plucked(w, where) : stroke(w, where); }
+
+  /** The note a word begins with (E1, F#2), taken off it; or less than 0. */
+  static int pitch(std::string_view &w) {
+    std::size_t n = 1;
+    if (n < w.size() && (w[n] == '#' || w[n] == 'b')) n++;
+    if (n < w.size() && isDigit(w[n])) n++;
+    const int p = !w.empty() && w[0] >= 'A' && w[0] <= 'G' ? noteNumber(w.substr(0, n)) : -1;
+    if (p >= 0) w.remove_prefix(n);
+    return p;
+  }
+
+  Item key(std::string_view w, const std::string &where) const {
+    Item i;
+    i.kind = Item::NOTE;
+    i.value = pitch(w);
+    if (i.value < 0) bad(where + "a step is a note (C4, F#2), notes together ({C4 E4 G4}), - (hold it) or . (nothing)");
+    const After a = after(w, where);
+    if (!a.spot.empty() || a.bend || a.vib) bad(where + "a piano's note takes only a velocity (:7 or !) and ms late or early");
+    i.vel = a.vel.value_or(8);
+    i.ms = a.ms.value_or(0);
+    if (i.value < int(PIANO_LOW) || i.value >= int(PIANO_LOW + PIANO_KEYS)) bad(where + "the " + lane_.piece + "'s keys go from A0 to C8");
+    return i;
+  }
 
   Item stroke(std::string_view w, const std::string &where) const {
     Item i;
@@ -350,8 +385,9 @@ class LineReader {
   Item pedal(std::string_view w, const std::string &where) const {
     Item i;
     i.kind = Item::PEDAL;
-    if (w[0] == 'f') i.kind = Item::FOOT, w.remove_prefix(1);
+    if (w[0] == 'f' && !keys_) i.kind = Item::FOOT, w.remove_prefix(1);
     else if (isDigit(w[0])) i.value = int(take(w, where, "the pedal's place", 0, 100));
+    else if (keys_) bad(where + "a pedal goes to a place, 0 (up) to 100 (all the way down)");
     else bad(where + "the pedal goes to a place, 0 (open) to 100 (shut), or f stamps it");
     const After a = after(w, where);
     if (a.vel || !a.spot.empty() || a.bend || a.vib) bad(where + "the pedal takes only ms late or early");
@@ -377,12 +413,8 @@ class LineReader {
       i.frets = chordFrets(where, *strings_, w.substr(1, end - 1));
       w.remove_prefix(end + 1);
     } else {
-      std::size_t n = 1;
-      if (n < w.size() && (w[n] == '#' || w[n] == 'b')) n++;
-      if (n < w.size() && isDigit(w[n])) n++;
-      i.value = w[0] >= 'A' && w[0] <= 'G' ? noteNumber(w.substr(0, n)) : -1;
+      i.value = pitch(w);
       if (i.value < 0) bad(where + "a step is a note (E1, F#2), a chord ((Em), (0-2-2-0-0-0)), a scratch (x), - (hold it) or . (nothing)");
-      w.remove_prefix(n);
     }
     if (i.up && i.kind == Item::NOTE) bad(where + "u strums a chord or a scratch upwards, not a note");
     if (i.join && i.kind != Item::NOTE) bad(where + "only a note is hammered or slid to");
@@ -431,6 +463,7 @@ class LineReader {
   const Piece &piece_;
   const InstrumentDef &def_;
   const StringsDef *strings_ = nullptr;
+  bool keys_ = false;   // a piano
 };
 
 struct SourceLine {
@@ -439,7 +472,7 @@ struct SourceLine {
 };
 struct SourceBar {
   Bar bar;
-  std::map<std::string, std::vector<SourceLine>> lines;   // a piece's (or "pedal"), in order: one for each voice
+  std::map<std::string, std::vector<SourceLine>> lines;   // a piece's (or a pedal's), in order: one for each voice
 };
 
 [[noreturn]] void onLine(int number, const std::string &why) { bad("line " + std::to_string(number) + ": " + why); }
@@ -735,10 +768,16 @@ Music readMusic(std::string_view text) {
           if (bars.back().bar.also.empty()) bad("also names what else is heard: also voice keys");
           continue;
         }
-        if (head != "pedal" && !piece(head)) {
-          std::string ids;
-          for (const Piece &p : pieces()) ids += p.id + ", ";
-          bad("there is no " + inQuotes(head) + ": a line begins with a piece (" + ids + "pedal), or bar, set, also, start or seed");
+        std::string ids, feet;
+        bool known = false;
+        for (const Piece &p : pieces()) {
+          ids += p.id + ", ";
+          known |= p.id == head;
+          for (const std::string &f : pedalsOf(p)) feet += f + ", ", known |= f == head;
+        }
+        if (!known) {
+          feet.resize(feet.size() - 2);
+          bad("there is no " + inQuotes(head) + ": a line begins with a piece (" + ids + "or a pedal: " + feet + "), or bar, set, also, start or seed");
         }
         bars.back().lines[head].push_back({number, rest});
       }
@@ -764,10 +803,9 @@ Music readMusic(std::string_view text) {
   }
   const Clock clock(m.start, m.bars);
   for (const Piece &p : pieces()) {
-    for (const bool pedal : {false, true}) {
-      if (pedal && p.id != "hihat") continue;
+    for (const std::string &pedal : linesOf(p)) {
       Lane lane{p.id, pedal, {}};
-      const std::string key = pedal ? "pedal" : p.id;
+      const std::string key = pedal.empty() ? p.id : pedal;
       std::size_t voices = 0;
       for (const SourceBar &b : all)
         if (const auto it = b.lines.find(key); it != b.lines.end()) voices = std::max(voices, it->second.size());
@@ -848,6 +886,8 @@ Json scoreOf(const Music &m) {
         } else if (i.kind == Item::CHOKE) {
           a.fields = {{"gesture", word("press")}, {"on", Json(true)}, {"u", Json(Json::Array{Json(0.95), Json(0.0)})}};
           acts.push_back({end, 0, {{"gesture", word("press")}, {"on", Json(false)}}});
+        } else if (i.kind == Item::PEDAL && lane.pedal != "pedal") {
+          a.fields = {{"gesture", word("pedal")}, {"which", Json(lane.pedal)}, {"value", Json(i.value / 100.0)}};
         } else if (i.kind == Item::PEDAL) {
           a.fields = {{"gesture", word("pedal")}, {"value", Json(i.value / 100.0)}, {"follow", Json(true)}};
         } else if (i.kind == Item::FOOT) {
@@ -967,14 +1007,16 @@ std::string text(const Music &m) {
   };
   struct Voice {
     std::string name;
+    bool notes;   // a string instrument's or a piano's
     std::vector<std::vector<Beat>> bars;
     std::vector<bool> used;
   };
   std::vector<Voice> voices;
   for (const Lane &lane : m.lanes) {
     const std::size_t first = voices.size();
+    const std::string &kind = instrument(piece(lane.piece)->inst)->kind;
     for (const std::vector<Span> &spans : voicesOf(lane)) {
-      Voice v{lane.pedal ? "pedal" : lane.piece, {}, std::vector<bool>(m.bars.size())};
+      Voice v{lane.pedal.empty() ? lane.piece : lane.pedal, lane.pedal.empty() && (kind == "strings" || kind == "piano"), {}, std::vector<bool>(m.bars.size())};
       for (const Bar &b : m.bars) v.bars.emplace_back(std::size_t(b.beats));
       const auto cell = [&](const Place &p) -> std::string & {
         v.used[std::size_t(p.bar)] = true;
@@ -1047,8 +1089,7 @@ std::string text(const Music &m) {
           }
           out += " " + it->second;
           const char c = it->second[0];
-          const bool strings = v.name == "bass" || v.name == "guitar";
-          ringing = c == '-' || (strings ? c != '.' && !it->second.starts_with("x") && !it->second.starts_with("ux") : c == 'c' || c == 'f');
+          ringing = c == '-' || (v.notes ? c != '.' && !it->second.starts_with("x") && !it->second.starts_with("ux") : c == 'c' || c == 'f');
         }
       }
       out += "\n";
@@ -1135,10 +1176,11 @@ class Listener {
 
   void hear(const Json &e) {
     const double t = *e.num("t");
-    const std::string who = *e.str("piece"), g = e.str("gesture").value_or("");
+    const std::string who = *e.str("piece"), which = e.str("which").value_or("sustain"), g = e.str("gesture").value_or("");
     const Piece *p = piece(who);
     if (g.empty() || !p) return;   // (settings: writeNotation)
-    Lane &l = lanes_[g == "pedal" || g == "foot" ? "pedal" : who];
+    const std::string &kind = instrument(p->inst)->kind;
+    Lane &l = lanes_[g == "pedal" && kind == "piano" ? which : g == "pedal" || g == "foot" ? "pedal" : who];
     Heard h;
     h.t = t;
     Item &i = h.item;
@@ -1162,6 +1204,10 @@ class Listener {
     } else if (g == "pedal") {
       i.kind = Item::PEDAL;
       i.value = std::clamp(int(std::lround(100 * e.num("value").value_or(0))), 0, 100);
+      if (kind == "piano") {   // a foot's every small movement is not music: a tenth of the way, or all the way
+        const int was = l.heard.empty() ? 0 : l.heard.back().item.value;
+        if (i.value == was || (std::abs(i.value - was) < 10 && i.value != 0 && i.value != 100)) return;
+      }
       l.heard.push_back(h);
     } else if (g == "foot") {
       letGo(l, t, [](const Heard &) { return true; });
@@ -1176,12 +1222,12 @@ class Listener {
         else r.changes.push_back({t, std::nullopt, l.bend, l.vib});
       }
     } else if (g == "note") {
-      const StringsDef &def = stringsDef(p->inst);
-      const auto s = e.num("s");
+      const StringsDef *def = kind == "strings" ? &stringsDef(p->inst) : nullptr;
+      const auto s = def ? e.num("s") : std::nullopt;
       i.kind = Item::NOTE;
-      i.value = int(std::lround(s ? def.open[std::size_t(*s)] + e.num("fret").value_or(0) : *e.num("pitch")));
+      i.value = int(std::lround(s ? def->open[std::size_t(*s)] + e.num("fret").value_or(0) : *e.num("pitch")));
       if (!on) return letGo(l, t, [&](const Heard &r) { return r.item.kind == Item::NOTE && pitchOf(r) == i.value && r.t < t; });
-      if (s) i.spot = std::string(def.P->strings[std::size_t(*s)].name);
+      if (s) i.spot = std::string(def->P->strings[std::size_t(*s)].name);
       i.vel = tenths(e, 0.8);
       i.bend = l.bend, i.vib = l.vib;
       if (const auto from = e.num("from"))
@@ -1435,10 +1481,10 @@ Written write(const Json &score, const Json &given) {
   std::vector<std::vector<Heard>> all;
   std::vector<std::pair<double, int>> onsets;
   for (const Piece &p : pieces())
-    for (const bool pedal : {false, true}) {
-      if (pedal && p.id != "hihat") continue;
+    for (const std::string &pedal : linesOf(p)) {
       lanes.push_back({p.id, pedal, {}});
-      all.push_back(heard.take(pedal ? "pedal" : p.id));
+      all.push_back(heard.take(pedal.empty() ? p.id : pedal));
+      if (!pedal.empty() && pedal != "pedal") continue;   // (a pianist's feet follow the hands, and say little of the beat)
       for (const Heard &h : all.back()) {
         onsets.emplace_back(h.t, int(lanes.size()));
         for (const auto &c : h.changes) if (c.to) onsets.emplace_back(c.t, int(lanes.size()));
@@ -1448,7 +1494,7 @@ Written write(const Json &score, const Json &given) {
   w.cost = grid.cost, w.off = grid.off;
   for (std::size_t i = 0; i < lanes.size(); i++) {
     Lane &lane = lanes[i];
-    const std::string key = lane.pedal ? "pedal" : lane.piece;
+    const std::string key = lane.pedal.empty() ? lane.piece : lane.pedal;
     lane.spans = standard(placed(key, std::move(all[i]), grid, clock, int(m.bars.size()), w.leftOut));
     onceEach(key, clock, lane.spans);
     const LineReader reader(lane);

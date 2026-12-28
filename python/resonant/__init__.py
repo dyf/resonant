@@ -39,7 +39,7 @@ has_gpu: bool = _resonant.has_gpu   # built with the GPU (Dawn); a machine witho
 
 
 def pieces() -> list[dict]:
-    """The kit's pieces: [{id, instrument, name, gain, pan, preset, spots, strings}] (gain, pan: its place in the mix; spots: its
+    """The kit's pieces: [{id, instrument, kind, name, gain, pan, preset, spots, strings}] (gain, pan: its place in the mix; spots: its
     named places, {name: (x, y)}; strings: their open pitches, as MIDI notes)."""
     return _resonant.pieces()
 
@@ -86,8 +86,9 @@ def _contents(score: str | PathLike) -> bytes:
 
 def midi_score(data: bytes | str | PathLike) -> dict:
     """A MIDI file (its bytes, or a path) as a score, the way the page plays live MIDI (src/app/midi.js): channel 10
-    by the General MIDI drum map, channel 2 the guitar, the others the bass; the foot controller moves the hi-hat's
-    pedal, the pitch wheel bends and the mod wheel adds vibrato. Times in seconds by the file's tempo map."""
+    by the General MIDI drum map, channel 2 the guitar, channel 3 and any that chooses a piano program the piano, the
+    others the bass; the foot controller moves the hi-hat's pedal, controllers 64, 66 and 67 the piano's three, the pitch
+    wheel bends and the mod wheel adds vibrato. Times in seconds by the file's tempo map."""
     if not isinstance(data, (bytes, bytearray)):
         with open(data, 'rb') as f:
             data = f.read()
