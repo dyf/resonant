@@ -1,5 +1,6 @@
 """One piano note from physical values (note.c does the stepping)."""
 import ctypes as C
+import json
 from pathlib import Path
 
 import numpy as np
@@ -87,72 +88,124 @@ def radiated(P, kx, ky, w, norm, at):
 
 
 CACHE = {}
+KEYS = json.loads((HERE / 'keys.json').read_text())
+WOUND = 26          # keys up to here (A#2) have copper round a steel core
 
 
-def note(v, vel, seconds=2.0, over=2, fmax=14000.0, full=False, S=3):
+def strings(key):
+    """a key's strings, from what the recordings measure (pitch, stretch) and a wire maker's table: how many, their
+    pitch, length, core, weight. The rest follows: a plain wire's length from its stretch, a wound one's core"""
+    k = np.array([r['midi'] - 20 for r in KEYS])
+    cents = np.array([r['cents'] for r in KEYS])
+    B = np.array([r['B'] for r in KEYS])
+    good = k < 80
+    hz = 440 * 2**((key - 49) / 12) * 2**(np.polyval(np.polyfit(k[good], cents[good], 5), min(key, 82)) / 1200)
+    count = 1 if key <= 9 else 2 if key <= 18 else 3
+    if key > WOUND:
+        m = (k > WOUND) & good
+        b = np.exp(np.polyval(np.polyfit(k[m], np.log(B[m]), 2), key))
+        d = np.interp(key, [27, 40, 52, 64, 76, 88], [1.10, 1.0, 0.95, 0.9, 0.85, 0.775]) * 1e-3
+        mu = RHO * np.pi / 4 * d * d
+        L = (np.pi**2 * E * d * d / (64 * RHO * b * hz**2))**.25
+        return count, hz, L, d, mu
+    m = k <= WOUND
+    b = np.exp(np.polyval(np.polyfit(k[m], np.log(B[m]), 3), key))
+    L = np.interp(key, [1, 13, WOUND], [1.50, 1.38, 1.15])
+    T = np.interp(key, [1, WOUND], [1250, 850])
+    mu = T / (2 * L * hz)**2
+    return count, hz, L, (64 * b * T * L * L / (np.pi**3 * E))**.25, mu
+
+
+def across(P, name, key):
+    """a hammer's value at a key: from the bottom's, the middle's and the top's, by a smooth line through their logs"""
+    a, b, c = (np.log(P[f'{name}{q}']) for q in ('Low', 'Mid', 'Top'))
+    x = (key - 40) / 48 if key > 40 else (key - 40) / 39
+    return float(np.exp(b + (c - b) * x if key > 40 else b + (b - a) * x))
+
+
+def note(v, key, vel, seconds=2.0, over=2, fmax=15000.0, full=False, seed=0):
     P = DEFAULT | v
     fs = 48000 * over
     h = 1 / fs
-    L = P['L']
-    mu = RHO * np.pi / 4 * P['d']**2
-    N = max(4, int(min(fmax, 16000) / P['hz']))
-    n = np.arange(1, N + 1)
+    S, hz0, L, d, mu = strings(key)
+    EI = E * np.pi / 64 * d**4
+    T = mu * (2 * L * hz0)**2
+    b = EI * np.pi**2 / (T * L * L)
+    n = np.arange(1, 400)
+    N = max(3, int(np.sum(n * hz0 * np.sqrt(1 + b * n * n) < fmax)))
+    n = n[:N]
     k = n * np.pi / L
-    EI = E * np.pi / 64 * P['d']**4
+    r = np.random.default_rng(100 * key + seed)   # what the tuner left: this piano's, the same each time
+    det = P.get(f'tune.{key}', None)
+    off = np.r_[0, r.normal(0, P['spread'], 2)] if det is None else np.r_[0, det, P[f'tuneB.{key}']]
+    at, width = across(P, 'at', key), P['width'] * np.interp(key, [1, 88], [2.0, 0.7])
     W, DEC, HIT, CB = [], [], [], []
     norm = np.sqrt(2 / (mu * L))
     slack = 0.0
     for s in range(S):
-        hz = P['hz'] * 2**((0, P['detune1'], P['detune2'])[s] / 1200)
-        T = mu * (2 * L * hz)**2 / (1 + EI * (np.pi / L)**2 / (mu * (2 * L * hz)**2))
-        w = k * np.sqrt((T + EI * k**2) / mu)
-        dec = P['s0'] + P['eta'] * w / 2 * EI * k**2 / (T + EI * k**2) + w / (2 * P['Q']) + air(w / 2 / np.pi, P['d'], mu)
-        share = mu * norm * L * -np.cos(n * np.pi) / (n * np.pi)   # the mass a mode shares with the bridge's line
-        hit = norm * np.sin(k * P['at'] * L) * np.sinc(k * P['width'] / 2 / np.pi)
+        hz = hz0 * 2**(off[s] / 1200)
+        Ts = mu * (2 * L * hz)**2
+        w = k * np.sqrt((Ts + EI * k**2) / mu)
+        dec = P['s0'] + P['eta'] * w / 2 * EI * k**2 / (Ts + EI * k**2) + w / (2 * P['Q']) * (P['copper'] if key <= WOUND else 1) + air(w / 2 / np.pi, 2 * np.sqrt(mu / np.pi / RHO), mu)
+        share = mu * norm * L * -np.cos(n * np.pi) / (n * np.pi)
+        hit = norm * np.sin(k * at * L) * np.sinc(k * width / 2 / np.pi)
         for lean, up in ((1.0, 1.0), (P['lean'], 0.0)):
             W.append(w * (1 + (0 if up else P['split'])))
             DEC.append(dec)
-            # a string is never struck quite straight: some of the blow goes sideways
             HIT.append(hit * (1.0 if up else P['tilt']))
             CB.append(share * lean)
             slack += lean**2 * (mu * L / 3 - np.sum(share**2))
-    wl = np.arange(1, 9) * np.pi / L * np.sqrt(E / RHO)   # 3.7 kHz and up: the speed of sound in steel
-    ow, od, oc, osl = others(P)
-    slack += osl
     m = int(P['knockMs'] * 1e-3 * fs)
-    a0 = int(P['knockAt'] * 1e-3 * fs)   # the key's bottom, after the hammer's touch
     pulse = np.sin(np.pi * (np.arange(m) + .5) / m)**2
-    # a key of 0.1 kg at a fifth of the hammer's speed, stopped dead: the part of that the case hands to the board
     pulse *= P['knock'] * 0.1 * vel / 5 / (pulse.sum() * h)
-    knock = np.r_[np.zeros(a0), pulse]
-    key = tuple(P[q] for q in ('plateX', 'plateY', 'thick', 'Ex', 'Ey', 'rho', 'mx', 'my', 'gap', 'mz'))
-    if key not in CACHE:
-        if len(CACHE) > 4:
+    knock = np.r_[np.zeros(int(P['knockAt'] * 1e-3 * fs)), pulse]
+    wl = np.arange(1, 9) * np.pi / L * np.sqrt(E * np.pi / 4 * d * d / mu)
+    wl = np.minimum(wl, .9 * np.pi * fs)
+    ok = tuple(P[q] for q in ('others', 'othersLoss', 'behind'))
+    if ('o', ok) not in CACHE:
+        CACHE['o', ok] = others(P)
+    ow, od, oc, osl = CACHE['o', ok]
+    slack += osl
+    pk = tuple(P[q] for q in ('plateX', 'plateY', 'thick', 'Ex', 'Ey', 'rho', 'mx', 'my', 'gap', 'mz'))
+    if pk not in CACHE:
+        if len(CACHE) > 6:
             CACHE.clear()
         kx, ky, w, nm, sig = plate(P, 9000.0)
-        CACHE[key] = kx, ky, w, nm, *(radiated(P, kx, ky, w, nm, (P['mx'] + g, P['my'], P['mz'])) for g in (0, P['gap']))
-    kx, ky, wq, nm, GL, GR = CACHE[key]
-    phi = nm * np.sin(kx * P['bx']) * np.sin(ky * P['by'])
+        CACHE[pk] = kx, ky, w, nm, *(radiated(P, kx, ky, w, nm, (P['mx'] + g, P['my'], P['mz'])) for g in (0, P['gap']))
+    kx, ky, wq, nm, GL, GR = CACHE[pk]
+    # the bridges, from the bass's far corner to the treble's near one: fractions of the board
+    if key <= WOUND:
+        x = np.interp(key, [1, WOUND], [P['bassX0'], P['bassX1']])
+        y = np.interp(key, [1, WOUND], [P['bassY0'], P['bassY1']])
+    else:
+        x = np.interp(key, [WOUND + 1, 40, 88], [P['longX0'], P['longX1'], P['longX2']])
+        y = np.interp(key, [WOUND + 1, 40, 88], [P['longY0'], P['longY1'], P['longY2']])
+    phi = nm * np.sin(kx * x * P['plateX']) * np.sin(ky * y * P['plateY'])
     out = np.zeros(2 * int(seconds * 48000) + 2, np.float32)
     F = np.zeros(int(.02 * fs))
-    wh = wq * h   # q' is in steps: its part a quarter turn on
-    bad = lib.note(S, N, len(ow), knock, len(knock), nm * np.sin(kx * 0.15) * np.sin(ky * 0.12), k, 2 / (mu * L), E * np.pi / 4 * P['d']**2, mu, np.arange(1, 9) * np.pi / L, wl, wl[0] / 2 / P['longQ'], P['lever'], np.r_[np.concatenate(W), ow], np.r_[np.concatenate(DEC), od], np.concatenate(HIT), np.r_[np.concatenate(CB), oc], slack + P['bridgeKg'], len(wq), wq,
+    wh = wq * h
+    bad = lib.note(S, N, len(ow), knock, len(knock), nm * np.sin(kx * 0.15) * np.sin(ky * 0.12), k, 2 / (mu * L), E * np.pi / 4 * d**2, mu, np.arange(1, 9) * np.pi / L, wl,
+                   wl[0] / 2 / P['longQ'], P['lever'], np.r_[np.concatenate(W), ow], np.r_[np.concatenate(DEC), od], np.concatenate(HIT), np.r_[np.concatenate(CB), oc], slack + P['bridgeKg'], len(wq), wq,
                    wq * (P['eta0'] + P['eta1'] * wq / 2 / np.pi / 1000) / 2, phi, GL.real.copy(), -GL.imag * wh, GR.real.copy(), -GR.imag * wh,
-                   P['Mh'], P['K'], P['p'], P['felt'], vel, h, int(seconds * fs), over, out, F, len(F))
+                   across(P, 'Mh', key), across(P, 'K', key), across(P, 'p', key), P['felt'], vel, h, int(seconds * fs), over, out, F, len(F))
     x = out[:2 * int(seconds * 48000)].reshape(-1, 2).astype(float)
     if bad:
         x[:] = 0
     return (x, F, len(wq), N) if full else x
 
 
+C4 = json.loads((HERE / 'middle_c.json').read_text())
+DEFAULT = {k: v for k, v in C4.items() if k in ('s0', 'eta', 'Q', 'others', 'othersLoss', 'behind', 'lever', 'longQ', 'knock', 'knockMs', 'knockAt', 'split', 'lean', 'tilt', 'felt', 'width',
+                                               'plateX', 'plateY', 'thick', 'Ex', 'Ey', 'rho', 'eta0', 'eta1', 'bridgeKg', 'mx', 'my', 'gap', 'mz')} | dict(
+    spread=0.5, copper=1.5, MhLow=11.5e-3, MhMid=C4['Mh'], MhTop=6e-3, KLow=4e9, KMid=C4['K'], KTop=3e11, pLow=2.4, pMid=C4['p'], pTop=3.0, atLow=0.12, atMid=C4['at'], atTop=0.07,
+    bassX0=.75, bassY0=.85, bassX1=.55, bassY1=.75, longX0=.7, longY0=.8, longX1=C4['bx'] / C4['plateX'], longY1=C4['by'] / C4['plateY'], longX2=.2, longY2=.2)
+
 if __name__ == '__main__':
     import time
-    for vel in (0.5, 1.5, 4.0):
+    for key in (1, 13, 25, 28, 40, 52, 64, 76, 88):
+        S, hz, L, d, mu = strings(key)
         t = time.time()
-        x, F, P, N = note({}, vel, full=True)
-        q = np.abs(np.fft.rfft(x[:48000, 0] * np.hanning(48000)))
-        o = [20 * np.log10(q[max(0, int(261.6 * i) - 6):int(261.6 * i * (1 + 4e-4 * i * i)) + 8].max()) for i in (1, 2, 3, 4, 6, 8, 12, 16)]
-        lev = [20 * np.log10(np.sqrt(np.mean(x[int(a * 48000):int((a + .1) * 48000)]**2)) + 1e-12) for a in (0, .2, .5, 1, 1.8)]
+        x, F, P, N = note({}, key, 2.0, full=True)
         c = np.flatnonzero(F > 0)
-        print(f'{vel} m/s: {time.time() - t:.2f} s, plate {P}, string {N}; peak {np.abs(x).max():.3g}; hammer {F.max():.0f} N, on for {(c[-1] - c[0]) / 96:.2f} ms; overtones',
-              np.round(np.array(o) - o[0]).astype(int), 'levels', np.round(lev, 1))
+        lev = [round(float(10 * np.log10(np.mean(x[int(a * 48000):int((a + .1) * 48000)]**2) + 1e-14))) for a in (0, .5, 1, 1.8)]
+        print(f'key {key}: {S} x {hz:.1f} Hz, {L * 1000:.0f} mm, steel {d * 1000:.2f} mm, {mu * 1000:.1f} g/m, {mu * (2 * L * hz)**2:.0f} N, {N} overtones; {time.time() - t:.2f} s; hammer {F.max():.0f} N for {(c[-1] - c[0]) / 96:.2f} ms; levels {lev}')

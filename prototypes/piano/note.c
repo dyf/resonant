@@ -51,8 +51,8 @@ API int note(int S, int N, int O, const double *knock, int nk, const double *phk
   double gl[3][J] = {{0}}, vl[3][J] = {{0}}, lastFl = 0;
   Osc lo[J];
   for (int j = 0; j < J; j++) lo[j] = osc(wl[j], decl * (j + 1), h);
-  const int NL = N < 32 ? N : 32;
-  double b[64 + J];
+  const int NL = N < 96 ? N : 96;
+  double b[112 + J];
   for (int t = 0; t < n; t++) {
     double F[3] = {0, 0, 0}, Fs = 0;
     if (hot) {
@@ -90,13 +90,13 @@ API int note(int S, int N, int O, const double *knock, int nk, const double *phk
     if (lever != 0) for (int s = 0; s < S; s++) {
       const double *U = u + 2 * s * N;
       double c0 = 0;
-      for (int i = 0; i < 64 + J; i++) b[i] = 0;
+      for (int i = 0; i < 112 + J; i++) b[i] = 0;
       for (int i = 0; i < NL; i++) { b[i] = kn[i] * U[i]; c0 += b[i] * b[i]; }
       double f = 0.5 * c0 * norm2 * 0.5;
       for (int j = 1; j <= J; j++) {
         double z = 0, e = 0;
 #pragma clang loop vectorize(enable)
-        for (int i = 0; i < 32; i++) z += b[i] * b[i + j];
+        for (int i = 0; i < NL; i++) z += b[i] * b[i + j];
         for (int i = 0; i < j - 1; i++) e += b[i] * b[j - 2 - i];
         const double Cj = norm2 * (z + 0.5 * e), k = kl[j - 1];
         const double d = -lo[j - 1].k1 * gl[s][j - 1] - lo[j - 1].k2 * vl[s][j - 1] - lo[j - 1].g * EA / (2 * mu) * k * Cj;

@@ -1,7 +1,9 @@
 # Piano prototype (issue 77)
 
-Work in progress, not part of the engine. One note, middle C: a felt hammer, three stiff strings, a bridge on a ribbed spruce
-plate, the strings no hammer strikes, and the strings' lengthwise pull. `middle_c.json` was approved by ear.
+Work in progress, not part of the engine. Any of the 88 keys: a felt hammer, one to three stiff strings, a bridge on a ribbed
+spruce plate all keys share, the strings no hammer strikes, and the strings' lengthwise pull. `middle_c.json`: middle C
+alone, approved by ear. `keys.json`: what the recordings measure of each note (`keys.py`). `fit_keyboard.py`: one piano
+for all of them.
 
     clang -O3 -march=native -ffast-math -shared -o note.dll note.c
     uv run python piano.py
