@@ -606,22 +606,20 @@ def _slider(c: Chance, settings: dict, name: str, default: float, sd: float, lo:
     settings[name] = _number(c.near(float(settings.get(name, default)), sd, lo, hi))
 
 
-# how loud each hand plays the bass and the guitar (dB, on the kit's faders; the same line) with its drive at 0, 0.3, 0.5 and 0.9:
-# a player who turns the drive up, or takes a pick, turns the amp down again
-LOUD = {'bass': {'finger': (-25, -23, -19, -16), 'pick': (-17, -17, -15, -14), 'thumb': (-31, -29, -25, -19), 'slap': (-27, -25, -21, -16)},
-        'guitar': {'pick': (-17, -19, -21, -21), 'finger': (-19, -20, -21, -21)}}
+# how loud each hand plays the bass (dB, on the kit's fader; the same line) with its drive at 0, 0.3, 0.5 and 0.9: a player who
+# turns the drive up, or takes a pick, turns the amp down again
+BASS_LOUD = {'finger': (-25, -23, -19, -16), 'pick': (-17, -17, -15, -14), 'thumb': (-31, -29, -25, -19), 'slap': (-27, -25, -21, -16)}
 
 
 def fader(piece: str, s: dict) -> float:
-    """the level (dB) that makes a bass or a guitar as loud as the kit's own, however it is set"""
-    drive, loud = float(s.get('drive', 0.15)), LOUD[piece][s.get('hand', 'finger' if piece == 'bass' else 'pick')]
-    at = [0, 0.3, 0.5, 0.9]
+    """the level (dB) that keeps a bass or a guitar as loud as the kit's own, however it is set"""
+    pickup = float(s.get('pickup', 0.6)) - 0.6
+    if piece == 'guitar':   # (driven it is a little quieter, but it sustains: not turned up for that)
+        return 3 * pickup - 4 * (float(s.get('mid', 0.5)) - 0.5)
+    drive, loud, at = float(s.get('drive', 0.15)), BASS_LOUD[s.get('hand', 'finger')], (0, 0.3, 0.5, 0.9)
     i = next((i for i in range(2) if drive < at[i + 1]), 2)
     plays = loud[i] + (loud[i + 1] - loud[i]) * min(1, (drive - at[i]) / (at[i + 1] - at[i]))
-    pickup = float(s.get('pickup', 0.6)) - 0.6
-    if piece == 'bass':
-        return -24.5 - plays + 7 * pickup * (1 - drive)
-    return -18.5 - plays + 3 * pickup + 9 * float(s.get('palm', 0)) - 4 * (float(s.get('mid', 0.5)) - 0.5)   # (palm muted: still quieter)
+    return -24.5 - plays + 7 * pickup * (1 - drive)
 
 
 PANS = {p['id']: p['pan'] for p in _resonant.pieces()}

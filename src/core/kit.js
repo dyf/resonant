@@ -49,8 +49,8 @@ export const PIECES = {
   },
   ride: {
     inst: 'cymbal', name: 'Ride', preset: { shape: 'ride', size: 21, tension: 0.856 },   // 1.64 mm
-    // (the gain: 1.3 dB under the hi-hat, near where a ride keeping time sits; louder, its click drives the master's limiter)
-    mic: [0.112, 0.195], gain: 1, pan: 0.5, key: 'Quote', at: [-0.481, 0], spots: { bell: [0.12, 0.05] },
+    // (its gain: heard well under the snare. Its click is far taller than the rest of it, so it sounds louder than its energy says)
+    mic: [0.112, 0.195], gain: 0.5, pan: 0.5, key: 'Quote', at: [-0.481, 0], spots: { bell: [0.12, 0.05] },
     gm: { 51: [null, 0.85], 59: [null, 0.85], 53: [[0.12, 0.05], 0.9] },   // ride, ride 2, bell
   },
   drum: {   // the shaped drum: no key, no notes: for playing with on its own
