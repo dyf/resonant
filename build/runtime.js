@@ -6,10 +6,10 @@
  *
  * With the GPU: Dawn natively and the emdawnwebgpu port, fetched once by build/dawn.js into .deps/
  * (RESONANT_NO_GPU=1 builds without). Needs cmake and ninja on PATH, and either emcmake on PATH or $EMSDK (the emsdk folder). Natively the compiler is
- * $NATIVE_CC / $NATIVE_CXX, else llvm-mingw's on Windows (as build/native.js), else clang. Run `npm run build` first
+ * $NATIVE_CC / $NATIVE_CXX, else llvm-mingw's on Windows, else clang. Run `npm run build` first
  * (the runtime reads dist/kit_specs.inc).
  *
- * The kernels (dist/kit.c) are compiled by each build's own clang (runtime/CMakeLists.txt): under -ffast-math
+ * The instruments' steps are compiled by each build's own clang (runtime/CMakeLists.txt): under -ffast-math
  * another LLVM may order a sum differently, so the fixtures (test/fixtures) are recorded from this build.
  *
  *   node build/runtime.js [wasm|native]     (both by default)

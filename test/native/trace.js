@@ -1,5 +1,5 @@
 /**
- * Traces of the grid kernels in WebAssembly (the engine's grid core, its test build: npm run runtime), for the native build to replay.
+ * Traces of the grid instruments' steps in WebAssembly (the engine's grid core, its test build: npm run runtime), for the native build to replay.
  * Each grid instrument is set up as a voice is (its default settings and grid), struck twice, and run for a second in 128-sample calls. A trace holds:
  *
  *   <id>.bin: the state as it is before the first call (the instrument's struct: grid, mask, fields, everything;
@@ -8,11 +8,11 @@
  *   <id>.snap.bin: the state again before every SNAP-th call, the checkpoints.
  *
  * A replay copies a state into a struct of its own, and for each call writes the block and runs. Nothing of the
- * engine around the kernels is needed: it checks the C alone. The cymbals are chaotic,
+ * engine around them is needed: it checks the steps alone. The cymbals are chaotic,
  * so a native replay of the whole second drifts from this one; from each checkpoint, a few calls still match.
  *
- *   node test/native/trace.js       writes dist/native/traces/<id>.bin, <id>.snap.bin, traces.json, and kit.sha256:
- *                                   the kernels they are of, so that a replay can tell when they are out of date
+ *   node test/native/trace.js       writes dist/native/traces/<id>.bin, <id>.snap.bin, traces.json, and steps.sha256:
+ *                                   the steps they are of, so that a replay can tell when they are out of date
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -27,6 +27,7 @@ import { coreOn } from '../unit/helpers.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const TRACES = join(ROOT, 'dist', 'native', 'traces');
 export const GRID = ['drum', 'cymbal', 'hihat'];
+const SOURCES = ['step.hpp', 'grid_state.hpp', 'grid_step.hpp', 'plate_step.hpp', 'membrane_step.cpp', 'cymbal_step.cpp', 'hihat_step.cpp'];   // in runtime/src
 const RATE = 48000, CHUNK = 128, CALLS = 375, K = 4, SNAP = 25;   // 1 s, a checkpoint every 67 ms
 
 export async function record(id) {
@@ -58,6 +59,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     index[id] = t;
     console.log(`${id}: ${((bytes.length + snaps.length) / 1048576).toFixed(1)} MB`);
   }
-  writeFileSync(join(TRACES, 'traces.json'), JSON.stringify(index, null, 1));
-  writeFileSync(join(TRACES, 'kit.sha256'), createHash('sha256').update(readFileSync(join(ROOT, 'dist', 'kit.c'))).digest('hex'));
+  writeFileSync(join(TRACES, 'traces.json'), JSON.stringify({ sources: SOURCES, traces: index }, null, 1));
+  const hash = createHash('sha256');
+  for (const f of SOURCES) hash.update(readFileSync(join(ROOT, 'runtime', 'src', f)));
+  writeFileSync(join(TRACES, 'steps.sha256'), hash.digest('hex'));
 }

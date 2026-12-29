@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "kit.h"
+#include "grid_kernels.hpp"
 #include "resonant/geometry.hpp"
 #include "resonant/pmath.hpp"
 

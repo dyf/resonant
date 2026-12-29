@@ -102,7 +102,7 @@ export const hihat = {
   grid: { gpu: { G: 72, R: 34.875 }, cpu: { G: 72, R: 34.875 }, min: 72, fine: 128, tuned: 128 },
   draw: { xc: XC, rd: RD },
   stepsPerSample: { gpu: 6, cpu: 6 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
-  params: ['mu2', 's0', 's1', 's2', 'vk', 'rk', 'fk', 'fr', 'hd', 'hr', 'sc', 'ck', 'cv', 'cf', 'stm', 'stk', 'stv', 'eh', 'er', 'es', 'sh', 'ax', 'al', 'af', 'ab'],
+  params: ['mu2', 's0', 's1', 's2', 'vk', 'rk', 'hd', 'hr', 'stm', 'stk', 'stv', 'eh', 'er', 'es', 'sh', 'fk', 'fr', 'sc', 'ck', 'cv', 'cf', 'ax', 'al', 'af', 'ab'],
   ramps: ['mu2'],                   // glides through a batch when the control moves (engine/params.js)
   fields: ['dk', 'top', 'clamp', 'gap'],
   // the cymbal's (its last Laplacian and bending, the bending whose heat has flowed, the smooth part and its growth), and what the felts still push back with

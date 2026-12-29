@@ -11,7 +11,7 @@
  * The grids (grid.cpp) read: fields, the geometry (kit.json carries its source; the C++ gets it compiled), the grid
  * sizes.
  * The grid core (core.cpp) reads: carries, the coupling (none or stretch); the C++ gets each instrument's kernels
- * (dist/kit.c) as function pointers.
+ * (runtime/src/grid_kernels.hpp).
  * The session reads each instrument's controls as physics: the inputs and their defaults, the extra
  * outputs, and the functions, compiled (spec.control).
  */
@@ -33,7 +33,7 @@ import { kitTemplates } from '../src/engine/wgsl-kit.js';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PICKUP = { displacement: 0, velocity: 1, acceleration: 2 };
 const COUPLING = { none: 'CouplingKind::none', stretch: 'CouplingKind::stretch' };
-const KERNELS = ['size', 'init', 'setG', 'gmax', 'addr', 'cur', 'reset', 'run', 'runPart'];
+const KERNELS = { drum: 'membraneKernels', cymbal: 'cymbalKernels', hihat: 'hihatKernels' };   // (runtime/src/grid_kernels.hpp)
 
 export function kitData() {
   return Object.values(INSTRUMENTS).map((s) => ({
@@ -66,7 +66,7 @@ export function specsInc(data) {
 ` +
       ` ${list(s.carries)}, ${COUPLING[s.coupling?.kind ?? 'none']},
 ` +
-      ` {${[...KERNELS.map((k) => `${s.id}_${k}`), s.coupling ? `${s.id}_vkInit` : 'nullptr'].join(', ')}},
+      ` ${KERNELS[s.id]},
 ` +
       ` {{${s.control.inputs.map(([n, d]) => `{${str(n)}, ${num(d)}}`).join(', ')}}, ${list(s.control.extra)}, ${cppControlName(spec, 'steps')}, ${cppControlName(spec, 'params')}}, ${!!spec.stick}, ${!!spec.shell}, ${num(spec.plate ?? 0)}, ${spec.fields.indexOf(spec.geometry.least)},
 ` +

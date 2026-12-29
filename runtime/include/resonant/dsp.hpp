@@ -1,5 +1,5 @@
 // The signal processing after the simulation: the filters' design
-// and owners for the per-sample blocks in src/dsp/dsp.c (compiled into the runtime with the kernels).
+// and owners for the per-sample blocks (src/dsp_blocks.h).
 //
 //   Pickup     a grid instrument's pickup: displacement, velocity or acceleration, times a gain
 //   StringAmp  a bass's or guitar's amp (its filters designed here)
@@ -9,9 +9,17 @@
 #pragma once
 #include <array>
 #include <cstddef>
+#include <cstring>
 #include <memory>
+#include <new>
 #include <optional>
 #include <vector>
+
+struct dsp_pickup;   // src/dsp_blocks.h
+struct dsp_amp;
+struct dsp_rs;
+struct dsp_lim;
+struct dsp_bus;
 
 namespace resonant {
 
@@ -50,15 +58,15 @@ inline constexpr int RS_TAPS = 32, RS_PHASES = 256;
 /** The resampler's polyphase table, (RS_PHASES + 1) x RS_TAPS, Kaiser-windowed sinc, unity gain at DC. */
 std::vector<float> resampleTable(double inRate, double outRate);
 
-/** A block of dsp.c state, 16-byte aligned, zeroed. */
-class DspBlock {
+/** The memory of one of dsp_blocks.h's blocks, 16-byte aligned, zeroed. */
+template <class T> class DspBlock {
  public:
-  explicit DspBlock(std::size_t bytes);
-  void *get() const { return p_.get(); }
+  explicit DspBlock(std::size_t bytes) : p_(::operator new(bytes, std::align_val_t(16))) { std::memset(p_.get(), 0, bytes); }
+  T *get() const { return static_cast<T *>(p_.get()); }
 
  private:
   struct Free {
-    void operator()(void *p) const;
+    void operator()(void *p) const { ::operator delete(p, std::align_val_t(16)); }
   };
   std::unique_ptr<void, Free> p_;
 };
@@ -72,7 +80,7 @@ class Pickup {
   void run(float *x, unsigned n);
 
  private:
-  DspBlock b_;
+  DspBlock<dsp_pickup> b_;
 };
 
 class StringAmp {
@@ -85,7 +93,7 @@ class StringAmp {
   const AmpKnobs &knobs() const { return p_; }
 
  private:
-  DspBlock b_;
+  DspBlock<dsp_amp> b_;
   double fs_;
   AmpKind kind_;
   AmpKnobs p_;
@@ -101,7 +109,7 @@ class Resampler {
   void push(const float *x, std::size_t n, std::vector<float> &out);
 
  private:
-  DspBlock b_;
+  DspBlock<dsp_rs> b_;
   double in_ = 0, out_ = 0, step_ = 1;
   bool same_ = true;
   std::vector<float> scratch_;
@@ -115,12 +123,12 @@ class Limiter {
  public:
   explicit Limiter(double sr, LimiterSettings s = {});
   /** Set up the limiter inside another block (the bus's). */
-  static int init(void *lim, double sr, LimiterSettings s = {});
+  static int init(dsp_lim *lim, double sr, LimiterSettings s = {});
   float gain() const;
   void run(float *l, float *r, unsigned n);
 
  private:
-  DspBlock b_;
+  DspBlock<dsp_lim> b_;
 };
 
 class Bus {
@@ -131,7 +139,7 @@ class Bus {
   void run(float *l, float *r, const float *wet, unsigned n);
 
  private:
-  DspBlock b_;
+  DspBlock<dsp_bus> b_;
 };
 
 }  // namespace resonant

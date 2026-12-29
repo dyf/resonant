@@ -6,7 +6,7 @@
 #include <new>
 #include <stdexcept>
 
-#include "kit.h"
+#include "dsp_blocks.h"
 
 namespace resonant {
 
@@ -135,11 +135,6 @@ std::vector<float> resampleTable(double inRate, double outRate) {
 
 // ---- the blocks
 
-void DspBlock::Free::operator()(void *p) const { ::operator delete(p, std::align_val_t(16)); }
-DspBlock::DspBlock(std::size_t bytes) : p_(::operator new(std::max<std::size_t>(bytes, 16), std::align_val_t(16))) {
-  std::memset(p_.get(), 0, std::max<std::size_t>(bytes, 16));
-}
-
 Pickup::Pickup(int kind, float g, float lows) : b_(dsp_pickup_size()) { set(kind, g, lows); }
 void Pickup::set(int kind, float g, float lows) { dsp_pickup_init(b_.get(), kind, g, lows); }
 void Pickup::past(float before, float last) { dsp_pickup_past(b_.get(), before, last); }
@@ -182,7 +177,7 @@ void Resampler::push(const float *x, std::size_t n, std::vector<float> &out) {
   }
 }
 
-int Limiter::init(void *lim, double sr, LimiterSettings s) {
+int Limiter::init(dsp_lim *lim, double sr, LimiterSettings s) {
   const int L = std::max(1, int(std::floor(s.ahead * sr + 0.5)));   // Math.round
   return dsp_lim_init(lim, L, float(s.ceiling), float(1 - std::exp(-3.0 / L)), float(1 - std::exp(-1 / (s.release * sr))));
 }

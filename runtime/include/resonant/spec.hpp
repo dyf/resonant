@@ -1,12 +1,15 @@
 // An instrument as the runtime sees it: the data the compiler writes (build/kit-data.js, dist/kit_specs.inc,
 // dist/kit_geometry.inc and dist/kit_control.inc).
 #pragma once
+#include <cstddef>
 #include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "resonant/part.hpp"
 
 namespace resonant {
 
@@ -28,20 +31,17 @@ struct GridSize {
   double R;     // cells per instrument radius
 };
 
-/** An instrument's kernels (dist/kit.c, src/engine/c.js), on a state of its own (opaque, size() bytes). */
+/** An instrument's simulation (src/grid_kernels.cpp), on a state of its own: `size` bytes, no pointers in them, at first all 0. */
 struct Kernels {
-  unsigned (*size)();
-  void (*init)(void *S);
-  void (*setG)(void *S, unsigned G);
-  unsigned (*gmax)();
-  void *(*addr)(void *S, int what);   // where one of the state's arrays is (Addr)
-  unsigned (*cur)(void *S);           // which of the two displacement buffers is now
-  void (*reset)(void *S);
-  unsigned (*run)(void *S);           // one batch, as the parameter block says; returns the samples made
-  // the same batch as part tid of nt, each on a thread of its own, sync(ctx) a barrier across them: the bits are the
-  // same for any nt (up to 12: src/engine/c.js KIT_NB); run is runPart(S, 0, 1, nullptr, nullptr)
-  unsigned (*runPart)(void *S, unsigned tid, unsigned nt, void (*sync)(void *), void *ctx);
-  void (*vkInit)(void *S);            // the plate coupling's start (nullptr without one)
+  std::size_t size = 0, paramBytes = 0;
+  void *(*params)(void *state) = nullptr;               // the parameter block (params.hpp Layout), paramBytes long
+  void (*reset)(void *state) = nullptr;                 // at rest, its grid, mask, rows and fields in place
+  /** This thread's part of one batch, as the parameters say; the first part returns the samples made. The bits are the same
+   * for any number of parts (up to 12: grid_state.hpp BANDS). */
+  unsigned (*run)(void *state, const Part &part) = nullptr;
+  void (*restretch)(void *state) = nullptr;             // the metal's stretching from a new displacement (nullptr: it does not stretch)
+  float *(*field)(void *state, unsigned i) = nullptr;   // Spec::fields' i-th, a number a cell
+  float *(*carry)(void *state, unsigned i) = nullptr;   // Spec::carries'
 };
 
 /** The plate coupling (src/engine/coupling.js): none, or stretching. */

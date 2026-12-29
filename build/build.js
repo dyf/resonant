@@ -1,19 +1,16 @@
 /**
- * Build: generate C for every instrument (dist/kit.c, with kit.h: the kernels and the DSP's per-sample C), build the
- * engine around it (the C++ runtime by Emscripten: build/runtime.js), bundle the app, the audio worklet and the workers with
+ * Build: write the instruments out for the C++ engine (build/kit-data.js), build it (by Emscripten: build/runtime.js), bundle the app, the audio worklet and the workers with
  * esbuild, and inline everything (the engine's threads' module, engine.wasm, and the page's, inside its bundle)
  * into single-file pages:
  *   dist/resonant.html      production
  *   dist/resonant-dev.html  with the benchmark (open with #bench)
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { INSTRUMENTS } from '../src/instruments/index.js';
-import { genCProgram } from '../src/engine/c.js';
 import { writeKitData, wgslTemplates } from './kit-data.js';
-import { header } from './kit-header.js';
 import { jsSource } from '../src/lang/geometry.js';
 import { jsSource as controlSource } from '../src/lang/control.js';
 import { kick } from '../src/instruments/kick.js';
@@ -30,19 +27,6 @@ const CONTROL = JSON.stringify(Object.fromEntries(Object.values(INSTRUMENTS).map
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
-export const CPU_GRID_MAX = 128;
-
-/** Write the engine's C (the cymbals' kernels, the DSP) to outDir/kit.c. */
-export function writeKitC(outDir = dist) {
-  mkdirSync(outDir, { recursive: true });
-  const cfgs = {};
-  for (const s of Object.values(INSTRUMENTS)) cfgs[s.id] = { G: s.grid.cpu.G, GMAX: CPU_GRID_MAX };
-  const c = join(outDir, 'kit.c');
-  writeFileSync(c, genCProgram(INSTRUMENTS, cfgs) + '\n' + readFileSync(join(root, 'src', 'dsp', 'dsp.c'), 'utf8'));
-  writeFileSync(join(outDir, 'kit.h'), header(readFileSync(c, 'utf8')));   // its functions, for the C++ runtime
-  return { c };
-}
-
 async function bundle(entry, dev) {
   const r = await esbuild.build({
     entryPoints: [join(root, entry)], bundle: true, format: 'iife', write: false, target: 'es2022',
@@ -56,7 +40,6 @@ async function bundle(entry, dev) {
 }
 
 export async function build() {
-  writeKitC();
   writeKitData(dist);   // the instruments as data, for the C++ runtime (build/kit-data.js)
   await buildRuntime(['wasm']);   // dist/runtime/engine.wasm, engine-page.mjs (and the tests' module)
   const wasm = readFileSync(join(dist, 'runtime', 'engine.wasm'));

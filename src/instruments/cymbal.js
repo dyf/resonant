@@ -82,7 +82,7 @@ export const cymbal = {
   // 64²); offline renders take the 64² it was tuned on (fine)
   grid: { gpu: { G: 48, R: 48 * RATIO }, cpu: { G: 36, R: 36 * RATIO }, min: 36, fine: 64, tuned: 64 },
   stepsPerSample: { gpu: 6, cpu: 6 },   // the tests' fixed step count (48 kHz, stiffest setting); the page uses steps()
-  params: ['mu2', 's0', 's1', 's2', 'vk', 'sf', 'rk', 'hd', 'hr', 'stm', 'stk', 'stv', 'eh', 'er', 'es', 'sh', 'kr'],
+  params: ['mu2', 's0', 's1', 's2', 'vk', 'rk', 'hd', 'hr', 'stm', 'stk', 'stv', 'eh', 'er', 'es', 'sh', 'sf', 'kr'],
   ramps: ['mu2'],                   // glides through a batch when the control moves (engine/params.js)
   fields: ['dk', 'clamp', 'felt'],
   // the last step's Laplacian and bending; the part of the bending whose heat has flowed; the smooth part of the

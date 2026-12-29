@@ -1,0 +1,294 @@
+// A hi-hat's step: two cymbals face to face (plate_step.hpp), the air between them, and where they touch. The top one rides on a rod
+// that the pedal moves, and is simulated in the rod's frame: its displacement is from the rod, it feels the rod's acceleration, and
+// its gap to the bottom one is what it is at rest and the rod's place more. The bottom one's middle is held fast by the stand's cup.
+#include "grid_kernels.hpp"
+#include "plate_step.hpp"
+
+namespace resonant {
+namespace {
+
+constexpr float HAND = 0.04f;                // s: how soon the hand stops the stick's ring: held firmly
+constexpr float MM = 0.14f;                  // displacement a millimetre
+constexpr float METRES = 1e-3f / MM;         // metres a unit of displacement
+constexpr float MEET = 6 * MM;               // cells further apart at rest than this never touch
+
+/** The rod: where it is from where the cymbals first meet, and how fast it moves and speeds up, a step. */
+struct Rod { float place, speed, acceleration; };
+/** At step s: it goes where the pedal sends it, critically damped. */
+Rod rodAt(const HihatIn &in, unsigned s) {
+  const float t = float(s) * in.dt, w = in.rodRate, a = in.rod - in.rodTo, b = in.rodSpeed + w * a;
+  const float left = expo(-w * t), way = a + b * t;
+  return {in.rodTo + way * left, left * (b - w * way) * in.dt, left * (w * w * way - 2.0f * w * b) * in.dt * in.dt};
+}
+
+// ---- the air ----
+//
+// The layer is thin and as wide as the cymbals, so its pressure is the same all the way across and the air moves along it. On the top
+// cymbal's cells: the pressure in each (Pa over the room's), and the air's speed through the faces between them (m/s). Each step the
+// pressure's slope drives the air, against its drag on the two walls (in a narrow gap it hardly moves); then what flows in and how
+// fast the gap closes squeeze each cell's air. At the rim it goes out through a slit into the room, losing the speed it had (a jet).
+// The pressure pushes the cymbals apart: their thud as they shut, the spring that keeps a loosely shut pair rattling. The air blown
+// out at the rim is heard.
+
+constexpr float VISCOSITY = 1.8e-5f;         // Pa s
+constexpr float DENSITY = 1.2f;              // kg / m^3
+constexpr float AIR_STIFF = 1.42e5f;         // Pa: the density times the speed of sound squared
+constexpr float NARROWEST = 2e-5f;           // m: no gap is taken narrower
+constexpr float VACUUM = -9e4f;              // Pa: nor the pressure lower
+
+/** What of the air's laws stays the same through a batch. */
+struct AirLaw {
+  float inside, rim;                         // the speed a pascal across a face gives in a step: between cells, out through the slit
+  float jet, drag, stiff;                    // what the slit and the walls take of the speed; what a step's squeezing adds
+  float cells, closing;                      // cells a metre; metres a second for a step's closing
+  explicit AirLaw(const HihatIn &in)
+      : inside(in.dt / (DENSITY * in.ax)), rim(in.dt / (DENSITY * (0.5f * in.ax + in.al))), jet(0.5f * in.dt / (0.5f * in.ax + in.al)),
+        drag(in.dt * (12.0f * VISCOSITY / DENSITY)), stiff(in.dt * AIR_STIFF), cells(1.0f / in.ax), closing(METRES / in.dt) {}
+};
+
+struct Flow { float speed, gap; };
+/** Through the face between a cell (here: 1 in the cymbal) and the next one, where the pressure is `rise` higher. */
+[[gnu::always_inline]] inline Flow through(const AirLaw &air, float here, float beyond, float gap, float gapNext, float rise, float speed) {
+  const float both = here * beyond;
+  const float width = both > 0.0f ? 0.5f * (gap + gapNext) : here > 0.0f ? gap : gapNext;
+  const float driven = speed - rise * (both > 0.0f ? air.inside : air.rim);
+  return {most(here, beyond) * driven / (1.0f + air.drag / (width * width) + (1.0f - both) * air.jet * size(speed)), width};
+}
+
+/** A step of the air, and its push on the cymbals (S.push). sampleEnds: what leaves at the rim is wanted (S.blown). */
+void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bool sampleEnds, const Part &part) {
+  const Cell G = S.G, H = G / 2, from = S.band[part.from(BANDS)], to = S.band[part.to(BANDS)];
+  const HihatIn in = S.in;   // (copied, as in every phase: the cell loops need not read it again)
+  const AirLaw air(in);
+  const float place = rod.place, speed = rod.speed;
+  const auto gapAt = CELL(Cell k) { return most((S.gap[k] + place + (u[k] - u[k + H])) * METRES, NARROWEST); };
+  for (Cell j = from; j < to; j++) {
+    const Span row = wholeVectors(S.faceLo[j], S.faceHi[j], H);
+    ALONG_ROW
+    for (Cell k = j * G + row.from; k < j * G + row.to; k++) {
+      const float here = S.mask[k], gap = gapAt(k), p = S.press[k];
+      const Flow right = through(air, here, S.mask[k + 1], gap, gapAt(k + 1), S.press[k + 1] - p, S.right[k]);
+      const Flow down = through(air, here, S.mask[k + G], gap, gapAt(k + G), S.press[k + G] - p, S.down[k]);
+      S.right[k] = right.speed;
+      S.down[k] = down.speed;
+      S.flowRight[k] = right.speed * right.gap;
+      S.flowDown[k] = down.speed * down.gap;
+    }
+  }
+  part.wait();
+  eachTopCell(S, from, to, CELL(Cell k) {
+    const float shuts = ((u[k] - before[k]) - (u[k + H] - before[k + H]) + speed) * air.closing;
+    const float leaves = (S.flowRight[k] - S.flowRight[k - 1] + S.flowDown[k] - S.flowDown[k - G]) * air.cells;
+    const float p = S.mask[k] * most(S.press[k] - air.stiff / gapAt(k) * (leaves + shuts), VACUUM);
+    S.press[k] = p;
+    S.push[k] = in.af * p;
+    S.push[k + H] = -in.af * p;
+  });
+  if (!sampleEnds) return;
+  eachTopCell(S, from, to, CELL(Cell k) {   // (through the faces that have no cell beyond)
+    S.blown[k] = in.ab * S.mask[k] * ((1.0f - S.mask[k + 1]) * S.flowRight[k] - (1.0f - S.mask[k - 1]) * S.flowRight[k - 1] +
+                                      (1.0f - S.mask[k + G]) * S.flowDown[k] - (1.0f - S.mask[k - G]) * S.flowDown[k - G]);
+  });
+}
+
+// ---- touching ----
+
+/**
+ * The force between two cells that would overlap by d0 after the step if they did not feel each other, and overlap by d now. They
+ * push by hard x^1.5 + sticky (x - d), x the overlap the push leaves them with, `moves` apart for each unit of it: x solves
+ * x - d0 + moves push(x) = 0. The left side grows with x and curves up, so Newton's steps from d0 come down on it without
+ * overshooting; four land within 1e-4 of the force, always a touch under it.
+ */
+[[gnu::always_inline]] inline float touchForce(float d0, float d, float moves, float hard, float sticky) {
+  d0 = most(d0, 0.0f);
+  float x = d0;
+  for (int n = 0; n < 4; n++) {
+    const float root = __builtin_sqrtf(x), push = hard * x * root + sticky * (x - d), on = push > 0.0f ? moves : 0.0f;
+    x = most(x - (x - d0 + on * push) / (1.0f + on * (hard * (1.5f * root) + sticky)), 0.0f);
+  }
+  // (the push grows with the overlap: if the whole overlap does not push, nothing does)
+  return hard * d0 * __builtin_sqrtf(d0) + sticky * (d0 - d) > 0.0f ? most((d0 - x) / moves, 0.0f) : 0.0f;
+}
+
+/** The facing cells of this part's bands that meet in the step, pressed apart and rubbed. A pair is in one row, just swept. */
+void touch(HihatState &S, float rod, const float *u, float *next, const Part &part) {
+  const Cell H = S.G / 2;
+  const HihatIn in = S.in;
+  const float yields = 1.0f / (1.0f + in.s0);   // how far a push moves a cell (its finger's damping left out)
+  for (unsigned band = part.from(BANDS); band < part.to(BANDS); band++) {
+    float top = 0, low = 0, nearest = 1e9f;
+    eachTopCell(S, S.band[band], S.band[band + 1], CELL(Cell k) { nearest = least(nearest, S.gap[k] + rod + next[k] - next[k + H]); });
+    // a lot at a time, gathered into short arrays, so that the solve runs in whole vectors; then put back
+    constexpr Cell LOT = 64;
+    for (Cell n = S.pairBand[band]; nearest < 0 && n < S.pairBand[band + 1]; n += LOT) {
+      const Cell m = least(LOT, S.pairBand[band + 1] - n), whole = (m + LANES - 1) / LANES * LANES;
+      const std::uint32_t *pair = S.pairs + n;
+      alignas(64) float gap[LOT], a[LOT], b[LOT], aNow[LOT], bNow[LOT], aPull[LOT], bPull[LOT];
+      float closest = 1e9f;
+      for (Cell q = 0; q < m; q++) {
+        const Cell k = pair[q];
+        gap[q] = S.gap[k] + rod;
+        a[q] = next[k]; b[q] = next[k + H];
+        aNow[q] = u[k]; bNow[q] = u[k + H];
+        aPull[q] = S.pull[k]; bPull[q] = S.pull[k + H];
+      }
+      for (Cell q = m; q < whole; q++) { gap[q] = 1e9f; a[q] = b[q] = aNow[q] = bNow[q] = aPull[q] = bPull[q] = 0; }   // (never meet)
+      ALONG_ROW
+      for (Cell q = 0; q < whole; q++) closest = least(closest, gap[q] + a[q] - b[q]);
+      if (closest >= 0) continue;
+      ALONG_ROW
+      for (Cell q = 0; q < whole; q++) {
+        const float overlap = -(gap[q] + a[q] - b[q]), overlapNow = -(gap[q] + aNow[q] - bNow[q]);
+        const float force = touchForce(overlap, overlapNow, 2.0f * yields, in.ck, in.cv), rub = force > 0 ? in.cf : 0.0f;
+        const float aFree = a[q] + yields * force, bFree = b[q] - yields * force;
+        const float aTo = aFree - rub * (aFree - aNow[q]), bTo = bFree - rub * (bFree - bNow[q]);
+        top += aPull[q] * (aTo - a[q]);
+        low += bPull[q] * (bTo - b[q]);
+        a[q] = aTo;
+        b[q] = bTo;
+      }
+      for (Cell q = 0; q < m; q++) { next[pair[q]] = a[q]; next[pair[q] + H] = b[q]; }
+    }
+    S.sums[band].touch[0] = top;
+    S.sums[band].touch[1] = low;
+  }
+}
+
+// ---- the cymbals ----
+
+template <Touch TOUCH>
+void sweep(HihatState &S, const Pushes &pushes, float mu2, const Rod &rod, const float *u, float *next, const Part &part) {
+  const Cell G = S.G;
+  const HihatIn in = S.in;
+  const float press = pushes.finger, acceleration = rod.acceleration;
+  // pressed together, the pair stops sooner: not until the rod is down to where the rims meet, fully from half a millimetre below
+  const float pressed = in.sc * least(1.0f, most(0.0f, -rod.place / (0.5f * MM)));
+  sweepCells(S, next, part.from(BANDS), part.to(BANDS), CELL(Cell i, Cell j, Cell k, float &give) {
+    const float c = u[k], top = S.top[k], finger = TOUCH == Touch::none ? 0.0f : S.finger[k];
+    const float loss = in.s0 + in.fdamp * finger + pressed, yields = 1.0f / (1.0f + loss), moved = c - next[k];
+    // the top cymbal's middle is on the clutch's felts, which spring back at once and, some of it, a little late
+    const float held = S.clamp[k] * top;
+    S.fe[k] = in.fr * (S.fe[k] + in.fk * held * moved);
+    const float moves = (1.0f - loss) * moved + metal(S, in, mu2, u, k, G) - in.rk * held * c - S.fe[k];
+    float to = c + moves * yields - press * finger - acceleration * top + S.push[k];
+    if constexpr (TOUCH == Touch::hits) to -= struckBy(in, pushes, i, j);
+    const bool cup = S.clamp[k] > 0.5f && top < 0.5f;
+    give = cup ? 0.0f : yields;
+    return cup ? 0.0f : to;
+  });
+}
+
+/** What the microphone hears of the pair, on the grid one cymbal would have to itself (H x H): the speed of their mean and its
+ * blocks', half the speed they part at, the air blown out at the rim. */
+void speeds(HihatState &S, float rod, const float *u, const float *before, float perSample, const Part &part) {
+  const Cell G = S.G, H = G / 2, HH = H * H, from = part.from(H / 2), to = part.to(H / 2);
+  for (Cell j = 2 * from; j < 2 * to; j++) {
+    const Cell row = (j + H / 2) * G;
+    float *mean = S.speed + j * H, *half = mean + HH * 5 / 4, *rim = half + HH;
+    ALONG_ROW
+    for (Cell i = 0; i < H; i++) {
+      const Cell k = row + i;
+      const float top = u[k] - before[k] + rod * S.mask[k], low = u[k + H] - before[k + H];
+      mean[i] = 0.5f * (top + low) * perSample;
+      half[i] = 0.5f * (top - low) * perSample;
+      rim[i] = S.blown[k] * perSample;
+    }
+  }
+  blockSpeeds(S.speed, H, from, to);
+}
+
+}  // namespace
+
+void hihatReset(HihatState &S) {
+  restPlates(S);
+  const Cell G = S.G, H = G / 2;
+  for (Cell i = 0; i < G * G; i++) S.fe[i] = S.press[i] = S.right[i] = S.down[i] = S.flowRight[i] = S.flowDown[i] = S.push[i] = S.blown[i] = 0;
+  for (Cell j = 0; j < G; j++) {   // a face belongs to the cell on its left, or above it
+    std::uint32_t lo = std::uint32_t(G), hi = 0;
+    for (Cell r = j; r < least(j + 2, G); r++)
+      if (S.hi[r] > S.lo[r]) {
+        lo = least(lo, S.lo[r]);
+        hi = most(hi, std::uint32_t(S.hi[r] - H));
+      }
+    S.faceLo[j] = hi ? lo - 1 : 0;
+    S.faceHi[j] = hi;
+  }
+  std::uint32_t n = 0;
+  for (unsigned b = 0; b < BANDS; b++) {
+    S.pairBand[b] = n;
+    for (Cell j = S.band[b]; j < S.band[b + 1]; j++)
+      for (Cell k = j * G + S.lo[j]; k < j * G + S.hi[j]; k++)
+        if (S.gap[k] < MEET && S.mask[k] != 0 && S.mask[k + H] != 0) S.pairs[n++] = std::uint32_t(k);
+  }
+  S.pairBand[BANDS] = n;
+}
+void hihatRestretch(HihatState &S) { restretch(S); }
+
+unsigned hihatRun(HihatState &S, const Part &part) {
+  const HihatIn in = S.in;
+  const Cell G = S.G, NN = G * G, H = G / 2, from = S.band[part.from(BANDS)], to = S.band[part.to(BANDS)];
+  const Strokes strokes(S, in, HAND);
+  const Delays delays = shareOf(S.earStart, part), pairDelays = shareOf(S.earPair, part);
+  const bool finger = fingerTouches(in), stretches = in.vk > 0;
+  if (finger) placeFinger(S, in, from, to);
+  if (stretches && S.stretch[0].strength != in.vk) {
+    part.wait();
+    if (part.first()) restretch(S);
+    part.wait();
+  }
+  // every part follows these alike; the first keeps them for the next batch
+  StretchState stretch[2] = {S.stretch[0], S.stretch[1]};
+  Sticks sticks = S.sticks[0];
+  Smooth smooth;
+  for (unsigned i = 0; i <= 2 * SHELL_SHAPES; i++) smooth.were[i] = S.shapesWere[i];
+  const unsigned at = unsigned(sticks.at);
+  unsigned now = S.now, made = 0;
+
+  for (unsigned s = 0; s < in.steps; s++) {
+    const float *u = S.moved + now * NN;
+    float *next = S.moved + (1 - now) * NN;   // (a step ago, until the sweep)
+    const bool sampleEnds = s % in.K == in.K - 1;
+    const Rod rod = rodAt(in, s);
+    Pushes pushes;
+    strokes.step(in, u, G, s, sticks, pushes);
+    if (finger) pushes.finger = fingerForce(in, s);
+    if (stretches) stretchPull(S, u, s, stretch, part);
+    if (s % in.K == 0) {   // a sample
+      if (in.sh > 0) followCurve(S, u, float(in.K), 0.0f, smooth, part);
+      speeds(S, rod.speed, u, next, 1.0f / (HEARD_RATE * in.dt), part);
+      part.wait();
+      sendOff(S, S.earStart, delays, S.onWay, at + made);
+      sendOff(S, S.earPair, pairDelays, S.lowOnWay, at + made);
+      part.wait();
+      if (part.first()) S.tape[made] = hear(S, in, H, (at + made) % EAR_RING, sticks);
+    }
+    blow(S, rod, u, next, sampleEnds, part);
+    const float mu2 = in.mu2 + in.mu2_step * float(s);
+    if (pushes.struck) sweep<Touch::hits>(S, pushes, mu2, rod, u, next, part);
+    else if (finger) sweep<Touch::finger>(S, pushes, mu2, rod, u, next, part);
+    else sweep<Touch::none>(S, pushes, mu2, rod, u, next, part);
+    touch(S, rod.place, u, next, part);
+    part.wait();
+    if (stretches) stretchStep(S, next, stretch, part);
+    if (s % GLOW_STEPS == GLOW_STEPS - 1) glowOn(S, next, in.glowKept, from, to);
+    if (sampleEnds) made++;
+    now = 1 - now;
+    part.wait();   // the next step reads its neighbours' cells
+  }
+
+  letGo(S.moved, 2 * NN, part, 1e-25f);
+  letGo(S.press, NN, part, 1e-20f);
+  letGo(S.right, NN, part, 1e-20f);
+  letGo(S.down, NN, part, 1e-20f);
+  if (part.first()) {
+    if (stretches && in.steps > 0) addSquares(S, in.steps - 1, stretch);
+    S.now = now;
+    S.stretch[0] = stretch[0];
+    S.stretch[1] = stretch[1];
+    S.sticks[0] = sticks;
+    for (unsigned i = 0; i <= 2 * SHELL_SHAPES; i++) S.shapesWere[i] = smooth.were[i];
+  }
+  return made;
+}
+
+}  // namespace resonant

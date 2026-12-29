@@ -218,18 +218,18 @@ API const float *rs_dsp_rs_out(RsBox *b) { return b->out.data(); }
 API void rs_dsp_rs_free(RsBox *b) { delete b; }
 #include <cstdlib>
 #include <sstream>
-#include "kit.h"
+#include "../src/dsp_blocks.h"
 
 // the limiter and the bus as raw C blocks, so a test can read the limiter's least gain (and the bus's limiter's);
 // rs_dsp_lim_new writes the look-ahead to *L
-API void *rs_dsp_lim_new(double sr, int *L) { void *p = std::malloc(dsp_lim_size()); *L = Limiter::init(p, sr); return p; }
-API void rs_dsp_lim_run(void *q, float *l, float *r, unsigned n) { dsp_lim_run(q, l, r, n); }
-API float rs_dsp_lim_gain(void *q) { return dsp_lim_gain(q); }
-API float rs_dsp_lim_min(void *q, int clear) { return dsp_lim_min(q, clear); }
-API void *rs_dsp_bus_new(double sr) { void *b = std::malloc(dsp_bus_size()); dsp_bus_init(b, float(sr)); Limiter::init(dsp_bus_lim(b), sr); return b; }
-API void *rs_dsp_bus_lim(void *b) { return dsp_bus_lim(b); }
-API void rs_dsp_bus_set(void *b, float gain, float send) { dsp_bus_set(b, gain, send); }
-API void rs_dsp_bus_run(void *b, float *l, float *r, const float *wet, unsigned n) { dsp_bus_run(b, l, r, wet, n); }
+API dsp_lim *rs_dsp_lim_new(double sr, int *L) { auto *z = static_cast<dsp_lim *>(std::malloc(dsp_lim_size())); *L = Limiter::init(z, sr); return z; }
+API void rs_dsp_lim_run(dsp_lim *z, float *l, float *r, unsigned n) { dsp_lim_run(z, l, r, n); }
+API float rs_dsp_lim_gain(dsp_lim *z) { return dsp_lim_gain(z); }
+API float rs_dsp_lim_min(dsp_lim *z, int clear) { return dsp_lim_min(z, clear); }
+API dsp_bus *rs_dsp_bus_new(double sr) { auto *b = static_cast<dsp_bus *>(std::malloc(dsp_bus_size())); dsp_bus_init(b, float(sr)); Limiter::init(dsp_bus_lim(b), sr); return b; }
+API dsp_lim *rs_dsp_bus_lim(dsp_bus *b) { return dsp_bus_lim(b); }
+API void rs_dsp_bus_set(dsp_bus *b, float gain, float send) { dsp_bus_set(b, gain, send); }
+API void rs_dsp_bus_run(dsp_bus *b, float *l, float *r, const float *wet, unsigned n) { dsp_bus_run(b, l, r, wet, n); }
 API void rs_dsp_free(void *p) { std::free(p); }
 API Pickup *rs_dsp_pickup_new(int kind, float g, float lows) { return new Pickup(kind, g, lows); }
 API void rs_dsp_pickup_run(Pickup *p, float *x, unsigned n) { p->run(x, n); }
@@ -250,7 +250,7 @@ API unsigned rs_core_run(Core *c, unsigned k, const double *P, Excitation *ex, u
 // which: 0 now, 1 one step earlier, 2 energy
 // the state struct and the parameter block the last run wrote, as bytes (test/native/trace.js)
 API const void *rs_core_raw(const Core *c) { return c->raw(); }
-API unsigned rs_core_raw_size(const Core *c) { return c->spec().kernels.size(); }
+API unsigned rs_core_raw_size(const Core *c) { return c->spec().kernels.size; }
 API const void *rs_core_params(Core *c) { return c->params(); }
 API float *rs_core_state(Core *c, int which) { return (which == 0 ? c->cur() : which == 1 ? c->prev() : c->energy()).data(); }
 // carry: the first carried value's cells (nullptr: none), e: energy (nullptr: kept)

@@ -10,6 +10,7 @@
 #include "resonant/geometry.hpp"
 #include "resonant/params.hpp"
 #include "resonant/pmath.hpp"
+#include "grid_state.hpp"
 #include "string_hands.hpp"
 
 namespace resonant {
@@ -179,7 +180,7 @@ class GridVoice : public Voice {
   }
   void clear() override { send(Clear{}); }
   std::vector<double> controlParams() const override { return {P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size())}; }
-  unsigned maxGrid() const override { return spec_.kernels.gmax(); }
+  unsigned maxGrid() const override { return unsigned(GRID_MOST); }
 
  protected:
   void strike(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) override {
@@ -201,7 +202,7 @@ class GridVoice : public Voice {
   void setup(std::shared_ptr<Settings> ui, std::array<double, 2> mic) {
     ui_ = std::move(ui);
     // the grid: the piece's own size, if it chose one, within what the engine holds
-    const unsigned max = spec_.kernels.gmax();
+    const unsigned max = unsigned(GRID_MOST);
     const auto chosen = session_.gridSizeOf(pieceOf());
     const unsigned G = std::max(spec_.coarsest, std::min(max, chosen.value_or(session_.fine ? spec_.fine : spec_.cpu.G))) / (spec_.plate > 0 ? 4 : 1) * (spec_.plate > 0 ? 4 : 1);   // (two plates: each on an even half)
     const double R = (spec_.cpu.R * G) / spec_.cpu.G;

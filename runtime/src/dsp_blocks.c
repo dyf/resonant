@@ -1,10 +1,10 @@
-/* ===== signal processing after the simulation (src/dsp) =====
- *
- * What runs per sample after the simulations: a pickup's derivative and gain, a string instrument's amp, the
+/* Signal processing after the simulation: what runs per sample after the simulations: a pickup's derivative and gain, a string instrument's amp, the
  * sample-rate converter, and the master bus (a small room, a DC blocker, the gain, a look-ahead limiter).
  * Each object is a struct the engine allocates and sets up through the functions below (runtime/src/dsp.cpp);
  * filter designs and the resampler's table are worked out there, at control rate, and handed over.
  */
+
+#include "dsp_blocks.h"
 
 /* ---- maths (no libm here) ---- */
 /* tanh to float precision (about 1e-7): what the clipping stages need, at a fraction of a double exp's cost */
@@ -39,12 +39,12 @@ static inline double dsp_bq_run(const dsp_bq *f, double *z, double v) {
 
 /* ---- a pickup: displacement, velocity or acceleration (differences), times a gain; to an acceleration, lows times the
    velocity: a mic close to a plate hears its long, low waves more (the short ones cancel before they reach it) ---- */
-typedef struct { int kind; float g, a1, a2, lows; } dsp_pickup;
-EXPORT unsigned dsp_pickup_size(void) { return sizeof(dsp_pickup); }
-EXPORT void dsp_pickup_init(dsp_pickup *p, int kind, float g, float lows) { p->kind = kind; p->g = g; p->lows = lows; p->a1 = 0; p->a2 = 0; }
+struct dsp_pickup { int kind; float g, a1, a2, lows; };
+unsigned dsp_pickup_size(void) { return sizeof(dsp_pickup); }
+void dsp_pickup_init(dsp_pickup *p, int kind, float g, float lows) { p->kind = kind; p->g = g; p->lows = lows; p->a1 = 0; p->a2 = 0; }
 /* the two samples before the next one */
-EXPORT void dsp_pickup_past(dsp_pickup *p, float before, float last) { p->a2 = before; p->a1 = last; }
-EXPORT void dsp_pickup_run(dsp_pickup *p, float *x, unsigned n) {
+void dsp_pickup_past(dsp_pickup *p, float before, float last) { p->a2 = before; p->a1 = last; }
+void dsp_pickup_run(dsp_pickup *p, float *x, unsigned n) {
   float a1 = p->a1, a2 = p->a2;
   const float g = p->g, lows = p->lows;
   for (unsigned i = 0; i < n; i++) {
@@ -57,24 +57,24 @@ EXPORT void dsp_pickup_run(dsp_pickup *p, float *x, unsigned n) {
 
 /* ---- a string instrument's amp: filters, one or two clipping stages (two at twice the rate), filters ---- */
 #define AMP_BQ 16
-typedef struct {
+struct dsp_amp {
   dsp_bq f[AMP_BQ];            /* pre[npre], os[nos] (around the clipping, at twice the rate), post[npost] */
   double z[2 * AMP_BQ];
   int npre, nos, npost, stages;
   double g, bias, b0, post, in, out;
-} dsp_amp;
-EXPORT unsigned dsp_amp_size(void) { return sizeof(dsp_amp); }
-EXPORT void dsp_amp_reset(dsp_amp *a) { for (int i = 0; i < 2 * AMP_BQ; i++) a->z[i] = 0; }
-EXPORT void dsp_amp_cfg(dsp_amp *a, int npre, int nos, int npost, int stages, double g, double bias, double post, double in, double out) {
+};
+unsigned dsp_amp_size(void) { return sizeof(dsp_amp); }
+void dsp_amp_reset(dsp_amp *a) { for (int i = 0; i < 2 * AMP_BQ; i++) a->z[i] = 0; }
+void dsp_amp_cfg(dsp_amp *a, int npre, int nos, int npost, int stages, double g, double bias, double post, double in, double out) {
   a->npre = npre; a->nos = nos; a->npost = npost; a->stages = stages;
   a->g = g; a->bias = bias; a->b0 = dsp_tanh(bias); a->post = post; a->in = in; a->out = out;
 }
-EXPORT void dsp_amp_bq(dsp_amp *a, int k, double b0, double b1, double b2, double a1, double a2) {
+void dsp_amp_bq(dsp_amp *a, int k, double b0, double b1, double b2, double a1, double a2) {
   if (k < 0 || k >= AMP_BQ) return;
   a->f[k].b0 = b0; a->f[k].b1 = b1; a->f[k].b2 = b2; a->f[k].a1 = a1; a->f[k].a2 = a2;
 }
 /* x in place: in gain, the amp, out gain */
-EXPORT void dsp_amp_run(dsp_amp *a, float *x, unsigned n) {
+void dsp_amp_run(dsp_amp *a, float *x, unsigned n) {
   const int np = a->npre, no = a->nos, nq = a->npost;
   for (unsigned i = 0; i < n; i++) {
     double v = x[i] * a->in;
@@ -100,26 +100,26 @@ EXPORT void dsp_amp_run(dsp_amp *a, float *x, unsigned n) {
   }
 }
 
-/* ---- streaming sample-rate converter: windowed sinc from a polyphase table (made in JavaScript) ---- */
+/* ---- streaming sample-rate converter: windowed sinc from a polyphase table (dsp.cpp makes it) ---- */
 #define RS_TAPS 32
 #define RS_PHASES 256
 #define RS_HIST 16384
-#define RS_IN 4096                 /* the most input one call takes (dsp.js splits longer) */
-typedef struct {
+#define RS_IN 4096                 /* the most input one call takes (dsp.cpp splits longer) */
+struct dsp_rs {
   float table[(RS_PHASES + 1) * RS_TAPS];
   float hist[RS_HIST];
   double pos, step;
   unsigned len;
-} dsp_rs;
-EXPORT unsigned dsp_rs_size(void) { return sizeof(dsp_rs); }
-EXPORT unsigned dsp_rs_in_max(void) { return RS_IN; }
-EXPORT float *dsp_rs_table(dsp_rs *r) { return r->table; }
-EXPORT void dsp_rs_init(dsp_rs *r, double step) {
+};
+unsigned dsp_rs_size(void) { return sizeof(dsp_rs); }
+unsigned dsp_rs_in_max(void) { return RS_IN; }
+float *dsp_rs_table(dsp_rs *r) { return r->table; }
+void dsp_rs_init(dsp_rs *r, double step) {
   r->step = step; r->len = RS_TAPS; r->pos = RS_TAPS;
   for (unsigned i = 0; i < RS_HIST; i++) r->hist[i] = 0;
 }
 /* n <= RS_IN inputs; writes up to ceil(n/step) + 2 outputs; returns how many */
-EXPORT unsigned dsp_rs_push(dsp_rs *r, const float *x, unsigned n, float *out) {
+unsigned dsp_rs_push(dsp_rs *r, const float *x, unsigned n, float *out) {
   if (n > RS_IN) n = RS_IN;
   float *all = r->hist;
   for (unsigned i = 0; i < n; i++) all[r->len + i] = x[i];
@@ -152,16 +152,16 @@ EXPORT unsigned dsp_rs_push(dsp_rs *r, const float *x, unsigned n, float *out) {
 
 /* ---- look-ahead peak limiter, stereo-linked ---- */
 #define LIM_MAX 2048
-typedef struct {
+struct dsp_lim {
   float dl[2][LIM_MAX];
   float qg[LIM_MAX + 2];
   long long qt[LIM_MAX + 2];
   long long t;
   int L, di, qh, qn;
   float ceiling, g, att, rel, minGain;
-} dsp_lim;
-EXPORT unsigned dsp_lim_size(void) { return sizeof(dsp_lim); }
-EXPORT int dsp_lim_init(dsp_lim *z, int L, float ceiling, float att, float rel) {
+};
+unsigned dsp_lim_size(void) { return sizeof(dsp_lim); }
+int dsp_lim_init(dsp_lim *z, int L, float ceiling, float att, float rel) {
   if (L < 1) L = 1;
   if (L > LIM_MAX) L = LIM_MAX;
   z->L = L; z->ceiling = ceiling; z->att = att; z->rel = rel;
@@ -169,15 +169,15 @@ EXPORT int dsp_lim_init(dsp_lim *z, int L, float ceiling, float att, float rel) 
   for (int c = 0; c < 2; c++) for (int i = 0; i < LIM_MAX; i++) z->dl[c][i] = 0;
   return L;
 }
-EXPORT float dsp_lim_min(dsp_lim *z, int clear) { const float m = z->minGain; if (clear) z->minGain = 1; return m; }
-EXPORT float dsp_lim_gain(dsp_lim *z) { return z->g; }
+float dsp_lim_min(dsp_lim *z, int clear) { const float m = z->minGain; if (clear) z->minGain = 1; return m; }
+float dsp_lim_gain(dsp_lim *z) { return z->g; }
 static inline float dsp_knee(float x) {
   const float a = x < 0 ? -x : x;
   if (a < 0.97f) return x;
   const float y = 0.97f + 0.03f * (float)dsp_tanh((a - 0.97f) / 0.03f);
   return x < 0 ? -y : y;
 }
-EXPORT void dsp_lim_run(dsp_lim *z, float *l, float *r, unsigned n) {
+void dsp_lim_run(dsp_lim *z, float *l, float *r, unsigned n) {
   const int L = z->L, Q = L + 2;
   for (unsigned i = 0; i < n; i++) {
     const float a = l[i], b = r[i];
@@ -202,15 +202,15 @@ EXPORT void dsp_lim_run(dsp_lim *z, float *l, float *r, unsigned n) {
 /* ---- the master bus: a small room (Freeverb's combs and allpasses), a DC blocker, the gain, the limiter ---- */
 #define ROOM_LEN 8192
 typedef struct { float b[ROOM_LEN]; int n, i; float f; } dsp_line;
-typedef struct {
+struct dsp_bus {
   dsp_line c[2][8], a[2][4];
   float fb, damp, send, gain;
   float x1[2], y1[2];
   dsp_lim lim;
-} dsp_bus;
-EXPORT unsigned dsp_bus_size(void) { return sizeof(dsp_bus); }
-EXPORT dsp_lim *dsp_bus_lim(dsp_bus *b) { return &b->lim; }
-EXPORT void dsp_bus_init(dsp_bus *b, float sr) {
+};
+unsigned dsp_bus_size(void) { return sizeof(dsp_bus); }
+dsp_lim *dsp_bus_lim(dsp_bus *b) { return &b->lim; }
+void dsp_bus_init(dsp_bus *b, float sr) {
   static const int combs[8] = { 1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617 }, aps[4] = { 556, 441, 341, 225 };
   const float k = sr / 44100.0f;
   for (int ch = 0; ch < 2; ch++) {
@@ -228,9 +228,9 @@ EXPORT void dsp_bus_init(dsp_bus *b, float sr) {
   }
   b->fb = 0.8f; b->damp = 0.3f; b->send = 0.15f; b->gain = 1;
 }
-EXPORT void dsp_bus_set(dsp_bus *b, float gain, float send) { b->gain = gain; b->send = send; }
+void dsp_bus_set(dsp_bus *b, float gain, float send) { b->gain = gain; b->send = send; }
 /* l, r: the dry mix, in place; wet: the mono send to the room (before b->send) */
-EXPORT void dsp_bus_run(dsp_bus *b, float *l, float *r, const float *wet, unsigned n) {
+void dsp_bus_run(dsp_bus *b, float *l, float *r, const float *wet, unsigned n) {
   for (unsigned i = 0; i < n; i++) {
     const float x = wet[i] * b->send;
     for (int ch = 0; ch < 2; ch++) {
