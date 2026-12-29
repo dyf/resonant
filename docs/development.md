@@ -172,7 +172,7 @@ test/
   meant to alter one records them again: `RESONANT_RECORD=1 node --test test/runtime/kick.test.js`, then read the diff.
 - **Simulation rate:** the resampler keeps a tone's pitch and level; the drum
   and the cymbal have the same strongest partial (within 2%), loudness and decay
-  at 40 kHz as at 48 kHz; changing the cymbal's step count mid-ring makes no click.
+  at 40 kHz as at 48 kHz; changing the cymbal's step count mid-ring makes no click and no hiss.
 - **Hi-hat:** the GPU kernel matches the CPU engine open, closed, through a
   chick and with the crash on; open, only the air reaches the bottom cymbal;
   open rings longer than half-open or closed; the foot makes a chick; stable

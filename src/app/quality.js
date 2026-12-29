@@ -10,31 +10,37 @@ export const QUALITY = {
    {
     "backend": "cpu",
     "G": 36,
-    "err": 6.34,
+    "err": 5.62,
+    "cost": 0.66
+   },
+   {
+    "backend": "cpu",
+    "G": 44,
+    "err": 4.19,
+    "cost": 0.87
+   },
+   {
+    "backend": "cpu",
+    "G": 48,
+    "err": 3.68,
     "def": true,
     "cost": 1.0
    },
    {
     "backend": "cpu",
-    "G": 44,
-    "err": 3.07,
-    "cost": 1.37
-   },
-   {
-    "backend": "cpu",
     "G": 52,
-    "err": 1.83,
-    "cost": 2.27
+    "err": 2.39,
+    "cost": 1.14
    },
    {
     "backend": "gpu",
     "G": 36,
-    "err": 6.27
+    "err": 6.41
    },
    {
     "backend": "gpu",
     "G": 48,
-    "err": 2.08,
+    "err": 2.13,
     "def": true
    }
   ],
@@ -42,31 +48,37 @@ export const QUALITY = {
    {
     "backend": "cpu",
     "G": 36,
-    "err": 4.39,
+    "err": 3.64,
+    "cost": 0.66
+   },
+   {
+    "backend": "cpu",
+    "G": 44,
+    "err": 2.11,
+    "cost": 0.87
+   },
+   {
+    "backend": "cpu",
+    "G": 48,
+    "err": 3.16,
     "def": true,
     "cost": 1.0
    },
    {
     "backend": "cpu",
-    "G": 44,
-    "err": 1.98,
-    "cost": 1.79
-   },
-   {
-    "backend": "cpu",
     "G": 52,
-    "err": 0.91,
-    "cost": 2.37
+    "err": 1.36,
+    "cost": 1.14
    },
    {
     "backend": "gpu",
     "G": 36,
-    "err": 4.43
+    "err": 4.47
    },
    {
     "backend": "gpu",
     "G": 48,
-    "err": 1.99,
+    "err": 2.02,
     "def": true
    }
   ],
@@ -74,15 +86,21 @@ export const QUALITY = {
    {
     "backend": "cpu",
     "G": 72,
-    "err": 2.79,
+    "err": 3.21,
     "def": true,
     "cost": 1.0
    },
    {
     "backend": "cpu",
     "G": 80,
-    "err": 2.37,
-    "cost": 1.28
+    "err": 2.64,
+    "cost": 1.2
+   },
+   {
+    "backend": "cpu",
+    "G": 88,
+    "err": 2.83,
+    "cost": 1.4
    },
    {
     "backend": "gpu",
@@ -183,12 +201,12 @@ export const QUALITY = {
    "32000": 1.33
   },
   "crash": {
-   "40000": 0.28,
-   "32000": 0.31
+   "40000": 0.32,
+   "32000": 0.26
   },
   "ride": {
-   "40000": 0.23,
-   "32000": 0.37
+   "40000": 0.22,
+   "32000": 0.4
   },
   "drum": {
    "40000": 0.05,

@@ -219,8 +219,8 @@ stems (with `stems=True`), the observations and inspections asked for, the rate,
 (`resonant pieces --controls`) and `level` (dB, -60 to 12: its fader in the mix), `pan` (-1 left to 1 right), `backend`, `mic`, `gridSize`, `simRate` (32,000 to 192,000 Hz), and `physics`, its physical values by name
 (`docs/fitting.md`); a `set` event may name the
 master's `vol` and `room` too. On the CPU an offline render gives the cymbals finer grids than the
-page plays live (`.fine` in `runtime/src/*_spec.cpp`, else the GPU's grid: hi-hat 88, crash and ride 64; the GPU plays the
-hi-hat and the cymbals on 48 live, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
+page plays live (`.fine` in `runtime/src/*_spec.cpp`, else the GPU's grid: hi-hat 128, crash and ride 64; the page plays the
+hi-hat on 72 live and the cymbals on 48, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
 `gridSize={"cpu": 44}` chooses another (the GPU takes an even one, the hi-hat a multiple of 4: the next below). The snare has no grid: its size is how high its bottom head goes, in kHz (17 offline, 6 live to
 begin with; `gridSize={"cpu": 8}`: 8). Only the grid instruments (the cymbals, hi-hat and shaped drum) have a GPU engine: the others play on the CPU even with `backend="gpu"`. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
@@ -346,7 +346,7 @@ Still short of the real ones:
 - The hi-hat's foot thumps at 100 Hz, about 17 dB louder than a real one from 0.2 to 0.4 s after it shuts.
 - The hi-hat's loudest single tones are not the recorded one's (590 and 1120 Hz open, where that has 1370 and 4460).
 - On the 72² grid the page plays it on, the hi-hat is duller above about 8 kHz than offline.
-- On the 36² grid the page plays them on without a GPU, the crash and ride lose most of their sizzle, above about 8 kHz.
+- On the 48² grid the page plays them on, the crash is about 4 dB short from 4 kHz up, and 5 at 14 kHz without a GPU.
 - The piano's wash, what sounds between a note's tones, is about right as the hammer lands, then dies away too soon: from 0.3 to 0.8 s
   it is 10 to 30 dB short above 1 kHz. Its lowest octave has 5 to 10 dB too much at 250 Hz, and over 1 kHz.
 - Several of the piano's values ended at the end of what a real one's can be: its dampers' strength at the top, length, place
@@ -364,9 +364,9 @@ On a Ryzen 9 9900X (24 threads), best of 2, `examples/groove.json` (6 s) renders
 
 | | all threads | one |
 | --- | --- | --- |
-| At the grids the page plays on a CPU (hi-hat 72², crash 36²) | 3.9 s | 9.9 s |
-| Its hi-hat alone | 2.0 s | 4.1 s |
-| Offline (the default) | 6.8 s | |
-| Offline, `gridSize={"cpu": 72}` on the hi-hat | 4.2 s | |
+| At the grids the page plays on a CPU (hi-hat 72², crash and ride 48²) | 3.7 s | 9.0 s |
+| Its hi-hat alone | 1.6 s | 2.9 s |
+| Offline (the default) | 6.7 s | |
+| Offline, `gridSize={"cpu": 72}` on the hi-hat | 4.1 s | |
 
 The hi-hat is the slowest voice, so its rows are split across threads.
