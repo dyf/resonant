@@ -158,15 +158,14 @@ void touch(HihatState &S, float rod, const float *u, float *next, const Part &pa
 
 template <Touch TOUCH>
 void sweep(HihatState &S, const Pushes &pushes, float mu2, const Rod &rod, const float *u, float *next, const Part &part) {
-  const Cell G = S.G;
   const HihatIn in = S.in;
   const float press = pushes.finger, acceleration = rod.acceleration;
   // pressed together, the pair stops sooner: not until the rod is down to where the rims meet, fully from half a millimetre below
   const float pressed = in.sc * least(1.0f, most(0.0f, -rod.place / (0.5f * MM)));
-  sweepCells(S, next, part.from(BANDS), part.to(BANDS), CELL(auto plate, Cell i, Cell j, Cell k, float &give) {
+  sweepCells(S, u, next, part.from(BANDS), part.to(BANDS), CELL(auto plate, Cell i, Cell j, Cell k, const Bent &bent, float &give) {
     const float c = u[k], finger = TOUCH == Touch::none ? 0.0f : S.finger[k];
     const float loss = in.s0 + in.fdamp * finger + pressed, yields = 1.0f / (1.0f + loss), moved = c - next[k];
-    float moves = (1.0f - loss) * moved + metal(S, in, mu2, u, k, G), pushed = S.push[k] - press * finger;
+    float moves = (1.0f - loss) * moved + metal(S, in, mu2, u, k, bent), pushed = S.push[k] - press * finger;
     if constexpr (TOUCH == Touch::hits) pushed -= struckBy(in, pushes, i, j);
     if constexpr (plate == 0) {   // the top one's middle is on the clutch's felts, which spring back at once and, some of it, a little late
       const float held = S.clamp[k];

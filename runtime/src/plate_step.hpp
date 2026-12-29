@@ -37,35 +37,54 @@ template <class State, class F> [[gnu::always_inline]] inline void eachCellOf(co
 
 struct Bent { float lap, bend; };
 /**
- * The Laplacian at u[k], and the force of the plate's bending there: the Laplacian of dk times the Laplacian (dk: how stiff each cell
- * is), less (1 - nu) of its twisting, nu 0.3. Without the twisting it would be a plate where any shape whose Laplacian is 0 bends
- * for nothing: a free rim would flap in those. dxx(dk dyy u) + dyy(dk dxx u) - 2 dxy(dk dxy u), the last at the cells' corners (dk
- * averaged over the four cells round each): 0 where dk is even, it holds the rim where dk falls to 0.
+ * The Laplacian at each cell, and the force of the plate's bending there: d2x(D (xx + nu yy)) + d2y(D (yy + nu xx)) + 2 (1 - nu) dxy(D xy),
+ * with xx, yy and xy how the plate curves each way, D how stiff each cell is, nu 0.3. The first two are the moments that bend it, at
+ * the cells; the last the one that twists it, at the cells' corners (D averaged over the four cells round each). Without the twisting it
+ * would be a plate where any shape whose Laplacian is 0 bends for nothing: a free rim would flap in those. It holds the rim where D
+ * falls to 0.
+ *
+ * Each moment is worked out once, a row at a time, just ahead of the cells that it pushes on.
  */
-[[gnu::always_inline]] inline Bent bentAt(const float *u, const float *dk, Cell k, Cell G) {
-#pragma clang fp reassociate(off)   // (summed as written: in the order clang picks, a hi-hat takes 3% longer)
-  const float c = u[k], l = u[k - 1], r = u[k + 1], d = u[k - G], t = u[k + G];
-  const float LU = u[k + G - 1], LD = u[k - G - 1], RU = u[k + G + 1], RD = u[k - G + 1];
-  const float D = dk[k], Dl = dk[k - 1], Dr = dk[k + 1], Dd = dk[k - G], Dt = dk[k + G];
-  const float lap = l + r + d + t - 4.0f * c;
-  const float bi = Dl * (u[k - 2] + c + LU + LD - 4.0f * l) + Dr * (u[k + 2] + c + RU + RD - 4.0f * r) +
-                   Dd * (u[k - 2 * G] + c + LD + RD - 4.0f * d) + Dt * (u[k + 2 * G] + c + LU + RU - 4.0f * t) - 4.0f * D * lap;
-  const float yyL = LU + LD - 2.0f * l, yyR = RU + RD - 2.0f * r, yyC = t + d - 2.0f * c;
-  const float xxD = RD + LD - 2.0f * d, xxT = RU + LU - 2.0f * t, xxC = l + r - 2.0f * c;
-  const float q11 = 0.25f * (D + Dr + Dt + dk[k + G + 1]) * (RU - r - t + c);
-  const float q01 = 0.25f * (D + Dl + Dt + dk[k + G - 1]) * (t - LU - c + l);
-  const float q10 = 0.25f * (D + Dr + Dd + dk[k - G + 1]) * (r - c - RD + d);
-  const float q00 = 0.25f * (D + Dl + Dd + dk[k - G - 1]) * (c - l - d + LD);
-  const float twist = Dl * yyL + Dr * yyR - 2.0f * D * yyC + Dd * xxD + Dt * xxT - 2.0f * D * xxC - 2.0f * (q11 - q01 - q10 + q00);
-  return {lap, bi - 0.7f * twist};
-}
+class Moments {
+ public:
+  /** Those of row j, and of the corners between it and row j + 1, for the cells [from, to). */
+  [[gnu::always_inline]] inline void work(const PlateState &S, const float *u, Cell j, Cell from, Cell to) {
+    const Cell G = S.G, row = j * G;
+    float *lap = lap_[j % 3], *across = across_[j % 3], *down = down_[j % 3], *twist = twist_[j % 3];
+    const float *D = S.dk, *corner = S.corner;
+    ALONG_ROW
+    for (Cell i = from; i < to; i++) {
+      const Cell k = row + i;
+      const float c = u[k], r = u[k + 1], t = u[k + G], xx = (u[k - 1] - c) + (r - c), yy = (u[k - G] - c) + (t - c);
+      lap[i] = xx + yy;
+      across[i] = D[k] * (xx + 0.3f * yy);
+      down[i] = D[k] * (yy + 0.3f * xx);
+      twist[i] = corner[k] * ((u[k + G + 1] - t) - (r - c));
+    }
+  }
+  /** Row j's, once rows j - 1 to j + 1 are worked out: at(i). */
+  struct Row {
+    const float *lap, *across, *above, *down, *below, *twist, *twistAbove;
+    [[gnu::always_inline]] inline Bent at(Cell i) const {
+      return {lap[i], (across[i - 1] - across[i]) + (across[i + 1] - across[i]) + (above[i] - down[i]) + (below[i] - down[i]) +
+                          (twist[i] - twist[i - 1]) - (twistAbove[i] - twistAbove[i - 1])};
+    }
+  };
+  Row row(Cell j) const {
+    const Cell a = (j - 1) % 3, b = j % 3, c = (j + 1) % 3;
+    return {lap_[b], across_[b], down_[a], down_[b], down_[c], twist_[b], twist_[a]};
+  }
+
+ private:
+  static constexpr Cell WIDE = GRID_MOST + 16;
+  alignas(64) float lap_[3][WIDE], across_[3][WIDE], down_[3][WIDE], twist_[3][WIDE];
+};
 
 /**
  * What the metal itself does to a cell in a step (its bending, what it loses, its curve's spring), and what it remembers of it.
  * The heat a bend drives across the plate follows it only so fast, and what it lags by is lost.
  */
-[[gnu::always_inline]] inline float metal(PlateState &S, const PlateIn &in, float mu2, const float *u, Cell k, Cell G) {
-  const Bent b = bentAt(u, S.dk, k, G);
+[[gnu::always_inline]] inline float metal(PlateState &S, const PlateIn &in, float mu2, const float *u, Cell k, const Bent &b) {
   const bool plate = S.dk[k] > 0.0f;   // (the ring outside the rim loses nothing by pitch: its Laplacian reaches past the metal)
   const float s1 = plate ? in.s1 : 0.0f, s2 = plate ? in.s2 : 0.0f;
   const float force = -mu2 * b.bend - in.hd * (b.bend - S.hb[k]) + s1 * (b.lap - S.lp[k]) - s2 * (b.bend - S.bp[k]) - in.sh * (u[k] - S.wh[k]);
@@ -76,21 +95,43 @@ struct Bent { float lap, bend; };
   return force;
 }
 
-/** A step of the cells in bands [from, to): cell(plate, i, j, k, give) says where each goes, and how far a push would have moved it (give).
- * `next` holds where it was. (Not the two as one struct: clang packs a pair of floats into an integer, and that costs a tenth here.) */
-template <class State, class F>
-[[gnu::always_inline]] inline void sweepCells(State &S, float *next, unsigned from, unsigned to, F &&cell) {
-  const Cell G = S.G;
+template <class State> void restSums(State &S, unsigned from, unsigned to) {
   for (unsigned b = from; b < to; b++)
-    eachPlate(S, CELL(auto plate) {
+    for (int p = 0; p < 2; p++) S.sums[b].along[p] = S.sums[b].give[p] = 0;
+}
+
+/** A step of the cells in bands [from, to): cell(plate, i, j, k, bent, give) says where each goes, and how far a push would have moved it
+ * (give). `next` holds where it was. (Not the two as one struct: clang packs a pair of floats into an integer, and that costs a tenth here.) */
+template <class State, class F>
+[[gnu::always_inline]] inline void sweepCells(State &S, const float *u, float *next, unsigned from, unsigned to, F &&cell) {
+  const Cell G = S.G;
+  if (S.band[from] == S.band[to]) return restSums(S, from, to);
+  eachPlate(S, CELL(auto plate) {
+    Moments moments;
+    // what the cells of rows j - 1 to j + 1 need of row j
+    const auto work = [&](Cell j) {
+      Cell a = G, z = 0;
+      for (Cell r = j - 1; r <= j + 1; r++) {
+        const Span row = columnsOf(S, plate, r);
+        if (row.to > row.from) { a = least(a, row.from); z = most(z, row.to); }
+      }
+      if (z <= a) return;
+      a -= 1;
+      moments.work(S, u, j, a, a + (z + 1 - a + LANES - 1) / LANES * LANES);
+    };
+    work(S.band[from] - 1);
+    work(S.band[from]);
+    for (unsigned b = from; b < to; b++) {
       float along = 0, give = 0;
       for (Cell j = S.band[b]; j < S.band[b + 1]; j++) {
+        work(j + 1);
         const Span row = columnsOf(S, plate, j);
+        const Moments::Row bent = moments.row(j);
         ALONG_ROW
         for (Cell i = row.from; i < row.to; i++) {
           const Cell k = j * G + i;
           float gives;
-          const float at = cell(plate, i, j, k, gives) * S.mask[k], pull = S.pull[k];
+          const float at = cell(plate, i, j, k, bent.at(i), gives) * S.mask[k], pull = S.pull[k];
           along += pull * (at - next[k]);
           give += gives * pull * pull;
           S.give[k] = gives;
@@ -99,7 +140,8 @@ template <class State, class F>
       }
       S.sums[b].along[plate] = along;
       S.sums[b].give[plate] = give;
-    });
+    }
+  });
 }
 
 // ---- stretching ----
@@ -485,6 +527,8 @@ inline void restPlates(PlateState &S) {
     S.lp[i] = S.bp[i] = S.hb[i] = S.wh[i] = S.dw[i] = S.qx[i] = S.qy[i] = S.pull[i] = 0;
     S.give[i] = 1;
   }
+  const Cell G = S.G;
+  for (Cell i = 0; i < NN; i++) S.corner[i] = i + G + 1 < NN ? 1.4f * 0.25f * (S.dk[i] + S.dk[i + 1] + S.dk[i + G] + S.dk[i + G + 1]) : 0.0f;
   for (StretchState &p : S.stretch.at) { p.r = stretchOf(0, 0); p.square = 0; }
   for (float &w : S.shapesWere.at) w = 0;
   S.sticks[0] = {};

@@ -93,6 +93,7 @@ struct BandSums { float along[2], give[2], touch[2], square[2][2]; };
 /** What a cymbal and a hi-hat keep alike. */
 struct PlateState : GridState {
   Field dk;                                      // each cell's stiffness over the bell's; 0: the ring outside the metal
+  Field corner;                                  // 1.4 times its mean over the four cells round each one's lower right corner
   Field lp, bp, hb;                              // a step ago: the Laplacian, the bending; the bending whose heat has flowed
   Field wh, dw;                                  // the smooth part of the bending, and what it grows by a step
   // the stretching: the metal's strain times its slope, its push on a cell, how far a push moves a cell
