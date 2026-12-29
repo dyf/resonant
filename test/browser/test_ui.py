@@ -97,10 +97,12 @@ def test_production_page_has_no_benchmark(page, server):
 
 def test_dev_benchmark_runs(page, server):
     page.goto(f'{server}/dist/resonant-dev.html#engine=gpu&bench')
-    page.wait_for_function('() => { const p = document.querySelector("pre"); return p && p.textContent.includes("Kick CPU at 40"); }', timeout=300000)
+    page.wait_for_function('() => { const p = document.querySelector("pre"); return p && /^(done|failed)/m.test(p.textContent); }', timeout=300000)
     text = page.inner_text('pre')
-    for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU crash', 'Cymbal GPU no wash', 'Cymbal CPU', 'Kick CPU']:
+    for line in ['Drum GPU full', 'Drum CPU', 'Cymbal GPU crash', 'Cymbal GPU no wash', 'Cymbal CPU', 'Kick CPU', 'Snare CPU', 'Guitar CPU', 'Piano CPU',
+                 'Whole band, no GPU']:
         assert line in text, text
+    assert 'SILENT' not in text, text                      # (the bass and guitar were struck, not played, and timed at rest)
     # each rate is the one simulated (it was the page's 48 kHz throughout), as the voice says it ran
     for piece in ('Cymbal', 'Hi-hat'):
         for fs in (48, 40):
