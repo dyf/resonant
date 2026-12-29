@@ -364,9 +364,9 @@ On a Ryzen 9 9900X (24 threads), best of 2, `examples/groove.json` (6 s) renders
 
 | | all threads | one |
 | --- | --- | --- |
-| At the grids the page plays on a CPU (hi-hat 72², crash 36²) | 3.3 s | 10.0 s |
-| Its hi-hat alone | 2.5 s | 5.7 s |
-| Offline (the default) | 12.0 s | |
-| Offline, `gridSize={"cpu": 72}` on the hi-hat | 6.3 s | |
+| At the grids the page plays on a CPU (hi-hat 72², crash 36²) | 3.9 s | 9.9 s |
+| Its hi-hat alone | 2.0 s | 4.1 s |
+| Offline (the default) | 6.8 s | |
+| Offline, `gridSize={"cpu": 72}` on the hi-hat | 4.2 s | |
 
 The hi-hat is the slowest voice, so its rows are split across threads.

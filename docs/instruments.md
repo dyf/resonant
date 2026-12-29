@@ -391,7 +391,11 @@ does their pickup and rate conversion, so the page does no per-sample work.
   the least CPU, while there is room; overloaded for three seconds (the busiest thread above 90%, or all of them
   above 85%; the GPU busy for more than 95% of the time, by its own clock where the browser tells it), it steps the busiest piece's grid down, moves it
   (a grid) to the GPU, or lowers the simulation rate, and keeps it so until the engine choice changes. A piece no setting lets a CPU thread play in time is left as it is, and the page says so: the hi-hat
-  without a GPU, which takes 1.7 to 2 times real time on its smallest grid (72×72; Ryzen 9 9900X).
+  without a GPU. On its smallest grid (72×72) one browser thread of a Ryzen 9 9900X makes 0.70 (shut) to 0.79 (open) of the sound in
+  the time it lasts at 48 kHz, and 0.84 to 0.95 at 40 kHz. The grid needs 72,600 steps a second to stay stable, two steps a sample
+  at 36.6 kHz at the least, and that gives 0.93 to 1.04: too little to play without gaps. Fused multiply-add (relaxed SIMD) adds 3 to 7%. More
+  threads would do it, as natively, but they need shared memory, which a browser gives only to pages served with two
+  headers (cross-origin isolation), never to a file opened from disk.
 - **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
   map: kick, snare and side stick and rim shot, the six tom notes (two to each tom), hi-hat closed, open and
   pedal, crash, china and splash, ride and bell. Controller 4 moves the hi-hat pedal. Each stroke is placed on the audio
