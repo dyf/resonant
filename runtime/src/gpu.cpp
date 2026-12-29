@@ -218,6 +218,13 @@ unsigned GpuEngine::maxGrid(const Spec &spec) const {
   return G;
 }
 
+bool GpuEngine::corrects(const Spec &spec, unsigned G) const {
+  return spec.control.longSteps && wgsl::workgroupFloats(wgsl::kindOf(spec), G, kitWG(), true) * 4 <= workgroupBytes;
+}
+unsigned GpuEngine::stepsFor(const Spec &spec, const Setting &ui, double fs, const Grid &grid) const {
+  return corrects(spec, grid.G) ? longStepsFor(spec, ui, fs, grid.R) : resonant::stepsFor(spec, ui, fs, grid.R);
+}
+
 /* ------------------------------ the kit ------------------------------ */
 
 GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
@@ -226,7 +233,7 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   k->G = grid.G;
   k->NN = unsigned(grid.NN);
   k->NI = unsigned(grid.ix.size());
-  k->voice = {wgsl::kindOf(spec), k->G, k->NI, {}};
+  k->voice = {wgsl::kindOf(spec), k->G, k->NI, {}, corrects(spec, k->G)};
   k->split = k->voice.kind == wgsl::Kind::hihat;
   k->order = wgsl::cellOrder(grid, k->voice.kind);
   if (spec.stick) k->grid = spec.plate > 0 ? plateGrid(grid, spec.plate) : grid;   // what the microphone's tables are for
@@ -468,7 +475,7 @@ void GpuEngine::put(GpuKernel *k, int region, std::size_t off, const void *data,
 }
 
 void GpuEngine::restCoupling(GpuKernel *k) {
-  const float v[4] = {float(std::sqrt(2 * VK_EPS)), 1, -1, 0};   // r, (nothing), the strength r is for (-1: none yet), sum q^2
+  const float v[4] = {float(std::sqrt(2 * VK_EPS)), -1, -1, 0};   // r, what the bending was corrected for (-1: at rest), the strength r is for (-1: none yet), sum q^2
   for (unsigned p = 0; p < (k->split ? 2u : 1u); p++) put(k, wgsl::ST, std::size_t(k->NN) * 12 + 16 * p, v, sizeof v);
 }
 

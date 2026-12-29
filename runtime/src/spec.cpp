@@ -41,7 +41,7 @@ unsigned stepsFor(const Spec &spec, const Setting &ui, double fs, double R) {
   return unsigned(spec.control.steps(controlInputs(spec, ui).data(), fs, R));
 }
 
-unsigned cpuStepsFor(const Spec &spec, const Setting &ui, double fs, double R) {
+unsigned longStepsFor(const Spec &spec, const Setting &ui, double fs, double R) {
   const double n = spec.control.longSteps ? spec.control.longSteps(controlInputs(spec, ui).data(), fs, R) : 0;
   return n > 0 ? unsigned(n) : stepsFor(spec, ui, fs, R);
 }

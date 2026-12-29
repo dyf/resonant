@@ -36,10 +36,10 @@ class GpuGridVoice : public Voice {
     busy = false;
     return true;
   }
-  unsigned stepsAt(double fs) const override { return stepsFor(spec_, ui_->setting(def), fs, grid_.R); }
+  unsigned stepsAt(double fs) const override { return gpu_.stepsFor(spec_, ui_->setting(def), fs, grid_); }
   unsigned maxGrid() const override { return gpu_.maxGrid(spec_); }
   void update() override {
-    const unsigned K = stepsFor(spec_, ui_->setting(def), fs_, grid_.R);
+    const unsigned K = gpu_.stepsFor(spec_, ui_->setting(def), fs_, grid_);
     // the step length changes: the grid is retimed (queued between batches), keeping the motion
     if (K != K_ && !busy) gpu_.retime(double(K) / K_, kernel_);
     const bool stepsChanged = K != K_;
@@ -114,7 +114,7 @@ class GpuGridVoice : public Voice {
     grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""), ownValues(spec_, ui_->setting(def)));
     fs_ = ui_->num("simRate", NAN);
     pickup_.set(spec_.pickup, float(pickupGain(spec_.pickup, spec_.gain, REF_RATE, fs_)), pickupNear(spec_.nearHz, fs_));
-    K_ = stepsFor(spec_, ui_->setting(def), fs_, R);
+    K_ = gpu_.stepsFor(spec_, ui_->setting(def), fs_, grid_);
     P_ = paramsFor(spec_, ui_->setting(def), fs_, K_, R);
     mic_ = mic;
     ex_ = Excitation{};

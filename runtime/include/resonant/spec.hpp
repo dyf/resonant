@@ -109,10 +109,10 @@ using Setting = std::function<std::optional<double>(std::string_view)>;
 std::vector<double> ownValues(const Spec &spec, const Setting &ui);
 /** The control functions' inputs from settings, in order: the controls, then the physical values. */
 std::vector<double> controlInputs(const Spec &spec, const Setting &ui);
-/** Simulation steps per sample, that either engine can take. */
+/** Simulation steps per sample. */
 unsigned stepsFor(const Spec &spec, const Setting &ui, double fs, double R);
-/** And that the CPU takes: as few, or fewer. */
-unsigned cpuStepsFor(const Spec &spec, const Setting &ui, double fs, double R);
+/** And with the bending corrected for a long step (plate_step.hpp): as few, or fewer. The GPU has no room for that on its finest grids. */
+unsigned longStepsFor(const Spec &spec, const Setting &ui, double fs, double R);
 /** The parameters, in spec.params order. */
 std::vector<double> paramsFor(const Spec &spec, const Setting &ui, double fs, unsigned K, double R);
 

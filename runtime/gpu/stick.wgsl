@@ -8,5 +8,6 @@ const STICK_CONTACT = 0.02;   // s after landing that it may touch
 const BEND = 2u;
 const SWING = 13u;
 const LEFT = 96u;
+const RING_ROW = 107u;
 const KNOWN = 113u;
 const STICK_WORDS = 114u;

@@ -99,6 +99,10 @@ class GpuEngine {
 
   /** Largest grid side whose kernel fits in workgroup memory. */
   unsigned maxGrid(const Spec &spec) const;
+  /** Whether a grid of G cells across leaves room to correct a cymbal's bending for a long step (plate.wgsl). */
+  bool corrects(const Spec &spec, unsigned G) const;
+  /** Simulation steps per sample, on this grid. */
+  unsigned stepsFor(const Spec &spec, const Setting &ui, double fs, const Grid &grid) const;
   /** The kit's threads per workgroup. */
   unsigned kitWG() const { return WG < 512 || smallSubgroups ? 256 : 512; }
 
