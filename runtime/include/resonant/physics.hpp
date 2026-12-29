@@ -25,12 +25,15 @@ inline bool hasPhysics(const InstrumentDef &def) { return !physicsFields(def).em
 /** The setting each number is kept under: "physics.fB", "physics.mount.1". */
 std::string physicsKey(const PhysicsField &f, std::size_t i);
 
+/** A piece's physical values kept, each number under its own name. */
+void putPhysics(const InstrumentDef &def, Settings &s, const Json &values);
+
 /** Each field's numbers with these settings, as physicsFields has them (empty: this one hasn't it, a drum without wires say). */
 std::vector<std::vector<double>> physicsNow(const InstrumentDef &def, const Settings &ui);
 
 /** A drum's values as the engine takes them: the model's, the beater's (or stick's) contact, a full stroke's speed (m/s). */
 struct DrumPhysics {
-  KickParams P;
+  DrumParams P;
   Beater beater;
   double speed;
 };

@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 
+#include "resonant/json.hpp"
 #include "resonant/spec.hpp"
 
 namespace resonant {
@@ -24,9 +25,9 @@ struct DrumField {
 };
 constexpr double KG = 1e4;   // a loss or a stiffness with no natural most
 
-// (resonant/kick.hpp KickParams says more of each)
+// (resonant/drum.hpp DrumParams says more of each)
 #define ONE(name) [](D &d) -> S { return {&d.P.name, 1}; }, 1
-#define SOME(name) [](D &d) -> S { return d.P.name; }, std::tuple_size_v<decltype(KickParams::name)>
+#define SOME(name) [](D &d) -> S { return d.P.name; }, std::tuple_size_v<decltype(DrumParams::name)>
 const std::vector<DrumField> DRUM = {
     {"a", "m", 0.05, 0.6, "the heads' radius", ONE(a)},
     {"L", "m", 0.02, 1.5, "the shell's depth", ONE(L)},
@@ -219,9 +220,9 @@ std::string physicsKey(const PhysicsField &f, std::size_t i) {
 }
 
 DrumPhysics drumPhysics(std::string_view inst, const Settings &ui) {
-  DrumPhysics d{kickModelParams(inst, ui), kickBeater(inst, ui.num("hard", 0.8)), kickSpeed(inst, 1)};
+  DrumPhysics d{drumParams(inst, ui), drumBeater(inst, ui.num("hard", 0.8)), drumSpeed(inst, 1)};
   // the microphone placed is the one over the kit: close by the head is another
-  const bool close = ui.word("kmic", kickMicDefault(inst)) == "top";
+  const bool close = ui.word("kmic", drumMicDefault(inst)) == "top";
   for (const DrumField &f : DRUM) {
     if (close && f.id == "topMic") continue;
     const S at = f.at(d);
@@ -303,6 +304,15 @@ std::vector<std::vector<double>> physicsNow(const InstrumentDef &def, const Sett
   } else if (const Spec *s = spec(def.id))
     for (double v : ownValues(*s, ui.setting(def))) out.push_back({v});
   return out;
+}
+
+void putPhysics(const InstrumentDef &def, Settings &s, const Json &values) {
+  for (const auto &[k, v] : values.object()) {
+    const PhysicsField &f = *physicsField(def, k);
+    if (f.count == 1) s.set(physicsKey(f, 0), v.number());
+    else
+      for (std::size_t i = 0; i < f.count; i++) s.set(physicsKey(f, i), v.array().at(i).number());
+  }
 }
 
 }  // namespace resonant

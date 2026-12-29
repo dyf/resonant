@@ -158,7 +158,7 @@ if (fpos >= f(FDL)) { fpos = 0.0; }`,
 });
 
 /**
- * Snare wires on a part (runtime/src/kick.cpp wireModel): WIRES strings of POINTS points, their ends held WP past the head by the
+ * Snare wires on a part (runtime/src/drum_wires.cpp wireModel): WIRES strings of POINTS points, their ends held WP past the head by the
  * strainer. A point that would end the step beyond the head is pushed back: force = touch x depth + its loss, never a pull, all of
  * them at the step's end together, since a push at one point moves the head under the rest. That is solved in PASSES passes, each
  * stepping every force towards what its own depth asks (GS: small enough steps to settle), then on again by a share of the
@@ -206,7 +206,7 @@ if (QP) {
   const unsigned cb[5] = { e0, ce0, ce1, ce2, e1 };
   /* (rows of points ROW apart: whole vectors, what is past the row's end far off the head) */
   float hc[4][${QR}], pc[4][${QR}], gf[4][${QR}], de[4][${QR}], wq[4][${QR}], ff[4][${QR}], fo[4][${QR}], hr[${RP + ROW}] = {0}, pr[4][${RP + ROW}];
-  float eu[4096];   /* (no more: runtime/src/kick.cpp WIRED_MOST) */
+  float eu[4096];   /* (no more: runtime/src/drum_parts.hpp WIRED_MOST) */
   for (unsigned i = e0; i < e1; i++) eu[i - e0] = pa_step(u[i], up[i], K1[i], K2[i], 0.0f);
   #define SPREAD(o, g) wires_spread(NV, o, WV + (g)*${WIRES / 2}*NV, hr);
   #define GATHER(o, g) { const float *V_ = WV + (g)*${WIRES / 2}*NV; for (unsigned v = 0; v < NV; v++) { float A_[${ROW}] = {0}; for (unsigned l = 0; l < ${WIRES / 2}; l++) { const float v_ = V_[l*NV + v], *I_ = pc[g] + l*${ROW}; for (unsigned r = 0; r < ${ROW}; r++) A_[r] += v_*I_[r]; } for (unsigned r = 0; r < ${HP}; r++) (o)[v*${HP} + r] = A_[r]; } }

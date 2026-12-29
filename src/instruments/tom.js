@@ -3,13 +3,13 @@ import { kick } from './kick.js';
 import { slider, choice } from './controls.js';
 
 /**
- * Tom: two heads on a rigid shell, coupled through the air inside, radiating into the room (runtime/src/kick.cpp), at a
+ * Tom: two heads on a rigid shell, coupled through the air inside, radiating into the room (runtime/src/drum_model.cpp), at a
  * tom's size and struck by a drumstick. With all of the model's physics (whole): lugs not quite equally tight, the
  * bottom head and the air both ways round, each shape radiating as it does, the shell giving on its mount, the
  * plastic's loss and its friction as the head stretches, and the time sound takes from the head to the mic.
  *
  * Its values were fitted to recorded toms (Virtuosity Drums, a high and a low one, each struck hard and softly; the
- * stick, its speed and the mic too: runtime/src/instruments.cpp kickModelParams). Heard by a mic over the kit, as those
+ * stick, its speed and the mic too: runtime/src/instruments.cpp drumParams). Heard by a mic over the kit, as those
  * were, close over the head, or from a metre in front (the heads' pumping only).
  *
  * The stick lands where you click (keys and MIDI: a quarter of the way out, where drummers hit toms). Wood is stiff and

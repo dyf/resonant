@@ -1,5 +1,6 @@
 // The two-head drum: the kick, the toms and the snare. Its model (the physics as modes, their couplings, the mics) and
-// the engine that plays it on its assembly (src/parts/drum2.js).
+// the engine that plays it on its assembly (src/parts/drum2.js). In runtime/src: drum_head.cpp, drum_wires.cpp, drum_model.cpp and
+// drum_engine.cpp.
 //
 // Two circular membranes (the batter and the resonant head) at the ends of a rigid cylindrical shell, coupled through the
 // air inside, with an optional port in the resonant head, radiation into the room, tension modulation (the pitch glides)
@@ -46,7 +47,7 @@ inline double besselJ(unsigned m, double x) { return besselJAll(x, m + 1)[m]; }
 inline constexpr double RHO = 1.21, C_AIR = 343;
 
 /** The drum's physical parameters, SI: by default a 22 x 16 inch kick with Mylar heads. */
-struct KickParams {
+struct DrumParams {
   double a = 0.2794, L = 0.4064;
   double sigB = 0.53, sigR = 0.35;                      // areal density: 2-ply 7.5 mil batter, 10 mil resonant head
   double HB = 0.38e-3, HR = 0.254e-3, E = 4.5e9, nu = 0.3;
@@ -90,7 +91,7 @@ struct KickParams {
   // far the strainer pulls their ends past the head (m), the touch's stiffness (N/m a point) and loss (s), the wires' own
   // losses (1/s; and as they bend, m2/s), how unlike each other they are (share), their length (m)
   std::array<double, 9> wires = {0, 0, 0, 0, 0, 0, 0, 0, 0};
-  bool operator==(const KickParams &) const = default;
+  bool operator==(const DrumParams &) const = default;
 };
 /** The snare wires: how many, and the points along each that can touch the head (as src/parts/drum2.js has them). */
 inline constexpr unsigned WIRES = 20, POINTS = 28;
@@ -110,7 +111,7 @@ struct AirMode {
   double w, Js, sk;
   int sg = 0;
 };
-/** The low shapes of a head whose lugs are not equally tight (kick.cpp lugShapes). */
+/** The low shapes of a head whose lugs are not equally tight (drum_head.cpp lugShapes). */
 struct LugShapes {
   struct Shape {
     unsigned m;
@@ -123,7 +124,7 @@ struct LugShapes {
   std::array<std::vector<double>, 3> axi;    // how much of each is m = 0, m = 1 along x, m = 1 along y
 };
 
-/** The snare wires on the bottom head (kick.cpp wireModel). */
+/** The snare wires on the bottom head (drum_wires.cpp wireModel). */
 struct WireModel {
   unsigned QP = 0, NV = 0;           // the points of a quarter, and the combinations of its rows that say them all
   std::array<unsigned, 4> ends{};    // where each class of the bottom head's shapes ends, among all the modes
@@ -131,8 +132,8 @@ struct WireModel {
   double im = 0, kc = 0, dck = 0, wloss = 0, wbend = 0;
 };
 
-struct KickModel {
-  KickParams P;
+struct DrumModel {
+  DrumParams P;
   double fs, h;
   unsigned M, Mb, Mr;
   bool port;
@@ -156,7 +157,7 @@ struct KickModel {
   mutable std::mutex cacheLock;
   mutable std::map<double, std::shared_ptr<const std::vector<float>>> strikeCache;
   mutable std::map<int, std::shared_ptr<const std::vector<float>>> micCache;
-  // the snare's assembly once its wires lie still (KickEngine::settle), and the settings it was stilled with
+  // the snare's assembly once its wires lie still (DrumEngine::settle), and the settings it was stilled with
   struct Settled {
     std::array<double, 5> with;
     std::vector<std::uint32_t> block;
@@ -165,7 +166,7 @@ struct KickModel {
 };
 
 /** The model the engine runs, at simulation rate fs. */
-std::shared_ptr<const KickModel> kickModel(const KickParams &p, double fs = 48000);
+std::shared_ptr<const DrumModel> drumModel(const DrumParams &p, double fs = 48000);
 
 /**
  * Where a stroke lands: the batter modes' weights for a stroke at fraction f of the radius from the centre, at angle phi.
@@ -173,29 +174,29 @@ std::shared_ptr<const KickModel> kickModel(const KickParams &p, double fs = 4800
  * (the angle turns the picture, and the kick's inside mic and port a little: left out); the shapes uneven lugs make stay
  * where they are, so there the angle matters. Cached per 1/40 of the radius and 1/64 turn.
  */
-std::shared_ptr<const std::vector<float>> strikeWeights(const KickModel &model, double f, double phi = 0);
+std::shared_ptr<const std::vector<float>> strikeWeights(const DrumModel &model, double f, double phi = 0);
 /** The close mic's weights (TOP then TOS, 2 M) after a stroke at angle phi (nullptr without a close mic; cached per 1/64 turn). */
-std::shared_ptr<const std::vector<float>> micWeights(const KickModel &model, double phi);
+std::shared_ptr<const std::vector<float>> micWeights(const DrumModel &model, double phi);
 
 /** The batter's low modes on a display grid: model mode indices, and count x NI shapes. */
-struct KickDisplay {
+struct DrumDisplay {
   std::vector<std::int32_t> idx;
   std::vector<float> basis;
 };
-KickDisplay kickDisplay(const KickModel &model, const Grid &grid, double fmax = 500);
+DrumDisplay drumDisplay(const DrumModel &model, const Grid &grid, double fmax = 500);
 
 /** A drum's model and its display. Natively the last few made are kept (as many as a kit has drums, and one more): the
  *  same drum again, as in each render of a fit's strokes, is not worked out again. From any thread. */
 struct DrumMade {
-  std::shared_ptr<const KickModel> model;
-  std::shared_ptr<const KickDisplay> display;
+  std::shared_ptr<const DrumModel> model;
+  std::shared_ptr<const DrumDisplay> display;
 };
-DrumMade drumMade(const KickParams &p, double fs, const Grid &grid, double fmax);
+DrumMade drumMade(const DrumParams &p, double fs, const Grid &grid, double fmax);
 
 /* ------------------------------ engine ------------------------------ */
 
 /** The model as its assembly's model: drum2's, or with a floor or wires snare2's (src/parts/drum2.js). */
-AsmModel drum2Model(const KickModel &m);
+AsmModel drum2Model(const DrumModel &m);
 
 /** Contact law F = K delta^p (1 + lam delta'). */
 struct Beater {
@@ -206,19 +207,19 @@ struct Outside {
   double front = 1, top = 0;
 };
 
-class KickEngine {
+class DrumEngine {
  public:
-  KickEngine() = default;
+  DrumEngine() = default;
   /** A copy that runs on by itself (its own assembly), for looking ahead without touching this one. */
-  KickEngine(const KickEngine &o);
-  KickEngine &operator=(const KickEngine &) = delete;
+  DrumEngine(const DrumEngine &o);
+  DrumEngine &operator=(const DrumEngine &) = delete;
   bool ready() const { return bool(model_); }
   unsigned count() const { return model_ ? model_->M : 0; }
 
   /** Load (or replace, keeping the motion of the modes both share). */
-  void setModel(std::shared_ptr<const KickModel> m);
+  void setModel(std::shared_ptr<const DrumModel> m);
   /** The same drum built again, at another rate say: all of its motion goes on, the mics' too. */
-  void rebuild(std::shared_ptr<const KickModel> m);
+  void rebuild(std::shared_ptr<const DrumModel> m);
   void setBeater(const Beater &b);
   void setKin(std::span<const float> w);
   void setTop(std::span<const float> w);   // TOP then TOS (micWeights)
@@ -233,7 +234,7 @@ class KickEngine {
   /** n samples at the inside and front mics (Pa), valid until the next run. */
   std::pair<std::span<const float>, std::span<const float>> run(unsigned n);
   /** Batter displacement on the display grid's inside cells (out: NI). */
-  void field(const KickDisplay &display, std::span<float> out) const;
+  void field(const DrumDisplay &display, std::span<float> out) const;
   /** Contact force (N) and the beater's position (m, positive into the head). */
   std::pair<double, double> beaterState() const;
 
@@ -247,7 +248,7 @@ class KickEngine {
   bool snare() const { return model_ && (model_->wires || model_->floorDelay > 0); }
   void settle();                     // the wires laid on the head, and still
   std::vector<std::uint32_t> still_;   // the assembly's block once they are
-  std::shared_ptr<const KickModel> model_;
+  std::shared_ptr<const DrumModel> model_;
   std::unique_ptr<Assembly> c_;
   std::vector<AsmEventAt> events_;
   Outside outside_;

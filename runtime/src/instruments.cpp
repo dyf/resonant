@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "resonant/physics.hpp"
+#include "resonant/json.hpp"
 #include "resonant/pmath.hpp"
 
 namespace resonant {
@@ -63,8 +64,8 @@ bool isSnare(std::string_view inst) { return inst == "snare"; }
  * across it. Fitted to a recorded snare (Virtuosity Drums) struck hard and softly, with its wires on and thrown off: one
  * drum for all four; the stick, its speed, the mic and the floor too.
  */
-KickParams snareParams(const Settings &ui) {
-  KickParams P;
+DrumParams snareParams(const Settings &ui) {
+  DrumParams P;
   const double damp = ui.num("damp", NAN);
   const bool on = ui.num("snares", 1) > 0;
   const double a = 0.1681;
@@ -129,9 +130,9 @@ const TomSize &tomSize(double size) {
 }
 }  // namespace
 
-KickParams kickModelParams(std::string_view inst, const Settings &ui) {
+DrumParams drumParams(std::string_view inst, const Settings &ui) {
   if (isSnare(inst)) return snareParams(ui);
-  KickParams P;
+  DrumParams P;
   const double tension = ui.num("tension", NAN), damp = ui.num("damp", NAN);
   if (!isTom(inst)) {
     // the drum, its pillow and its pedal were fitted to a recorded kick heard from inside and out (Naked Drums, Wilkinson
@@ -217,17 +218,17 @@ KickParams kickModelParams(std::string_view inst, const Settings &ui) {
 
 // the toms' and the snare's stick, a felt mallet (soft) to a wooden tip (stiff, quick; the snare's recorded one was at 0.8);
 // the kick's beater, felt (soft, gradual) to plastic (stiff)
-Beater kickBeater(std::string_view inst, double hard) {
+Beater drumBeater(std::string_view inst, double hard) {
   if (isSnare(inst))
     return {pm::exp((1 - hard / 0.8) * pm::log(2e7) + (hard / 0.8) * pm::log(1767000000.0)), 2.3 - std::min(hard, 0.8), 0.265 - 0.114375 * hard};
   if (isTom(inst))
     return {pm::exp((1 - hard) * pm::log(2e7) + hard * pm::log(1740000000.0)), 2.352 - 0.43 * hard, 0.265 - 0.16 * hard};
   return {pm::exp((1 - hard) * pm::log(1e8) + hard * pm::log(2919000000.0)), 2.3 - 1.1429 * hard, 0.1 - 0.0977 * hard};
 }
-double kickSpeed(std::string_view inst, double vel) { return (isSnare(inst) ? 12.0 : isTom(inst) ? 10.0 : 9.0) * vel; }
-double kickHold(std::string_view inst) { return isTom(inst) || isSnare(inst) ? 15 : 40; }
+double drumSpeed(std::string_view inst, double vel) { return (isSnare(inst) ? 12.0 : isTom(inst) ? 10.0 : 9.0) * vel; }
+double drumHold(std::string_view inst) { return isTom(inst) || isSnare(inst) ? 15 : 40; }
 // Pa -> output units: about the drum's level for a full stroke
-double kickOutGain(std::string_view inst, std::string_view mic) {
+double drumOutGain(std::string_view inst, std::string_view mic) {
   const bool tom = isTom(inst) || isSnare(inst);
   if (mic == "inside") return tom ? 1.0 / 400 : 1.0 / 1000;
   if (mic == "front") return tom ? 1.0 / 24 : 1.0 / 30;
@@ -235,7 +236,7 @@ double kickOutGain(std::string_view inst, std::string_view mic) {
   if (mic == "over" && tom) return 1.0 / 100;
   throw std::invalid_argument("no " + std::string(mic) + " mic on the " + std::string(inst));
 }
-std::string kickMicDefault(std::string_view inst) { return isTom(inst) || isSnare(inst) ? "over" : "inside"; }
+std::string drumMicDefault(std::string_view inst) { return isTom(inst) || isSnare(inst) ? "over" : "inside"; }
 
 /* -------------------------------- strings -------------------------------- */
 
@@ -398,6 +399,13 @@ PianoParams pianoParams(const Settings &ui) {
   P.thick *= way("board", 0.5, 1.4);
   P.mic[2] *= way("height", 0.5, 4);
   return P;
+}
+
+Value valueOf(const Json &v) {
+  if (v.isNumber()) return v.number();
+  if (v.isString()) return v.string();
+  if (v.isBool()) return v.boolean() ? 1.0 : 0.0;
+  throw std::invalid_argument("a setting must be a number, a word or true/false");
 }
 
 }  // namespace resonant

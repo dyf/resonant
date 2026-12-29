@@ -1,5 +1,5 @@
 /**
- * The C++ runtime's assemblies and two-head drums (runtime/src/assembly.cpp, kick.cpp). Needs npm run runtime.
+ * The C++ runtime's assemblies and two-head drums (runtime/src/assembly.cpp, drum_model.cpp). Needs npm run runtime.
  *
  * To the bit: every assembly's block layout, against the build's; and as the JavaScript had them, frozen before it went
  * (test/fixtures/kick.json, kick-engine.json): the kick's, toms' and snare's models (modes, air, coupling, coefficients,
@@ -99,7 +99,7 @@ test('where strokes land, the close mic\'s turns and the drawing are as they wer
 
 /** The engine's whole block (its assembly's), to check. */
 function block(c) {
-  const words = rt._malloc(4), p = rt._rs_kicke_block(c, words), n = u32(words, 1)[0];
+  const words = rt._malloc(4), p = rt._rs_drume_block(c, words), n = u32(words, 1)[0];
   rt._free(words);
   return u32(p, n).slice();
 }
@@ -108,55 +108,55 @@ test('the engine plays as the JavaScript did: strokes, holds, retunings, resets'
   const check = frozen('kick-engine');
   let run = 0;
   for (const [spec, first, second] of [[kick, 1, 2], [tom, 5, 6], [snare, 7, 8], [snare, 8, 9]]) {
-    const c = rt._rs_kicke_new(), A = model(first), B = model(second), its = drum(spec.id), id = run++ < 3 ? spec.id : `${spec.id}, its wires then thrown off`;
+    const c = rt._rs_drume_new(), A = model(first), B = model(second), its = drum(spec.id), id = run++ < 3 ? spec.id : `${spec.id}, its wires then thrown off`;
     const ins = rt._malloc(4 * 10000), fro = rt._malloc(4 * 10000);
     let peak = 0, batch = 0;
     const play = (n) => {
       const what = `${id} batch ${batch++} (${n})`;
-      rt._rs_kicke_run(c, n, ins, fro);
+      rt._rs_drume_run(c, n, ins, fro);
       const inside = f32(ins, n).slice();
       for (const x of inside) peak = Math.max(peak, Math.abs(x));
       check(`${what}: inside`, inside);
       check(`${what}: front`, f32(fro, n).slice());
       if (batch % 4 === 0) check(`${what}: block`, block(c));
-      check(`${what}: holding, beater`, [rt._rs_kicke_holding(c), rt._rs_kicke_beater(c, 0), rt._rs_kicke_beater(c, 1)]);
+      check(`${what}: holding, beater`, [rt._rs_drume_holding(c), rt._rs_drume_beater(c, 0), rt._rs_drume_beater(c, 1)]);
     };
     const weights = (w, set) => { if (!w) return; const p = put(w, Float32Array); set(p, w.length); rt._free(p); };
-    rt._rs_kicke_set_model(c, A.h);
+    rt._rs_drume_set_model(c, A.h);
     check(`${id}: loaded`, block(c));
     const b = its.beater(0.55);
-    rt._rs_kicke_set_beater(c, b.K, b.p, b.lam);
-    rt._rs_kicke_stroke(c, its.speed(1), 0);
+    rt._rs_drume_set_beater(c, b.K, b.p, b.lam);
+    rt._rs_drume_stroke(c, its.speed(1), 0);
     for (const n of [128, 37, 4096, 5000, 1, 256, 256, 256]) play(n);
     // a stroke elsewhere, the close mic turned, held, then released
-    weights(A.strikeWeights(0.6), (p, n) => rt._rs_kicke_set_kin(c, p, n));
-    weights(A.micWeights(1.1), (p, n) => rt._rs_kicke_set_top(c, p, n));
-    rt._rs_kicke_stroke(c, its.speed(0.6), its.hold);
+    weights(A.strikeWeights(0.6), (p, n) => rt._rs_drume_set_kin(c, p, n));
+    weights(A.micWeights(1.1), (p, n) => rt._rs_drume_set_top(c, p, n));
+    rt._rs_drume_stroke(c, its.speed(0.6), its.hold);
     for (let i = 0; i < 6; i++) play(512);
-    rt._rs_kicke_release(c);
-    rt._rs_kicke_set_outside(c, 0.7, 0.3);
+    rt._rs_drume_release(c);
+    rt._rs_drume_set_outside(c, 0.7, 0.3);
     for (let i = 0; i < 4; i++) play(700);
     // retuned while it rings: the motion carries over
-    rt._rs_kicke_set_model(c, B.h);
+    rt._rs_drume_set_model(c, B.h);
     check(`${id}: retuned`, block(c));
     for (let i = 0; i < 6; i++) play(333);
-    rt._rs_kicke_stroke(c, its.speed(0.3), 0);
-    rt._rs_kicke_release(c);
+    rt._rs_drume_stroke(c, its.speed(0.3), 0);
+    rt._rs_drume_release(c);
     for (let i = 0; i < 4; i++) play(128);
     // the drawing
     const grid = buildGrid(spec, spec.grid.cpu.G, spec.grid.cpu.R, {}), NI = grid.ix.length;
     const g = cppGrid(grid);
     {
-      const hd = rt._rs_kick_display(B.h, g, 500), out = rt._malloc(4 * NI);
-      rt._rs_kicke_field(c, hd, out, NI);
+      const hd = rt._rs_drum_display(B.h, g, 500), out = rt._malloc(4 * NI);
+      rt._rs_drume_field(c, hd, out, NI);
       check(`${id}: field`, f32(out, NI).slice());
-      rt._free(out); rt._rs_kick_display_free(hd); rt._rs_grid_free(g);
+      rt._free(out); rt._rs_drum_display_free(hd); rt._rs_grid_free(g);
     }
-    rt._rs_kicke_reset(c);
+    rt._rs_drume_reset(c);
     check(`${id}: reset`, block(c));
-    rt._rs_kicke_stroke(c, its.speed(0.8), 0);
+    rt._rs_drume_stroke(c, its.speed(0.8), 0);
     for (let i = 0; i < 3; i++) play(1024);
     assert.ok(peak > 1 && Number.isFinite(peak), `${id} made a sound (${peak} Pa)`);
-    rt._rs_kicke_free(c); rt._free(ins); rt._free(fro);
+    rt._rs_drume_free(c); rt._free(ins); rt._free(fro);
   }
 });

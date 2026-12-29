@@ -179,7 +179,7 @@ test('the hi-hat plays as it did: its rod moved by the pedal', { skip }, () => {
 test('the kick plays as it did: strokes now and later, held, the beater, the mics, a retuning, sleep', { skip }, () => {
   const fs = 44100, ui = defaultsFor(kick), { G, R } = kick.grid.cpu, grid = buildGrid(kick, G, R, {});
   const ixp = put(grid.ix, Uint32Array), g = rt._rs_grid_from(G, R, ixp, grid.ix.length), scale = 1 / (30 * 2e-3);
-  const K = drum('kick'), make = (u) => { const m = K.model(u, fs); return { m, h: m.h, hd: rt._rs_kick_display(m.h, g, 500) }; };
+  const K = drum('kick'), make = (u) => { const m = K.model(u, fs); return { m, h: m.h, hd: rt._rs_drum_display(m.h, g, 500) }; };
   const A = make(ui), B = make({ ...ui, tension: 0.8 });
   const b0 = K.beater(ui.hard), bp = put([b0.K, b0.p, b0.lam]);
   const v = voice('kick', rt._rs_ksim_new(A.h, bp, 1.7, A.hd, ixp, grid.ix.length, scale, grid.NN, RATE));
@@ -212,7 +212,7 @@ test('the kick plays as it did: strokes now and later, held, the beater, the mic
   const { peak, slept } = v.stats();
   assert.ok(peak > 1e-3 && slept > 10, `played (${peak}) and slept (${slept})`);
   v.free();
-  for (const x of [A, B]) { rt._rs_kick_display_free(x.hd); rt._rs_kick_free(x.h); }
+  for (const x of [A, B]) { rt._rs_drum_display_free(x.hd); rt._rs_drum_free(x.h); }
   rt._rs_grid_free(g); rt._free(ixp);
 });
 

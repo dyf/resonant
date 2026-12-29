@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "resonant/dsp.hpp"
-#include "resonant/kick.hpp"
+#include "resonant/drum.hpp"
 #include "resonant/piano.hpp"
 #include "resonant/spec.hpp"
 #include "resonant/strings.hpp"
@@ -22,6 +22,9 @@ namespace resonant {
 
 /** A setting's value: a number, or a word (a choice's: 'inside', 'pick', 'round'). */
 using Value = std::variant<double, std::string>;
+class Json;
+/** A setting as a score gives it: a number, a word, or true/false (1, 0). */
+Value valueOf(const Json &v);
 
 /** A control (src/instruments/controls.js): slider, choice or hold; on: what a change does. */
 struct ControlDef {
@@ -118,20 +121,20 @@ struct Piece {
 const std::vector<Piece> &pieces();
 const Piece *piece(std::string_view id);
 
-/* ---- the kick and the toms (inst "kick" or "tom") ---- */
+/* ---- the two-head drums (inst "kick", "tom" or "snare") ---- */
 
 /** The model's physical parameters from the controls. */
-KickParams kickModelParams(std::string_view inst, const Settings &ui);
+DrumParams drumParams(std::string_view inst, const Settings &ui);
 /** The beater's (or stick's) contact law for its hardness. */
-Beater kickBeater(std::string_view inst, double hard);
+Beater drumBeater(std::string_view inst, double hard);
 /** A stroke's speed (m/s) for a velocity. */
-double kickSpeed(std::string_view inst, double vel);
+double drumSpeed(std::string_view inst, double vel);
 /** The foot (or stick) pushing a buried stroke into the head, N. */
-double kickHold(std::string_view inst);
+double drumHold(std::string_view inst);
 /** Pa to output units for a mic: inside, front, top, over. */
-double kickOutGain(std::string_view inst, std::string_view mic);
+double drumOutGain(std::string_view inst, std::string_view mic);
 /** The mic when the settings name none. */
-std::string kickMicDefault(std::string_view inst);
+std::string drumMicDefault(std::string_view inst);
 
 /* ---- the strings (inst "bass" or "guitar") ---- */
 

@@ -76,7 +76,7 @@ class Ar {
     if constexpr (W) {
       field(const_cast<T &>(*p));
     } else {
-      auto made = std::make_shared<T>();   // in place: a KickModel (its caches' lock) cannot move
+      auto made = std::make_shared<T>();   // in place: a DrumModel (its caches' lock) cannot move
       field(*made);
       p = std::move(made);
     }
@@ -130,7 +130,7 @@ template <class A> void io(A &a, GridFinger &x) { a(x.on, x.pos[0], x.pos[1], x.
 template <class A> void io(A &a, GridMic &x) { a(x.mk); }
 template <class A> void io(A &a, GridAct &x) { a(x.z, x.v, x.T, x.w); }
 
-template <class A> void io(A &a, KickParams &x) {
+template <class A> void io(A &a, DrumParams &x) {
   a(x.a, x.L, x.sigB, x.sigR, x.HB, x.HR, x.E, x.nu, x.fB, x.fR, x.portR, x.portX, x.fmaxB, x.fmaxR, x.fmaxCav, x.beatX,
     x.beatRad, x.t60, x.hfDb, x.cavQ, x.portQ, x.strikeAt, x.keep, x.maxModes, x.beaterMass, x.mic, x.radOff, x.topMic,
     x.frontDist, x.whole, x.lugSpread, x.lugTurn, x.mount, x.hfLevel, x.friction,
@@ -143,22 +143,22 @@ template <class A> void io(A &a, LugShapes &x) { a(x.shapes, x.V, x.lam, x.jj, x
 template <class A> void io(A &a, WireModel &x) {
   a(x.QP, x.NV, x.ends, x.WV, x.FQ, x.GG, x.GS, x.wc, x.wp, x.im, x.kc, x.dck, x.wloss, x.wbend);
 }
-template <class A> void io(A &a, KickModel &x) {
+template <class A> void io(A &a, DrumModel &x) {
   a(x.P, x.fs, x.h, x.M, x.Mb, x.Mr, x.port, x.NC);
   a(x.A1, x.A2, x.K1, x.K2, x.UD, x.UDH, x.LAM, x.KIN, x.VOL, x.W, x.TOP0, x.TOS0, x.TOP, x.TOS);
   a(x.CW, x.B1, x.B2, x.CUDH, x.OUT, x.rowPtr, x.col, x.val, x.betaB, x.betaR, x.stretch);
   a(x.room.Mm, x.room.Rm, x.room.Mf, x.room.Rf, x.room.Cf, x.beaterMass, x.front.delay, x.front.gain);
   a(x.ids, x.kept, x.cav, x.lugs, x.floorDelay, x.wires);
 }
-template <class A> void io(A &a, KickDisplay &x) { a(x.idx, x.basis); }
-template <class A> void io(A &a, KickShow &x) { a(x.display, x.ix, x.scale, x.NN); }
+template <class A> void io(A &a, DrumDisplay &x) { a(x.idx, x.basis); }
+template <class A> void io(A &a, DrumShow &x) { a(x.display, x.ix, x.scale, x.NN); }
 template <class A> void io(A &a, Beater &x) { a(x.K, x.p, x.lam); }
 template <class A> void io(A &a, Outside &x) { a(x.front, x.top); }
-template <class A> void io(A &a, KickModelMsg &x) { a(x.model, x.beater, x.gain, x.display, x.again); }
-template <class A> void io(A &a, KickStroke &x) { a(x.v, x.hold, x.kin, x.top, x.at); }
-template <class A> void io(A &, KickRelease &) {}
-template <class A> void io(A &a, KickBeater &x) { a(x.beater); }
-template <class A> void io(A &a, KickMic &x) { a(x.mic, x.gain, x.outside); }
+template <class A> void io(A &a, DrumModelMsg &x) { a(x.model, x.beater, x.gain, x.display, x.again); }
+template <class A> void io(A &a, DrumStroke &x) { a(x.v, x.hold, x.kin, x.top, x.at); }
+template <class A> void io(A &, DrumRelease &) {}
+template <class A> void io(A &a, DrumBeater &x) { a(x.beater); }
+template <class A> void io(A &a, DrumMic &x) { a(x.mic, x.gain, x.outside); }
 
 template <class A> void io(A &a, TableOpts &x) { a(x.age, x.pickup, x.action); }
 template <class A> void io(A &a, AmpKnobs &x) { a(x.tone, x.drive, x.mid, x.inGain, x.direct, x.coilHz, x.coilQ); }

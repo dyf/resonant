@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from '../../src/lang/neutral.js';
 import { DRUM2 } from '../../src/parts/drum2.js';
-import { skip, KickEngine, drum as twoHeads } from '../engine.js';
+import { skip, DrumEngine, drum as twoHeads } from '../engine.js';
 import { maxAbs } from './helpers.js';
 
 test('the neutral language, written as C', () => {
@@ -36,7 +36,7 @@ test('the drum assembly takes a stroke and its release as events', () => {
 
 /** The kick's drum2 assembly in the engine, its beater and both mics set, to drive directly. */
 function drum(ui = { tension: 0.4, damp: 0.3, hard: 0.55, reso: 0.2, port: 0 }) {
-  const kick = twoHeads('kick'), m = kick.model(ui), e = new KickEngine();
+  const kick = twoHeads('kick'), m = kick.model(ui), e = new DrumEngine();
   e.setModel(m); e.setBeater(kick.beater(ui.hard)); e.setOutside({ front: 1, top: 1 });
   return { m, c: e.c };
 }
