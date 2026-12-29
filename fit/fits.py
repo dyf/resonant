@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import recordings
-from .loss import DRUM, HEARD, Target
+from .loss import DRUM, HEARD, PLACED, Target
 from .search import Param, cma
 from .sounds import FS, cut, ear
 
@@ -48,6 +48,8 @@ class Fit:
     low: float = 50.0                # the lowest pitch compared (Hz): under the instrument's lowest note
     lone: float = DRUM
     fade: float = 0.0                # how much its dying away counts on its own: loss.RING for a string
+    placed: float = PLACED           # how much where each tone lies counts: 0 for a string or a piano
+    others: tuple[float, ...] = ()   # Hz: tones of the kit's other drums, ringing along in the recordings: cut out of both before they are compared
     note: tuple[float, float] | None = None   # Hz: where its note is; compared on its own, or a fit trades it for the rest
     recorded: dict = field(default_factory=dict)   # physical values of how it was recorded, for the sound as it is now too (a guitar without its amp)
     quick: dict = field(default_factory=dict)      # settings for the search alone: a coarser grid
@@ -167,6 +169,18 @@ def pitch(x: np.ndarray, between: tuple[float, float]) -> float:
     return float((a + int(np.argmax(p[a:b]))) * FS / n)
 
 
+def without(x: np.ndarray, tones: tuple[float, ...]) -> np.ndarray:
+    """a sound with what lies within about 60 cents of these tones taken out"""
+    if not tones:
+        return x
+    n = 2 * len(x)
+    f = np.maximum(np.fft.rfftfreq(n, 1 / FS), 1)
+    keep = np.ones(len(f))
+    for t in tones:
+        keep *= np.clip(np.abs(np.log2(f / t)) * 20 - .5, 0, 1)   # (sloped from 90 cents to 30)
+    return np.fft.irfft(np.fft.rfft(x, n) * keep, n)[:len(x)]
+
+
 class Judge:
     """How far a fit's values are from its recordings. takes: sounds in place of the recordings' (the tests)."""
 
@@ -174,8 +188,8 @@ class Judge:
         self.fit = fit
         self.takes = real = {s.name: takes[s.name] if takes else [recordings.load(t) for t in s.takes] for s in fit.strokes}
         # what is heard is as much as our render is long: no recording rings on where ours was not played
-        self.real = {s.name: [self._end(x, s.heard) for x in real[s.name]] for s in fit.strokes}
-        self.targets = {s.name: Target(self.real[s.name][:1] if s.gesture == 'release' else self.real[s.name], low=fit.lowest(s), heard=s.heard, lone=fit.lone, fade=fit.fade) for s in fit.strokes}
+        self.real = {s.name: [self.compared(x, s) for x in real[s.name]] for s in fit.strokes}
+        self.targets = {s.name: Target(self.real[s.name][:1] if s.gesture == 'release' else self.real[s.name], low=fit.lowest(s), heard=s.heard, lone=fit.lone, fade=fit.fade, placed=fit.placed) for s in fit.strokes}
         self.notes = {s.name: pitch(self.real[s.name][0], fit.between(s)) for s in fit.strokes if fit.between(s)}
         self.levels = {s.name: level(self.real[s.name][0], min(s.heard, .4)) for s in fit.strokes}
 
@@ -183,11 +197,15 @@ class Judge:
     def _end(x, heard):
         return cut(x)[:int(heard * FS)]
 
+    def compared(self, x, s: Stroke) -> np.ndarray:
+        """what of a stroke is compared"""
+        return without(self._end(x, s.heard), self.fit.others)
+
     def stroke(self, i: int, values: dict[str, float] | None) -> tuple[float, float]:
         """(the loss, the level) of one stroke"""
         s = self.fit.strokes[i]
         try:
-            x = self._end(self.fit.play(s, values, quick=True), s.heard)
+            x = self.compared(self.fit.play(s, values, quick=True), s)
             off = abs(12 * np.log2(pitch(x, self.fit.between(s)) / self.notes[s.name])) if s.name in self.notes else 0.0
             out = self.targets[s.name](x) + PITCH * off, level(x, min(s.heard, .4))
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):

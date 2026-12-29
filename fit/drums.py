@@ -8,6 +8,8 @@ from .search import Param
 
 INCH = 0.0254
 TURN = 6.2832
+TOMS = (113.0, 180.0, 286.0, 547.0, 681.0, 993.0)   # Hz: the recorded kit's own toms, which ring along with its snare
+NAKED_DRUMS = (127.0, 151.0, 179.0, 196.0)          # the other kit's, with its kick: as loud at 0.5 s as at 0.3
 
 
 def heads(low_note: tuple[float, float], bottom: tuple[float, float], struck: tuple[float, float], snare: bool = False) -> tuple[Param, ...]:
@@ -134,20 +136,20 @@ DRUMS = {
         params=(Param('L', 7 * INCH, 10 * INCH, 'a 12 inch tom is 7 to 10 deep'), *heads((80, 260), (65, 420), (0.26, 0.6)), *stick(HIGH_TOM), *over(HIGH_TOM),
                 Param('velocity:soft', 0.03, 0.5, 'a soft stroke against a hard one'))),
     'snare-off': Fit(
-        piece='snare', settings={'snares': 0}, low=100, note=(150, 340),
+        piece='snare', settings={'snares': 0}, low=100, note=(195, 340), others=TOMS,
         strokes=(Stroke('hard', ('snare-off-12', 'snare-off-11'), 1.0, 0.8), Stroke('soft', ('snare-off-4', 'snare-off-3'), 0.2, 0.8, 0.5)),
         params=(Param('a', 0.168, 0.178, 'a 14 inch drum: its head bends from a little inside the edge'), Param('L', 3.5 * INCH, 8 * INCH, 'a 14 inch snare drum is 3.5 (a piccolo) to 8 deep'), *heads((150, 420), (150, 700), (0.26, 0.6), snare=True), *stick(SNARE), *over(SNARE),
                 Param('velocity:soft', 0.03, 0.5, 'a soft stroke against a hard one'))),
-    # one drum, its wires on and thrown off. 181 Hz is the high tom ringing along: the note is looked for over it
+    # one drum, its wires on and thrown off
     'snare': Fit(
-        piece='snare', low=100, note=(195, 340),
+        piece='snare', low=100, note=(195, 340), others=TOMS,
         strokes=(Stroke('hard', ('snare-36', 'snare-34'), 1.0, 0.8), Stroke('soft', ('snare-12', 'snare-10'), 0.2, 0.8, 0.5),
                  Stroke('hard-off', ('snare-off-12', 'snare-off-11'), 1.0, 0.8, 0.4, {'snares': 0}), Stroke('soft-off', ('snare-off-4', 'snare-off-3'), 0.2, 0.8, 0.2, {'snares': 0})),
         params=(Param('a', 0.168, 0.178, 'a 14 inch drum: its head bends from a little inside the edge'), Param('L', 3.5 * INCH, 8 * INCH, 'a 14 inch snare drum is 3.5 (a piccolo) to 8 deep'), *heads((150, 420), (150, 700), (0.26, 0.6), snare=True), *stick(SNARE), *over(SNARE), *wires(),
                 Param('velocity:soft', 0.03, 0.5, 'a soft stroke against a hard one'), Param('velocity:hard-off', 0.4, 1.0, 'another hard stroke'), Param('velocity:soft-off', 0.03, 0.5, 'another soft one'))),
     # no note: it glides, and two strokes of the real one differ by four semitones by that measure
     'kick': Fit(
-        piece='kick', low=28,
+        piece='kick', low=28, others=NAKED_DRUMS,
         strokes=(Stroke('hard', ('naked-kick-in-v5', 'naked-kick-in-v4'), 1.0, 0.6), Stroke('medium', ('naked-kick-in-v4', 'naked-kick-in-v5'), 0.8, 0.6, 0.7)),
         params=(*pedal_drum(), Param('velocity:medium', 0.4, 1.0, 'a hard stroke, but not the hardest'))),
 }

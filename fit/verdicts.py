@@ -31,7 +31,7 @@ VERDICTS = {
     'snare, soft': (100, DRUM, ('snare-12', 'snare-10'), [(f'snareon{a}-soft-OURS', f'snareon{b}-soft-OURS') for a, b in _SNARE]),
     'kick': (30, DRUM, ('naked-kick-in-v5', 'naked-kick-in-v4'), [('kick2-OURS', 'kick-FITTED')]),
 }
-AGREES = 45   # as many as loss.py had right when it was made
+AGREES = 46   # as many as loss.py had right when it was made
 
 
 def folder():

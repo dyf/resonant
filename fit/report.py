@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .fits import Fit, judge as judge_of, level, pitch
+from .fits import Fit, judge as judge_of, level, pitch, without
 from .flac import write_wav
 from .loss import NAMES
 from .recordings import RECORDINGS, ROOT, SOURCES
@@ -82,7 +82,7 @@ def write(fit: Fit, name: str, result: dict, out: Path) -> str:
         ours = {k: x for k, x in ours.items() if x is not None}
         L += ['', f'## {s.name}', '', '| | ' + ' | '.join(NAMES) + ' | loss | note, Hz |', '|---|' + '---|' * (len(NAMES) + 2)]
         for k, x in ours.items():
-            t = judge.targets[s.name].terms(x)
+            t = judge.targets[s.name].terms(x := without(x, fit.others) if k in ('NOW', 'OURS') else x)
             L.append(f"| {k} | {row([(t[n], 2) for n in NAMES])} | {judge.targets[s.name](x):.2f} | {pitch(x, fit.between(s) or (fit.lowest(s), 2000)):.0f} |")
         if more := {k: e for k, v in (('NOW', None), ('OURS', values)) if (e := judge.extra(s, v))}:
             L += ['', '| against the recording | ' + ' | '.join(f"{n}, {'cents' if n == 'cents' else 'dB'}" for n in more['OURS']) + ' |', '|---|' + '---|' * len(more['OURS'])]
