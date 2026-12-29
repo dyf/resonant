@@ -10,6 +10,7 @@
 #include "resonant/geometry.hpp"
 #include "resonant/params.hpp"
 #include "resonant/pmath.hpp"
+#include "grid_state.hpp"
 #include "string_hands.hpp"
 
 namespace resonant {
@@ -77,9 +78,10 @@ void Voice::onReport(const Report &r) {
 }
 
 std::optional<std::pair<double, double>> Voice::rodAt(double rate) const {
-  if (!def.rod) return std::nullopt;
+  const Spec *of = spec(def.id);
+  if (!of || !of->rod) return std::nullopt;
   const double p = foot_.value_or(false) ? 1 : pedal_ ? *pedal_ : ui_ ? ui_->num("pedal", 0) : 0;
-  const auto [open, press] = *def.rod;
+  const auto [open, press] = *of->rod;
   return std::pair{open * (1 - p) * (1 - p) - p * press, rate};
 }
 void Voice::keepAhead(const Gesture &e, double now) {
@@ -178,13 +180,13 @@ class GridVoice : public Voice {
     send(GridMic{mk_});
   }
   void clear() override { send(Clear{}); }
-  std::vector<double> controlParams() const override { return {P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size())}; }
-  unsigned maxGrid() const override { return spec_.kernels.gmax(); }
+  unsigned stepsAt(double fs) const override { return stepsFor(spec_, ui_->setting(def), fs, grid_.R); }
+  unsigned maxGrid() const override { return unsigned(GRID_MOST); }
 
  protected:
   void strike(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) override {
     const auto [x, y] = gridPos(u);
-    const HitShape &s = *def.hit;
+    const HitShape &s = spec_.hit;
     const double soft = 1 - ui_->num("hard", NAN), R = grid_.R;
     Hit h{x, y, (s.w0 + s.w1 * soft) * R, s.amp * vel.value_or(NAN), std::max(3.0, jsRound(fs_ * (s.d0 + s.d1 * soft))), 0};
     send(GridHit{h, at});
@@ -201,7 +203,7 @@ class GridVoice : public Voice {
   void setup(std::shared_ptr<Settings> ui, std::array<double, 2> mic) {
     ui_ = std::move(ui);
     // the grid: the piece's own size, if it chose one, within what the engine holds
-    const unsigned max = spec_.kernels.gmax();
+    const unsigned max = unsigned(GRID_MOST);
     const auto chosen = session_.gridSizeOf(pieceOf());
     const unsigned G = std::max(spec_.coarsest, std::min(max, chosen.value_or(session_.fine ? spec_.fine : spec_.cpu.G))) / (spec_.plate > 0 ? 4 : 1) * (spec_.plate > 0 ? 4 : 1);   // (two plates: each on an even half)
     const double R = (spec_.cpu.R * G) / spec_.cpu.G;
@@ -216,7 +218,7 @@ class GridVoice : public Voice {
     act_ = rodAt(pedalRates().calm);
   }
   void send(GridMsg m) { audio().to(id, VoiceMsg{std::move(m)}); }
-  void sendParams() { send(GridParams{K_, std::vector<double>(P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size()))}); }
+  void sendParams() { send(GridParams{K_, P_}); }
 
   const Spec &spec_;
   std::vector<double> P_;

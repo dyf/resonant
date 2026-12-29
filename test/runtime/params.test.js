@@ -1,25 +1,16 @@
 /**
- * The C++ runtime's parameters module (runtime/src/params.cpp) against src/engine/params.js, on the same inputs.
- * Needs the Emscripten build: npm run runtime.
+ * The parameter block and the excitation that fills it (runtime/src/params.cpp). Needs npm run runtime.
  *
- * Every instrument, at several rates and step counts, runs a random script of hits, finger presses and rubs, actuator moves
- * and parameter changes (ramps), batch by batch in odd sizes; after each batch the blocks must match, words of
- * integers exactly and floats to an ulp (Math.exp and pow differ from the C library's in the last bit of a double
- * now and then), and so must the excitation's state.
+ * Every instrument, at several rates and step counts, runs a random script of hits, finger presses and rubs, rod moves
+ * and parameter changes (ramps), batch by batch in odd sizes: the blocks and the excitation's state are as they were, to the bit,
+ * frozen (test/fixtures/params.json). And what they are to be: hits in the batch they fall in, a ramp along one line whatever the
+ * batches, the rod's motion, a change of the step's length that keeps the motion.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { INSTRUMENTS } from '../../src/instruments/index.js';
-import { layout, makeExcitation, packParams, rampTo, addHit, advance, retime, gridLaplacian, fingerActive } from '../../src/engine/params.js';
-
-const MOD = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'runtime', 'runtime_test.mjs');
-const skip = existsSync(MOD) ? false : 'needs the runtime built by Emscripten: npm run runtime';
-const rt = skip ? null : await (await import('file://' + MOD.replace(/\\/g, '/'))).default();
-
-const F = { finger: 0, fx: 1, fy: 2, frad: 3, press: 4, rub: 5, mk: 6, seed: 7, samp: 8, az: 9, av: 10, aT: 11, aw: 12, nhits: 13, lastHit: 14 };
+import { skip } from '../engine.js';
+import { GRIDS, Excitation, layout, retime, laplacian } from '../grids.js';
+import { frozen } from '../fixtures/frozen.js';
 
 function rng(seed) {   // mulberry32
   return () => {
@@ -29,102 +20,94 @@ function rng(seed) {   // mulberry32
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const specIndex = (id) => { for (let s = 0; s < rt._rs_spec_count(); s++) if (rt.UTF8ToString(rt._rs_spec_id(s)) === id) return s; return -1; };
-function doubles(xs) { const p = rt._malloc(8 * xs.length); rt.HEAPF64.set(xs, p / 8); return p; }
+const words = (block) => ({ f: new Float32Array(block.buffer), u: new Uint32Array(block.buffer) });
 
-function ulps(a, b) {   // distance between two float32s in units of the last place
-  if (a === b) return 0;
-  const i = new Int32Array(new Float32Array([a, b]).buffer);
-  return Math.abs(i[0] - i[1]);
-}
-
-test('the instruments the runtime was built with are the kit', { skip }, () => {
-  assert.deepEqual(Array.from({ length: rt._rs_spec_count() }, (_, s) => rt.UTF8ToString(rt._rs_spec_id(s))), Object.keys(INSTRUMENTS));
-  for (const spec of Object.values(INSTRUMENTS)) {
-    const s = specIndex(spec.id), lay = layout(spec);
-    assert.equal(rt._rs_layout_size(s), lay.size, spec.id);
-    for (const n of lay.names) {
-      const p = rt.stringToNewUTF8(n);
-      assert.equal(rt._rs_layout_off(s, p), lay.off[n], `${spec.id}.${n}`);
-      rt._free(p);
-    }
+test('the block: 16 bytes aligned, the hits, the engine\'s own values, then the instrument\'s', { skip }, () => {
+  for (const spec of Object.values(GRIDS)) {
+    const lay = layout(spec);
+    assert.equal(lay.size % 16, 0);
+    assert.equal(lay.off('steps'), 32);
+    spec.params.forEach((n, i) => assert.equal(lay.off(n), 32 + 18 + i, `${spec.id}.${n}`));   // 4 u32 + 14 f32 engine values
+    spec.ramps.forEach((n, i) => { assert.ok(spec.params.includes(n)); assert.equal(lay.off(`${n}_step`), 32 + 18 + spec.params.length + i, `${spec.id}.${n}`); });
+    assert.ok(lay.size >= (32 + 18 + spec.params.length + spec.ramps.length) * 4);
   }
 });
 
-for (const spec of Object.values(INSTRUMENTS)) for (const [fs, K] of [[48000, 1], [48000, 4], [44100, 2], [96000, 3]]) {
-  test(`parameter blocks match: ${spec.id} at ${fs} Hz, ${K} steps a sample`, { skip }, () => {
-    const s = specIndex(spec.id), lay = layout(spec), r = rng(fs * 7 + K + spec.id.length);
-    const block = new ArrayBuffer(lay.size), f32 = new Float32Array(block), u32 = new Uint32Array(block);
-    const out = rt._malloc(lay.size), ex = makeExcitation(), cx = rt._rs_ex_new();
-    const set = (f, v) => rt._rs_ex_set(cx, F[f], v);
-    ex.frad = 3.5; ex.mk = 1234; set('frad', 3.5); set('mk', 1234);
-    const newP = () => spec.params.map(() => 1e-3 + r() * (r() < 0.5 ? 1 : 1e-4));
-    let P = newP(), prev = null;
-    const obj = (arr) => Object.fromEntries(spec.params.map((n, i) => [n, arr[i]]));
-    let worst = 0;
+for (const spec of Object.values(GRIDS)) for (const [fs, K] of [[48000, 1], [48000, 4], [44100, 2], [96000, 3]]) {
+  test(`parameter blocks: ${spec.id} at ${fs} Hz, ${K} steps a sample`, { skip }, () => {
+    const r = rng(fs * 7 + K + spec.id.length), ex = new Excitation({ frad: 3.5, mk: 1234 });
+    const newP = () => Object.fromEntries(spec.params.map((n) => [n, 1e-3 + r() * (r() < 0.5 ? 1 : 1e-4)]));
+    let P = newP();
+    const seen = [];
     for (let b = 0; b < 300; b++) {
       const op = r();
-      if (op < 0.15) {
-        const h = { x: 5 + 40 * r(), y: 5 + 40 * r(), w: 0.3 + 3 * r(), amp: r(), durS: 1 + Math.floor(40 * r()) }, at = ex.samp + Math.floor(300 * r());
-        addHit(ex, h, at); rt._rs_add_hit(cx, h.x, h.y, h.w, h.amp, h.durS, at);
-      } else if (op < 0.25) {
-        ex.finger = !ex.finger; ex.fpos = [50 * r(), 50 * r()];
-        set('finger', ex.finger ? 1 : 0); set('fx', ex.fpos[0]); set('fy', ex.fpos[1]);
-      } else if (op < 0.29) {
-        ex.rub = r(); set('rub', ex.rub);   // a rub on the surface
-      } else if (op < 0.34) {
-        ex.act.T = r() - 0.5; ex.act.w = 50 + 500 * r(); set('aT', ex.act.T); set('aw', ex.act.w);
-      } else if (op < 0.45) {
-        prev = P; P = newP();
-        const changed = r() < 0.2, over = r() < 0.5 ? 0.03 : 0.002 * r();
-        rampTo(ex, spec, obj(P), obj(prev), fs, changed, over);
-        const pp = doubles(P), pq = doubles(prev);
-        rt._rs_ramp_to(s, cx, pp, pq, fs, changed ? 1 : 0, over);
-        rt._free(pp); rt._free(pq);
+      if (op < 0.15) ex.hit({ x: 5 + 40 * r(), y: 5 + 40 * r(), w: 0.3 + 3 * r(), amp: r(), durS: 1 + Math.floor(40 * r()) }, ex.samp + Math.floor(300 * r()));
+      else if (op < 0.25) { ex.finger = !ex.finger; ex.fpos = [50 * r(), 50 * r()]; } else if (op < 0.29) ex.rub = r();
+      else if (op < 0.34) { ex.act.T = r() - 0.5; ex.act.w = 50 + 500 * r(); } else if (op < 0.45) {
+        const prev = P; P = newP();
+        ex.rampTo(spec, P, prev, fs, r() < 0.2, r() < 0.5 ? 0.03 : 0.002 * r());
       }
-      const k = [1, 7, 64, 128, 128, 333][Math.floor(6 * r())];
-      packParams(spec, lay, ex, obj(P), K, k, fs, f32, u32);
-      const pp = doubles(P);
-      rt._rs_pack(s, cx, pp, K, k, fs, out);
-      rt._free(pp);
-      const cf = new Float32Array(rt.HEAPU8.buffer, out, lay.size / 4), cu = new Uint32Array(rt.HEAPU8.buffer, out, lay.size / 4);
-      for (let w = 0; w < lay.size / 4; w++) {
-        const name = w < 32 ? `hit word ${w}` : lay.names[w - 32] ?? 'padding';
-        if (w >= 32 && w < 36) assert.equal(cu[w], u32[w], `batch ${b}: ${name}`);
-        else { const d = ulps(cf[w], f32[w]); worst = Math.max(worst, d); assert.ok(d <= 1, `batch ${b}: ${name} ${cf[w]} vs ${f32[w]}`); }
-      }
-      const near = (a, c, what) => assert.ok(Math.abs(a - c) <= 1e-12 * Math.max(1, Math.abs(c)), `batch ${b}: ${what} ${a} vs ${c}`);
-      near(rt._rs_ex_get(cx, F.samp), ex.samp, 'samp'); near(rt._rs_ex_get(cx, F.press), ex.press, 'press');
-      near(rt._rs_ex_get(cx, F.rub), ex.rub, 'rub'); near(rt._rs_ex_get(cx, F.az), ex.act.z, 'actuator z');
-      near(rt._rs_ex_get(cx, F.av), ex.act.v, 'actuator v');
-      assert.equal(rt._rs_ex_get(cx, F.seed), ex.seed, `batch ${b}: seed`);
-      assert.equal(rt._rs_ex_get(cx, F.nhits), ex.hits.length, `batch ${b}: hits`);
-      assert.equal(rt._rs_ex_get(cx, F.lastHit), ex.lastHit ?? -1e9, `batch ${b}: last hit`);
-      assert.equal(!!rt._rs_ex_active(cx), fingerActive(ex), `batch ${b}: finger active`);
+      seen.push(ex.pack(spec, P, K, [1, 7, 64, 128, 128, 333][Math.floor(6 * r())], fs));
+      seen.push(['samp', 'press', 'rub', 'seed', 'nhits', 'lastHit'].map((f) => ex[f]), { ...ex.act }, ex.active);
     }
-    rt._rs_ex_free(cx); rt._free(out);
+    frozen('params')(`${spec.id} at ${fs} Hz, ${K} steps`, seen);
+    ex.free();
   });
 }
 
-test('advance alone, retime and the Laplacian match', { skip }, () => {
-  const r = rng(99), ex = makeExcitation(), cx = rt._rs_ex_new();
-  ex.finger = true; rt._rs_ex_set(cx, F.finger, 1); ex.act = { z: 0.2, v: -1, T: 0.5, w: 300 };
-  rt._rs_ex_set(cx, F.az, 0.2); rt._rs_ex_set(cx, F.av, -1); rt._rs_ex_set(cx, F.aT, 0.5); rt._rs_ex_set(cx, F.aw, 300);
-  for (let i = 0; i < 50; i++) {
-    const k = 1 + Math.floor(500 * r());
-    advance(ex, k, 44100); rt._rs_advance(cx, k, 44100);
-    assert.ok(Math.abs(rt._rs_ex_get(cx, F.az) - ex.act.z) <= 1e-12 && Math.abs(rt._rs_ex_get(cx, F.press) - ex.press) <= 1e-12);
+test('hits are timed from their batch\'s start, and go once they have ended; four at most', { skip }, () => {
+  const spec = GRIDS.drum, ex = new Excitation({ samp: 90 }), P = { c2: 0.1, s0: 0, s1: 0 };
+  ex.hit({ x: 10, y: 11, w: 2, amp: 0.5, durS: 4 }, 100);
+  const { f, u } = words(ex.pack(spec, P, 1, 16, 48000));
+  assert.deepEqual([f[0], f[1], f[2]], [10, 11, 2]);
+  assert.equal(f[16], 10);        // starts 10 samples into this batch
+  assert.equal(f[17], 4);
+  assert.equal(u[layout(spec).off('steps')], 16);
+  assert.equal(ex.samp, 106);
+  ex.pack(spec, P, 1, 16, 48000);
+  assert.equal(ex.nhits, 0);  // ended at sample 104
+  for (let i = 0; i < 6; i++) ex.hit({ x: i, y: 0, w: 1, amp: 1, durS: 3 }, 0);
+  assert.equal(ex.nhits, 4);
+});
+
+test('ramps: a moved control glides along one line whatever the batches', { skip }, () => {
+  const spec = GRIDS.drum, lay = layout(spec), fs = 48000, R = 28, over = 0.03;
+  const P0 = spec.setParams({ tension: 0.3, damp: 0.3 }, fs, 1, R), P1 = spec.setParams({ tension: 0.7, damp: 0.3 }, fs, 1, R);
+  const at = (batches) => {   // the value of c2 at each step, batch by batch, after the control moves at sample 0
+    const ex = new Excitation(), out = [];
+    ex.rampTo(spec, P1, P0, fs, false, over);
+    for (const k of batches) {
+      const { f } = words(ex.pack(spec, P1, 1, k, fs));
+      for (let s = 0; s < k; s++) out.push(f[lay.off('c2')] + f[lay.off('c2_step')] * s);
+    }
+    return out;
+  };
+  // the line: from the old value to the new over that long, then the new
+  const T = Math.round(over * fs), line = (t) => P0.c2 + (P1.c2 - P0.c2) * Math.min(1, t / T), n = T + 600;
+  for (const batches of [[n], [100, 333, 700, n - 1133], [64, 64, 1000, n - 1128]]) {
+    const v = at(batches);
+    let t = 0;
+    for (const k of batches) {   // every batch starts on the line and ends on it; between, straight
+      assert.ok(Math.abs(v[t] - line(t)) < 1e-6 * P1.c2, `batch start ${t}`);
+      t += k;
+    }
+    for (let i = 1; i < n; i++) assert.ok(v[i] >= v[i - 1] - 1e-9, 'it only rises');
+    assert.ok(Math.abs(v[n - 1] - P1.c2) <= (P1.c2 - P0.c2) / batches.at(-1) + 1e-6 * P1.c2, 'it arrives');   // (float32)
   }
-  rt._rs_ex_free(cx);
-  const G = 24, n = G * G, cur = Float32Array.from({ length: n }, () => r() - 0.5), prev = Float32Array.from({ length: n }, () => r() - 0.5);
-  const ix = Uint32Array.from({ length: (G - 4) * (G - 4) }, (_, i) => (2 + Math.floor(i / (G - 4))) * G + 2 + (i % (G - 4)));
-  const pc = rt._malloc(4 * n), pp = rt._malloc(4 * n), po = rt._malloc(4 * n), pi = rt._malloc(4 * ix.length);
-  rt.HEAPF32.set(cur, pc / 4); rt.HEAPF32.set(prev, pp / 4); rt.HEAPU32.set(ix, pi / 4);
-  for (const ratio of [0.5, 0.75, 2, 3]) {
-    rt._rs_retime(pc, pp, po, n, ratio);
-    assert.deepEqual(new Float32Array(rt.HEAPU8.buffer, po, n), retime(cur, prev, ratio), `retime ${ratio}`);
-  }
-  rt._rs_laplacian(G, pi, ix.length, pc, po, n);
-  assert.deepEqual(new Float32Array(rt.HEAPU8.buffer, po, n), gridLaplacian({ G, ix }, cur));
-  for (const p of [pc, pp, po, pi]) rt._free(p);
+});
+
+test('the rod goes to its target, critically damped, the same however its time is cut; a press settles', { skip }, () => {
+  const start = () => { const ex = new Excitation({ finger: true }); Object.assign(ex.act, { z: 0.2, v: -1, T: 0.5, w: 300 }); return ex; };
+  const fs = 44100, a = start(), b = start(), n = 1200, t = n / fs;
+  a.advance(n, fs);
+  for (const k of [1, 499, 200, 500]) b.advance(k, fs);
+  const A = 0.2 - 0.5, B = -1 + 300 * A, z = 0.5 + (A + B * t) * Math.exp(-300 * t);
+  for (const ex of [a, b]) { assert.ok(Math.abs(ex.act.z - z) < 1e-12, `${ex.act.z} vs ${z}`); assert.ok(Math.abs(ex.press - (1 - Math.exp(-t / 0.006))) < 1e-12); }
+});
+
+test('a step of another length keeps the motion; the Laplacian is the cells\' neighbours\'', { skip }, () => {
+  const r = rng(99), G = 24, n = G * G, some = () => Float32Array.from({ length: n }, () => r() - 0.5), cur = some(), prev = some();
+  for (const ratio of [0.5, 0.75, 2, 3]) retime(cur, prev, ratio).forEach((p, i) => assert.equal(p, Math.fround(cur[i] - (cur[i] - prev[i]) / ratio)));
+  const ix = Uint32Array.from({ length: (G - 4) ** 2 }, (_, i) => (2 + Math.floor(i / (G - 4))) * G + 2 + (i % (G - 4))), inside = new Set(ix);
+  laplacian({ G, ix }, cur).forEach((x, k) => assert.ok(Math.abs(x - (inside.has(k) ? cur[k - 1] + cur[k + 1] + cur[k - G] + cur[k + G] - 4 * cur[k] : 0)) < 1e-6));
 });

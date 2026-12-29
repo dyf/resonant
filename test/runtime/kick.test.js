@@ -9,33 +9,25 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sin, cos, exp } from '../../src/engine/math.js';
 import { kick } from '../../src/instruments/kick.js';
 import { tom } from '../../src/instruments/tom.js';
 import { snare } from '../../src/instruments/snare.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
-import { buildGrid } from '../../src/engine/grid.js';
 import { rt, skip, put, f32, u32, drum, plainDrum } from '../engine.js';
 import { frozen } from '../fixtures/frozen.js';
 
-function cppGrid(grid) {
-  const p = put(grid.ix, Uint32Array), g = rt._rs_grid_from(grid.G, grid.R, p, grid.ix.length);
-  rt._free(p);
-  return g;
-}
-test('the portable sin, cos and exp agree, and are those of fdlibm', { skip }, () => {
+test('the portable sin, cos and exp are fdlibm\'s to the bit', { skip }, () => {
   let seed = 99;
   const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
   // near multiples of pi/2 too, close enough that the reduction needs its second and third rounds
   const near = (d) => () => Math.round(r() * 200) * (Math.PI / 2) * (1 + r() * d);
   const args = [() => r() * 2, () => r() * 400, () => r() * 1e5, near(1e-6), near(1e-8), near(1e-15), () => r() * 1e-6, () => r() * 1400];
-  const fns = [['sin', sin, 0, (x) => rt._rs_libm(0, x, 0)], ['cos', cos, 1, (x) => rt._rs_libm(1, x, 0)], ['exp', exp, 2, Math.exp]];
-  for (const [name, f, i, fdlibm] of fns) for (const g of args) for (let t = 0; t < 5000; t++) {
-    const x = name === 'exp' ? g() / 100 : g(), a = f(x);
-    if (!Object.is(rt._rs_pmath(i, x), a)) assert.fail(`${name}(${x}): ${rt._rs_pmath(i, x)} (C++) vs ${a}`);
-    if (!Object.is(fdlibm(x), a)) assert.fail(`${name}(${x}) is not fdlibm's: ${a} vs ${fdlibm(x)}`);
+  // (the C library's sin and cos here, and V8's exp, are fdlibm's too)
+  for (const [i, name, fdlibm] of [[0, 'sin', (x) => rt._rs_libm(0, x, 0)], [1, 'cos', (x) => rt._rs_libm(1, x, 0)], [2, 'exp', Math.exp]]) {
+    const same = (x) => { const a = rt._rs_pmath(i, x), b = fdlibm(x); if (!Object.is(a, b)) assert.fail(`${name}(${x}): ${a}, and fdlibm's is ${b}`); };
+    for (const g of args) for (let t = 0; t < 5000; t++) same(name === 'exp' ? g() / 100 : g());
+    for (const x of [0, -0, 1, -1, 709.8, -745.2, Infinity, -Infinity, NaN]) same(x);
   }
-  for (const x of [0, -0, 1, -1, 709.8, -745.2, Infinity, -Infinity, NaN]) for (const [name, f, i] of fns) assert.ok(Object.is(rt._rs_pmath(i, x), f(x)), `${name}(${x})`);
 });
 
 /** Drums over their controls (and two rates): which, their settings, the rate, and parameters changed after. */
@@ -78,8 +70,8 @@ test('where strokes land, the close mic\'s turns and the drawing are as they wer
     const m = model(i);
     check(`${what}: strokes`, [0, 0.05, 0.3, 0.3125, 0.37, 0.55, 0.8, 0.92, 1.3, -0.2].map((f) => [0, 2.5, -1.1].map((phi) => m.strikeWeights(f, phi))));
     check(`${what}: the close mic`, [0, 0.5, -2, 3.14159, 7, 2.2].map((phi) => m.micWeights(phi)));
-    const { G, R } = (spec ?? kick).grid.cpu, grid = buildGrid(spec ?? kick, G, R, {}), g = cppGrid(grid);
-    check(`${what}: drawn`, [500, 900].map((fmax) => m.display(g, grid.ix.length, fmax)));
+    const { G, R } = (spec ?? kick).grid.cpu, g = rt._rs_grid_round(G, R);
+    check(`${what}: drawn`, [500, 900].map((fmax) => m.display(g, rt._rs_grid_nix(g), fmax)));
     rt._rs_grid_free(g);
   });
 });
@@ -131,8 +123,7 @@ test('the engine plays as it did: strokes, holds, retunings, resets', { skip }, 
     rt._rs_drume_release(c);
     for (let i = 0; i < 4; i++) play(128);
     // the drawing
-    const grid = buildGrid(spec, spec.grid.cpu.G, spec.grid.cpu.R, {}), NI = grid.ix.length;
-    const g = cppGrid(grid);
+    const g = rt._rs_grid_round(spec.grid.cpu.G, spec.grid.cpu.R), NI = rt._rs_grid_nix(g);
     {
       const hd = rt._rs_drum_display(B.h, g, 500), out = rt._malloc(4 * NI);
       rt._rs_drume_field(c, hd, out, NI);

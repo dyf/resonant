@@ -1,5 +1,5 @@
 /**
- * Every grid plays the plate's tones: the stiffness factor for each grid size (src/instruments/grid-tune.js).
+ * Every grid plays the plate's tones: the stiffness factor for each grid size (GridTune, in runtime/src/cymbal_spec.cpp and hihat_spec.cpp).
  *
  * A plate's tones on a grid depend on how its outline and fields fall on the cells: the hi-hat's centre clamp is
  * 1.4 cells across on a 40² grid, so its lowest tones there were 4 semitones under the 88² grid's (the one it was
@@ -7,27 +7,20 @@
  * plate only where the cells resolve it. So for each size this probes the grid's own stiffness operator (one explicit
  * step of the compiled kernel on spaced impulses: probeOperator), takes its lowest tones, and finds the factor on
  * the stiffness per step (mu) that puts them where the tuned grid has them: the median, over the lowest N, of the
- * tuned grid's tone over this grid's. The controls read the factor by R (tuneSource, src/instruments/tune.js).
+ * tuned grid's tone over this grid's. The controls read the factor by R (runtime/src/plate_spec.hpp).
  *
- *   node test/reference/grid_tune.js        (about 3 minutes; the tuned grids' own factor is 1)
+ *   node test/reference/grid_tune.js        (about 3 minutes; it prints the factors to put there. The tuned grids' own is 1)
  */
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
-import { buildGrid } from '../../src/engine/grid.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
-import { makeExcitation } from '../../src/engine/params.js';
-import { STENCIL_RADIUS } from '../../src/lang/lang.js';
-import { cppCore, eigh } from '../engine.js';
-import { ROOT } from '../unit/helpers.js';
+import { eigh } from '../engine.js';
+import { GRIDS, buildGrid, cppCore, Excitation } from '../grids.js';
 
 export const N_TONES = 16;
 export const SIZES = { hihat: [72, 80, 88, 96, 104, 112, 120, 128], cymbal: [36, 40, 44, 48, 52, 56, 60, 64] };
 // the stiffness alone (the others 0, but those something is divided by)
 const B_PROBE = { cymbal: { params: { mu2: 1, stm: 1 }, sign: -1 }, hihat: { params: { mu2: 1, stm: 1, ax: 1, al: 1 }, sign: -1 } };
-/** The grid an instrument was tuned on (spec.grid.tuned; else the GPU's). */
-export const tunedG = (spec) => spec.grid.tuned ?? spec.grid.gpu.G;
-
+const STENCIL_RADIUS = 2;                 // how far a cell's step reaches (resonant/grid.hpp)
 const SPACING = 2 * STENCIL_RADIUS + 1;   // impulses this far apart never see each other's responses
 
 /**
@@ -42,14 +35,14 @@ export function probeOperator(core, spec, grid, op) {
   ix.forEach((k, n) => { at[k] = n; });
   core.setup(grid);
   const P = { ...Object.fromEntries(spec.params.map((p) => [p, 0])), ...op.params };
-  const cols = Array.from({ length: NI }, () => []);
+  const cols = Array.from({ length: NI }, () => []), still = new Excitation();
   for (let a = 0; a < SPACING; a++) for (let b = 0; b < SPACING; b++) {
     core.reset();
     const u = core.state().u;
     let any = false;
     for (const k of ix) if ((k % G) % SPACING === a && ((k / G) | 0) % SPACING === b) { u[k] = 1; any = true; }
     if (!any) continue;
-    core.run(1, P, makeExcitation(), 1, 48000);
+    core.run(1, P, still, 1, 48000);
     const r = core.state().u;
     for (const k of ix) {
       const i = k % G, j = (k / G) | 0;
@@ -60,6 +53,7 @@ export function probeOperator(core, spec, grid, op) {
     }
   }
   core.reset();
+  still.free();
   return toCSR(cols, NI);
 }
 
@@ -96,7 +90,7 @@ function toCSR(cols, n) {
 
 /** The lowest n tones of an instrument's plate on a G² grid, as sqrt(lambda) (R / R_tuned)^2: proportional to Hz. */
 export function tones(spec, G, n = N_TONES) {
-  const ref = spec.grid.gpu, R = (G * ref.R) / ref.G, grid = buildGrid(spec, G, R, defaultsFor(spec));
+  const ref = spec.grid.gpu, R = (G * ref.R) / ref.G, grid = buildGrid(spec, G, R, defaultsFor(INSTRUMENTS[spec.id]));
   const probe = cppCore(spec);
   const op = probeOperator(probe, spec, grid, B_PROBE[spec.id]);
   probe.close();
@@ -116,7 +110,7 @@ export function tones(spec, G, n = N_TONES) {
 
 /** The factor on mu for each size: { G: factor }. */
 export function factors(spec, sizes = SIZES[spec.id]) {
-  const T = tunedG(spec), want = tones(spec, T), out = {};
+  const T = spec.grid.fine, want = tones(spec, T), out = {};
   for (const G of sizes) {
     const f = G === T ? want : tones(spec, G);
     const r = f.map((x, i) => want[i] / x).sort((a, b) => a - b);
@@ -127,14 +121,5 @@ export function factors(spec, sizes = SIZES[spec.id]) {
 }
 
 if (process.argv[1]?.endsWith('grid_tune.js')) {
-  const rows = Object.keys(SIZES).map((id) => {
-    const mu = factors(INSTRUMENTS[id]);
-    return `  ${id}: { ref: ${tunedG(INSTRUMENTS[id])}, mu: { ${Object.entries(mu).map(([G, f]) => `${G}: ${f}`).join(', ')} } },`;
-  });
-  writeFileSync(join(ROOT, 'src', 'instruments', 'grid-tune.js'), `/* Made by test/reference/grid_tune.js: for each grid size, the factor on the stiffness per step (mu) that puts
-   the plate's lowest ${N_TONES} tones where the tuned grid (ref) has them (the median of their ratios). */
-export const GRID_TUNE = {
-${rows.join('\n')}
-};
-`);
+  for (const id of Object.keys(SIZES)) console.log(`${id}: {${Object.values(factors(GRIDS[id])).join(', ')}}`);
 }

@@ -110,12 +110,12 @@ export async function runBench({ band, output, threads }) {
   try {
     // each instrument: a grid on the GPU at every rate, all on a CPU thread at two
     for (const piece of [...GRIDS, 'kick', 'floor', 'bass', 'guitar']) {
-      const grid = GRIDS.includes(piece), spec = specOf(piece);
+      const grid = GRIDS.includes(piece), spec = specOf(piece), wash = spec.controls.some((c) => c.id === 'wash');
       const name = grid ? spec.name : PIECES[piece].name;   // a grid by its instrument (the crash is the cymbal)
       if (gpu && grid) {
         // at every rate, and a cymbal both crashing (its wash) and ringing clean (a finger on it)
         // (a software GPU at 48 kHz only: its grids take many seconds a rate, and its rates tell nothing)
-        const runs = [...(software ? [48000] : RATES).map((fs) => [fs, spec.coupling ? 'crash' : 'full', {}]), ...(spec.coupling ? [[48000, 'no wash', { wash: 0 }, true]] : [])];
+        const runs = [...(software ? [48000] : RATES).map((fs) => [fs, wash ? 'crash' : 'full', {}]), ...(wash ? [[48000, 'no wash', { wash: 0 }, true]] : [])];
         for (const [fs, label, values, hold] of runs) {
           const r = await withRate(fs, () => withSettings([piece], values, () => onGpu([piece], undefined, hold)));
           const v = r?.vs[0], head = `${name} GPU ${label} at ${fs / 1000} kHz`;

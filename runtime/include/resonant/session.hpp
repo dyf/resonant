@@ -244,10 +244,10 @@ class Voice {
   const Grid &grid() const { return grid_; }
   std::array<double, 2> mic() const { return mic_; }
   double fs() const { return fs_; }
-  /** For the page's readouts: steps a sample, the parameters, the largest grid it may take, the kick's model, the
-   * string played last (-1: none). */
+  /** For the page: steps a sample, and at another rate; the largest grid it may take, the kick's model, the string played last
+   * (-1: none). */
   unsigned steps() const { return K_; }
-  virtual std::vector<double> controlParams() const { return {}; }
+  virtual unsigned stepsAt(double) const { return K_; }
   virtual unsigned maxGrid() const { return grid_.G; }
   virtual std::shared_ptr<const DrumModel> drumModel() const { return nullptr; }
   virtual int lastString() const { return -1; }

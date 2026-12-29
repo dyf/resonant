@@ -42,7 +42,7 @@ jobs:
           path: dist/resonant.html
           if-no-files-found: error
 
-      - name: Keep the compiled instruments, for the wheels
+      - name: Keep the instruments' data, for the wheels
         uses: actions/upload-artifact@v7
         with:
           name: kit

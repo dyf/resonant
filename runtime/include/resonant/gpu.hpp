@@ -3,7 +3,7 @@
 //
 // The grid instruments play here; those made of modes (drums with two heads, strings, the piano) play on the CPU alone.
 // Every GPU voice is part of one kit: its kernel runs beside the others' in one dispatch (runtime/src/wgsl.cpp
-// writes it from the compiler's templates), its arrays are regions of three shared buffers. Between beginFrame()
+// puts it together from runtime/gpu), its arrays are regions of three shared buffers. Between beginFrame()
 // and endFrame() each voice may add one batch; endFrame() submits them together and reads each back. Nothing waits:
 // results arrive through callbacks, in each voice's submission order. Natively the callbacks run inside process()
 // (call it often: settle() does until every batch is back); under Emscripten they come from the browser's (or
@@ -31,7 +31,7 @@ namespace resonant {
 
 /** The most simulation samples one batch can produce. */
 inline constexpr unsigned TAPE_CAPACITY = 4096;
-/** And of an instrument with a stick: what its ring of sound has room for (src/engine/stick.js EAR_BATCH). */
+/** And of an instrument with a stick: what its ring of sound has room for. */
 inline constexpr unsigned STICK_CAPACITY = 1664;
 
 /** What a batch delivers: its samples, the state read back (u | prev | e, 3 NN floats), and its timings: the frame's wall time on the GPU,
@@ -46,14 +46,13 @@ struct GpuOn {
 struct GpuKernel {
   ~GpuKernel();
   const Spec *spec = nullptr;
-  const wgsl::GridTemplate *tmpl = nullptr;
-  unsigned G = 0, NN = 0, NI = 0, NI0 = 0;
-  bool split = false, dropped = false;
+  wgsl::KitVoice voice;                  // its kernel, and its regions' places
+  unsigned G = 0, NN = 0, NI = 0;
+  bool split = false, dropped = false;   // split: two plates
   Grid grid;                             // an instrument with a stick: its grid, for the microphone's table,
   double ear[5] = {-1, 0, 0, 0, 0};      // and the microphone's cell, height, travel, stick's place and rate that is for
   std::vector<std::uint32_t> order;      // the inside cells in the kernel's order
   wgsl::Bases words{};                   // each region's size, 4-byte words
-  wgsl::Bases bases{};
   std::vector<std::uint8_t> block;       // the parameter block last written
   unsigned stepsWord = 0;                // where the block says how many steps
   WGPUBuffer params = nullptr, rtParams = nullptr;
@@ -86,7 +85,7 @@ class GpuEngine {
 
   std::string name;
   bool software = false, subgroups = false, timestamps = false;
-  bool smallSubgroups = false;   // some may have under 16 threads: 512 threads would be more than two plates' sums allow for (PAIR_NSG)
+  bool smallSubgroups = false;   // some may have under 16 threads: of 512 threads there would be more than wgsl::MOST_GROUPS
   unsigned WG = 256, workgroupBytes = 16384;
 
   /** Run the callbacks that are due (natively; under Emscripten the event loop does). */
@@ -98,9 +97,8 @@ class GpuEngine {
   /** The device's validation errors and losses so far (a kernel that failed to compile shows here). */
   const std::vector<std::string> &errors() const { return errors_; }
 
-  /** Largest grid side whose kernel fits in workgroup memory, and the threads per workgroup it runs with. */
+  /** Largest grid side whose kernel fits in workgroup memory. */
   unsigned maxGrid(const Spec &spec) const;
-  unsigned wgFor(const Spec &spec) const;
   /** The kit's threads per workgroup. */
   unsigned kitWG() const { return WG < 512 || smallSubgroups ? 256 : 512; }
 
@@ -149,7 +147,7 @@ class GpuEngine {
   std::array<WGPUBuffer, 3> arena_{};                // rw, ro, rou
   WGPUComputePipeline pipeline_ = nullptr;
   WGPUBindGroup bind_ = nullptr;
-  // the microphone (src/engine/stick.js EAR_WGSL): its four dispatches, and its table, a line for each voice that has one
+  // the microphone (runtime/gpu/ear.wgsl): its four dispatches, and its table, a line for each voice that has one
   std::array<WGPUComputePipeline, 4> ears_{};
   WGPUBindGroupLayout earLayout_ = nullptr;
   WGPUBindGroup earBind_ = nullptr;

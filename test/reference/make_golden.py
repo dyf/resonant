@@ -1,13 +1,14 @@
 """
 Regenerate the golden recordings in test/golden/ from the NumPy reference.
 Scenario settings (grid, UI values, hits, mic) are defined here; the physical
-parameters come from the instruments' own setParams (via node) so the tests
-also catch changes to the UI-to-physics mapping.
+parameters come from the engine's own controls (its test build, through node:
+npm run runtime) so the tests also catch changes to the UI-to-physics mapping.
 
-    python3 test/reference/make_golden.py
+    uv run python test/reference/make_golden.py
 """
 import json
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -15,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import reference  # noqa: E402
+import stick  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FS = 48000
@@ -36,17 +38,24 @@ SCENARIOS = [
 ]
 
 
-def js_params(sc):
-    """Physical parameters from the instrument definition, via node."""
-    code = (f"const {{SHAPES}} = await import('{ROOT.as_uri()}/src/instruments/cymbal.js');"
-            f"const {{SPOTS}} = await import('{ROOT.as_uri()}/src/instruments/hammered.js');"
-            f"const {{STICK}} = await import('{ROOT.as_uri()}/src/engine/stick.js');"
-            f"const {{INSTRUMENTS}} = await import('{ROOT.as_uri()}/src/instruments/index.js');"
-            f"const s = INSTRUMENTS['{sc['instrument']}'];"
-            f"const p = s.setParams({json.dumps(sc['ui'])}, {FS}, s.stepsPerSample.cpu, {sc['R']});"
-            f"console.log(JSON.stringify({{K: s.stepsPerSample.cpu, params: Object.fromEntries(s.params.map(n => [n, p[n]])),"
-            f"...(s.id === 'cymbal' ? {{stick: STICK, spots: SPOTS, shape_values: SHAPES[{json.dumps(sc['ui'].get('shape'))}]}} : {{}})}}));")
-    return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', code], text=True))
+def spots():
+    """How the plates are hammered: the engine's table of x, y, height (runtime/src/hammered.cpp)."""
+    n = r'(-?[\d.]+)'
+    table = re.findall(rf'\{{{n}, {n}, {n}\}}', (ROOT / 'runtime' / 'src' / 'hammered.cpp').read_text(encoding='utf-8'))
+    assert len(table) == 260
+    return [[float(v) for v in row] for row in table]
+
+
+def engine_params(sc):
+    """Physical parameters from the engine's controls, and (for the cymbal) what else the reference needs."""
+    K = {'drum': 1, 'cymbal': 6}[sc['instrument']]
+    code = (f"const {{GRIDS}} = await import('{(ROOT / 'test' / 'grids.js').as_uri()}');"
+            f"const s = GRIDS['{sc['instrument']}'], ui = {json.dumps(sc['ui'])};"
+            f"console.log(JSON.stringify({{params: s.setParams(ui, {FS}, {K}, {sc['R']}),"
+            f"values: Object.fromEntries(s.physics.map((p) => [p.id, p.value[s.shapes.indexOf(ui.shape)]]))}}));")
+    out = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', code], text=True))
+    more = {'stick': stick.STICK, 'spots': spots(), 'shape_values': out['values']} if sc['instrument'] == 'cymbal' else {}
+    return {'K': K, 'params': out['params'], **more}
 
 
 def main():
@@ -54,7 +63,7 @@ def main():
     out_dir.mkdir(exist_ok=True)
     for sc in SCENARIOS:
         sc = dict(sc)
-        sc.update(js_params(sc))
+        sc.update(engine_params(sc))
         row, col = sc.pop('mic')
         sc['mic'] = row * sc['G'] + col
         sc['shape'], sc['fs'] = sc['ui'].get('shape', 'round'), FS

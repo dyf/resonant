@@ -36,7 +36,7 @@ class GpuGridVoice : public Voice {
     busy = false;
     return true;
   }
-  std::vector<double> controlParams() const override { return {P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size())}; }
+  unsigned stepsAt(double fs) const override { return stepsFor(spec_, ui_->setting(def), fs, grid_.R); }
   unsigned maxGrid() const override { return gpu_.maxGrid(spec_); }
   void update() override {
     const unsigned K = stepsFor(spec_, ui_->setting(def), fs_, grid_.R);
@@ -77,7 +77,7 @@ class GpuGridVoice : public Voice {
   void strike(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) override {
     wake();
     const auto [x, y] = gridPos(u);
-    const HitShape &s = *def.hit;
+    const HitShape &s = spec_.hit;
     const double soft = 1 - ui_->num("hard", NAN), R = grid_.R;
     Hit h{x, y, (s.w0 + s.w1 * soft) * R, s.amp * vel.value_or(NAN), std::max(3.0, jsRound(fs_ * (s.d0 + s.d1 * soft))), 0};
     h.startS = ex_.samp + delayFor(at);

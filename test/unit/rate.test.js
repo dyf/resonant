@@ -1,10 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { INSTRUMENTS } from '../../src/instruments/index.js';
-import { buildGrid } from '../../src/engine/grid.js';
-import { makeExcitation, addHit, makeOutput, retime, carriesFor } from '../../src/engine/params.js';
+import { GRIDS, buildGrid, Excitation, cppCore, pickupOf } from '../grids.js';
 import { Resampler } from '../engine.js';
-import { coreOn, rms } from './helpers.js';
+import { rms } from './helpers.js';
 
 /** Strongest frequency between lo and hi Hz (DFT on a 0.5 Hz grid, Hann window). */
 function peakHz(x, fs, lo, hi) {
@@ -18,12 +16,12 @@ function peakHz(x, fs, lo, hi) {
   return bf;
 }
 
-/** Hit an instrument once at simulation rate fs; the output as the page hears it (after makeOutput). */
+/** Hit an instrument once at simulation rate fs; the output as the page hears it (after pickupOf). */
 async function hitAt(id, ui, fs, seconds) {
-  const spec = INSTRUMENTS[id], { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, ui);
-  const K = spec.steps(ui, fs, R), P = spec.setParams(ui, fs, K, R), core = coreOn(spec, grid), out = makeOutput(spec, fs);
-  const ex = makeExcitation(); ex.mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
-  addHit(ex, { x: G / 2 + 0.23 * G, y: G / 2 + 1, w: 1.5, amp: 0.4, durS: Math.round(fs * 0.0008) }, 0);
+  const spec = GRIDS[id], { G, R } = spec.grid.cpu, grid = buildGrid(spec, G, R, ui);
+  const K = spec.steps(ui, fs, R), P = spec.setParams(ui, fs, K, R), core = cppCore(spec, grid), out = pickupOf(spec, fs);
+  const ex = new Excitation(); ex.mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
+  ex.hit({ x: G / 2 + 0.23 * G, y: G / 2 + 1, w: 1.5, amp: 0.4, durS: Math.round(fs * 0.0008) }, 0);
   const a = [], n = Math.round(fs * seconds);
   while (a.length < n) a.push(...out(core.run(Math.min(256, n - a.length), P, ex, K, fs)));
   return { a, K };
@@ -60,21 +58,19 @@ for (const [id, ui, lo, hi] of [
 }
 
 test('cymbal: changing the step count mid-ring keeps the sound going smoothly', async () => {
-  const spec = INSTRUMENTS.cymbal, ui = { tension: 0.4, damp: 0.3, wash: 0.6 }, fs = 48000;
+  const spec = GRIDS.cymbal, ui = { tension: 0.4, damp: 0.3, wash: 0.6 }, fs = 48000;
   // the grid this was written on: its levels either side of a switch, 512 samples each, are steady here (where the
   // stroke and mic sit on another grid, two tones beating in them can move them by more than a click would)
   const G = 28, R = 12, grid = buildGrid(spec, G, R, ui);
   // K for each 60 blocks: the sound of a stroke through them
   const play = async (Ks) => {
-    const c = coreOn(spec, grid), ex = makeExcitation(), out = [];
+    const c = cppCore(spec, grid), ex = new Excitation(), out = [];
     ex.mk = grid.ix[Math.floor(grid.ix.length * 0.37)];
-    addHit(ex, { x: G / 2 + 6, y: G / 2 + 1, w: 1.5, amp: 0.4, durS: 40 }, 0);
+    ex.hit({ x: G / 2 + 6, y: G / 2 + 1, w: 1.5, amp: 0.4, durS: 40 }, 0);
     let K = Ks[0];
     for (const K2 of Ks) {
       if (K2 !== K) {
-        const st = c.getState(), prev = retime(st.cur, st.prev, K2 / K);
-        c.setState({ cur: st.cur, prev, carries: carriesFor(spec, grid, st.cur, prev) });
-        c.retimeSticks(K2 / K);
+        c.retime(K2 / K);
         K = K2;
       }
       const P = spec.setParams(ui, fs, K, R);

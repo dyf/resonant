@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "kit.h"
 #include "resonant/core.hpp"
 #include "resonant/drum.hpp"
 #include "resonant/strings.hpp"
@@ -48,7 +47,6 @@ double ms(Clock::time_point a, Clock::time_point b) { return std::chrono::durati
 }  // namespace
 
 int main(int argc, char **argv) {
-  kit_ftz();
   std::ifstream in(argc > 1 ? argv[1] : "dist/runtime/bench-params.txt");
   if (!in) { std::fprintf(stderr, "no bench-params.txt: node runtime/bench/params.js\n"); return 1; }
   std::printf("%-8s %10s %10s %9s   (ms per second of sound, best of 5)\n", "", "core", "kernels", "overhead");

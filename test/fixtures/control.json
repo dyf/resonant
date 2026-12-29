@@ -1,0 +1,149 @@
+{
+ "cymbal to 1000: parameters": {
+  "sha": "a419b599cb5a18166f789d50908853e0"
+ },
+ "cymbal to 1000: steps": {
+  "sha": "e88872a5b4151087d026033419079e58"
+ },
+ "cymbal to 1500: parameters": {
+  "sha": "781e19fc78f0e89baf492e5755c4bba2"
+ },
+ "cymbal to 1500: steps": {
+  "sha": "852154596f0009c477baf26986116e48"
+ },
+ "cymbal to 2000: parameters": {
+  "sha": "e2316b4ccbb59bae22cd0fb5f14626e3"
+ },
+ "cymbal to 2000: steps": {
+  "sha": "d869e6069568489298460015d4fbb423"
+ },
+ "cymbal to 2500: parameters": {
+  "sha": "ea6a58210c53102999baf275f74825d9"
+ },
+ "cymbal to 2500: steps": {
+  "sha": "f9781331082d656da7a575553843c175"
+ },
+ "cymbal to 3000: parameters": {
+  "sha": "7349a733f645b4a9d4fa8e94ed30bed1"
+ },
+ "cymbal to 3000: steps": {
+  "sha": "82259973415fc0e34df2f8feb63091b7"
+ },
+ "cymbal to 3500: parameters": {
+  "sha": "82c7254ab130f697e48e9b540ac77b70"
+ },
+ "cymbal to 3500: steps": {
+  "sha": "240b05bde4bd8d7302665b195bd5f962"
+ },
+ "cymbal to 4000: parameters": {
+  "sha": "78081e557f5273fbd9c75b98b2642275"
+ },
+ "cymbal to 4000: steps": {
+  "sha": "25f257eb0ed2b1c1917ebf45bc0f1d83"
+ },
+ "cymbal to 500: parameters": {
+  "sha": "1062a9ecf7d9615b0c8cdc699d5c065c"
+ },
+ "cymbal to 500: steps": {
+  "sha": "f7c5d2b0ae1888a18c088ffd3a2e0bb9"
+ },
+ "drum to 1000: parameters": {
+  "sha": "3b9df20d0d7d8758ef92a62927028efc"
+ },
+ "drum to 1000: steps": {
+  "sha": "7cb2d7dae36969bc8fb0dccb0ff71718"
+ },
+ "drum to 1500: parameters": {
+  "sha": "ab129f9aa0196870ef4c6db0af410ae5"
+ },
+ "drum to 1500: steps": {
+  "sha": "ba83b53058e0192b843016e8425be8f4"
+ },
+ "drum to 2000: parameters": {
+  "sha": "f86d185b4c2cf7d8c310bfbd93cde00f"
+ },
+ "drum to 2000: steps": {
+  "sha": "33aab7143f240453f049dee0eeb42b1c"
+ },
+ "drum to 2500: parameters": {
+  "sha": "63dc219085e9947ff2447d30fedf25e8"
+ },
+ "drum to 2500: steps": {
+  "sha": "41cff305412f1108cb56e2347cc9ccaa"
+ },
+ "drum to 3000: parameters": {
+  "sha": "be9121a8811cedad21bd7270cc44c8eb"
+ },
+ "drum to 3000: steps": {
+  "sha": "0dd385cbac2f5b53207ce3f1dee758b7"
+ },
+ "drum to 3500: parameters": {
+  "sha": "4a55d3bf1cb5c366c5639eee73d5a967"
+ },
+ "drum to 3500: steps": {
+  "sha": "de04cba79dc71e8bed0db81de6b3c5f1"
+ },
+ "drum to 4000: parameters": {
+  "sha": "0858ffc645e07c1bb490aa01eb9efdc6"
+ },
+ "drum to 4000: steps": {
+  "sha": "7d69ee109f87c83b5f12c12045c2542c"
+ },
+ "drum to 500: parameters": {
+  "sha": "fcb67f1c1c0acce316c685c5f7434df3"
+ },
+ "drum to 500: steps": {
+  "sha": "097af3a4baf72877ea7c300983a18dde"
+ },
+ "hihat to 1000: parameters": {
+  "sha": "c1fdfd1fda60541ea17bf5edca333dae"
+ },
+ "hihat to 1000: steps": {
+  "sha": "9001bf21be25066bbc81e14726c12a0f"
+ },
+ "hihat to 1500: parameters": {
+  "sha": "90523b61e113302a5f54ddf685bcd8cd"
+ },
+ "hihat to 1500: steps": {
+  "sha": "982f9104912123b25955145629674c3e"
+ },
+ "hihat to 2000: parameters": {
+  "sha": "861ce17d718437cc13c37813d64ccf98"
+ },
+ "hihat to 2000: steps": {
+  "sha": "1c23d03bee3fb23d2d66f4deb6730e61"
+ },
+ "hihat to 2500: parameters": {
+  "sha": "8f91b160777eac6192711bcabcfb4007"
+ },
+ "hihat to 2500: steps": {
+  "sha": "adda24f92e1ecb6c8a1f09fda146407c"
+ },
+ "hihat to 3000: parameters": {
+  "sha": "669622bb59064d18b36c0d812b60a8cf"
+ },
+ "hihat to 3000: steps": {
+  "sha": "5e19cf792528b73373dc8fe8e942c53b"
+ },
+ "hihat to 3500: parameters": {
+  "sha": "59a013948521011228c4f865867a80a9"
+ },
+ "hihat to 3500: steps": {
+  "sha": "ba982f812939826dcd5eb78bd0197ee6"
+ },
+ "hihat to 4000: parameters": {
+  "sha": "c8b6147bf23ad6dc1d556cedd0b7241e"
+ },
+ "hihat to 4000: steps": {
+  "sha": "d0700a139784500320b8dc86b5893fcc"
+ },
+ "hihat to 500: parameters": {
+  "sha": "fc0a3ea89cdfdef802a90650683337c4"
+ },
+ "hihat to 500: steps": {
+  "sha": "7e89587cf086f2c09884deeba8b471ac"
+ },
+ "pow": {
+  "sha": "e395f5c2e235373632f7056d20689b73"
+ }
+}

@@ -106,32 +106,12 @@ are made, and by hand. To release:
 
 ```
 src/
-  lang/lang.js          the instrument language: tokenizer, parser + checker, WGSL/C emitters
-  instruments/          one file per instrument, plus shapes.js, controls.js and index.js
-  engine/
-    grid.js             masks, per-cell fields, inside-cell lists, draw mask
-    params.js           the parameter block shared by both backends; hits, finger, output stage
-    wgsl.js             GPU kernel generators: plain, and with a plate coupling (one workgroup)
-    wgsl-split.js       GPU kernel for two plates in contact (the hi-hat)
-    wgsl-kit.js         one GPU kernel for every GPU voice: the instruments' kernels side by side
-    wgsl-tokens.js      WGSL as tokens and top-level declarations, for that rewrite
-    wgsl-common.js      WGSL pieces all three kernels share (parameters, bindings, sums)
-    laws.js             laws: physics both backends work out alike, written once and put into the C and the WGSL (the rod,
-                        a push, the finger; coupling.js, stick.js, air.js and contact.js hold their own)
-    coupling.js         the cymbals' crash: a plate stretches as it bends
-    shell.js            a dished plate's stiffness (the crash, ride and hi-hat)
-    stick.js            a wooden stick, and a microphone in the air (the crash, ride and hi-hat)
-    air.js              the air between two plates that face each other (the hi-hat)
-    contact.js          the contact force between facing cells (the hi-hat)
-    c.js                C generator (compiled into the engine by the build)
-    host.js             the engine's WebAssembly in a thread of the page: load it, move bytes in and out
+  instruments/          the controls: one file per instrument, plus controls.js, gestures.js, shapes.js and index.js
+  engine/host.js        the engine's WebAssembly in a thread of the page: load it, move bytes in and out
   core/                 kit.js (the kit's pieces), wav.js (WAV files)
   cpu/
     worklet.js          AudioWorklet: the engine's mix as the page's sound
     voice-worker.js     a worker thread for CPU voices (a slot each, in the engine), sending their samples straight to the worklet
-  dsp/                  dsp.c: the signal processing after the simulation, per sample (pickups, the string
-                        amps, the sample-rate converter, the limiter, the master bus: room, DC blocker,
-                        gain), built into the engine with the kernels
   strings/necks.js      the bass's and the guitar's scales, frets, strings and pickups, for the page
   app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
                         and voices, as the page sees them), main.js (controls, input, the picture, Auto),
@@ -140,8 +120,9 @@ src/
                         (worker threads), midi.js, draw.js, kit-view.js (the whole kit's layout), meter.js,
                         keyboard.js (the piano's keys), bench.js (dev build only), ui.html
                         (markup and styles)
-runtime/                the engine, in C++: src/ (the grid core; the drums', the strings' and the piano's
-                        models, and what each runs every sample (*_step.cpp); DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/
+runtime/                the engine, in C++: src/ (the grids, the drums', the strings' and the piano's models, what each
+                        instrument runs every step (*_step.cpp); DSP, voices, session, mixer, GPU host), gpu/ (the grid
+                        instruments' steps for the GPU, in WGSL), engine/ (the page's two modules), tools/
                         (resonant-render), python/ (the Python module's C++), test/ (the test build's API,
                         the crew's test)
 python/                 the Python package: resonant.Session and the resonant command (docs/headless.md); songs.py
@@ -151,10 +132,11 @@ docs/                   notation.md (the music notation), songs.md (songs from a
                         development.md (this); history/: the plans the engine was built from, as a record
 examples/               scores to render; passages/: short pieces in the notation, in different styles
 fit/                    fitting instruments to recordings (docs/fitting.md); keys.py, piano.py and piano_wires.py: the piano
-build/build.js          generate C; build the engine (runtime.js: Emscripten, and natively); esbuild bundles;
+build/build.js          write the controls and the GPU's kernels out as C++ data (kit-data.js); build the engine (runtime.js: Emscripten, and natively); esbuild bundles;
                         inline into one HTML
 test/
-  unit/                 node --test: language, grids and parameter layout, code generation, the engine
+  engine.js, grids.js   the engine's test build, for the tests in Node; a grid instrument played by itself
+  unit/                 node --test: the engine
                         against golden recordings, stability, finger muting, the instruments' behaviour
   runtime/              node --test: the engine's parts against their frozen outputs (fixtures/),
                         its GPU against its CPU

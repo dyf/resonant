@@ -26,6 +26,7 @@ int main(int argc, char **argv) {   // the instruments to run (none: all of them
   GpuEngine::create([&](std::unique_ptr<GpuEngine> g, std::string w) { gpu = std::move(g); why = std::move(w); });
   if (!gpu) { std::printf("no GPU: %s\n", why.c_str()); return 1; }
   gpu->WG = setting("SMOKE_WG", gpu->WG);
+  gpu->subgroups = gpu->subgroups && setting("SMOKE_SUBGROUPS", 1);
   std::printf("gpu: %s, %u threads, subgroups %d, timestamps %d\n", gpu->name.c_str(), gpu->WG, gpu->subgroups, gpu->timestamps);
   struct Voice {
     const Spec *spec;

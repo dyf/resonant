@@ -335,7 +335,7 @@ def test_off_the_instrument():
 def test_whatever_the_callers_float_mode(tmp_path):
     """the engine computes in its own mode (runtime/include/resonant/floatmode.hpp) and gives the thread's back"""
     lib = K.load()
-    lib.kit_ftz()   # this thread flushes subnormals to zero from here on
+    lib.kernels_flush_tiny()   # this thread flushes subnormals to zero from here on
     tiny = np.full(4, 1e-39, np.float32)
     flushes = bool((tiny * np.float32(0.5) == 0).all())
     score = dict(R.SCORES['groove'], seconds=3)

@@ -17,7 +17,7 @@ uniform int N, shp, look;
 uniform float mode, gv, AR, XC, RDK;   // XC, RDK: hi-hat (look 2) disc centre offset and radius, in units of AR
 in vec2 v; out vec4 o;
 const float RIM = 44.;
-float H(vec2 p) {            // implicit outline (negative inside), matching src/instruments/shapes.js
+float H(vec2 p) {            // implicit outline (negative inside), matching runtime/src/drum_spec.cpp, in the order of src/instruments/shapes.js
   if (shp == 0) return length(p) - 1.;
   if (shp == 1) { vec2 d = abs(p) - .886; return max(d.x, d.y); }
   if (shp == 2) { float t = atan(-p.y, p.x) - 1.5708; return length(p) - (.6 + .32 * cos(5. * t)); }

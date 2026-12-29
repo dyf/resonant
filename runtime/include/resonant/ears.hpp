@@ -1,4 +1,4 @@
-// What reaches a microphone in the air from a vibrating plate, and when (src/engine/stick.js).
+// What reaches a microphone in the air from a vibrating plate, and when.
 #pragma once
 #include <cstdint>
 #include <vector>
@@ -20,7 +20,7 @@ constexpr double EAR_CROSS = 5;           // wavenumber times radius where the p
 
 // the filter that shares the sound out (Linkwitz and Riley's): Butterworth's second order twice, whose high and low halves
 // are in phase with each other at every frequency, so that where both sound, what is a little off in one is never made
-// more of. (src/engine/stick.js has it too)
+// more of. (plate_step.hpp and ear.wgsl run it)
 constexpr double EAR_Q = 1.4142135623730951;
 
 /**
@@ -51,7 +51,7 @@ std::vector<double> discGains(double k, double out, double height);
 /** Shape i (of EAR_SHAPES) at (x, y), in radii, x towards the microphone. */
 double discShape(unsigned i, double x, double y);
 
-constexpr unsigned STICK_SHAPES = 11, STICK_TAPS = 256;   // a stick's bending shapes, and samples of their sound at most (src/engine/stick.js)
+constexpr unsigned STICK_SHAPES = 11, STICK_TAPS = 256;   // a stick's bending shapes, and samples of their sound at most
 /** What a unit of each of the stick's shapes' speed sends to the microphone: sound, shape by shape (STICK_TAPS each), `taps` of them used. */
 struct StickSound { unsigned taps = 0; std::vector<float> sound; };
 /** The stick's tip lands `strike` radii left of the middle, the stick pointing on outward;
@@ -64,7 +64,7 @@ EarTable earTable(const Grid &grid, std::uint32_t mk, double height, double trav
 /**
  * Two plates face to face (Spec::plate), `grid` that of one of them: what half their difference sends (each cell as in an
  * endless wall), and the air blown out between them at the rim. By delay as EarTable's, `first` from it; the sources are the
- * kernels' (stick.js speeds): the difference's cells begin 5/4 NN in, the rim's air 9/4 NN.
+ * kernels' (ear.wgsl): the difference's cells begin 5/4 NN in, the rim's air 9/4 NN.
  */
 struct PairTable { std::vector<std::uint32_t> start, source; std::vector<float> weight; };
 PairTable pairTable(const Grid &grid, std::uint32_t mk, double height, double travel, double first);

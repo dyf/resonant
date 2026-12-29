@@ -1,5 +1,5 @@
 # The engine for Python: the native runtime (../runtime) with a nanobind module, as a package.
-# Needs the compiler's output first (npm run build: ../dist), CMake, Ninja and the native compiler;
+# Needs the controls and the GPU's kernels as C++ data first (npm run build: ../dist), CMake, Ninja and the native compiler;
 # then, into the environment uv is pointed at:
 #
 #   uv pip install ./python

@@ -1,8 +1,8 @@
-"""The native kernels against the WebAssembly ones.
+"""The grid instruments' simulations, native against WebAssembly.
 
 Needs the native build and the traces:
 
-    node build/native.js && node test/native/trace.js
+    npm run native
     uv run pytest test/native
 
 The two builds round differently (FMA, vectors of 8 rather than 4), and the cymbals are chaotic, so a
@@ -14,15 +14,13 @@ replayed second drifts apart (kernels.py prints how far). The checks:
   touch: one cell flipping between touching and not jumps the sound by ~-20 dB within ~100 samples.)
 - the drum, which is not chaotic: its whole second within -70 dB (-77 measured).
 """
-import hashlib
-
 import numpy as np
 import pytest
 
 import kernels as K
 
 pytestmark = pytest.mark.skipif(not K.LIB.exists() or not (K.TRACES / 'traces.json').exists(),
-                                reason='needs dist/native: node build/native.js && node test/native/trace.js')
+                                reason='needs the native build and its traces: npm run native')
 CHECKPOINT_LIMIT, DRUM_LIMIT = -60, -70
 
 
@@ -33,9 +31,7 @@ def lib():
 
 @pytest.fixture(scope='module')
 def traces():
-    kit, made = K.ROOT / 'dist' / 'kit.c', K.TRACES / 'kit.sha256'
-    assert made.exists() and made.read_text() == hashlib.sha256(kit.read_bytes()).hexdigest(), \
-        'the traces are of other kernels: node build/native.js && node test/native/trace.js'
+    assert (K.TRACES / 'steps.sha256').read_text() == K.stamp(), 'the traces are of other steps: node test/native/trace.js'
     return K.traces()
 
 
@@ -58,7 +54,7 @@ def signless(state):
 
 @pytest.mark.parametrize('id', ['drum', 'cymbal', 'hihat'])
 def test_parts_same_bits(lib, traces, id):
-    """a batch as 2, 3, 4 or 6 parts at once (runPart, each on a thread of its own) gives the bits one part
+    """a batch as 2, 3, 4 or 6 parts at once (each on a thread of its own) gives the bits one part
     gives: the samples and the whole state after, from two checkpoints, two calls each (the first hit ringing, the
     second about to land)"""
     t, data = traces[id]

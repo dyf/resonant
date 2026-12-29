@@ -1,4 +1,3 @@
-import { SHAPES } from './shapes.js';
 import { kick } from './kick.js';
 import { slider, choice } from './controls.js';
 
@@ -32,6 +31,5 @@ export const tom = {
       { on: 'setKickMic', about: 'Where it is heard from: over the kit, 40 cm above the head and off to one side; close, 6 cm over the head by the rim, for the stick\'s attack; 1 m in front, rounder and darker.' }),
   ],
   kind: 'kick',                 // the two-head modal engine, as the kick
-  geometry: { mask: SHAPES.round, fields: {} },
   verb: 'hit',
 };

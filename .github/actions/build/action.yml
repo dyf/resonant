@@ -73,5 +73,4 @@ runs:
         CCACHE_COMPILERCHECK: content
       run: |
         npm run native
-        node build/runtime.js native
         ccache --show-stats

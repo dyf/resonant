@@ -12,7 +12,8 @@
  * The fixtures were recorded from the C++ engine at the commit where each of these checks compared it with the
  * JavaScript, on the inputs those tests had: equal to the bit, so the fixtures are the JavaScript's outputs, except
  * where the JavaScript's own test allowed a tolerance (dsp.json: two compilers of one C, within -120 dB), where they
- * are the engine's outputs that met it. A deliberate change to what the engine produces re-records them:
+ * are the engine's outputs that met it. (control.json's pow, grid.json, params.json and the rest of control.json came later,
+ * when the grid instruments' JavaScript went: from the engine, which had matched it to the bit in the commit before.) A deliberate change to what the engine produces re-records them:
  * RESONANT_RECORD=1 node --test --test-concurrency=1 test/runtime/<file>, then review the diff. Recording writes the keys a
  * run checked over those there: another test file may have its own beside them (session.json has two). Delete a file first to
  * drop the keys nothing checks any more.

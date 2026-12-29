@@ -2,191 +2,163 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
-#include "resonant/json.hpp"
+#include "resonant/ears.hpp"
 #include "resonant/shell.hpp"
 
 namespace resonant::wgsl {
 
 namespace {
-#include "kit_wgsl.inc"
+#include "kit_wgsl.inc"   // runtime/gpu/*.wgsl, each as a string: MATH_WGSL, ...
 
-// a split kernel's window, and the part of it the air is kept for (wgsl-template.js splitWindow)
-constexpr std::int64_t PAIR_NSG = 32;   // the most subgroups a split kernel allows for (src/engine/shell.js)
-struct Window { std::int64_t PAD, CROP, NW, AW; };
-Window splitWindow(std::int64_t G) {
-  const std::int64_t PAD = G >= 88 ? 0 : 1, CROP = G >= 88 ? 2 : 1;
-  return {PAD, CROP, (G / 2) * (G / 2 + 2 * PAD), (G / 2 - 2 * CROP) * (G / 2 + 2 * PAD - 2 * CROP)};
-}
+bool wordy(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; }
+unsigned ceilDiv(unsigned a, unsigned b) { return (a + b - 1) / b; }
 
-bool word(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; }
-
-void replaceAll(std::string &s, std::string_view from, std::string_view to) {
-  for (std::size_t p = 0; (p = s.find(from, p)) != std::string::npos; p += to.size()) s.replace(p, from.size(), to);
-}
-
-/** The slot blocks, CPT times each. */
-std::string slots(std::string_view code, std::int64_t CPT) {
-  static constexpr std::string_view S = "/*@S*/", E = "/*@E:\"";
-  std::string out;
-  std::size_t at = 0;
-  for (;;) {
-    const std::size_t s = code.find(S, at);
-    if (s == std::string_view::npos) break;
-    const std::size_t e = code.find(E, s + S.size());
-    if (e == std::string_view::npos) throw std::runtime_error("a kernel template's slot block has no end");
-    std::size_t q = e + E.size();   // the separator: a JSON string
-    while (q < code.size() && code[q] != '"') q += code[q] == '\\' ? 2 : 1;
-    if (code.substr(q, 3) != "\"*/") throw std::runtime_error("a kernel template's slot block ends badly");
-    const std::string sep = Json::parse(code.substr(e + E.size() - 1, q - e - E.size() + 2)).string();
-    const std::string_view body = code.substr(s + S.size(), e - s - S.size());
-    out.append(code.substr(at, s - at));
-    for (std::int64_t m = 0; m < CPT; m++) {
-      if (m) out += sep;
-      std::string b(body);
-      replaceAll(b, "__R_M__", std::to_string(m));
-      out += b;
-    }
-    at = q + 3;
-  }
-  out.append(code.substr(at));
-  return out;
-}
-}  // namespace
-
-const GridTemplate *gridTemplate(std::string_view id) {
-  for (const GridTemplate &t : KIT_GRID) if (t.id == id) return &t;
-  return nullptr;
-}
-
-Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned NI0, unsigned WG, unsigned NA) {
-  const auto ceilDiv = [](std::int64_t a, std::int64_t b) { return b ? (a + b - 1) / b : 0; };
-  const std::int64_t NN = std::int64_t(G) * G, NSG = std::max<std::int64_t>(WG / 4, 32);
-  if (kind == "plain") return {{"G", G}, {"NN", NN}, {"NI", NI}, {"WG", WG}, {"CPN", ceilDiv(NN, WG)}, {"CPT", ceilDiv(NI, WG)}, {"A", 2 * NN}};
-  if (kind == "coupled")
-    return {{"G", G}, {"NN", NN}, {"NI", NI}, {"WG", WG}, {"CPN", ceilDiv(NN, WG)}, {"CPT", ceilDiv(NI, WG)},
-            {"RED", redFloats(NA, WG)}, {"NSG", NSG}, {"MBN", ceilDiv(NN, 32)}};
-  if (kind == "split") {
-    if (G % 4) throw std::runtime_error("a split kernel's grid side must be a multiple of 4");
-    const Window w = splitWindow(G);
-    return {{"GG", G}, {"G", G / 2}, {"NN", NN}, {"NW", w.NW}, {"J0", std::int64_t(G / 4) - w.PAD}, {"NI", NI}, {"NI0", NI0}, {"WG", WG},
-            {"CPT", ceilDiv(NI0, WG)}, {"A", 2 * w.NW}, {"RED", std::max<std::int64_t>(6 * PAIR_NSG, WG)}, {"NSG", PAIR_NSG}, {"MBN", ceilDiv(w.NW, 32)}, {"OFF", G / 2},
-            {"PAD", w.PAD}, {"CROP", w.CROP}, {"HN", std::max<std::int64_t>(w.AW, 2 * SHELL_SHAPES * PAIR_NSG)}};
-  }
-  if (kind == "retime") return {{"G", G}, {"NN", NN}, {"NI", NI}};
-  throw std::runtime_error("no kind of kernel " + std::string(kind));
-}
-
-std::string expand(std::string_view code, const Numbers &numbers) {
-  const auto cpt = numbers.find("CPT");
-  const std::string s = slots(code, cpt == numbers.end() ? 0 : cpt->second);
-  // __R_name__ as /__R_(\w+?)__/g does: the shortest name followed by __, scanning left to right
-  std::string out;
-  out.reserve(s.size());
-  std::size_t at = 0;
-  for (std::size_t p = 0; (p = s.find("__R_", p)) != std::string::npos;) {
-    std::size_t k = p + 4, end = std::string::npos;
-    while (k < s.size() && word(s[k])) {
-      if (k > p + 4 && s.compare(k, 2, "__") == 0) { end = k; break; }
-      k++;
-    }
-    if (end == std::string::npos) { p++; continue; }
-    const std::string_view name(s.data() + p + 4, end - p - 4);
-    const auto v = numbers.find(name);
-    if (v == numbers.end()) throw std::runtime_error("a kernel template's __R_" + std::string(name) + "__ has no value");
-    out.append(s, at, p - at);
-    out += std::to_string(v->second);
-    at = p = end + 2;
-  }
-  out.append(s, at);
-  return out;
-}
-
-Split splitCounts(const Grid &grid) {
-  Split r;
-  std::vector<std::uint32_t> bot;
-  const unsigned half = grid.G / 2;
-  for (std::uint32_t k : grid.ix) ((k % grid.G) < half ? r.order : bot).push_back(k);
-  r.NI0 = unsigned(r.order.size());
-  r.order.insert(r.order.end(), bot.begin(), bot.end());
-  return r;
-}
-double splitFloats(unsigned G, unsigned WG) {
-  const Window w = splitWindow(G);
-  return double(2 * w.NW + 2 * ((w.NW + 31) / 32) + std::max<std::int64_t>(w.AW, 2 * SHELL_SHAPES * PAIR_NSG) + std::max<std::int64_t>(6 * PAIR_NSG, WG) + 490);
-}
-
-namespace {
-struct Filled {
-  std::string code, structText;
-  std::string run;
-  const std::vector<std::string_view> *params;
-  std::int64_t wf = 0;
+/** The part of the grid a kernel keeps in the workgroup's memory: all of it, or of two plates a window round each. */
+struct Window {
+  unsigned plates, row, rows, top;   // of one plate: cells a row, rows, the grid's row its first one is
+  unsigned pad = 0, crop = 0;        // two plates: rows more than the plate's side at each end; what the air's part leaves out all round
+  unsigned cells() const { return row * rows; }
+  unsigned airRow() const { return row - 2 * crop; }
+  unsigned air() const { return plates == 2 ? airRow() * (rows - 2 * crop) : 0; }
 };
-Filled fill(const Part &t, unsigned i, const Bases &bases, Numbers n) {
-  n["I"] = i;
-  for (std::size_t r = 0; r < REGIONS.size(); r++) n["B_" + std::string(REGIONS[r])] = bases[r];
-  std::int64_t wf = 0;
-  for (const auto &[name, size] : t.wg) {
-    n["W_" + std::string(name)] = wf;
-    wf += std::stoll(expand(size, n));
-  }
-  return {expand(t.code, n), expand(t.structText, n), "run_" + std::to_string(i), &t.params, wf};
+Window windowOf(Kind kind, unsigned G) {
+  if (kind != Kind::hihat) return {1, G, G, 0};
+  if (G % 4) throw std::runtime_error("two plates' grid must be a multiple of 4 cells across");
+  const unsigned pad = G >= 88 ? 0 : 1, crop = G >= 88 ? 2 : 1;   // (the finest just fits: its plates leave the room at the edge)
+  return {2, G / 2, G / 2 + 2 * pad, G / 4 - pad, pad, crop};
 }
+
+/** What a kernel keeps in the workgroup's memory: name and floats, in order. (plate.wgsl and the others say what each is.) */
+std::vector<std::pair<std::string_view, unsigned>> memory(Kind kind, unsigned G, unsigned WG) {
+  const Window w = windowOf(kind, G);
+  if (kind == Kind::drum) return {{"moved", 2 * w.cells()}};
+  const unsigned bits = ceilDiv(w.cells(), 32), shapes = w.plates * SHELL_SHAPES;
+  // the sums over the shapes, once a sample, go where something else is between times: a cymbal's other sums, a hi-hat's air
+  const unsigned shapeSums = shapes * MOST_GROUPS, sums = std::max(3 * w.plates * MOST_GROUPS, WG);
+  return {{"moved", w.plates * w.cells()}, {"inside", bits}, {"metal", bits},
+          {"sum", kind == Kind::cymbal ? std::max(sums, shapeSums) : sums}, {"air", kind == Kind::hihat ? std::max(w.air(), shapeSums) : 0},
+          {"shape", shapes}, {"stick", 114}, {"wood", 3 * STICK_SHAPES}, {"foot", 16}, {"weight", 4 * 34}, {"press", 4}, {"flag", 1}, {"known", 1}};
+}
+
+Numbers numbersOf(const KitVoice &v, unsigned WG) {
+  const Window w = windowOf(v.kind, v.G);
+  const unsigned E = w.row, plate = E * E;
+  Numbers n = {{"G", v.G}, {"NN", v.G * v.G}, {"NI", v.NI}, {"WG", WG}, {"PLATES", v.kind == Kind::drum ? 0 : w.plates}};
+  for (std::size_t r = 0; r < REGIONS.size(); r++) n[std::string(REGIONS[r])] = v.bases[r];
+  if (v.kind == Kind::drum) return n;
+  n.insert({{"ROW", w.row}, {"TOP", w.top}, {"WIN", w.cells()}, {"E", E}, {"N", v.NI / w.plates}, {"SUMS", 3 * w.plates}, {"GROUPS", MOST_GROUPS},
+            {"ROOM", (w.plates == 2 ? 8 : 5) * plate}, {"HEARD", plate + plate / 4 + (w.plates == 2 ? 2 * plate : 0)}});
+  if (v.kind == Kind::hihat) n.insert({{"PAD", w.pad}, {"CROP", w.crop}, {"AIR_ROW", w.airRow()}, {"AIR", w.air()}});
+  return n;
+}
+
+std::string_view nameOf(Kind kind) { return kind == Kind::drum ? "drum" : kind == Kind::cymbal ? "cymbal" : "hihat"; }
 }  // namespace
 
-Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
-  std::vector<Filled> parts;
-  for (std::size_t i = 0; i < voices.size(); i++) {
-    const KitVoice &v = voices[i];
-    parts.push_back(fill(v.grid->kernel[subgroups], unsigned(i), v.bases, kernelNumbers(v.grid->kind, v.G, v.NI, v.NI0, WG, v.grid->NA)));
-  }
-  std::int64_t WF = 1;
-  for (const Filled &p : parts) WF = std::max(WF, p.wf);
-  std::string calls;
-  for (std::size_t i = 0; i < parts.size(); i++) {
-    std::string args;
-    for (std::string_view a : *parts[i].params) {
-      if (!args.empty()) args += ", ";
-      args += a;
+Kind kindOf(const Spec &spec) { return !spec.stick ? Kind::drum : spec.plate > 0 ? Kind::hihat : Kind::cymbal; }
+
+std::string fill(std::string_view text, const Numbers &numbers, std::string_view suffix, unsigned cells) {
+  static constexpr std::string_view EACH = "$each ";
+  std::string out;
+  out.reserve(text.size() * 2);
+  const auto line = [&](std::string_view s, unsigned m) {
+    for (std::size_t i = 0; i < s.size();) {
+      if (s[i] != '$') { out += s[i++]; continue; }
+      const bool within = i > 0 && wordy(s[i - 1]);   // cell$m: part of a name
+      std::size_t end = ++i;
+      while (end < s.size() && wordy(s[end])) end++;
+      const std::string_view name = s.substr(i, end - i);
+      i = end;
+      if (name == "m") { out += std::to_string(m); if (!within) out += 'u'; continue; }
+      const auto n = numbers.find(name);
+      if (n != numbers.end()) { out += std::to_string(n->second); out += 'u'; continue; }
+      out += name;
+      out += suffix;
     }
-    if (i) calls += "\n  ";
-    calls += std::string(i ? "else " : "") + "if (w == " + std::to_string(i) + "u) { " + parts[i].run + "(" + args + "); }";
+  };
+  for (std::size_t at = 0; at < text.size();) {
+    const std::size_t end = std::min(text.find('\n', at), text.size() - 1) + 1;
+    const std::string_view s = text.substr(at, end - at);
+    const std::size_t first = s.find_first_not_of(' ');
+    if (first != std::string_view::npos && s.substr(first, EACH.size()) == EACH)
+      for (unsigned m = 0; m < cells; m++) line(s.substr(first + EACH.size()), m);
+    else
+      line(s, 0);
+    at = end;
   }
-  std::string label;
-  for (std::size_t i = 0; i < voices.size(); i++) {
-    if (i) label += ", ";
+  return out;
+}
+
+unsigned workgroupFloats(Kind kind, unsigned G, unsigned WG) {
+  unsigned all = 0;
+  for (const auto &[name, floats] : memory(kind, G, WG)) all += floats;
+  return all;
+}
+
+std::vector<std::uint32_t> cellOrder(const Grid &grid, Kind kind) {
+  std::vector<std::uint32_t> cells = grid.ix;
+  if (kind != Kind::hihat) return cells;
+  const auto low = std::stable_partition(cells.begin(), cells.end(), [&](std::uint32_t k) { return k % grid.G < grid.G / 2; });
+  // a thread moves a cell of the top one and the one below it together
+  const std::size_t top = std::size_t(low - cells.begin());
+  bool facing = 2 * top == cells.size();
+  for (std::size_t i = 0; facing && i < top; i++) facing = cells[top + i] == cells[i] + grid.G / 2;
+  if (!facing) throw std::runtime_error("a hi-hat's cymbals must have the same outline");
+  return cells;
+}
+
+std::string kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups) {
+  std::string label, bindings, code, calls;
+  unsigned most = 1;
+  bool plates = false;
+  const std::size_t count = voices.size();
+  const auto binding = [](std::size_t i) { return "@group(0) @binding(" + std::to_string(i) + ") "; };
+  for (std::size_t i = 0; i < count; i++) {
     const KitVoice &v = voices[i];
-    label += std::string(v.grid->name) + " " + std::to_string(v.G) + "x" + std::to_string(v.G);
+    const std::string id = std::to_string(i), suffix = "_" + id, side = std::to_string(v.G);
+    Numbers n = numbersOf(v, WG);
+    unsigned at = 0;
+    for (const auto &[name, floats] : memory(v.kind, v.G, WG)) { n[std::string(name)] = at; at += floats; }
+    if (v.kind != Kind::drum) n["shapeSums"] = n[v.kind == Kind::hihat ? "air" : "sum"];
+    most = std::max(most, at);
+    const unsigned cells = ceilDiv(v.kind == Kind::hihat ? v.NI / 2 : v.NI, WG);
+    const auto add = [&](std::string_view text) { code += fill(text, n, suffix, cells); };
+    add(TOUCH_WGSL);
+    if (v.kind == Kind::drum) add(DRUM_WGSL);
+    else {
+      add(subgroups ? SUMS_SUBGROUPS_WGSL : SUMS_PLAIN_WGSL);
+      add(PLATE_WGSL);
+      add(v.kind == Kind::hihat ? HIHAT_WGSL : CYMBAL_WGSL);
+      plates = true;
+    }
+    label += (i ? ", " : "") + std::string(nameOf(v.kind)) + " " + side + "x" + side;
+    bindings += binding(i) + "var<uniform> Q" + suffix + ": In" + suffix + ";\n";
+    calls += std::string(i ? "  else " : "  ") + "if (voice.x == " + id + "u) { run" + suffix + "(" + (v.kind == Kind::drum ? "li" : "id") + "); }\n";
   }
-  std::string c;
-  if (subgroups) c += "enable subgroups;\n";
-  c += "// the kit: " + label + "; " + std::to_string(WG) + " threads a workgroup\n";
-  for (std::size_t i = 0; i < parts.size(); i++) c += (i ? "\n" : "") + parts[i].structText;
-  c += "\n";
-  for (std::size_t i = 0; i < parts.size(); i++)
-    c += (i ? "\n" : "") + ("@group(0) @binding(" + std::to_string(i) + ") var<uniform> Q_" + std::to_string(i) + ": Params_" + std::to_string(i) + ";");
-  const std::size_t n = parts.size();
-  c += "\n@group(0) @binding(" + std::to_string(n) + ") var<storage, read_write> rw: array<f32>;\n";
-  c += "@group(0) @binding(" + std::to_string(n + 1) + ") var<storage, read> ro: array<f32>;\n";
-  c += "@group(0) @binding(" + std::to_string(n + 2) + ") var<storage, read> rou: array<u32>;\n";
-  c += "var<workgroup> W: array<f32, " + std::to_string(WF) + ">;\n";
-  c += KIT_MATH;
-  c += "\n";
-  for (std::size_t i = 0; i < parts.size(); i++) c += (i ? "\n" : "") + parts[i].code;
-  c += "\n\n@compute @workgroup_size(" + std::to_string(WG) + ")\n";
-  c += "fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid: vec3u";
-  if (subgroups) c += ", @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32";
-  c += ") {\n  let w = wid.x;\n  " + calls + "\n}\n";
-  return {std::move(c)};
+  std::string c = subgroups ? "enable subgroups;\n" : "";
+  c += "// the kit: " + label + "; " + std::to_string(WG) + " threads a workgroup\n" + bindings;
+  c += binding(count) + "var<storage, read_write> rw: array<f32>;\n";
+  c += binding(count + 1) + "var<storage, read> ro: array<f32>;\n";
+  c += binding(count + 2) + "var<storage, read> rou: array<u32>;\n";
+  c += "/** The workgroup's memory: each voice's kernel lays it out for itself. */\nvar<workgroup> W: array<f32, " + std::to_string(most) + ">;\n";
+  c += "/** Which thread of the workgroup this is, and which of its subgroup, of how many. */\nstruct Thread { li: u32, sgi: u32, sgs: u32 }\n";
+  c += MATH_WGSL;
+  if (plates) c += STICK_WGSL;
+  c += code;
+  c += "\n@compute @workgroup_size(" + std::to_string(WG) + ")\nfn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) voice: vec3u";
+  c += subgroups ? ", @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32) {\n  let id = Thread(li, sgi, sgs);\n"
+                 : ") {\n  let id = Thread(li, 0u, 1u);\n";
+  c += calls + "}\n";
+  return c;
 }
 
-std::string_view earWGSL() { return KIT_EAR; }
-
-std::string retimeWGSL(const GridTemplate &t, unsigned G, unsigned NI, const Bases &bases) {
-  Numbers n = kernelNumbers("retime", G, NI, 0, 0, 0);
-  for (std::size_t r = 0; r < REGIONS.size(); r++) n["B_" + std::string(REGIONS[r])] = bases[r];
-  return expand(t.retime, n);
+const std::string &earWGSL() {
+  static const std::string code = fill(EAR_WGSL, {}, "", 8);
+  return code;
 }
+
+std::string retimeWGSL(const KitVoice &voice) { return fill(RETIME_WGSL, numbersOf(voice, 0), "", 0); }
 
 }  // namespace resonant::wgsl

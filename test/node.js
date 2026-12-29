@@ -17,7 +17,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SECONDS = {
   'test/unit/references.test.js': 245, 'test/runtime/session-long.test.js': 220, 'test/runtime/engine.test.js': 130, 'test/unit/hihat.test.js': 120,
   'test/runtime/wire.test.js': 100, 'test/runtime/grid.test.js': 100, 'test/unit/headless.test.js': 90, 'test/runtime/session.test.js': 85,
-  'test/runtime/sim.test.js': 70, 'test/unit/kick.test.js': 50, 'test/unit/cpu.test.js': 45, 'test/runtime/wgsl.test.js': 23, 'test/unit/bass.test.js': 23,
+  'test/runtime/sim.test.js': 70, 'test/unit/kick.test.js': 50, 'test/unit/cpu.test.js': 45,'test/unit/bass.test.js': 23,
   'test/runtime/core.test.js': 22, 'test/unit/guitar.test.js': 17, 'test/unit/rate.test.js': 17, 'test/unit/parts.test.js': 15,
   'test/runtime/kick.test.js': 13,
 };

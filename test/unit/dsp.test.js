@@ -5,7 +5,7 @@ import { StringAmp as RefAmp } from './ref/amp.js';
 import { Resampler as RefRs } from './ref/resample.js';
 import { Limiter as RefLim } from './ref/limiter.js';
 
-// The engine's signal processing (runtime/src/dsp.cpp on the C in src/dsp/dsp.c), against the JavaScript it replaced: the same numbers as the JavaScript it replaced (kept in ./ref),
+// The engine's signal processing (runtime/src/dsp.cpp and dsp_blocks.c): the same numbers as the JavaScript it replaced (kept in ./ref),
 // to float32 rounding (the C sums in a different order)
 const noise = (n, a = 0.3, seed = 1) => { let s = seed; return Float32Array.from({ length: n }, () => { s = (s * 16807) % 2147483647; return a * (2 * (s / 2147483647) - 1); }); };
 const worst = (a, b) => { let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m; };

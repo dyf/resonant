@@ -54,26 +54,26 @@ void Crew::sync(void *crew) {
   }
 }
 
-unsigned Crew::run(unsigned (*runPart)(void *, unsigned, unsigned, void (*)(void *), void *), void *S) {
+unsigned Crew::run(unsigned (*run)(void *, const Part &), void *S) {
   // the block's first batch waits a moment (WAIT pauses, some microseconds) for helpers on their way
   if (!batches_++ && want_)
     for (int w = 0; w < WAIT && joined_.load(std::memory_order_acquire) < want_; w++) RESONANT_PAUSE();
   // the helpers here now: they take part in this batch, whoever comes later in the next
   const unsigned nt = 1 + std::min(want_, joined_.load(std::memory_order_acquire));
-  if (nt == 1) return runPart(S, 0, 1, nullptr, nullptr);
+  if (nt == 1) return run(S, Part{});
 #ifdef RESONANT_CREW_TEST
   if (beforeOffer) beforeOffer(*this, nt);
 #endif
   const std::uint32_t s = seq_.load(std::memory_order_relaxed);
   seq_.store(s + 1, std::memory_order_relaxed);   // odd: being written
   std::atomic_thread_fence(std::memory_order_release);
-  fn_.store(runPart, std::memory_order_relaxed);
+  fn_.store(run, std::memory_order_relaxed);
   S_.store(S, std::memory_order_relaxed);
   nt_.store(nt, std::memory_order_relaxed);
   count_.store(0, std::memory_order_relaxed);
   left_.store(nt - 1, std::memory_order_relaxed);
   seq_.store(s + 2, std::memory_order_release);   // even: on offer
-  const unsigned got = runPart(S, 0, nt, &Crew::sync, this);
+  const unsigned got = run(S, Part{0, nt, &Crew::sync, this});
   // every part done before the state is the owner's again
   while (left_.load(std::memory_order_acquire)) RESONANT_PAUSE();
   most_ = std::max(most_, nt);
@@ -107,7 +107,7 @@ void Crew::help() {
       if (seq_.load(std::memory_order_relaxed) != s) continue;   // rewritten as it was read: again
       seen = s;
       if (id >= nt) continue;   // joined after it began: the next
-      fn(S, id, nt, &Crew::sync, this);
+      fn(S, Part{id, nt, &Crew::sync, this});
       left_.fetch_sub(1, std::memory_order_acq_rel);
     }
   });

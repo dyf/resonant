@@ -29,15 +29,19 @@ test('engine: the page\'s controls through the session\'s set: new parameters, a
   assert.ok(call('pg_put_shared', p, JSON.stringify({ backend: 'gpu' })), str(M._pg_error()));
   assert.ok(str(call('pg_build', p, 'drum', 'cpu')), str(M._pg_error()));
   const before = info();
-  // a slider (on: params): the voice's parameters change, the voice stays
-  assert.equal(call('pg_set', p, 'drum', JSON.stringify({ tension: 0.9 }), -1), 1, str(M._pg_error()));
-  const tuned = info();
-  assert.equal(tuned.id, before.id, 'the same voice');
-  assert.notDeepEqual(tuned.P, before.P, 'new parameters');
+  // a slider (on: params): the voice's parameters change, the voice stays (a crash, whose steps a sample the page sees)
+  assert.ok(str(call('pg_build', p, 'crash', 'cpu')), str(M._pg_error()));
+  const crash = () => JSON.parse(str(call('pg_info', p, 'crash'))), thin = crash();
+  assert.equal(call('pg_set', p, 'crash', JSON.stringify({ tension: 1 }), -1), 1, str(M._pg_error()));
+  const thick = crash();
+  assert.equal(thick.id, thin.id, 'the same voice');
+  assert.ok(thick.K > thin.K, `new parameters: a thicker plate's step is shorter (${thin.K} to ${thick.K} a sample)`);
+  assert.equal(call('pg_steps_at', p, 'crash', RATE), thick.K);
+  assert.ok(call('pg_steps_at', p, 'crash', RATE / 2) > thick.K, 'and at half the rate there are more of them a sample');
   // a choice that rebuilds (the shape): a new voice, still on the CPU
   assert.equal(call('pg_set', p, 'drum', JSON.stringify({ shape: 'star' }), -1), 1, str(M._pg_error()));
   const rebuilt = info();
-  assert.ok(rebuilt.cfg > tuned.cfg, 'rebuilt (in place: the same engine)');
+  assert.ok(rebuilt.cfg > before.cfg, 'rebuilt (in place: the same engine)');
   assert.equal(rebuilt.backend, 'cpu', 'where the page placed it');
   assert.notEqual(rebuilt.cells, before.cells, 'its new shape');
 });

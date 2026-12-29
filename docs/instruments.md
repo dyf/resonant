@@ -4,56 +4,26 @@ The physics of each instrument, how the engine plays them together, and where th
 scores, the command and Python see [headless.md](headless.md); for building and testing,
 [development.md](development.md).
 
-## The instrument language
+## Adding a grid instrument
 
-The per-cell update is a common subset of WGSL and C, parsed and checked before
-code generation, so mistakes are reported with the instrument name, line and column.
+[architecture.md](architecture.md) says when to put an instrument on a grid, where its parts go, and where the other kind goes.
 
-| Syntax | Meaning |
-|---|---|
-| `let x = …;` / `var x = …;` | immutable / mutable local |
-| `U(dx,dy)` | displacement at a neighbour, `\|dx\|,\|dy\| ≤ 2` |
-| `PREV` | this cell's previous displacement |
-| `F_name(dx,dy)` | per-cell constant field (declared in `fields`) |
-| `C_name` | value carried to the next step (declared in `carries`) |
-| `$name` | instrument parameter (declared in `params`, set by `setParams`) |
-| `hitF`, `fingerDamp`, `fingerForce` | excitation from the engine |
-| `un = …;` | the new displacement (required) |
-| `exp sin cos sqrt abs max min`, helpers | functions |
+Its controls (`src/instruments/<name>.js`, with `controls.js`) are a list of sliders, choices and held buttons,
+each naming the setting it sets, its default, its labels, and what a change does (new parameters, a rebuild, the next
+hit, or a method of the voice). The page draws them for the instrument on show and keeps each instrument's values,
+with no page code of its own. What they set in the step is the spec's `control`: two functions of the settings, the steps a
+sample and the parameters.
 
-Numbers must be floats (`2.0`, not `2`). Helpers are small pure functions
-(`let … ; return …;`) that may use parameters but not the grid.
-
-The instrument's geometry is in the same language (`spec.geometry`,
-`src/lang/geometry.js`): its outline and per-cell fields as bodies of a cell's
-place `x, y` (in instrument radii) ending in a `return`, with `atan2`, `hypot`,
-`pow`, `floor` and `spot(x, y)` (a fixed pseudo-random number for a place) as
-well. They run when a grid is built, in JavaScript and in the C++ runtime.
-
-### Adding an instrument
-
-This is for an instrument on a grid; [architecture.md](architecture.md) says when to use one, and where the other kind goes.
-
-Create `src/instruments/<name>.js` exporting a spec like `drum.js` or
-`cymbal.js` — grid sizes per backend, steps per sample, parameters, fields,
-carries, geometry, `setParams`, hit and finger settings, the `update`, and its
-`controls` — and add it to `src/instruments/index.js`. The controls
-(`instruments/controls.js`) are a list of sliders, choices and held buttons,
-each naming the setting it sets (what `setParams` reads), its default, its
-labels, and what a change does (new parameters, a rebuild, the next hit, or a
-method of the voice); the page draws them for the instrument on show and keeps
-each instrument's values, with no page code of its own. The build generates both backends; the unit
-tests check that it parses, generates and compiles; add a scenario to
-`test/reference/make_golden.py` (and the matching equations to `reference.py`)
-for a reference check, and to `test/runtime/gpu.test.js` for GPU/CPU
-equivalence.
+The tests that go through every grid instrument (its controls, grids, parameters and rates) take a new one from `specs()` by
+themselves. Add a scenario to `test/reference/make_golden.py`, with the matching equations in `reference.py`, for a check
+against an independent simulation, and one to `test/runtime/gpu.test.js`, which holds the CPU's step and the GPU's together.
 
 ## Simulation rate and steps per sample
 
 The page simulates at a chosen rate (32, 40, 44.1 or 48 kHz) and resamples to
-the sound card's rate (`dsp/`: 32-tap Kaiser polyphase, in WebAssembly, better
+the sound card's rate (`runtime/src/dsp.cpp`: 32-tap Kaiser polyphase, in WebAssembly, better
 than −78 dB in band). Every instrument parameter is defined per 48 kHz sample
-and scaled by the steps per 48 kHz sample (`engine/params.js: stepScale`), so
+and scaled by the steps per 48 kHz sample (`r` in the specs' `params`), so
 pitch, decay, hit strength, the finger and the crash do not depend on the rate
 or the step count. Each instrument picks the fewest steps per sample that keep
 its explicit scheme stable (`steps(ui, fs, R)`); for the cymbal that depends on
@@ -165,23 +135,23 @@ softly with one drum's values for both strokes; the 10 inch takes the high tom's
 
 ## The crash and the ride
 
-Two hammered bronze plates (`instruments/cymbal.js`), each with values fitted to recorded strokes (`SHAPES` there), on
+Two hammered bronze plates (`runtime/src/cymbal_spec.cpp`), each with values fitted to recorded strokes (`CRASH` and `RIDE` there), on
 one update. The Kind control picks which.
 
 - **The plate** is stiff at the bell and softer from its edge out to the rim, unevenly: a fixed draw of thick and thin
-  spots (`instruments/hammered.js`) stands for the hammering, so every grid plays the same cymbal. Its middle rests on
-  a soft felt, which holds it up and rubs it; its rim is free (a ring of cells outside the plate, `edge: 'free'`), with
+  spots (`hammered.cpp`) stands for the hammering, so every grid plays the same cymbal. Its middle rests on
+  a soft felt, which holds it up and rubs it; its rim is free (a ring of cells outside the plate), with
   bronze's Poisson ratio in the bending. Once the stick has left, only the stand
   pushes the plate as a whole: the felt under its middle, and a spring that brings it back level at 3 Hz, below hearing. (Freer, it
   swung so far that single floats rounded its highs into a hiss, loud with the Wash at 0.)
-- **It is dished** (`engine/shell.js`). A cap of height H and radius a has to stretch to bend, except in the shapes
+- **It is dished** (`shell.cpp`, `plate_step.hpp`). A cap of height H and radius a has to stretch to bend, except in the shapes
   r^n cos nθ, which it bends in freely. So all its other motion is held by a spring, at c · 2H/a² radians a second (c:
   sound in bronze, 3600 m/s). The free shapes up to n = 10 are found once a sample and carried on in a straight line
   between.
 - **What it loses:** a little at every frequency, to the metal and the air more as the frequency rises, and to heat
   flowing between the face that is squeezed and the one that is stretched, which levels off once a bend is too quick
   for the heat to cross.
-- **The stick** (`engine/stick.js`) is a hickory 5A: a tip that lands at a speed and presses the plate through a spring
+- **The stick** (`plate_step.hpp`) is a hickory 5A: a tip that lands at a speed and presses the plate through a spring
   that stiffens as it squashes, on a stick with eleven bending shapes of its own, which ring on after it and are heard,
   each length of the stick after its own travel time to the microphone.
   The contact is solved with the plate every step, so a harder stroke is shorter as well as louder, and the plate can
@@ -193,17 +163,17 @@ one update. The Kind control picks which.
   the lowest hardly sound because a bare plate hardly sounds them. The paths are within about 1 dB for a microphone
   30° or more above the plate, and too loud nearer its plane.
 
-The kernels step each cell by how far it moves, not as twice its place less its last one: in single floats that
+The steps move each cell by how far it moves, not as twice its place less its last one: in single floats that
 rounded enough for a plate free to tilt to tip slowly over, and a fit made with it was fitted to the rounding.
 `test/reference/reference.py` is the same physics written again in NumPy in double floats; the engine matches it.
 
 The Wash control sets the stretching: an energy added to the plate,
 time-stepped so that it can never make the plate unstable
-(`src/engine/coupling.js`):
+(`plate_step.hpp`):
 
 - **Local stretching.** Each cell stores membrane strain energy from its own
   slope: V = γ/2 · Σ q², q = |∇w|²/2 with central differences. Only the metal stretches, not the ring of cells outside a cymbal's
-  free rim (`coupling.metal`), or the rim would hang on springs to thin air. Because V is a
+  free rim, or the rim would hang on springs to thin air. Because V is a
   sum of squares, a scalar auxiliary variable (SAV) step keeps a modified energy
   that can only fall, however hard the plate is hit. Central differences see the
   grid-scale ripples as flat, which keeps the SAV variable in step with the
@@ -214,19 +184,19 @@ time-stepped so that it can never make the plate unstable
 
 ## The hi-hat
 
-Two 14 inch cymbals facing each other, drawn side by side in one grid (top left, bottom right; `instruments/hihat.js`).
+Two 14 inch cymbals facing each other, drawn side by side in one grid (top left, bottom right; `runtime/src/hihat_spec.cpp`).
 Each is the crash's plate (above): dished, hammered bronze, its rim free, its splash the metal stretching. Its values were
 fitted to recorded strokes, one hat for open, half-open, closed and the foot: Naked Drums by Wilkinson Audio
 (https://github.com/sfzinstruments), licensed CC-BY 4.0. The recordings themselves are not in this repository. Nothing
 is filtered and no tone is set: where the cymbals sit is all that differs between open and closed. What the pair adds:
 
-- **They meet** (`engine/contact.js`). The top cymbal's cell (i, j) faces the bottom one's at (i + G/2, j) (`spec.contact`).
+- **They meet** (`hihat_step.cpp`). The top cymbal's cell (i, j) faces the bottom one's at (i + G/2, j).
   After each step's update, a facing pair whose cells would overlap is pushed apart by a Hertz-like force (overlap^1.5, and
   a little viscous part), solved implicitly per pair: Newton on the overlap, which comes down onto the root without
   overshooting (the equation is convex), a fixed 4 steps on every backend. Where they touch they also rub. The rims are a
-  few tenths of a millimetre uneven (`RIM_WAVE`), so they meet in scattered places: half-open they chatter there, which
+  few tenths of a millimetre uneven (`wavy`), so they meet in scattered places: half-open they chatter there, which
   is the sizzle.
-- **The air between them** (`engine/air.js`) is a layer millimetres thin and as wide as the cymbals. Each cell has a pressure
+- **The air between them** (`hihat_step.cpp`) is a layer millimetres thin and as wide as the cymbals. Each cell has a pressure
   and the air's speed through its four faces; the walls drag on it (12 viscosity / gap²), and at the rim it leaves
   through a slit, losing the speed it had. It pushes the cymbals apart as they shut, damps whatever pumps it, and is heard
   as it is blown out.
@@ -234,10 +204,10 @@ is filtered and no tone is set: where the cymbals sit is all that differs betwee
   rod. The rod is an actuator in the parameter block (critically damped towards the pedal's target, evaluated per step in
   every kernel). The top cymbal is simulated in the rod's frame: it feels the rod's acceleration as a body force, and the
   rod's place enters the gap.
-- **The stick and the microphone** are the cymbals' (`engine/stick.js`). The microphone hears the two together: what they do
+- **The stick and the microphone** are the cymbals'. The microphone hears the two together: what they do
   alike as one bare disc, half of how they differ as a disc in an endless wall (the air between them has nowhere to go but
   out), and what is blown out at the rim.
-- **On the GPU** both are in one workgroup (`engine/wgsl-split.js`), each thread working pairs of facing cells. (With a
+- **On the GPU** both are in one workgroup (`runtime/gpu/hihat.wgsl`), each thread working pairs of facing cells. (With a
   workgroup for each cymbal they swapped their cells through the GPU's memory every step, about a third of the time.) A
   workgroup's memory holds up to 96². On an RTX 5070 Ti the live 72² takes 8.9 ms for each 10.7 ms of sound (the whole
   kit together 9.4), 80² 12 ms.
@@ -400,7 +370,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
   (the pedal slider, the foot button) all become timed gesture events for a piece, and a voice takes them through
   one method. The pieces' MIDI notes and controllers map to gestures (`kit.js`: the hi-hat's pedal note is the
   foot down and up, controller 4 its pedal).
-- **Ramps** (`engine/params.js`): an instrument names the parameters that should glide (`ramps`: the drums'
+- **Ramps** (`runtime/src/params.cpp`): a grid instrument names the parameters that should glide (`ramps` in its spec: the drums'
   wave speed, the cymbals' stiffness). When a control moves while the instrument rings, they go from where they
   were to their new values over 30 ms, step by step: each batch's block carries a start value and a change per
   step, which the update adds up at its step. The ramp is laid out in samples, not batches, so the GPU and the
@@ -429,12 +399,12 @@ does their pickup and rate conversion, so the page does no per-sample work.
 - **Sleeping voices:** a voice that has been silent (below -100 dB) for half a second with nothing driving it
   (no hit under way, no finger, the hi-hat rod at rest) stops simulating until the next hit, finger, pedal or
   control change. A kit of mostly quiet instruments then costs little on either engine.
-- **One GPU kernel for the kit** (`engine/wgsl-kit.js`): GPUs run separate dispatches one after another,
+- **One GPU kernel for the kit** (`runtime/src/wgsl.cpp`): GPUs run separate dispatches one after another,
   even inside one pass (an RTX 2080 Ti played drum, cymbal and hi-hat together at 0.67× real time however
-  they were submitted). So each instrument's kernel is rewritten into a function, `run_i`, and one entry point
+  they were submitted). So each voice's kernel is a function, `run_i`, and one entry point
   sends each workgroup to its instrument: every GPU voice runs in a single dispatch, side by side (1.30× real
   time on the same card), costing about its slowest instrument rather than the sum. The voices' arrays are
-  regions of four shared buffers; adding or removing a voice recompiles the kit and copies the others' state
+  regions of three shared buffers; adding or removing a voice recompiles the kit and copies the others' state
   across, so they keep ringing. A voice with nothing to do runs 0 steps. Two-plate voices go first, since their
   workgroups wait for each other and must run at the same time. The meter shows the whole kit's GPU time.
 - **A pool of threads for the CPU voices** (`app/pool.js`, `cpu/voice-worker.js`): as many threads as the
@@ -462,7 +432,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
   | floor tom | 6.7 | 0.9 |
   | bass | 39.4 | 2.5 |
   | guitar | 34.3 | 1.1 |
-- **What the microphone hears on the GPU** (`engine/stick.js` `EAR_WGSL`): a plate is one workgroup, on one of the GPU's
+- **What the microphone hears on the GPU** (`runtime/gpu/ear.wgsl`): a plate is one workgroup, on one of the GPU's
   many cores, but the microphone's sums of one sample need nothing of the next, so they run after the plates' batch,
   spread over the whole GPU. For 10.7 ms of sound on an RTX 5070 Ti that took the hi-hat (72×72) from 8.9 to 7.8 ms
   and a cymbal (48×48) from 7.1 to 5.7. The plates leave their speeds in a ring that holds 35 ms of a batch, so a
@@ -495,9 +465,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
   cores: the threads wait for each other by spinning, and a descheduled one stalls the rest every step. With a
   game running, a 4 s score took minutes at the default thread count and 8.5 s on one thread
   (`--threads 1`, or `threads=` in Python, avoids it).
-- The engine skeleton (hits, finger, mic, energy) exists in two hand-written
-  forms, WGSL (`engine/wgsl.js`) and C (`engine/c.js`); the browser tests keep
-  them in agreement.
+- The grid instruments' steps exist twice, in C++ and in WGSL; `test/runtime/gpu.test.js` keeps them in agreement.
 - Nothing above half the simulation rate is heard (16 kHz at 32 kHz).
 - The hi-hat's cymbals are dished as the crash and ride are, with the same limits. Pressed together, their chattering
   rims are chaotic, so the GPU and the CPU agree on a stroke's first samples and its level, not every sample

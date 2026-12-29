@@ -376,6 +376,8 @@ class Voice {
   call(name) { this.E.call('pg_call', this.p, this.piece, name); this.band.route(); this.refresh(); }
   update() { this.E.call('pg_update', this.p, this.piece); this.band.route(); this.refresh(); }
   setMic(u) { this.band.put(this.piece, { mic: u }); this.E.call('pg_set_mic', this.p, this.piece); this.band.route(); }
+  /** The steps a sample it would take at simulation rate fs. */
+  stepsAt(fs) { return this.E.call('pg_steps_at', this.p, this.piece, fs); }
   clear() { this.E.call('pg_clear', this.p, this.piece); this.band.route(); }
   setBeater() { this.call('setBeater'); }
   setKickMic() { this.call('setKickMic'); }
@@ -413,8 +415,7 @@ class Voice {
       const n = this.notePlayed;
       return n == null ? { hz: '—', text: 'play a note' } : { hz: `${(440 * 2 ** ((n - 69) / 12)).toFixed(1)} Hz`, text: `${NOTES[n % 12]}${Math.floor(n / 12) - 1}` };
     }
-    // by name, with what only the host derives (_c): the engine's P is just the kernel's block
-    const f = i.P ? s.pitch(this.ui, i.fs, i.K, i.R, s.setParams(this.ui, i.fs, i.K, i.R)) : null;
+    const f = s.pitch?.(this.ui);
     if (!f) return { hz: s.noPitch[0], text: s.noPitch[1] };
     const n = Math.round(12 * Math.log2(f / 440) + 69);
     return { hz: Math.round(f) + ' Hz', text: `fundamental · near ${NOTES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}` };

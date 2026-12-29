@@ -3,8 +3,8 @@
 #   natively (clang):   cmake -S runtime -B build-native -G Ninja && cmake --build build-native
 #   Emscripten:         emcmake cmake -S runtime -B build-wasm -G Ninja && cmake --build build-wasm
 #
-# (npm run runtime does both.) It needs the compiler's output in ../dist (npm run build): kit_specs.inc,
-# kit_geometry.inc, kit_control.inc, kit_instruments.inc, and kit.c (the kernels and the DSP's per-sample C) with kit.h.
+# (npm run runtime does both.) It needs ../dist/kit_instruments.inc and kit_wgsl.inc, which
+# build/kit-data.js writes (npm run build): the controls the page shares with the engine, and the GPU's kernels as strings.
 cmake_minimum_required(VERSION 3.24)
 project(resonant LANGUAGES C CXX)
 
@@ -20,50 +20,45 @@ if(SANITIZE)
   add_compile_options(-fsanitize=${SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer -g1)
   add_link_options(-fsanitize=${SANITIZE})
 endif()
-set(KIT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dist" CACHE PATH "the compiler's output (kit_specs.inc, kit.c)")
-if(NOT EXISTS "${KIT_DIR}/kit_specs.inc")
-  message(FATAL_ERROR "${KIT_DIR}/kit_specs.inc is missing: run npm run build first")
+set(KIT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dist" CACHE PATH "where build/kit-data.js wrote kit_instruments.inc and kit_wgsl.inc")
+if(NOT EXISTS "${KIT_DIR}/kit_instruments.inc")
+  message(FATAL_ERROR "${KIT_DIR}/kit_instruments.inc is missing: run npm run build first")
 endif()
 
-# the kernels: the same C, built by each target's own compiler (in WebAssembly Emscripten's clang: the fixtures,
-# test/fixtures, were recorded from that build).
-add_library(kit OBJECT "${KIT_DIR}/kit.c")
-if(EMSCRIPTEN)
-  target_compile_options(kit PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math)
+# what runs every step and every sample: the instruments' steps, the DSP's blocks. The one part compiled with wide vectors and
+# -ffast-math, by each target's own compiler (in WebAssembly Emscripten's clang: the fixtures, test/fixtures, were recorded from
+# that build).
+add_library(steps OBJECT src/drum_step.cpp src/drum_wires_step.cpp src/string_step.cpp src/piano_step.cpp src/piano_look.cpp
+  src/membrane_step.cpp src/cymbal_step.cpp src/hihat_step.cpp src/dsp_blocks.c)
+target_include_directories(steps PRIVATE include)
+if(EMSCRIPTEN)   # (-fno-exceptions for engine.cpp's: every object of a module by the same way)
+  target_compile_options(steps PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
 else()
-  set(KIT_ARCH "x86-64-v3" CACHE STRING "the kernels' -march")
+  set(KIT_ARCH "x86-64-v3" CACHE STRING "the steps' -march")
   # -mrecip=none: divide exactly. -ffast-math would take the CPU's approximate reciprocal and refine it once, and that
   # differs between CPU models by a last digit or two: 2.5% each of the hi-hat's damping a step (1 / (1 + 1.2e-6))
-  target_compile_options(kit PRIVATE -O3 -march=${KIT_ARCH} -ffast-math -mrecip=none)
+  target_compile_options(steps PRIVATE -O3 -march=${KIT_ARCH} -ffast-math -mrecip=none)
 endif()
-# the steps of the instruments made of modes (the drums with two heads, the strings, the piano): C++ compiled as the kernels are
-add_library(steps OBJECT src/drum_step.cpp src/drum_wires_step.cpp src/string_step.cpp src/piano_step.cpp src/piano_look.cpp)
-target_include_directories(steps PRIVATE include)
-target_compile_options(steps PRIVATE -Wall -Wextra -Werror $<TARGET_PROPERTY:kit,COMPILE_OPTIONS>)
+target_compile_options(steps PRIVATE -Wall -Wextra -Werror)
 if(SANITIZE)   # (their checks keep clang from vectorizing the loops that ask for it: no matter there)
   target_compile_options(steps PRIVATE -Wno-pass-failed)
 endif()
-if(EMSCRIPTEN)   # (engine.cpp's exceptions: every object of a module by the same way)
-  target_compile_options(steps PRIVATE -fno-exceptions)
-endif()
-set(KIT_SOURCES $<TARGET_OBJECTS:kit> $<TARGET_OBJECTS:steps>)
 
-set(RESONANT_SOURCES src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/ears.cpp src/shell.cpp src/eigh.cpp
+set(RESONANT_SOURCES src/spec.cpp src/drum_spec.cpp src/cymbal_spec.cpp src/hihat_spec.cpp src/hammered.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/grid_kernels.cpp src/ears.cpp src/shell.cpp src/eigh.cpp
   src/drum_head.cpp src/drum_wires.cpp src/drum_model.cpp src/drum_engine.cpp src/strings.cpp src/piano.cpp src/sim.cpp src/instruments.cpp src/physics.cpp src/json.cpp src/mixer.cpp src/voices.cpp src/session.cpp src/offline.cpp src/wire.cpp src/wgsl.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp src/score.cpp src/notation.cpp)
-add_library(resonant STATIC ${RESONANT_SOURCES} ${KIT_SOURCES})
+add_library(resonant STATIC ${RESONANT_SOURCES} $<TARGET_OBJECTS:steps>)
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
 if(NOT EMSCRIPTEN)   # the mix's voice threads (src/pool.cpp; under Emscripten the voices run on the calling thread)
   find_package(Threads REQUIRED)
   target_link_libraries(resonant PUBLIC Threads::Threads)
 endif()
-# no fused multiply-adds: the runtime computes as JavaScript does, step by IEEE-rounded step (src/lang/geometry.js hypot)
+# no fused multiply-adds: every step IEEE-rounded, so that every build makes the same models (resonant/pmath.hpp)
 target_compile_options(resonant PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
 
 # what the runtime costs on top of the kernels (runtime/bench/bench.cpp): native only
 if(NOT EMSCRIPTEN)
   add_executable(runtime_bench bench/bench.cpp)
   target_link_libraries(runtime_bench PRIVATE resonant)
-  target_include_directories(runtime_bench PRIVATE "${KIT_DIR}")
   target_compile_options(runtime_bench PRIVATE -Wall -Wextra -Werror)
   if(MINGW)
     target_link_options(runtime_bench PRIVATE -static)   # runs without the toolchain's DLLs on PATH
@@ -86,6 +81,17 @@ if(NOT EMSCRIPTEN)
   target_compile_options(seats_test PRIVATE -Wall -Wextra -Werror)
   if(MINGW)
     target_link_options(seats_test PRIVATE -static)
+  endif()
+endif()
+
+# the grid instruments' simulations alone, for test/native/kernels.py
+if(NOT EMSCRIPTEN)
+  add_library(grid_kernels SHARED test/kernels.cpp src/grid_kernels.cpp $<TARGET_OBJECTS:steps>)
+  target_include_directories(grid_kernels PRIVATE include)
+  target_compile_options(grid_kernels PRIVATE -Wall -Wextra -Werror)
+  set_target_properties(grid_kernels steps PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  if(MINGW)
+    target_link_options(grid_kernels PRIVATE -static)
   endif()
 endif()
 
@@ -180,7 +186,7 @@ if(NOT EMSCRIPTEN)
       endif()
       target_link_libraries(_resonant PRIVATE resonant)
       # on Linux and macOS a shared module takes only position-independent code: the engine's libraries it links in too
-      set_target_properties(resonant kit steps PROPERTIES POSITION_INDEPENDENT_CODE ON)
+      set_target_properties(resonant steps PROPERTIES POSITION_INDEPENDENT_CODE ON)
       if(TARGET resonant_gpu)
         set_target_properties(resonant_gpu PROPERTIES POSITION_INDEPENDENT_CODE ON)
       endif()
@@ -234,7 +240,6 @@ endif()
 if(EMSCRIPTEN)
   add_executable(runtime_test test/api.cpp)
   target_link_libraries(runtime_test PRIVATE resonant)
-  target_include_directories(runtime_test PRIVATE "${KIT_DIR}")   # kit.h: the DSP's raw blocks
   if(RESONANT_GPU)   # the GPU host's entry points (test/runtime/gpu.test.js)
     target_link_libraries(runtime_test PRIVATE resonant_gpu)
     target_compile_definitions(runtime_test PRIVATE RESONANT_GPU)
@@ -252,7 +257,7 @@ if(EMSCRIPTEN)
   add_library(resonant_small STATIC ${RESONANT_SOURCES})
   target_include_directories(resonant_small PUBLIC include PRIVATE "${KIT_DIR}")
   target_compile_options(resonant_small PUBLIC -Oz -fwasm-exceptions PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
-  add_executable(engine engine/engine.cpp ${KIT_SOURCES})
+  add_executable(engine engine/engine.cpp $<TARGET_OBJECTS:steps>)
   target_link_libraries(engine PRIVATE resonant_small)
   target_compile_options(engine PRIVATE -Wall -Wextra -Werror)
   set_target_properties(engine PROPERTIES SUFFIX ".wasm" RUNTIME_OUTPUT_DIRECTORY "${KIT_DIR}/runtime")
@@ -263,7 +268,7 @@ endif()
 # the engine for the page itself (runtime/engine/page.cpp): the session and the GPU's voices, with Emscripten's
 # JavaScript (emdawnwebgpu's WebGPU), the WebAssembly inside it, for the page's bundle
 if(EMSCRIPTEN)
-  add_executable(engine_page engine/page.cpp ${KIT_SOURCES})
+  add_executable(engine_page engine/page.cpp $<TARGET_OBJECTS:steps>)
   target_link_libraries(engine_page PRIVATE resonant_small)
   if(RESONANT_GPU)
     add_library(resonant_gpu_small STATIC src/gpu.cpp src/gpu_voices.cpp)

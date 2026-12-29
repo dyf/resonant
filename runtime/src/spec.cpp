@@ -3,20 +3,12 @@
 #include <algorithm>
 #include <cmath>
 
-#include "kit.h"
-#include "resonant/geometry.hpp"
-#include "resonant/pmath.hpp"
+#include "instrument_specs.hpp"
 
 namespace resonant {
-namespace {
-#include "kit_geometry.inc"
-#include "kit_control.inc"
-}  // namespace
 
 const std::vector<Spec> &specs() {
-  static const std::vector<Spec> all = {
-#include "kit_specs.inc"
-  };
+  static const std::vector<Spec> all = {drumSpec(), cymbalSpec(), hihatSpec()};
   return all;
 }
 
@@ -50,7 +42,7 @@ unsigned stepsFor(const Spec &spec, const Setting &ui, double fs, double R) {
 }
 
 std::vector<double> paramsFor(const Spec &spec, const Setting &ui, double fs, unsigned K, double R) {
-  std::vector<double> out(spec.params.size() + spec.control.extra.size());
+  std::vector<double> out(spec.params.size());
   spec.control.params(controlInputs(spec, ui).data(), fs, K, R, out.data());
   return out;
 }

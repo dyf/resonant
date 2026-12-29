@@ -2,7 +2,7 @@
 A hickory 5A drumstick, free at both ends: its bending shapes, and what each sends to a microphone. Thin-beam elements
 along a 406 mm stick, 14.4 mm thick, tapering to a 6.5 mm neck behind a 9.5 mm bead.
 
-The engine takes its numbers from here: STICK.hz and STICK.tip (src/engine/stick.js), and the shapes along the stick
+The engine takes its numbers from here: STICK_HZ and STICK_TIP (runtime/src/plate_step.hpp), and the shapes along the stick
 (runtime/src/stick_shapes.inc), which
 
     uv run python test/reference/stick.py
@@ -15,6 +15,15 @@ import numpy as np
 
 LENGTH, PIECES = 0.406, 48
 SOUND = 343.0
+# the stick as the engine has it (runtime/src/plate_step.hpp, plate_spec.hpp, cymbal_step.cpp), for the reference
+STICK = {
+    'hz': [364.3, 943.7, 1705.0, 2653.0, 3895.8, 5423.1, 7178.5, 9173.4, 11453.2, 14008.0, 16800.4],   # its bending shapes, and
+    'tip': [8.337, 14.066, 20.994, 19.834, 15.432, 13.896, 13.584, 12.577, 11.428, 11.041, 11.043],   # their shares of the tip's motion
+    'rigid': 5.2078,    # its weight over what the tip feels of it when it moves as a whole
+    'hand': 0.2345,     # s: the hand stops its bending (60 dB)
+    'wood': 0.01636,    # and the wood itself, of each cycle
+    'contact': 0.02,    # s after landing that it may touch
+}
 
 
 def thick(x):

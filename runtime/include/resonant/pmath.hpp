@@ -1,5 +1,5 @@
-// sin, cos and exp the same to the bit as src/engine/math.js (which says why): fdlibm's algorithms in IEEE-rounded
-// +, -, *, / only. The runtime is built with -ffp-contract=off, so nothing is fused.
+// sin, cos, exp, log and pow the same to the bit everywhere, where C libraries differ in the last digits, so that every build
+// makes the same model of an instrument: fdlibm's algorithms in IEEE-rounded +, -, *, / only. The runtime is built with -ffp-contract=off, so nothing is fused.
 #pragma once
 #include <bit>
 #include <cmath>
@@ -130,13 +130,13 @@ inline double exp(double x) {
   return y * fromHi(std::uint32_t(0x3ff00000 + ((k + 1000) << 20))) * TWOM1000;
 }
 
-/** 2^x as src/engine/math.js pow2: exact at whole x. */
+/** 2^x, exact at whole x. */
 inline double pow2(double x) {
   const double k = std::floor(x), f = x - k;
   return std::ldexp(f == 0 ? 1.0 : exp(f * 0.6931471805599453), int(k));
 }
 
-/** The natural logarithm as src/engine/math.js log: fdlibm's e_log.c. */
+/** The natural logarithm: fdlibm's e_log.c. */
 inline double log(double x) {
   using namespace detail;
   constexpr double LN2HI = 6.93147180369123816490e-01, LN2LO = 1.90821492927058770002e-10,
@@ -173,7 +173,7 @@ inline double log(double x) {
   return k == 0 ? f - s * (f - R) : dk * LN2HI - ((s * (f - R) - dk * LN2LO) - f);
 }
 
-/** a^b as src/engine/math.js pow: by squaring for whole b up to 64, exp(b log a) otherwise. */
+/** a^b: by squaring for whole b up to 64, exp(b log a) otherwise. */
 inline double pow(double a, double b) {
   if (b == std::trunc(b) && std::fabs(b) <= 64) {
     double r = 1, base = a, n = std::fabs(b);

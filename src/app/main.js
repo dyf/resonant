@@ -171,7 +171,7 @@ setInterval(() => {
       rebuild(i);
     } else {
       const [, v] = worst;
-      if (v.cpuLoad > 0.9 && (rateOwn || !rateSaves(v.cpuLoad, v.spec, settingsFor(i), v.info))) { cant.set(i, { load: v.cpuLoad, as: asNow(v) }); showCant(); } else lowerRate(why);
+      if (v.cpuLoad > 0.9 && (rateOwn || !rateSaves(v.cpuLoad, v.info.fs, (fs) => v.stepsAt(fs)))) { cant.set(i, { load: v.cpuLoad, as: asNow(v) }); showCant(); } else lowerRate(why);
     }
     return;
   }

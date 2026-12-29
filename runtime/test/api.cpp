@@ -26,13 +26,6 @@ const Layout &layoutOf(int s) {
 
 API int rs_spec_count() { return int(specs().size()); }
 API const char *rs_spec_id(int s) { return specs()[std::size_t(s)].id.c_str(); }
-// the controls as physics (src/lang/control.js); in: the inputs in order (rs_control_input)
-API int rs_control_inputs(int s) { return int(specs()[std::size_t(s)].control.inputs.size()); }
-API const char *rs_control_input(int s, int i) { return specs()[std::size_t(s)].control.inputs[std::size_t(i)].first.c_str(); }
-API double rs_control_default(int s, int i) { return specs()[std::size_t(s)].control.inputs[std::size_t(i)].second; }
-API int rs_control_outputs(int s) { const Spec &x = specs()[std::size_t(s)]; return int(x.params.size() + x.control.extra.size()); }
-API double rs_control_steps(int s, const double *in, double fs, double R) { return specs()[std::size_t(s)].control.steps(in, fs, R); }
-API void rs_control_params(int s, const double *in, double fs, double K, double R, double *out) { specs()[std::size_t(s)].control.params(in, fs, K, R, out); }
 // a setting function from names and values (nan: unset), through stepsFor and paramsFor
 API unsigned rs_steps_for(int s, const char *names, const double *v, int n, double fs, double R) {
   std::vector<std::string> ns; std::string cur;
@@ -101,11 +94,6 @@ API double rs_ex_get(const Excitation *ex, int f) {
     case F_LASTHIT: return ex->lastHit;
   }
   return 0;
-}
-// the excitation's ramps in spec.ramps order (n of them), each from, to, t0, t1 (as src/engine/params.js keeps them)
-API void rs_ex_ramps(Excitation *ex, const double *r, unsigned n) {
-  ex->ramps.clear();
-  for (unsigned i = 0; i < n; i++) ex->ramps.push_back({r[4 * i], r[4 * i + 1], r[4 * i + 2], r[4 * i + 3]});
 }
 // lastHit (samples)
 API void rs_ex_last_hit(Excitation *ex, double v) { ex->lastHit = v; }
@@ -218,18 +206,18 @@ API const float *rs_dsp_rs_out(RsBox *b) { return b->out.data(); }
 API void rs_dsp_rs_free(RsBox *b) { delete b; }
 #include <cstdlib>
 #include <sstream>
-#include "kit.h"
+#include "../src/dsp_blocks.h"
 
 // the limiter and the bus as raw C blocks, so a test can read the limiter's least gain (and the bus's limiter's);
 // rs_dsp_lim_new writes the look-ahead to *L
-API void *rs_dsp_lim_new(double sr, int *L) { void *p = std::malloc(dsp_lim_size()); *L = Limiter::init(p, sr); return p; }
-API void rs_dsp_lim_run(void *q, float *l, float *r, unsigned n) { dsp_lim_run(q, l, r, n); }
-API float rs_dsp_lim_gain(void *q) { return dsp_lim_gain(q); }
-API float rs_dsp_lim_min(void *q, int clear) { return dsp_lim_min(q, clear); }
-API void *rs_dsp_bus_new(double sr) { void *b = std::malloc(dsp_bus_size()); dsp_bus_init(b, float(sr)); Limiter::init(dsp_bus_lim(b), sr); return b; }
-API void *rs_dsp_bus_lim(void *b) { return dsp_bus_lim(b); }
-API void rs_dsp_bus_set(void *b, float gain, float send) { dsp_bus_set(b, gain, send); }
-API void rs_dsp_bus_run(void *b, float *l, float *r, const float *wet, unsigned n) { dsp_bus_run(b, l, r, wet, n); }
+API dsp_lim *rs_dsp_lim_new(double sr, int *L) { auto *z = static_cast<dsp_lim *>(std::malloc(dsp_lim_size())); *L = Limiter::init(z, sr); return z; }
+API void rs_dsp_lim_run(dsp_lim *z, float *l, float *r, unsigned n) { dsp_lim_run(z, l, r, n); }
+API float rs_dsp_lim_gain(dsp_lim *z) { return dsp_lim_gain(z); }
+API float rs_dsp_lim_min(dsp_lim *z, int clear) { return dsp_lim_min(z, clear); }
+API dsp_bus *rs_dsp_bus_new(double sr) { auto *b = static_cast<dsp_bus *>(std::malloc(dsp_bus_size())); dsp_bus_init(b, float(sr)); Limiter::init(dsp_bus_lim(b), sr); return b; }
+API dsp_lim *rs_dsp_bus_lim(dsp_bus *b) { return dsp_bus_lim(b); }
+API void rs_dsp_bus_set(dsp_bus *b, float gain, float send) { dsp_bus_set(b, gain, send); }
+API void rs_dsp_bus_run(dsp_bus *b, float *l, float *r, const float *wet, unsigned n) { dsp_bus_run(b, l, r, wet, n); }
 API void rs_dsp_free(void *p) { std::free(p); }
 API Pickup *rs_dsp_pickup_new(int kind, float g, float lows) { return new Pickup(kind, g, lows); }
 API void rs_dsp_pickup_run(Pickup *p, float *x, unsigned n) { p->run(x, n); }
@@ -250,7 +238,7 @@ API unsigned rs_core_run(Core *c, unsigned k, const double *P, Excitation *ex, u
 // which: 0 now, 1 one step earlier, 2 energy
 // the state struct and the parameter block the last run wrote, as bytes (test/native/trace.js)
 API const void *rs_core_raw(const Core *c) { return c->raw(); }
-API unsigned rs_core_raw_size(const Core *c) { return c->spec().kernels.size(); }
+API unsigned rs_core_raw_size(const Core *c) { return c->spec().kernels.size; }
 API const void *rs_core_params(Core *c) { return c->params(); }
 API float *rs_core_state(Core *c, int which) { return (which == 0 ? c->cur() : which == 1 ? c->prev() : c->energy()).data(); }
 // carry: the first carried value's cells (nullptr: none), e: energy (nullptr: kept)
@@ -408,17 +396,8 @@ template <class E> static const float *stateOf(const E &e, unsigned *n) {
   return all.data();
 }
 API const float *rs_drume_state(const DrumEngine *e, unsigned *n) { return stateOf(*e, n); }
-// a grid from its inside cells (the kick's drawing grid: not one of the grid instruments')
-API Grid *rs_grid_from(unsigned G, double R, const std::uint32_t *ix, unsigned nix) {
-  Grid *g = new Grid();
-  g->G = G;
-  g->R = R;
-  g->NN = std::size_t(G) * G;
-  g->ix.assign(ix, ix + nix);
-  g->inside.assign(g->NN, 0);
-  for (unsigned k : g->ix) g->inside[k] = 1;
-  return g;
-}
+// the round grid the kick, the toms and the snare are drawn on
+API Grid *rs_grid_round(unsigned G, double R) { return new Grid(roundGrid(G, R)); }
 // the platform's maths library, to compare with JavaScript's: 0 sin, 1 cos, 2 atan2, 3 exp, 4 acos, 5 pow
 #include <cmath>
 API double rs_libm(int f, double x, double y) {
@@ -736,6 +715,27 @@ API const char *rs_instruments_json() {
   return (out += "]}").c_str();
 }
 
+// the drum, the cymbal and the hi-hat as the grid engines have them (resonant/spec.hpp), as JSON
+API const char *rs_specs_json() {
+  const auto size = [](const GridSize &g) { return "{\"G\":" + json(double(g.G)) + ",\"R\":" + json(g.R) + "}"; };
+  out = "[";
+  for (const Spec &s : specs()) {
+    std::vector<std::string> shapes, inputs;
+    for (const Outline &o : s.outlines) shapes.push_back(o.name);
+    for (const auto &[name, def] : s.control.inputs) inputs.push_back(name);
+    out += (out.size() > 1 ? "," : "") + std::string("{\"id\":") + json(s.id) + ",\"params\":" + jsonList(s.params) + ",\"ramps\":" + jsonList(s.ramps) +
+           ",\"fields\":" + jsonList(s.fields) + ",\"carries\":" + jsonList(s.carries) + ",\"shapes\":" + jsonList(shapes) + ",\"inputs\":" + jsonList(inputs) +
+           ",\"grid\":{\"cpu\":" + size(s.cpu) + ",\"gpu\":" + size(s.gpu) + ",\"min\":" + json(double(s.coarsest)) + ",\"fine\":" + json(double(s.fine)) +
+           "},\"pickup\":" + json(double(s.pickup)) + ",\"gain\":" + json(s.gain) + ",\"nearHz\":" + json(s.nearHz) + ",\"stick\":" + (s.stick ? "true" : "false") +
+           ",\"plate\":" + json(s.plate) + ",\"hit\":" + jsonList(std::array<double, 5>{s.hit.w0, s.hit.w1, s.hit.d0, s.hit.d1, s.hit.amp}) + ",\"rod\":" +
+           (s.rod ? jsonList(std::array<double, 2>{s.rod->open, s.rod->press}) : std::string("null")) + ",\"physics\":[";
+    for (const PhysicsValue &p : s.physics)
+      out += (out.back() == '[' ? "" : ",") + std::string("{\"id\":") + json(p.id) + ",\"min\":" + json(p.min) + ",\"max\":" + json(p.max) + ",\"value\":" + jsonList(p.value) + "}";
+    out += "]}";
+  }
+  return (out += "]").c_str();
+}
+
 // settings: an instrument's defaults (inst: "" for none), then values set one at a time
 API Settings *rs_settings_new(const char *inst) {
   auto *s = new Settings();
@@ -910,45 +910,6 @@ API char *rs_views(const char *score, double rate, unsigned seed, int wire) {
 }
 API double rs_master_gain(double vol) { return masterGain(vol); }
 API void rs_pan_gains(double gain, double pan, double *o) { const auto [l, r] = panGains(gain, pan); o[0] = l; o[1] = r; }
-
-// the kit's kernels from the templates (runtime/src/wgsl.cpp). in: JSON
-//   {"WG": 256, "subgroups": false, "voices": [{"spec": "drum", "G": 40, "shape": "round", "bases": {"st": 8, ...}}]}
-// out: the kit's code (rs_kit_wgsl), a voice's step-change pass (rs_retime_wgsl: voice i), or "error: ..."
-#include "resonant/json.hpp"
-#include "resonant/wgsl.hpp"
-namespace {
-std::vector<wgsl::KitVoice> kitVoices(const Json &j) {
-  std::vector<wgsl::KitVoice> vs;
-  for (const Json &v : j.get("voices")->array()) {
-    wgsl::KitVoice k;
-    if (const Json *b = v.get("bases"))
-      for (std::size_t r = 0; r < wgsl::REGIONS.size(); r++) k.bases[r] = std::uint32_t(b->num(wgsl::REGIONS[r]).value_or(0));
-    const Spec &s = *spec(*v.str("spec"));
-    k.grid = wgsl::gridTemplate(s.id);
-    const unsigned G = unsigned(*v.num("G"));
-    const Grid g = buildGrid(s, G, s.gpu.R * G / s.gpu.G, v.str("shape").value_or(""));
-    k.G = G; k.NI = unsigned(g.ix.size());
-    if (k.grid->kind == "split") { const wgsl::Split sp = wgsl::splitCounts(g); k.NI0 = sp.NI0; }
-    vs.push_back(std::move(k));
-  }
-  return vs;
-}
-}  // namespace
-API const char *rs_kit_wgsl(const char *in) {
-  try {
-    const Json j = Json::parse(in);
-    const wgsl::Kit kit = wgsl::kitWGSL(kitVoices(j), unsigned(*j.num("WG")), j.truthy("subgroups"));
-    out = kit.code;
-  } catch (const std::exception &e) { out = std::string("error: ") + e.what(); }
-  return out.c_str();
-}
-API const char *rs_retime_wgsl(const char *in, int i) {
-  try {
-    const wgsl::KitVoice v = kitVoices(Json::parse(in))[std::size_t(i)];
-    out = wgsl::retimeWGSL(*v.grid, v.G, v.NI, v.bases);
-  } catch (const std::exception &e) { out = std::string("error: ") + e.what(); }
-  return out.c_str();
-}
 
 // the GPU host (runtime/src/gpu.cpp), driven by test/runtime/gpu.test.js on Node's
 // Dawn. Nothing here waits: the test polls rs_gpu_ready and rs_gpu_reading while Node's event loop runs.

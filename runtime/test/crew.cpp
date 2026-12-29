@@ -49,15 +49,15 @@ struct Batch {
 };
 
 // a batch's part: says who it was, then three phases with a barrier after each, as a coupled grid's step
-unsigned part(void *S, unsigned id, unsigned nt, void (*sync)(void *), void *ctx) {
+unsigned part(void *S, const resonant::Part &p) {
   Batch &b = *static_cast<Batch *>(S);
   {
     std::lock_guard lk(b.m);
-    b.calls.push_back({b.n, id, nt});
+    b.calls.push_back({b.n, p.number, p.of});
   }
   for (int phase = 0; phase < 3; phase++)
-    if (sync) sync(ctx);
-  return id == 0 ? 128 : 0;
+    p.wait();
+  return p.first() ? 128 : 0;
 }
 
 void waitFor(const Crew &c, unsigned joined) {

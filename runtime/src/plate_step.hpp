@@ -1,0 +1,494 @@
+// What a cymbal's step (cymbal_step.cpp) and a hi-hat's (hihat_step.cpp) share: a dished bronze plate with a free rim, the
+// drumstick that strikes it, and the microphone in the air that hears both. A hi-hat is two such plates side by side on the grid,
+// the top one left, the bottom one right, each cell of one facing the cell half a grid across.
+#pragma once
+#include <type_traits>
+
+#include "grid_step.hpp"
+
+namespace resonant {
+
+/** Which plate: 0 the top one (or the only one), 1 the bottom one. (A type each, so that a loop is compiled for each.) */
+template <int P> using Plate = std::integral_constant<int, P>;
+/** f(plate) for each plate. */
+template <class State, class F> [[gnu::always_inline]] inline void eachPlate(const State &, F &&f) {
+  f(Plate<0>());
+  if constexpr (State::PLATES == 2) f(Plate<1>());
+}
+/** The columns [from, to) of row j the vectors take in for plate p. */
+template <class State> [[gnu::always_inline]] inline Span columnsOf(const State &S, int p, Cell j) {
+  if (S.hi[j] <= S.lo[j]) return {0, 0};
+  const Cell G = S.G, width = G / State::PLATES, left = Cell(p) * width;
+  const Span top = wholeVectors(S.lo[j], S.hi[j] - (G - width), width);
+  return {left + top.from, left + top.to};
+}
+/** eachCell, but of plate p's cells alone. */
+template <class State, class F> [[gnu::always_inline]] inline void eachCellOf(const State &S, int p, Cell from, Cell to, F &&f) {
+  const Cell G = S.G;
+  for (Cell j = from; j < to; j++) {
+    const Span row = columnsOf(S, p, j);
+    const Cell a = j * G + row.from, z = j * G + row.to;
+    ALONG_ROW
+    for (Cell k = a; k < z; k++) f(k);
+  }
+}
+
+// ---- bending ----
+
+struct Bent { float lap, bend; };
+/**
+ * The Laplacian at u[k], and the force of the plate's bending there: the Laplacian of dk times the Laplacian (dk: how stiff each cell
+ * is), less (1 - nu) of its twisting, nu 0.3. Without the twisting it would be a plate where any shape whose Laplacian is 0 bends
+ * for nothing: a free rim would flap in those. dxx(dk dyy u) + dyy(dk dxx u) - 2 dxy(dk dxy u), the last at the cells' corners (dk
+ * averaged over the four cells round each): 0 where dk is even, it holds the rim where dk falls to 0.
+ */
+[[gnu::always_inline]] inline Bent bentAt(const float *u, const float *dk, Cell k, Cell G) {
+#pragma clang fp reassociate(off)   // (summed as written: in the order clang picks, a hi-hat takes 3% longer)
+  const float c = u[k], l = u[k - 1], r = u[k + 1], d = u[k - G], t = u[k + G];
+  const float LU = u[k + G - 1], LD = u[k - G - 1], RU = u[k + G + 1], RD = u[k - G + 1];
+  const float D = dk[k], Dl = dk[k - 1], Dr = dk[k + 1], Dd = dk[k - G], Dt = dk[k + G];
+  const float lap = l + r + d + t - 4.0f * c;
+  const float bi = Dl * (u[k - 2] + c + LU + LD - 4.0f * l) + Dr * (u[k + 2] + c + RU + RD - 4.0f * r) +
+                   Dd * (u[k - 2 * G] + c + LD + RD - 4.0f * d) + Dt * (u[k + 2 * G] + c + LU + RU - 4.0f * t) - 4.0f * D * lap;
+  const float yyL = LU + LD - 2.0f * l, yyR = RU + RD - 2.0f * r, yyC = t + d - 2.0f * c;
+  const float xxD = RD + LD - 2.0f * d, xxT = RU + LU - 2.0f * t, xxC = l + r - 2.0f * c;
+  const float q11 = 0.25f * (D + Dr + Dt + dk[k + G + 1]) * (RU - r - t + c);
+  const float q01 = 0.25f * (D + Dl + Dt + dk[k + G - 1]) * (t - LU - c + l);
+  const float q10 = 0.25f * (D + Dr + Dd + dk[k - G + 1]) * (r - c - RD + d);
+  const float q00 = 0.25f * (D + Dl + Dd + dk[k - G - 1]) * (c - l - d + LD);
+  const float twist = Dl * yyL + Dr * yyR - 2.0f * D * yyC + Dd * xxD + Dt * xxT - 2.0f * D * xxC - 2.0f * (q11 - q01 - q10 + q00);
+  return {lap, bi - 0.7f * twist};
+}
+
+/**
+ * What the metal itself does to a cell in a step (its bending, what it loses, its curve's spring), and what it remembers of it.
+ * The heat a bend drives across the plate follows it only so fast, and what it lags by is lost.
+ */
+[[gnu::always_inline]] inline float metal(PlateState &S, const PlateIn &in, float mu2, const float *u, Cell k, Cell G) {
+  const Bent b = bentAt(u, S.dk, k, G);
+  const bool plate = S.dk[k] > 0.0f;   // (the ring outside the rim loses nothing by pitch: its Laplacian reaches past the metal)
+  const float s1 = plate ? in.s1 : 0.0f, s2 = plate ? in.s2 : 0.0f;
+  const float force = -mu2 * b.bend - in.hd * (b.bend - S.hb[k]) + s1 * (b.lap - S.lp[k]) - s2 * (b.bend - S.bp[k]) - in.sh * (u[k] - S.wh[k]);
+  S.wh[k] += S.dw[k];
+  S.hb[k] += in.hr * (b.bend - S.hb[k]);
+  S.lp[k] = b.lap;
+  S.bp[k] = b.bend;
+  return force;
+}
+
+/** A step of the cells in bands [from, to): cell(plate, i, j, k, give) says where each goes, and how far a push would have moved it (give).
+ * `next` holds where it was. (Not the two as one struct: clang packs a pair of floats into an integer, and that costs a tenth here.) */
+template <class State, class F>
+[[gnu::always_inline]] inline void sweepCells(State &S, float *next, unsigned from, unsigned to, F &&cell) {
+  const Cell G = S.G;
+  for (unsigned b = from; b < to; b++)
+    eachPlate(S, CELL(auto plate) {
+      float along = 0, give = 0;
+      for (Cell j = S.band[b]; j < S.band[b + 1]; j++) {
+        const Span row = columnsOf(S, plate, j);
+        ALONG_ROW
+        for (Cell i = row.from; i < row.to; i++) {
+          const Cell k = j * G + i;
+          float gives;
+          const float at = cell(plate, i, j, k, gives) * S.mask[k], pull = S.pull[k];
+          along += pull * (at - next[k]);
+          give += gives * pull * pull;
+          S.give[k] = gives;
+          next[k] = at;
+        }
+      }
+      S.sums[b].along[plate] = along;
+      S.sums[b].give[plate] = give;
+    });
+}
+
+// ---- stretching ----
+//
+// Bending a plate stretches it, which stores an energy V, a sum over its cells of q^2, q half the square of the slope. It throws a
+// crash's energy from its low tones up to its high ones: the wash. Each step solves it exactly (a scalar auxiliary variable): with
+// r = sqrt(2 V) and g = (dV/du) / r, the step x of the plate is what it would have been, less what g (r + g.x / 4) pushes, which a
+// sum of g.x and one of g.g give in closed form (Sherman and Morrison), and r grows by g.x / 2. The energy r^2 / 2 with the
+// plate's own can only fall, so however hard it is struck it cannot run away. r is never let below 0, nor above twice what V says
+// (it drifts, and too much of it would stiffen a fading ring): both only take energy away.
+
+/** What r should be for a plate whose q^2 add up to `square`. */
+inline float stretchOf(float square, float strength) { return __builtin_sqrtf(2.0f * (0.5f * strength * square + 1e-12f)); }
+
+struct Slope { float q, x, y; };
+[[gnu::always_inline]] inline Slope slopeAt(const float *u, const float *dk, Cell k, Cell G) {
+  const float x = 0.5f * (u[k + 1] - u[k - 1]), y = 0.5f * (u[k + G] - u[k - G]);
+  return {dk[k] > 0.0f ? 0.5f * (x * x + y * y) : 0.0f, x, y};
+}
+
+/** Band b's slopes, and its share of each plate's sum of q^2. */
+template <class State> void strain(State &S, const float *u, unsigned b, float square[2]) {
+  const Cell G = S.G;
+  eachPlate(S, CELL(auto plate) {
+    float sum = 0;
+    eachCellOf(S, plate, S.band[b], S.band[b + 1], CELL(Cell k) {
+      const Slope s = slopeAt(u, S.dk, k, G);
+      sum += s.q * s.q;
+      S.qx[k] = s.q * s.x;
+      S.qy[k] = s.q * s.y;
+    });
+    square[plate] = sum;
+  });
+}
+
+/** The stretching from the displacements alone: at the start, and when its strength changes. */
+template <class State> void restretch(State &S) {
+  const float *u = S.moved + S.now * Cell(S.G) * S.G;
+  float square[2] = {0, 0};
+  for (unsigned b = 0; b < BANDS; b++) {
+    float q[2];
+    strain(S, u, b, q);
+    square[0] += q[0];
+    square[1] += q[1];
+  }
+  for (int p = 0; p < State::PLATES; p++) S.stretch[p] = {stretchOf(square[p], S.in.vk), square[p], S.in.vk};
+}
+
+/** Each plate's sum of q^2 as step s found it. */
+template <class State> void addSquares(const State &S, unsigned s, StretchState *stretch) {
+  for (int p = 0; p < State::PLATES; p++) {
+    stretch[p].square = 0;
+    for (unsigned b = 0; b < BANDS; b++) stretch[p].square += S.sums[b].square[s % 2][p];
+  }
+}
+
+/** Before step s moves the cells: how the stretched metal pulls on each (S.pull, the g above). */
+template <class State> void stretchPull(State &S, const float *u, unsigned s, StretchState *stretch, const Part &part) {
+  if (s > 0) addSquares(S, s - 1, stretch);
+  float pull[2] = {0, 0};
+  for (int p = 0; p < State::PLATES; p++) {   // (by the last step's sum: this one's is not there yet)
+    const float goal = stretchOf(stretch[p].square, stretch[p].strength);
+    pull[p] = -stretch[p].strength / goal;
+    stretch[p].r = least(stretch[p].r, 2.0f * goal);
+  }
+  const unsigned bandFrom = part.from(BANDS), bandTo = part.to(BANDS);
+  for (unsigned b = bandFrom; b < bandTo; b++) strain(S, u, b, S.sums[b].square[s % 2]);
+  const Cell G = S.G, from = S.band[bandFrom], to = S.band[bandTo];
+  if (from == to) return;
+  // the rows just outside are other parts', perhaps not done: this one works out what it needs of them itself
+  float above[GRID_MOST], below[GRID_MOST];
+  const auto beyond = [&](Cell j, Cell beside, float *qy) {
+    const Span row = wholeVectors(S.lo[beside], S.hi[beside], G);
+    ALONG_ROW
+    for (Cell i = row.from; i < row.to; i++) {
+      const Slope at = slopeAt(u, S.dk, j * G + i, G);
+      qy[i] = at.q * at.y;
+    }
+  };
+  const bool othersAbove = bandFrom > 0, othersBelow = bandTo < BANDS;
+  if (othersAbove) beyond(from - 1, from, above);
+  if (othersBelow) beyond(to, to - 1, below);
+  for (Cell j = from; j < to; j++) {
+    const float *up = othersAbove && j == from ? above : S.qy + (j - 1) * G;
+    const float *down = othersBelow && j + 1 == to ? below : S.qy + (j + 1) * G;
+    eachPlate(S, CELL(auto plate) {
+      const Span row = columnsOf(S, plate, j);
+      const float of = pull[plate];
+      ALONG_ROW
+      for (Cell i = row.from; i < row.to; i++) {
+        const Cell k = j * G + i;
+        S.pull[k] = S.mask[k] * of * (0.5f * (S.qx[k + 1] - S.qx[k - 1]) + 0.5f * (down[i] - up[i]));
+      }
+    });
+  }
+}
+
+/** After the cells have moved: what the stretching takes back of it. */
+template <class State> void stretchStep(State &S, float *next, StretchState *stretch, const Part &part) {
+  float back[2] = {0, 0};
+  for (int p = 0; p < State::PLATES; p++) {
+    float along = 0, square = 0;
+    for (unsigned b = 0; b < BANDS; b++) { along += S.sums[b].along[p]; square += S.sums[b].give[p]; }
+    if (State::PLATES == 2) for (unsigned b = 0; b < BANDS; b++) along += S.sums[b].touch[p];
+    const float r = stretch[p].r, gy = along - r * square, beta = gy / (4.0f + square);
+    back[p] = r + beta;
+    stretch[p].r = most(0.0f, r + 0.5f * (gy - beta * square));
+  }
+  eachPlate(S, CELL(auto plate) {
+    const float by = back[plate];
+    eachCellOf(S, plate, S.band[part.from(BANDS)], S.band[part.to(BANDS)], CELL(Cell k) { next[k] -= S.give[k] * S.pull[k] * by; });
+  });
+}
+
+// ---- the curve ----
+//
+// A cymbal is a shallow cap, and most ways of bending a cap stretch it, which is far stiffer. The curve is a spring that pulls every
+// point back to the smooth part of the bending: its share of the shapes r^n cos n(angle) and r^n sin n(angle), which a cap with a
+// free rim takes without stretching. So the ring shapes, which on a flat plate would boom at 90 Hz, sound at a few hundred, and the
+// shapes with straight nodal lines keep their low tones, which hardly reach the air. The smooth part changes slowly: it is worked
+// out once a sample (S.wh), and carried on in a straight line through the sample's steps (S.dw).
+
+/** How much of each shape is in each plate; and a sample ago, if there was one. */
+struct Smooth { float were[2 * SHELL_SHAPES + 1]; };
+
+/** steady: how much of the curve's spring still holds a plate's bobbing and rocking, which bend nothing (its stand's felts). */
+template <class State> void followCurve(State &S, const float *u, float K, float steady, Smooth &smooth, const Part &part) {
+  static_assert(SHELL_SHAPES % 3 == 0);   // (three at a time: one at a time is slower)
+  constexpr bool two = State::PLATES == 2;
+  const Cell G = S.G, NN = G * G, H = G / 2;
+  for (unsigned b = part.from(BANDS); b < part.to(BANDS); b++)
+    for (unsigned a = 0; a < SHELL_SHAPES; a += 3) {
+      const float *q0 = S.shapes + a * NN, *q1 = q0 + NN, *q2 = q1 + NN;
+      float x0 = 0, x1 = 0, x2 = 0, y0 = 0, y1 = 0, y2 = 0;
+      eachCellOf(S, 0, S.band[b], S.band[b + 1], CELL(Cell k) {
+        const float x = u[k];
+        x0 += q0[k] * x; x1 += q1[k] * x; x2 += q2[k] * x;
+        if constexpr (two) {
+          const float y = u[k + H];
+          y0 += q0[k] * y; y1 += q1[k] * y; y2 += q2[k] * y;
+        }
+      });
+      float *top = S.shapeSums + b * 2 * SHELL_SHAPES + a, *low = top + SHELL_SHAPES;
+      top[0] = x0; top[1] = x1; top[2] = x2;
+      low[0] = y0; low[1] = y1; low[2] = y2;
+    }
+  part.wait();
+  float is[2 * SHELL_SHAPES] = {}, grows[2 * SHELL_SHAPES] = {};
+  float &known = smooth.were[2 * SHELL_SHAPES];
+  for (unsigned n = 0; n < SHELL_SHAPES * unsigned(State::PLATES); n++) {
+    for (unsigned b = 0; b < BANDS; b++) is[n] += S.shapeSums[b * 2 * SHELL_SHAPES + n];
+    if (n < 3) is[n] *= 1.0f - steady;   // (the first three: up and down, and rocking either way)
+    grows[n] = known > 0 ? (is[n] - smooth.were[n]) / K : 0.0f;
+    smooth.were[n] = is[n];
+  }
+  known = 1;
+  const Cell from = S.band[part.from(BANDS)], to = S.band[part.to(BANDS)];
+  eachCell(S, from, to, CELL(Cell k) { S.wh[k] = 0; S.dw[k] = 0; });
+  for (unsigned a = 0; a < SHELL_SHAPES; a += 3) {
+    const float *q0 = S.shapes + a * NN, *q1 = q0 + NN, *q2 = q1 + NN;
+    const float *w = is + a, *g = grows + a;
+    const float w0 = w[0], w1 = w[1], w2 = w[2], g0 = g[0], g1 = g[1], g2 = g[2];
+    const float v0 = w[SHELL_SHAPES], v1 = w[SHELL_SHAPES + 1], v2 = w[SHELL_SHAPES + 2];
+    const float h0 = g[SHELL_SHAPES], h1 = g[SHELL_SHAPES + 1], h2 = g[SHELL_SHAPES + 2];
+    eachCellOf(S, 0, from, to, CELL(Cell k) {
+      S.wh[k] += w0 * q0[k] + w1 * q1[k] + w2 * q2[k];
+      S.dw[k] += g0 * q0[k] + g1 * q1[k] + g2 * q2[k];
+      if constexpr (two) {
+        S.wh[k + H] += v0 * q0[k] + v1 * q1[k] + v2 * q2[k];
+        S.dw[k + H] += h0 * q0[k] + h1 * q1[k] + h2 * q2[k];
+      }
+    });
+  }
+}
+
+// ---- the stick ----
+//
+// A hickory 5A held loosely: a tip of some mass that lands at a speed and presses the plate through a spring that stiffens as it
+// squashes (two rounded bodies touching: k d^1.5), and the stick's own bending shapes, which take most of its weight off the tip and
+// ring on after it. A harder stroke touches for less time, and the plate may throw the stick off or meet it again.
+
+/** Its shapes, free at both ends (406 mm of hickory, 14.4 mm thick, tapering to a 6.5 mm neck and a 9.5 mm bead; thin-beam elements,
+ * test/reference/stick.py): their frequencies, and each one's share of the tip's motion for a push there. */
+inline constexpr float STICK_HZ[STICK_SHAPES] = {364.3f, 943.7f, 1705.0f, 2653.0f, 3895.8f, 5423.1f, 7178.5f, 9173.4f, 11453.2f, 14008.0f, 16800.4f};
+inline constexpr float STICK_TIP[STICK_SHAPES] = {8.337f, 14.066f, 20.994f, 19.834f, 15.432f, 13.896f, 13.584f, 12.577f, 11.428f, 11.041f, 11.043f};
+inline constexpr float STICK_RIGID = 5.2078f;     // its weight over what the tip feels of it when it moves as a whole
+inline constexpr float STICK_WOOD = 0.0513964558f;   // what the wood itself loses: 0.01636 of each cycle, times pi
+inline constexpr float STICK_CONTACT = 0.02f;     // s after landing that it may touch
+inline constexpr float HEARD_RATE = 48000.0f;     // speeds go to the microphone per 48 kHz sample, however long a step is
+
+/** What a batch's strokes need: the shapes' springs, a step at a time, and each tip's weight on the cells round it. */
+class Strokes {
+ public:
+  /** hand: how soon the hand that holds it stops its bending (s, 60 dB down). */
+  Strokes(const GridState &S, const PlateIn &in, float hand) : steps_(STICK_CONTACT / in.dt), perSample_(1.0f / (HEARD_RATE * in.dt)) {
+    for (unsigned m = 0; m < STICK_SHAPES; m++) {
+      const float w = sine(3.14159265f * STICK_HZ[m] * in.dt), x = 2.0f * in.dt * (6.9f / hand + STICK_WOOD * STICK_HZ[m]);
+      stiff_[m] = 4.0f * w * w;
+      keep_[m] = 1.0f - x * (1.0f - x * (0.5f - x * 0.16666667f));   // e^-x: x is small, and expo's 2e-7 every step would add up
+      give_[m] = STICK_TIP[m] / (in.stm * STICK_RIGID);
+    }
+    for (int h = 0; h < 4; h++) {
+      const BatchIn::Hit &hit = in.hit[h];
+      Foot &foot = foot_[h];
+      const Cell reach = Cell(least(4.0f * hit.width + 1.0f, float(REACH)));   // four widths, all of it on the grid
+      const float edge = float(int(reach)) + 1.0f, end = float(int(S.G)) - edge - 1.0f;
+      foot.n = 2 * reach + 1;
+      foot.i = Cell(least(most(hit.x, edge), end)) - reach;
+      foot.j = Cell(least(most(hit.y, edge), end)) - reach;
+      if (in.time[h].start + in.time[h].last <= 0) continue;   // (it is over)
+      for (Cell j = 0; j < foot.n; j++)
+        for (Cell i = 0; i < foot.n; i++) {
+          const float w = S.mask[(foot.j + j) * S.G + foot.i + i] * spread(foot.i + i, foot.j + j, hit.x, hit.y, hit.width);
+          foot.weight[j * foot.n + i] = w;
+          foot.sum += w;
+        }
+    }
+  }
+
+  /** The sticks through step s, and how hard each presses the plate, u. */
+  void step(const PlateIn &in, const float *u, Cell G, unsigned s, Sticks &sticks, Pushes &pushes) const {
+    for (int h = 0; h < 4; h++) {
+      const float since = float(s) - in.time[h].start;
+      if (!(since >= 0 && since < in.time[h].last) || foot_[h].sum <= 0) continue;
+      Stick &stick = sticks.stick[h];
+      if (since < 1) {   // it lands: one that still rang here stops, and is heard as if it kept its speed, or it would click
+        for (unsigned m = 0; m < STICK_SHAPES; m++) sticks.left[m] += stick.swing[m] * perSample_;
+        stick = {};
+        stick.speed = in.hit[h].force * in.stv;
+      }
+      float force = 0;
+      if (since < steps_) {
+        const float plate = under(foot_[h], u, G);
+        if (since < 1) stick.place = -plate;   // it meets the plate however far that has swung
+        float into = plate + stick.place;
+        for (unsigned m = 0; m < STICK_SHAPES; m++) into += stick.bend[m];
+        if (into > 0) force = in.stk * into * __builtin_sqrtf(into);
+        stick.speed -= force / in.stm;
+        stick.place += stick.speed;
+      }
+      for (unsigned m = 0; m < STICK_SHAPES; m++) {
+        stick.swing[m] = (stick.swing[m] - stiff_[m] * stick.bend[m] - force * give_[m]) * keep_[m];
+        stick.bend[m] += stick.swing[m];
+      }
+      if (force > 0) {
+        pushes.force[h] = force / foot_[h].sum;
+        pushes.struck = true;
+      }
+    }
+  }
+
+ private:
+  static constexpr Cell REACH = 8;   // the most cells a tip reaches either way
+  struct Foot { Cell i, j, n; float weight[(2 * REACH + 1) * (2 * REACH + 1)], sum = 0; };
+  /** Where the plate is under a tip. */
+  static float under(const Foot &foot, const float *u, Cell G) {
+    float d = 0;
+    for (Cell j = 0; j < foot.n; j++)
+      for (Cell i = 0; i < foot.n; i++) d += foot.weight[j * foot.n + i] * u[(foot.j + j) * G + foot.i + i];
+    return d / foot.sum;
+  }
+  float steps_, perSample_, stiff_[STICK_SHAPES], keep_[STICK_SHAPES], give_[STICK_SHAPES];
+  Foot foot_[4];
+};
+
+// ---- the microphone ----
+//
+// It hears what a bare disc sends through the air. Where the waves are shorter than the plate, every cell after its sound's travel
+// time, and the same sound again, upside down, from round the rim; where they are longer, and the two faces' sounds all but cancel,
+// the exact solution from how much of a few smooth shapes is in the plate's motion. ears.cpp makes the tables for both. What leaves
+// the plate now is laid into a ring at the samples when it arrives.
+
+/** Delays [from, to), with about this part's share of a table's entries. */
+struct Delays { unsigned from, to; };
+inline Delays shareOf(const std::uint32_t *start, const Part &part) {
+  const Cell first = start[0], n = start[EAR_RING] - first;
+  Delays d{0, 0};
+  while (d.from < EAR_RING && start[d.from] < first + part.from(n)) d.from++;
+  d.to = d.from;
+  while (d.to < EAR_RING && start[d.to] < first + part.to(n)) d.to++;
+  return d;
+}
+
+/** The speeds of blocks of four cells, after those of the E x E cells themselves: rows [from, to) of them. */
+inline void blockSpeeds(float *speed, Cell E, Cell from, Cell to) {
+  const Cell half = E / 2;
+  for (Cell j = from; j < to; j++) {
+    const float *a = speed + 2 * j * E, *b = a + E;
+    float *block = speed + E * E + j * half;
+    ALONG_ROW
+    for (Cell i = 0; i < half; i++) block[i] = a[2 * i] + a[2 * i + 1] + b[2 * i] + b[2 * i + 1];
+  }
+}
+
+/** What the speeds now send, by a table: into the ring, whose sample now is `at`. */
+inline void sendOff(const PlateState &S, const std::uint32_t *start, Delays delays, float *ring, unsigned at) {
+  const float *speed = S.speed, *weight = S.earWeight;
+  const std::uint32_t *source = S.earSource;
+  for (unsigned g = delays.from; g < delays.to; g++) {
+    float a = 0, b = 0, c = 0, d = 0;   // four sums side by side: one alone would wait for each addition before the next
+    std::uint32_t e = start[g];
+    const std::uint32_t end = start[g + 1];
+    for (; e + 4 <= end; e += 4) {
+      a += weight[e] * speed[source[e]];
+      b += weight[e + 1] * speed[source[e + 1]];
+      c += weight[e + 2] * speed[source[e + 2]];
+      d += weight[e + 3] * speed[source[e + 3]];
+    }
+    for (; e < end; e++) a += weight[e] * speed[source[e]];
+    ring[(at + g) % EAR_RING] += a + (b + c + d);
+  }
+}
+
+/** The sample at the microphone now, once every part has sent off its share: from E x E cells' speeds. (The first part alone.) */
+inline float hear(PlateState &S, const PlateIn &in, Cell E, unsigned at, Sticks &sticks) {
+  // the lows: how much of each smooth shape is moving, its sound laid out over the samples to come
+  const Cell blocks = (E / 2) * (E / 2);
+  const float *block = S.speed + E * E;
+  float moving[EAR_SHAPES];
+  static_assert(EAR_SHAPES % 4 == 0);
+  for (unsigned a = 0; a < EAR_SHAPES; a += 4) {
+    const float *q0 = S.earShape + a * blocks, *q1 = q0 + blocks, *q2 = q1 + blocks, *q3 = q2 + blocks;
+    float z0 = 0, z1 = 0, z2 = 0, z3 = 0;
+    ALONG_ROW
+    for (Cell i = 0; i < blocks; i++) {
+      z0 += q0[i] * block[i];
+      z1 += q1[i] * block[i];
+      z2 += q2[i] * block[i];
+      z3 += q3[i] * block[i];
+    }
+    moving[a] = z0; moving[a + 1] = z1; moving[a + 2] = z2; moving[a + 3] = z3;
+  }
+  for (unsigned t = 0; t < S.earTaps; t++) {
+    const float *late = S.earLate + t * EAR_SHAPES;
+    float z = 0;
+    for (unsigned a = 0; a < EAR_SHAPES; a++) z += late[a] * moving[a];
+    S.lowOnWay[(at + t) % EAR_RING] += z;
+  }
+  // the paths' share, above them: Butterworth's second order twice (ears.hpp)
+  const float half = float(EAR_CROSS / 2) / in.er, g = sine(half) / cosine(half), q = float(EAR_Q);
+  float x = S.onWay[at];
+  for (int i = 0; i < 4; i += 2) {
+    float &a = sticks.filter[i], &b = sticks.filter[i + 1];
+    const float high = (x - (q + g) * a - b) / (1.0f + g * (g + q)), band = g * high + a, low = g * band + b;
+    a = g * high + band;
+    b = g * band + low;
+    x = high;
+  }
+  for (float &w : sticks.filter) if (size(w) < 1e-25f) w = 0;
+  // the stick's own: its shapes' speeds, laid out like the lows. (It hears a change: from silence, none yet.)
+  float swing[STICK_SHAPES];
+  for (unsigned m = 0; m < STICK_SHAPES; m++) {
+    swing[m] = 0;
+    for (const Stick &stick : sticks.stick) swing[m] += stick.swing[m];
+    swing[m] /= HEARD_RATE * in.dt;
+  }
+  if (sticks.heard == 0) for (unsigned m = 0; m < STICK_SHAPES; m++) sticks.left[m] = -swing[m];
+  sticks.heard = 1;
+  for (unsigned m = 0; m < STICK_SHAPES; m++) {
+    const float z = swing[m] + sticks.left[m];
+    if (z == 0) continue;
+    const float *sound = S.stickSound + m * STICK_TAPS;
+    const unsigned n = S.stickTaps, straight = least(EAR_RING - at, n);   // (then round the ring's end)
+    float *ring = S.lowOnWay + at;
+    SIDE_BY_SIDE
+    for (unsigned t = 0; t < straight; t++) ring[t] += sound[t] * z;
+    ring = S.lowOnWay;
+    sound += straight;
+    SIDE_BY_SIDE
+    for (unsigned t = 0; t < n - straight; t++) ring[t] += sound[t] * z;
+  }
+  const float sample = x + S.lowOnWay[at];
+  S.onWay[at] = S.lowOnWay[at] = 0;
+  sticks.at = float((at + 1) % EAR_RING);
+  return sample;
+}
+
+/** The plates at rest and unheard. */
+inline void restPlates(PlateState &S) {
+  rest(S);
+  const Cell NN = Cell(S.G) * S.G;
+  for (Cell i = 0; i < NN; i++) {
+    S.lp[i] = S.bp[i] = S.hb[i] = S.wh[i] = S.dw[i] = S.qx[i] = S.qy[i] = S.pull[i] = 0;
+    S.give[i] = 1;
+  }
+  for (StretchState &p : S.stretch.at) { p.r = stretchOf(0, 0); p.square = 0; }
+  for (float &w : S.shapesWere.at) w = 0;
+  S.sticks[0] = {};
+  for (unsigned i = 0; i < EAR_RING; i++) S.onWay[i] = S.lowOnWay[i] = 0;
+}
+
+}  // namespace resonant

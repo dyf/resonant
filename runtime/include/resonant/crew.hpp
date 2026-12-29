@@ -1,19 +1,19 @@
 // A crew: one grid voice's batches run as several parts at once, on the thread that renders
 // the voice (the owner) and helpers the mixer gives it for the block. The kernels cut the grid into fixed bands
-// (src/engine/c.js runPart), so the bits never depend on how many parts ran: a batch takes the owner and every helper
+// (src/grid_state.hpp BANDS), so the bits never depend on how many parts ran: a batch takes the owner and every helper
 // that has arrived by the time it starts. A helper that comes late, or after the block, takes part in what is left or
 // nothing, so the crew never waits on a thread the pool has not handed it.
 #pragma once
 #include <atomic>
 #include <cstdint>
 
-#include "resonant/spec.hpp"
+#include "resonant/part.hpp"
 
 namespace resonant {
 
 class Crew {
  public:
-  /** Most parts a batch runs as (the kernels' bands, KIT_NB = 12, split evenly up to 6 ways). */
+  /** Most parts a batch runs as (the kernels' 12 bands split evenly up to 6 ways). */
   static constexpr unsigned MOST = 6;
 
   /** A block begins, with room for `helpers` helpers (those beyond take no part): none yet, none closed out. (Before
@@ -26,8 +26,8 @@ class Crew {
   void home(unsigned domain);
   /** A helper's whole block: take part in every batch until the owner closes. */
   void help();
-  /** The owner: one batch as runPart's parts, this thread part 0. Returns what part 0 returned (the samples made). */
-  unsigned run(unsigned (*runPart)(void *, unsigned, unsigned, void (*)(void *), void *), void *S);
+  /** The owner: one batch as parts of `run` (Kernels::run), this thread the first. Returns what that one returned (the samples made). */
+  unsigned run(unsigned (*run)(void *, const Part &), void *S);
 
   /** The crew the calling thread owns while it renders its voice (the mixer sets it around the voice's block), or
    * nullptr: Core::runBlock runs through it. */
@@ -50,7 +50,7 @@ class Crew {
   static void sync(void *crew);   // the barrier between a batch's phases
   // the batch on offer: a seqlock (odd while the owner writes it), its function, state and part count
   std::atomic<std::uint32_t> seq_{0};
-  std::atomic<unsigned (*)(void *, unsigned, unsigned, void (*)(void *), void *)> fn_{nullptr};
+  std::atomic<unsigned (*)(void *, const Part &)> fn_{nullptr};
   std::atomic<void *> S_{nullptr};
   std::atomic<unsigned> nt_{1};
   std::atomic<unsigned> joined_{0};   // helpers arrived this block (their ids are 1, 2, ...)

@@ -1,9 +1,8 @@
-import { SHAPES } from './shapes.js';
 import { slider, choice } from './controls.js';
 
 /**
  * Kick drum: a modal instrument (runtime/src/drum_step.cpp), not a grid one, so it is not in
- * INSTRUMENTS (whose members the code generators compile). The page draws the
+ * INSTRUMENTS. The page draws the
  * batter head on a display grid from the model's low modes. What its controls set in the drum, and its beater,
  * is the engine's: runtime/src/instruments.cpp (drumParams, drumBeater).
  */
@@ -27,8 +26,4 @@ export const kick = {
   cpuOnly: true, prefer: 'cpu', cpuCost: 0.3,   // its modes run at ~6× real time on a CPU thread; a GPU was slower
   look: 0,
   grid: { gpu: { G: 64, R: 28 }, cpu: { G: 64, R: 28 } },   // drawing only
-  fields: [], carries: [], params: [],
-  geometry: { mask: SHAPES.round, fields: {} },
-  steps: () => 1,
-  noPitch: ['', ''],
 };
