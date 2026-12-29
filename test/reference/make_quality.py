@@ -40,19 +40,20 @@ TOP = {'snare': (16000,)}   # octaves counted besides BANDS: the snare's options
 # the options: grid sizes on each backend, coarsest first
 PLANS = {
     # (the GPU's 64² runs under real time with a real cymbal's losses and air: src/instruments/cymbal.js)
-    'crash': {'cpu': [36, 44, 52], 'gpu': [36, 48]},
-    'ride': {'cpu': [36, 44, 52], 'gpu': [36, 48]},
+    'crash': {'cpu': [36, 44, 48, 52], 'gpu': [36, 48]},
+    'ride': {'cpu': [36, 44, 48, 52], 'gpu': [36, 48]},
     # (two cymbals of 36 cells each, as the crash's coarsest, and its grid's least; the GPU's 80² runs under real time)
-    'hihat': {'cpu': [72, 80], 'gpu': [72]},
+    'hihat': {'cpu': [72, 80, 88], 'gpu': [72]},
     # (kHz: how high its bottom head goes; offline to 17. No GPU engine)
     'snare': {'cpu': [4, 6, 8, 10, 12, 14], 'gpu': []},
     'drum': {'cpu': [48, 64], 'gpu': [48, 64]},
 }
 # each backend's default: the piece's own grid size there (its spec's grid)
-DEFAULT = {'cpu': {'crash': 36, 'ride': 36, 'hihat': 72, 'snare': 6, 'drum': 64},
+DEFAULT = {'cpu': {'crash': 48, 'ride': 48, 'hihat': 72, 'snare': 6, 'drum': 64},
            'gpu': {'crash': 48, 'ride': 48, 'hihat': 72, 'drum': 64}}
 # costs measured in the page's WebAssembly instead (on a 9900X, the kernel alone): 4 cells to a vector there, 8 natively
-PAGE_COST = {'hihat': {80: 1.28}, 'snare': {4: 0.93, 6: 1.0, 8: 1.2, 10: 1.55, 12: 1.71, 14: 2.07}}
+PLATE = {36: 0.66, 44: 0.87, 48: 1.0, 52: 1.14}
+PAGE_COST = {'hihat': {80: 1.2, 88: 1.4}, 'crash': PLATE, 'ride': PLATE, 'snare': {4: 0.93, 6: 1.0, 8: 1.2, 10: 1.55, 12: 1.71, 14: 2.07}}
 RATES = (40000, 32000)
 RATE_PIECES = ('kick', 'snare', 'hihat', 'tom1', 'tom2', 'floor', 'crash', 'ride', 'drum', 'bass', 'guitar')
 

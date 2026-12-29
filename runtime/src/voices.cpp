@@ -170,7 +170,7 @@ class GridVoice : public Voice {
     return true;
   }
   void update() override {
-    K_ = stepsFor(spec_, ui_->setting(def), fs_, grid_.R);
+    K_ = cpuStepsFor(spec_, ui_->setting(def), fs_, grid_.R);
     P_ = paramsFor(spec_, ui_->setting(def), fs_, K_, grid_.R);
     sendParams();
   }
@@ -180,7 +180,7 @@ class GridVoice : public Voice {
     send(GridMic{mk_});
   }
   void clear() override { send(Clear{}); }
-  unsigned stepsAt(double fs) const override { return stepsFor(spec_, ui_->setting(def), fs, grid_.R); }
+  unsigned stepsAt(double fs) const override { return cpuStepsFor(spec_, ui_->setting(def), fs, grid_.R); }
   unsigned maxGrid() const override { return unsigned(GRID_MOST); }
 
  protected:
@@ -209,7 +209,7 @@ class GridVoice : public Voice {
     const double R = (spec_.cpu.R * G) / spec_.cpu.G;
     grid_ = buildGrid(spec_, G, R, ui_->word("shape", ""), ownValues(spec_, ui_->setting(def)));
     fs_ = ui_->num("simRate", NAN);
-    K_ = stepsFor(spec_, ui_->setting(def), fs_, R);
+    K_ = cpuStepsFor(spec_, ui_->setting(def), fs_, R);
     P_ = paramsFor(spec_, ui_->setting(def), fs_, K_, R);
     mic_ = mic;
     frad_ = engine::fingerRadius * R;

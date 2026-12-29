@@ -10,8 +10,8 @@ import { QUALITY } from './quality.js';
  * size is the plate or head it plays, not only its detail: a coarse CPU hi-hat has lost its tones under 1 kHz.
  *
  *   Start  each piece where it runs best (spec.prefer, the CPU only while it has room: src/app/clock.js) on that
- *          backend's default, the piece's own grid size there (def in the table: on a CPU the cymbals' coarsest, the
- *          drum's 64 of 48 and 64; on the GPU the finest).
+ *          backend's default, the piece's own grid size there (def in the table: on a CPU the cymbals' 48, the hi-hat's
+ *          coarsest, the drum's 64; on the GPU the finest).
  *   Room   once a second, of the voices that are quiet (asleep: a rebuild cuts nothing off) the one move that buys
  *          the most, err gained per thread used, weighted by how recently the piece was played, if it still fits:
  *          its busiest load at most UP.share of its share of a thread, the threads together under their cap, and

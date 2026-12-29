@@ -1,2008 +1,2008 @@
 {
  "cymbal after setState, call 0": {
-  "sha": "230442008c2abc2b3f5cb3240effe733",
+  "sha": "e76d1c828bcd913e2cd0e0d2ea0cf296",
   "n": 128,
-  "peak": 0.000013753176062891725
+  "peak": 0.000012346873518254142
  },
  "cymbal after setState, call 1": {
-  "sha": "36850101370f7041804ba8fe75037399",
+  "sha": "2b6c6ff8fdc23af307ce7c4521e1ffd6",
   "n": 128,
-  "peak": 0.000003965537416661391
+  "peak": 0.0000016972403500403743
  },
  "cymbal after setState, call 10": {
-  "sha": "ecb849524df1605cccac99b5ea2d57ca",
+  "sha": "cbe207a303fbd5385b985a4815f7a7a8",
   "n": 128,
-  "peak": 0.000005465652066050097
+  "peak": 0.000002099623543472262
  },
  "cymbal after setState, call 11": {
-  "sha": "885d6ac8a0e9d081a3043b546c858158",
+  "sha": "d776f0302b69d7392b04caaef40fcb27",
   "n": 128,
-  "peak": 0.000008216654350690078
+  "peak": 0.000004432542027643649
  },
  "cymbal after setState, call 12": {
-  "sha": "95c4558c145d1671e2db3bbd1ce522bc",
+  "sha": "340105e0e9067908a0b3200ae5273a75",
   "n": 128,
-  "peak": 0.000005260209036350716
+  "peak": 0.0000026227039597870316
  },
  "cymbal after setState, call 13": {
-  "sha": "8d9160b5c212a044df9085edc41703f6",
+  "sha": "931a34579e43d13b7e0f80df8ee32090",
   "n": 128,
-  "peak": 0.000005108465757075464
+  "peak": 8.934391644288553e-7
  },
  "cymbal after setState, call 14": {
-  "sha": "bf3d0e796196d0f7295306cb18834408",
+  "sha": "c6eb1b1cb8c249648ce9a11b2811b336",
   "n": 128,
-  "peak": 0.0000070547334871662315
+  "peak": 0.0000015909490684862249
  },
  "cymbal after setState, call 15": {
-  "sha": "8216df2fdad0d1c6bb69b6bde6a78ada",
+  "sha": "b7927c1640e1449d591cdd7d8d04f01f",
   "n": 128,
-  "peak": 0.000008795591384114232
+  "peak": 0.000002877266297218739
  },
  "cymbal after setState, call 16": {
-  "sha": "9581a3315476457cc6a9268a25a2198b",
+  "sha": "a0e32f917e78c15091871e770ccbf4b2",
   "n": 128,
-  "peak": 0.000007256226126628462
+  "peak": 0.0000025520976123516448
  },
  "cymbal after setState, call 17": {
-  "sha": "2cfe2639811988143223cfe865c2f4d5",
+  "sha": "3ea35cc4d7861394576df863672c58bc",
   "n": 128,
-  "peak": 0.0000058289738262828905
+  "peak": 0.0000015613039749950985
  },
  "cymbal after setState, call 18": {
-  "sha": "bd62d2432dbb68288dd5614411a0a3e8",
+  "sha": "33eca1d0bbc06b61e20cb16d3c5fa28a",
   "n": 128,
-  "peak": 0.00000674435295877629
+  "peak": 0.00000113007877189375
  },
  "cymbal after setState, call 19": {
-  "sha": "883ded5ee5f12ac8843b9c073d81b9b0",
+  "sha": "3f637f93d8aec0fc128820a8060e40b7",
   "n": 128,
-  "peak": 0.000007241991170303663
+  "peak": 0.0000012487546428019414
  },
  "cymbal after setState, call 2": {
-  "sha": "5f5233ff6534e7836d070eefa3d1e062",
+  "sha": "fad09be5c305fc0e40db9b10f29e1de5",
   "n": 128,
-  "peak": 0.0000031151046187005704
+  "peak": 0.0000023897346181911416
  },
  "cymbal after setState, call 20": {
-  "sha": "f8650f6f1f0bd65da4da761badbc5335",
+  "sha": "3bbcddf0af5a5240eaea25b476cf77b9",
   "n": 128,
-  "peak": 0.000006667914476565784
+  "peak": 0.000001481285153204226
  },
  "cymbal after setState, call 21": {
-  "sha": "ac50ab9f20793a45012949e5e03f3e13",
+  "sha": "15a866b5e891279dd60cad7ca9d19a5b",
   "n": 128,
-  "peak": 0.0000050822100092773326
+  "peak": 0.00000331464480041177
  },
  "cymbal after setState, call 22": {
-  "sha": "deb4a326ddd3649c2eb69fdd56c2215e",
+  "sha": "a9d434897e66018443afe1a2252d928d",
   "n": 128,
-  "peak": 0.000005756242444476811
+  "peak": 0.0000015756019138279953
  },
  "cymbal after setState, call 23": {
-  "sha": "cd4df2ff640909ffad42037265686d16",
+  "sha": "0a89ec1f57df321608e78499b91a2d4e",
   "n": 128,
-  "peak": 0.000005406235686677974
+  "peak": 0.0000011664423027468729
  },
  "cymbal after setState, call 24": {
-  "sha": "9788b2a9a4be275cdd073b63f8f679d4",
+  "sha": "e7a546e86d82dad51b4708d966e898c6",
   "n": 128,
-  "peak": 0.000004770934538100846
+  "peak": 0.000002572267476352863
  },
  "cymbal after setState, call 25": {
-  "sha": "96647eee1b3613c2b411c4640ef72a8c",
+  "sha": "d9d4308d6146f6a991031f9b1a4d08ac",
   "n": 128,
-  "peak": 0.000002545639745221706
+  "peak": 0.0000037855688788113184
  },
  "cymbal after setState, call 26": {
-  "sha": "d0ccafa582766b8d5a68fe58bd971c0e",
+  "sha": "276190cdea89f04406a1d4fc4d1c8d55",
   "n": 128,
-  "peak": 0.000003826354259217624
+  "peak": 0.000002348846919630887
  },
  "cymbal after setState, call 27": {
-  "sha": "803c62c2b276ef9bb5ce7657db7ea4e5",
+  "sha": "bab5a2bb6bcdbec2664b4dfb4c89c2a2",
   "n": 128,
-  "peak": 0.000003616335334299947
+  "peak": 0.0000015050898127810797
  },
  "cymbal after setState, call 28": {
-  "sha": "8d30837ce3d93444097e8186aadc3288",
+  "sha": "15097e58afcbf9420db60ac3b7ae7a9e",
   "n": 128,
-  "peak": 0.0000020515610685833963
+  "peak": 0.000002855555976566393
  },
  "cymbal after setState, call 29": {
-  "sha": "b34ef50473ede2a00372987f8e855569",
+  "sha": "91ef58e4dd1cc455aa934260c37ae875",
   "n": 128,
-  "peak": 0.0000020366705939522944
+  "peak": 0.000004319103027228266
  },
  "cymbal after setState, call 3": {
-  "sha": "b168cd1c8f683a36622f5ad05cacbb2f",
+  "sha": "2f3e3566f141c825b5a01ab457f32a9c",
   "n": 128,
-  "peak": 0.000004063992037117714
+  "peak": 0.0000045503361434384715
  },
  "cymbal after setState, call 30": {
-  "sha": "8a720fe524c87cc08cd0cb10253b5465",
+  "sha": "0b3e3c43ba73439d8fc5a8e4f7ea0228",
   "n": 128,
-  "peak": 0.0000010760227269202005
+  "peak": 0.0000028607062176888576
  },
  "cymbal after setState, call 31": {
-  "sha": "488d144e23845ec85643c6a090cfbe7e",
+  "sha": "24d33074cfdbb1b68f55983d7ad1fcf9",
   "n": 128,
-  "peak": 0.0000024702094378881156
+  "peak": 0.0000010834361319211894
  },
  "cymbal after setState, call 32": {
-  "sha": "79cb410ff3deb3efcc65195b16edfd47",
+  "sha": "a0d102259c6eb68543013ada7ecc9d6d",
   "n": 128,
-  "peak": 0.0000037416318718896946
+  "peak": 0.000002232736278529046
  },
  "cymbal after setState, call 33": {
-  "sha": "41a42349f060defda002a952aeaaf214",
+  "sha": "3e57466f1406ac02262ede3b2a1a7dea",
   "n": 128,
-  "peak": 0.000004135786184633616
+  "peak": 0.0000034377087558823405
  },
  "cymbal after setState, call 34": {
-  "sha": "0da3ddc4b4cc48308d7807321c950d7b",
+  "sha": "156c3825287e548c114d3758bde81363",
   "n": 128,
-  "peak": 0.0000031814968224352924
+  "peak": 0.000003332564574520802
  },
  "cymbal after setState, call 35": {
-  "sha": "5f074769691c8c3772c523f4b5bb81cd",
+  "sha": "8e92d729b7ce986d92cdf6ada85158f6",
   "n": 128,
-  "peak": 0.00000436042637375067
+  "peak": 7.8287939686561e-7
  },
  "cymbal after setState, call 36": {
-  "sha": "a8a1e0f2bb53890975643dcbfa28c300",
+  "sha": "6e1611888b45c8a7c2feea0511946789",
   "n": 128,
-  "peak": 0.0000056311955631827004
+  "peak": 9.72140128396859e-7
  },
  "cymbal after setState, call 37": {
-  "sha": "017fafb71ba3389049dd9bd1ba1c56c0",
+  "sha": "7cb68140e5158b738490e1a83e5ed4e2",
   "n": 128,
-  "peak": 0.000005831421731272712
+  "peak": 0.0000019743845314224018
  },
  "cymbal after setState, call 38": {
-  "sha": "c09ff5bf4f3c62e39374ed2230467c24",
+  "sha": "b4ecde6732e65aa5ce086155072c86e2",
   "n": 128,
-  "peak": 0.000004987233296560589
+  "peak": 0.0000018207592802355066
  },
  "cymbal after setState, call 39": {
-  "sha": "998341163d8c04218e17f7ba86182115",
+  "sha": "143649e481c306c56e2fe73b594a4a0e",
   "n": 128,
-  "peak": 0.000005963794592389604
+  "peak": 0.0000012671669082919834
  },
  "cymbal after setState, call 4": {
-  "sha": "b4c3c06d10ae15bb8f513dced2b18311",
+  "sha": "8e4e131a0e093cf6a9066262bf8cf1e8",
   "n": 128,
-  "peak": 0.0000020260511064407183
+  "peak": 0.000002698403477552347
  },
  "cymbal after setState, call 5": {
-  "sha": "c072b031ade1e7aefa13f3f294614586",
+  "sha": "34c9681e73c1f22fd3321d7f654f29a5",
   "n": 128,
-  "peak": 0.000001790535634427215
+  "peak": 0.0000020687398318841588
  },
  "cymbal after setState, call 6": {
-  "sha": "fb403b6b516437dcb12518b59383d123",
+  "sha": "2dc20c897cded2996f90a8ed953155b1",
   "n": 128,
-  "peak": 0.000003965919404436136
+  "peak": 0.000002540006107665249
  },
  "cymbal after setState, call 7": {
-  "sha": "a60b749956464be08d89f4b8367048fb",
+  "sha": "78831ff1b4a39163c3a6b4166853af41",
   "n": 128,
-  "peak": 0.00000550286586076254
+  "peak": 0.000004635022378352005
  },
  "cymbal after setState, call 8": {
-  "sha": "83d7517574471a5b0e40f4e1323c6a25",
+  "sha": "f9d82c9dad7dd5a9f8036c09e0971cd6",
   "n": 128,
-  "peak": 0.000004587372586684069
+  "peak": 0.0000025741160243342165
  },
  "cymbal after setState, call 9": {
-  "sha": "45301380cdf5193c1bf31eb97c69c1a1",
+  "sha": "dbc2853e8a2eaef08c2f315f95a5e4cc",
   "n": 128,
-  "peak": 0.0000037930610687908484
+  "peak": 0.0000021137977910257177
  },
  "cymbal after setState: state": {
-  "sha": "399f817c87892b9bb63792bf7aa6b88c"
+  "sha": "6343648d1014815f0a2953e973db97da"
  },
  "cymbal batch 0 (sample 0): samples": {
-  "sha": "3bb413f40917617abf55bc452c644c32",
+  "sha": "42d1c0e6422d2fe413c833d6a5b18ad3",
   "n": 128,
-  "peak": 0.000019911230992875062
+  "peak": 0.000014732398994965479
  },
  "cymbal batch 0 (sample 0): state": {
-  "sha": "114cd2e51ccfe70d9dfd2b3eee87c986"
+  "sha": "28a79f5f67b7a0807b1df368426aab59"
  },
  "cymbal batch 1 (sample 128): samples": {
-  "sha": "39f7ff053f715b92d9f1b4c2d01b346e",
+  "sha": "3ca4fcd05f8c138036118da413ec9af4",
   "n": 37,
-  "peak": 0.000003380937869223999
+  "peak": 0.0000027114620024804026
  },
  "cymbal batch 10 (sample 1394): samples": {
-  "sha": "17e366beeff2a41b60593ad42690cf29",
+  "sha": "39e6cb096d4a1c66dfb21b4ba13b1dae",
   "n": 1,
-  "peak": 0.0000011106636748081655
+  "peak": 5.7238412409788e-7
  },
  "cymbal batch 100 (sample 13787): samples": {
-  "sha": "0985cea8a9232c2877f992a8510ebc3a",
+  "sha": "139e6e8c31baee2129bdbe1e2bb1355f",
   "n": 256,
-  "peak": 6.924793183316069e-7
+  "peak": 6.441184154937218e-7
  },
  "cymbal batch 101 (sample 14043): samples": {
-  "sha": "040650c8bccb631ad31ecfd7f0bfc69e",
+  "sha": "521cf414c293bf185b78046b52306e34",
   "n": 1,
-  "peak": 3.16304067382589e-7
+  "peak": 2.1427983654120908e-7
  },
  "cymbal batch 102 (sample 14044): samples": {
-  "sha": "992be6d88650f893f9c716e88c1ce937",
+  "sha": "6217f1108108bda54a0d4144f2de03a2",
   "n": 90,
-  "peak": 3.9544340779684717e-7
+  "peak": 5.200159876039834e-7
  },
  "cymbal batch 103 (sample 14134): samples": {
-  "sha": "8ab309cff9a972aed537788488abb7ab",
+  "sha": "d922fb347351a480093c132fa3d684b2",
   "n": 128,
-  "peak": 3.1955033819031087e-7
+  "peak": 4.6885139681762666e-7
  },
  "cymbal batch 104 (sample 14262): samples": {
-  "sha": "38eb2f666bd37f267a264b778cbfd32c",
+  "sha": "e04aa5e43a697ae578d5f2e2d0c30181",
   "n": 333,
-  "peak": 3.704649600422272e-7
+  "peak": 6.802121674809314e-7
  },
  "cymbal batch 105 (sample 14595): samples": {
-  "sha": "e233fd6a49bd2c9daf87342d366e6ea9",
+  "sha": "3c8019b51ae6b4891e5c2e97453a2e7d",
   "n": 128,
-  "peak": 3.22104710903659e-7
+  "peak": 4.0742725104792044e-7
  },
  "cymbal batch 106 (sample 14723): samples": {
-  "sha": "066447f0f054a29ef9e394c84b7deef4",
+  "sha": "6254bf698592798a928c5adfe38cdbb1",
   "n": 37,
-  "peak": 3.4624918043846264e-7
+  "peak": 2.394791920323769e-7
  },
  "cymbal batch 107 (sample 14760): samples": {
-  "sha": "35dfa15908fe4f9197106b8a5b32a1c3",
+  "sha": "98a719e0a0e528348c6b73ee1e79f883",
   "n": 256,
-  "peak": 5.734808610213804e-7
+  "peak": 4.8388051254733e-7
  },
  "cymbal batch 108 (sample 15016): samples": {
-  "sha": "1eba759ed6a298ac0947668e43e59631",
+  "sha": "11ce850b8f858727783a09e0d38df8e5",
   "n": 1,
-  "peak": 5.754305334448873e-7
+  "peak": 1.9015405428035592e-7
  },
  "cymbal batch 109 (sample 15017): samples": {
-  "sha": "3e1420ac1422e910826a8d86e1280787",
+  "sha": "feceaf3d3c1696a51df5c593ef3b8866",
   "n": 90,
-  "peak": 5.826417464049882e-7
+  "peak": 3.729286390807829e-7
  },
  "cymbal batch 11 (sample 1395): samples": {
-  "sha": "9d4e57d8afea35eb9f7c1274af23ee59",
+  "sha": "4aca1fa738891c35316128647f3389a8",
   "n": 90,
-  "peak": 0.000002110653213094338
+  "peak": 0.0000021437090254039504
  },
  "cymbal batch 110 (sample 15107): samples": {
-  "sha": "d873af5891fb600e695567a926e5e61b",
+  "sha": "0f006bd08d8e12cfc8b5ab7069e6c12a",
   "n": 128,
-  "peak": 5.03387241224118e-7
+  "peak": 2.8112728500673256e-7
  },
  "cymbal batch 111 (sample 15235): samples": {
-  "sha": "df05b70693cb851a6f871e35cc382f1f",
+  "sha": "b85901fe4fa51faf154b127bbbcf437a",
   "n": 333,
-  "peak": 5.558567863772623e-7
+  "peak": 3.383308921911521e-7
  },
  "cymbal batch 112 (sample 15568): samples": {
-  "sha": "617740e5ce5a3d031546035ec377f85f",
+  "sha": "867835a74733759fa2cd5670d8baa993",
   "n": 128,
-  "peak": 5.647452780976892e-7
+  "peak": 3.877198082591349e-7
  },
  "cymbal batch 112 (sample 15568): state": {
-  "sha": "d863de9a0a3a2f75b7519c9b5f413573"
+  "sha": "d17d0d43aee233d01117ded6ce5c0e94"
  },
  "cymbal batch 113 (sample 15696): samples": {
-  "sha": "a9228ef006193b22823e042f0d8578a0",
+  "sha": "5dcf1692dbafd72b26ef936a7181fdc5",
   "n": 37,
-  "peak": 2.131998826371273e-7
+  "peak": 1.7649225014793046e-7
  },
  "cymbal batch 114 (sample 15733): samples": {
-  "sha": "e0a2c55a6af9a962b607765f4edebb99",
+  "sha": "392ffefe49e719cf1f3b78e67fc47543",
   "n": 256,
-  "peak": 3.0159270636431756e-7
+  "peak": 2.0548247903207084e-7
  },
  "cymbal batch 115 (sample 15989): samples": {
-  "sha": "545eb7518c5067c21392eac4dd2d91e1",
+  "sha": "7553cb0f8a6bf961026d3fe53cde5c09",
   "n": 1,
-  "peak": 1.46257917776893e-7
+  "peak": 1.2392088422075176e-7
  },
  "cymbal batch 116 (sample 15990): samples": {
-  "sha": "ae2b78122c8783be9fb6f012e534eb64",
+  "sha": "2c94dfe7b30ba0a12b0d90889825244d",
   "n": 90,
-  "peak": 2.160813181717458e-7
+  "peak": 3.0244646609389747e-7
  },
  "cymbal batch 117 (sample 16080): samples": {
-  "sha": "40932b92a0df07ebc397dab6f5be662f",
+  "sha": "b10451d7054b9161cd508b73e28e9eac",
   "n": 128,
-  "peak": 2.587839844636619e-7
+  "peak": 1.7061410062524374e-7
  },
  "cymbal batch 118 (sample 16208): samples": {
-  "sha": "9dc79efa6c4e3ba2a9a9c39a704dac9d",
+  "sha": "25759c4173ada426425cb40284461d14",
   "n": 333,
-  "peak": 3.875851177781442e-7
+  "peak": 1.706677181800842e-7
  },
  "cymbal batch 119 (sample 16541): samples": {
-  "sha": "3b5205e31433ce1f9bacb8accf5578b0",
+  "sha": "37389c793342f268164658860bd52f0f",
   "n": 128,
-  "peak": 4.473015451367246e-7
+  "peak": 1.469359176553553e-7
  },
  "cymbal batch 12 (sample 1485): samples": {
-  "sha": "361090853bc939e6bca6cfb6db78fe4a",
+  "sha": "69cd3e10134f70edfb58e14c29d3eb41",
   "n": 128,
-  "peak": 0.0000015014525160950143
+  "peak": 0.0000018420166725263698
  },
  "cymbal batch 120 (sample 16669): samples": {
-  "sha": "eb73b01f2efe1b7d7ad73f264a993d3c",
+  "sha": "1d727220b728f9f6e937e9fbeb7b1640",
   "n": 37,
-  "peak": 3.4314030017412733e-7
+  "peak": 1.744749766885434e-7
  },
  "cymbal batch 121 (sample 16706): samples": {
-  "sha": "1e264a0e232b3afb01a02b5380407e72",
+  "sha": "ca5c08158bd7416786218eb298dcbc69",
   "n": 256,
-  "peak": 3.8461445228676894e-7
+  "peak": 3.508662018703035e-7
  },
  "cymbal batch 122 (sample 16962): samples": {
-  "sha": "eaf33b607fa36ff57d34bbb7ab2b6289",
+  "sha": "1b13cb8171e3088500f58bde850bdb9e",
   "n": 1,
-  "peak": 1.0628684599112148e-8
+  "peak": 1.6828886373332352e-7
  },
  "cymbal batch 123 (sample 16963): samples": {
-  "sha": "7dff069836c3a0fc9166dc884e71f38d",
+  "sha": "5db93afb0a015c47c7bc2b2eeaceb19e",
   "n": 90,
-  "peak": 3.641168575541087e-7
+  "peak": 4.027623674573988e-7
  },
  "cymbal batch 124 (sample 17053): samples": {
-  "sha": "2b8a11453ad4c5136004d9a43e0731a8",
+  "sha": "1aec40168cad8b7e8a148d3fb7d14ded",
   "n": 128,
-  "peak": 0.0000015397666857097647
+  "peak": 0.000001007799937724485
  },
  "cymbal batch 125 (sample 17181): samples": {
-  "sha": "8acdee837720a75e8512bde24be79b97",
+  "sha": "a6768f68895d4ead9dbefbf8d43f0df0",
   "n": 333,
-  "peak": 0.000004485815679799998
+  "peak": 0.0000021608864244626602
  },
  "cymbal batch 126 (sample 17514): samples": {
-  "sha": "dc0cf705eabb62abed2eb8a32447d93c",
+  "sha": "f6839bf356b689e3f40410e009174c1c",
   "n": 128,
-  "peak": 0.000006158026280900231
+  "peak": 0.000002823421255016001
  },
  "cymbal batch 127 (sample 17642): samples": {
-  "sha": "10381deac5ebe81da87d1fa15bd92891",
+  "sha": "7fb0be64d9d1246e6dd93d05622d20ee",
   "n": 37,
-  "peak": 0.0000065324156821588986
+  "peak": 0.0000028206386559759267
  },
  "cymbal batch 128 (sample 17679): samples": {
-  "sha": "21c98515ce36e2d2b3b19b14dae6f7da",
+  "sha": "48aefa36ea15dcfe6b6404a10dc06dd5",
   "n": 256,
-  "peak": 0.000008086457455647178
+  "peak": 0.0000033523406273161527
  },
  "cymbal batch 128 (sample 17679): state": {
-  "sha": "1386553af28f7601c5c03b0ba7043b14"
+  "sha": "e878db4e17e7fb124dee6afcdd9d4823"
  },
  "cymbal batch 129 (sample 17935): samples": {
-  "sha": "478fb2104233acb01222c1ad6893f4e3",
+  "sha": "e7e139e9be7eabc02485b8918ee67e23",
   "n": 1,
-  "peak": 0.0000081053976828116
+  "peak": 0.000003174178800691152
  },
  "cymbal batch 13 (sample 1613): samples": {
-  "sha": "da54801f8947b69cf2cc8072a90f9ff1",
+  "sha": "cb9335d30039496533c2e64e45179a02",
   "n": 333,
-  "peak": 0.0000026988604986399878
+  "peak": 0.000004295065991755109
  },
  "cymbal batch 130 (sample 17936): samples": {
-  "sha": "6de8400fdf8f70843a4092c406e6d6e7",
+  "sha": "8d503e7b7e6a2b68c14eba8c2d9eb30b",
   "n": 90,
-  "peak": 0.00000915351938601816
+  "peak": 0.0000038404537008318584
  },
  "cymbal batch 131 (sample 18026): samples": {
-  "sha": "49d45df69efa37f0e80444d398078a87",
+  "sha": "0d3e7de083043b5e3fb2a0008baf3359",
   "n": 128,
-  "peak": 0.000010285322787240148
+  "peak": 0.000004120575795241166
  },
  "cymbal batch 132 (sample 18154): samples": {
-  "sha": "9ac8d2264248d637339d7ab6495b1b39",
+  "sha": "0140b93f4292b0c91ce798461fddea5e",
   "n": 333,
-  "peak": 0.000011400104085623752
+  "peak": 0.000004299353804526618
  },
  "cymbal batch 133 (sample 18487): samples": {
-  "sha": "4ad2649511f7f0695fb96341d0cab0c6",
+  "sha": "0ab85a683b40c7d0833dc457b56a3b52",
   "n": 128,
-  "peak": 0.000012199870980111882
+  "peak": 0.000004292267931305105
  },
  "cymbal batch 134 (sample 18615): samples": {
-  "sha": "91061e29f85925b3b8def4c0e6fac706",
+  "sha": "99e4f133e5c9c4d2d2273e8c9c7de83a",
   "n": 37,
-  "peak": 0.000012352365047263447
+  "peak": 0.000004203600838081911
  },
  "cymbal batch 135 (sample 18652): samples": {
-  "sha": "93851cc4e8c05850be9d4ed296082e7f",
+  "sha": "1f08e37976c905f9906efd1faaf3d9c5",
   "n": 256,
-  "peak": 0.000012368599527690094
+  "peak": 0.000004012520093965577
  },
  "cymbal batch 136 (sample 18908): samples": {
-  "sha": "5f8a101fed79f278c88fcca4e19d419d",
+  "sha": "e6c87324ca824d762c266b4e038de9f8",
   "n": 1,
-  "peak": 0.000011864119187521283
+  "peak": 0.0000032377540719608078
  },
  "cymbal batch 137 (sample 18909): samples": {
-  "sha": "6cda4367115142f2b26092a7bad3fc2b",
+  "sha": "8a73ccabac68976af22c58232b2295dd",
   "n": 90,
-  "peak": 0.000012027826414851006
+  "peak": 0.0000034999873150809435
  },
  "cymbal batch 138 (sample 18999): samples": {
-  "sha": "deb743bdc9251ab1ba2783726305bb05",
+  "sha": "45eea41ff7a86f4fd8e0c69060b4054a",
   "n": 128,
-  "peak": 0.000012063993381161708
+  "peak": 0.0000034162867450504564
  },
  "cymbal batch 139 (sample 19127): samples": {
-  "sha": "5ad0fe5ddeafcf00eee27abd4041579d",
+  "sha": "4246c422d4c1f8dfc573b9b02893c965",
   "n": 333,
-  "peak": 0.000011973802429565694
+  "peak": 0.000003000236119987676
  },
  "cymbal batch 14 (sample 1946): samples": {
-  "sha": "0f5ac3e4703163fdfcea3c3b540b1aa3",
+  "sha": "932178f2642ec2973d0115033243e9c0",
   "n": 128,
-  "peak": 0.0000022315905425784877
+  "peak": 0.0000014002598618390039
  },
  "cymbal batch 140 (sample 19460): samples": {
-  "sha": "c984f0fb5da454d10e5f2cd43a0c0055",
+  "sha": "4a59357c7f84c8e3c32d92a3bbe1dc59",
   "n": 128,
-  "peak": 0.000010226626727671828
+  "peak": 0.0000017384768398187589
  },
  "cymbal batch 141 (sample 19588): samples": {
-  "sha": "a1b6989596c8b713ca1c70fbb263f10f",
+  "sha": "b4fef3fdfd9c7cdc48a79d9877aa771a",
   "n": 37,
-  "peak": 0.000009417603905603755
+  "peak": 0.0000014090161357671604
  },
  "cymbal batch 142 (sample 19625): samples": {
-  "sha": "8b34dd6025ae12b09fa7238da9dfb1ad",
+  "sha": "9b4b3cc4658bc057016647a1274386e0",
   "n": 256,
-  "peak": 0.000009141701411863323
+  "peak": 0.0000010665792160580168
  },
  "cymbal batch 143 (sample 19881): samples": {
-  "sha": "a816e01d054a08a6fe71bad39cb509f9",
+  "sha": "292985ee448679ba3fb3c5e4a9f57ef7",
   "n": 1,
-  "peak": 0.000006784473498555599
+  "peak": 4.4960111722502916e-7
  },
  "cymbal batch 144 (sample 19882): samples": {
-  "sha": "1f31907ef7f7cd3b3ba36d524ed61f80",
+  "sha": "9709ea1e7e74462ce71ff1ee0afa8024",
   "n": 90,
-  "peak": 0.000006795678928028792
+  "peak": 6.398414029717969e-7
  },
  "cymbal batch 144 (sample 19882): state": {
-  "sha": "8324a7f83eb8a0bc010d5d6e36668a8b"
+  "sha": "224edcce3a0a57851e874c9afeaa4be3"
  },
  "cymbal batch 145 (sample 19972): samples": {
-  "sha": "e6bb9e9a5b65c92bbcb3858dee0a09c7",
+  "sha": "c07fda6e42603d9193746eea66130805",
   "n": 128,
-  "peak": 0.000006136647243693005
+  "peak": 0.000001008303456728754
  },
  "cymbal batch 146 (sample 20100): samples": {
-  "sha": "a988892e3a33bbbe9d132fceed06c39f",
+  "sha": "837b45e0366e3788eaaf77dc66cf7e48",
   "n": 333,
-  "peak": 0.000004860326953348704
+  "peak": 0.000002397746584392735
  },
  "cymbal batch 147 (sample 20433): samples": {
-  "sha": "59266c4f574c5fd95ba3f44fcd529568",
+  "sha": "02ac9121bf802f02641bd0623037442e",
   "n": 128,
-  "peak": 0.000001934864485519938
+  "peak": 0.000002588236839073943
  },
  "cymbal batch 148 (sample 20561): samples": {
-  "sha": "0be5cb220061451eb8ac02a1f888e966",
+  "sha": "02beb342d2e99e2484b639474c61cc13",
   "n": 37,
-  "peak": 5.676514547303668e-7
+  "peak": 0.000002766439820334199
  },
  "cymbal batch 149 (sample 20598): samples": {
-  "sha": "324815fd3e85d440a8d3c5917cf56695",
+  "sha": "ee35614e6ea0a91e7ab0f96a33a52812",
   "n": 256,
-  "peak": 0.000002985063019877998
+  "peak": 0.0000037726015307271155
  },
  "cymbal batch 15 (sample 2074): samples": {
-  "sha": "76ccb2ef2abd07684efc17d36cba2ad3",
+  "sha": "7204859693fe6db9bc717f99fe21755c",
   "n": 37,
-  "peak": 0.00000101202954283508
+  "peak": 8.78190746789187e-7
  },
  "cymbal batch 150 (sample 20854): samples": {
-  "sha": "c9ddc625c979c81e5953f1793fedc5d3",
+  "sha": "ca4a84e01c664ba90d7491c31fb5764b",
   "n": 1,
-  "peak": 0.0000029925108719908167
+  "peak": 0.000003609129862525151
  },
  "cymbal batch 151 (sample 20855): samples": {
-  "sha": "710120c64ae1c4556547b3213b882fcf",
+  "sha": "7ccb645b01dc42a8216ea44811e6ec10",
   "n": 90,
-  "peak": 0.0000033454157346568536
+  "peak": 0.000003793377800320741
  },
  "cymbal batch 152 (sample 20945): samples": {
-  "sha": "232145b821342346da996442eb038767",
+  "sha": "4d2fc8d3923c54d5537e78265a20f3c9",
   "n": 128,
-  "peak": 0.0000044237358451937325
+  "peak": 0.0000037261966099322308
  },
  "cymbal batch 153 (sample 21073): samples": {
-  "sha": "3b54e516269c1aee457b39eccf3ff279",
+  "sha": "95f6de37e3d503d025942da19286bea3",
   "n": 333,
-  "peak": 0.000007768654540996067
+  "peak": 0.000004052128133480437
  },
  "cymbal batch 154 (sample 21406): samples": {
-  "sha": "2b5e6cf76b6f03ae307ee28e00add47e",
+  "sha": "8e56b976ff614b7e3c1f0b70e431d9f9",
   "n": 128,
-  "peak": 0.00000810054007160943
+  "peak": 0.000004013716534245759
  },
  "cymbal batch 155 (sample 21534): samples": {
-  "sha": "9ab883554f347af6d3e8124d0d762e40",
+  "sha": "b6c2493825c35f4f369c14416bdc2d7b",
   "n": 37,
-  "peak": 0.000008385427463508677
+  "peak": 0.0000035009318253287347
  },
  "cymbal batch 156 (sample 21571): samples": {
-  "sha": "e7dbe9cf29f4690e3d87a2d65fe476fc",
+  "sha": "83409a85f9501bdc8a7211730c0078d3",
   "n": 256,
-  "peak": 0.000010508889317861758
+  "peak": 0.0000033812284527812153
  },
  "cymbal batch 157 (sample 21827): samples": {
-  "sha": "bc9fac5758b0fcd4d771981127f6f043",
+  "sha": "ac73ff20e178a07b6fda57a3395841c4",
   "n": 1,
-  "peak": 0.000010524805475142784
+  "peak": 0.000002976816176669672
  },
  "cymbal batch 158 (sample 21828): samples": {
-  "sha": "fe4adb31edc6259f8dce84d51946e7b9",
+  "sha": "16c0ff53bcf2505af73d2a5dfe4045fc",
   "n": 90,
-  "peak": 0.000010689819646358956
+  "peak": 0.0000030238020372053143
  },
  "cymbal batch 159 (sample 21918): samples": {
-  "sha": "6a25884d2c904b2fdafdcc683436da6e",
+  "sha": "dcd167282118c310a1331c9861bd45be",
   "n": 128,
-  "peak": 0.00001069432619260624
+  "peak": 0.0000027739035886042984
  },
  "cymbal batch 16 (sample 2111): samples": {
-  "sha": "c6a0d3ab5d1cafed1f7f5963101a99c8",
+  "sha": "b90e354daa5cb20bfd71544cac919a27",
   "n": 256,
-  "peak": 0.000002796965418383479
+  "peak": 0.000004272521437087562
  },
  "cymbal batch 16 (sample 2111): state": {
-  "sha": "b091f9c7edfa51193e032ca3c30e3aa4"
+  "sha": "7adae078e2e6aa39e46a4e659312beaa"
  },
  "cymbal batch 160 (sample 22046): samples": {
-  "sha": "e603c84df486005bcb7dc3dfd546cd15",
+  "sha": "5e04407a83f2b0bda2983fc16e8c2b1e",
   "n": 333,
-  "peak": 0.000011275127690169029
+  "peak": 0.000002124442062267917
  },
  "cymbal batch 160 (sample 22046): state": {
-  "sha": "df02a90eef3dd2ba8a3b7d4b272cfd71"
+  "sha": "1c58afd70d7ec8a409ad1de7ead18d4d"
  },
  "cymbal batch 161 (sample 22379): samples": {
-  "sha": "2c7a87f8496b429c734c5c5cef2ae6f8",
+  "sha": "4093dbd26c004ba43120c397f86c7a23",
   "n": 128,
-  "peak": 0.000011164068382640835
+  "peak": 0.0000011297944411126082
  },
  "cymbal batch 162 (sample 22507): samples": {
-  "sha": "fbd812a015b13b5d9426494d3df7c6c8",
+  "sha": "73f59d95c57f45d999b6d8aecbc7c650",
   "n": 37,
-  "peak": 0.000010571749044174794
+  "peak": 3.9358923231702647e-7
  },
  "cymbal batch 163 (sample 22544): samples": {
-  "sha": "aaa7a4e4b84a799de0cc48fccc9b2fe1",
+  "sha": "2a481ae64590ebdbec7fb06abb0b3ed8",
   "n": 256,
-  "peak": 0.000010462723366799764
+  "peak": 6.425154879252659e-7
  },
  "cymbal batch 164 (sample 22800): samples": {
-  "sha": "0a3150a95af889f71c16c39eb35d0683",
+  "sha": "ff129b5bc51fcaf5535d8ef9643110dd",
   "n": 1,
-  "peak": 0.000009932334251061548
+  "peak": 6.507001444333582e-7
  },
  "cymbal batch 165 (sample 22801): samples": {
-  "sha": "617193101b8afdecd2bd793a7d4e6b3a",
+  "sha": "2485687a8f6cc1c9b5c7b286beb7f042",
   "n": 90,
-  "peak": 0.000009926763596013188
+  "peak": 0.0000010045624776466866
  },
  "cymbal batch 166 (sample 22891): samples": {
-  "sha": "75411dc9b018e2143be62bd2676005f0",
+  "sha": "e8cd55e47a14a65a3f972a1eaed5e686",
   "n": 128,
-  "peak": 0.00000946999807638349
+  "peak": 0.0000017426546037313528
  },
  "cymbal batch 167 (sample 23019): samples": {
-  "sha": "93d5d215ba637fd5011de76b4ff8de77",
+  "sha": "33f2b5d69e980cb78aeae8548f4883ec",
   "n": 333,
-  "peak": 0.000008840685950417537
+  "peak": 0.000002388278971920954
  },
  "cymbal batch 168 (sample 23352): samples": {
-  "sha": "b5357e9ded5beb287f4ac47db118a7df",
+  "sha": "ddb8b58ef6c3a62e334b1405f6dd8a85",
   "n": 128,
-  "peak": 0.0000063631669036112726
+  "peak": 0.0000029759464723611018
  },
  "cymbal batch 169 (sample 23480): samples": {
-  "sha": "a6d31aab282385252889bc956a079406",
+  "sha": "f1bf42393b4b2a213bd21c3fc79dad67",
   "n": 37,
-  "peak": 0.000005394662821345264
+  "peak": 0.0000031384579415316693
  },
  "cymbal batch 17 (sample 2367): samples": {
-  "sha": "923e84457b45e08eecc3c6928f07f616",
+  "sha": "5bce930cab7fde4db652d8e931fac7cc",
   "n": 1,
-  "peak": 3.0047749532968737e-7
+  "peak": 0.0000017763865116648958
  },
  "cymbal batch 170 (sample 23517): samples": {
-  "sha": "4738ee280927be33d9d0a7954f3d69a8",
+  "sha": "c79e9e347abe4c5dcf2e123361253f09",
   "n": 256,
-  "peak": 0.000005166761638975004
+  "peak": 0.0000034587453683343483
  },
  "cymbal batch 171 (sample 23773): samples": {
-  "sha": "a20687844a74e6571c2844608242d129",
+  "sha": "7161bfb32570fc3c960a9055b4afe82a",
   "n": 1,
-  "peak": 0.000002810619207593845
+  "peak": 0.000003309706244181143
  },
  "cymbal batch 172 (sample 23774): samples": {
-  "sha": "327a185905bb333c32b6119d81e56e00",
+  "sha": "b469aba7f47ec1f395876ca19e15c6d1",
   "n": 90,
-  "peak": 0.000002802522658384987
+  "peak": 0.000003335905603307765
  },
  "cymbal batch 173 (sample 23864): samples": {
-  "sha": "8c6cd8c5e4be9adb031408e4440ed16c",
+  "sha": "4c7315edc423b8870bdcd8d99e02c86a",
   "n": 128,
-  "peak": 0.0000017808783923101146
+  "peak": 0.0000035989226034871535
  },
  "cymbal batch 174 (sample 23992): samples": {
-  "sha": "bd872aebe175792eb565abb241ece313",
+  "sha": "dfa559a12ed52d029be276a11355f67e",
   "n": 333,
-  "peak": 0.0000026428376713738544
+  "peak": 0.0000037176721434661886
  },
  "cymbal batch 175 (sample 24325): samples": {
-  "sha": "07702eab0bc01031ba66b4f8a7672cfa",
+  "sha": "6294224b301f221f36bc1da8b06979c6",
   "n": 128,
-  "peak": 0.000004036405243823538
+  "peak": 0.000003069610329475836
  },
  "cymbal batch 176 (sample 24453): samples": {
-  "sha": "ed8162d60fc440bf6a0c6eda60d4e053",
+  "sha": "6d238aa06b5079b9b433953665465b78",
   "n": 37,
-  "peak": 0.0000043244522203167435
+  "peak": 0.0000030552155294572003
  },
  "cymbal batch 176 (sample 24453): state": {
-  "sha": "d9e92d6d91d8868d09c58726f8a70874"
+  "sha": "7db19afdd7bbd9d97300e40188859812"
  },
  "cymbal batch 177 (sample 24490): samples": {
-  "sha": "48abf70dd417e4702b43457075b901e0",
+  "sha": "590cbe792a01da9faf662a891b297df4",
   "n": 256,
-  "peak": 0.000005606027571047889
+  "peak": 0.0000030365013117261697
  },
  "cymbal batch 178 (sample 24746): samples": {
-  "sha": "842b70174bc474f10fad48e16d352913",
+  "sha": "ec246dc4d486417d0c564981cb266100",
   "n": 1,
-  "peak": 0.000005631338353850879
+  "peak": 0.000002115200004482176
  },
  "cymbal batch 179 (sample 24747): samples": {
-  "sha": "5376f24bc98ee89bb568556182431e65",
+  "sha": "313b1b6410bc445255cf0092d3087bad",
   "n": 90,
-  "peak": 0.000006716890766256256
+  "peak": 0.000002106312422256451
  },
  "cymbal batch 18 (sample 2368): samples": {
-  "sha": "5337c2f854d48da10bc52597cea44db1",
+  "sha": "a580ae502380cc85bb5ac91353aa02a6",
   "n": 90,
-  "peak": 0.0000019368617358850315
+  "peak": 0.0000017614910348129342
  },
  "cymbal batch 180 (sample 24837): samples": {
-  "sha": "2756984a47699fe524398af27ef47b60",
+  "sha": "447fab2c58aaec8dc41aaa71c6f73cb8",
   "n": 128,
-  "peak": 0.000007741474291833583
+  "peak": 0.0000018988980627909768
  },
  "cymbal batch 181 (sample 24965): samples": {
-  "sha": "87527d692307a95becf759ebc9d5ceeb",
+  "sha": "d88f8b4f5620edb3ef02539f825ffcfd",
   "n": 333,
-  "peak": 0.000009104919627134223
+  "peak": 0.0000017107322491938248
  },
  "cymbal batch 182 (sample 25298): samples": {
-  "sha": "3f5c7c1aac16d701174ed922c6863ea6",
+  "sha": "b2e929e866c81543a87cd997c3116c38",
   "n": 128,
-  "peak": 0.000009937200957210734
+  "peak": 3.1936897926243546e-7
  },
  "cymbal batch 183 (sample 25426): samples": {
-  "sha": "0a489232759463343bc98cd71098ae5a",
+  "sha": "b1344ec2d45e52d39aa9b7c993f3b44b",
   "n": 37,
-  "peak": 0.000010104832654178608
+  "peak": 1.972114063164554e-7
  },
  "cymbal batch 184 (sample 25463): samples": {
-  "sha": "ad98d62d383c217c02e31114f76f8fad",
+  "sha": "fd1c68bc89ccb07f975896bc8107db72",
   "n": 256,
-  "peak": 0.00001014505232888041
+  "peak": 0.0000011742873766706907
  },
  "cymbal batch 185 (sample 25719): samples": {
-  "sha": "4f8fd6e0428cdc16034005f66b0e0c43",
+  "sha": "2f35ac52303f39d1b4b3bca2118ad5fb",
   "n": 1,
-  "peak": 0.00000990421358437743
+  "peak": 0.0000011564919759621262
  },
  "cymbal batch 186 (sample 25720): samples": {
-  "sha": "648f34941bdbb79277230753252c4384",
+  "sha": "ca1be474bbfab6c2d3c7ad07c9b17671",
   "n": 90,
-  "peak": 0.000010036548701464199
+  "peak": 0.0000016168686443052138
  },
  "cymbal batch 187 (sample 25810): samples": {
-  "sha": "30d07178d96923224cf55614b254e854",
+  "sha": "b2f56ca6b9e4ae9e65d976d7cf97d3b3",
   "n": 128,
-  "peak": 0.000010240290066576563
+  "peak": 0.0000019841147604893195
  },
  "cymbal batch 188 (sample 25938): samples": {
-  "sha": "0b8c0138158e9711148277d0bda3bb98",
+  "sha": "74a2e105c64c427df10f9dd6829c6658",
   "n": 333,
-  "peak": 0.000010211480002908502
+  "peak": 0.000002681815431060386
  },
  "cymbal batch 189 (sample 26271): samples": {
-  "sha": "bd834ef543ea4b2d3b679e017ce14ffd",
+  "sha": "dacdbf7d7013fafc66f3981d77b9800e",
   "n": 128,
-  "peak": 0.000009162394235318061
+  "peak": 0.0000030789803986408515
  },
  "cymbal batch 19 (sample 2458): samples": {
-  "sha": "622fb547840ab4a36872a79e78eb206e",
+  "sha": "f97b45ab5e6f2ac39e22f50c4b3916a9",
   "n": 128,
-  "peak": 0.00000238112329498108
+  "peak": 9.411095902578381e-7
  },
  "cymbal batch 190 (sample 26399): samples": {
-  "sha": "e0af060e0d69ad9c3da354a95070125b",
+  "sha": "5cf68df7a1cd56c97c766f06d430d5ac",
   "n": 37,
-  "peak": 0.000008548371624783613
+  "peak": 0.0000031382901397591922
  },
  "cymbal batch 191 (sample 26436): samples": {
-  "sha": "1efa36cd8401b300c2a540b466b5e106",
+  "sha": "04f906fa0ac3b8e926623663f3c8bfd9",
   "n": 256,
-  "peak": 0.000008411754606640898
+  "peak": 0.0000031413999295182293
  },
  "cymbal batch 192 (sample 26692): samples": {
-  "sha": "73dfc6c95a27d2a1eba4d5052a8076e8",
+  "sha": "fa8998f12f069a978a56caa8778cdfef",
   "n": 1,
-  "peak": 0.000006863800990686286
+  "peak": 0.0000030972264539741445
  },
  "cymbal batch 192 (sample 26692): state": {
-  "sha": "cc6267c8e185a14a172a7c93a670e178"
+  "sha": "d3d6a55f6b3adb7c0087349160afb2cc"
  },
  "cymbal batch 193 (sample 26693): samples": {
-  "sha": "8dace4d2a5b855015b40a104faa71e7d",
+  "sha": "d81534aac1debef47b47b1dff6e50322",
   "n": 90,
-  "peak": 0.000006880832643219037
+  "peak": 0.0000032449947866552975
  },
  "cymbal batch 194 (sample 26783): samples": {
-  "sha": "f1b7f30d596a0df469185f951461af77",
+  "sha": "34fdbb342283e87de23567062075420f",
   "n": 128,
-  "peak": 0.0000062915360103943385
+  "peak": 0.000003299386435173801
  },
  "cymbal batch 195 (sample 26911): samples": {
-  "sha": "826162535a96bc84a20fa74262ded828",
+  "sha": "fb40c0212504d9d280cd7aab0cd3b964",
   "n": 333,
-  "peak": 0.000005126051746628946
+  "peak": 0.000003281655835962738
  },
  "cymbal batch 196 (sample 27244): samples": {
-  "sha": "af0cc4fc5f8e437c6ae7bc04775af358",
+  "sha": "19b5e40383478479a03bcd95df4612c0",
   "n": 128,
-  "peak": 0.0000029407458441710332
+  "peak": 0.000002822017222570139
  },
  "cymbal batch 197 (sample 27372): samples": {
-  "sha": "112a8a1b1d787b2014de2bbc4fb98631",
+  "sha": "14cfaf50157c0fde97765d1e9c5b29d4",
   "n": 37,
-  "peak": 0.0000016286886648231302
+  "peak": 0.0000026149855330004357
  },
  "cymbal batch 198 (sample 27409): samples": {
-  "sha": "bee9f298a3dc0a5922be7924ad1bb8bb",
+  "sha": "5befdee230c098022d484f47ed6537f3",
   "n": 256,
-  "peak": 0.0000012203726100779022
+  "peak": 0.0000024940463845268823
  },
  "cymbal batch 199 (sample 27665): samples": {
-  "sha": "a70c971e46695dc47316a2cac3420362",
+  "sha": "826d3e6ae23b6850cc286722d95be3e9",
   "n": 1,
-  "peak": 7.072267180774361e-7
+  "peak": 0.0000015775050314914552
  },
  "cymbal batch 2 (sample 165): samples": {
-  "sha": "c4978efde663db3240d1691ed7d201a7",
+  "sha": "cd4aa1e2bbf4b7435105ee98c12ceff2",
   "n": 256,
-  "peak": 0.000003813980583800003
+  "peak": 0.000003758223101613112
  },
  "cymbal batch 20 (sample 2586): samples": {
-  "sha": "3ac2d3884887b2acfeab5a137c17f198",
+  "sha": "15a886ebe453ffd457bd77a7699963ac",
   "n": 333,
-  "peak": 0.0000033901303595484933
+  "peak": 0.000003735475274879718
  },
  "cymbal batch 200 (sample 27666): samples": {
-  "sha": "51dc60ec8f06ea8b3165f2917b6528b7",
+  "sha": "e6e60d2245eefc2bf79370ace92f6116",
   "n": 90,
-  "peak": 0.0000013266787846077932
+  "peak": 0.000001654131324357877
  },
  "cymbal batch 201 (sample 27756): samples": {
-  "sha": "d232c146836f2ca6512d48ceda112716",
+  "sha": "51b061734d9058df014799655d3b64d8",
   "n": 128,
-  "peak": 0.0000026063394216180313
+  "peak": 0.000001493259674134606
  },
  "cymbal batch 202 (sample 27884): samples": {
-  "sha": "cd448931f51f1aacea6de05137f7b819",
+  "sha": "356e4520e5fe1e21de1da62500c9e163",
   "n": 333,
-  "peak": 0.000005172042165213497
+  "peak": 0.0000011550453109521186
  },
  "cymbal batch 203 (sample 28217): samples": {
-  "sha": "16004bd6273e805cacfe9b656f731293",
+  "sha": "dac02631a09ab76c501c78d5847a5dd7",
   "n": 128,
-  "peak": 0.0000057311158343509305
+  "peak": 5.391024728851335e-7
  },
  "cymbal batch 204 (sample 28345): samples": {
-  "sha": "e4dd5ed4947997cdd93f3b23fcada175",
+  "sha": "85b06b61981b29f798ea404a8bb431d6",
   "n": 37,
-  "peak": 0.000006241447863430949
+  "peak": 6.059029260541138e-7
  },
  "cymbal batch 205 (sample 28382): samples": {
-  "sha": "48e514bea85a189b81e958b7fca2f95f",
+  "sha": "caffbe776825e29eb7fe285d4e9c972b",
   "n": 256,
-  "peak": 0.000008271371370938141
+  "peak": 0.0000015891788507360616
  },
  "cymbal batch 206 (sample 28638): samples": {
-  "sha": "26805632e52b268f94328d933eb4ab2d",
+  "sha": "ed0be7c3ed365b267fb5a9295b5fbeb7",
   "n": 1,
-  "peak": 0.000008158164746419061
+  "peak": 0.0000015868057516854606
  },
  "cymbal batch 207 (sample 28639): samples": {
-  "sha": "076bc7639d01388f2ac324e73260419e",
+  "sha": "4923d6a53a53ec843ea53eee3e63a3d9",
   "n": 90,
-  "peak": 0.000008255344255303498
+  "peak": 0.0000017290792584390147
  },
  "cymbal batch 208 (sample 28729): samples": {
-  "sha": "9a54a6f0bb6728ae55e4a6631f7beb5c",
+  "sha": "b2ebe981e63f0ea94e8426fd1871183f",
   "n": 128,
-  "peak": 0.000008325777343998197
+  "peak": 0.000002036859086729237
  },
  "cymbal batch 208 (sample 28729): state": {
-  "sha": "338aeb0050901f9796b8ebe80c3fa481"
+  "sha": "2c12f9a35ec14d708d20ae7d7dad6474"
  },
  "cymbal batch 209 (sample 28857): samples": {
-  "sha": "12f5e467e45725c816391ac4ae8f9707",
+  "sha": "1ac6fbb63831e80ab0c3ee4df556461c",
   "n": 333,
-  "peak": 0.000009637369657866657
+  "peak": 0.000002600659399831784
  },
  "cymbal batch 21 (sample 2919): samples": {
-  "sha": "b4bd0ba43e12b758232c8abc1f276be7",
+  "sha": "78dd82fddf7b3976e0634882ecebe16c",
   "n": 128,
-  "peak": 0.00000244368243329518
+  "peak": 0.0000012535389259937801
  },
  "cymbal batch 210 (sample 29190): samples": {
-  "sha": "3882f8627bd3000fd1d679d6dab95c1f",
+  "sha": "a37c0d76bfbe76baf14056c3fb8af223",
   "n": 128,
-  "peak": 0.000009509882147540338
+  "peak": 0.000002679895942492294
  },
  "cymbal batch 211 (sample 29318): samples": {
-  "sha": "e3984ff3f3ab52c1fc1ca0d43f8e5f0c",
+  "sha": "178f9a58daeeaab61a82683481157289",
   "n": 37,
-  "peak": 0.000009252375093637966
+  "peak": 0.0000027862276965606725
  },
  "cymbal batch 212 (sample 29355): samples": {
-  "sha": "d185f69f562a880ef641d92be8bff347",
+  "sha": "faf2f34770ab29dcb9e91f9f61327cb6",
   "n": 256,
-  "peak": 0.0000094056740636006
+  "peak": 0.000003008254680025857
  },
  "cymbal batch 213 (sample 29611): samples": {
-  "sha": "5f4cc4078a42f63d7ad347f34866a81e",
+  "sha": "ec8e51a3c0287136da9b5f0b630d2b5f",
   "n": 1,
-  "peak": 0.00000912659197638277
+  "peak": 0.000002872912546081352
  },
  "cymbal batch 214 (sample 29612): samples": {
-  "sha": "96a2a43da1dd7f33b16ee9d209b0ebcb",
+  "sha": "f576aead6db720f1f7678c3131e2c401",
   "n": 90,
-  "peak": 0.00000911343886400573
+  "peak": 0.0000028878725970571395
  },
  "cymbal batch 215 (sample 29702): samples": {
-  "sha": "e78e2423c844783c0c5745bfb87493cd",
+  "sha": "c37554a8cda33f5d59f52e3cd6cc62c0",
   "n": 128,
-  "peak": 0.000008767906365392264
+  "peak": 0.0000028157426186226076
  },
  "cymbal batch 216 (sample 29830): samples": {
-  "sha": "6d4a47fa1fe86bed5b9b36e217c3d516",
+  "sha": "223c79771a34fe1d7f850d560f515365",
   "n": 333,
-  "peak": 0.000008281333975901362
+  "peak": 0.000002741518301263568
  },
  "cymbal batch 217 (sample 30163): samples": {
-  "sha": "205d96d6d49ab65557e5f4b24e400281",
+  "sha": "915e88aee164116ea0c590db015d2ea6",
   "n": 128,
-  "peak": 0.0000067447740548232105
+  "peak": 0.0000023222785330290208
  },
  "cymbal batch 218 (sample 30291): samples": {
-  "sha": "68db356ed171c48565bc896cd22ca08f",
+  "sha": "9dce39e651759d875b3636b41e319ac2",
   "n": 37,
-  "peak": 0.000006019277861923911
+  "peak": 0.0000018716159502218943
  },
  "cymbal batch 219 (sample 30328): samples": {
-  "sha": "5e176f5486d20528e56b6c5ad181d82f",
+  "sha": "6bd572252c572026390a6862a9816bce",
   "n": 256,
-  "peak": 0.000005803463409392862
+  "peak": 0.000001849316845436988
  },
  "cymbal batch 22 (sample 3047): samples": {
-  "sha": "9c61380772657e515fd0dc6c38580409",
+  "sha": "ec33849af033e4623027842377e8f2b8",
   "n": 37,
-  "peak": 0.000003492910764180124
+  "peak": 8.145168521878077e-7
  },
  "cymbal batch 220 (sample 30584): samples": {
-  "sha": "0341b19a318e04720d77f962e904c95f",
+  "sha": "628fed3580c8aa8b4a5935f351bf009c",
   "n": 1,
-  "peak": 0.000003975751951657003
+  "peak": 0.000001272512349714816
  },
  "cymbal batch 221 (sample 30585): samples": {
-  "sha": "07985ef73038558174beb21b1eca560f",
+  "sha": "0e8c489c0bde6a31e6d8a711f6ecdec1",
   "n": 90,
-  "peak": 0.000003972163085563807
+  "peak": 0.0000012893259508928168
  },
  "cymbal batch 222 (sample 30675): samples": {
-  "sha": "4ce282652c29ba794316bb3efe2f52d2",
+  "sha": "7af0a4e697880bd63efe0732ade9f553",
   "n": 128,
-  "peak": 0.000002953163175334339
+  "peak": 9.623090591048822e-7
  },
  "cymbal batch 223 (sample 30803): samples": {
-  "sha": "2049401f5af1429f8bcaae1a9578b960",
+  "sha": "0ffc669992bb629faf72b879d93ff72a",
   "n": 333,
-  "peak": 0.000001920113390951883
+  "peak": 4.602325418545661e-7
  },
  "cymbal batch 224 (sample 31136): samples": {
-  "sha": "fe01fc0afe1cd7301c9f2dd0ed5fa10f",
+  "sha": "e8d758f2da9910f9f733501593f225e4",
   "n": 128,
-  "peak": 0.0000019786264147114707
+  "peak": 8.036828944568697e-7
  },
  "cymbal batch 224 (sample 31136): state": {
-  "sha": "401a12b0823e72dc4eb0ce39c8ea6f14"
+  "sha": "664bd02c3dd960f093d22047aa9334c5"
  },
  "cymbal batch 225 (sample 31264): samples": {
-  "sha": "f9c8e514d686c3051430c385f3d70dc5",
+  "sha": "4a7afec98b1cda42978fe314552134e0",
   "n": 37,
-  "peak": 0.0000023172110559244175
+  "peak": 8.313305102092272e-7
  },
  "cymbal batch 226 (sample 31301): samples": {
-  "sha": "8e95003caa5cc7140f8bd014318828bd",
+  "sha": "e6af1c5680082601e5bf26089c48ebbf",
   "n": 256,
-  "peak": 0.000003643839136202587
+  "peak": 0.0000014592213801734033
  },
  "cymbal batch 227 (sample 31557): samples": {
-  "sha": "c51d2a93410e05fdd1544055fd473e57",
+  "sha": "11fab3307eca0e2c2a585b280a5427ec",
   "n": 1,
-  "peak": 0.0000036389978959050495
+  "peak": 0.0000014199173392626108
  },
  "cymbal batch 228 (sample 31558): samples": {
-  "sha": "72fb4338591ca7e705d01a903d20028a",
+  "sha": "603d0cda9ddbb5fce14a97707775213e",
   "n": 90,
-  "peak": 0.000004446022558113327
+  "peak": 0.0000017279520534430048
  },
  "cymbal batch 229 (sample 31648): samples": {
-  "sha": "9efb258ac10cf934af8abdfa7df843f1",
+  "sha": "2475fec85e9bb490a090978bde9bac57",
   "n": 128,
-  "peak": 0.000005766032245446695
+  "peak": 0.0000020905977180518676
  },
  "cymbal batch 23 (sample 3084): samples": {
-  "sha": "1ca2ea4666e31e7345dc2fc69cb6f689",
+  "sha": "583484485dbda03dea82940c14aaebd1",
   "n": 256,
-  "peak": 0.0000038580487853323575
+  "peak": 0.000003460118023212999
  },
  "cymbal batch 230 (sample 31776): samples": {
-  "sha": "6dc47956a57f0a2a8e161ec1ff80acd8",
+  "sha": "9b882db01483ee08cebc6e98c9aa620e",
   "n": 333,
-  "peak": 0.000007291566817002604
+  "peak": 0.0000024107994249789044
  },
  "cymbal batch 231 (sample 32109): samples": {
-  "sha": "29c1ffd5f73e923ce6a209272770eb79",
+  "sha": "0e6aed843d0d3baf79bf5d87744f0688",
   "n": 128,
-  "peak": 0.000007953975000418723
+  "peak": 0.0000026026366413134383
  },
  "cymbal batch 232 (sample 32237): samples": {
-  "sha": "86bad68a68193a083f0e2e3e4cea74f1",
+  "sha": "a49db2451b0da1d0b8eac45d45879a31",
   "n": 37,
-  "peak": 0.000008198850082408171
+  "peak": 0.0000026636409984348575
  },
  "cymbal batch 233 (sample 32274): samples": {
-  "sha": "2af03cc2b4b5ba3f9492280a2a34162f",
+  "sha": "0f712710a64933986511eb7de8792577",
   "n": 256,
-  "peak": 0.000008768903171585407
+  "peak": 0.0000027049945856560953
  },
  "cymbal batch 234 (sample 32530): samples": {
-  "sha": "5fa068645e4a1dcd9fb46f385f3341ae",
+  "sha": "24890318c036d01d109afdaaf562a4f3",
   "n": 1,
-  "peak": 0.000008734364200790878
+  "peak": 0.000002563646148701082
  },
  "cymbal batch 235 (sample 32531): samples": {
-  "sha": "017cdd76cfe0cfb9e42f748c0738b653",
+  "sha": "b82b8bcee456e061d29aff363811ee19",
   "n": 90,
-  "peak": 0.00000890958199306624
+  "peak": 0.0000025924935016519157
  },
  "cymbal batch 236 (sample 32621): samples": {
-  "sha": "6ce160684ead85bf3d7f3a86869d2f03",
+  "sha": "0c7e258830020a090963b4cb795314af",
   "n": 128,
-  "peak": 0.000009140846486843657
+  "peak": 0.000002592544433355215
  },
  "cymbal batch 237 (sample 32749): samples": {
-  "sha": "2f37a66597e0e2e922bb8b62cae74447",
+  "sha": "b856624f879fa824d3880799722bdeaa",
   "n": 333,
-  "peak": 0.00000914391603146214
+  "peak": 0.0000024925948309828527
  },
  "cymbal batch 238 (sample 33082): samples": {
-  "sha": "109184bb5d3c95d62107ea052ccd4a8f",
+  "sha": "76cd5bf63e32d62e4c7866fee3730f0e",
   "n": 128,
-  "peak": 0.0000087382741185138
+  "peak": 0.0000018654055793376756
  },
  "cymbal batch 239 (sample 33210): samples": {
-  "sha": "42e7ec9e248f15c7092deb7a801e1830",
+  "sha": "8f09e22420f9cc37fb00496f128a6453",
   "n": 37,
-  "peak": 0.000008528570106136613
+  "peak": 0.0000017407126051693922
  },
  "cymbal batch 24 (sample 3340): samples": {
-  "sha": "5f7f06dcd9a420bea2bd18288cadde07",
+  "sha": "8e69d7f98ec056dc620c4c79f9781b94",
   "n": 1,
-  "peak": 6.138255912446766e-7
+  "peak": 0.000002423812702545547
  },
  "cymbal batch 240 (sample 33247): samples": {
-  "sha": "2e557c3255a77360e78aa55c41c7c3a2",
+  "sha": "f64b223b686ec24d2afa71be954b2511",
   "n": 256,
-  "peak": 0.00000844625446916325
+  "peak": 0.000001574532916492899
  },
  "cymbal batch 240 (sample 33247): state": {
-  "sha": "b2b1c4fdf64911924dd27411eb5515d4"
+  "sha": "ebea5448282a061d33e320cd2eff21b8"
  },
  "cymbal batch 241 (sample 33503): samples": {
-  "sha": "5033023bafe9b4ae6dc3a431d8656d28",
+  "sha": "c7a44cd11baa27bb42535f1408552e3e",
   "n": 1,
-  "peak": 0.000007103891675797058
+  "peak": 9.61745968197647e-7
  },
  "cymbal batch 242 (sample 33504): samples": {
-  "sha": "c63b133855dcec2953ee861af2f0b50f",
+  "sha": "896c5fb6d6d6fc3b8887467025701a9a",
   "n": 90,
-  "peak": 0.000007098476089595351
+  "peak": 9.559133786751772e-7
  },
  "cymbal batch 243 (sample 33594): samples": {
-  "sha": "8c0cef1b8944ab75cc59ea87d22b4101",
+  "sha": "ed2bec6efc47356e7f0ab491967555b5",
   "n": 128,
-  "peak": 0.000006681488684989745
+  "peak": 6.188038241816685e-7
  },
  "cymbal batch 244 (sample 33722): samples": {
-  "sha": "38ea1d93cf413f22aa32edb564c9c264",
+  "sha": "9a0a466f0ef0e2243a17de3feb411f26",
   "n": 333,
-  "peak": 0.0000062063190853223205
+  "peak": 6.187973440319183e-7
  },
  "cymbal batch 245 (sample 34055): samples": {
-  "sha": "740f191574d5cc3fc1e3431d6df9d34b",
+  "sha": "66470786eba12f32552e8db71129c1c3",
   "n": 128,
-  "peak": 0.0000035539601412892807
+  "peak": 9.998200312111294e-7
  },
  "cymbal batch 246 (sample 34183): samples": {
-  "sha": "f0665ab595182b6e97858f25d0e0495a",
+  "sha": "63bc28e6786962184640329c23825ca7",
   "n": 37,
-  "peak": 0.0000027760729608417023
+  "peak": 0.0000011669420700854971
  },
  "cymbal batch 247 (sample 34220): samples": {
-  "sha": "22b80f5d115805a238c1b35cf7f9feb9",
+  "sha": "74684f0f687ef639615a1c7ef13e2cf6",
   "n": 256,
-  "peak": 0.0000024807093268464087
+  "peak": 0.0000016401329503423767
  },
  "cymbal batch 248 (sample 34476): samples": {
-  "sha": "28a54f7d5d40656f0f719da2c03db0d2",
+  "sha": "845f09ac56a4f1f86bc50762d4c6376a",
   "n": 1,
-  "peak": 5.325794063537614e-7
+  "peak": 0.0000016208601891776198
  },
  "cymbal batch 249 (sample 34477): samples": {
-  "sha": "101024cc58cd6ce4beeb6a89cb1e2919",
+  "sha": "38edc78082a36f331f38c90432f28805",
   "n": 90,
-  "peak": 5.305670356392511e-7
+  "peak": 0.0000017628047999096452
  },
  "cymbal batch 25 (sample 3341): samples": {
-  "sha": "ce89e94673df864a3ce62dc61a3e1786",
+  "sha": "10bcc2d856479fe80224cc73881f1000",
   "n": 90,
-  "peak": 0.0000026263353447575355
+  "peak": 0.000002506056262063794
  },
  "cymbal batch 250 (sample 34567): samples": {
-  "sha": "9e7e3b276363c9b1a777da0a1a10d82f",
+  "sha": "e4b6b130b05aadf3fba5bf0d30e308a4",
   "n": 128,
-  "peak": 0.0000013778011407339363
+  "peak": 0.0000020181075797154335
  },
  "cymbal batch 251 (sample 34695): samples": {
-  "sha": "d34404015d77231d15de6c547eb7d59c",
+  "sha": "c33596f4b651fb31b3c661b93edaf02c",
   "n": 333,
-  "peak": 0.0000041473367673461325
+  "peak": 0.000002444792471578694
  },
  "cymbal batch 252 (sample 35028): samples": {
-  "sha": "9149153f38ef1792ac88f82a25126fe6",
+  "sha": "11d125e74b01216dc8698597fc3cd7f3",
   "n": 128,
-  "peak": 0.0000049675859372655395
+  "peak": 0.0000025284043658757582
  },
  "cymbal batch 253 (sample 35156): samples": {
-  "sha": "d19dfcb46ea47c51577bc2db316d95ff",
+  "sha": "86eea1e6dc71ad14045534739b6fd466",
   "n": 37,
-  "peak": 0.00000524866891282727
+  "peak": 0.000002519602276152
  },
  "cymbal batch 254 (sample 35193): samples": {
-  "sha": "4336dea3bd8c54e50b8768ae94f17343",
+  "sha": "a9c780ea81e364561c11d973efa273a7",
   "n": 256,
-  "peak": 0.000006595121249119984
+  "peak": 0.0000024896146442188183
  },
  "cymbal batch 255 (sample 35449): samples": {
-  "sha": "432a19242194d0525775ea3ae1324d74",
+  "sha": "5cb9837b554dfcd7c1fdd400567f6b05",
   "n": 1,
-  "peak": 0.0000066020802478305995
+  "peak": 0.000002380317255301634
  },
  "cymbal batch 256 (sample 35450): samples": {
-  "sha": "fbc25c93dea6be7b62cdbd626915aa09",
+  "sha": "3a4b9ae5e72d5324c338f7327bdcff33",
   "n": 90,
-  "peak": 0.000007096118679328356
+  "peak": 0.0000023824425170460017
  },
  "cymbal batch 256 (sample 35450): state": {
-  "sha": "a4f45b7f51dff0aefccdbc34ec235041"
+  "sha": "5206ad01495a6b1a759572652474bf88"
  },
  "cymbal batch 257 (sample 35540): samples": {
-  "sha": "d1af1bc61cc1938d69ddb440f120f006",
+  "sha": "0f067029dc7bd7d015e2695e62ca06de",
   "n": 128,
-  "peak": 0.0000075013067544205114
+  "peak": 0.000002384231493124389
  },
  "cymbal batch 258 (sample 35668): samples": {
-  "sha": "8dec170c99ecf35a84d4181782ddf54b",
+  "sha": "696bbb47638da5e733864273a7c8e749",
   "n": 333,
-  "peak": 0.000008508332030032761
+  "peak": 0.0000022504202661366435
  },
  "cymbal batch 259 (sample 36001): samples": {
-  "sha": "5214059bcfa26cbf2d596179312754b3",
+  "sha": "4b07045cabffefd5b98dd273e3901d8d",
   "n": 128,
-  "peak": 0.000008617693310952745
+  "peak": 0.000001592206785971939
  },
  "cymbal batch 26 (sample 3431): samples": {
-  "sha": "0060be2fb0370115f5cb0ebb01a715ea",
+  "sha": "2d9f8af8f284ed234e8f6c4a0b3bb752",
   "n": 128,
-  "peak": 0.0000025231556719518267
+  "peak": 0.0000014362498177433736
  },
  "cymbal batch 260 (sample 36129): samples": {
-  "sha": "a41ecbc3353e44acbd75811b82d8236f",
+  "sha": "03c5d40d8ac275d89f73b4178a4044fe",
   "n": 37,
-  "peak": 0.000008621888810012024
+  "peak": 0.0000012644744629142224
  },
  "cymbal batch 261 (sample 36166): samples": {
-  "sha": "6b0b1a1ae3cbc6680761183e7ad233f0",
+  "sha": "23cf477c29a5425e57bae8de41026c56",
   "n": 256,
-  "peak": 0.000008607631571067031
+  "peak": 0.0000013341331168703618
  },
  "cymbal batch 262 (sample 36422): samples": {
-  "sha": "6d9b66ae3124c680e78b7727394f4abb",
+  "sha": "59aa1f4b6003c0d99ddb4fc62d152d65",
   "n": 1,
-  "peak": 0.000008359215826203581
+  "peak": 5.046313162893057e-7
  },
  "cymbal batch 263 (sample 36423): samples": {
-  "sha": "0658ee2a7d71b53906b39e33953b8295",
+  "sha": "1616a13739c4ab50abf75a0a904449d9",
   "n": 90,
-  "peak": 0.000008405200787819922
+  "peak": 5.260791340333526e-7
  },
  "cymbal batch 264 (sample 36513): samples": {
-  "sha": "9695a90bbbd9aacf982f9155ad4a6143",
+  "sha": "95de4caf93278dd6d4dba87a16e8108b",
   "n": 128,
-  "peak": 0.000008439363227807917
+  "peak": 3.961737036206614e-7
  },
  "cymbal batch 265 (sample 36641): samples": {
-  "sha": "28aee91a60a1e0b8948b747c7276686f",
+  "sha": "6bd15ff4003a372bfd34bbf08247dc0b",
   "n": 333,
-  "peak": 0.000008173447895387653
+  "peak": 9.426265705769765e-7
  },
  "cymbal batch 266 (sample 36974): samples": {
-  "sha": "216026786e71e6fec2a3c7d506617a00",
+  "sha": "e2e249c4c1d766d426ce861691fafd2e",
   "n": 128,
-  "peak": 0.000006747911356796976
+  "peak": 0.0000011499953416205244
  },
  "cymbal batch 267 (sample 37102): samples": {
-  "sha": "b845d7fa994cace0069e7d5061f8247f",
+  "sha": "233055050ea579fc4b8bcdefa7bac7d2",
   "n": 37,
-  "peak": 0.000006318012765405001
+  "peak": 0.0000011713614185282495
  },
  "cymbal batch 268 (sample 37139): samples": {
-  "sha": "64b93da6a1db91965da5a0866a535058",
+  "sha": "5f47a52b176ad6d3f42cb17ac835d904",
   "n": 256,
-  "peak": 0.0000061445412029570434
+  "peak": 0.0000017478661220593494
  },
  "cymbal batch 269 (sample 37395): samples": {
-  "sha": "e1a1be199ce7c0d0376127db3eefaf45",
+  "sha": "b643391ba581e9f46307f3003da0f7cc",
   "n": 1,
-  "peak": 0.000003869586635119049
+  "peak": 0.0000017420748008589726
  },
  "cymbal batch 27 (sample 3559): samples": {
-  "sha": "02b70c5dd3bfc3c403524b140c64abb6",
+  "sha": "2bfb04f57aa914285bf543129bb53b6f",
   "n": 333,
-  "peak": 0.0000039917185858939774
+  "peak": 0.0000026712650651461445
  },
  "cymbal batch 270 (sample 37396): samples": {
-  "sha": "0dde6a0e707bd3a85e83a34f5dfb879d",
+  "sha": "c4ded8ecb3c7d8109005b7f60d609acd",
   "n": 90,
-  "peak": 0.000003861174718622351
+  "peak": 0.0000020166989997960627
  },
  "cymbal batch 271 (sample 37486): samples": {
-  "sha": "0dc88796b7e7c9652a6b4242725b1d58",
+  "sha": "0deab4957d037204e324fdacc0d0db74",
   "n": 128,
-  "peak": 0.0000033392675504728686
+  "peak": 0.0000021393666429503355
  },
  "cymbal batch 272 (sample 37614): samples": {
-  "sha": "2ba4e97db029ce2e52f63358cbdefdba",
+  "sha": "259d197762d6633c3eaf2ddbb4b339d5",
   "n": 333,
-  "peak": 0.0000026500088097236585
+  "peak": 0.0000023515076463809237
  },
  "cymbal batch 272 (sample 37614): state": {
-  "sha": "62f7e8416f2fc84e851f830a6915041b"
+  "sha": "5598a5bde80fd39f4880df63d8cd1057"
  },
  "cymbal batch 273 (sample 37947): samples": {
-  "sha": "a617e6c5bcd552dc4524322c299b58ea",
+  "sha": "cca9841acd416011f7bd3e8e9824e475",
   "n": 128,
-  "peak": 9.173483022095752e-7
+  "peak": 0.0000024125538402586244
  },
  "cymbal batch 274 (sample 38075): samples": {
-  "sha": "521229e19dae6e39b352b64c0045fad8",
+  "sha": "2c9f298ba94f66ceb20b3410780d8871",
   "n": 37,
-  "peak": 0.0000011419208476581844
+  "peak": 0.000002283529511259985
  },
  "cymbal batch 275 (sample 38112): samples": {
-  "sha": "ab4c19fab6dc3f22e941e3dd4ff47737",
+  "sha": "2f53c125419c20c8bd94a16a553ae6d5",
   "n": 256,
-  "peak": 0.0000030084197533142287
+  "peak": 0.0000024004621081985533
  },
  "cymbal batch 276 (sample 38368): samples": {
-  "sha": "6bf8bcab321e3e3512dce300791ad0bf",
+  "sha": "ca6a71d321e4c84cbc2802e9030f4e21",
   "n": 1,
-  "peak": 0.0000029951572741993004
+  "peak": 0.0000021694631868740544
  },
  "cymbal batch 277 (sample 38369): samples": {
-  "sha": "397cbf90b58720f1d07defdab44702fb",
+  "sha": "5bd77247ba290748f83388f05275fe2e",
   "n": 90,
-  "peak": 0.0000034971201330336044
+  "peak": 0.00000218071340896131
  },
  "cymbal batch 278 (sample 38459): samples": {
-  "sha": "2929064c76e9e2e0f848621852390504",
+  "sha": "5d67187b71a348980d8fc736c3ef1615",
   "n": 128,
-  "peak": 0.000004157192051934544
+  "peak": 0.0000020676422991527943
  },
  "cymbal batch 279 (sample 38587): samples": {
-  "sha": "59e0e4397093656688d12a42d8d05c86",
+  "sha": "32fe96d32bbbc966445b13c9821b2a78",
   "n": 333,
-  "peak": 0.000005996070740366122
+  "peak": 0.0000018623571804710082
  },
  "cymbal batch 28 (sample 3892): samples": {
-  "sha": "963dec37a29c4bb70776e250e8504197",
+  "sha": "dd7e7f209da6819c695c31fca462f3a4",
   "n": 128,
-  "peak": 0.0000017969755390367936
+  "peak": 0.0000017722468328429386
  },
  "cymbal batch 280 (sample 38920): samples": {
-  "sha": "e0f8d788816ec50b502c0ae02d350ce0",
+  "sha": "b99627f926de6911fa77e182d8edc2f8",
   "n": 128,
-  "peak": 0.000006422971182473702
+  "peak": 0.0000013563268339567003
  },
  "cymbal batch 281 (sample 39048): samples": {
-  "sha": "d5f4bbb19228588d27baa5bc4d95f059",
+  "sha": "e05e9aa007fc47e1b527cde4646fe689",
   "n": 37,
-  "peak": 0.0000065407789406890515
+  "peak": 0.0000010302479722668068
  },
  "cymbal batch 282 (sample 39085): samples": {
-  "sha": "5043b4aa606a8c5ee3aef8a6b3997f6c",
+  "sha": "56edf07b83763f2b64717b2e26d617c6",
   "n": 256,
-  "peak": 0.000007562613973277621
+  "peak": 9.561771321386914e-7
  },
  "cymbal batch 283 (sample 39341): samples": {
-  "sha": "8a8b2c2c096aea7f30e259a7c6db817a",
+  "sha": "bdb8700d5d04bf1535424ede2ee42133",
   "n": 1,
-  "peak": 0.0000075694251790991984
+  "peak": 3.957541423460498e-7
  },
  "cymbal batch 284 (sample 39342): samples": {
-  "sha": "9f27252c056447a2880a6f7dbd2e0f9c",
+  "sha": "c2052f28645fb561025dfa646c29eaef",
   "n": 90,
-  "peak": 0.000007656097295694053
+  "peak": 3.92055540032743e-7
  },
  "cymbal batch 285 (sample 39432): samples": {
-  "sha": "a90c38966cc3faafbdae03e5145efe9b",
+  "sha": "7af8d545838a00b46275219c3ee08e7c",
   "n": 128,
-  "peak": 0.000007677830581087619
+  "peak": 3.024088073289022e-7
  },
  "cymbal batch 286 (sample 39560): samples": {
-  "sha": "61fb5cbc4e429840044c023104d1616a",
+  "sha": "b977d91ed6cbb2fc0818d5947ebe3556",
   "n": 333,
-  "peak": 0.000007960699804243632
+  "peak": 0.0000010487831332284259
  },
  "cymbal batch 287 (sample 39893): samples": {
-  "sha": "47ade698f0a1171f5b690ff0c2ef7514",
+  "sha": "408884d9cf118d39fbd4b96c102c9f00",
   "n": 128,
-  "peak": 0.00000794411880633561
+  "peak": 0.000001255927600141149
  },
  "cymbal batch 288 (sample 40021): samples": {
-  "sha": "e06bfc883bfecc41764a5f5d687e822e",
+  "sha": "ea58f1c3b7ac083e20f6461842005862",
   "n": 37,
-  "peak": 0.000007409385489154374
+  "peak": 0.0000014677069657409447
  },
  "cymbal batch 288 (sample 40021): state": {
-  "sha": "282363a06ab511d99c6e517bbc849d1a"
+  "sha": "5a7e29f30857664d5101de058991c06e"
  },
  "cymbal batch 289 (sample 40058): samples": {
-  "sha": "564d09e3e96a02188ea0d90b37ed82f4",
+  "sha": "8e580af2c9c02abc8c8f74d289f6c2a1",
   "n": 256,
-  "peak": 0.000007197211289167171
+  "peak": 0.0000019061807279285858
  },
  "cymbal batch 29 (sample 4020): samples": {
-  "sha": "54c2e1ae591f48adf00b449a2ed13921",
+  "sha": "4b08bd50b4f555e21ce078679ebf3a49",
   "n": 37,
-  "peak": 0.0000017714640989652253
+  "peak": 0.000001562831130286213
  },
  "cymbal batch 290 (sample 40314): samples": {
-  "sha": "46cffa741cf9e05dea08743e69e27862",
+  "sha": "1c99689feca15602c818528ae7e2b517",
   "n": 1,
-  "peak": 0.000006440357083192794
+  "peak": 0.0000018672893702387228
  },
  "cymbal batch 291 (sample 40315): samples": {
-  "sha": "177d50256f71207fc08eb87760a01e0d",
+  "sha": "709ebb327e04f857822660fdaf1a49fd",
   "n": 90,
-  "peak": 0.000006452557499869727
+  "peak": 0.0000020175539248157293
  },
  "cymbal batch 292 (sample 40405): samples": {
-  "sha": "e337ac9c6dbd025db4a7cbe5500ab554",
+  "sha": "4bb39996bfa3683b73aeddf5be6381bb",
   "n": 128,
-  "peak": 0.000006335224043141352
+  "peak": 0.0000020933446194248972
  },
  "cymbal batch 293 (sample 40533): samples": {
-  "sha": "3be712e8a62dceeaa040eb44701c4d3e",
+  "sha": "46ea4ff187256e899a29582d6c7d7513",
   "n": 333,
-  "peak": 0.000005417672127805417
+  "peak": 0.0000023250286176335067
  },
  "cymbal batch 294 (sample 40866): samples": {
-  "sha": "8565b81520b89ad6391df4df3fc4d086",
+  "sha": "9c81c1fe181fd599075e5f0da15d1fb5",
   "n": 128,
-  "peak": 0.0000037209897527645808
+  "peak": 0.0000023090026388672413
  },
  "cymbal batch 295 (sample 40994): samples": {
-  "sha": "d52a7c3894cb1804631e68942a428e22",
+  "sha": "c5f16786212f79d92fbc302803801605",
   "n": 37,
-  "peak": 0.000003057179128518328
+  "peak": 0.000002220882151959813
  },
  "cymbal batch 296 (sample 41031): samples": {
-  "sha": "00b2391d640423f267623065579f2d0e",
+  "sha": "95adcfca825059e54097d1e72410aeb1",
   "n": 256,
-  "peak": 0.0000027987584871880244
+  "peak": 0.000002190338591390173
  },
  "cymbal batch 297 (sample 41287): samples": {
-  "sha": "099ffa4c0ca180a83448f7a0c7f67693",
+  "sha": "a41028a4918c953844a6b86a3dffbc9d",
   "n": 1,
-  "peak": 0.0000011466123623904423
+  "peak": 0.000001922623368955101
  },
  "cymbal batch 298 (sample 41288): samples": {
-  "sha": "529aee039f51de739c3714e6b46a81d2",
+  "sha": "18d8f8e59be4da1c6f1ecb325bafcc44",
   "n": 90,
-  "peak": 0.0000011286247172392905
+  "peak": 0.000001938519517352688
  },
  "cymbal batch 299 (sample 41378): samples": {
-  "sha": "d55f9ab77aaa93f0d99ab1a4a82c2983",
+  "sha": "68811fff48b4e7d59b943685677cfb35",
   "n": 128,
-  "peak": 5.505277158590616e-7
+  "peak": 0.0000018773411056827172
  },
  "cymbal batch 3 (sample 421): samples": {
-  "sha": "b62dee911c59b2ad11b861e88141daf9",
+  "sha": "b6bac030a622b5ae27c2f8a6aa93bc6b",
   "n": 1,
-  "peak": 0.0000032731575174693717
+  "peak": 0.000002942016863016761
  },
  "cymbal batch 30 (sample 4057): samples": {
-  "sha": "fdf1144a1b0497ce76650a1915b37ec6",
+  "sha": "8ba30658fdda144700bb192b0c98d12a",
   "n": 256,
-  "peak": 0.000004203929165669251
+  "peak": 0.0000016031029872465297
  },
  "cymbal batch 300 (sample 41506): samples": {
-  "sha": "37679e1cd9d3585bee6e6c5dde96f9dd",
+  "sha": "31feec2d44f7813d23e444764afe38ab",
   "n": 333,
-  "peak": 0.0000023570560188090894
+  "peak": 0.0000016779944189693197
  },
  "cymbal batch 301 (sample 41839): samples": {
-  "sha": "98afca4657d9f71d5138371c6f840a5c",
+  "sha": "a0758ef86634c1ea2bf7f71754928881",
   "n": 128,
-  "peak": 0.000003178480255883187
+  "peak": 8.761154504099977e-7
  },
  "cymbal batch 302 (sample 41967): samples": {
-  "sha": "0fc34b5bc7537cb5b81cc6feda23c9f5",
+  "sha": "0cea000dbaebe19fc3a9eada64cd39fc",
   "n": 37,
-  "peak": 0.0000033812104902608553
+  "peak": 6.423850322789804e-7
  },
  "cymbal batch 303 (sample 42004): samples": {
-  "sha": "ffdbccaf12097cd35054f64d680f7434",
+  "sha": "e6266abd5cbdee625ebe04376b8d84d5",
   "n": 256,
-  "peak": 0.000004805228854820598
+  "peak": 6.150022500150953e-7
  },
  "cymbal batch 304 (sample 42260): samples": {
-  "sha": "266cf3551236e187ac0a9e6302a1a631",
+  "sha": "1cc88b0752b3f6f37ffa16e56f1100d4",
   "n": 1,
-  "peak": 0.0000047807538976485375
+  "peak": 1.537969573917053e-8
  },
  "cymbal batch 304 (sample 42260): state": {
-  "sha": "afb11cdc2160e0a777964370f8d2d9c6"
+  "sha": "b2dfdfe59ccb3502159be5dfa5e36290"
  },
  "cymbal batch 305 (sample 42261): samples": {
-  "sha": "b504803eb60365106f01639ae07f4b09",
+  "sha": "fa93c3f7b1340d0759c1e1d786f431fe",
   "n": 90,
-  "peak": 0.000005098575456941035
+  "peak": 3.5772256978816586e-7
  },
  "cymbal batch 306 (sample 42351): samples": {
-  "sha": "fc8b49ab594cb5b3d84d67ed091f9ec6",
+  "sha": "3dd78c101bbf99ba632cc9c63b621487",
   "n": 128,
-  "peak": 0.00000552629899175372
+  "peak": 5.964773208688712e-7
  },
  "cymbal batch 307 (sample 42479): samples": {
-  "sha": "466b885f7bcc1464a7a7b321570356f1",
+  "sha": "04ea7fbd6bc01747c65799fecfafeaf6",
   "n": 333,
-  "peak": 0.000006801660674682353
+  "peak": 0.00000120880486065289
  },
  "cymbal batch 308 (sample 42812): samples": {
-  "sha": "20e60308005f80f9d69d849456a270ca",
+  "sha": "07d250cb37765b55a4d1c167a1374454",
   "n": 128,
-  "peak": 0.000006720718829456018
+  "peak": 0.0000014887883708070149
  },
  "cymbal batch 309 (sample 42940): samples": {
-  "sha": "5a8509f544d4ee710c78d5fa4880eb17",
+  "sha": "f472ea94829cefb2043eef77d9c98ad9",
   "n": 37,
-  "peak": 0.000006676013526885072
+  "peak": 0.000001617481984794722
  },
  "cymbal batch 31 (sample 4313): samples": {
-  "sha": "2db75fa12fce1904041c4faed235c7e7",
+  "sha": "a73a44ce365e68e15c6231ceb38c4427",
   "n": 1,
-  "peak": 0.0000022236272343434393
+  "peak": 0.000001312244194195955
  },
  "cymbal batch 310 (sample 42977): samples": {
-  "sha": "a59837f0fcd6ad31f792c0ecfe38fc07",
+  "sha": "faef03c430a04c4315d021050cff3f10",
   "n": 256,
-  "peak": 0.000007309835382329766
+  "peak": 0.0000019445230918790912
  },
  "cymbal batch 311 (sample 43233): samples": {
-  "sha": "987495475fa27f819e3f34aada543024",
+  "sha": "863ad4d5385606fb29159b742f805047",
   "n": 1,
-  "peak": 0.000007237145382532617
+  "peak": 0.0000018827023495759931
  },
  "cymbal batch 312 (sample 43234): samples": {
-  "sha": "f4a491894f8f4ead93d7b46f4716253c",
+  "sha": "51e476404eb6c8a433fdd3cd97e36a6e",
   "n": 90,
-  "peak": 0.000007287163953151321
+  "peak": 0.000001964021748790401
  },
  "cymbal batch 313 (sample 43324): samples": {
-  "sha": "74d6c7921e332f3ee89eb5d1f9aeddef",
+  "sha": "8bde1be83052d7d75de84a685db0da69",
   "n": 128,
-  "peak": 0.000007096083663782338
+  "peak": 0.000002082406581394025
  },
  "cymbal batch 314 (sample 43452): samples": {
-  "sha": "d0e79467289c6fbefae346900bf2f8c7",
+  "sha": "826d407a54763209fd1f5da1873cbdcb",
   "n": 333,
-  "peak": 0.0000065215294853260275
+  "peak": 0.0000022176905076776166
  },
  "cymbal batch 315 (sample 43785): samples": {
-  "sha": "4a80279ee10752460a4ba037b785a5fa",
+  "sha": "5f25ef4605dca4f68b340f099920734f",
   "n": 128,
-  "peak": 0.000006218501312105218
+  "peak": 0.0000020842658159381244
  },
  "cymbal batch 316 (sample 43913): samples": {
-  "sha": "39b724eda509b04664bcda29a69f49c2",
+  "sha": "f520a903a012a7d42ff57b084840d8f5",
   "n": 37,
-  "peak": 0.000005543304268940119
+  "peak": 0.000002029821416726918
  },
  "cymbal batch 317 (sample 43950): samples": {
-  "sha": "7ebc72e3b6803c64fb43a9bd07951cfd",
+  "sha": "887451a3c5db8cdefd51d8898fc8f6a3",
   "n": 256,
-  "peak": 0.000005383072675613221
+  "peak": 0.000002070931941489107
  },
  "cymbal batch 318 (sample 44206): samples": {
-  "sha": "95d268e5e7abfe318d0221437f948220",
+  "sha": "a174989a325b85043359d8804c9e5067",
   "n": 1,
-  "peak": 0.0000044611338125832845
+  "peak": 0.0000017327658952126512
  },
  "cymbal batch 319 (sample 44207): samples": {
-  "sha": "c34d8a0becfdd0e18890e49aa98e2083",
+  "sha": "135d0dc35077c983885f5b6bbd4298b0",
   "n": 90,
-  "peak": 0.000004447076662472682
+  "peak": 0.000001730199755911599
  },
  "cymbal batch 32 (sample 4314): samples": {
-  "sha": "0ea8c85c5d121d95cf165bf83e72764e",
+  "sha": "a6dcabf6b9cc902856283d5e6ccb4781",
   "n": 90,
-  "peak": 0.0000021763669337815372
+  "peak": 0.0000025585002276784508
  },
  "cymbal batch 32 (sample 4314): state": {
-  "sha": "1d06b27bc04a54647eab9df60a621da3"
+  "sha": "f642408cbcd47a40bd7b5511011e0aa8"
  },
  "cymbal batch 320 (sample 44297): samples": {
-  "sha": "5fbf0ba1159edb592da9c399237e544a",
+  "sha": "cbc8dd6647494607d1dd6eef5a1a715f",
   "n": 128,
-  "peak": 0.000004019613243144704
+  "peak": 0.0000015264128023773083
  },
  "cymbal batch 320 (sample 44297): state": {
-  "sha": "d34fbb6e1e6db8d38b0540bdb36203a5"
+  "sha": "848edfa3177a9dc769f2636cfbb4292e"
  },
  "cymbal batch 321 (sample 44425): samples": {
-  "sha": "5957a9238a9f50d5072073420106b26e",
+  "sha": "13fe8c35669b9128dcb7f5f98f9052c1",
   "n": 333,
-  "peak": 0.0000032365539937018184
+  "peak": 0.0000012847320931541617
  },
  "cymbal batch 322 (sample 44758): samples": {
-  "sha": "39bb084abe4161d90dd521cfd9173687",
+  "sha": "96b33ad5d395e7fbe4da39664cf61656",
   "n": 128,
-  "peak": 0.000001399273173774418
+  "peak": 6.706913495690969e-7
  },
  "cymbal batch 323 (sample 44886): samples": {
-  "sha": "cbb67c75fd6180f4f89d88d261767ec8",
+  "sha": "e2c8f8298460977e09d21d7d37a64f4b",
   "n": 37,
-  "peak": 4.819847276849032e-7
+  "peak": 4.5023358552498394e-7
  },
  "cymbal batch 324 (sample 44923): samples": {
-  "sha": "df0e6d207a33b40c551e4daa1338e218",
+  "sha": "1d3b1ff8a692f0252ab04eefd7921969",
   "n": 256,
-  "peak": 0.0000011158490451634862
+  "peak": 3.588035326629324e-7
  },
  "cymbal batch 325 (sample 45179): samples": {
-  "sha": "65135c8ec5d78a3c2d1f88fcc7b975fd",
+  "sha": "4a47aaa63bec6f3874bb8eef963517de",
   "n": 1,
-  "peak": 0.0000010933849807770457
+  "peak": 3.6402977343641396e-7
  },
  "cymbal batch 326 (sample 45180): samples": {
-  "sha": "14efcb13901144148e25dfda60304f4f",
+  "sha": "29c4e1cbc2cbee5f180e3f8a0b7cce0f",
   "n": 90,
-  "peak": 0.0000016192119574043318
+  "peak": 5.699413350157556e-7
  },
  "cymbal batch 327 (sample 45270): samples": {
-  "sha": "84cd2cd61180083e1fec12c6c89f5224",
+  "sha": "f5bdfe83357e20c8fbcf52c84f412a76",
   "n": 128,
-  "peak": 0.000002462249085510848
+  "peak": 8.112274372251704e-7
  },
  "cymbal batch 328 (sample 45398): samples": {
-  "sha": "7ca3bd8fd3e061547629ddd19fadaf6b",
+  "sha": "314beff7d821faf6da892d1f8bc288f6",
   "n": 333,
-  "peak": 0.000003931444098270731
+  "peak": 0.0000013988923228680505
  },
  "cymbal batch 329 (sample 45731): samples": {
-  "sha": "5f21facfb2d919b57f9d4cacfceb8d4a",
+  "sha": "afca897ab220b6e6a43bf444ccdd9920",
   "n": 128,
-  "peak": 0.000004432115929375868
+  "peak": 0.0000016026733646867797
  },
  "cymbal batch 33 (sample 4404): samples": {
-  "sha": "acefcdf75a72f12c8f42f39e86084ea5",
+  "sha": "006c6de183ead8c0dcae7799c9d25b89",
   "n": 128,
-  "peak": 0.0000018330604234506609
+  "peak": 0.0000019009704601558042
  },
  "cymbal batch 330 (sample 45859): samples": {
-  "sha": "0cdb8b70d10314c07c1eab676098002c",
+  "sha": "b113a6b822cfd23b7ca441baad1fa39a",
   "n": 37,
-  "peak": 0.00000467263726022793
+  "peak": 0.000001708729882921034
  },
  "cymbal batch 331 (sample 45896): samples": {
-  "sha": "8459789cd3f54b1c5522661cf9e95cef",
+  "sha": "3b143d3afb8915d52c0d1c850b52714c",
   "n": 256,
-  "peak": 0.0000057506058510625735
+  "peak": 0.0000018163385675507016
  },
  "cymbal batch 332 (sample 46152): samples": {
-  "sha": "a132107c1abf985758eb5c280023601e",
+  "sha": "964f886f484aea2ef4ae34801fed05ad",
   "n": 1,
-  "peak": 0.000005734263595513767
+  "peak": 0.0000017973761714529246
  },
  "cymbal batch 333 (sample 46153): samples": {
-  "sha": "515e0dabc572f21e23efb2dffdc6e386",
+  "sha": "9b51398785778cab4a900e03d1bd5cba",
   "n": 90,
-  "peak": 0.0000057607712733442895
+  "peak": 0.0000018958328382723266
  },
  "cymbal batch 334 (sample 46243): samples": {
-  "sha": "b45f52c5a5e8ae2ee70910cf87226829",
+  "sha": "5cde20fdabdfb70e52e1ee7e6b4847cf",
   "n": 128,
-  "peak": 0.000005974848136247601
+  "peak": 0.000002067381501547061
  },
  "cymbal batch 335 (sample 46371): samples": {
-  "sha": "1ccd92acdf4cd213a5403a881043805d",
+  "sha": "22a003aea79c7439e2984d9d76778d40",
   "n": 333,
-  "peak": 0.0000068239587562857196
+  "peak": 0.000002077536692013382
  },
  "cymbal batch 336 (sample 46704): samples": {
-  "sha": "64fdeb26b1e88358ce3aaa494fb799a4",
+  "sha": "545ef1e95531493c40184cd5ac723ffe",
   "n": 128,
-  "peak": 0.00000666474716126686
+  "peak": 0.000001871871290859417
  },
  "cymbal batch 336 (sample 46704): state": {
-  "sha": "e71e4875fe69aab5315688601cbbffc4"
+  "sha": "287eeddbee0303248d8e0a3947e6d966"
  },
  "cymbal batch 337 (sample 46832): samples": {
-  "sha": "f2e077547dac70a8a5aaa1de2b3c52be",
+  "sha": "9f8d923fa3a96e0d95aa022a5615ce11",
   "n": 37,
-  "peak": 0.000006417304575734306
+  "peak": 0.0000018273603927809745
  },
  "cymbal batch 338 (sample 46869): samples": {
-  "sha": "3d3a0ffa03134a27bde0439359ce7e73",
+  "sha": "6e1bf370e2f5d3534309e4cb2bc164d6",
   "n": 256,
-  "peak": 0.000006458771167672239
+  "peak": 0.0000017585862224223092
  },
  "cymbal batch 339 (sample 47125): samples": {
-  "sha": "0ecc7a81822354682bfe759a0cc77bd5",
+  "sha": "2219941cb02789a4248fe8964198a451",
   "n": 1,
-  "peak": 0.000006330794349196367
+  "peak": 0.0000013774958915746538
  },
  "cymbal batch 34 (sample 4532): samples": {
-  "sha": "550c19cc4edfb8e350f1dc94f439faaa",
+  "sha": "5832de524e8a5ef3ccb0cb3007d2a5bd",
   "n": 333,
-  "peak": 0.000003119120037808898
+  "peak": 0.0000022633234948443715
  },
  "cymbal batch 340 (sample 47126): samples": {
-  "sha": "4d86775aca20020c44aeb68193287395",
+  "sha": "09db5dc23aac922247fc5c60e4c91c3b",
   "n": 90,
-  "peak": 0.000006336124897643458
+  "peak": 0.000001381714014314639
  },
  "cymbal batch 341 (sample 47216): samples": {
-  "sha": "79f3bb1e9d4b343c0c029d8c741e9fd1",
+  "sha": "da735375b2b1a99d6b4ef023750a995b",
   "n": 128,
-  "peak": 0.000005967010110907722
+  "peak": 0.000001225614710165246
  },
  "cymbal batch 342 (sample 47344): samples": {
-  "sha": "2b25da6cc8cfb91d338dbb974507a17e",
+  "sha": "9a5559bcf93588f5b213b02d0ff2d521",
   "n": 333,
-  "peak": 0.000005553024038817966
+  "peak": 0.0000010056234032163047
  },
  "cymbal batch 343 (sample 47677): samples": {
-  "sha": "07369863db24831d57aa3cddd45f9e59",
+  "sha": "d6e87a525aa36dd77250a580cebee1cf",
   "n": 128,
-  "peak": 0.000004450954293133691
+  "peak": 3.3495007301098667e-7
  },
  "cymbal batch 344 (sample 47805): samples": {
-  "sha": "194260c6eb83817179f7e6caa1b311ea",
+  "sha": "2b2c46f40908b97da26467f65e4c2668",
   "n": 37,
-  "peak": 0.0000037714607969974168
+  "peak": 7.782803379541292e-8
  },
  "cymbal batch 345 (sample 47842): samples": {
-  "sha": "f73a860b8dbf1e02b003cbaf8a67fd7b",
+  "sha": "8643db67f48c49b7e4bb20325846e010",
   "n": 158,
-  "peak": 0.0000036198232464812463
+  "peak": 3.5916093565901974e-7
  },
  "cymbal batch 35 (sample 4865): samples": {
-  "sha": "ea60cc1c55fd98f45817e81a80bee378",
+  "sha": "b6e59cc3ccea62c711d977a45539d43d",
   "n": 128,
-  "peak": 0.0000030977682854427258
+  "peak": 0.0000014797192307014484
  },
  "cymbal batch 36 (sample 4993): samples": {
-  "sha": "1fd74ca6aacd9fd57f4a1f21f2e3cf0f",
+  "sha": "532a0ea3528733777e22fdc2c043a644",
   "n": 37,
-  "peak": 4.903896524410811e-7
+  "peak": 0.0000017971042325370945
  },
  "cymbal batch 37 (sample 5030): samples": {
-  "sha": "18574ce78e9a894c86ad4034aea661cd",
+  "sha": "c7ed57a422baa5ac83559e67b2996fc1",
   "n": 256,
-  "peak": 0.0000019166222955391277
+  "peak": 0.000002590625854281825
  },
  "cymbal batch 38 (sample 5286): samples": {
-  "sha": "9410ab83b8578f67e0764984cf34e8f1",
+  "sha": "5625dc3a28ee6559d3bad8bb838db666",
   "n": 1,
-  "peak": 7.021347983027226e-7
+  "peak": 8.850668109516846e-7
  },
  "cymbal batch 39 (sample 5287): samples": {
-  "sha": "9807a60f7c319b38f8b31b8e06ee8e37",
+  "sha": "a92bf82194922a81717d981d9e5d693e",
   "n": 90,
-  "peak": 6.822473324064049e-7
+  "peak": 0.0000015561196278213174
  },
  "cymbal batch 4 (sample 422): samples": {
-  "sha": "596c23007888742961bb188aab67b465",
+  "sha": "969642385a7ac0e7a16445340907f1b2",
   "n": 90,
-  "peak": 0.0000035101727462460985
+  "peak": 0.0000029053228445263812
  },
  "cymbal batch 40 (sample 5377): samples": {
-  "sha": "3e94c99450e05418a368378aadd6e8c2",
+  "sha": "4a77a77ba796ede2d9e06df2df9b5103",
   "n": 128,
-  "peak": 0.0000032079562970466213
+  "peak": 0.0000019594922378018964
  },
  "cymbal batch 41 (sample 5505): samples": {
-  "sha": "3135eadaf59136451a91e003961b250e",
+  "sha": "02ed80ed4ee9ac371ea17a4a2e00a1af",
   "n": 333,
-  "peak": 0.000001210293476106017
+  "peak": 0.0000025047029339475557
  },
  "cymbal batch 42 (sample 5838): samples": {
-  "sha": "051a35f00065404585068cf424e838a3",
+  "sha": "ad93e0b5dc95ec13a60ab375ac854125",
   "n": 128,
-  "peak": 0.0000033327323762932792
+  "peak": 0.0000010214696430921322
  },
  "cymbal batch 43 (sample 5966): samples": {
-  "sha": "ea835aff8a0ec9b79660abb5f807601d",
+  "sha": "625d71b5ca694daca6ff690267edb65c",
   "n": 37,
-  "peak": 0.0000015061127669468988
+  "peak": 0.0000016484545994899236
  },
  "cymbal batch 44 (sample 6003): samples": {
-  "sha": "141b05148d23003902fbd1f37f1ca8b6",
+  "sha": "f3a27dc5dbf8d416193b5c7c3408ff1e",
   "n": 256,
-  "peak": 0.0000017839319070844795
+  "peak": 0.0000021855430532013997
  },
  "cymbal batch 45 (sample 6259): samples": {
-  "sha": "79027badeeb75ce82c82cfa684121649",
+  "sha": "3b514815e224b34ee6fcf699e532661f",
   "n": 1,
-  "peak": 4.6141860821080627e-7
+  "peak": 2.6892283955248786e-8
  },
  "cymbal batch 46 (sample 6260): samples": {
-  "sha": "bfa40c95b3b6980766a5267b785ff357",
+  "sha": "5ee74a1faccb8e70712cd69e9917f878",
   "n": 90,
-  "peak": 0.0000014845339819657966
+  "peak": 0.0000017668469354248373
  },
  "cymbal batch 47 (sample 6350): samples": {
-  "sha": "9187d1ca5ea6c79d30140ceeda8759bc",
+  "sha": "9ab2315f3d7a89ddb5db50dd5b139273",
   "n": 128,
-  "peak": 0.000004336707206675783
+  "peak": 0.0000014091953062234097
  },
  "cymbal batch 48 (sample 6478): samples": {
-  "sha": "4fd7db05e9b69edebd1df99f64bbd353",
+  "sha": "e7ee792d507c8b7dd9d1a6bb4ed6a4b7",
   "n": 333,
-  "peak": 0.000002282355808347347
+  "peak": 0.000001676013653195696
  },
  "cymbal batch 48 (sample 6478): state": {
-  "sha": "b1af7eaf70fcc4cd66bcd1e5ebb2fc97"
+  "sha": "9d1e88477b0e14415eb540c68c223838"
  },
  "cymbal batch 49 (sample 6811): samples": {
-  "sha": "80ace093ff04f0da7759c64ea3615cc9",
+  "sha": "28cdcc5f055362d51e22e062915b792f",
   "n": 128,
-  "peak": 0.0000035840459986502538
+  "peak": 0.0000021440193904709304
  },
  "cymbal batch 5 (sample 512): samples": {
-  "sha": "517a9b51a252e3d0fee14bb8d1e7ad4b",
+  "sha": "74d8c32368247bea4092058c08eeba74",
   "n": 128,
-  "peak": 0.000003681247562781209
+  "peak": 0.0000029705449833272723
  },
  "cymbal batch 50 (sample 6939): samples": {
-  "sha": "e8a4ee09037ef9736409a87ffd7eb9a5",
+  "sha": "c041371651224c6b0be59bf031749d02",
   "n": 37,
-  "peak": 0.0000033977191833400866
+  "peak": 2.1056872867575294e-7
  },
  "cymbal batch 51 (sample 6976): samples": {
-  "sha": "91ec77d4d26ca86417ebecae2ae709b0",
+  "sha": "ed84f932e999d174c0c42d44bb44f3e1",
   "n": 256,
-  "peak": 0.0000032770064990472747
+  "peak": 0.0000014117564433036023
  },
  "cymbal batch 52 (sample 7232): samples": {
-  "sha": "879628e9cd8a7be948305d35ff601a5f",
+  "sha": "6a173a8eb9d6aeef5729da475a00e093",
   "n": 1,
-  "peak": 6.395476930265431e-7
+  "peak": 2.9450664129626603e-8
  },
  "cymbal batch 53 (sample 7233): samples": {
-  "sha": "67c54976ce9ba7078a93188da9643e44",
+  "sha": "30b8e173ceff245007f978ed36951184",
   "n": 90,
-  "peak": 0.0000025246679342671996
+  "peak": 0.0000011732363418559544
  },
  "cymbal batch 54 (sample 7323): samples": {
-  "sha": "c8de6d214dff58871d11f17c55e4229d",
+  "sha": "5ca49064cba4c59333abbc89e4482b0d",
   "n": 128,
-  "peak": 0.000004192351752863033
+  "peak": 0.0000022565011477126973
  },
  "cymbal batch 55 (sample 7451): samples": {
-  "sha": "a125d15bcc4a694dd666715cc0e0d9e1",
+  "sha": "5e6936cc542bd7ec5ae765f52f0da84e",
   "n": 333,
-  "peak": 0.000004178560175205348
+  "peak": 0.0000019258411612099735
  },
  "cymbal batch 56 (sample 7784): samples": {
-  "sha": "052a2673ed484dd0e49275c641e5ad2d",
+  "sha": "16d1fba1a99cb791cf2f6834d1db6e2f",
   "n": 128,
-  "peak": 0.000005226155735726934
+  "peak": 0.0000010174476301472168
  },
  "cymbal batch 57 (sample 7912): samples": {
-  "sha": "244ad427bbc7725c04121aa826b055d7",
+  "sha": "bc6d670eb9efa83dc68ed02706eb3c3e",
   "n": 37,
-  "peak": 0.000006131218015070772
+  "peak": 0.0000015827049537620042
  },
  "cymbal batch 58 (sample 7949): samples": {
-  "sha": "b716b2738d5e19ceac51a45682358198",
+  "sha": "05c6f41dc7bf878a97a4fc4c7f2ec6d5",
   "n": 256,
-  "peak": 0.000006112151368142804
+  "peak": 0.0000030834157769277226
  },
  "cymbal batch 59 (sample 8205): samples": {
-  "sha": "0d1f469c6b2d0c5c723f588a05b17eb7",
+  "sha": "f66ceae1762f989e44537ae6dad4c476",
   "n": 1,
-  "peak": 0.000005494825018104166
+  "peak": 0.000002148919747924083
  },
  "cymbal batch 6 (sample 640): samples": {
-  "sha": "48f48e82656b7d4823055b39167db940",
+  "sha": "ba406aa3273758427ee0c065b01b1144",
   "n": 333,
-  "peak": 0.0000031247170682036085
+  "peak": 0.000003050638042623177
  },
  "cymbal batch 60 (sample 8206): samples": {
-  "sha": "41596b6be3e5834d8577532f78d711f9",
+  "sha": "9f57e356d0ad9d39ab521fa143a56596",
   "n": 90,
-  "peak": 0.000005478044386109104
+  "peak": 0.000002446789039822761
  },
  "cymbal batch 61 (sample 8296): samples": {
-  "sha": "75c15d48784c2d4b5533bde2b2e1e8e9",
+  "sha": "cba43220c6214f0101efebd23c91d152",
   "n": 128,
-  "peak": 0.0000066031416281475686
+  "peak": 0.0000022276369691098807
  },
  "cymbal batch 62 (sample 8424): samples": {
-  "sha": "76cfaf9226e7fa2ad50f3343155c2923",
+  "sha": "41687df3b57cc19dd9376d4fba6625a7",
   "n": 333,
-  "peak": 0.000006685892458335729
+  "peak": 0.0000035793734696198953
  },
  "cymbal batch 63 (sample 8757): samples": {
-  "sha": "9124fc3a9e6469d7dfc858451895cb5d",
+  "sha": "5d32656d8275248a574210e958135a83",
   "n": 128,
-  "peak": 0.000006251572813198436
+  "peak": 0.000002265150442326558
  },
  "cymbal batch 64 (sample 8885): samples": {
-  "sha": "4a9b9902f507b81a80b8fc017f2691f7",
+  "sha": "9755d66cd3c997af0bf9fbe726098c2f",
   "n": 37,
-  "peak": 0.000005979477009532275
+  "peak": 0.0000022539466044690926
  },
  "cymbal batch 64 (sample 8885): state": {
-  "sha": "1ba4c82e3aaa79c0f295bf042794cf06"
+  "sha": "9cc462a7d3b3ebb014d5a7056b673e95"
  },
  "cymbal batch 65 (sample 8922): samples": {
-  "sha": "372521b84a837ce0363c8ebd1b6afa89",
+  "sha": "59b44f1f26e86a9c63a9f4dbe7654adc",
   "n": 256,
-  "peak": 0.000005974338364467258
+  "peak": 0.0000031304098229156807
  },
  "cymbal batch 66 (sample 9178): samples": {
-  "sha": "9fbf733ff083747b38be94db46779532",
+  "sha": "ec81f18ca1a447c5b664bf80d394a70f",
   "n": 1,
-  "peak": 0.0000056866570048441645
+  "peak": 0.0000017242641661141533
  },
  "cymbal batch 67 (sample 9179): samples": {
-  "sha": "c1623659457ad7cb2cc0172596669cae",
+  "sha": "ab90cf4c5f70bab397e8503eff5d4cd5",
   "n": 90,
-  "peak": 0.000005779389994131634
+  "peak": 0.0000019946880911447806
  },
  "cymbal batch 68 (sample 9269): samples": {
-  "sha": "4e4fab6bf0d718985a6a607c8732ef85",
+  "sha": "f0736b456595c80dc33572e7742d0919",
   "n": 128,
-  "peak": 0.000005716150553780608
+  "peak": 0.0000018560740500106476
  },
  "cymbal batch 69 (sample 9397): samples": {
-  "sha": "929a2e04a7f28ac925713210aaaac46f",
+  "sha": "f39e02f1c36403548d1e0a2c5fc7e4fa",
   "n": 333,
-  "peak": 0.000005550734840653604
+  "peak": 0.0000018820328477886505
  },
  "cymbal batch 7 (sample 973): samples": {
-  "sha": "f3078ec9b600de8ed97a76ac514e5ef1",
+  "sha": "90063ef70aac920f66c2a4a8941725a2",
   "n": 128,
-  "peak": 0.0000024621010652481345
+  "peak": 0.0000021597584236587863
  },
  "cymbal batch 70 (sample 9730): samples": {
-  "sha": "cf8118d4f8ca4b4c2b75246d16f4bcf6",
+  "sha": "97a5fb06ab7c148a96cf1cef70cf3e4a",
   "n": 128,
-  "peak": 0.000005318346666172147
+  "peak": 0.000001146602244261885
  },
  "cymbal batch 71 (sample 9858): samples": {
-  "sha": "6cdd249e8793432d8f46139cf4e07764",
+  "sha": "d3b5e0c99dad4b368894644c0e184cc8",
   "n": 37,
-  "peak": 0.000004055095359944971
+  "peak": 7.184661967585271e-7
  },
  "cymbal batch 72 (sample 9895): samples": {
-  "sha": "0740c2d5929e939d711de234cf3862f8",
+  "sha": "9f238b25d6fda66a0265a5fc64f0f667",
   "n": 256,
-  "peak": 0.000004341772637417307
+  "peak": 0.0000011815565130746108
  },
  "cymbal batch 73 (sample 10151): samples": {
-  "sha": "9de8796cd2fd8bcba6f0133a0e21cd92",
+  "sha": "088ba8d736476b4b967a3776d87d2720",
   "n": 1,
-  "peak": 0.000004042212367494358
+  "peak": 5.456356007016439e-7
  },
  "cymbal batch 74 (sample 10152): samples": {
-  "sha": "e921fec04bfd9b66eb124315b11ba9ac",
+  "sha": "eabb7da5ab4a39ee12c02a020b15634f",
   "n": 90,
-  "peak": 0.000004046388767164899
+  "peak": 0.0000011271786206634715
  },
  "cymbal batch 75 (sample 10242): samples": {
-  "sha": "2f936591cc88d242cb1369372b73cc22",
+  "sha": "921a1e54ba71bdde153906fade6bea60",
   "n": 128,
-  "peak": 0.0000038251450860116165
+  "peak": 4.5080037125444505e-7
  },
  "cymbal batch 76 (sample 10370): samples": {
-  "sha": "fbadf52c2c30873f8fe6fcc71305be29",
+  "sha": "6a37845cf06ab581b67465300743bdea",
   "n": 333,
-  "peak": 0.0000029052987429167842
+  "peak": 6.939816898920981e-7
  },
  "cymbal batch 77 (sample 10703): samples": {
-  "sha": "0f912af2870e5e5416f398eff52b860a",
+  "sha": "e568a9b0ceb2b78923a06070a8c60bb3",
   "n": 128,
-  "peak": 0.0000022188928596733604
+  "peak": 7.744413323962362e-7
  },
  "cymbal batch 78 (sample 10831): samples": {
-  "sha": "d23944c64e088097700159a07f2dcd97",
+  "sha": "f26d3b19c9a595f589268aec2effcb16",
   "n": 37,
-  "peak": 0.0000017483403098594863
+  "peak": 7.164498470046965e-7
  },
  "cymbal batch 79 (sample 10868): samples": {
-  "sha": "88af0f48ad82a5bc09f65e8316ba91bc",
+  "sha": "c15350f7bf9628b57480ca80887c1794",
   "n": 256,
-  "peak": 0.0000010939515959762502
+  "peak": 9.084075145437964e-7
  },
  "cymbal batch 8 (sample 1101): samples": {
-  "sha": "195943a998429084ec96f7cd73a4b23c",
+  "sha": "c5dd43ddd440b5a468201ff0826756d3",
   "n": 37,
-  "peak": 0.000002442827280901838
+  "peak": 0.000002433872396068182
  },
  "cymbal batch 80 (sample 11124): samples": {
-  "sha": "5cc5e95df8d73cc398509749b3850816",
+  "sha": "75b010978b7384bcbf3137d0a1323728",
   "n": 1,
-  "peak": 7.069583034535754e-7
+  "peak": 6.949042017367901e-7
  },
  "cymbal batch 80 (sample 11124): state": {
-  "sha": "99637a5474ee7e2627f4048c96c752c0"
+  "sha": "3ed30e2a4f7f3c0870901b69739550bb"
  },
  "cymbal batch 81 (sample 11125): samples": {
-  "sha": "5031fa47eba0b5c32720d62bd1606922",
+  "sha": "2d3c58f15082ce0dc2cf43896e2e8a6e",
   "n": 90,
-  "peak": 8.040275929488416e-7
+  "peak": 0.000001106081413126958
  },
  "cymbal batch 82 (sample 11215): samples": {
-  "sha": "e0bf82111157817102aa50d2f643f597",
+  "sha": "bd8a2af299d632cfa17a5e4b0e0ce958",
   "n": 128,
-  "peak": 5.067602728558995e-7
+  "peak": 0.00000107194159681967
  },
  "cymbal batch 83 (sample 11343): samples": {
-  "sha": "7608929e23c2469e02ac2e67f8c6a0af",
+  "sha": "496056ee2fd5c3ff5296a3d95c14309c",
   "n": 333,
-  "peak": 4.562018034448556e-7
+  "peak": 0.0000011865563465107698
  },
  "cymbal batch 84 (sample 11676): samples": {
-  "sha": "0193932b0be8526e00a992c160359ef2",
+  "sha": "7bc1473eb54c3ef0c46684f77c31c506",
   "n": 128,
-  "peak": 1.715880273422954e-7
+  "peak": 0.000001296628511227027
  },
  "cymbal batch 85 (sample 11804): samples": {
-  "sha": "5a3d5a39ae70f47c2ee8dd859e8646c5",
+  "sha": "7a1eef2208c527dfd28cc305ea7ed5fe",
   "n": 37,
-  "peak": 1.1535809107954265e-7
+  "peak": 0.000001234727733390173
  },
  "cymbal batch 86 (sample 11841): samples": {
-  "sha": "852a0d230fb1151e4f94afc8bc8e2d81",
+  "sha": "7afc28937e3c815b5d34a2669ce71db5",
   "n": 256,
-  "peak": 5.410837502495269e-7
+  "peak": 0.000001322467596764909
  },
  "cymbal batch 87 (sample 12097): samples": {
-  "sha": "20bde6b3463fb033334eadafcf7d02f6",
+  "sha": "64b7e9c4c1498f8a0a978ddf52a64bc7",
   "n": 1,
-  "peak": 3.245651924999038e-8
+  "peak": 8.946739171733498e-7
  },
  "cymbal batch 88 (sample 12098): samples": {
-  "sha": "d174c7d6dc3c61792d9393448e002294",
+  "sha": "a4d8a553c9d669301a294f7dc73e3aae",
   "n": 90,
-  "peak": 2.1755255374955595e-7
+  "peak": 9.895342145682662e-7
  },
  "cymbal batch 89 (sample 12188): samples": {
-  "sha": "f586ec7dcb04092393258a0c08a578cb",
+  "sha": "03543e4425564c57714a3a415e943583",
   "n": 128,
-  "peak": 3.2059318755273125e-7
+  "peak": 0.0000010798992207128322
  },
  "cymbal batch 9 (sample 1138): samples": {
-  "sha": "5fbbad4baeff19ddea5426b85421ffb1",
+  "sha": "47422efd6fa49928fb07c50d91f2c391",
   "n": 256,
-  "peak": 0.0000026971270017384086
+  "peak": 0.000003380451062184875
  },
  "cymbal batch 90 (sample 12316): samples": {
-  "sha": "a8dc577a8c94cf7d8dbe3a5bbc4e93c3",
+  "sha": "e0e2c1eac0c79ff85a535c0b1b489e74",
   "n": 333,
-  "peak": 0.0000010852005516426289
+  "peak": 0.0000010355428230468533
  },
  "cymbal batch 91 (sample 12649): samples": {
-  "sha": "e9440d318955be7d2a1f51befdd1269f",
+  "sha": "726367a1fe197046fc452354ab0ea4ec",
   "n": 128,
-  "peak": 9.535022513773583e-7
+  "peak": 6.167528567857516e-7
  },
  "cymbal batch 92 (sample 12777): samples": {
-  "sha": "bc7bf01cb30ac667e3d976d1ad09ab59",
+  "sha": "fd44a0b616a03d3447c4d9ec21da8587",
   "n": 37,
-  "peak": 7.094363354553934e-7
+  "peak": 3.5729377145798935e-7
  },
  "cymbal batch 93 (sample 12814): samples": {
-  "sha": "07ce2a4933e8189ab6e0cafa8842deee",
+  "sha": "86719bd3b6187726190774878359a970",
   "n": 256,
-  "peak": 9.394689755026775e-7
+  "peak": 4.624787948159792e-7
  },
  "cymbal batch 94 (sample 13070): samples": {
-  "sha": "c94089563d9e000f90eed9a2906ab1f5",
+  "sha": "85dffb7a008b3f23ac8496a1206bcb0f",
   "n": 1,
-  "peak": 8.213435762627341e-7
+  "peak": 2.1501206504126458e-7
  },
  "cymbal batch 95 (sample 13071): samples": {
-  "sha": "3802b3741100bf5d8e01e9d1732c5255",
+  "sha": "7cc4cec6c07ed6fa396b8f57f1aa1f0b",
   "n": 90,
-  "peak": 9.954651432053652e-7
+  "peak": 3.6466383335209684e-7
  },
  "cymbal batch 96 (sample 13161): samples": {
-  "sha": "085e3f9424500ee75c140ebad0fdc7ea",
+  "sha": "1325d8cd88ecba01e1b4c207c4184eda",
   "n": 128,
-  "peak": 9.351510925625917e-7
+  "peak": 4.435247831224842e-7
  },
  "cymbal batch 96 (sample 13161): state": {
-  "sha": "9ec8c0e647b0a68d8283b18143899158"
+  "sha": "fefbcf82b89654dad12ada28a96b1d02"
  },
  "cymbal batch 97 (sample 13289): samples": {
-  "sha": "28975b62faad199d2ec5e9b6620146bd",
+  "sha": "8ff42115118aeb723696dccf8a5a1954",
   "n": 333,
-  "peak": 9.38993025556556e-7
+  "peak": 5.236552738097089e-7
  },
  "cymbal batch 98 (sample 13622): samples": {
-  "sha": "8bba0ec71bf9d0853ba967791d352eeb",
+  "sha": "8b2e2b30bf429cb63fe6167db493201e",
   "n": 128,
-  "peak": 0.0000010876690339500783
+  "peak": 4.6457915914288606e-7
  },
  "cymbal batch 99 (sample 13750): samples": {
-  "sha": "0aaba797bdbc3992c5d199cd49914cc4",
+  "sha": "641b47729c21997060acca1702af9e44",
   "n": 37,
-  "peak": 8.216820788220502e-7
+  "peak": 4.807275786333776e-7
  },
  "cymbal just after setState: state": {
-  "sha": "8eebe5cdb7f7f760a826f4288384f491"
+  "sha": "1b41e418271e5e70a348733c3fc519b6"
  },
  "cymbal the end: state": {
-  "sha": "8eebe5cdb7f7f760a826f4288384f491"
+  "sha": "1b41e418271e5e70a348733c3fc519b6"
  },
  "drum (round) after setState, call 0": {
   "sha": "e29d9caac84d0108b3bb23b1121639b2",
@@ -6015,2008 +6015,2008 @@
   "sha": "8f797589c004675cbbc2d6bfe0ae00e7"
  },
  "hihat after setState, call 0": {
-  "sha": "723620cf2823ea519e2856347441c46f",
+  "sha": "ec10f94fe28458685991cf83dbb8acd4",
   "n": 128,
-  "peak": 0.000011778794032579754
+  "peak": 0.000011772669495258015
  },
  "hihat after setState, call 1": {
-  "sha": "6c48fcea2680ef31f336e66eb0d14e7c",
+  "sha": "6d2df85470898119e5b1e6de4603deca",
   "n": 128,
-  "peak": 0.000021227022443781607
+  "peak": 0.000021225687305559404
  },
  "hihat after setState, call 10": {
-  "sha": "67515db4638602757937fe052e6177e1",
+  "sha": "c153959370fd9b6bf44c5a84f7c0ef31",
   "n": 128,
-  "peak": 0.000013406910511548631
+  "peak": 0.00001340458129561739
  },
  "hihat after setState, call 11": {
-  "sha": "98ebddeefd0dfab8852ce8b00fae5cc3",
+  "sha": "fad400bb0a52ed2a637991340707f27e",
   "n": 128,
-  "peak": 0.00001187362886412302
+  "peak": 0.000011895273019035812
  },
  "hihat after setState, call 12": {
-  "sha": "263a6845423622c3c8ec917393eec31f",
+  "sha": "5ab213e928044bfa9609f23da1148066",
   "n": 128,
-  "peak": 0.000017194743122672662
+  "peak": 0.000017216054402524605
  },
  "hihat after setState, call 13": {
-  "sha": "874f5747bda5746bd3bf4038beb525f9",
+  "sha": "90f408946e89d865bf4dba4ce19169b0",
   "n": 128,
-  "peak": 0.00000973802525550127
+  "peak": 0.000009733191291161347
  },
  "hihat after setState, call 14": {
-  "sha": "d9ceee0da65f34ea97540220e108148a",
+  "sha": "a815842ec28660f72cb32a6348fd0541",
   "n": 128,
-  "peak": 0.000014963797184464056
+  "peak": 0.00001491974853706779
  },
  "hihat after setState, call 15": {
-  "sha": "8f2b9a90d76e85632517615561e1d80c",
+  "sha": "34a6a10b9cb352afa3da4779db138fd0",
   "n": 128,
-  "peak": 0.000013832985132467002
+  "peak": 0.000013845979083271232
  },
  "hihat after setState, call 16": {
-  "sha": "cd223e6e61a41c718700ca6f76a263d8",
+  "sha": "27289fa2a427c2b39c83ca84b8e0184b",
   "n": 128,
-  "peak": 0.000013544077773985919
+  "peak": 0.000013570632290793583
  },
  "hihat after setState, call 17": {
-  "sha": "2c55a703f7f8b24885c0075efe2eed3d",
+  "sha": "bf304c81b333e9c07250dc503189ab3f",
   "n": 128,
-  "peak": 0.00000944690327742137
+  "peak": 0.000009477473213337362
  },
  "hihat after setState, call 18": {
-  "sha": "8d272d2e5e35736b6113632d6baf3bad",
+  "sha": "60349e94257b9a279ea00ce749ceca03",
   "n": 128,
-  "peak": 0.00001795006392057985
+  "peak": 0.00001796551441657357
  },
  "hihat after setState, call 19": {
-  "sha": "35dcb8e8ec51cc382b3c0d0a92d0a9d6",
+  "sha": "47179a354d3a622457f6ede83c5c7e94",
   "n": 128,
-  "peak": 0.000011166477634105831
+  "peak": 0.000011160937901877332
  },
  "hihat after setState, call 2": {
-  "sha": "18e970d38a5cbe555b90a0bf41f748fc",
+  "sha": "af535c75212169fca46d6e6c47c885de",
   "n": 128,
-  "peak": 0.000013594511983683333
+  "peak": 0.000013590629350801464
  },
  "hihat after setState, call 20": {
-  "sha": "ed09ea45456caef92369060d9b8d50fd",
+  "sha": "1e3c85993913b0d19f77acb587760c4b",
   "n": 128,
-  "peak": 0.000014276834917836823
+  "peak": 0.000014270445717556868
  },
  "hihat after setState, call 21": {
-  "sha": "6ba8b646257ee69b47b53c506d8d673c",
+  "sha": "c96fd07e6ec9cee0e5bf932baeecf1d2",
   "n": 128,
-  "peak": 0.000014754376934433822
+  "peak": 0.000014731194823980331
  },
  "hihat after setState, call 22": {
-  "sha": "af29c7575cc9deae4bfc282f62e4eeae",
+  "sha": "e954d80a934ebe42e5784db76927a8e3",
   "n": 128,
-  "peak": 0.000010210024811385665
+  "peak": 0.000010223595381830819
  },
  "hihat after setState, call 23": {
-  "sha": "d49d265c20a0df1f06a2b371b99b297f",
+  "sha": "c55db52512e1cfc6d7b27d61dd90406a",
   "n": 128,
-  "peak": 0.00001395781509927474
+  "peak": 0.000013941255019744858
  },
  "hihat after setState, call 24": {
-  "sha": "08dd6f31ece708db7597cb5053b897be",
+  "sha": "2450ab711f6ba65a71aa5ed637c15c73",
   "n": 128,
-  "peak": 0.000017005244444590062
+  "peak": 0.00001698607229627669
  },
  "hihat after setState, call 25": {
-  "sha": "be48e10d9d85342511005f7f3559151d",
+  "sha": "3c67bf6b80e0847093874a9763729409",
   "n": 128,
-  "peak": 0.000013167478755349293
+  "peak": 0.000013175268577469978
  },
  "hihat after setState, call 26": {
-  "sha": "d487cc745da2c21f8067ad5e3f2424c8",
+  "sha": "0a931a95e3c452ea4e702ae30d19e6f1",
   "n": 128,
-  "peak": 0.000009340735232399311
+  "peak": 0.000009329878594144247
  },
  "hihat after setState, call 27": {
-  "sha": "4c63bed5122ff2ffc53e1cc279d6b693",
+  "sha": "47f1134b9657594e379766e2859bbc5a",
   "n": 128,
-  "peak": 0.000013012350791541394
+  "peak": 0.000013028977264184505
  },
  "hihat after setState, call 28": {
-  "sha": "ad2a672b2f6a6317193cd0e54b8699c1",
+  "sha": "ccdc6fae277a2094c87e23023decca10",
   "n": 128,
-  "peak": 0.000013114243301970419
+  "peak": 0.000013126584235578775
  },
  "hihat after setState, call 29": {
-  "sha": "f0c4b61b6f15e9e81edd404b21ca1429",
+  "sha": "cbc819bf2163cf9afbb675201a69093d",
   "n": 128,
-  "peak": 0.000009203359695675317
+  "peak": 0.000009218647392117418
  },
  "hihat after setState, call 3": {
-  "sha": "2e2131e551d5dd2ebe03bb00ee30b78b",
+  "sha": "4bf2e9c4fd96ac2c1ddfd135c6a59712",
   "n": 128,
-  "peak": 0.000010679210390662774
+  "peak": 0.000010690921953937504
  },
  "hihat after setState, call 30": {
-  "sha": "61e299a3481eaaf6b02630ce097036b9",
+  "sha": "4daaf055253a314414bb59f04acfc7f1",
   "n": 128,
-  "peak": 0.000017650254449108616
+  "peak": 0.000017648746506893076
  },
  "hihat after setState, call 31": {
-  "sha": "da34310e0c85ba48b1aafec90f1c8c95",
+  "sha": "7f50d7455673ceb112c2babdad9d4946",
   "n": 128,
-  "peak": 0.00001411983339494327
+  "peak": 0.000014127419490250759
  },
  "hihat after setState, call 32": {
-  "sha": "0f891e1712321bce4459b0870a821312",
+  "sha": "fb4f67138e1f055861e60621f9650228",
   "n": 128,
-  "peak": 0.000011179943612660281
+  "peak": 0.000011164613169967197
  },
  "hihat after setState, call 33": {
-  "sha": "c587952b310b1ee932f36b2a4bc2adc1",
+  "sha": "85fe7134dbac4ac1470e723a8ebf2845",
   "n": 128,
-  "peak": 0.000010751948138931766
+  "peak": 0.000010750835826911498
  },
  "hihat after setState, call 34": {
-  "sha": "af4a055ebdadb7f185bf4a23ae14992f",
+  "sha": "199b52ffdca6107ebba3a99acfd3441d",
   "n": 128,
-  "peak": 0.00001003981196845416
+  "peak": 0.000010036896128440276
  },
  "hihat after setState, call 35": {
-  "sha": "a7b8d5b42c601e1cd3d09c14931b05e4",
+  "sha": "891ef4c89b76f5ea56b505e8118cf1a7",
   "n": 128,
-  "peak": 0.00001342917857982684
+  "peak": 0.000013439389476843644
  },
  "hihat after setState, call 36": {
-  "sha": "a42f4cbe3c1448fa1a6f4fdfd4be5ff1",
+  "sha": "2b8cd4e93e4b65ceae36a27339113af6",
   "n": 128,
-  "peak": 0.00001379837794956984
+  "peak": 0.000013800703527522273
  },
  "hihat after setState, call 37": {
-  "sha": "eaf0c2ed1408bc2cc0cb3becb0ae223f",
+  "sha": "ba579fd439a8f1819f52200a8c5a6a83",
   "n": 128,
-  "peak": 0.000009469699762121309
+  "peak": 0.000009453435268369503
  },
  "hihat after setState, call 38": {
-  "sha": "162264b2430e574554e2435ea47bdcdf",
+  "sha": "abe4a8d39c802dbe14cbc16613267220",
   "n": 128,
-  "peak": 0.000010279474736307748
+  "peak": 0.000010265215678373352
  },
  "hihat after setState, call 39": {
-  "sha": "3999596e7cb884de27b79b24bdccb9de",
+  "sha": "3c5ad00c66b776137bbe24e2d82ea1f7",
   "n": 128,
-  "peak": 0.000017068308807210997
+  "peak": 0.000017078666132874787
  },
  "hihat after setState, call 4": {
-  "sha": "f818127db3fcb7e7bf52c0ce6d9b0f49",
+  "sha": "53636492a55a5faf8c9945b66f9e8bf4",
   "n": 128,
-  "peak": 0.000013450090591504704
+  "peak": 0.000013445951481116936
  },
  "hihat after setState, call 5": {
-  "sha": "2fb24128fb1c78d2b0dacd6571aa5674",
+  "sha": "fce546cc080f7ca37e378c64d1f073ea",
   "n": 128,
-  "peak": 0.000014585164535674267
+  "peak": 0.000014576724424841814
  },
  "hihat after setState, call 6": {
-  "sha": "4557c5e96191e66bdd6cb1674897c005",
+  "sha": "8cde651cc0fc78821323ed095d6a7fde",
   "n": 128,
-  "peak": 0.000014669441043224651
+  "peak": 0.000014661836758023128
  },
  "hihat after setState, call 7": {
-  "sha": "67509723567670d0b4d561401d6a9979",
+  "sha": "73bf10fd706c256081e33e76198c3d94",
   "n": 128,
-  "peak": 0.00001760671875672415
+  "peak": 0.000017611635485081933
  },
  "hihat after setState, call 8": {
-  "sha": "9da053d49b0f2214a1d26a294c99bc58",
+  "sha": "7df48287255283aec164c86bae1d9431",
   "n": 128,
-  "peak": 0.00001271851851925021
+  "peak": 0.000012740544661937747
  },
  "hihat after setState, call 9": {
-  "sha": "f319e3c903cd0c13029095cd153ae47a",
+  "sha": "dfad29439c7a0dd4ff297ce8735757da",
   "n": 128,
-  "peak": 0.000017029875380103476
+  "peak": 0.000017060818208847195
  },
  "hihat after setState: state": {
-  "sha": "68305f6a54a87d9dde12d08979ab69d0"
+  "sha": "16b3b5ae78d48eec961d8b58cf0f0cda"
  },
  "hihat batch 0 (sample 0): samples": {
-  "sha": "65fa671ea218eea27fa021f6d65bebfd",
+  "sha": "209749874857f1747d45adced6d2589a",
   "n": 128,
-  "peak": 0.000010762942110886797
+  "peak": 0.000010762940291897394
  },
  "hihat batch 0 (sample 0): state": {
-  "sha": "02801c02f252537dedb8b267d0ea00cd"
+  "sha": "105d4add0aa6f7fccdeb5ee2c4d5b3f5"
  },
  "hihat batch 1 (sample 128): samples": {
-  "sha": "fa373fbe74e964c63c4c5d4ffc7bff9b",
+  "sha": "768e76530a4aa8fad1605f6223ab8b9f",
   "n": 37,
-  "peak": 0.00001851347587944474
+  "peak": 0.00001851346496550832
  },
  "hihat batch 10 (sample 1394): samples": {
-  "sha": "47200ab93c61e4a36487fee300eab623",
+  "sha": "fe4cb2786033204dd16e2c8c160e5634",
   "n": 1,
-  "peak": 0.0000031229642445396166
+  "peak": 0.000003127975787720061
  },
  "hihat batch 100 (sample 13787): samples": {
-  "sha": "d3e8fdb3d39639957201325f065f4363",
+  "sha": "140ea46c7390fdd7d4bcf7db4ecdf660",
   "n": 256,
-  "peak": 0.000002815686457324773
+  "peak": 0.0000028225074402143946
  },
  "hihat batch 101 (sample 14043): samples": {
-  "sha": "8d083ec040d37813123d460c23737061",
+  "sha": "9c7697fea6f9be709cf29c601421abf0",
   "n": 1,
-  "peak": 7.289912105079566e-7
+  "peak": 7.279030000972853e-7
  },
  "hihat batch 102 (sample 14044): samples": {
-  "sha": "4a3016769b59df11610b58b335644ad1",
+  "sha": "10aee0e751c2fe539072b148f2a5daad",
   "n": 90,
-  "peak": 0.0000022633439584751613
+  "peak": 0.0000022629715203947853
  },
  "hihat batch 103 (sample 14134): samples": {
-  "sha": "909ee270028d9ec5f7425c510a99c089",
+  "sha": "26a00aacd6a6854dd13a224343b2b22a",
   "n": 128,
-  "peak": 0.00000277181129604287
+  "peak": 0.0000027747782951337285
  },
  "hihat batch 104 (sample 14262): samples": {
-  "sha": "6f251035498324e801cdba6e0bc5197c",
+  "sha": "21a013071f2669cec2615b134a25b4c4",
   "n": 333,
-  "peak": 0.0000028005713375023333
+  "peak": 0.0000028115816803619964
  },
  "hihat batch 105 (sample 14595): samples": {
-  "sha": "a516167e7d1fdd3256cf08f21d5540a4",
+  "sha": "9d756d2b9786063ed41c98423af3fe56",
   "n": 128,
-  "peak": 0.0000020878233044641092
+  "peak": 0.000002102358848787844
  },
  "hihat batch 106 (sample 14723): samples": {
-  "sha": "d1223488448de6226d7a1c553cc0dbcc",
+  "sha": "6e5ab5eea7235900738ab65c7eaf6c24",
   "n": 37,
-  "peak": 0.0000012845168839703547
+  "peak": 0.0000012906366464449093
  },
  "hihat batch 107 (sample 14760): samples": {
-  "sha": "ef2879c2a5d363b102adcada9416997b",
+  "sha": "eefa6edbbd6d58c4092804dfc89a583a",
   "n": 256,
-  "peak": 0.000002264491286041448
+  "peak": 0.000002270430286444025
  },
  "hihat batch 108 (sample 15016): samples": {
-  "sha": "324a57976bc3f7d7114453a93bf1b4a9",
+  "sha": "53ee15d1f67761375babca679db86f0e",
   "n": 1,
-  "peak": 0.0000010977652209476219
+  "peak": 0.0000011046469126085867
  },
  "hihat batch 109 (sample 15017): samples": {
-  "sha": "aa6efbd12947822efc74e501d5ff0fd3",
+  "sha": "7f2ca47fabfaa247834dc84941948e16",
   "n": 90,
-  "peak": 0.000002963052565974067
+  "peak": 0.0000029763573365926277
  },
  "hihat batch 11 (sample 1395): samples": {
-  "sha": "f1608e1758cacc92e546a5c27ad85328",
+  "sha": "b202183b3869efe155ddada2b8dd5ab7",
   "n": 90,
-  "peak": 0.000025452050977037288
+  "peak": 0.000025452480258536525
  },
  "hihat batch 110 (sample 15107): samples": {
-  "sha": "f0bf12f6db0182ca072d79cebb5aad9a",
+  "sha": "78f98d6b4d2c14073f61a3cb679d1457",
   "n": 128,
-  "peak": 0.0000030070154934946913
+  "peak": 0.0000030098908609943464
  },
  "hihat batch 111 (sample 15235): samples": {
-  "sha": "baa464dc07576e69ff5d7fec370620f5",
+  "sha": "281f8605be19f0bf6516f8cbee5cb474",
   "n": 333,
-  "peak": 0.0000023820459773560287
+  "peak": 0.000002378989620410721
  },
  "hihat batch 112 (sample 15568): samples": {
-  "sha": "6946b6dc57e84d1bfa26ebdb98abcc46",
+  "sha": "39b228fab0c8abae5a465ec3e7b1ad75",
   "n": 128,
-  "peak": 0.0000020034474346175557
+  "peak": 0.0000020037396097905003
  },
  "hihat batch 112 (sample 15568): state": {
-  "sha": "d58eaefb872bc3d03da936cd64c5bc59"
+  "sha": "ba139091de5532c19df9e5fef8ea3d76"
  },
  "hihat batch 113 (sample 15696): samples": {
-  "sha": "9fbad4504fe7caa914de1fd974b9f0d7",
+  "sha": "0d08138ebed17b07d7396c6970ddb001",
   "n": 37,
-  "peak": 7.856161232666636e-7
+  "peak": 7.869431328799692e-7
  },
  "hihat batch 114 (sample 15733): samples": {
-  "sha": "92108224cf7350245553316058b82d8f",
+  "sha": "772928d1ddf92cee866505c1efeb283b",
   "n": 256,
-  "peak": 0.0000023487568796554115
+  "peak": 0.0000023479469746234827
  },
  "hihat batch 115 (sample 15989): samples": {
-  "sha": "eb687ab64518aa7cb03a52061002a086",
+  "sha": "b6fda1a9c626bdec17867f50e7846d0c",
   "n": 1,
-  "peak": 8.945826834860782e-7
+  "peak": 8.972083946900966e-7
  },
  "hihat batch 116 (sample 15990): samples": {
-  "sha": "91f46a2cb18544df6bea6dfed0067291",
+  "sha": "68d20baf27a6e3352a5e87335b3b20ac",
   "n": 90,
-  "peak": 0.000002072434426736436
+  "peak": 0.0000020733571091113845
  },
  "hihat batch 117 (sample 16080): samples": {
-  "sha": "ccecf7807c7a9a991746f56d6b66a04f",
+  "sha": "9c43010992696e7bd39168e8eee2d778",
   "n": 128,
-  "peak": 0.000002054604465229204
+  "peak": 0.00000205048058887769
  },
  "hihat batch 118 (sample 16208): samples": {
-  "sha": "cf5d3d09777775c54e61fafc37860aee",
+  "sha": "e2091655419e2ce314466fce91f61ec6",
   "n": 333,
-  "peak": 0.000002208068053732859
+  "peak": 0.0000021988046228216263
  },
  "hihat batch 119 (sample 16541): samples": {
-  "sha": "908b40ccc28c577d2db9981f13dc9f95",
+  "sha": "fed0551dba28d8481ec6f438502a390a",
   "n": 128,
-  "peak": 0.0000023607256025570678
+  "peak": 0.0000023644165594305377
  },
  "hihat batch 12 (sample 1485): samples": {
-  "sha": "62bfa467dba99e9a72afe187bb41a4f1",
+  "sha": "2bb166f7da8b6ce74f40a0e9a45f958e",
   "n": 128,
-  "peak": 0.000020648705685744062
+  "peak": 0.000020646044504246674
  },
  "hihat batch 120 (sample 16669): samples": {
-  "sha": "57cf388b22b16501420a623d616f1b1b",
+  "sha": "bb05c0aa7a8dda6484cffa1518de26a3",
   "n": 37,
-  "peak": 0.000001056861265169573
+  "peak": 0.0000010596215815894539
  },
  "hihat batch 121 (sample 16706): samples": {
-  "sha": "594ccf7afeb57181955cf76030074ade",
+  "sha": "1b688b305442652d2a882060efedb69b",
   "n": 256,
-  "peak": 0.0000016536471321160207
+  "peak": 0.000001663269245000265
  },
  "hihat batch 122 (sample 16962): samples": {
-  "sha": "18b2d1431e98fca7b47b10420bd658b5",
+  "sha": "a40f6087faac56a42f64050901ad4d86",
   "n": 1,
-  "peak": 6.329802317850408e-7
+  "peak": 6.308848128355748e-7
  },
  "hihat batch 123 (sample 16963): samples": {
-  "sha": "bce6df5942f3b45413e14c5a0534a256",
+  "sha": "4449fa5cf31914ec0a331be47ce73283",
   "n": 90,
-  "peak": 0.0000016565777514188085
+  "peak": 0.0000016399644664488733
  },
  "hihat batch 124 (sample 17053): samples": {
-  "sha": "479a0402432e0313e84f55d4af156410",
+  "sha": "af8f9fb00a5e0e920482e153dd3d3006",
   "n": 128,
-  "peak": 0.0000019298931874800473
+  "peak": 0.000001933782414198504
  },
  "hihat batch 125 (sample 17181): samples": {
-  "sha": "05e0e2a846520f7a222f9d59fca20fa4",
+  "sha": "b0113fc5928618174f4a292195cd3044",
   "n": 333,
-  "peak": 0.000002474298071319936
+  "peak": 0.0000024697042135812808
  },
  "hihat batch 126 (sample 17514): samples": {
-  "sha": "3d63d566ddb3cbda6134a20ca430045e",
+  "sha": "a6499d09e2fc104178f94740f1db82b3",
   "n": 128,
-  "peak": 0.000001711993263597833
+  "peak": 0.0000017022998690663371
  },
  "hihat batch 127 (sample 17642): samples": {
-  "sha": "52180f8e31b4772dc3ff6290ab0e2111",
+  "sha": "2ed385ac2748d69565d84baf2d31e10a",
   "n": 37,
-  "peak": 0.0000010967347634505131
+  "peak": 0.0000010930800726782763
  },
  "hihat batch 128 (sample 17679): samples": {
-  "sha": "0046a6f003ec533e725fa83eaf9b8487",
+  "sha": "1582a553939122963e2a823a9721b3f2",
   "n": 256,
-  "peak": 0.000001936210537678562
+  "peak": 0.0000019303806766401976
  },
  "hihat batch 128 (sample 17679): state": {
-  "sha": "a7a7ec6a64055ae0ba9ad5ec08cec3d6"
+  "sha": "33851c759aec28e2880d78f940bc41cd"
  },
  "hihat batch 129 (sample 17935): samples": {
-  "sha": "fda5793b6e0c05ffe42417dab4c88556",
+  "sha": "4608b1158ea544a8d58f25de4dfeee3e",
   "n": 1,
-  "peak": 1.7509741212506924e-7
+  "peak": 1.7732254775637557e-7
  },
  "hihat batch 13 (sample 1613): samples": {
-  "sha": "06d99b9817bbb0981829322f8662cfb5",
+  "sha": "d574497c700eccfd29eee943dd992602",
   "n": 333,
-  "peak": 0.000017288697563344613
+  "peak": 0.000017283122360822745
  },
  "hihat batch 130 (sample 17936): samples": {
-  "sha": "fad9f54ad92b48c1965338d18f06c9ce",
+  "sha": "2836553f42687389ea79a691c27057a5",
   "n": 90,
-  "peak": 0.0000018683648477235693
+  "peak": 0.0000018693292531679617
  },
  "hihat batch 131 (sample 18026): samples": {
-  "sha": "207b6ca36b46619acbb8dc0bdd306097",
+  "sha": "763051ed4cf9b765a434c83e770a80c5",
   "n": 128,
-  "peak": 0.0000012909717952425126
+  "peak": 0.0000012826269539800705
  },
  "hihat batch 132 (sample 18154): samples": {
-  "sha": "edf6c2c1af0591779ab7c194613cc8b9",
+  "sha": "91c2538b4cc2b6497af2cded3bcad053",
   "n": 333,
-  "peak": 0.0000019146052636642708
+  "peak": 0.0000019170649920852156
  },
  "hihat batch 133 (sample 18487): samples": {
-  "sha": "94f56a5709a3965ba967faf953de581d",
+  "sha": "06b54f04a79135fd87389db5a5128baf",
   "n": 128,
-  "peak": 0.0000013129476883477764
+  "peak": 0.000001319112357123231
  },
  "hihat batch 134 (sample 18615): samples": {
-  "sha": "0df794da5d3dc7a1e1cb7d5428522087",
+  "sha": "f56124953026baf3763a3b769f572ecd",
   "n": 37,
-  "peak": 7.456364414792915e-7
+  "peak": 7.32941316528013e-7
  },
  "hihat batch 135 (sample 18652): samples": {
-  "sha": "6f58abd63a8ee2a6fa5f3e8736730238",
+  "sha": "03878532b913abc3a5fa045fffac25c5",
   "n": 256,
-  "peak": 0.0000014524425751005765
+  "peak": 0.0000014407592061616015
  },
  "hihat batch 136 (sample 18908): samples": {
-  "sha": "940af320208c156aae49e8231a7855fb",
+  "sha": "839d7b1e893f3002099491d7493a67fc",
   "n": 1,
-  "peak": 0.0000010409507922304329
+  "peak": 0.0000010349949661758728
  },
  "hihat batch 137 (sample 18909): samples": {
-  "sha": "f84c5fd21f42bbfff042d053de283f53",
+  "sha": "f951e544508e64bbddfc3be23bafa157",
   "n": 90,
-  "peak": 0.0000019347801298863487
+  "peak": 0.0000019028167344004032
  },
  "hihat batch 138 (sample 18999): samples": {
-  "sha": "469de99c11728b0410d4d0710c58fd3b",
+  "sha": "37e5524ee8db7603374204c284ff5767",
   "n": 128,
-  "peak": 0.0000017392615063727135
+  "peak": 0.0000017318408254141104
  },
  "hihat batch 139 (sample 19127): samples": {
-  "sha": "8212466e9cb2665e8eb941883aa1109e",
+  "sha": "253b0d04462e6b8d46fec9c71e3345cc",
   "n": 333,
-  "peak": 0.0000013086037142784335
+  "peak": 0.000001302376517742232
  },
  "hihat batch 14 (sample 1946): samples": {
-  "sha": "f76f17e232e0de7f159d83b8534abf90",
+  "sha": "96560949e46c85a28ac4e3b2864ac303",
   "n": 128,
-  "peak": 0.000016354919353034347
+  "peak": 0.00001636668275750708
  },
  "hihat batch 140 (sample 19460): samples": {
-  "sha": "c09b100ead3a3c2d2011dbc49736212b",
+  "sha": "1e25ad8a2c8020db763aae246d191c71",
   "n": 128,
-  "peak": 0.000001039826088344853
+  "peak": 0.00000104336299955321
  },
  "hihat batch 141 (sample 19588): samples": {
-  "sha": "14993355bff5ad6a92a0600b4db4fe8c",
+  "sha": "326456ef96428668f9fd4dd70ee4a05e",
   "n": 37,
-  "peak": 4.911467499368882e-7
+  "peak": 5.057344196757185e-7
  },
  "hihat batch 142 (sample 19625): samples": {
-  "sha": "671a29a4d6cfc3533919fbe0d29e7203",
+  "sha": "4f506b251b47e0a3e4aaf53e41e6b864",
   "n": 256,
-  "peak": 0.0000011640862567219301
+  "peak": 0.0000011558098549357965
  },
  "hihat batch 143 (sample 19881): samples": {
-  "sha": "f16df8ec93bd9ef0be1e302bdcd02528",
+  "sha": "f6e55935647bef1f854aadca4cfbee83",
   "n": 1,
-  "peak": 9.695737546167038e-9
+  "peak": 8.124088957117692e-9
  },
  "hihat batch 144 (sample 19882): samples": {
-  "sha": "aaad32128733b6f99a9a8220f63505c4",
+  "sha": "8b0ccf8d95663dc82aa22025136de678",
   "n": 90,
-  "peak": 4.6688364818692207e-7
+  "peak": 4.6027551547922485e-7
  },
  "hihat batch 144 (sample 19882): state": {
-  "sha": "c4f150b0d79dc61f838f2c044f02edf9"
+  "sha": "ca9ef1c28edab1c6e8aaa311303e8aab"
  },
  "hihat batch 145 (sample 19972): samples": {
-  "sha": "156b64a0e5738cee47077e8c0c073bbf",
+  "sha": "f8366c5d208094a8bc4561bcf63cb157",
   "n": 128,
-  "peak": 7.090976623658207e-7
+  "peak": 7.085149036356597e-7
  },
  "hihat batch 146 (sample 20100): samples": {
-  "sha": "ae30842975c1f466a2f3a2b28f09d398",
+  "sha": "1efca021312f3b820e93866291f986cc",
   "n": 333,
-  "peak": 0.000001228672658726282
+  "peak": 0.0000012348968994047027
  },
  "hihat batch 147 (sample 20433): samples": {
-  "sha": "b58000f664e54fd8ab6ee7348f1c4b89",
+  "sha": "a12c47a9d4972f56dcf9e47909ff1dc8",
   "n": 128,
-  "peak": 5.901185886614257e-7
+  "peak": 5.985688744658546e-7
  },
  "hihat batch 148 (sample 20561): samples": {
-  "sha": "3d92a3f41904114f1fc48719671ea6e4",
+  "sha": "1c8952cea29ebb8fdad348143ba4267a",
   "n": 37,
-  "peak": 5.184265887692163e-7
+  "peak": 5.141546921549889e-7
  },
  "hihat batch 149 (sample 20598): samples": {
-  "sha": "479aa90c5a46d6ffd57a7dc72489c5b1",
+  "sha": "6214acd8a363e1d44d9c123a5e421f34",
   "n": 256,
-  "peak": 8.395742270295159e-7
+  "peak": 8.386214744859899e-7
  },
  "hihat batch 15 (sample 2074): samples": {
-  "sha": "d46baaa4cbdb1172f1e2ea8f21e28001",
+  "sha": "b4ed1a2d35777aedbe9ca52783298b02",
   "n": 37,
-  "peak": 0.000012800025615433697
+  "peak": 0.00001280666583625134
  },
  "hihat batch 150 (sample 20854): samples": {
-  "sha": "8155e27dc08ce9f1805ee4bfa74ec787",
+  "sha": "faf32affbb3acf7c93efe1b40bbcfb36",
   "n": 1,
-  "peak": 4.321043149957404e-7
+  "peak": 4.447229002835229e-7
  },
  "hihat batch 151 (sample 20855): samples": {
-  "sha": "f9d970c106a95b2a8bbc2b4446070972",
+  "sha": "0659dd667e5eda55b2dd85e6f5bd443d",
   "n": 90,
-  "peak": 8.315539048453502e-7
+  "peak": 8.326636020683509e-7
  },
  "hihat batch 152 (sample 20945): samples": {
-  "sha": "05a6854e380ce213eb52eb51ce460c21",
+  "sha": "93ce8d0ac16b9cac9787ebc72df8cc15",
   "n": 128,
-  "peak": 5.977139494461881e-7
+  "peak": 5.900484438825515e-7
  },
  "hihat batch 153 (sample 21073): samples": {
-  "sha": "d6053f2c75963054670cbf61f028a72e",
+  "sha": "f27db3e9229fc3fbd2a397a2dcfcfa1a",
   "n": 333,
-  "peak": 0.0000014450803291765624
+  "peak": 0.0000014485001429420663
  },
  "hihat batch 154 (sample 21406): samples": {
-  "sha": "adddd4601fc875e23c0ebaea6fbdb9a4",
+  "sha": "5a61566751ec70421a8619e160d2ca46",
   "n": 128,
-  "peak": 0.0000011175869758517365
+  "peak": 0.0000011164023590026773
  },
  "hihat batch 155 (sample 21534): samples": {
-  "sha": "75cbe915c54e5fa16599f781adc8d539",
+  "sha": "a1931c57786a41ccbf62beb2d554626b",
   "n": 37,
-  "peak": 0.0000010393582670076285
+  "peak": 0.0000010455445362822502
  },
  "hihat batch 156 (sample 21571): samples": {
-  "sha": "3eae821598662a8791e109b34585d8a4",
+  "sha": "024024886c56695cc6d7c83851cdb06e",
   "n": 256,
-  "peak": 0.0000017377439007759676
+  "peak": 0.0000017431981405024999
  },
  "hihat batch 157 (sample 21827): samples": {
-  "sha": "6ad53b6fc06c06b3655332b0c3972ab6",
+  "sha": "2e88b6d0a0e3479a726536ee2748d332",
   "n": 1,
-  "peak": 2.654827540027327e-7
+  "peak": 2.6785880891111447e-7
  },
  "hihat batch 158 (sample 21828): samples": {
-  "sha": "a407d1f8f0ade3cbfa1b5e00ce74da9a",
+  "sha": "7f8ab5717a166b814b89bcc16cd30228",
   "n": 90,
-  "peak": 0.0000013771596059086733
+  "peak": 0.0000013730037835557596
  },
  "hihat batch 159 (sample 21918): samples": {
-  "sha": "679e72cb4e8067d31befb309a1051ee5",
+  "sha": "21a4ea870c78e94d744b621405d94a45",
   "n": 128,
-  "peak": 0.0000013785468127025524
+  "peak": 0.000001387266706842638
  },
  "hihat batch 16 (sample 2111): samples": {
-  "sha": "21bc2e7dddb6eaf3aede82e4133a5f1d",
+  "sha": "7d6f91d71ab643b69be9992babf8552c",
   "n": 256,
-  "peak": 0.00001698091182333883
+  "peak": 0.000016982925444608554
  },
  "hihat batch 16 (sample 2111): state": {
-  "sha": "c528a26fc826f1926a0ddc48a116fab0"
+  "sha": "fe5653c2da70931e5083caef689946b2"
  },
  "hihat batch 160 (sample 22046): samples": {
-  "sha": "0619f6a3e5b372a8ccfc4bb91bd43636",
+  "sha": "14bf4b761f55505e634aa90d5828210a",
   "n": 333,
-  "peak": 0.0000012211471585032996
+  "peak": 0.0000012058712854923215
  },
  "hihat batch 160 (sample 22046): state": {
-  "sha": "54c8820870de272cff6b380d592671db"
+  "sha": "8e012794cfc8f08e115725ad49f18290"
  },
  "hihat batch 161 (sample 22379): samples": {
-  "sha": "4c005097615171064c50d4d0350ecd61",
+  "sha": "ebde7af8f18c5cc6d272482bb674f80f",
   "n": 128,
-  "peak": 0.0000014137127664071159
+  "peak": 0.0000014074100818106672
  },
  "hihat batch 162 (sample 22507): samples": {
-  "sha": "fc199b23eaee9ab05122c4f79797adaf",
+  "sha": "424a27adb340992bd101e49717500079",
   "n": 37,
-  "peak": 0.0000011558520327525912
+  "peak": 0.000001163905835710466
  },
  "hihat batch 163 (sample 22544): samples": {
-  "sha": "095d9bfa071977b825b9a300ca7c4711",
+  "sha": "5303da28e9d3caa1460f82ceb0048970",
   "n": 256,
-  "peak": 0.0000013399378531175898
+  "peak": 0.0000013215152421253151
  },
  "hihat batch 164 (sample 22800): samples": {
-  "sha": "258d1096f49b719ede7e9ebf0befe3b1",
+  "sha": "4167f4d7989d3268af2ca41821215aca",
   "n": 1,
-  "peak": 1.977311541168092e-7
+  "peak": 2.0466255534756783e-7
  },
  "hihat batch 165 (sample 22801): samples": {
-  "sha": "18c596fd32e8945970e22f32aeba055c",
+  "sha": "09c92e586e7beadfc7053b6884067c26",
   "n": 90,
-  "peak": 0.0000015166004914135556
+  "peak": 0.000001515904045845673
  },
  "hihat batch 166 (sample 22891): samples": {
-  "sha": "7f7be3e9d0ae24271784173974926c11",
+  "sha": "44dcda203b0f7ecb19cfc874750919c1",
   "n": 128,
-  "peak": 0.000001442164602849516
+  "peak": 0.0000014417760212381836
  },
  "hihat batch 167 (sample 23019): samples": {
-  "sha": "9e78d5d7086313244866b1c8cc31b4e6",
+  "sha": "797146b9a037e07e1054d827ac9f8ecb",
   "n": 333,
-  "peak": 0.0000014099196050665341
+  "peak": 0.0000014116097872829414
  },
  "hihat batch 168 (sample 23352): samples": {
-  "sha": "cd1d64c0b9d9a26658b462edcdb1dff1",
+  "sha": "6b4882263d01eed04c7e847139f54a26",
   "n": 128,
-  "peak": 0.0000015476823591598077
+  "peak": 0.0000015420246199937537
  },
  "hihat batch 169 (sample 23480): samples": {
-  "sha": "23f80e54b1f44cebc8768f02ccabe36d",
+  "sha": "e8de359894d1476ac54e0fb2caeed646",
   "n": 37,
-  "peak": 7.46837315546145e-7
+  "peak": 7.450010457432654e-7
  },
  "hihat batch 17 (sample 2367): samples": {
-  "sha": "b0bd1ee199557bd04b8f91c46e04180a",
+  "sha": "262354f79916917e28f703e80e537f86",
   "n": 1,
-  "peak": 4.853054065279139e-7
+  "peak": 4.845620651394711e-7
  },
  "hihat batch 170 (sample 23517): samples": {
-  "sha": "c872a4e837e78157b61ffe2e83a815f0",
+  "sha": "c362b6d23d6ef90e4e07055afa91a6a4",
   "n": 256,
-  "peak": 0.0000012649181826418499
+  "peak": 0.000001267050720343832
  },
  "hihat batch 171 (sample 23773): samples": {
-  "sha": "db7b93280da607ff86c0658bd5556bfb",
+  "sha": "74c16ce8541dd80c6d0ac00ded08d23e",
   "n": 1,
-  "peak": 6.641759853209805e-8
+  "peak": 7.29401747889824e-8
  },
  "hihat batch 172 (sample 23774): samples": {
-  "sha": "423908bdeccd13029efb3a70029893fc",
+  "sha": "afa1f1a230cabb9c77df0da2ff3f048a",
   "n": 90,
-  "peak": 5.84499559863616e-7
+  "peak": 5.809955609947792e-7
  },
  "hihat batch 173 (sample 23864): samples": {
-  "sha": "53239802a0df63b488635b6400935f8b",
+  "sha": "9892c029bf8ece51b699a4f8af9629fe",
   "n": 128,
-  "peak": 0.0000010907087926170789
+  "peak": 0.0000010895488458118052
  },
  "hihat batch 174 (sample 23992): samples": {
-  "sha": "983882360980a4ab95cf119552bc1e8a",
+  "sha": "470fbcf7a370b55faf6de406cc86994b",
   "n": 333,
-  "peak": 9.143685701928916e-7
+  "peak": 9.198461157211568e-7
  },
  "hihat batch 175 (sample 24325): samples": {
-  "sha": "0cf5fe88a590e49d29914af9693451bf",
+  "sha": "51894f91365b232d824807835cd8aa70",
   "n": 128,
-  "peak": 0.000005229993348621065
+  "peak": 0.000005227741894486826
  },
  "hihat batch 176 (sample 24453): samples": {
-  "sha": "661e51ab23eba40b444a87afdf18fec6",
+  "sha": "bb37de9cc763b3dc6456c4fbdaaaeb77",
   "n": 37,
-  "peak": 0.000005246819455351215
+  "peak": 0.000005240025529928971
  },
  "hihat batch 176 (sample 24453): state": {
-  "sha": "640d7a1447fe564856c664142c25e14a"
+  "sha": "cd64f935283b297d29a744df99b44241"
  },
  "hihat batch 177 (sample 24490): samples": {
-  "sha": "2fc0eab076bc8fe900c46c57f3a59dba",
+  "sha": "ca6d9fd8ebadfda073681f7a52dbc1fe",
   "n": 256,
-  "peak": 0.000033201231417478994
+  "peak": 0.00003319215102237649
  },
  "hihat batch 178 (sample 24746): samples": {
-  "sha": "c25e5cac57b2ac54eb6e6c1bf44b9ddc",
+  "sha": "4f99805735176581ad7925816353229e",
   "n": 1,
-  "peak": 0.00003318391463835724
+  "peak": 0.00003317288792459294
  },
  "hihat batch 179 (sample 24747): samples": {
-  "sha": "729a96d016d45261ddfb9e1826bffd30",
+  "sha": "f23f6bda0425ff43055fe343a697eb10",
   "n": 90,
-  "peak": 0.00003315090361866169
+  "peak": 0.000033141350286314264
  },
  "hihat batch 18 (sample 2368): samples": {
-  "sha": "faae1a2a9918c83920f2c296c6ed83e2",
+  "sha": "48be7c02ad3fbc30fe7553538d7bc3de",
   "n": 90,
-  "peak": 0.000013017809578741435
+  "peak": 0.000013021590348216705
  },
  "hihat batch 180 (sample 24837): samples": {
-  "sha": "ee2ef3d5db21de681b0f3ef41615ca1c",
+  "sha": "74a010d61c7a2929af2aae60bf822207",
   "n": 128,
-  "peak": 0.00002215852691733744
+  "peak": 0.000022160362277645618
  },
  "hihat batch 181 (sample 24965): samples": {
-  "sha": "a68857ee7bb8be81be51bf158133db1b",
+  "sha": "ac0b3da340910936c5749a2ec3074c6f",
   "n": 333,
-  "peak": 0.00002630955532367807
+  "peak": 0.00002627820686029736
  },
  "hihat batch 182 (sample 25298): samples": {
-  "sha": "0e017135b624178972cb7b2c54e22a97",
+  "sha": "b1a30afc466fe3665e540b04840dcb5a",
   "n": 128,
-  "peak": 0.000024230521376011893
+  "peak": 0.000024243225198006257
  },
  "hihat batch 183 (sample 25426): samples": {
-  "sha": "e30acd565adc1a04d49536cf1743735e",
+  "sha": "3c2cc0ac59d767fa5d05eb69f74653f1",
   "n": 37,
-  "peak": 0.00001080240235751262
+  "peak": 0.000010793878573167603
  },
  "hihat batch 184 (sample 25463): samples": {
-  "sha": "f1fbe4c4bec693bab7bd9788e7166343",
+  "sha": "032e58d7c7ae391f88248d547eae73c4",
   "n": 256,
-  "peak": 0.000019123530364595354
+  "peak": 0.000019119863281957805
  },
  "hihat batch 185 (sample 25719): samples": {
-  "sha": "62059e8aa4435a6d65925a1fd9ef727d",
+  "sha": "9021ba09ce7e68b67801bd8c9011522e",
   "n": 1,
-  "peak": 0.000014665590242657345
+  "peak": 0.000014676173123007175
  },
  "hihat batch 186 (sample 25720): samples": {
-  "sha": "b4874d92b89f66eb3447e2549ab71a7c",
+  "sha": "818acd7fa7491975e20b61ae1b58364f",
   "n": 90,
-  "peak": 0.0000219500270759454
+  "peak": 0.000021936588382232003
  },
  "hihat batch 187 (sample 25810): samples": {
-  "sha": "378a66fa1c5d4ef96ee792e95b295a22",
+  "sha": "340b10353a7a0c0516d62bc7e015c970",
   "n": 128,
-  "peak": 0.0000216437201743247
+  "peak": 0.000021646421373588964
  },
  "hihat batch 188 (sample 25938): samples": {
-  "sha": "92ee91fa22ba6a2d195819dcf4e14c20",
+  "sha": "e1d1ff500d36df06dd01de345840f994",
   "n": 333,
-  "peak": 0.00001833247733884491
+  "peak": 0.000018321028619538993
  },
  "hihat batch 189 (sample 26271): samples": {
-  "sha": "9c9df26078efba03fe696a85a304066f",
+  "sha": "d6cf1c3b2df25f4ebb005825f03efa28",
   "n": 128,
-  "peak": 0.000019296352547826245
+  "peak": 0.000019292408978799358
  },
  "hihat batch 19 (sample 2458): samples": {
-  "sha": "de0414b15494e89956ab38e7e05de9f9",
+  "sha": "8c51f303b2346dbdc129f86b5f96652d",
   "n": 128,
-  "peak": 0.000012743761544697918
+  "peak": 0.00001274778969673207
  },
  "hihat batch 190 (sample 26399): samples": {
-  "sha": "943bc7cc83ad0f3e7bf58ee66dbbfcfb",
+  "sha": "2345e87e36e71417387af9e39ba382f3",
   "n": 37,
-  "peak": 0.000008025071110751014
+  "peak": 0.000008017831532924902
  },
  "hihat batch 191 (sample 26436): samples": {
-  "sha": "1d21711335c67087698e2d412c5ef1aa",
+  "sha": "b9fb31b394ba9e023b929dfc990a873d",
   "n": 256,
-  "peak": 0.000016881374904187396
+  "peak": 0.000016881205738172866
  },
  "hihat batch 192 (sample 26692): samples": {
-  "sha": "8cbc0e1a785c38d4845b3dc7abc0caae",
+  "sha": "1711ecc18f964af1713098223bee24ff",
   "n": 1,
-  "peak": 0.000002630666813274729
+  "peak": 0.000002649471525728586
  },
  "hihat batch 192 (sample 26692): state": {
-  "sha": "414ac1b825cc4f0bebb09e990c5a3b68"
+  "sha": "fb2e91412915b20cf645e539ffbc5d3c"
  },
  "hihat batch 193 (sample 26693): samples": {
-  "sha": "1b16b94f427b33b3b2f278c489342f06",
+  "sha": "4a2fb17fce9991d0a3c4e616358c15ec",
   "n": 90,
-  "peak": 0.000012172449714853428
+  "peak": 0.000012172342394478619
  },
  "hihat batch 194 (sample 26783): samples": {
-  "sha": "ab6decf48089b22fcfd3399fc55ceaee",
+  "sha": "aecfb45df8e7ca455988085e21bf91c4",
   "n": 128,
-  "peak": 0.000017062158804037608
+  "peak": 0.000017062147890101187
  },
  "hihat batch 195 (sample 26911): samples": {
-  "sha": "e1083d74947dacd9766d8ad781b037ec",
+  "sha": "a924207017b1b12359c52c4f5d4f9783",
   "n": 333,
-  "peak": 0.000014765987543796655
+  "peak": 0.00001476840679970337
  },
  "hihat batch 196 (sample 27244): samples": {
-  "sha": "809506035ba191a4dc3cffe8c15e2b8d",
+  "sha": "4c6cbdebf03e3758974e093649529dc2",
   "n": 128,
-  "peak": 0.00001459432860428933
+  "peak": 0.000014592649677069858
  },
  "hihat batch 197 (sample 27372): samples": {
-  "sha": "413a34491f7e23c01e0f61582cbab9ab",
+  "sha": "bc95156494b3d8f4ecb3cdd4981c2873",
   "n": 37,
-  "peak": 0.000014527538951369934
+  "peak": 0.000014533193279930856
  },
  "hihat batch 198 (sample 27409): samples": {
-  "sha": "1d08a8a0034dc0c25b0b1ab85a9f7ff9",
+  "sha": "78f273e3af1586853c4f8a91e7617d27",
   "n": 256,
-  "peak": 0.000011744212315534241
+  "peak": 0.000011755805644497741
  },
  "hihat batch 199 (sample 27665): samples": {
-  "sha": "48cb2fdd9299cbad60fe2fc5d9241712",
+  "sha": "3021452c3f4f73c14eb36025003d56c9",
   "n": 1,
-  "peak": 0.000010044166629086249
+  "peak": 0.00001003304078039946
  },
  "hihat batch 2 (sample 165): samples": {
-  "sha": "ecb492e77d2ebf87f32010e32d345979",
+  "sha": "7b8ac50da63ee350188ac3ff83b2dd8f",
   "n": 256,
-  "peak": 0.000020612655134755187
+  "peak": 0.000020612409571185708
  },
  "hihat batch 20 (sample 2586): samples": {
-  "sha": "020b12191557b73deb4124072527b831",
+  "sha": "6e9175091d3511aa37b173ef9443b23a",
   "n": 333,
-  "peak": 0.000020403667804202996
+  "peak": 0.000020413766833371483
  },
  "hihat batch 200 (sample 27666): samples": {
-  "sha": "ea9aaad3d4bdfebd65b1671643050db3",
+  "sha": "caaa22f47915fa28b999d91592910857",
   "n": 90,
-  "peak": 0.000009988139936467633
+  "peak": 0.000009975463399314322
  },
  "hihat batch 201 (sample 27756): samples": {
-  "sha": "a1bbb7bf10d7855180b1d26145309aec",
+  "sha": "7800fa5a7841a185906586a4d9e13886",
   "n": 128,
-  "peak": 0.000010764443686639424
+  "peak": 0.000010767286767077167
  },
  "hihat batch 202 (sample 27884): samples": {
-  "sha": "f22820c489656a0e59a2fe51bf7f4851",
+  "sha": "8b5211cc8048d7c31b5c568de371d85a",
   "n": 333,
-  "peak": 0.000011644658115983475
+  "peak": 0.000011638783689704724
  },
  "hihat batch 203 (sample 28217): samples": {
-  "sha": "88ca3b1d0ab15f3a546c5dcd28a45284",
+  "sha": "727fdab0a8959858cb3b533287d1a296",
   "n": 128,
-  "peak": 0.000006823388048360357
+  "peak": 0.000006803870746807661
  },
  "hihat batch 204 (sample 28345): samples": {
-  "sha": "2b203287d28252ddf465b50b8e9cd53e",
+  "sha": "0b347e090be0ae779f521610a40adbe1",
   "n": 37,
-  "peak": 0.000008175900802598335
+  "peak": 0.00000819042634248035
  },
  "hihat batch 205 (sample 28382): samples": {
-  "sha": "46b1dcfcac4e2f951840540cf07d1f34",
+  "sha": "ae45503559e5eb934d4af5909cf625c2",
   "n": 256,
-  "peak": 0.000008641025488032028
+  "peak": 0.000008631333912489936
  },
  "hihat batch 206 (sample 28638): samples": {
-  "sha": "997a1420150181d209ea0a3f71dbccb6",
+  "sha": "38a456fe56a9aa88c8e0c02f60bad347",
   "n": 1,
-  "peak": 0.0000037854135825909907
+  "peak": 0.0000037962402075208956
  },
  "hihat batch 207 (sample 28639): samples": {
-  "sha": "2b7db6c9f55dd5ee5af3bd01ccc5a7c9",
+  "sha": "c1677e0628a71d8f7ae845e0f331c0cc",
   "n": 90,
-  "peak": 0.0000070573410084762145
+  "peak": 0.000007071787422319176
  },
  "hihat batch 208 (sample 28729): samples": {
-  "sha": "052a9db071a5504afadfc2a94ffb76f0",
+  "sha": "ce10e89be644c592312f37e625089018",
   "n": 128,
-  "peak": 0.000006634022156504216
+  "peak": 0.000006633473731199047
  },
  "hihat batch 208 (sample 28729): state": {
-  "sha": "d23afa2b619625b3b5c1a420d135371a"
+  "sha": "5df00e2a7803295fd62798b85f2cb295"
  },
  "hihat batch 209 (sample 28857): samples": {
-  "sha": "ae683831ded35d573710a438bd6cccde",
+  "sha": "12bb877675503d7f21b17df44a673f2a",
   "n": 333,
-  "peak": 0.0000075374546213424765
+  "peak": 0.000007547100267402129
  },
  "hihat batch 21 (sample 2919): samples": {
-  "sha": "e8c903c8e3570695465e6b33c9828d98",
+  "sha": "cef3ba06e328e1b3cbca3f12c65e021a",
   "n": 128,
-  "peak": 0.000018018374248640612
+  "peak": 0.000018027898477157578
  },
  "hihat batch 210 (sample 29190): samples": {
-  "sha": "694d2e5e240cc1bca52da8626ff14a49",
+  "sha": "d90641d99077e5c4ef6cae4334279702",
   "n": 128,
-  "peak": 0.00000688467662257608
+  "peak": 0.0000068792323872912675
  },
  "hihat batch 211 (sample 29318): samples": {
-  "sha": "cb56de7f2376e94cd832d384fe7773f2",
+  "sha": "922544b4ed037626022cfa650afc5359",
   "n": 37,
-  "peak": 0.000007401576112897601
+  "peak": 0.000007389764505205676
  },
  "hihat batch 212 (sample 29355): samples": {
-  "sha": "80594fe92be85dfb92796edc3b479284",
+  "sha": "2d27120ab0b2886800141f3c25ccdd0a",
   "n": 256,
-  "peak": 0.000010184679013036657
+  "peak": 0.000010181491234106943
  },
  "hihat batch 213 (sample 29611): samples": {
-  "sha": "6179a9e75d663d07f6b97c7eebad0e77",
+  "sha": "91e82c40b2b75cc81bb1ae5a9b16479e",
   "n": 1,
-  "peak": 0.000009302748367190361
+  "peak": 0.000009293113180319779
  },
  "hihat batch 214 (sample 29612): samples": {
-  "sha": "3c5acf0242c9a0716d1dbcfc812a7ae8",
+  "sha": "a1416e51ad17d65fe3ea5d728f60f7dc",
   "n": 90,
-  "peak": 0.000009210802090819925
+  "peak": 0.000009198572115565185
  },
  "hihat batch 215 (sample 29702): samples": {
-  "sha": "2cb158f8af5e44250cff89ffc7e8dcc2",
+  "sha": "82a366a41bf15dd4474d27eae55d8807",
   "n": 128,
-  "peak": 0.000009541201507090591
+  "peak": 0.000009570771908329334
  },
  "hihat batch 216 (sample 29830): samples": {
-  "sha": "3c2c83f0d1b070f9c3877c496c8e35d9",
+  "sha": "a71fdb085b8149fc523d40d1331db8f7",
   "n": 333,
-  "peak": 0.00001337897811026778
+  "peak": 0.0000133661633299198
  },
  "hihat batch 217 (sample 30163): samples": {
-  "sha": "32f62e9c9b23f37b7c3822a08748d519",
+  "sha": "31ff87f9a4c40eca76f82c2101ac01b6",
   "n": 128,
-  "peak": 0.000009818653779802844
+  "peak": 0.000009810801202547736
  },
  "hihat batch 218 (sample 30291): samples": {
-  "sha": "731ad7ac6cf8d832844cb326de2d9992",
+  "sha": "2975f142cf8b3cde556a669dbe6e6354",
   "n": 37,
-  "peak": 0.00001028749920806149
+  "peak": 0.000010261437637382187
  },
  "hihat batch 219 (sample 30328): samples": {
-  "sha": "4ca9c91687da195d93f1e31c6eb19490",
+  "sha": "7b79eabca8c09cb172b2c65e19554839",
   "n": 256,
-  "peak": 0.00001288712246605428
+  "peak": 0.000012912722922919784
  },
  "hihat batch 22 (sample 3047): samples": {
-  "sha": "0eca10be15aac9d7fb77785fb404fdea",
+  "sha": "581516f53d285d1859c24d91c66b4981",
   "n": 37,
-  "peak": 0.00000711707662048866
+  "peak": 0.0000071263443714997265
  },
  "hihat batch 220 (sample 30584): samples": {
-  "sha": "5c36173048f7c405e5c1cf01d99f1aa0",
+  "sha": "51317543ed6777ab170c8f313f07c1d4",
   "n": 1,
-  "peak": 0.000010553218999120872
+  "peak": 0.000010585111340333242
  },
  "hihat batch 221 (sample 30585): samples": {
-  "sha": "f5a12a8f23850ae22e83e4854c6ee04a",
+  "sha": "a4dd18009e257b246d3ea0061d3a1532",
   "n": 90,
-  "peak": 0.00001423555841029156
+  "peak": 0.00001423739013262093
  },
  "hihat batch 222 (sample 30675): samples": {
-  "sha": "7a1340bdc3519f6b3af7e72a9467825b",
+  "sha": "deba0742b7d7537abed235be47604548",
   "n": 128,
-  "peak": 0.000012645280548895244
+  "peak": 0.00001264345246454468
  },
  "hihat batch 223 (sample 30803): samples": {
-  "sha": "07c8f4965cc157ee8998b72695ec8124",
+  "sha": "feb23e23e10ac78f52a66d86171700ca",
   "n": 333,
-  "peak": 0.000012846123354393058
+  "peak": 0.000012848473488702439
  },
  "hihat batch 224 (sample 31136): samples": {
-  "sha": "b670c0903628bbddebc7ccde96bf75e0",
+  "sha": "c39135d5177c42a44a83fb62da913906",
   "n": 128,
-  "peak": 0.000013739506357524078
+  "peak": 0.000013764311916020233
  },
  "hihat batch 224 (sample 31136): state": {
-  "sha": "bc3251072f6f1a765ded22ae5ff9b547"
+  "sha": "57bb731bca5646fb2260efb2cf0da3fe"
  },
  "hihat batch 225 (sample 31264): samples": {
-  "sha": "953f5137122e39af894c45242abc84c9",
+  "sha": "b84b6f482dc73fe22f932d52df64d3e3",
   "n": 37,
-  "peak": 0.000007518578058807179
+  "peak": 0.000007527272373408778
  },
  "hihat batch 226 (sample 31301): samples": {
-  "sha": "bf8f768661357b1e44ddabbaf3331fd1",
+  "sha": "b05fecfbc00ddcf94da408ed13d4ac08",
   "n": 256,
-  "peak": 0.00001179401260742452
+  "peak": 0.00001181902098323917
  },
  "hihat batch 227 (sample 31557): samples": {
-  "sha": "7fdc851d60aa097be6acd5274aa93db6",
+  "sha": "fdf663389bbc1897e6f9d79dd9aa4180",
   "n": 1,
-  "peak": 0.000003597735258153989
+  "peak": 0.000003586856792026083
  },
  "hihat batch 228 (sample 31558): samples": {
-  "sha": "dd53ec554f089c2f6a74115cc58aaea8",
+  "sha": "26e883ab69a7ceb533df6ccba602910a",
   "n": 90,
-  "peak": 0.000007759525942674372
+  "peak": 0.00000780664322519442
  },
  "hihat batch 229 (sample 31648): samples": {
-  "sha": "c673ed0df19d2d5639ec5a73aa1ad826",
+  "sha": "1dd124ad765865440bc50f8e0d5f7a4a",
   "n": 128,
-  "peak": 0.000012517009963630699
+  "peak": 0.000012527712897281162
  },
  "hihat batch 23 (sample 3084): samples": {
-  "sha": "15de5d0c63ecbc19a44fe62cebbaa9af",
+  "sha": "345a48b7d7649894c3f14fc4b7744e59",
   "n": 256,
-  "peak": 0.000018520566300139762
+  "peak": 0.000018522758182371035
  },
  "hihat batch 230 (sample 31776): samples": {
-  "sha": "1b3642fddcd8e9b0eb17ac6f75c68048",
+  "sha": "e4ab6213b6eff5a84730564da8ef3b27",
   "n": 333,
-  "peak": 0.00001117653118853923
+  "peak": 0.000011208359865122475
  },
  "hihat batch 231 (sample 32109): samples": {
-  "sha": "8765eea0315e385b99917d4a79798df5",
+  "sha": "8f7e58555e473fbc966787f17752b216",
   "n": 128,
-  "peak": 0.000008683809028298128
+  "peak": 0.000008661590982228518
  },
  "hihat batch 232 (sample 32237): samples": {
-  "sha": "2d7557b92b062beb495703cc70bfe316",
+  "sha": "e402dbb8485c0af583f495fea53fcb2f",
   "n": 37,
-  "peak": 0.000010724400453909766
+  "peak": 0.000010720848877099343
  },
  "hihat batch 233 (sample 32274): samples": {
-  "sha": "683ca3c189b4ec92ea0f81f61049a73b",
+  "sha": "7f549f16d13862cfb107aa3c92e759f9",
   "n": 256,
-  "peak": 0.000010696287972677965
+  "peak": 0.000010709335583669599
  },
  "hihat batch 234 (sample 32530): samples": {
-  "sha": "ab371415b14a67eae36974f1eb9fe589",
+  "sha": "483f0133e4c837f19b73d1324950aa5e",
   "n": 1,
-  "peak": 0.000008584660463384353
+  "peak": 0.000008603001333540305
  },
  "hihat batch 235 (sample 32531): samples": {
-  "sha": "fb898896656da1f186ea98258f07809e",
+  "sha": "aefaeb1bc8404ce8a6aec9abbf8ce042",
   "n": 90,
-  "peak": 0.000009878942364593968
+  "peak": 0.000009907493222272024
  },
  "hihat batch 236 (sample 32621): samples": {
-  "sha": "980e72084f4b3362296cb71d6146285f",
+  "sha": "46f447fc57728eb4c7c114d541e75150",
   "n": 128,
-  "peak": 0.000006867854153824737
+  "peak": 0.0000068798212851106655
  },
  "hihat batch 237 (sample 32749): samples": {
-  "sha": "65d34cdb5aa3772024e8c13b4c0d9e9f",
+  "sha": "aa6423730ef38564294af9f73a418312",
   "n": 333,
-  "peak": 0.000009810093615669757
+  "peak": 0.000009832499017647933
  },
  "hihat batch 238 (sample 33082): samples": {
-  "sha": "4b43f8c9ea68d0654109eed19db5b3d1",
+  "sha": "1276071d032dbb07f5514307347c685b",
   "n": 128,
-  "peak": 0.000008637554856250063
+  "peak": 0.000008640177838969976
  },
  "hihat batch 239 (sample 33210): samples": {
-  "sha": "e1a619802264b02f2c9a057ed4542528",
+  "sha": "961e9e25bf6dd779e31e8199124f1971",
   "n": 37,
-  "peak": 0.0000014813248299105908
+  "peak": 0.0000014585988310500397
  },
  "hihat batch 24 (sample 3340): samples": {
-  "sha": "157ee08cce3c8272bd8ae4f56756a3c2",
+  "sha": "eb6936b08a4348fc96af88dd26b70ed2",
   "n": 1,
-  "peak": 2.9053828143332794e-7
+  "peak": 2.8632896942326624e-7
  },
  "hihat batch 240 (sample 33247): samples": {
-  "sha": "fcb09067446275eca668e3371d364e6a",
+  "sha": "97be6ef77966b748f41db6e8b7e44164",
   "n": 256,
-  "peak": 0.000008369275747099891
+  "peak": 0.0000083777449617628
  },
  "hihat batch 240 (sample 33247): state": {
-  "sha": "cbbd9b348e163eb292f998c701ef45da"
+  "sha": "59ebe4a9f59b35225dab825f8bdef31e"
  },
  "hihat batch 241 (sample 33503): samples": {
-  "sha": "e4175ec2c0be7e9f34a5cd8eb41e86a7",
+  "sha": "65aeecc6b160a4178bced72e6a26a4bf",
   "n": 1,
-  "peak": 0.0000023071945634001167
+  "peak": 0.0000023370853341475595
  },
  "hihat batch 242 (sample 33504): samples": {
-  "sha": "3da8d005242fe1f32986470003ee01d7",
+  "sha": "34bf7d21d4c943cc5be15464677fc498",
   "n": 90,
-  "peak": 0.00000493410834678798
+  "peak": 0.000004946362423652317
  },
  "hihat batch 243 (sample 33594): samples": {
-  "sha": "d5719d60ca853b9212dbb0b9d513de43",
+  "sha": "380e8950158ca9ba81acc9166f62483c",
   "n": 128,
-  "peak": 0.000008440966666967142
+  "peak": 0.000008447505024378188
  },
  "hihat batch 244 (sample 33722): samples": {
-  "sha": "cb8d79d86235a0b444571f500c6c53cb",
+  "sha": "7f4a7ad03ac1f1a2a6a1db708b3d7a6e",
   "n": 333,
-  "peak": 0.000008819287359074224
+  "peak": 0.000008820852599455975
  },
  "hihat batch 245 (sample 34055): samples": {
-  "sha": "47a2a7fa5bf8d0b8091775f016cf7e4c",
+  "sha": "146807c51b9170126e42ee09a1bfcb91",
   "n": 128,
-  "peak": 0.000008632715434941929
+  "peak": 0.00000866225946083432
  },
  "hihat batch 246 (sample 34183): samples": {
-  "sha": "8caa99b333e42efddb55cbb441535be8",
+  "sha": "eb5ebad64d5b1a244fa5aef3139f8d4b",
   "n": 37,
-  "peak": 0.000008686873115948401
+  "peak": 0.000008690039067005273
  },
  "hihat batch 247 (sample 34220): samples": {
-  "sha": "909ace2f85a5be7df4e66ea9a395d317",
+  "sha": "73bf678b3357573d366dfbc1c5d97000",
   "n": 256,
-  "peak": 0.000008113696821965277
+  "peak": 0.000008116096068988554
  },
  "hihat batch 248 (sample 34476): samples": {
-  "sha": "a068a45313caf5b2103869fdfa368452",
+  "sha": "a668a70fdf5be43d671c368334c139c7",
   "n": 1,
-  "peak": 0.000007268114131875336
+  "peak": 0.000007244704647746403
  },
  "hihat batch 249 (sample 34477): samples": {
-  "sha": "65cb651f487277f8ff994573e44c03fe",
+  "sha": "99035a0794e9fe8c5d0a2f4df84733fd",
   "n": 90,
-  "peak": 0.000007147947599150939
+  "peak": 0.0000071292361099040136
  },
  "hihat batch 25 (sample 3341): samples": {
-  "sha": "33c501975eefc4e997ffcdb825b0ea90",
+  "sha": "016eaf63a6e2a674b0cb945bf4fc8a24",
   "n": 90,
-  "peak": 0.000013135881999915
+  "peak": 0.000013137201676727273
  },
  "hihat batch 250 (sample 34567): samples": {
-  "sha": "c036ebdbcfab4b27c12644e4ad7031fc",
+  "sha": "ddb5c58a90bb069568ee7965cc294e24",
   "n": 128,
-  "peak": 0.000004442409590410534
+  "peak": 0.000004421051016834099
  },
  "hihat batch 251 (sample 34695): samples": {
-  "sha": "40eace7efb7561bb5e7ab740fda3cdec",
+  "sha": "664469ebea6551ff8a1d0e2214093078",
   "n": 333,
-  "peak": 0.000006738014235452283
+  "peak": 0.000006740590833942406
  },
  "hihat batch 252 (sample 35028): samples": {
-  "sha": "54540b5d5e97bd3521e9f9b2a647f702",
+  "sha": "eee00bdd5c16e9e4e69e7ac1df0cde63",
   "n": 128,
-  "peak": 0.000005493130629474763
+  "peak": 0.000005539558969758218
  },
  "hihat batch 253 (sample 35156): samples": {
-  "sha": "ef96bbd72da78c1c860e908d845e4015",
+  "sha": "54ed1c02f005f4d8c9c265f317908ee2",
   "n": 37,
-  "peak": 0.000002072915776807349
+  "peak": 0.0000020515524283837294
  },
  "hihat batch 254 (sample 35193): samples": {
-  "sha": "b762b9de3a7f62763c469c231abd0e70",
+  "sha": "080c6a347ff4c67030a155cd87d25ce3",
   "n": 256,
-  "peak": 0.000004577666459226748
+  "peak": 0.00000458984595752554
  },
  "hihat batch 255 (sample 35449): samples": {
-  "sha": "b50aadcbe5b79b0f31ccaee0c9813872",
+  "sha": "42b609bd40d43b79504eaa70ab3d0d5f",
   "n": 1,
-  "peak": 0.0000019232688828196842
+  "peak": 0.000001919340775202727
  },
  "hihat batch 256 (sample 35450): samples": {
-  "sha": "174efd7f9efbedfbb15576eafac18ca9",
+  "sha": "e9a010b3187c843b9fa4aadc744f7f11",
   "n": 90,
-  "peak": 0.000004349702066974714
+  "peak": 0.000004345326033217134
  },
  "hihat batch 256 (sample 35450): state": {
-  "sha": "c2d2de6fd3e7056c29b26430b7166be0"
+  "sha": "42a66792587dfe35c032ece07163b3de"
  },
  "hihat batch 257 (sample 35540): samples": {
-  "sha": "df81cef62030571d70f4dd228f6b67e0",
+  "sha": "de274e22f4f1f045ee73253239430d18",
   "n": 128,
-  "peak": 0.000003973944330937229
+  "peak": 0.0000039822257349442225
  },
  "hihat batch 258 (sample 35668): samples": {
-  "sha": "3a7b36b5d6d43c7589f22d31a1c05b68",
+  "sha": "c09eead8df1d942335f76725771f1eb5",
   "n": 333,
-  "peak": 0.0000035423095141595695
+  "peak": 0.000003542897729857941
  },
  "hihat batch 259 (sample 36001): samples": {
-  "sha": "f03472ba5fa68fdce80586e272b23c85",
+  "sha": "fdb8e15d6890acc7d3230d8cf9995ec0",
   "n": 128,
-  "peak": 0.0000030385656373255188
+  "peak": 0.0000030655917271360522
  },
  "hihat batch 26 (sample 3431): samples": {
-  "sha": "1c354d0db68c7392b724797c8353af54",
+  "sha": "90323f732fc61f4a3181e506c36cd870",
   "n": 128,
-  "peak": 0.000015236202671076171
+  "peak": 0.000015226391042233445
  },
  "hihat batch 260 (sample 36129): samples": {
-  "sha": "d8f9cee4d7b8b1c5fcc772b96e6a7ef6",
+  "sha": "5c2e4fa8f6a445137de34388e47f6ec0",
   "n": 37,
-  "peak": 0.0000019029640725420904
+  "peak": 0.0000019295280253572855
  },
  "hihat batch 261 (sample 36166): samples": {
-  "sha": "09de66d19050bbbb7b9b2dbf4bf1e484",
+  "sha": "731c3fed40de1040fe1ab3e7a11fe629",
   "n": 256,
-  "peak": 0.000004322551831137389
+  "peak": 0.000004360160346550401
  },
  "hihat batch 262 (sample 36422): samples": {
-  "sha": "b18af7378c8d8782cad4e6e9e682e20c",
+  "sha": "70a39e4615423d37498a2eb4ca65e14d",
   "n": 1,
-  "peak": 0.0000021500547973118955
+  "peak": 0.000002144455265806755
  },
  "hihat batch 263 (sample 36423): samples": {
-  "sha": "dc2bf428d12105e2f3fa57e0c651ffa6",
+  "sha": "86caaa48f3300ceda91fa0037edafc65",
   "n": 90,
-  "peak": 0.000005370666258386336
+  "peak": 0.000005374643478717189
  },
  "hihat batch 264 (sample 36513): samples": {
-  "sha": "7671e89e371e7a6421e21aff87461135",
+  "sha": "34b2bb87bb171bd39cdad3779a59adf0",
   "n": 128,
-  "peak": 0.000006039999334461754
+  "peak": 0.0000060387283156160265
  },
  "hihat batch 265 (sample 36641): samples": {
-  "sha": "cb04a816444da223cba3f2b169ae254d",
+  "sha": "d5a7bbd99d131a8b432cd27263829075",
   "n": 333,
-  "peak": 0.000007601444394822465
+  "peak": 0.000007622110388183501
  },
  "hihat batch 266 (sample 36974): samples": {
-  "sha": "5705ad0737c7c56673a2e8ad4b2b770d",
+  "sha": "81525225ed2916e72caa20736a426579",
   "n": 128,
-  "peak": 0.000008908020390663296
+  "peak": 0.000008924424037104473
  },
  "hihat batch 267 (sample 37102): samples": {
-  "sha": "340fa77ceb5a9b96f98eb22655d3f62e",
+  "sha": "4fec9dc3aa6af270055bca2d8350d821",
   "n": 37,
-  "peak": 0.000006957898676773766
+  "peak": 0.000006978682904446032
  },
  "hihat batch 268 (sample 37139): samples": {
-  "sha": "2d6c8e42c75825eb2e47504ee2558b66",
+  "sha": "f0c2d6764b03725d3a4f81bac6251e82",
   "n": 256,
-  "peak": 0.000008880840141500812
+  "peak": 0.000008894773600331973
  },
  "hihat batch 269 (sample 37395): samples": {
-  "sha": "067620666c230a63e314fb19c7170d47",
+  "sha": "035689252b5988ad12cee265ee809f43",
   "n": 1,
-  "peak": 0.00000573098213862977
+  "peak": 0.000005732271347369533
  },
  "hihat batch 27 (sample 3559): samples": {
-  "sha": "2a6e4d89c567a527c2366f9a776ef934",
+  "sha": "021e3eeb0e109460a12c7902653204f5",
   "n": 333,
-  "peak": 0.000021568550437223166
+  "peak": 0.00002156170376110822
  },
  "hihat batch 270 (sample 37396): samples": {
-  "sha": "e0d982e45991594427ee14b0f4fe5a7c",
+  "sha": "5ec57459bd8f9c49283ecea837ab14bb",
   "n": 90,
-  "peak": 0.000005574211172643118
+  "peak": 0.00000558046076548635
  },
  "hihat batch 271 (sample 37486): samples": {
-  "sha": "c30a6f608d30cf4aeb4db86888142967",
+  "sha": "ed283b4ef004b098b653c146e3add8e1",
   "n": 128,
-  "peak": 0.000010588595614535734
+  "peak": 0.00001058926591213094
  },
  "hihat batch 272 (sample 37614): samples": {
-  "sha": "27e67922398cc67a8d6bcd5eed8b2d99",
+  "sha": "d4c58c4819ed5f63415f9d41632c48fd",
   "n": 333,
-  "peak": 0.000010779195690702181
+  "peak": 0.000010775945156638045
  },
  "hihat batch 272 (sample 37614): state": {
-  "sha": "49d1c8b5fcf23c971f09e1410a02384e"
+  "sha": "9fb43eb29a893fe36a74bb40acefdc3d"
  },
  "hihat batch 273 (sample 37947): samples": {
-  "sha": "60c4472957903a9a56df6230b535ff01",
+  "sha": "811c6bc8e8bd31ecee3d081582772a5b",
   "n": 128,
-  "peak": 0.000006960648988751927
+  "peak": 0.000006947658675926505
  },
  "hihat batch 274 (sample 38075): samples": {
-  "sha": "55211ffa44488b3bd647e0cf7f3f0597",
+  "sha": "52220d3d4d2b919c72e6cf29b57b6d50",
   "n": 37,
-  "peak": 0.000009376986781717278
+  "peak": 0.000009355756446893793
  },
  "hihat batch 275 (sample 38112): samples": {
-  "sha": "a287d2bdedc413aa7886150306cde79a",
+  "sha": "a0fbfe97a83cb4e49a863e1da3b7170c",
   "n": 256,
-  "peak": 0.000009496481652604416
+  "peak": 0.000009486851922702044
  },
  "hihat batch 276 (sample 38368): samples": {
-  "sha": "f13156d1f24a700f2bca1b165b4ac15a",
+  "sha": "ed8c0ce27146675376167a58efb587df",
   "n": 1,
-  "peak": 0.000007533714324381435
+  "peak": 0.000007530283255618997
  },
  "hihat batch 277 (sample 38369): samples": {
-  "sha": "7f2c54d09646ce3e6112c5477b7a5df3",
+  "sha": "bda583cd5f832604231768c89e8c2aa8",
   "n": 90,
-  "peak": 0.000009035390576173086
+  "peak": 0.000009029045941133518
  },
  "hihat batch 278 (sample 38459): samples": {
-  "sha": "a4f44e2c8eb587614026bd2381a20f22",
+  "sha": "003f7a368b84cfa462c1eaf5e8354d85",
   "n": 128,
-  "peak": 0.000006398390723916236
+  "peak": 0.000006400504389603157
  },
  "hihat batch 279 (sample 38587): samples": {
-  "sha": "4d5601c288c2b25e7feb7748dada3d20",
+  "sha": "36147c791982fc4deb2c4ee308624f7d",
   "n": 333,
-  "peak": 0.000008503281605953816
+  "peak": 0.00000852519860927714
  },
  "hihat batch 28 (sample 3892): samples": {
-  "sha": "5301693d52f9412f8f9d29b34f8676d0",
+  "sha": "ce5d491c89bf2beddc3979791a02d94c",
   "n": 128,
-  "peak": 0.000020320510884630494
+  "peak": 0.000020313438653829508
  },
  "hihat batch 280 (sample 38920): samples": {
-  "sha": "ac39926451cb079197a4ee08b3ae5f94",
+  "sha": "41a613ddbb5df725a523e1447806082a",
   "n": 128,
-  "peak": 0.0000072796560743881855
+  "peak": 0.000007280281351995654
  },
  "hihat batch 281 (sample 39048): samples": {
-  "sha": "47012cbd5876f41cc58a4d75b0cadea5",
+  "sha": "c6863cc3b4fdb4e252564de9a84060be",
   "n": 37,
-  "peak": 0.0000015412751963594928
+  "peak": 0.0000015446133829755126
  },
  "hihat batch 282 (sample 39085): samples": {
-  "sha": "7e9082f61e83fa7a972084c8e351ac90",
+  "sha": "76f4931067367e4dc120a4ece355415c",
   "n": 256,
-  "peak": 0.000007059790277708089
+  "peak": 0.0000070900964601605665
  },
  "hihat batch 283 (sample 39341): samples": {
-  "sha": "d2b7405b3de0da35c37d765aaebfb962",
+  "sha": "6eb761de4e9efa0f0d3f2e7f6577b8a8",
   "n": 1,
-  "peak": 0.0000010747895657914341
+  "peak": 0.0000010500785947442637
  },
  "hihat batch 284 (sample 39342): samples": {
-  "sha": "b5192223031f8d4a388a98c54d4b3c3b",
+  "sha": "eca18c45863c6d306e6a21cc7719e733",
   "n": 90,
-  "peak": 0.000004431309662322747
+  "peak": 0.000004456060196389444
  },
  "hihat batch 285 (sample 39432): samples": {
-  "sha": "65a1dc5f536ee6939b4f1b2d4cc1be06",
+  "sha": "3c0d69d3d32dbf519c2cf9a4a9ee71e2",
   "n": 128,
-  "peak": 0.000007259664926095866
+  "peak": 0.000007298157925106352
  },
  "hihat batch 286 (sample 39560): samples": {
-  "sha": "19aae54b00ecd65fa19c370e9306daaa",
+  "sha": "c4f0f63e2a24e6342178a336123ec028",
   "n": 333,
-  "peak": 0.000007379856469924562
+  "peak": 0.000007390720384137239
  },
  "hihat batch 287 (sample 39893): samples": {
-  "sha": "9f50a987a4b3e9d0b0e3c95a60531193",
+  "sha": "958d40e79f5b90fc2a7b27ae9c3e1c9c",
   "n": 128,
-  "peak": 0.000006418047178158304
+  "peak": 0.0000064087316786753945
  },
  "hihat batch 288 (sample 40021): samples": {
-  "sha": "2e6577ace843917acceca4db36e5b133",
+  "sha": "d111da9f5f6a29a04b04c851d9312743",
   "n": 37,
-  "peak": 0.000006352961008815328
+  "peak": 0.000006354428478516638
  },
  "hihat batch 288 (sample 40021): state": {
-  "sha": "b84eacff2097154bab9db50a2eed3ccf"
+  "sha": "f29d9d0f538fc9862a9ffa0dd094823e"
  },
  "hihat batch 289 (sample 40058): samples": {
-  "sha": "f850e4657f6683d3ad2550489a7c2c30",
+  "sha": "fe6e9850e130b744039c5aab02e7238a",
   "n": 256,
-  "peak": 0.000007587773779960116
+  "peak": 0.000007584681952721439
  },
  "hihat batch 29 (sample 4020): samples": {
-  "sha": "1b00b04c3db0bb756d75a93e39311e54",
+  "sha": "5f00e5534449bfa14ccd90fdb1674cc8",
   "n": 37,
-  "peak": 0.000009826543646340724
+  "peak": 0.000009824970220506657
  },
  "hihat batch 290 (sample 40314): samples": {
-  "sha": "d363e60d8f216f029e13ba03a245b2a4",
+  "sha": "ca3a13b4ee38579d7ec919e679e8d63c",
   "n": 1,
-  "peak": 0.000005942538336967118
+  "peak": 0.0000059211242842138745
  },
  "hihat batch 291 (sample 40315): samples": {
-  "sha": "2a053c603e9d2dbff4e488f7057d2ad0",
+  "sha": "bc33b83a2591f5fa957104cb7a4603af",
   "n": 90,
-  "peak": 0.00000657100872558658
+  "peak": 0.0000065590911617618985
  },
  "hihat batch 292 (sample 40405): samples": {
-  "sha": "230a442d7ed84cc8e242f429bd09ceeb",
+  "sha": "4a0452c316d98df0e6162bd554435100",
   "n": 128,
-  "peak": 0.000004858135525864782
+  "peak": 0.000004851385710935574
  },
  "hihat batch 293 (sample 40533): samples": {
-  "sha": "3321ab8d4997d878d7442d3d1786dc10",
+  "sha": "f0d5d64cff8491ef5352c4e9deb0a80b",
   "n": 333,
-  "peak": 0.000007216441190394107
+  "peak": 0.0000072448979153705295
  },
  "hihat batch 294 (sample 40866): samples": {
-  "sha": "ae2cbd620fe32eb1acd900d613f3cf16",
+  "sha": "a8c10f619ccc4be425e6b7790dc07df5",
   "n": 128,
-  "peak": 0.000006011000550643075
+  "peak": 0.000006031866632838501
  },
  "hihat batch 295 (sample 40994): samples": {
-  "sha": "1ec11e88dd14c33a162289c177626063",
+  "sha": "17ba94cd05db9b21a9d39a14e680ca4d",
   "n": 37,
-  "peak": 0.0000024207238311646506
+  "peak": 0.0000024151900106517132
  },
  "hihat batch 296 (sample 41031): samples": {
-  "sha": "50f147f69b4d4fdf190489c35896b841",
+  "sha": "36bbe129dfd23343ba421911106b6a04",
   "n": 256,
-  "peak": 0.000006342581855278695
+  "peak": 0.00000633652098258608
  },
  "hihat batch 297 (sample 41287): samples": {
-  "sha": "a10b38424cc105b72e91500973bff9fd",
+  "sha": "fcc73c5acd3fcf41db493c5d8a0bb57e",
   "n": 1,
-  "peak": 0.0000012467681926864316
+  "peak": 0.0000012599670071722358
  },
  "hihat batch 298 (sample 41288): samples": {
-  "sha": "b7f3d85b139a07936a44a73f387ea685",
+  "sha": "5449cd6f8344b917fcce1dcec9640b49",
   "n": 90,
-  "peak": 0.000005749419869971462
+  "peak": 0.000005747144314227626
  },
  "hihat batch 299 (sample 41378): samples": {
-  "sha": "07e182ca430f5bddff66ecf2f1ec40f0",
+  "sha": "b80a60527b3eb6156018c383eee89c60",
   "n": 128,
-  "peak": 0.000006035798833181616
+  "peak": 0.000006033635145286098
  },
  "hihat batch 3 (sample 421): samples": {
-  "sha": "b7a9f3853e29ee773f429ca2deaeedc3",
+  "sha": "aab9b146d5fcb10ed2f92f3907af0054",
   "n": 1,
-  "peak": 0.0000015603319525325787
+  "peak": 0.0000015612046126989299
  },
  "hihat batch 30 (sample 4057): samples": {
-  "sha": "9b36dbe0c73ac7e286f1338c0992063e",
+  "sha": "42609f71ed0b5613e9be92931cdb8075",
   "n": 256,
-  "peak": 0.000008455209353996906
+  "peak": 0.000008452393558400217
  },
  "hihat batch 300 (sample 41506): samples": {
-  "sha": "dc915f210830d1e89f62eda286454bb7",
+  "sha": "ea9ba88a4c145ff6ff08561dd71cdc7d",
   "n": 333,
-  "peak": 0.000005778922059107572
+  "peak": 0.000005794694061478367
  },
  "hihat batch 301 (sample 41839): samples": {
-  "sha": "6cbb0ccf39000f565f43b9cc9f3168dd",
+  "sha": "fd43ee7d7e2dd949ae4ec500838046ca",
   "n": 128,
-  "peak": 0.000004381015969556756
+  "peak": 0.000004379630809125956
  },
  "hihat batch 302 (sample 41967): samples": {
-  "sha": "85570e551dc48620f08e406f6e6c177d",
+  "sha": "7d0ca85c0976e0632875321b263c4575",
   "n": 37,
-  "peak": 0.000002911638603109168
+  "peak": 0.0000029204006750660483
  },
  "hihat batch 303 (sample 42004): samples": {
-  "sha": "000044c7e7a52b7f8d73210bf98e27da",
+  "sha": "e40d48d77a40115cf3e47da47d4110a4",
   "n": 256,
-  "peak": 0.0000043277923396090046
+  "peak": 0.00000434915091318544
  },
  "hihat batch 304 (sample 42260): samples": {
-  "sha": "e7ecc0222a0dde03ce3aceb5cc530a1d",
+  "sha": "18bb6f9b725fc935da92a2c604232c66",
   "n": 1,
-  "peak": 0.0000015763994269946124
+  "peak": 0.0000015693759678470087
  },
  "hihat batch 304 (sample 42260): state": {
-  "sha": "ab90d0ab58631d372bcbee9fbf5c1467"
+  "sha": "4ce1c0c5612c8720cc312cd7c6ca4b9e"
  },
  "hihat batch 305 (sample 42261): samples": {
-  "sha": "f8bbfdf37f4f6b1b0791cef445b438b4",
+  "sha": "6fd6a03e4a15224f7e48e21fa06bcb8f",
   "n": 90,
-  "peak": 0.0000018296020698471693
+  "peak": 0.000001875563498288102
  },
  "hihat batch 306 (sample 42351): samples": {
-  "sha": "5c1f8b2694ba6ce746ee602e31bdb1bf",
+  "sha": "6f2d2bc4cdbafe98e54c547d5ddab93b",
   "n": 128,
-  "peak": 0.0000028671061045315582
+  "peak": 0.0000028938129617017694
  },
  "hihat batch 307 (sample 42479): samples": {
-  "sha": "3202039d086e6c257b5b18c18654305c",
+  "sha": "a03141ae6ff3a8cc7e3405aee181c662",
   "n": 333,
-  "peak": 0.0000028354702408250887
+  "peak": 0.000002867822104235529
  },
  "hihat batch 308 (sample 42812): samples": {
-  "sha": "2822827136fc7f1d8890d4ed6d347731",
+  "sha": "d1b6579848017d6c4d6752d40a6a0aa5",
   "n": 128,
-  "peak": 8.003167977221892e-7
+  "peak": 7.743964260953362e-7
  },
  "hihat batch 309 (sample 42940): samples": {
-  "sha": "8324919530e0dc29be02d796ffa76505",
+  "sha": "796ea77a29bfc0865f66c177c562e32b",
   "n": 37,
-  "peak": 6.45102147700527e-7
+  "peak": 6.239421850295912e-7
  },
  "hihat batch 31 (sample 4313): samples": {
-  "sha": "07035417f050ebee6df5760d88a45c36",
+  "sha": "af3e5afc5c6141b5c00cb5347ade348b",
   "n": 1,
-  "peak": 0.0000025839597128651803
+  "peak": 0.0000025903284495143453
  },
  "hihat batch 310 (sample 42977): samples": {
-  "sha": "75576b222c6ec9f219b3fbc3648d8a8f",
+  "sha": "0e0de1b6541b0f6b0a68480c9876a42a",
   "n": 256,
-  "peak": 0.000001575619194227329
+  "peak": 0.0000015954382206473383
  },
  "hihat batch 311 (sample 43233): samples": {
-  "sha": "935f76142caabe9262e367a12860a802",
+  "sha": "7b6d87ec8cea89c43ae058304ecc2284",
   "n": 1,
-  "peak": 5.445847364171641e-7
+  "peak": 5.287488420435693e-7
  },
  "hihat batch 312 (sample 43234): samples": {
-  "sha": "de7d82649a849d90c95cddf04753acaa",
+  "sha": "81abd08de669067ce5939cd3d9be0366",
   "n": 90,
-  "peak": 0.0000026086202069564024
+  "peak": 0.0000026159043500229018
  },
  "hihat batch 313 (sample 43324): samples": {
-  "sha": "00ed98652d3825712c5564e7bebff3c8",
+  "sha": "8bfa6237f7f6d342408c894208814dc9",
   "n": 128,
-  "peak": 0.0000020298693925724365
+  "peak": 0.0000020000950371468207
  },
  "hihat batch 314 (sample 43452): samples": {
-  "sha": "5e3bbe511396be4db20ab0c2e358e179",
+  "sha": "f1ab58be46403145d5d47ddfc601ff9f",
   "n": 333,
-  "peak": 0.000004204956439934904
+  "peak": 0.0000042119586396438535
  },
  "hihat batch 315 (sample 43785): samples": {
-  "sha": "c55842ac45a72b85a069fc06e8e7e775",
+  "sha": "856576f6022409038d9c5a1d04c7d0c7",
   "n": 128,
-  "peak": 0.0000043258141886326484
+  "peak": 0.00000431336457040743
  },
  "hihat batch 316 (sample 43913): samples": {
-  "sha": "7ae6ff4fe4918bf22d1adb7e3340f0cc",
+  "sha": "bffd0184b8c82097bba619846cd049c5",
   "n": 37,
-  "peak": 0.0000031281422252504854
+  "peak": 0.000003108968030574033
  },
  "hihat batch 317 (sample 43950): samples": {
-  "sha": "be7da5068266b04cf20ac035da34a089",
+  "sha": "7eda157ad4be39f08382a13ac7338d1c",
   "n": 256,
-  "peak": 0.00000546532010048395
+  "peak": 0.0000054639654081256595
  },
  "hihat batch 318 (sample 44206): samples": {
-  "sha": "ebc27ba57787b27db19aaf5de71fd070",
+  "sha": "6b938fada2b7c6db914d21aac54f1146",
   "n": 1,
-  "peak": 0.0000034743413834803505
+  "peak": 0.0000034941160720336484
  },
  "hihat batch 319 (sample 44207): samples": {
-  "sha": "18f048f036b63834f3e58f17301562fc",
+  "sha": "f42a098616b2c6ee1cf9ea2a8ef0f965",
   "n": 90,
-  "peak": 0.0000060369297898432706
+  "peak": 0.000006033556473994395
  },
  "hihat batch 32 (sample 4314): samples": {
-  "sha": "c4ad17fe2489caef9761f92d6d38b258",
+  "sha": "3092e34993406dca5f14389e8e839857",
   "n": 90,
-  "peak": 0.000009910535482049454
+  "peak": 0.00000989987347566057
  },
  "hihat batch 32 (sample 4314): state": {
-  "sha": "4b1d68cdc509f2c01cf98e182b01304c"
+  "sha": "214ed5b6a05de3eb72a1d27594dec25e"
  },
  "hihat batch 320 (sample 44297): samples": {
-  "sha": "e2c99581c02f77d548ca910c278c6513",
+  "sha": "6181fc6b743988a1854700a7302c0b74",
   "n": 128,
-  "peak": 0.000005913479981245473
+  "peak": 0.00000589704723097384
  },
  "hihat batch 320 (sample 44297): state": {
-  "sha": "c9a2ca5729c195541d2ec5d4a4eb17e7"
+  "sha": "06c55a47f3bfcbc0f607368627a024e4"
  },
  "hihat batch 321 (sample 44425): samples": {
-  "sha": "6d912f27381905d1d3665f924105b071",
+  "sha": "fd9df516d859da9e868b51392c6fb6bc",
   "n": 333,
-  "peak": 0.000006015711278450908
+  "peak": 0.0000060142479014757555
  },
  "hihat batch 322 (sample 44758): samples": {
-  "sha": "e3b58592f2aa223c84f447970a918fb8",
+  "sha": "f158aca6c90026eb7a3a04d8393aad6d",
   "n": 128,
-  "peak": 0.000006039696472726064
+  "peak": 0.000006036981176293921
  },
  "hihat batch 323 (sample 44886): samples": {
-  "sha": "99a71fddfddee9c4f7fae0e99c3727d0",
+  "sha": "0837bccaec487aa2812e3d1db0bb9ddb",
   "n": 37,
-  "peak": 0.0000025885638024192303
+  "peak": 0.0000025708416160341585
  },
  "hihat batch 324 (sample 44923): samples": {
-  "sha": "2bc57568dcf6399bcb297c17032c1405",
+  "sha": "dc61c70a91bbca81e98a36eee2043012",
   "n": 256,
-  "peak": 0.000005714518920285627
+  "peak": 0.000005707898708351422
  },
  "hihat batch 325 (sample 45179): samples": {
-  "sha": "274cb6ce3ee21c7eecf316410010a92c",
+  "sha": "95b183e43f68ea755be8d6acedd5f7ab",
   "n": 1,
-  "peak": 0.0000010733427870945889
+  "peak": 0.0000010935665386568871
  },
  "hihat batch 326 (sample 45180): samples": {
-  "sha": "bc9be79581b71049924c7e9a84c331c2",
+  "sha": "9478db5d33174fae00a39d0daf969add",
   "n": 90,
-  "peak": 0.0000033441656341892667
+  "peak": 0.000003329622586534242
  },
  "hihat batch 327 (sample 45270): samples": {
-  "sha": "d1d52b2235eebefc109e5c51f3606387",
+  "sha": "3c2fb9e814c3da85d352c87a35ef56b5",
   "n": 128,
-  "peak": 0.000005314497229846893
+  "peak": 0.000005308807885739952
  },
  "hihat batch 328 (sample 45398): samples": {
-  "sha": "d6c33a17cac4301d6eadb60279ea63fb",
+  "sha": "392ebe74bb7a06a6eab5db0aa3f2a079",
   "n": 333,
-  "peak": 0.0000045618876356456894
+  "peak": 0.000004551219262793893
  },
  "hihat batch 329 (sample 45731): samples": {
-  "sha": "acb8001fc8e99c0948f926cd2bad8455",
+  "sha": "28fb38067ce4fb30226c18ed4d84139e",
   "n": 128,
-  "peak": 0.000003149924623357947
+  "peak": 0.000003135447968816152
  },
  "hihat batch 33 (sample 4404): samples": {
-  "sha": "7f2396b1d704d999321704642a46aa69",
+  "sha": "c88bb34fd7bcb5e45d21b45c753c8a45",
   "n": 128,
-  "peak": 0.000012497263014665805
+  "peak": 0.00001251222420250997
  },
  "hihat batch 330 (sample 45859): samples": {
-  "sha": "eb568cb54f7e860e5cb69aaf7bb48860",
+  "sha": "6ee890ac0c547c885c038288bbddd3c0",
   "n": 37,
-  "peak": 0.000002495538410585141
+  "peak": 0.0000025274287054344313
  },
  "hihat batch 331 (sample 45896): samples": {
-  "sha": "6e39ac7e9506701cd15814434b451b6d",
+  "sha": "f32a78f0d1727177d3e5fd79b7088d0e",
   "n": 256,
-  "peak": 0.000003093354052907671
+  "peak": 0.0000030785879516770365
  },
  "hihat batch 332 (sample 46152): samples": {
-  "sha": "03dbd3fba3b040fe2610c81c62e8cf66",
+  "sha": "b92c08bf7d05f1d53ec13982a1c9ea71",
   "n": 1,
-  "peak": 0.0000019112326299364213
+  "peak": 0.000001922880528582027
  },
  "hihat batch 333 (sample 46153): samples": {
-  "sha": "b97b4d1e12bf2b4835bb2ba08b7b6361",
+  "sha": "f4fa307b11f4948dcfb12b7a5e172e4a",
   "n": 90,
-  "peak": 0.0000025637782528065145
+  "peak": 0.0000025777198970899917
  },
  "hihat batch 334 (sample 46243): samples": {
-  "sha": "01282409326b42a4f569ed2eb0a293a6",
+  "sha": "9bac309b84b0f302da58ed07de1f0594",
   "n": 128,
-  "peak": 0.0000021365749489632435
+  "peak": 0.000002151394028260256
  },
  "hihat batch 335 (sample 46371): samples": {
-  "sha": "ec324c0d96d2e697f0c75887b204a6a8",
+  "sha": "cbcba07f37f8bb9031380caed5b81f3c",
   "n": 333,
-  "peak": 0.0000030195167255442357
+  "peak": 0.000003002003950314247
  },
  "hihat batch 336 (sample 46704): samples": {
-  "sha": "0f2e405d5359c609c58b282bf9868f70",
+  "sha": "bb59a81b6024afcf434fd83b5934a4d3",
   "n": 128,
-  "peak": 0.0000040631693991599604
+  "peak": 0.000004048888058605371
  },
  "hihat batch 336 (sample 46704): state": {
-  "sha": "93babccc75a2ad723adb6c419a647862"
+  "sha": "b2959668c9ac68cb25ece6bd7dbc53b3"
  },
  "hihat batch 337 (sample 46832): samples": {
-  "sha": "c529d60fcf068da472c45caefd0cf0f9",
+  "sha": "999add3ac2c3980feda7c82a29812324",
   "n": 37,
-  "peak": 0.000002830153334798524
+  "peak": 0.0000028260301405680366
  },
  "hihat batch 338 (sample 46869): samples": {
-  "sha": "28dd76b9dbea982f27a7cac7e3d6f112",
+  "sha": "ec6a58c38f41984e378af3a8a975e0c7",
   "n": 256,
-  "peak": 0.000004896498921880266
+  "peak": 0.000004902906766801607
  },
  "hihat batch 339 (sample 47125): samples": {
-  "sha": "0e3ff701135a3a828c5d1ace584336f3",
+  "sha": "ddcc4b9b90fe1c74a132ae8237cf247a",
   "n": 1,
-  "peak": 0.0000025886499770422233
+  "peak": 0.0000026003492621384794
  },
  "hihat batch 34 (sample 4532): samples": {
-  "sha": "6d0ebebfb718ff13fd87e8252fe586aa",
+  "sha": "234202de19b5ea8b01ade4e9f16f1dda",
   "n": 333,
-  "peak": 0.000013654791473527439
+  "peak": 0.000013649798347614706
  },
  "hihat batch 340 (sample 47126): samples": {
-  "sha": "f9ba673600ae80db4add9504b6a07038",
+  "sha": "e1bf6aa150d214c72fbbda64cdea12d1",
   "n": 90,
-  "peak": 0.0000024896489776438102
+  "peak": 0.0000024822718387440545
  },
  "hihat batch 341 (sample 47216): samples": {
-  "sha": "816b6ec6091047d2043b1c2e662abfa9",
+  "sha": "a2fb98f03d79d388bdf02f9edc30a0e3",
   "n": 128,
-  "peak": 0.000005719991804653546
+  "peak": 0.000005720621629734524
  },
  "hihat batch 342 (sample 47344): samples": {
-  "sha": "ac7fb7bf2b8577ee800de3bfa54b1e2b",
+  "sha": "3ca651c73b72e7144cacb5839851efd4",
   "n": 333,
-  "peak": 0.000006460586519096978
+  "peak": 0.0000064508112700423226
  },
  "hihat batch 343 (sample 47677): samples": {
-  "sha": "8d44e3bf854a4a96fb603a8a8d1bfb58",
+  "sha": "2b83201358de5c6d777587458b35860c",
   "n": 128,
-  "peak": 0.000005433733804238727
+  "peak": 0.000005426309144240804
  },
  "hihat batch 344 (sample 47805): samples": {
-  "sha": "8e58bd889548e64319c0e27f525e16c5",
+  "sha": "3f371a9b899c70edc1782b566e510205",
   "n": 37,
-  "peak": 0.0000062675321714777965
+  "peak": 0.000006281527475948678
  },
  "hihat batch 345 (sample 47842): samples": {
-  "sha": "eb9c8071814b18c9c5a7e35497c19af9",
+  "sha": "debae4830ead9965884520d6dd50e9a5",
   "n": 158,
-  "peak": 0.000005945014891040046
+  "peak": 0.000005965665422991151
  },
  "hihat batch 35 (sample 4865): samples": {
-  "sha": "1c4e6e015bee15d6a2495a060487158f",
+  "sha": "01abd4ecc7c55a4b6b6821be8b8027b3",
   "n": 128,
-  "peak": 0.000008833060746837873
+  "peak": 0.000008851426173350774
  },
  "hihat batch 36 (sample 4993): samples": {
-  "sha": "8adef5f7a5ffb4482fd6174ed7c1c6ab",
+  "sha": "7c9cd8cbcb40ad1e5ee33ee326ea6ad5",
   "n": 37,
-  "peak": 0.00000888182876224164
+  "peak": 0.000008878307198756374
  },
  "hihat batch 37 (sample 5030): samples": {
-  "sha": "c7138601553274de6e849acebb311ef9",
+  "sha": "5639c8f76da11c0661dcc2dfa6cc90e5",
   "n": 256,
-  "peak": 0.00001517277087259572
+  "peak": 0.000015164259821176529
  },
  "hihat batch 38 (sample 5286): samples": {
-  "sha": "38d1ac9d85d04d0519e390681f423718",
+  "sha": "50e49940e8f70ba926474ab014124161",
   "n": 1,
-  "peak": 0.000011985011042270344
+  "peak": 0.000011987578545813449
  },
  "hihat batch 39 (sample 5287): samples": {
-  "sha": "44ba4fcc87e805a8ea500b65c9dba956",
+  "sha": "053bd1f986d380e1b6dadd6694327d85",
   "n": 90,
-  "peak": 0.000015271343727363274
+  "peak": 0.000015271600204869173
  },
  "hihat batch 4 (sample 422): samples": {
-  "sha": "6b7d0260225c537f0ebb2d714bd3069c",
+  "sha": "5f685245499764b89e31d036ec1f2bca",
   "n": 90,
-  "peak": 0.000017662965547060594
+  "peak": 0.00001766238347045146
  },
  "hihat batch 40 (sample 5377): samples": {
-  "sha": "3fb1d0abf59de685a9492b2ec1ad6afb",
+  "sha": "d54272367c307a04217d5a438fd935f7",
   "n": 128,
-  "peak": 0.0000162711748998845
+  "peak": 0.00001625495497137308
  },
  "hihat batch 41 (sample 5505): samples": {
-  "sha": "fc5869aca6904a9a023823e061f56c94",
+  "sha": "71ec2e0dbb5afa0a639670de01dbfc53",
   "n": 333,
-  "peak": 0.000014710224604641553
+  "peak": 0.000014697538972541224
  },
  "hihat batch 42 (sample 5838): samples": {
-  "sha": "c47cd4c5f76ba40c1be87e040b1fa61c",
+  "sha": "e9a2a4024f2b6130e8c5ac9fc4f3c27d",
   "n": 128,
-  "peak": 0.000013724735254072584
+  "peak": 0.000013710126040678006
  },
  "hihat batch 43 (sample 5966): samples": {
-  "sha": "9692b441b8de250433ba7d5d8702f81d",
+  "sha": "55fb1ab162c5e055dc9239f7fc67ba77",
   "n": 37,
-  "peak": 0.000013742550436290912
+  "peak": 0.00001373378745483933
  },
  "hihat batch 44 (sample 6003): samples": {
-  "sha": "b1990d9f5cf0996f133cf4a027cd9919",
+  "sha": "2220a0567ecf2338bc4dd8fb0d50cc30",
   "n": 256,
-  "peak": 0.0000184071122930618
+  "peak": 0.000018414077203487977
  },
  "hihat batch 45 (sample 6259): samples": {
-  "sha": "d7c1c8968fb6d3e46805ee4e24a1e4a7",
+  "sha": "bdbd8a71ecf4a4caa85b3734da959e40",
   "n": 1,
-  "peak": 0.000014045419447938912
+  "peak": 0.000014051312064111698
  },
  "hihat batch 46 (sample 6260): samples": {
-  "sha": "bceeeefdee1453f92b748a31283492ad",
+  "sha": "c865af8a93afbd5cfdb6712601036a4a",
   "n": 90,
-  "peak": 0.000016777046766947024
+  "peak": 0.00001677819454926066
  },
  "hihat batch 47 (sample 6350): samples": {
-  "sha": "a200a8b8697f7521fe9b12a947fe3fc5",
+  "sha": "1447b7ce2886df29886acd4009700d0e",
   "n": 128,
-  "peak": 0.000011437805369496346
+  "peak": 0.000011442859431554098
  },
  "hihat batch 48 (sample 6478): samples": {
-  "sha": "77889f4fa4328007cab3f0a379fdf4fa",
+  "sha": "af3f2ed72be2f28c5aa74cf8d425f14d",
   "n": 333,
-  "peak": 0.000020476061763474718
+  "peak": 0.000020480114471865818
  },
  "hihat batch 48 (sample 6478): state": {
-  "sha": "3607239bee9d4c202df7d6dc7fa22aa0"
+  "sha": "bf15510835473f01c4505e5a079e981f"
  },
  "hihat batch 49 (sample 6811): samples": {
-  "sha": "d9b7c2b2b584fda277cecb2071c5453d",
+  "sha": "14513978ada7ac653e0847a43886f33f",
   "n": 128,
-  "peak": 0.000014856964298815
+  "peak": 0.000014840443327557296
  },
  "hihat batch 5 (sample 512): samples": {
-  "sha": "30f4bf0fa692490327a19584a7dacfd7",
+  "sha": "b4ebf9ee2799d0c64019a9257461b66a",
   "n": 128,
-  "peak": 0.000030321702070068568
+  "peak": 0.000030322382372105494
  },
  "hihat batch 50 (sample 6939): samples": {
-  "sha": "d60814d778d7bc05da1655fd921f4a7b",
+  "sha": "c1ebcedb4a36b3e23773b1a95b30ea91",
   "n": 37,
-  "peak": 0.000014706902220495977
+  "peak": 0.000014718178135808557
  },
  "hihat batch 51 (sample 6976): samples": {
-  "sha": "52cdfdfe8d0eed2536de4cf04e36d33d",
+  "sha": "67246636a08a286c68dd9751979183e6",
   "n": 256,
-  "peak": 0.000011477867701614741
+  "peak": 0.000011467879630799871
  },
  "hihat batch 52 (sample 7232): samples": {
-  "sha": "f69acc5f87f98f6c4a555b30d1c33d2e",
+  "sha": "8e0ace0b168d59b510d30ae8e13182f1",
   "n": 1,
-  "peak": 0.000006113022664067103
+  "peak": 0.000006108058641984826
  },
  "hihat batch 53 (sample 7233): samples": {
-  "sha": "ee3c1ca88539246b8955beb8b42fa9a7",
+  "sha": "d29bc5937b2436bab96ec3d511d2489b",
   "n": 90,
-  "peak": 0.000012515053640527185
+  "peak": 0.000012521942153398413
  },
  "hihat batch 54 (sample 7323): samples": {
-  "sha": "443269b394fac3916ee3b55c49caf4e0",
+  "sha": "a272a940f2f88113c16d3f95025b1706",
   "n": 128,
-  "peak": 0.000013412514817900956
+  "peak": 0.000013420533832686488
  },
  "hihat batch 55 (sample 7451): samples": {
-  "sha": "cfeb6ccbbf956a553d9fbc3e66b56b5b",
+  "sha": "d497529b282e629d5e8d79b2c9388807",
   "n": 333,
-  "peak": 0.000015456411347258836
+  "peak": 0.000015464534953935072
  },
  "hihat batch 56 (sample 7784): samples": {
-  "sha": "e0226fc8b4027e8ae791a235547ea11d",
+  "sha": "85da7186717a82c58a67e8b41a68230c",
   "n": 128,
-  "peak": 0.000008002339200174902
+  "peak": 0.000007984868716448545
  },
  "hihat batch 57 (sample 7912): samples": {
-  "sha": "763ae917ba2a1db2a987fcf4d980f279",
+  "sha": "e5c187a7bbfc322eb90a4dc3281b8924",
   "n": 37,
-  "peak": 0.000006779216164432
+  "peak": 0.000006785573532397393
  },
  "hihat batch 58 (sample 7949): samples": {
-  "sha": "af6a72d4757b94ed57905bce0433670f",
+  "sha": "0da21cab9203a1c4868aa28adbc2aea0",
   "n": 256,
-  "peak": 0.000008618187166575808
+  "peak": 0.000008614275429863483
  },
  "hihat batch 59 (sample 8205): samples": {
-  "sha": "06b14fec5265783fd805e8f9105fefd1",
+  "sha": "44b477741bf551d9b2c750e5557bc68f",
   "n": 1,
-  "peak": 0.0000020023351225972874
+  "peak": 0.0000019911633444280596
  },
  "hihat batch 6 (sample 640): samples": {
-  "sha": "daaa6254db50eb425d2596960f360c7f",
+  "sha": "a5a6b423e9f9da88f7ce837053901c0c",
   "n": 333,
-  "peak": 0.000031569667044095695
+  "peak": 0.000031565414246870205
  },
  "hihat batch 60 (sample 8206): samples": {
-  "sha": "553dfcc157240f2b9b8e42c38f22a89e",
+  "sha": "20ef8eae47fb93860e44a7d211fd34b8",
   "n": 90,
-  "peak": 0.000008103690561256371
+  "peak": 0.000008092605639831163
  },
  "hihat batch 61 (sample 8296): samples": {
-  "sha": "72eecf0536187aac7cb0350384f20bf2",
+  "sha": "5b55ffed71990cf69e0c7eadccf19eb1",
   "n": 128,
-  "peak": 0.0000069791531132068485
+  "peak": 0.00000697188988851849
  },
  "hihat batch 62 (sample 8424): samples": {
-  "sha": "dee86ef6afbd535d740340da265b087b",
+  "sha": "985c7a2dac6d6409913b1e178a995ccc",
   "n": 333,
-  "peak": 0.000007995170562935527
+  "peak": 0.00000798582550487481
  },
  "hihat batch 63 (sample 8757): samples": {
-  "sha": "896c17c87cc5ecfe18c7c2cd7490a57f",
+  "sha": "6c3f13de8ed79130b2a801b56de73c4d",
   "n": 128,
-  "peak": 0.000005389163106883643
+  "peak": 0.000005399637757363962
  },
  "hihat batch 64 (sample 8885): samples": {
-  "sha": "6ff6128bc3066f92f2d6406a401394dc",
+  "sha": "c4926f8c920663d7e8a02b30b92513d1",
   "n": 37,
-  "peak": 0.000005527370376512408
+  "peak": 0.00000553045447304612
  },
  "hihat batch 64 (sample 8885): state": {
-  "sha": "1b3dd45b6482b07a19e9d51caba3004e"
+  "sha": "ca5331f99732405fc41396a8cddd1bd3"
  },
  "hihat batch 65 (sample 8922): samples": {
-  "sha": "10b4f6b3f5adcc47da0000b5471dec4a",
+  "sha": "8112bcea65ca9465744c7d5931848941",
   "n": 256,
-  "peak": 0.00000546555065739085
+  "peak": 0.0000054676138461218216
  },
  "hihat batch 66 (sample 9178): samples": {
-  "sha": "0491c8ab6fe2c324c27b339ed1d68d23",
+  "sha": "a95248b93c8d5c068f99017ae2a4bcd0",
   "n": 1,
-  "peak": 0.000002322460659343051
+  "peak": 0.0000023113082079362357
  },
  "hihat batch 67 (sample 9179): samples": {
-  "sha": "8df943ddc25c0b3480bb8c5c707df392",
+  "sha": "6efa0e70e9690ee99697d86c1ba60714",
   "n": 90,
-  "peak": 0.0000036188564536132617
+  "peak": 0.0000036113492569711525
  },
  "hihat batch 68 (sample 9269): samples": {
-  "sha": "9994ea04988f69a743a23111a9797684",
+  "sha": "8a3ccee5bd297f3e77dcf96dccae6a20",
   "n": 128,
-  "peak": 0.000004658118541556178
+  "peak": 0.00000464070353700663
  },
  "hihat batch 69 (sample 9397): samples": {
-  "sha": "756f11d39032675595022e6fffc5e5f9",
+  "sha": "e72ae3391d76293a049d4e77d0b69515",
   "n": 333,
-  "peak": 0.000004258919034327846
+  "peak": 0.000004247223841957748
  },
  "hihat batch 7 (sample 973): samples": {
-  "sha": "4b1b340cac72970e48061faaa92730dc",
+  "sha": "1dd6a1634bfb99af4821f33dd8962232",
   "n": 128,
-  "peak": 0.000019849796444759704
+  "peak": 0.000019845983842969872
  },
  "hihat batch 70 (sample 9730): samples": {
-  "sha": "0c4fa96390eff432a210d88a64b5036a",
+  "sha": "fa540b2f45381501a8de735fec958d92",
   "n": 128,
-  "peak": 0.000004016503680759342
+  "peak": 0.000004015615559183061
  },
  "hihat batch 71 (sample 9858): samples": {
-  "sha": "5745e4939b4225d7647802fe1ff47881",
+  "sha": "8f270ab28dd64f64a391726d9951f8a0",
   "n": 37,
-  "peak": 0.0000029771133540634764
+  "peak": 0.000002989359245475498
  },
  "hihat batch 72 (sample 9895): samples": {
-  "sha": "5c48a49710b3ace2f5b74330c4e66e71",
+  "sha": "5f72d9eb4566f3eb2e2c6e7bc349a9dc",
   "n": 256,
-  "peak": 0.000004805986463907175
+  "peak": 0.000004798267582373228
  },
  "hihat batch 73 (sample 10151): samples": {
-  "sha": "ab9082b81d874b9d5c9473267a465c6c",
+  "sha": "ab9621c2470a5f42e9c6ef8950011f2f",
   "n": 1,
-  "peak": 0.0000014542019926011562
+  "peak": 0.000001448613829779788
  },
  "hihat batch 74 (sample 10152): samples": {
-  "sha": "784bcfa78abbee32c87086c7a5d49f24",
+  "sha": "98e2d96d4b09f3595626e5b4e0e9b26b",
   "n": 90,
-  "peak": 0.0000024751361706876196
+  "peak": 0.0000024813448362692725
  },
  "hihat batch 75 (sample 10242): samples": {
-  "sha": "35ced7be142deecbe4e417228676e58b",
+  "sha": "00ec685123bd9dfe7329c3654c777c5a",
   "n": 128,
-  "peak": 0.000004392648406792432
+  "peak": 0.000004378472567623248
  },
  "hihat batch 76 (sample 10370): samples": {
-  "sha": "b8ec3504efaa27c2b447df8846a7cc9b",
+  "sha": "db1b88bcf0b8e83f6bb472b8869a8d7f",
   "n": 333,
-  "peak": 0.000004833447292185156
+  "peak": 0.000004830100351682631
  },
  "hihat batch 77 (sample 10703): samples": {
-  "sha": "3749a5145a2bef10a7ab362de45b0e7d",
+  "sha": "bc7770641190e2ce18326f7d5b8ae83d",
   "n": 128,
-  "peak": 0.000004064926997671137
+  "peak": 0.000004061221716256114
  },
  "hihat batch 78 (sample 10831): samples": {
-  "sha": "d48b7969c4c97f42d510608be109ea9e",
+  "sha": "2ad8c45d5d931769f3428cd73e7c653e",
   "n": 37,
-  "peak": 0.00000363308845408028
+  "peak": 0.000003633530241131666
  },
  "hihat batch 79 (sample 10868): samples": {
-  "sha": "19593958b68078070dbd31224e3b71f8",
+  "sha": "d15e9b0535f33e93ff01e95753fc4a73",
   "n": 256,
-  "peak": 0.000003793294354181853
+  "peak": 0.0000037947545479255496
  },
  "hihat batch 8 (sample 1101): samples": {
-  "sha": "a677d22845cb6b48d2fd775fa815bdd1",
+  "sha": "89392b17955ebeaf192c7d9745619624",
   "n": 37,
-  "peak": 0.00002180443516408559
+  "peak": 0.000021798288798891008
  },
  "hihat batch 80 (sample 11124): samples": {
-  "sha": "9fe477969cfa061b1ba66a6c512cf9f8",
+  "sha": "a8c81973250ac5ff23ae8a3520576798",
   "n": 1,
-  "peak": 0.000001115071540880308
+  "peak": 0.0000011070582104366622
  },
  "hihat batch 80 (sample 11124): state": {
-  "sha": "eb6ec9ab90b1ff58af91b00a20363c68"
+  "sha": "5129cb459b2c5d62b47704e12b5c5c43"
  },
  "hihat batch 81 (sample 11125): samples": {
-  "sha": "5872e5f6da209b6f5e19e3fb9471d38a",
+  "sha": "fdc4a569f69adc8ec0b2ab2ad8122d00",
   "n": 90,
-  "peak": 0.000002504648591639125
+  "peak": 0.000002499820539014763
  },
  "hihat batch 82 (sample 11215): samples": {
-  "sha": "05295291567602f6f6ad0c16c544dca6",
+  "sha": "6bd5b5afa7973b1a01cf44df04ee20ec",
   "n": 128,
-  "peak": 0.0000032286661735270172
+  "peak": 0.000003231813707316178
  },
  "hihat batch 83 (sample 11343): samples": {
-  "sha": "f5f0c4cb3f63c6e3b6a0e064064b3971",
+  "sha": "0520c60f1aa8bc7029cdfd21df035bb4",
   "n": 333,
-  "peak": 0.000003844834736810299
+  "peak": 0.000003850435405183816
  },
  "hihat batch 84 (sample 11676): samples": {
-  "sha": "e304ee82510d12ae2fe95b1027e652d6",
+  "sha": "c1627c27b8aee92c05305fb09402412d",
   "n": 128,
-  "peak": 0.000003027053708137828
+  "peak": 0.000003024443230970064
  },
  "hihat batch 85 (sample 11804): samples": {
-  "sha": "07caa9ceda4b10b6387a83b5e633584c",
+  "sha": "8471bf27ece68d127ea15e417113f598",
   "n": 37,
-  "peak": 0.0000032068364816950634
+  "peak": 0.0000031947033676260617
  },
  "hihat batch 86 (sample 11841): samples": {
-  "sha": "cde0584e2bcc25bd5426612b077d1c01",
+  "sha": "66185f81263137789c5646070fb1fb8f",
   "n": 256,
-  "peak": 0.0000029855798402422806
+  "peak": 0.000002994976057379972
  },
  "hihat batch 87 (sample 12097): samples": {
-  "sha": "42579303cb06602f10d75d7618b718e3",
+  "sha": "0630b7fab5c398201c232892afcabcc5",
   "n": 1,
-  "peak": 0.0000013327386341188685
+  "peak": 0.0000013285649629324325
  },
  "hihat batch 88 (sample 12098): samples": {
-  "sha": "ac472b0f5aa231b4f7617025b90d42b3",
+  "sha": "d63ff36e056fd2565acaa34662f6b592",
   "n": 90,
-  "peak": 0.0000028336232844594633
+  "peak": 0.0000028267174911889015
  },
  "hihat batch 89 (sample 12188): samples": {
-  "sha": "83cbf9ab1c3654911f547bfdb7ad3b1c",
+  "sha": "bee9c4d0652cbb2d3d57fe6ac51ac235",
   "n": 128,
-  "peak": 0.0000026088412141689332
+  "peak": 0.0000026101572530023986
  },
  "hihat batch 9 (sample 1138): samples": {
-  "sha": "f88a6b8554d5f5b7a4c03d5ea998ab57",
+  "sha": "891230244c015972b2d685694bde57e6",
   "n": 256,
-  "peak": 0.000018498625649954192
+  "peak": 0.000018497081327950582
  },
  "hihat batch 90 (sample 12316): samples": {
-  "sha": "0093be997c74b4822a579e0fb1849ed2",
+  "sha": "72d9a95cf282dc420a716051b886b54c",
   "n": 333,
-  "peak": 0.00000323115045830491
+  "peak": 0.000003234262294427026
  },
  "hihat batch 91 (sample 12649): samples": {
-  "sha": "676771703bced0dabef230e9bdd99ff1",
+  "sha": "d9ea132bca1175be56dc789694a546c7",
   "n": 128,
-  "peak": 0.000003602244532885379
+  "peak": 0.0000036041931252839277
  },
  "hihat batch 92 (sample 12777): samples": {
-  "sha": "d5378f47a1567dc3e3bfbc6751da239c",
+  "sha": "ad95eb489e94c6df38b0b6a5f72b3b8d",
   "n": 37,
-  "peak": 0.0000015080975117598427
+  "peak": 0.00000149656921166752
  },
  "hihat batch 93 (sample 12814): samples": {
-  "sha": "f354929075509d2a38764d0f4fa6e729",
+  "sha": "6435909bd9dc184db1e1a53fc10ee0e0",
   "n": 256,
-  "peak": 0.0000030365392831299687
+  "peak": 0.0000030279395559773548
  },
  "hihat batch 94 (sample 13070): samples": {
-  "sha": "45d9fd3687c211f2cf87dbebd144c937",
+  "sha": "906169741ee1ae68b9879a7a8037892f",
   "n": 1,
-  "peak": 8.930414878705051e-7
+  "peak": 8.819724257591588e-7
  },
  "hihat batch 95 (sample 13071): samples": {
-  "sha": "dea397774d5c9c8bd9773bf9db9e5045",
+  "sha": "76d0a21de8cab2b4b7d845adce4aa72b",
   "n": 90,
-  "peak": 0.0000017331650496998918
+  "peak": 0.0000017326825627606013
  },
  "hihat batch 96 (sample 13161): samples": {
-  "sha": "4d14ad450d2525e767a95e6c04af1b04",
+  "sha": "d9647c5364b7270f176966af961ce808",
   "n": 128,
-  "peak": 0.000002687283995328471
+  "peak": 0.000002685056642803829
  },
  "hihat batch 96 (sample 13161): state": {
-  "sha": "fea5d0658b953b77f850003dba98b7e8"
+  "sha": "83b9f1e84d6dd2852667d6bc8aa07e11"
  },
  "hihat batch 97 (sample 13289): samples": {
-  "sha": "ce8c9075fd311a6b869333501aa0858a",
+  "sha": "c0610883bd17e50fec4fb877b44f4ad2",
   "n": 333,
-  "peak": 0.000003042364369321149
+  "peak": 0.0000030365515613084426
  },
  "hihat batch 98 (sample 13622): samples": {
-  "sha": "5e58401e8725ac4ef8e6b66ce7ef7234",
+  "sha": "8842437245b586ec57137c95f8afdd0c",
   "n": 128,
-  "peak": 0.0000028956997084605973
+  "peak": 0.000002886871470764163
  },
  "hihat batch 99 (sample 13750): samples": {
-  "sha": "3b644c9748d916662f943ad8198f92da",
+  "sha": "328e0f33597bcccef0b9a98134411005",
   "n": 37,
-  "peak": 0.000002030136329267407
+  "peak": 0.0000020124518869124586
  },
  "hihat just after setState: state": {
-  "sha": "831f15e2e3f6c2eccc199148a25bad21"
+  "sha": "beee7c087aca9746f0593bc9232e33e3"
  },
  "hihat the end: state": {
-  "sha": "831f15e2e3f6c2eccc199148a25bad21"
+  "sha": "beee7c087aca9746f0593bc9232e33e3"
  }
 }

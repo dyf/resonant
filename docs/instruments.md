@@ -37,6 +37,9 @@ default thickness whatever the rate, and whole steps per sample only round that
 up. The drum takes
 one step per sample, so for it a lower rate is proportionally cheaper.
 
+A CPU does better on the cymbals' and hi-hat's coarser grids, those it plays live: one step a sample, with the bending
+corrected for it ("One long step", under The crash and the ride). There a lower rate is cheaper too, until a cymbal takes two.
+
 ## The snare
 
 The kick's two-head model (below) at a 14" snare's size (`instruments/snare.js`): a struck head, a bottom head of thin
@@ -148,6 +151,15 @@ one update. The Kind control picks which.
   r^n cos nθ, which it bends in freely. So all its other motion is held by a spring, at c · 2H/a² radians a second (c:
   sound in bronze, 3600 m/s). The free shapes up to n = 10 are found once a sample and carried on in a straight line
   between.
+- **One long step** (`Corrected` in `plate_step.hpp`). On a coarse grid a wave a few cells long bends too little for its length, and
+  one too quick for the step makes the scheme blow up, so the stiff bell would set the step for the whole plate. A CPU puts
+  both right at once. The displacement goes through a small stencil before the bending, and what comes out through the same
+  stencil after it, so the bending stays symmetric and nothing is won or lost. Each cell's two weights go by how far a wave gets there
+  in a step (`test/reference/bending_weights.py`): they put its tones nearest the true plate's and hold the shortest waves to what the
+  step can follow. So one step a 48 kHz sample does for what took two or three, and though each is more work the crash on 48² went from 1.9 to 3.4 times real time on a thread. The stick takes four shorter
+  steps to each of the plate's, and the smooth part of the curve is found every fourth sample. When the weights change while it rings (another
+  rate, a turn of Thickness), the plate is moved to where its bend is the same, or it would hiss. The fitted grids (64², the
+  hi-hat's 128²) and the GPU keep the plain bending and its shorter steps.
 - **What it loses:** a little at every frequency, to the metal and the air more as the frequency rises, and to heat
   flowing between the face that is squeezed and the one that is stretched, which levels off once a bend is too quick
   for the heat to cross.
@@ -211,9 +223,9 @@ is filtered and no tone is set: where the cymbals sit is all that differs betwee
   workgroup for each cymbal they swapped their cells through the GPU's memory every step, about a third of the time.) A
   workgroup's memory holds up to 96². On an RTX 5070 Ti the live 72² takes 8.9 ms for each 10.7 ms of sound (the whole
   kit together 9.4), 80² 12 ms.
-- **On a CPU** 72², 36 cells a cymbal, is the least, as the crash's. On a Ryzen 9 9900X it takes about its own time to play on
-  one thread natively and half that on four; the page's WebAssembly takes 1.8 times real time on one thread. Offline
-  renders take 128².
+- **On a CPU** 72², 36 cells a cymbal, is the least, as the crash's, at one long step a sample as a cymbal takes; the air
+  between them takes two or more to each. On a Ryzen 9 9900X one native thread plays it at 2.1 times real time (80² 1.8, 88² 1.5) and four
+  at 3.8; a thread of the page's WebAssembly at 1.12, and 1.35 at 40 kHz. Offline renders take 128².
 - **Pressed, it hisses:** single floats round each cell's place, the coarser the further it is from 0, so a pair held bent
   1.5 mm against each other never quite stops: 53 dB under a stroke on 128², 63 on 72². So with the rod below where they
   touch, that much counts as silence (`silenceAt` in `runtime/include/resonant/sim.hpp`), and the voice goes to sleep.
@@ -390,11 +402,10 @@ does their pickup and rate conversion, so the page does no per-sample work.
   finer grid, or the other engine, where it sounds nearer the offline render (`app/quality.js`, measured) for
   the least CPU, while there is room; overloaded for three seconds (the busiest thread above 90%, or all of them
   above 85%; the GPU busy for more than 95% of the time, by its own clock where the browser tells it), it steps the busiest piece's grid down, moves it
-  (a grid) to the GPU, or lowers the simulation rate, and keeps it so until the engine choice changes. A piece no setting lets a CPU thread play in time is left as it is, and the page says so: the hi-hat
-  without a GPU. On its smallest grid (72×72) one browser thread of a Ryzen 9 9900X makes 0.70 (shut) to 0.79 (open) of the sound in
-  the time it lasts at 48 kHz, and 0.84 to 0.95 at 40 kHz. The grid needs 72,600 steps a second to stay stable, two steps a sample
-  at 36.6 kHz at the least, and that gives 0.93 to 1.04: too little to play without gaps. Fused multiply-add (relaxed SIMD) adds 3 to 7%. More
-  threads would do it, as natively, but they need shared memory, which a browser gives only to pages served with two
+  (a grid) to the GPU, or lowers the simulation rate, and keeps it so until the engine choice changes. A piece no setting lets a CPU thread play in time is left as it is, and the page says so: on
+  a slower computer, the hi-hat without a GPU. On its smallest grid (72×72) one browser thread of a Ryzen 9 9900X plays it at 1.12 times
+  real time at 48 kHz and 1.35 at 40 kHz. With the whole band ringing at once the threads slow each other, and it manages 0.90 at
+  48 kHz. More threads would do it, as natively, but they need shared memory, which a browser gives only to pages served with two
   headers (cross-origin isolation), never to a file opened from disk.
 - **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
   map: kick, snare and side stick and rim shot, the six tom notes (two to each tom), hi-hat closed, open and
@@ -452,8 +463,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
 - The CPU cymbals run in real time only on smaller grids than the GPU's. Every
   grid plays the same plate (its stiffness, losses and stretching per cell scaled
   to its cells' size), so a coarser one keeps the plate's tones and its wash and
-  loses only the tones above its finest wave: above about 11 kHz on 28×28, 18 kHz
-  on 36×36, none under 20 kHz from 44×44. Auto's solver chooses each piece's
+  loses only the tones above its finest wave. Auto's solver chooses each piece's
   backend and grid size for the whole kit, by what each choice sounds like
   (measured against the offline renders, a whistle counted against it) and the
   room the CPU and GPU have, and steps sizes, backends and then the simulation
@@ -462,7 +472,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
   and their dish is a cap curved the same all over, which holds all its stiff motion by one spring. Real ones curve
   unevenly: dished as deep as they are, ours would gather its tones at one pitch, so the fits chose plates only 3 to 4
   mm deep. The bell bends the plate's stiffness, not its shape in the air. One native thread
-  (Ryzen 9 9900X) plays the crash at 2.8, 1.4, 1.1 and 0.7 times real time on 36², 48², 56² and 64², the ride at 2.9, 1.4, 0.9 and 0.6;
+  (Ryzen 9 9900X) plays the crash at 5.0, 3.4, 1.7 and 1.0 times real time on 36², 48², 56² and 64², the ride at 5.1, 3.4, 1.7 and 0.9;
   the GPU (an RTX 5070 Ti) takes about 14 ms for 10.7 ms of a 64² cymbal, so live the page plays them on 48², where the
   whole kit takes 7.2.
 - A native render whose grid is split across threads slows badly when other programs hold some of the

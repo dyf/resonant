@@ -27,14 +27,14 @@ const Layout &layoutOf(int s) {
 API int rs_spec_count() { return int(specs().size()); }
 API const char *rs_spec_id(int s) { return specs()[std::size_t(s)].id.c_str(); }
 // a setting function from names and values (nan: unset), through stepsFor and paramsFor
-API unsigned rs_steps_for(int s, const char *names, const double *v, int n, double fs, double R) {
+API unsigned rs_steps_for(int s, const char *names, const double *v, int n, double fs, double R, int cpu) {
   std::vector<std::string> ns; std::string cur;
   for (const char *c = names;; c++) { if (*c == ',' || !*c) { ns.push_back(cur); cur.clear(); if (!*c) break; } else cur += *c; }
   const Setting ui = [&](std::string_view k) -> std::optional<double> {
     for (int i = 0; i < n; i++) if (ns[std::size_t(i)] == k && v[i] == v[i]) return v[i];
     return std::nullopt;
   };
-  return stepsFor(specs()[std::size_t(s)], ui, fs, R);
+  return (cpu ? cpuStepsFor : stepsFor)(specs()[std::size_t(s)], ui, fs, R);
 }
 API unsigned rs_params_for(int s, const char *names, const double *v, int n, double fs, unsigned K, double R, double *out) {
   std::vector<std::string> ns; std::string cur;

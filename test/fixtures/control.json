@@ -1,51 +1,51 @@
 {
  "cymbal to 1000: parameters": {
-  "sha": "a419b599cb5a18166f789d50908853e0"
+  "sha": "31e735c09ba9e4629d7551e56627d58b"
  },
  "cymbal to 1000: steps": {
-  "sha": "e88872a5b4151087d026033419079e58"
+  "sha": "597fee42f9957d42f3876d7cdc5e3a7e"
  },
  "cymbal to 1500: parameters": {
-  "sha": "781e19fc78f0e89baf492e5755c4bba2"
+  "sha": "b6c8df281695f4ee871be0850654073d"
  },
  "cymbal to 1500: steps": {
-  "sha": "852154596f0009c477baf26986116e48"
+  "sha": "a3a5639582cdfb70074a25621ba88778"
  },
  "cymbal to 2000: parameters": {
-  "sha": "e2316b4ccbb59bae22cd0fb5f14626e3"
+  "sha": "f5531ba5a755075f366d376af5c063ca"
  },
  "cymbal to 2000: steps": {
-  "sha": "d869e6069568489298460015d4fbb423"
+  "sha": "0fb35272563f26e4f7d6ce9daecfaf6d"
  },
  "cymbal to 2500: parameters": {
-  "sha": "ea6a58210c53102999baf275f74825d9"
+  "sha": "edd531e5f9017867e9108d28fb18683c"
  },
  "cymbal to 2500: steps": {
-  "sha": "f9781331082d656da7a575553843c175"
+  "sha": "58a8a387d93c3274c7b62bdcdc9e03c1"
  },
  "cymbal to 3000: parameters": {
-  "sha": "7349a733f645b4a9d4fa8e94ed30bed1"
+  "sha": "b4d6abca37adf852b1c4a30785e3072f"
  },
  "cymbal to 3000: steps": {
-  "sha": "82259973415fc0e34df2f8feb63091b7"
+  "sha": "dce0cd7c7a6a7b61fae0d6971d94e377"
  },
  "cymbal to 3500: parameters": {
-  "sha": "82c7254ab130f697e48e9b540ac77b70"
+  "sha": "760e6ca2f0353be8e23767b0c8f53f23"
  },
  "cymbal to 3500: steps": {
-  "sha": "240b05bde4bd8d7302665b195bd5f962"
+  "sha": "827093b9db5095be5e7a2dc7140fb390"
  },
  "cymbal to 4000: parameters": {
-  "sha": "78081e557f5273fbd9c75b98b2642275"
+  "sha": "53cb5374572de6299f5c5a3cc9d22589"
  },
  "cymbal to 4000: steps": {
-  "sha": "25f257eb0ed2b1c1917ebf45bc0f1d83"
+  "sha": "b5ed4a21be42668e50d43702b4609fbf"
  },
  "cymbal to 500: parameters": {
-  "sha": "1062a9ecf7d9615b0c8cdc699d5c065c"
+  "sha": "aa5b989e52f39bc8ffbf180d8f838fcd"
  },
  "cymbal to 500: steps": {
-  "sha": "f7c5d2b0ae1888a18c088ffd3a2e0bb9"
+  "sha": "12f2580185389d03835ceb8c0136076a"
  },
  "drum to 1000: parameters": {
   "sha": "3b9df20d0d7d8758ef92a62927028efc"

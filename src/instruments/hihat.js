@@ -16,7 +16,7 @@ export const hihat = {
     { ...about(DAMPING, 'A hand on the metal: at 0 nothing touches it, and open its lowest tones ring (60 dB down) for about 30 s; 0.4 s at 1.'), def: 0 },
     { ...about(MALLET, 'What strikes it: a wood stick touches it for a fifth of a millisecond, a bright tick; a felt tip for twelve times as long.'), def: 1, on: 'params' }],
   look: 2,
-  prefer: 'gpu', cpuCost: 1.8,   // where Auto runs it: on the page a CPU thread plays it at half real time, threads together or the GPU in time
+  prefer: 'gpu', cpuCost: 0.95,   // where Auto runs it: on the page it takes all of a CPU thread
   gestures: [...DRUM_GESTURES, ...PEDAL_GESTURES],
   grid: { gpu: { G: 72, R: 34.875 }, cpu: { G: 72, R: 34.875 }, min: 72 },   // (as the engine's)
   draw: { xc: 16 / 31, rd: 13.75 / 31 },   // each disc's middle and radius, of the grid's R

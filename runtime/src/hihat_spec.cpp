@@ -102,6 +102,7 @@ struct Params { double mu2, s0, s1, s2, vk, rk, hd, hr, stm, stk, stv, eh, er, e
 
 constexpr double RATIO = 31.0 / 64;
 constexpr GridTune TUNE = {RATIO, 72, 8, {1.1139, 1.1053, 1.0885, 1.0759, 1.0457, 1.0427, 1.036, 1}};
+constexpr double COARSER = 127.5 * RATIO;   // than the grid it was fitted on, which keeps to its steps
 
 /** How much thicker than the fitted hat's (1 at tension 0.4): 0.75 to 1.8 mm, 630 to 1530 g a cymbal. */
 double thicker(const Controls &c) { return pm::pow(2.43, c.tension - 0.4); }
@@ -111,6 +112,10 @@ double muOf(const Controls &c, const Values &v, double R) { return v.stiff * thi
 double steps(const double *in, double fs, double R) {   // (short enough for the stiffer of the two)
   const auto v = readAs<Values>(in + COUNT<Controls>);
   return plateSteps(muOf(readAs<Controls>(in), v, R) * std::fmax(1.0, v.bottom), fs);
+}
+double longSteps(const double *in, double fs, double R) {
+  const auto v = readAs<Values>(in + COUNT<Controls>);
+  return R < COARSER ? correctedSteps(muOf(readAs<Controls>(in), v, R), std::fmax(1.0, v.bottom), fs) : 0;
 }
 void params(const double *in, double fs, double K, double R, double *out) {
   const auto c = readAs<Controls>(in);
@@ -163,7 +168,7 @@ Spec hihatSpec() {
       .hit = {0.0163 * DISC, 0.024 * DISC, 0.25, 0.0, 1.0},
       .rod = RodTravel{.open = 6 * MM, .press = 1.51 * MM},
       .kernels = hihatKernels,
-      .control = {{{"tension", 0.4}, {"damp", 0.0}, {"wash", 0.5}, {"hard", 1.0}}, steps, params},
+      .control = {{{"tension", 0.4}, {"damp", 0.0}, {"wash", 0.5}, {"hard", 1.0}}, steps, params, longSteps},
       .stick = true,
       .shell = true,
       .plate = DISC,

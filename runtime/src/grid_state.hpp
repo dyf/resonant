@@ -93,10 +93,18 @@ struct BandSums { float along[2], give[2], touch[2], square[2][2]; };
 /** The curve's shapes in the top plate, those alike left and right first, then in the bottom one. */
 inline constexpr unsigned SHELL_PLACES = 2 * 2 * SHELL_SIDE;
 
+/** How far off the corrected bending of a cell looks: 0 to 4 rows and columns. */
+inline constexpr Cell REACHES = 5;
+
 /** What a cymbal and a hi-hat keep alike. */
 struct PlateState : GridState {
   Field dk;                                      // each cell's stiffness over the bell's; 0: the ring outside the metal
   Field corner;                                  // 1.4 times its mean over the four cells round each one's lower right corner
+  // the bending's correction (plate_step.hpp, Corrected): each cell's two weights, the mu2 they are for, and the cells of each row
+  // that those up to 0, 1.. rows and columns away need
+  Field byEdge, byCorner;
+  float correctFor;   // (0: the plain bending, without; -1: none yet)
+  Lined<std::uint32_t, REACHES * GRID_MOST> reachLo, reachHi;
   Field lp, bp, hb;                              // a step ago: the Laplacian, the bending; the bending whose heat has flowed
   Field wh, dw;                                  // the smooth part of the bending, and what it grows by a step
   // the stretching: the metal's strain times its slope, its push on a cell, how far a push moves a cell
@@ -143,6 +151,9 @@ struct HihatState : PlateState {
   // the air between them, at the top cymbal's cells: its pressure, its speed through each cell's right and lower face, the same times
   // the gap there, its push on both cymbals' cells, what leaves at the rim; the gap (m)
   Field press, right, down, flowRight, flowDown, push, blown, wide;
+  // where the air takes several steps to one of the cymbals': through each face, what of the flow is kept in one, what a pascal adds;
+  // and how wide it is
+  Field keepRight, keepDown, driveRight, driveDown, wideRight, wideDown;
   Lined<std::uint32_t, GRID_MOST> faceLo, faceHi;   // a row's cells that have a face
   // the top cymbal's cells that can touch the bottom one, and each band's: [pairBand[b], pairBand[b + 1])
   Lined<std::uint32_t, CELLS_MOST / 2 + APART> pairs;

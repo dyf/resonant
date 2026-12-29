@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "instrument_specs.hpp"
+#include "plate_steps.hpp"
 #include "resonant/pmath.hpp"
 
 namespace resonant {
@@ -82,7 +83,7 @@ inline double stiffnessAt(const Metal &m, double r, double thicker) {
  * Every grid plays the plate that was fitted: a coarser one has bigger cells, so its stiffness a step goes as the square of the
  * plate's radius in cells, and it keeps the plate's tones, losing only those above its finest wave. What a coarse grid still puts
  * them off by, a factor on the stiffness makes up for, found for a few grids (test/reference/grid_tune.js: the median of the lowest
- * 16 tones' ratios) and in a straight line between them.
+ * 16 tones' ratios) and in a straight line between them. (With the bending corrected, plate_step.hpp, they are within 1.3% the same.)
  */
 struct GridTune {
   double ratio;                  // a grid's R over its cells across
@@ -103,9 +104,14 @@ constexpr double R_UNIT = 37.1;       // the plate's radius in cells that the fi
 constexpr double BRONZE = 3600;       // m/s: how fast sound runs in it
 constexpr double RIGID = 5.2078;      // the stick's weight over what its tip feels of it when it moves as a whole (plate_step.hpp)
 
-/** The fewest steps a sample that keep the scheme stable. mu: the stiffness a step at 48 kHz, which may be 0.2375 at most (its square
- * times the bending's largest eigenvalue, 64, stays under 4). */
-inline double plateSteps(double mu, double fs) { return std::fmax(2.0, std::ceil(mu * 48000.0 / fs / 0.2375 - 1e-9)); }
+/** The fewest steps a sample that keep the scheme stable. mu: the stiffness a step at 48 kHz (PLAIN_MOST). */
+inline double plateSteps(double mu, double fs) { return std::fmax(2.0, std::ceil(mu * 48000.0 / fs / PLAIN_MOST - 1e-9)); }
+/** The same with the bending corrected for the grid and the step (plate_step.hpp, Corrected), over: how much stiffer than
+ * mu the stiffest plate is. 0: the plain one's few will do. */
+inline double correctedSteps(double mu, double over, double fs) {
+  const double each = mu * 48000.0 / fs, steps = std::ceil(each * over / CORRECTED_MOST - 1e-9);
+  return each / steps > PLAIN_MOST ? steps : 0.0;
+}
 
 /** What bending costs: by the pitch, by its square, and as heat; and how strongly the metal stretches. */
 struct Bending { double s1, s2, hd, vk; };

@@ -32,8 +32,9 @@ class GridSpec {
     const shape = typeof ui.shape === 'number' ? ui.shape : Math.max(0, this.shapes.indexOf(ui.shape));
     return withStr(names.join(','), (n) => held([names.map((k) => (k === 'shape' ? shape : ui[k] ?? NaN))], (v) => fn(n, v, names.length)));
   }
-  /** Steps a sample. */
-  steps(ui, fs, R) { return this.#values(ui, (names, v, n) => rt._rs_steps_for(this.s, names, v, n, fs, R)); }
+  /** Steps a sample, that either engine can take; and that the CPU takes, as few or fewer. */
+  steps(ui, fs, R) { return this.#values(ui, (names, v, n) => rt._rs_steps_for(this.s, names, v, n, fs, R, 0)); }
+  cpuSteps(ui, fs, R) { return this.#values(ui, (names, v, n) => rt._rs_steps_for(this.s, names, v, n, fs, R, 1)); }
   setParams(ui, fs, K, R) {
     const P = written(this.params.length, Float64Array, (o) => this.#values(ui, (names, v, n) => {
       if (rt._rs_params_for(this.s, names, v, n, fs, K, R, o) !== this.params.length) throw new Error(`${this.id}: other parameters`);

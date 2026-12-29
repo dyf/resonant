@@ -39,6 +39,7 @@ struct Params { double mu2, s0, s1, s2, vk, rk, hd, hr, stm, stk, stv, eh, er, e
 
 constexpr double RATIO = 27.5 / 64;   // its radius in cells over the grid's side: some room round it for the free rim's ring
 constexpr GridTune TUNE = {RATIO, 36, 4, {1.1133, 1.0964, 1.0815, 1.0638, 1.0439, 1.0373, 1.0266, 1}};
+constexpr double COARSER = 63.5 * RATIO;   // than the grid it was fitted on, which keeps to its steps
 constexpr double GRAMS = 62.53;       // the stick
 constexpr double UNITS = 140;         // of displacement a metre
 constexpr double TURN = 6.28318530717959;
@@ -49,6 +50,9 @@ double muOf(const Controls &c, const Values &v, double R) {
 }
 double steps(const double *in, double fs, double R) {
   return plateSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), fs);
+}
+double longSteps(const double *in, double fs, double R) {
+  return R < COARSER ? correctedSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), 1.0, fs) : 0;
 }
 void params(const double *in, double fs, double K, double R, double *out) {
   const auto c = readAs<Controls>(in);
@@ -86,7 +90,8 @@ Spec cymbalSpec() {
       .gain = 88000.0,
       .fields = {"dk", "clamp", "felt"},
       .outlines = {{"crash", inside, {stiffness, clamp, felt}, true}, {"ride", inside, {stiffness, clamp, felt}, true}},
-      .cpu = {36, 36 * RATIO},
+      // live on a CPU thread, at one step a sample (plate_step.hpp, Corrected): in the page twice as fast as it plays
+      .cpu = {48, 48 * RATIO},
       // live, the GPU plays it on 48 cells (the whole kit in 7.2 ms for 10.7 ms of sound on an RTX 5070 Ti; 9.7 on 56, 13.8 on 64);
       // offline renders take the 64 it was fitted on
       .gpu = {48, 48 * RATIO},
@@ -96,7 +101,7 @@ Spec cymbalSpec() {
       .coupling = CouplingKind::stretch,
       .hit = {0.0206, 0.03, 0.25, 0.0, 1.0},   // (a stick: how long it rings on; its speed)
       .kernels = cymbalKernels,
-      .control = {{{"size", 18.0}, {"tension", 0.4}, {"wash", 0.5}, {"damp", 0.0}, {"hard", 1.0}}, steps, params},
+      .control = {{{"size", 18.0}, {"tension", 0.4}, {"wash", 0.5}, {"damp", 0.0}, {"hard", 1.0}}, steps, params, longSteps},
       .stick = true,
       .shell = true,
       .physics = physics(),

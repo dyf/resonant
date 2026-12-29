@@ -512,7 +512,7 @@ def test_a_rebuild_keeps_what_is_not_yet_played(page, server, piece):
 
 
 def test_page_says_what_the_cpu_cannot_play(page, server):
-    """Without a GPU the hi-hat takes about twice what a thread can do, and has no smaller grid: the page says so, and
+    """Without a GPU the hi-hat takes nearly all of a fast computer's thread, and has no smaller grid: where that is too much the page says so, and
     leaves the kit's simulation rate alone, which could not save it."""
     page.goto(f'{server}/dist/resonant.html#engine=cpu')
     page.wait_for_function('kitTiles().length === 11 && kitVoices.size >= 11', timeout=120000)
