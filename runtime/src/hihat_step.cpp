@@ -41,33 +41,66 @@ struct AirLaw {
   float inside, rim;                         // the speed a pascal across a face gives in a step: between cells, out through the slit
   float jet, drag, stiff;                    // what the slit and the walls take of the speed; what a step's squeezing adds
   float cells, closing;                      // cells a metre; metres a second for a step's closing
-  explicit AirLaw(const HihatIn &in)
-      : inside(in.dt / (DENSITY * in.ax)), rim(in.dt / (DENSITY * (0.5f * in.ax + in.al))), jet(0.5f * in.dt / (0.5f * in.ax + in.al)),
-        drag(in.dt * (12.0f * VISCOSITY / DENSITY)), stiff(in.dt * AIR_STIFF), cells(1.0f / in.ax), closing(METRES / in.dt) {}
+  AirLaw(const HihatIn &in, float dt)
+      : inside(dt / (DENSITY * in.ax)), rim(dt / (DENSITY * (0.5f * in.ax + in.al))), jet(0.5f * dt / (0.5f * in.ax + in.al)),
+        drag(dt * (12.0f * VISCOSITY / DENSITY)), stiff(dt * AIR_STIFF), cells(1.0f / in.ax), closing(METRES / in.dt) {}
 };
 
-struct Flow { float speed, gap; };
-/** Through the face between a cell (here: 1 in the cymbal) and the next one, where the pressure is `rise` higher. */
-[[gnu::always_inline]] inline Flow through(const AirLaw &air, float here, float beyond, float gap, float gapNext, float rise, float speed) {
+struct Kept { float share, gives, width; };
+/** The face between a cell (here: 1 in the cymbal) and the next one: what share of the air's speed the walls and the slit leave it in a
+ * step, how much speed a pascal across it gives, how wide it is. */
+[[gnu::always_inline]] inline Kept faceOf(const AirLaw &air, float here, float beyond, float gap, float gapNext, float speed) {
   const float both = here * beyond;
   const float width = both > 0.0f ? 0.5f * (gap + gapNext) : here > 0.0f ? gap : gapNext, square = width * width;
-  const float driven = speed - rise * (both > 0.0f ? air.inside : air.rim);
-  return {most(here, beyond) * driven * square / (square * (1.0f + (1.0f - both) * air.jet * size(speed)) + air.drag), width};
+  return {most(here, beyond) * square / (square * (1.0f + (1.0f - both) * air.jet * size(speed)) + air.drag),
+          both > 0.0f ? air.inside : air.rim, width};
 }
 
-/** A step of the air, and its push on the cymbals (S.push). sampleEnds: what leaves at the rim is wanted (S.blown). */
-void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bool sampleEnds, const Part &part) {
+/** How many steps the air takes to one of the cymbals'. Sound may cross only so much of a cell in each: 8 (c dt / cell)^2 is under 2 (at
+ * 4 it would blow up). */
+unsigned airSteps(const HihatIn &in) {
+  const float crossed = in.dt * in.dt * (AIR_STIFF / DENSITY) / (in.ax * in.ax);
+  unsigned n = 1;
+  while (8.0f * crossed > 2.0f * float(n * n)) n++;
+  return n;
+}
+
+/** A step of the cymbals' for the air, in STEPS of its own (2: or more, `steps`), and its push on them at the end of it (S.push).
+ * sampleEnds: what leaves at the rim is wanted (S.blown). The later steps take the gaps and the drag as the first found them. */
+template <unsigned STEPS>
+void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bool sampleEnds, unsigned steps, const Part &part) {
   const Cell G = S.G, H = G / 2, from = S.band[part.from(BANDS)], to = S.band[part.to(BANDS)];
   const HihatIn in = S.in;   // (copied, as in every phase: the cell loops need not read it again)
-  const AirLaw air(in);
-  const float place = rod.place, speed = rod.speed;
-  const auto gapAt = CELL(Cell k) { return most((S.gap[k] + place + (u[k] - u[k + H])) * METRES, NARROWEST); };
+  const AirLaw air(in, in.dt / float(steps));
+  // (a gap closed on air is a spring as stiff as the gap is narrow: at a longer step, none is taken so narrow that it would run away)
+  const float place = rod.place, speed = rod.speed, narrowest = NARROWEST * (isCorrected(in) ? most(1.0f, in.dt * 96000.0f) : 1.0f);
+  const auto gapAt = CELL(Cell k) { return most((S.gap[k] + place + (u[k] - u[k + H])) * METRES, narrowest); };
   // each gap is worked out once: these rows' into S.wide, the next part's first into `last` (and a vector more, for the last cell's face)
   float last[GRID_MOST];
   const auto measure = [&](Cell j) {
     float *gap = j < to ? S.wide + j * G : last;
     ALONG_ROW
     for (Cell i = 0; i < H + LANES; i++) gap[i] = gapAt(j * G + i);
+  };
+  const auto eachFace = [&](auto &&f) __attribute__((always_inline)) {
+    for (Cell j = from; j < to; j++) {
+      const Span row = wholeVectors(S.faceLo[j], S.faceHi[j], H);
+      const Cell a = j * G + row.from, z = j * G + row.to;
+      ALONG_ROW
+      for (Cell k = a; k < z; k++) f(k);
+    }
+  };
+  // what flows in, and how fast the gap closes, squeeze each cell's air
+  const auto squeeze = [&] {
+    part.wait();
+    eachCellOf(S, 0, from, to, CELL(Cell k) {
+      const float shuts = ((u[k] - before[k]) - (u[k + H] - before[k + H]) + speed) * air.closing;
+      const float leaves = (S.flowRight[k] - S.flowRight[k - 1] + S.flowDown[k] - S.flowDown[k - G]) * air.cells;
+      const float p = S.mask[k] * most(S.press[k] - air.stiff / S.wide[k] * (leaves + shuts), VACUUM);
+      S.press[k] = p;
+      S.push[k] = in.af * p;
+      S.push[k + H] = -in.af * p;
+    });
   };
   if (from < to) measure(from);
   for (Cell j = from; j < to; j++) {
@@ -78,23 +111,41 @@ void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bo
     for (Cell i = row.from; i < row.to; i++) {
       const Cell k = j * G + i;
       const float here = S.mask[k], p = S.press[k];
-      const Flow right = through(air, here, S.mask[k + 1], gap[i], gap[i + 1], S.press[k + 1] - p, S.right[k]);
-      const Flow down = through(air, here, S.mask[k + G], gap[i], under[i], S.press[k + G] - p, S.down[k]);
-      S.right[k] = right.speed;
-      S.down[k] = down.speed;
-      S.flowRight[k] = right.speed * right.gap;
-      S.flowDown[k] = down.speed * down.gap;
+      const Kept right = faceOf(air, here, S.mask[k + 1], gap[i], gap[i + 1], S.right[k]);
+      const Kept down = faceOf(air, here, S.mask[k + G], gap[i], under[i], S.down[k]);
+      const float toRight = right.share * (S.right[k] - (S.press[k + 1] - p) * right.gives);
+      const float toDown = down.share * (S.down[k] - (S.press[k + G] - p) * down.gives);
+      S.flowRight[k] = toRight * right.width;
+      S.flowDown[k] = toDown * down.width;
+      if constexpr (STEPS == 1) {
+        S.right[k] = toRight;
+        S.down[k] = toDown;
+      } else {
+        S.keepRight[k] = right.share;
+        S.keepDown[k] = down.share;
+        S.driveRight[k] = right.share * right.gives * right.width;
+        S.driveDown[k] = down.share * down.gives * down.width;
+        S.wideRight[k] = right.width;
+        S.wideDown[k] = down.width;
+      }
     }
   }
-  part.wait();
-  eachCellOf(S, 0, from, to, CELL(Cell k) {
-    const float shuts = ((u[k] - before[k]) - (u[k + H] - before[k + H]) + speed) * air.closing;
-    const float leaves = (S.flowRight[k] - S.flowRight[k - 1] + S.flowDown[k] - S.flowDown[k - G]) * air.cells;
-    const float p = S.mask[k] * most(S.press[k] - air.stiff / S.wide[k] * (leaves + shuts), VACUUM);
-    S.press[k] = p;
-    S.push[k] = in.af * p;
-    S.push[k + H] = -in.af * p;
-  });
+  squeeze();
+  if constexpr (STEPS > 1) {
+    for (unsigned n = 1; n < steps; n++) {
+      part.wait();   // (the pressure in the next part's cells)
+      eachFace(CELL(Cell k) {
+        const float p = S.press[k];
+        S.flowRight[k] = S.keepRight[k] * S.flowRight[k] - S.driveRight[k] * (S.press[k + 1] - p);
+        S.flowDown[k] = S.keepDown[k] * S.flowDown[k] - S.driveDown[k] * (S.press[k + G] - p);
+      });
+      squeeze();
+    }
+    eachFace(CELL(Cell k) {
+      S.right[k] = S.flowRight[k] / S.wideRight[k];
+      S.down[k] = S.flowDown[k] / S.wideDown[k];
+    });
+  }
   if (!sampleEnds) return;
   eachCellOf(S, 0, from, to, CELL(Cell k) {   // (through the faces that have no cell beyond)
     S.blown[k] = in.ab * S.mask[k] * ((1.0f - S.mask[k + 1]) * S.flowRight[k] - (1.0f - S.mask[k - 1]) * S.flowRight[k - 1] +
@@ -168,12 +219,12 @@ void touch(HihatState &S, float rod, const float *u, float *next, const Part &pa
 // ---- the cymbals ----
 
 template <Touch TOUCH>
-void sweep(HihatState &S, const Pushes &pushes, float mu2, const Rod &rod, const float *u, float *next, const Part &part) {
+void sweep(HihatState &S, Corrected &bends, const Pushes &pushes, float mu2, const Rod &rod, const float *u, float *next, const Part &part) {
   const HihatIn in = S.in;
   const float press = pushes.finger, acceleration = rod.acceleration;
   // pressed together, the pair stops sooner: not until the rod is down to where the rims meet, fully from half a millimetre below
   const float pressed = in.sc * least(1.0f, most(0.0f, -rod.place / (0.5f * MM)));
-  sweepCells(S, u, next, part.from(BANDS), part.to(BANDS), CELL(auto plate, Cell i, Cell j, Cell k, const Bent &bent, float &give) {
+  sweepCells(S, bends, u, next, part.from(BANDS), part.to(BANDS), CELL(auto plate, Cell i, Cell j, Cell k, const Bent &bent, float &give) {
     const float c = u[k], finger = TOUCH == Touch::none ? 0.0f : S.finger[k];
     const float loss = in.s0 + in.fdamp * finger + pressed, yields = 1.0f / (1.0f + loss), moved = c - next[k];
     float moves = (1.0f - loss) * moved + metal(S, in, mu2, u, k, bent), pushed = S.push[k] - press * finger;
@@ -213,8 +264,10 @@ void speeds(HihatState &S, float rod, const float *u, const float *before, float
 
 void hihatReset(HihatState &S) {
   restPlates(S);
+  reaches(S);
   const Cell G = S.G, H = G / 2;
   for (Cell i = 0; i < G * G; i++) S.fe[i] = S.press[i] = S.right[i] = S.down[i] = S.flowRight[i] = S.flowDown[i] = S.push[i] = S.blown[i] = S.wide[i] = 0;
+  for (Cell i = 0; i < G * G; i++) S.keepRight[i] = S.keepDown[i] = S.driveRight[i] = S.driveDown[i] = 0, S.wideRight[i] = S.wideDown[i] = 1;
   for (Cell j = 0; j < G; j++) {   // a face belongs to the cell on its left, or above it
     std::uint32_t lo = std::uint32_t(G), hi = 0;
     for (Cell r = j; r < least(j + 2, G); r++)
@@ -241,6 +294,9 @@ unsigned hihatRun(HihatState &S, const Part &part) {
   const Cell G = S.G, NN = G * G, H = G / 2, from = S.band[part.from(BANDS)], to = S.band[part.to(BANDS)];
   const Strokes strokes(S, in, HAND);
   const Delays delays = shareOf(S.earStart, part), pairDelays = shareOf(S.earPair, part);
+  const unsigned windSteps = airSteps(in);
+  // (the smooth part changes slowly: with one long step to a sample, once in four samples keeps up)
+  const unsigned curveEvery = isCorrected(in) ? 4 : 1;
   const bool finger = fingerTouches(in), stretches = in.vk > 0;
   if (finger) placeFinger(S, in, from, to);
   if (stretches && S.stretch[0].strength != in.vk) {
@@ -248,10 +304,16 @@ unsigned hihatRun(HihatState &S, const Part &part) {
     if (part.first()) restretch(S);
     part.wait();
   }
+  if (isCorrected(in) && S.correctFor != in.mu2) {
+    part.wait();
+    if (part.first()) correct(S);
+    part.wait();
+  }
   // every part follows these alike; the first keeps them for the next batch
   StretchState stretch[2] = {S.stretch[0], S.stretch[1]};
   Sticks sticks = S.sticks[0];
   Smooth smooth;
+  Corrected bends;   // (its rows, clear at first: what lies beside a cymbal's cells is read too, and must be a number)
   for (unsigned i = 0; i <= SHELL_PLACES; i++) smooth.were[i] = S.shapesWere[i];
   const unsigned at = unsigned(sticks.at);
   unsigned now = S.now, made = 0;
@@ -262,11 +324,11 @@ unsigned hihatRun(HihatState &S, const Part &part) {
     const bool sampleEnds = s % in.K == in.K - 1;
     const Rod rod = rodAt(in, s);
     Pushes pushes;
-    strokes.step(in, u, G, s, sticks, pushes);
+    strokes.step(in, u, next, G, s, sticks, pushes);
     if (finger) pushes.finger = fingerForce(in, s);
     if (stretches) stretchPull(S, u, s, stretch, part);
     if (s % in.K == 0) {   // a sample
-      if (in.sh > 0) followCurve(S, u, float(in.K), 0.0f, smooth, part);
+      if (in.sh > 0 && (at + made) % curveEvery == 0) followCurve(S, u, float(in.K * curveEvery), 0.0f, smooth, part);
       speeds(S, rod.speed, u, next, 1.0f / (HEARD_RATE * in.dt), part);
       part.wait();
       sendOff(S, S.earStart, delays, S.onWay, at + made);
@@ -274,11 +336,12 @@ unsigned hihatRun(HihatState &S, const Part &part) {
       part.wait();
       if (part.first()) S.tape[made] = hear(S, in, H, (at + made) % EAR_RING, sticks);
     }
-    blow(S, rod, u, next, sampleEnds, part);
+    if (windSteps == 1) blow<1>(S, rod, u, next, sampleEnds, 1, part);
+    else blow<2>(S, rod, u, next, sampleEnds, windSteps, part);
     const float mu2 = in.mu2 + in.mu2_step * float(s);
-    if (pushes.struck) sweep<Touch::hits>(S, pushes, mu2, rod, u, next, part);
-    else if (finger) sweep<Touch::finger>(S, pushes, mu2, rod, u, next, part);
-    else sweep<Touch::none>(S, pushes, mu2, rod, u, next, part);
+    if (pushes.struck) sweep<Touch::hits>(S, bends, pushes, mu2, rod, u, next, part);
+    else if (finger) sweep<Touch::finger>(S, bends, pushes, mu2, rod, u, next, part);
+    else sweep<Touch::none>(S, bends, pushes, mu2, rod, u, next, part);
     touch(S, rod.place, u, next, part);
     part.wait();
     if (stretches) stretchStep(S, next, stretch, part);

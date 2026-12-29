@@ -55,6 +55,8 @@ struct Control {
   std::vector<std::pair<std::string, double>> inputs;
   double (*steps)(const double *in, double fs, double R) = nullptr;
   void (*params)(const double *in, double fs, double K, double R, double *out) = nullptr;
+  /** The steps a sample on the CPU where its step can take longer ones than the GPU's kernel (plate_step.hpp, Corrected); 0: as steps. */
+  double (*longSteps)(const double *in, double fs, double R) = nullptr;
 };
 
 /**
@@ -107,8 +109,10 @@ using Setting = std::function<std::optional<double>(std::string_view)>;
 std::vector<double> ownValues(const Spec &spec, const Setting &ui);
 /** The control functions' inputs from settings, in order: the controls, then the physical values. */
 std::vector<double> controlInputs(const Spec &spec, const Setting &ui);
-/** Simulation steps per sample. */
+/** Simulation steps per sample, that either engine can take. */
 unsigned stepsFor(const Spec &spec, const Setting &ui, double fs, double R);
+/** And that the CPU takes: as few, or fewer. */
+unsigned cpuStepsFor(const Spec &spec, const Setting &ui, double fs, double R);
 /** The parameters, in spec.params order. */
 std::vector<double> paramsFor(const Spec &spec, const Setting &ui, double fs, unsigned K, double R);
 
