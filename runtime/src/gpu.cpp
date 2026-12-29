@@ -210,22 +210,12 @@ WGPUBuffer GpuEngine::buffer(std::size_t bytes, WGPUBufferUsage usage) const {
 
 /* ------------------------------ sizes ------------------------------ */
 
-namespace {
-unsigned sumsPerStep(const Spec &s) { return s.shell ? SHELL_SHAPES : 3; }
-}  // namespace
-
-unsigned GpuEngine::wgFor(const Spec &spec) const { return spec.coupling != CouplingKind::none ? kitWG() : WG; }
-
 unsigned GpuEngine::maxGrid(const Spec &spec) const {
-  const double floats = workgroupBytes / 4.0;
-  const wgsl::GridTemplate *t = wgsl::gridTemplate(spec.id);
-  if (t && t->kind == "split") {   // two plates: a window round each
-    unsigned G = 4;
-    while (G + 4 <= 160 && wgsl::splitFloats(G + 4, wgFor(spec)) <= floats) G += 4;
-    return G;
-  }
-  const double NN = spec.coupling != CouplingKind::none ? floats - (wgsl::redFloats(sumsPerStep(spec), wgFor(spec)) + 1) : floats / 2;
-  return std::min(64u, unsigned(std::floor(std::sqrt(NN) / 4)) * 4);
+  const wgsl::Kind kind = wgsl::kindOf(spec);
+  const unsigned most = kind == wgsl::Kind::hihat ? 160 : 64;
+  unsigned G = 8;
+  while (G + 4 <= most && wgsl::workgroupFloats(kind, G + 4, kitWG()) * 4 <= workgroupBytes) G += 4;
+  return G;
 }
 
 /* ------------------------------ the kit ------------------------------ */
@@ -233,19 +223,12 @@ unsigned GpuEngine::maxGrid(const Spec &spec) const {
 GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   auto k = std::make_shared<GpuKernel>();
   k->spec = &spec;
-  k->tmpl = wgsl::gridTemplate(spec.id);
-  if (!k->tmpl) throw std::runtime_error("no GPU kernel for " + spec.id);
   k->G = grid.G;
   k->NN = unsigned(grid.NN);
   k->NI = unsigned(grid.ix.size());
-  k->split = k->tmpl->kind == "split";
-  if (k->split) {
-    wgsl::Split s = wgsl::splitCounts(grid);
-    k->order = std::move(s.order);
-    k->NI0 = s.NI0;
-  } else {
-    k->order = grid.ix;
-  }
+  k->voice = {wgsl::kindOf(spec), k->G, k->NI, {}};
+  k->split = k->voice.kind == wgsl::Kind::hihat;
+  k->order = wgsl::cellOrder(grid, k->voice.kind);
   if (spec.stick) k->grid = spec.plate > 0 ? plateGrid(grid, spec.plate) : grid;   // what the microphone's tables are for
   const Layout lay = layout(spec);
   k->block.assign(lay.size, 0);
@@ -326,16 +309,13 @@ void GpuEngine::rebuildKit() {
     }
   std::vector<wgsl::KitVoice> voices;
   for (std::size_t i = 0; i < order.size(); i++) {
-    const GpuKernel &k = *order[i];
-    wgsl::KitVoice v;
-    v.grid = k.tmpl; v.G = k.G; v.NI = k.NI; v.NI0 = k.NI0;
-    v.bases = bases[i];
-    voices.push_back(std::move(v));
+    voices.push_back(order[i]->voice);
+    voices.back().bases = bases[i];
   }
-  const wgsl::Kit kit = wgsl::kitWGSL(voices, kitWG(), subgroups);
+  const std::string kit = wgsl::kitWGSL(voices, kitWG(), subgroups);
 
   WGPUShaderSourceWGSL src = WGPU_SHADER_SOURCE_WGSL_INIT;
-  src.code = sv(kit.code);
+  src.code = sv(kit);
   WGPUShaderModuleDescriptor md = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
   md.nextInChain = &src.chain;
   WGPUShaderModule module = wgpuDeviceCreateShaderModule(device_, &md);
@@ -372,7 +352,7 @@ void GpuEngine::rebuildKit() {
     if (!k.placed) continue;
     for (int r = 0; r < int(wgsl::REGIONS.size()); r++) {
       const int a = wgsl::ARENA_OF[r];
-      wgpuCommandEncoderCopyBufferToBuffer(enc, arena_[a], std::uint64_t(k.bases[r]) * 4, arena[a], std::uint64_t(bases[i][r]) * 4, std::uint64_t(k.words[r]) * 4);
+      wgpuCommandEncoderCopyBufferToBuffer(enc, arena_[a], std::uint64_t(k.voice.bases[r]) * 4, arena[a], std::uint64_t(bases[i][r]) * 4, std::uint64_t(k.words[r]) * 4);
     }
   }
   WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(enc, nullptr);
@@ -384,16 +364,16 @@ void GpuEngine::rebuildKit() {
 
   for (std::size_t i = 0; i < n; i++) {
     GpuKernel &k = *order[i];
-    k.bases = bases[i];
+    k.voice.bases = bases[i];
     k.placed = true;
     // what was written to it before it was placed (after the copies above, in the queue's order)
     for (const GpuKernel::Write &w : k.unplaced)
-      wgpuQueueWriteBuffer(queue_, arena_[wgsl::ARENA_OF[w.region]], std::uint64_t(k.bases[w.region]) * 4 + w.off, w.data.data(), w.data.size());
+      wgpuQueueWriteBuffer(queue_, arena_[wgsl::ARENA_OF[w.region]], std::uint64_t(k.voice.bases[w.region]) * 4 + w.off, w.data.data(), w.data.size());
     k.unplaced.clear();
     // the step-length change pass, on the shared buffers
     if (k.rtBind) wgpuBindGroupRelease(k.rtBind);
     if (k.rtPipeline) wgpuComputePipelineRelease(k.rtPipeline);
-    const std::string code = wgsl::retimeWGSL(*k.tmpl, k.G, k.NI, k.bases);
+    const std::string code = wgsl::retimeWGSL(k.voice);
     WGPUShaderSourceWGSL rs = WGPU_SHADER_SOURCE_WGSL_INIT;
     rs.code = sv(code);
     WGPUShaderModuleDescriptor rmd = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
@@ -463,7 +443,7 @@ void GpuEngine::makeEars() {
   pld.bindGroupLayoutCount = 1;
   pld.bindGroupLayouts = &earLayout_;
   WGPUPipelineLayout pl = wgpuDeviceCreatePipelineLayout(device_, &pld);
-  static constexpr std::array<std::string_view, 4> STAGES = {"blocks", "shapes", "sums", "filter_"};
+  static constexpr std::array<std::string_view, 4> STAGES = {"blocks", "shapes", "sums", "filtered"};
   for (std::size_t i = 0; i < ears_.size(); i++) {
     WGPUComputePipelineDescriptor cpd = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
     cpd.layout = pl;
@@ -484,11 +464,11 @@ void GpuEngine::put(GpuKernel *k, int region, std::size_t off, const void *data,
     k->unplaced.push_back({region, off, std::vector<std::uint8_t>(p, p + bytes)});
     return;
   }
-  wgpuQueueWriteBuffer(queue_, arena_[wgsl::ARENA_OF[region]], std::uint64_t(k->bases[region]) * 4 + off, data, bytes);
+  wgpuQueueWriteBuffer(queue_, arena_[wgsl::ARENA_OF[region]], std::uint64_t(k->voice.bases[region]) * 4 + off, data, bytes);
 }
 
 void GpuEngine::restCoupling(GpuKernel *k) {
-  const float v[4] = {float(std::sqrt(2 * VK_EPS)), 1, -1, 0};   // r, on, the strength r is for (-1: none yet), sum q^2
+  const float v[4] = {float(std::sqrt(2 * VK_EPS)), 1, -1, 0};   // r, (nothing), the strength r is for (-1: none yet), sum q^2
   for (unsigned p = 0; p < (k->split ? 2u : 1u); p++) put(k, wgsl::ST, std::size_t(k->NN) * 12 + 16 * p, v, sizeof v);
 }
 
@@ -646,7 +626,7 @@ void GpuEngine::endFrame() {
     float travel = 0;
     std::memcpy(&travel, k.block.data() + 4 * layout(*k.spec).off("er"), 4);
     const unsigned EN = unsigned(k.grid.NN);
-    ears.push_back({k.bases[wgsl::ST], k.bases[wgsl::TAPE], k.bases[wgsl::CP], k.bases[wgsl::PSI], k.bases[wgsl::IX], k.NN, k.NI, k.grid.G,
+    ears.push_back({k.voice.bases[wgsl::ST], k.voice.bases[wgsl::TAPE], k.voice.bases[wgsl::CP], k.voice.bases[wgsl::PSI], k.voice.bases[wgsl::IX], k.NN, k.NI, k.grid.G,
                     earEntries(*k.spec) * EN, k.split ? 1u : 0u, j->k, float(std::tan(EAR_CROSS / 2 / travel))});
     groups[0] = std::max(groups[0], (j->k * (EN / 4) + 63) / 64);
     groups[1] = std::max(groups[1], ((j->k / 4 + 1) * EAR_SHAPES + 63) / 64);
@@ -669,8 +649,8 @@ void GpuEngine::endFrame() {
   }
   for (const auto &j : f->jobs) {
     const GpuKernel &k = *j->K;
-    wgpuCommandEncoderCopyBufferToBuffer(f->enc, arena_[0], std::uint64_t(k.bases[wgsl::TAPE]) * 4, k.pool[j->rb].tape, 0, std::uint64_t(j->k) * 4);
-    wgpuCommandEncoderCopyBufferToBuffer(f->enc, arena_[0], std::uint64_t(k.bases[wgsl::ST]) * 4, k.pool[j->rb].state, 0, std::uint64_t(k.NN) * 12);
+    wgpuCommandEncoderCopyBufferToBuffer(f->enc, arena_[0], std::uint64_t(k.voice.bases[wgsl::TAPE]) * 4, k.pool[j->rb].tape, 0, std::uint64_t(j->k) * 4);
+    wgpuCommandEncoderCopyBufferToBuffer(f->enc, arena_[0], std::uint64_t(k.voice.bases[wgsl::ST]) * 4, k.pool[j->rb].state, 0, std::uint64_t(k.NN) * 12);
   }
   WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(f->enc, nullptr);
   wgpuQueueSubmit(queue_, 1, &cmd);

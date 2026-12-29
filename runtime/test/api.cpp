@@ -911,45 +911,6 @@ API char *rs_views(const char *score, double rate, unsigned seed, int wire) {
 API double rs_master_gain(double vol) { return masterGain(vol); }
 API void rs_pan_gains(double gain, double pan, double *o) { const auto [l, r] = panGains(gain, pan); o[0] = l; o[1] = r; }
 
-// the kit's kernels from the templates (runtime/src/wgsl.cpp). in: JSON
-//   {"WG": 256, "subgroups": false, "voices": [{"spec": "drum", "G": 40, "shape": "round", "bases": {"st": 8, ...}}]}
-// out: the kit's code (rs_kit_wgsl), a voice's step-change pass (rs_retime_wgsl: voice i), or "error: ..."
-#include "resonant/json.hpp"
-#include "resonant/wgsl.hpp"
-namespace {
-std::vector<wgsl::KitVoice> kitVoices(const Json &j) {
-  std::vector<wgsl::KitVoice> vs;
-  for (const Json &v : j.get("voices")->array()) {
-    wgsl::KitVoice k;
-    if (const Json *b = v.get("bases"))
-      for (std::size_t r = 0; r < wgsl::REGIONS.size(); r++) k.bases[r] = std::uint32_t(b->num(wgsl::REGIONS[r]).value_or(0));
-    const Spec &s = *spec(*v.str("spec"));
-    k.grid = wgsl::gridTemplate(s.id);
-    const unsigned G = unsigned(*v.num("G"));
-    const Grid g = buildGrid(s, G, s.gpu.R * G / s.gpu.G, v.str("shape").value_or(""));
-    k.G = G; k.NI = unsigned(g.ix.size());
-    if (k.grid->kind == "split") { const wgsl::Split sp = wgsl::splitCounts(g); k.NI0 = sp.NI0; }
-    vs.push_back(std::move(k));
-  }
-  return vs;
-}
-}  // namespace
-API const char *rs_kit_wgsl(const char *in) {
-  try {
-    const Json j = Json::parse(in);
-    const wgsl::Kit kit = wgsl::kitWGSL(kitVoices(j), unsigned(*j.num("WG")), j.truthy("subgroups"));
-    out = kit.code;
-  } catch (const std::exception &e) { out = std::string("error: ") + e.what(); }
-  return out.c_str();
-}
-API const char *rs_retime_wgsl(const char *in, int i) {
-  try {
-    const wgsl::KitVoice v = kitVoices(Json::parse(in))[std::size_t(i)];
-    out = wgsl::retimeWGSL(*v.grid, v.G, v.NI, v.bases);
-  } catch (const std::exception &e) { out = std::string("error: ") + e.what(); }
-  return out.c_str();
-}
-
 // the GPU host (runtime/src/gpu.cpp), driven by test/runtime/gpu.test.js on Node's
 // Dawn. Nothing here waits: the test polls rs_gpu_ready and rs_gpu_reading while Node's event loop runs.
 #ifdef RESONANT_GPU

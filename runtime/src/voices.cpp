@@ -78,9 +78,10 @@ void Voice::onReport(const Report &r) {
 }
 
 std::optional<std::pair<double, double>> Voice::rodAt(double rate) const {
-  if (!def.rod) return std::nullopt;
+  const Spec *of = spec(def.id);
+  if (!of || !of->rod) return std::nullopt;
   const double p = foot_.value_or(false) ? 1 : pedal_ ? *pedal_ : ui_ ? ui_->num("pedal", 0) : 0;
-  const auto [open, press] = *def.rod;
+  const auto [open, press] = *of->rod;
   return std::pair{open * (1 - p) * (1 - p) - p * press, rate};
 }
 void Voice::keepAhead(const Gesture &e, double now) {
@@ -185,7 +186,7 @@ class GridVoice : public Voice {
  protected:
   void strike(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) override {
     const auto [x, y] = gridPos(u);
-    const HitShape &s = *def.hit;
+    const HitShape &s = spec_.hit;
     const double soft = 1 - ui_->num("hard", NAN), R = grid_.R;
     Hit h{x, y, (s.w0 + s.w1 * soft) * R, s.amp * vel.value_or(NAN), std::max(3.0, jsRound(fs_ * (s.d0 + s.d1 * soft))), 0};
     send(GridHit{h, at});

@@ -3,8 +3,8 @@
 #   natively (clang):   cmake -S runtime -B build-native -G Ninja && cmake --build build-native
 #   Emscripten:         emcmake cmake -S runtime -B build-wasm -G Ninja && cmake --build build-wasm
 #
-# (npm run runtime does both.) It needs the compiler's output in ../dist (npm run build): kit_specs.inc,
-# kit_geometry.inc, kit_control.inc and kit_instruments.inc.
+# (npm run runtime does both.) It needs ../dist/kit_instruments.inc and kit_wgsl.inc, which
+# build/kit-data.js writes (npm run build): the controls the page shares with the engine, and the GPU's kernels as strings.
 cmake_minimum_required(VERSION 3.24)
 project(resonant LANGUAGES C CXX)
 
@@ -20,9 +20,9 @@ if(SANITIZE)
   add_compile_options(-fsanitize=${SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer -g1)
   add_link_options(-fsanitize=${SANITIZE})
 endif()
-set(KIT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dist" CACHE PATH "the compiler's output (kit_specs.inc)")
-if(NOT EXISTS "${KIT_DIR}/kit_specs.inc")
-  message(FATAL_ERROR "${KIT_DIR}/kit_specs.inc is missing: run npm run build first")
+set(KIT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dist" CACHE PATH "where build/kit-data.js wrote kit_instruments.inc and kit_wgsl.inc")
+if(NOT EXISTS "${KIT_DIR}/kit_instruments.inc")
+  message(FATAL_ERROR "${KIT_DIR}/kit_instruments.inc is missing: run npm run build first")
 endif()
 
 # what runs every step and every sample: the instruments' steps, the DSP's blocks. The one part compiled with wide vectors and
@@ -44,7 +44,7 @@ if(SANITIZE)   # (their checks keep clang from vectorizing the loops that ask fo
   target_compile_options(steps PRIVATE -Wno-pass-failed)
 endif()
 
-set(RESONANT_SOURCES src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/grid_kernels.cpp src/ears.cpp src/shell.cpp src/eigh.cpp
+set(RESONANT_SOURCES src/spec.cpp src/drum_spec.cpp src/cymbal_spec.cpp src/hihat_spec.cpp src/hammered.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/grid_kernels.cpp src/ears.cpp src/shell.cpp src/eigh.cpp
   src/drum_head.cpp src/drum_wires.cpp src/drum_model.cpp src/drum_engine.cpp src/strings.cpp src/piano.cpp src/sim.cpp src/instruments.cpp src/physics.cpp src/json.cpp src/mixer.cpp src/voices.cpp src/session.cpp src/offline.cpp src/wire.cpp src/wgsl.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp src/score.cpp src/notation.cpp)
 add_library(resonant STATIC ${RESONANT_SOURCES} $<TARGET_OBJECTS:steps>)
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")

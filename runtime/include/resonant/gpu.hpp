@@ -46,14 +46,13 @@ struct GpuOn {
 struct GpuKernel {
   ~GpuKernel();
   const Spec *spec = nullptr;
-  const wgsl::GridTemplate *tmpl = nullptr;
-  unsigned G = 0, NN = 0, NI = 0, NI0 = 0;
-  bool split = false, dropped = false;
+  wgsl::KitVoice voice;                  // its kernel, and its regions' places
+  unsigned G = 0, NN = 0, NI = 0;
+  bool split = false, dropped = false;   // split: two plates
   Grid grid;                             // an instrument with a stick: its grid, for the microphone's table,
   double ear[5] = {-1, 0, 0, 0, 0};      // and the microphone's cell, height, travel, stick's place and rate that is for
   std::vector<std::uint32_t> order;      // the inside cells in the kernel's order
   wgsl::Bases words{};                   // each region's size, 4-byte words
-  wgsl::Bases bases{};
   std::vector<std::uint8_t> block;       // the parameter block last written
   unsigned stepsWord = 0;                // where the block says how many steps
   WGPUBuffer params = nullptr, rtParams = nullptr;
@@ -86,7 +85,7 @@ class GpuEngine {
 
   std::string name;
   bool software = false, subgroups = false, timestamps = false;
-  bool smallSubgroups = false;   // some may have under 16 threads: 512 threads would be more than two plates' sums allow for (PAIR_NSG)
+  bool smallSubgroups = false;   // some may have under 16 threads: of 512 threads there would be more than wgsl::MOST_GROUPS
   unsigned WG = 256, workgroupBytes = 16384;
 
   /** Run the callbacks that are due (natively; under Emscripten the event loop does). */
@@ -98,9 +97,8 @@ class GpuEngine {
   /** The device's validation errors and losses so far (a kernel that failed to compile shows here). */
   const std::vector<std::string> &errors() const { return errors_; }
 
-  /** Largest grid side whose kernel fits in workgroup memory, and the threads per workgroup it runs with. */
+  /** Largest grid side whose kernel fits in workgroup memory. */
   unsigned maxGrid(const Spec &spec) const;
-  unsigned wgFor(const Spec &spec) const;
   /** The kit's threads per workgroup. */
   unsigned kitWG() const { return WG < 512 || smallSubgroups ? 256 : 512; }
 

@@ -1,79 +1,55 @@
-// The GPU kernels from the compiler's templates: a port of src/engine/wgsl-template.js
-// (expand, kernelNumbers) and of the kit's assembly in src/engine/wgsl-kit.js (kitFromTemplates,
-// retimeFromTemplate). The templates themselves are data the build writes (dist/kit_wgsl.inc), so the runtime
-// writes the very WGSL the page does, character for character, with no compiler.
+// The GPU's kernels, put together. They are written by hand, in runtime/gpu/*.wgsl, one text for every grid size; what is filled in
+// here is a small notation of our own:
+//
+//   $name       a number, if `numbers` has one of that name: a size, where a region starts, a place in the workgroup's memory;
+//               else a name of the voice's own (`name_2` for voice 2), as each voice has its own copy of its instrument's text
+//   $each ...   the line once for each cell a thread moves, $m being 0, 1, ...: there are more cells than threads
 #pragma once
 #include <array>
 #include <cstdint>
 #include <map>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "resonant/grid.hpp"
 
 namespace resonant::wgsl {
 
-/** One kernel, rewritten for the kit, as a template: its code, its parameter struct, its run function's parameters
- * (li, wid, sgi, sgs), its workgroup arrays (name and size, either maybe a placeholder) in order. */
-struct Part {
-  std::string_view code, structText;
-  std::vector<std::string_view> params;
-  std::vector<std::pair<std::string_view, std::string_view>> wg;
-};
-/** A grid instrument's kernels: kind (plain, coupled, split), its sums per step (coupled), without and with
- * subgroups, and its step-change pass. */
-struct GridTemplate {
-  std::string_view id, name, kind;
-  unsigned NA;
-  std::array<Part, 2> kernel;
-  std::string_view retime;
-};
-const GridTemplate *gridTemplate(std::string_view id);
+/** Which kernel: a drum's head (drum.wgsl), a cymbal's plate (cymbal.wgsl), a hi-hat's two (hihat.wgsl). */
+enum class Kind { drum, cymbal, hihat };
+Kind kindOf(const Spec &spec);
 
 using Numbers = std::map<std::string, std::int64_t, std::less<>>;
+/** A text with its numbers and the voice's suffix filled in, `$each` lines `cells` times. */
+std::string fill(std::string_view text, const Numbers &numbers, std::string_view suffix, unsigned cells);
 
-/** Workgroup floats a reduction of NA sums takes (wgsl-common.js redFloats). */
-inline unsigned redFloats(unsigned NA, unsigned WG) {
-  const unsigned nsg = WG / 4 > 32 ? WG / 4 : 32, r = NA * nsg;
-  return r > WG ? r : WG;
-}
-/** The numbers a kind of kernel's text depends on (wgsl-template.js kernelNumbers). */
-Numbers kernelNumbers(std::string_view kind, unsigned G, unsigned NI, unsigned NI0, unsigned WG, unsigned NA);
-/** A template with its numbers: slot blocks repeated CPT times, placeholders replaced (wgsl-template.js expand). */
-std::string expand(std::string_view code, const Numbers &numbers);
+/** The most subgroups a workgroup may have (gpu.hpp kitWG sees to it). */
+inline constexpr unsigned MOST_GROUPS = 32;
+/** Floats of the workgroup's memory a kernel takes. */
+unsigned workgroupFloats(Kind kind, unsigned G, unsigned WG);
 
-/** Two plates side by side (the hi-hat, wgsl-split.js splitCounts): the inside cells, the left plate's first. */
-struct Split {
-  std::vector<std::uint32_t> order;
-  unsigned NI0 = 0;   // the left plate's
-};
-Split splitCounts(const Grid &grid);
-/** Workgroup floats a split kernel needs (wgsl-split.js splitFloats). */
-double splitFloats(unsigned G, unsigned WG);
+/** The inside cells in the kernel's order: of two plates side by side the left one's first. */
+std::vector<std::uint32_t> cellOrder(const Grid &grid, Kind kind);
 
-/** Where a kit voice's regions sit in the shared buffers, in 4-byte words (wgsl-kit.js STORAGE's order). */
+/** Where a kit voice's regions sit in the shared buffers, in 4-byte words. */
 inline constexpr std::array<std::string_view, 7> REGIONS = {"st", "tape", "cr", "cp", "fld", "psi", "ix"};
 enum Region { ST, TAPE, CR, CP, FLD, PSI, IX };
 /** Which shared buffer each region is in: rw, ro, rou. */
 inline constexpr std::array<int, REGIONS.size()> ARENA_OF = {0, 0, 0, 0, 1, 1, 2};
 using Bases = std::array<std::uint32_t, REGIONS.size()>;
 
-/** A voice of the kit: a grid instrument (its template, its grid's numbers). */
+/** A voice of the kit: its kernel, cells across, cells inside, regions. */
 struct KitVoice {
-  const GridTemplate *grid = nullptr;
-  unsigned G = 0, NI = 0, NI0 = 0;
+  Kind kind = Kind::drum;
+  unsigned G = 0, NI = 0;
   Bases bases{};
 };
-struct Kit {
-  std::string code;
-};
-/** The kit's kernel for its voices, a workgroup each, in order (wgsl-kit.js kitFromTemplates). */
-Kit kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups);
-/** The microphone's program, one for every instrument with a stick (src/engine/stick.js EAR_WGSL). */
-std::string_view earWGSL();
-/** A grid voice's step-change pass in the kit (wgsl-kit.js retimeFromTemplate). */
-std::string retimeWGSL(const GridTemplate &t, unsigned G, unsigned NI, const Bases &bases);
+/** The kit's program for its voices, a workgroup each, in order. */
+std::string kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups);
+/** The microphone's program, one for every instrument with a stick. */
+const std::string &earWGSL();
+/** What changes a voice's step length between batches. */
+std::string retimeWGSL(const KitVoice &voice);
 
 }  // namespace resonant::wgsl

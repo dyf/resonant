@@ -70,6 +70,8 @@ const chaotic = (sc, level = 0.1) => ({ ...sc, chaotic: { n: 12, tol: 1e-3, leve
 CASES['hihat-big-chick-crash'] = chaotic(hihat(96, 46.5, { ...HH, wash: 1.0 }, 0.9, 1, 1e-2));
 CASES['hihat-closed-hit'] = chaotic(hihat(72, 34.875, HH, 1, 1, 1e-3));
 CASES['hihat-chick'] = hihat(72, 34.875, HH, 0, 1, 1e-3, false);
+// the top one loose on its rod, which it does not follow: its cells are all as far from 0, and their roundings add up
+CASES['hihat-chick-loose'] = hihat(72, 34.875, { ...HH, 'physics.seat': 0 }, 0, 1, 1.5e-2, false);
 CASES['hihat-chick-crash'] = chaotic(hihat(72, 34.875, { ...HH, wash: 1.0 }, 0.9, 1, 1e-2), 0.25);   // apart from sample 20 on, by a tenth in level
 // the step count changes mid-ring: the GPU's retime pass must match the CPU's (with the crash on, both restart
 // the coupling's variable the same way)

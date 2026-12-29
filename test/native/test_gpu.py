@@ -65,30 +65,37 @@ def test_host_runs_the_kit():
         assert took < audio, f'the kit takes {took} ms of GPU for {audio} ms of audio'
 
 
-def test_a_small_hihat_runs():
-    """On 40 cells a plate of the hi-hat reaches its grid's edge, and what it sends from its rim was looked up beyond it."""
+def smoke(*pieces, **settings):
+    """{ piece: energy } of a run of gpu_smoke, which strikes each and adds up what is heard; skips when there is no GPU."""
     if not SMOKE.exists():
         pytest.skip('no build-native/gpu_smoke: npm run runtime with Dawn')
-    r = subprocess.run([str(SMOKE), 'hihat'], capture_output=True, text=True, timeout=300, env={**os.environ, 'SMOKE_FRAMES': '4', 'SMOKE_G': '40'})
+    env = {**os.environ, 'SMOKE_FRAMES': '4', **{f'SMOKE_{k}': str(v) for k, v in settings.items()}}
+    r = subprocess.run([str(SMOKE), *pieces], capture_output=True, text=True, timeout=300, env=env)
     if r.returncode == 1 and r.stdout.startswith('no GPU'):
         pytest.skip(r.stdout.strip())
     assert r.returncode == 0, f'exit {r.returncode}: {r.stdout}{r.stderr}'
+    return {line.split(':')[0]: float(line.split('energy ')[1]) for line in r.stdout.splitlines() if 'energy ' in line}
+
+
+def test_each_sounds_the_same_in_the_kit_as_alone():
+    """One program plays them all, and a driver has lost one voice's barriers for another's loop (runtime/gpu/math.wgsl)."""
+    kit = smoke()
+    assert len(kit) == 3, kit
+    for piece, energy in kit.items():
+        assert smoke(piece)[piece] == energy, piece
+
+
+# its smallest grid and its largest, and either side of where its window changes (wgsl.cpp windowOf)
+@pytest.mark.parametrize('G', [72, 84, 88, 100])
+def test_the_hihat_with_and_without_subgroups(G):
+    with_, without = (smoke('hihat', G=G, SUBGROUPS=n)['hihat'] for n in (1, 0))
+    assert abs(with_ / without - 1) < 1e-3, f'{with_} with subgroups, {without} without'
 
 
 def test_long_batches_sound_as_short_ones():
     """The longest batch an instrument with a stick may have (gpu.hpp STICK_CAPACITY) fills the microphone's ring but for
     what the next one still hears: as much sound in short ones is the same. (0.55 s: round the ring 13 times.)"""
-    if not SMOKE.exists():
-        pytest.skip('no build-native/gpu_smoke: npm run runtime with Dawn')
-    out = []
-    for samples, frames in ((1664, 16), (512, 52)):
-        r = subprocess.run([str(SMOKE), 'cymbal', 'hihat'], capture_output=True, text=True, timeout=300,
-                           env={**os.environ, 'SMOKE_SAMPLES': str(samples), 'SMOKE_FRAMES': str(frames), 'SMOKE_G': '72'})
-        if r.returncode == 1 and r.stdout.startswith('no GPU'):
-            pytest.skip(r.stdout.strip())
-        assert r.returncode == 0, r.stdout + r.stderr
-        out.append({line.split(':')[0]: float(line.split('energy ')[1]) for line in r.stdout.splitlines() if 'energy ' in line})
-    long, short = out
+    long, short = (smoke('cymbal', 'hihat', SAMPLES=samples, FRAMES=frames, G=72) for samples, frames in ((1664, 16), (512, 52)))
     assert sorted(long) == ['cymbal', 'hihat'], long
     for piece in long:
         assert abs(long[piece] / short[piece] - 1) < 1e-3, f'{piece}: {long[piece]} in long batches, {short[piece]} in short ones'

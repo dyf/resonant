@@ -3,20 +3,12 @@
 #include <algorithm>
 #include <cmath>
 
-#include "grid_kernels.hpp"
-#include "resonant/geometry.hpp"
-#include "resonant/pmath.hpp"
+#include "instrument_specs.hpp"
 
 namespace resonant {
-namespace {
-#include "kit_geometry.inc"
-#include "kit_control.inc"
-}  // namespace
 
 const std::vector<Spec> &specs() {
-  static const std::vector<Spec> all = {
-#include "kit_specs.inc"
-  };
+  static const std::vector<Spec> all = {drumSpec(), cymbalSpec(), hihatSpec()};
   return all;
 }
 
