@@ -9,7 +9,7 @@
  * From the page: init {bytes (engine.wasm), rate (the sound card's), port?}; open {slot, port}; close {slot};
  * b {slot, b} (the session's message for the slot's voice: its setup, or a message to it; wire.hpp ToMix); bench
  * {slot, n}. A message with no slot is for slot 0 (init's port: one voice, as the benchmark uses it). To the page:
- * vis {slot, load, b} (the voice's report: wire.hpp FromMix), bench {slot, ms}, err.
+ * vis {slot, load, b} (the voice's report: wire.hpp FromMix), bench {slot, ms, worst, peak}, err.
  */
 import { Engine, head, MIX } from '../engine/host.js';
 
@@ -55,9 +55,14 @@ class Slot {
   }
   bench(n) {
     if (!this.heard) { this.heard = true; for (const b of this.early.splice(0)) this.receive(b); }   // no player: it is now
-    const t0 = performance.now();
-    for (let i = 0; i < n; i++) this.make(1);
-    this.post({ t: 'bench', ms: performance.now() - t0 });
+    const at = [performance.now()], outs = [];
+    for (let i = 0; i < n; i++) { outs.push(this.make(1)); at.push(performance.now()); }
+    // the slowest stretch as long as what is kept ahead of playback: longer than that sound lasts, and it is a dropout
+    const stretch = AHEAD.start / BLOCK;
+    let worst = 0, peak = 0;
+    for (let i = stretch; i <= n; i++) worst = Math.max(worst, at[i] - at[i - stretch]);
+    for (const out of outs) for (const v of out) peak = Math.max(peak, Math.abs(v));
+    this.post({ t: 'bench', ms: at[n] - at[0], worst: worst / stretch * n, peak });   // (worst: had they all been as slow)
   }
   fromPlayer(d) {
     const now = performance.now();

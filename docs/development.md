@@ -88,8 +88,10 @@ build-native/resonant-render examples/groove.json groove.wav --stems stems --bac
 uv venv ../resonant-env && uv pip install --python ../resonant-env ./python
 ```
 
-`dist/resonant-dev.html#bench` benchmarks every kind of instrument but the piano (`docs/instruments.md` has its speed) on the CPU, and the
-grid instruments on the GPU too.
+`dist/resonant-dev.html#bench` benchmarks the page: every kind of instrument on a CPU thread, the grid instruments on the GPU too, then
+the whole band at once. It takes a minute or two and wants nothing else running. The aim is 1.5 times real time for the whole
+band. "Worst" is the slowest 11 ms of sound, which is all a thread keeps ahead of playback: under 1, and it could be heard.
+`uv run python runtime/bench/offline.py` does the same for offline renders.
 
 ## Releasing
 
