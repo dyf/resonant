@@ -5,7 +5,8 @@ natively the kernels round differently (FMA, vectors of 8: test_kernels.py), so 
     cmake --build build-native && uv run pytest test/native/test_render.py
 
 - each piece alone, one stroke: its first 2 ms within -75 dB (measured -82 at worst: the crash, the ride; chaos
-  grows from there, to -36 dB by 50 ms for the crash). The kick, snare and toms within -50 dB: the beater's or stick's
+  grows from there, to -36 dB by 50 ms for the crash). The crash alone is judged over many strokes, by their median: one
+  stroke's error is a draw from -78 to -69 dB, whichever way the last bit went, round a median of -74. The kick, snare and toms within -50 dB: the beater's or stick's
   contact amplifies the kernels' rounding while it lasts (a tom: 4e-7 of the peak at the first sample that differs,
   2e-4 by the contact's end, steady after), -59 measured;
 - the pieces that are not chaotic (the shaped drum, kick, toms, bass, guitar): every stem of whole scores within -40
@@ -31,23 +32,38 @@ from together import together
 pytestmark = [pytest.mark.side_by_side, pytest.mark.skipif(not R.EXE.exists() or not (R.ROOT / 'dist' / 'runtime' / 'runtime_test.mjs').exists(),
                                 reason='needs the native runtime and the engine: cmake --build build-native && npm run runtime')]
 ONSET_LIMIT, CONTACT_LIMIT, LINEAR_LIMIT = -75, -50, -40
+CRASH_LIMIT, CRASH_WORST = -72, -60   # the median of its strokes, and any one of them (-74 and -69 measured)
+CRASH_STROKES = [round(1 - 0.016 * i, 3) for i in range(25)]   # how hard
 CONTACT = {'kick', 'snare', 'tom1', 'floor'}
 CHAOTIC = {'snare', 'hihat', 'crash', 'ride'}
 CHAOS_LIMIT, MIX_LIMIT = {'spectrum': 1.5, 'envelope': 1.5}, {'spectrum': 1.2, 'envelope': 0.6}
 
 
+STROKES = {
+    'bass': R.note(0, 'bass', 40, vel=0.9), 'piano': R.note(0, 'piano', 40, vel=0.9),
+    'guitar': {'t': 0, 'piece': 'guitar', 'gesture': 'chord', 'on': True, 'frets': [0, 2, 2, 1, 0, 0], 'vel': 0.9},
+}
+
+
+def onset(piece, stroke):
+    """how far a stroke's first 2 ms are from the WebAssembly's, dB below them"""
+    score = {'seconds': 0.1, 'kit': {piece: {}}, 'events': [stroke]}
+    a, b = together(lambda native: R.render(score, native)[piece], (False, True))
+    n = int(np.argmax(np.abs(a) > 1e-6)) + 2 * 48
+    assert np.abs(a).max() > 0
+    return K.waveform_db(a[:n].astype(np.float64), b[:n])
+
+
 @pytest.mark.parametrize('piece', ['kick', 'snare', 'hihat', 'tom1', 'floor', 'crash', 'ride', 'drum', 'bass', 'guitar', 'piano'])
 def test_onset(piece):
-    ev = (R.note(0, piece, 40, vel=0.9) if piece in ('bass', 'piano')
-          else {'t': 0, 'piece': piece, 'gesture': 'chord', 'on': True, 'frets': [0, 2, 2, 1, 0, 0], 'vel': 0.9} if piece == 'guitar'
-          else R.hit(0, piece))
-    score = {'seconds': 0.1, 'kit': {piece: {}}, 'events': [ev]}
-    a, b = together(lambda native: R.render(score, native)[piece], (False, True))
-    i0 = int(np.argmax(np.abs(a) > 1e-6))
-    n = i0 + 2 * 48
-    assert np.abs(a).max() > 0
-    err = K.waveform_db(a[:n].astype(np.float64), b[:n])
-    limit = CONTACT_LIMIT if piece in CONTACT else -72 if piece == 'crash' else ONSET_LIMIT   # (the crash: -74 measured)
+    limit = CONTACT_LIMIT if piece in CONTACT else ONSET_LIMIT
+    if piece == 'crash':
+        errors = together(lambda vel: onset(piece, R.hit(0, piece, vel)), CRASH_STROKES)
+        err, worst, limit = float(np.median(errors)), max(errors), CRASH_LIMIT
+        print(f'crash: median {err:.1f} dB, worst {worst:.1f}')
+        assert worst < CRASH_WORST, f'crash: a stroke\'s first 2 ms {worst:.1f} dB from the WebAssembly\'s (limit {CRASH_WORST})'
+    else:
+        err = onset(piece, STROKES.get(piece) or R.hit(0, piece))
     assert err < limit, f'{piece}: its first 2 ms {err:.1f} dB from the WebAssembly\'s (limit {limit})'
 
 
