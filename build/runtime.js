@@ -1,10 +1,10 @@
 /**
- * Build the C++ runtime (runtime/, docs/native.md step 3) both ways, with CMake and Ninja:
+ * Build the C++ runtime (runtime/) both ways, with CMake and Ninja:
  *
  *   Emscripten   build-wasm    dist/runtime/runtime_test.mjs (the differential tests' module, test/runtime)
- *   native       build-native  libresonant (for now a compile check: the native drivers come in steps 6-8)
+ *   native       build-native  libresonant, resonant-render, the Python module and the native tests
  *
- * With the GPU (module 10): Dawn natively and the emdawnwebgpu port, fetched once by build/dawn.js into .deps/
+ * With the GPU: Dawn natively and the emdawnwebgpu port, fetched once by build/dawn.js into .deps/
  * (RESONANT_NO_GPU=1 builds without). Needs cmake and ninja on PATH, and either emcmake on PATH or $EMSDK (the emsdk folder). Natively the compiler is
  * $NATIVE_CC / $NATIVE_CXX, else llvm-mingw's on Windows (as build/native.js), else clang. Run `npm run build` first
  * (the runtime reads dist/kit_specs.inc).
@@ -39,7 +39,7 @@ function emEnv() {
 
 const slash = (p) => p.split('\\').join('/');
 
-// the Python module (docs/native.md, step 7) is built with the project's .venv (uv sync: it has nanobind), if there is one
+// the Python module is built with the project's .venv (uv sync: it has nanobind), if there is one
 function pythonArgs() {
   const py = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
   return existsSync(py) ? [`-DPython_EXECUTABLE=${slash(resolve(py))}`] : [];
@@ -55,7 +55,7 @@ export async function buildRuntime(which = ['wasm', 'native']) {
   if (which.includes('wasm')) {
     const env = emEnv();
     const port = `-DEMDAWN_PORT=${gpu ? slash(await fetchEmdawn()) : ''}`;
-    // (-UKIT_OBJECT: a build folder from before step 9 cached the wasi-sdk object's path)
+    // (-UKIT_OBJECT: an old build folder may have cached the wasi-sdk object's path)
     run(process.platform === 'win32' ? 'emcmake.exe' : 'emcmake', ['cmake', '-S', 'runtime', '-B', 'build-wasm', '-G', 'Ninja', '-UKIT_OBJECT', port], env);
     run('cmake', ['--build', 'build-wasm'], env);
   }

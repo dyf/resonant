@@ -1,4 +1,4 @@
-"""How long offline renders take, natively (docs/native.md, "Offline speed"): seconds of time for a second of sound, by how
+"""How long offline renders take, natively: seconds of time for a second of sound, by how
 many threads, and what comes once, before the first sample. Best of three, with nothing else running:
 
     uv run python runtime/bench/offline.py [threads ...]      (default: 0, one per hardware thread, and 1)

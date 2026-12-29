@@ -1,4 +1,4 @@
-"""The Python module (docs/native.md, step 7), as npm run runtime builds it into build-native/python:
+"""The Python module, as npm run runtime builds it into build-native/python:
 
     npm run runtime && uv run pytest test/native/test_python.py
 

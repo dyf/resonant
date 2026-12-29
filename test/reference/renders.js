@@ -1,5 +1,5 @@
 /**
- * Reference renders (docs/native.md, step 0): what the engine sounded like, kept as 24-bit WAVs in
+ * Reference renders: what the engine sounded like, kept as 24-bit WAVs in
  * test/reference/renders, so that a rebuilt engine (a native build, a port of the runtime) can be checked against it.
  *
  *   <piece>.wav   each piece of the kit alone (its stem: before its level and pan), played once at 50 ms, 1 s long

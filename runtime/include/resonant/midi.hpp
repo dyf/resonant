@@ -1,4 +1,4 @@
-// MIDI files as scores (docs/native.md, step 10): a Standard MIDI File's notes, controllers and pitch wheel turned
+// MIDI files as scores: a Standard MIDI File's notes, controllers and pitch wheel turned
 // into a score's gestures (docs/headless.md) the way the page turns live MIDI into them (src/app/midi.js, with the
 // kit's map: src/core/kit.js midiMap). Channel 10 plays the drums by the General MIDI drum map; the guitar takes
 // channel 2's notes and the bass every other channel's; the foot controller (4) moves the hi-hat's pedal.

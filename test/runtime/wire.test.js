@@ -1,5 +1,5 @@
 /**
- * The session's messages as bytes (runtime/src/wire.cpp; docs/native.md, step 4) and what comes back. Needs npm run
+ * The session's messages as bytes (runtime/src/wire.cpp) and what comes back. Needs npm run
  * runtime.
  *
  * The audio over the wire is session.test.js's (every score there renders over the wire too, to the bit). Here: the

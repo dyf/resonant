@@ -1,4 +1,4 @@
-// A core each (Pool::onOwnCore, docs/native.md, step 12), natively: two threads inside it at once are kept to cores with
+// A core each (Pool::onOwnCore), natively: two threads inside it at once are kept to cores with
 // no hardware thread in common, and each thread may run where it could before once it is out, an exception included.
 // Exits 0 if so, 1 if not. Windows only, as the seats are. Run by test/native/test_threads.py.
 #include <atomic>

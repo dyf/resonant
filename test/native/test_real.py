@@ -233,8 +233,8 @@ def test_hihat_losses():
 @pytest.mark.parametrize('piece,grids', [('hihat', (72, 80)), ('ride', (36, 44, 52)), ('crash', (36, 44, 52))])
 def test_finer_cpu_grids_are_closer(piece, grids):
     """Every CPU grid plays the plate the offline renders' fine grid does, short only of the tones above its finest
-    wave: each finer grid brings the cymbals' 8 kHz octave nearer, the finest to within a few dB everywhere
-    (docs/native.md, step 15). The hi-hat's is within 6 dB on all, in no order (the cymbals meet, and that is chaotic)."""
+    wave: each finer grid brings the cymbals' 8 kHz octave nearer, the finest to within a few dB everywhere.
+    The hi-hat's is within 6 dB on all, in no order (the cymbals meet, and that is chaotic)."""
     def bands(grid=None):
         x = played(piece, 3, **({'gridSize': dict(cpu=grid)} if grid else {}))[:int(1.5 * FS)]
         return np.array([10 * np.log10(np.mean(octave(x, f)**2)) for f in (500, 1000, 4000, 8000)])

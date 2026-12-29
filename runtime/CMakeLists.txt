@@ -1,4 +1,4 @@
-# The engine's runtime in C++ (docs/native.md, step 3). Built two ways:
+# The engine's runtime in C++. Built two ways:
 #
 #   natively (clang):   cmake -S runtime -B build-native -G Ninja && cmake --build build-native
 #   Emscripten:         emcmake cmake -S runtime -B build-wasm -G Ninja && cmake --build build-wasm
@@ -26,7 +26,7 @@ if(NOT EXISTS "${KIT_DIR}/kit_specs.inc")
 endif()
 
 # the kernels: the same C, built by each target's own compiler (in WebAssembly Emscripten's clang: the fixtures,
-# test/fixtures, were recorded from that build; until step 9 it was wasi-sdk's).
+# test/fixtures, were recorded from that build).
 add_library(kit OBJECT "${KIT_DIR}/kit.c")
 if(EMSCRIPTEN)
   target_compile_options(kit PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math)
@@ -96,7 +96,7 @@ if(NOT EMSCRIPTEN)
   endif()
 endif()
 
-# the GPU (docs/native.md, module 10): WebGPU through webgpu.h. Natively Dawn's DLL (DAWN_DIR, from build/dawn.js:
+# the GPU: WebGPU through webgpu.h. Natively Dawn's DLL (DAWN_DIR, from build/dawn.js:
 # webgpu_dawn.dll, its import library, include/webgpu/webgpu.h), copied next to what links it; under Emscripten
 # the emdawnwebgpu port (EMDAWN_PORT, its .port.py). Without either, the runtime builds without its GPU.
 set(DAWN_DIR "" CACHE PATH "Dawn for the native build (build/dawn.js)")
@@ -147,7 +147,7 @@ if(RESONANT_GPU)
   endif()
 endif()
 
-# the Python module (docs/native.md, step 7): resonant._resonant beside python/resonant/__init__.py, natively, when the
+# the Python module: resonant._resonant beside python/resonant/__init__.py, natively, when the
 # Python given (Python_EXECUTABLE: build/runtime.js passes the project's .venv; scikit-build-core its own) has nanobind.
 # In the build it lands in build-native/python/resonant; `uv pip install ./python` installs it (python/pyproject.toml).
 if(NOT EMSCRIPTEN)
@@ -242,7 +242,7 @@ if(EMSCRIPTEN)
     "-sEXPORTED_FUNCTIONS=_malloc,_free" -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,HEAPF64,HEAPU32,UTF8ToString,stringToNewUTF8)
 endif()
 
-# the engine for the page's threads (runtime/engine/engine.cpp; docs/native.md, step 4): the audio worklet's mix, the
+# the engine for the page's threads (runtime/engine/engine.cpp): the audio worklet's mix, the
 # voice threads' sims. Standalone WebAssembly (no Emscripten JavaScript: src/engine/host.js gives
 # it the few imports it has), CPU only, built for size; the kernels as the page's (-O3).
 if(EMSCRIPTEN)

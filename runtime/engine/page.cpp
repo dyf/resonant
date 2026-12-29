@@ -1,4 +1,4 @@
-// The engine as the page holds it (docs/native.md, step 4): engine-page, built by Emscripten with its JavaScript (the
+// The engine as the page holds it: engine-page, built by Emscripten with its JavaScript (the
 // GPU's WebGPU comes through emdawnwebgpu). The session, its voices and the GPU's live here; the mix is in the audio
 // worklet, and the CPU voices simulate there or in voice threads (runtime/engine/engine.cpp): what goes to them leaves
 // through the outbox as bytes, what comes back arrives by pg_receive. src/app/engine.js is the page's side of this.

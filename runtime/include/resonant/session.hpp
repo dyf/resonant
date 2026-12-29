@@ -107,17 +107,17 @@ class Mixer : public Audio {
   /** Each voice's own output, before its level and pan (the offline renderer's stems). */
   std::function<void(const std::string &id, const float *x, unsigned L)> tap;
   /**
-   * How many threads simulate the voices (docs/native.md, step 6; 0: one per hardware thread). Each block they
+   * How many threads simulate the voices (0: one per hardware thread). Each block they
    * render side by side, each into its own buffer; then they are mixed in their order on the calling thread, and
    * what they reported meanwhile is passed on. The grid voices the others would wait for get helpers for the block, as
-   * far as there are cores for them (plan), and their batches run as parts across them (step 12, resonant/crew.hpp). The output is the same for any count. Natively only: in WebAssembly (the page's
+   * far as there are cores for them (plan), and their batches run as parts across them (resonant/crew.hpp). The output is the same for any count. Natively only: in WebAssembly (the page's
    * modules have no threads) the voices run on the calling thread.
    */
   void threads(unsigned n);
   unsigned threads() const;
   /** Work of any kind side by side on the same threads, between blocks (one after another without them). */
   void beside(const std::vector<std::function<void()>> &jobs);
-  /** The most threads one grid voice's batches run on (its own and helpers: step 12). */
+  /** The most threads one grid voice's batches run on (its own and helpers). */
   static constexpr unsigned SPLIT_MOST = 6;
   /** A voice's block that costs less (s of thread time) is not split: the wait for helpers would cost more. */
   static constexpr double SPLIT_LEAST = 50e-6;
@@ -437,7 +437,7 @@ class Offline {
   Result finish();
 
   /**
-   * Stepping (docs/native.md, step 10): open() starts the score with no end (its seconds and tail are ignored);
+   * Stepping: open() starts the score with no end (its seconds and tail are ignored);
    * step() renders the next samples (whole blocks of 128) and gives them back; add() puts in an event on the way.
    * An event at or past horizon() plays as it would have in the score from the start, so stepping gives the
    * bytes a whole render of the same events gives (on the CPU). One before the horizon goes to its voice at once,

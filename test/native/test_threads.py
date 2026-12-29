@@ -1,4 +1,4 @@
-"""The native renderer's voice threads (docs/native.md, step 6): the voices render side by side, each block, and are
+"""The native renderer's voice threads: the voices render side by side, each block, and are
 mixed in their order after, so any number of threads gives the same output to the bit, the mix and every stem:
 
     cmake --build build-native && uv run pytest test/native/test_threads.py
@@ -54,7 +54,7 @@ def test_same_for_any_threads(name):
 
 def hihat_alone(seconds):
     """the groove's hi-hat alone: one grid voice costing more than any thread's share, so the mix splits its rows
-    across threads (docs/native.md, step 12)"""
+    across threads"""
     g = R.SCORES['groove']
     return dict(g, seconds=seconds, kit={'hihat': g['kit']['hihat']}, events=[e for e in g['events'] if e['piece'] == 'hihat'])
 

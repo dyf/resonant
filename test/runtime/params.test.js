@@ -1,6 +1,6 @@
 /**
- * The C++ runtime's parameters module (runtime/src/params.cpp) against src/engine/params.js, on the same inputs
- * (docs/native.md, step 3, module 1). Needs the Emscripten build: npm run runtime.
+ * The C++ runtime's parameters module (runtime/src/params.cpp) against src/engine/params.js, on the same inputs.
+ * Needs the Emscripten build: npm run runtime.
  *
  * Every instrument, at several rates and step counts, runs a random script of hits, finger presses and rubs, actuator moves
  * and parameter changes (ramps), batch by batch in odd sizes; after each batch the blocks must match, words of

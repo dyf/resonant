@@ -1,5 +1,5 @@
 """Scores rendered by the C++ runtime built natively (build-native/resonant-render) and built by Emscripten (its test
-build in Node: test/native/wasm_render.mjs), and how far apart each piece's stem is (docs/native.md, step 3).
+build in Node: test/native/wasm_render.mjs), and how far apart each piece's stem is.
 
     uv run python test/native/renders.py    # prints each stem's errors
 """

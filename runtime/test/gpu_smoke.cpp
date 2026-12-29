@@ -1,4 +1,4 @@
-// The GPU host natively (docs/native.md, module 10): open the GPU, put every grid instrument in
+// The GPU host natively: open the GPU, put every grid instrument in
 // the kit, strike each, run batches frame by frame (callbacks through process()), and print each voice's
 // peak and the time the GPU took. test/native/test_gpu.py runs it. Exit status 0 when every voice sounded
 // and no device error came; 1 without a GPU; 2 otherwise.

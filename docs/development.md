@@ -1,15 +1,14 @@
 # Development
 
-Building, testing, and where things are. How the instruments work is in [instruments.md](instruments.md);
-the plans the engine was built from, step by step, are [native.md](native.md) and
-[band-engine.md](band-engine.md).
+Building, testing, and where things are. How the parts fit together, and where to add an instrument, is in
+[architecture.md](architecture.md); how the instruments work, in [instruments.md](instruments.md).
 
 ## Build and test
 
 Requirements: Node 20+, [emsdk](https://emscripten.org/docs/getting_started/downloads.html) (Emscripten, with
 `$EMSDK` set) for the engine's WebAssembly, CMake and Ninja, and [uv](https://docs.astral.sh/uv/) for the Python
 tests (it installs NumPy, pytest, Playwright and nanobind, for the Python module, from `pyproject.toml`). On
-Windows without admin rights: Node through fnm, and llvm-mingw for the native build ([native.md](native.md), Toolchain).
+Windows without admin rights: Node through fnm, and llvm-mingw for the native build ("The toolchain", below).
 
 ```sh
 npm install
@@ -34,6 +33,17 @@ CI (`.github/workflows/ci.yml`, on Linux) builds all of it and runs the linters,
 push to `main`, each suite in parts on machines side by side (below); a push to `main` also keeps the built page
 (`resonant.html`, `resonant-dev.html`) as an artifact of the run, for 90 days. There is no GPU there: the native GPU
 tests skip, and the page's run on software WebGPU.
+
+### The toolchain
+
+- **The native build** uses LLVM's clang: on Windows [llvm-mingw](https://github.com/mstorsjo/llvm-mingw), unpacked in
+  `%LOCALAPPDATA%\Programs`, with no Visual Studio; elsewhere the `clang` on PATH, or `$NATIVE_CC` and `$NATIVE_CXX`.
+- **WebAssembly**, kernels included, is built by emsdk. On Windows without a `python` on PATH, install it with
+  `uv run --no-project python emsdk.py install latest`. `build/runtime.js` finds emsdk's own Python through `$EMSDK`, and
+  `test/unit/codegen.test.js` its clang (llvm-mingw's, also on PATH, has no WebAssembly target).
+- **WebGPU** is Dawn, fetched by `build/dawn.js` into `.deps/` and pinned by hash: natively a prebuilt library, in the page's build
+  Dawn's `emdawnwebgpu` port. Node's tests use the `webgpu` package.
+- **Python** goes through uv, with nanobind and scikit-build-core.
 
 ### How long the tests take
 
@@ -137,14 +147,15 @@ src/
                         (worker threads), midi.js, draw.js, kit-view.js (the whole kit's layout), meter.js,
                         keyboard.js (the piano's keys), bench.js (dev build only), ui.html
                         (markup and styles)
-runtime/                the engine, in C++ (docs/native.md): src/ (the grid core, the drums' and strings' models, the piano
+runtime/                the engine, in C++: src/ (the grid core, the drums' and strings' models, the piano
                         (piano.cpp, its strings' measured pitches piano_wires.inc), DSP, voices, session, mixer, GPU host), engine/ (the page's two modules), tools/
                         (resonant-render), python/ (the Python module's C++), test/ (the test build's API,
                         the crew's test)
 python/                 the Python package: resonant.Session and the resonant command (docs/headless.md); songs.py
                         makes songs from a seed out of those in library/ (docs/songs.md)
 docs/                   notation.md (the music notation), songs.md (songs from a seed), headless.md (scores, the command, Python), instruments.md (the physics),
-                        development.md (this), native.md and band-engine.md (the plans, as a record)
+                        architecture.md (how the parts fit, adding an instrument), fitting.md (fitting to recordings),
+                        development.md (this); history/: the plans the engine was built from, as a record
 examples/               scores to render; passages/: short pieces in the notation, in different styles
 fit/                    fitting instruments to recordings (docs/fitting.md); keys.py, piano.py and piano_wires.py: the piano
 build/build.js          generate C; build the engine (runtime.js: Emscripten, and natively); esbuild bundles;

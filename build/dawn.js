@@ -1,5 +1,5 @@
 /**
- * Dawn, the WebGPU the C++ runtime's GPU host runs on (docs/native.md, module 10), fetched once into .deps/ (in
+ * Dawn, the WebGPU the C++ runtime's GPU host runs on, fetched once into .deps/ (in
  * this checkout: nothing installed for the machine or the user), pinned and checked by hash:
  *
  *   native (Windows x64)  mmozeiko/build-dawn's webgpu_dawn.dll with its import library and webgpu.h: the C API,

@@ -1,4 +1,4 @@
-"""The command line (docs/native.md, step 8): `resonant render`, the Python package's, writes the bytes resonant-render
+"""The command line: `resonant render`, the Python package's, writes the bytes resonant-render
 writes, with its options:
 
     npm run runtime && uv run pytest test/native/test_cli.py

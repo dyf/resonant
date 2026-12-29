@@ -1,5 +1,5 @@
 // The simulation grid of an instrument: which cells are inside, the per-cell fields, the row spans the kernels
-// sweep, and a mask texture for drawing. A port of src/engine/grid.js (docs/native.md, step 3, module 2); the
+// sweep, and a mask texture for drawing. A port of src/engine/grid.js; the
 // outline and the fields are the instrument's geometry, compiled from the instrument language (spec.hpp).
 #pragma once
 #include <cstddef>

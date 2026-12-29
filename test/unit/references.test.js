@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { renderAll, names, load, errorDb, bandError, CHAOTIC, BAND_LIMIT } from '../reference/renders.js';
 import { skip } from '../engine.js';
 
-// The engine against its reference renders (test/reference/renders.js; docs/native.md, step 0). The references
+// The engine against its reference renders (test/reference/renders.js). The references
 // are 24-bit, so even the same engine is ~-105 dB off in its waveform; WAVE_LIMIT allows for a rebuilt engine
 // rounding differently. The chaotic pieces are checked by their bands instead (see renders.js).
 const WAVE_LIMIT = -80;

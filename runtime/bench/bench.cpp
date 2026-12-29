@@ -1,4 +1,4 @@
-// What the C++ runtime costs on top of the kernels, natively (docs/native.md, step 3, module 4).
+// What the C++ runtime costs on top of the kernels, natively.
 //
 // Each grid instrument, set up as a voice is (default settings and grid), struck twice, plays a second at 48 kHz,
 // 4 steps a sample, in 128-sample calls, two ways:
@@ -6,7 +6,7 @@
 //   core     Core::run: the runtime packs the parameter block (hits, ramps, finger) and runs the kernels
 //   kernels  the same blocks, written beforehand, and the kernels alone (Core::runBlock)
 //
-// Then the kick (module 6): building its model, and playing a second of a stroke; the strings (module 7) alike.
+// Then the kick: building its model, and playing a second of a stroke; the strings alike.
 //
 // Best of five, one thread. Needs dist/runtime/bench-params.txt (node runtime/bench/params.js).
 //
@@ -95,7 +95,7 @@ int main(int argc, char **argv) {
     std::printf("%-8s %10.1f %10.1f %8.1f%%%s\n", id.c_str(), best[0], best[1], 100 * (best[0] - best[1]) / best[1], sink == 12345 ? "!" : "");
   }
 
-  // the kick (module 6): building its model, and a second of a stroke
+  // the kick: building its model, and a second of a stroke
   std::printf("\n%-14s %8s %8s %8s   (ms, best of 5)\n", "kick", "model", "1 s", "modes");
   DrumParams kp;
   kp.strikeAt = {0.05, 0.35, 0.65};
@@ -118,7 +118,7 @@ int main(int argc, char **argv) {
   }
   std::printf("%-14s %8.1f %8.1f %8u%s\n", "default", bm, br, modes, sink == 12345 ? "!" : "");
 
-  // the strings (module 7): a model, and a second of a strummed chord
+  // the strings: a model, and a second of a strummed chord
   std::printf("\n%-14s %8s %8s %8s   (ms, best of 5)\n", "strings", "model", "1 s", "modes");
   for (const bool guitar : {false, true}) {
     double sm = 1e9, sr = 1e9;

@@ -1,4 +1,4 @@
-// A crew (docs/native.md, step 12): one grid voice's batches run as several parts at once, on the thread that renders
+// A crew: one grid voice's batches run as several parts at once, on the thread that renders
 // the voice (the owner) and helpers the mixer gives it for the block. The kernels cut the grid into fixed bands
 // (src/engine/c.js runPart), so the bits never depend on how many parts ran: a batch takes the owner and every helper
 // that has arrived by the time it starts. A helper that comes late, or after the block, takes part in what is left or

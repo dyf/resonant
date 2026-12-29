@@ -1,6 +1,6 @@
-# The engine for Python (docs/native.md, step 7): the native runtime (../runtime) with a nanobind module, as a package.
-# Needs the compiler's output first (npm run build: ../dist), CMake, Ninja and the native compiler (docs/native.md,
-# toolchain); then, into the environment uv is pointed at:
+# The engine for Python: the native runtime (../runtime) with a nanobind module, as a package.
+# Needs the compiler's output first (npm run build: ../dist), CMake, Ninja and the native compiler;
+# then, into the environment uv is pointed at:
 #
 #   uv pip install ./python
 #   uv pip install ./python --config-settings=cmake.define.DAWN_DIR=<.deps/dawn-x64-...>   # with the GPU

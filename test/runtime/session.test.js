@@ -1,6 +1,6 @@
 /**
- * The session, its voices, the mix and the offline renderer (runtime/src/session.cpp, voices.cpp, mixer.cpp, offline.cpp) against src/core (docs/native.md,
- * step 3, module 9). Needs npm run runtime.
+ * The session, its voices, the mix and the offline renderer (runtime/src/session.cpp, voices.cpp, mixer.cpp, offline.cpp) against src/core.
+ * Needs npm run runtime.
  *
  * Scores rendered by the C++ and compared to the bit with what the JavaScript's Offline rendered (frozen in test/fixtures/session.json): the mix and every stem. The
  * scores play every piece and every gesture (strokes placed by the seeded scatter and by hand, presses, the hi-hat's

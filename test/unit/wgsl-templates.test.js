@@ -1,5 +1,5 @@
 /**
- * The GPU kernels as templates (src/engine/wgsl-template.js, docs/native.md module 10): a kit made from the
+ * The GPU kernels as templates (src/engine/wgsl-template.js): a kit made from the
  * templates the build writes must be the very text the generators write, for every instrument, outline, grid size,
  * workgroup size and subgroup choice, alone and together, and so must each step-change pass.
  */

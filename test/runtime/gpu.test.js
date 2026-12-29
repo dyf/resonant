@@ -1,7 +1,7 @@
 /**
  * The GPU's kernels against the CPU's, on the engine (runtime/src/gpu.cpp under Emscripten on Node's Dawn, and
  * runtime/src/core.cpp), generated from the same instrument definitions: the same grid, the same hits, fingers,
- * pedal and retunings must make the same sound, within a tolerance (docs/native.md, module 10; this was the
+ * pedal and retunings must make the same sound, within a tolerance (this was the
  * browser harness's test_gpu_matches_cpu). Each instrument alone; several as one kit, a voice joining mid-run (the
  * kit rebuilt, the others' state carried across); a step-length change (retime). The crash is chaotic, so it must match tightly at first and loosely after.
  * Skipped without the webgpu package, without a GPU, or without the runtime's GPU build (npm run runtime).

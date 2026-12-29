@@ -1,4 +1,4 @@
-"""MIDI files as scores (docs/native.md, step 10): runtime/src/midi.cpp turns a Standard MIDI File into the score the
+"""MIDI files as scores: runtime/src/midi.cpp turns a Standard MIDI File into the score the
 page's live MIDI would play (src/app/midi.js, with src/core/kit.js midiMap), and resonant-render, the Python package
 and the resonant command take MIDI files:
 

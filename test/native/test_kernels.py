@@ -1,4 +1,4 @@
-"""The native kernels against the WebAssembly ones (docs/native.md, step 2).
+"""The native kernels against the WebAssembly ones.
 
 Needs the native build and the traces:
 
@@ -58,7 +58,7 @@ def signless(state):
 
 @pytest.mark.parametrize('id', ['drum', 'cymbal', 'hihat'])
 def test_parts_same_bits(lib, traces, id):
-    """a batch as 2, 3, 4 or 6 parts at once (runPart, each on a thread of its own: step 12) gives the bits one part
+    """a batch as 2, 3, 4 or 6 parts at once (runPart, each on a thread of its own) gives the bits one part
     gives: the samples and the whole state after, from two checkpoints, two calls each (the first hit ringing, the
     second about to land)"""
     t, data = traces[id]

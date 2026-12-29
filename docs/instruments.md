@@ -32,6 +32,8 @@ well. They run when a grid is built, in JavaScript and in the C++ runtime.
 
 ### Adding an instrument
 
+This is for an instrument on a grid; [architecture.md](architecture.md) says when to use one, and where the other kind goes.
+
 Create `src/instruments/<name>.js` exporting a spec like `drum.js` or
 `cymbal.js` — grid sizes per backend, steps per sample, parameters, fields,
 carries, geometry, `setParams`, hit and finger settings, the `update`, and its
@@ -418,8 +420,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
   finer grid, or the other engine, where it sounds nearer the offline render (`app/quality.js`, measured) for
   the least CPU, while there is room; overloaded for three seconds (the busiest thread above 90%, or all of them
   above 85%; the GPU busy for more than 95% of the time, by its own clock where the browser tells it), it steps the busiest piece's grid down, moves it
-  (a grid) to the GPU, or lowers the simulation rate, and keeps it so until the engine choice changes (docs/native.md
-  step 14). A piece no setting lets a CPU thread play in time is left as it is, and the page says so: the hi-hat
+  (a grid) to the GPU, or lowers the simulation rate, and keeps it so until the engine choice changes. A piece no setting lets a CPU thread play in time is left as it is, and the page says so: the hi-hat
   without a GPU, which takes 1.7 to 2 times real time on its smallest grid (72×72; Ryzen 9 9900X).
 - **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
   map: kick, snare and side stick and rim shot, the six tom notes (two to each tom), hi-hat closed, open and
@@ -446,9 +447,8 @@ does their pickup and rate conversion, so the page does no per-sample work.
   together went from 1.19× real time on one thread to 2.00× on a thread each (the slowest, the hi-hat, alone
   2.39×; the dev build's benchmark, with an earlier and lighter hi-hat). Where a frame refuses
   workers (or with `#threads=0`) the voices simulate in the audio thread as before. (One shared-memory mix
-  worker instead was no faster and dropped out more, and needed a specially served page: docs/native.md step
-  11.) Natively (`resonant render`, the Python module) a grid voice too slow for one thread's share also has
-  its rows split across up to six threads on one die, with the same bytes (docs/native.md step 12): the 8 s
+  worker instead was no faster and dropped out more, and needed a specially served page.) Natively (`resonant render`, the Python module) a grid voice too slow for one thread's share also has
+  its rows split across up to six threads on one die, with the same bytes: the 8 s
   groove renders in 1.01 s on all threads, against 1.50 s with a thread a voice (measured with an
   earlier and lighter hi-hat; now: docs/headless.md "Speed").
 - **Only the grids on the GPU:** the kick, toms, bass and guitar had GPU kernels too, and lost them. Each sample their few hundred
@@ -483,7 +483,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
   backend and grid size for the whole kit, by what each choice sounds like
   (measured against the offline renders, a whistle counted against it) and the
   room the CPU and GPU have, and steps sizes, backends and then the simulation
-  rate down when overloaded (docs/native.md steps 14 and 15).
+  rate down when overloaded.
 - The crash and the ride stretch by a local model, not full von Kármán plate theory,
   and their dish is a cap curved the same all over, which holds all its stiff motion by one spring. Real ones curve
   unevenly: dished as deep as they are, ours would gather its tones at one pitch, so the fits chose plates only 3 to 4

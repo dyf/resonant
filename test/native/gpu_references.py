@@ -1,4 +1,4 @@
-"""The GPU's references (docs/native.md, step 0's, for the GPU: step 9): what the engine sounds like on the GPU, kept
+"""The GPU's references: what the engine sounds like on the GPU, kept
 as 24-bit WAVs in test/reference/renders/gpu, as test/reference/renders.js keeps the CPU's:
 
     <piece>.wav   each grid piece alone (its stem of the kit played together), struck once at 50 ms, 1 s long

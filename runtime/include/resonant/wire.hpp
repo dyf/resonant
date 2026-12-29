@@ -1,4 +1,4 @@
-// The messages between the session and the mix as bytes (docs/native.md, step 4): the page's session and the
+// The messages between the session and the mix as bytes: the page's session and the
 // audio thread's mix are separate copies of the engine, and what crosses between them is these bytes, posted.
 // Every number crosses as its bits, so a mix behind the wire plays what it would have played beside the session.
 #pragma once

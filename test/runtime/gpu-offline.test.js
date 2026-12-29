@@ -1,6 +1,6 @@
 /**
  * The offline renderer with GPU voices against the same score on CPU voices, both on the engine
- * (runtime/src/gpu_voices.cpp on Node's Dawn, and runtime/src/offline.cpp) (docs/native.md, module 10; this was the
+ * (runtime/src/gpu_voices.cpp on Node's Dawn, and runtime/src/offline.cpp) (this was the
  * browser harness's test_offline, and the voice-level half of its GPU tests). Every grid piece alone, after a rest, and
  * the kit with gestures and settings mid-score: no GPU voice falls behind, every stem sounds where the
  * CPU's does and as loud. The drum is linear, and must also follow the CPU
