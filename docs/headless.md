@@ -17,21 +17,21 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
   kernels      dist/kit.c             generated: the grid instruments' kernels, the assembly engine,
                                       the DSP's per-sample C (src/engine, src/parts, src/dsp)
      |
-  physics      runtime/src/core.cpp, eigh.cpp, kick.cpp, strings.cpp, piano.cpp, dsp.cpp, assembly.cpp
+  physics      runtime/src/core.cpp, eigh.cpp, drum_*.cpp, strings.cpp, piano.cpp, dsp.cpp, assembly.cpp
                                       the grid core, an eigensolver, the two-head drums, the strings, the piano,
                                       pickups, amps, resampler, master bus (no I/O, no clock)
      |
   voices       sim.cpp                a voice simulating on the CPU (wherever it runs), and sleep
-               session.cpp (Voice)    a playing instrument: gestures to messages, the hands
+               voices.cpp             a playing instrument: gestures to messages (string_hands.hpp: a player's hands)
                gpu.cpp, gpu_voices.cpp  the GPU host and its voices: kernels, batches, read-back (on WebGPU's
                                       C API: Dawn natively and in Node's tests, the browser's WebGPU in the page)
      |
-  band         session.cpp (Mixer)    the voices mixed: ring and port voices, levels, pans, the master bus
+  band         mixer.cpp              the voices mixed: ring and port voices, levels, pans, the master bus
                crew.cpp               natively, a slow grid's rows split across threads (docs/native.md, step 12)
-               session.cpp (Session)  the kit: pieces, settings, voices, gestures, control changes
+               session.cpp            the kit: pieces, settings, voices, gestures, control changes
                instruments.cpp        the pieces of the kit and their defaults (from src/core/kit.js, built)
      |
-  drivers      session.cpp (Offline)  render a score: in-process, sample-timed, deterministic
+  drivers      offline.cpp            render a score: in-process, sample-timed, deterministic
                tools/render.cpp       natively: build-native/resonant-render
                python/resonant/cli.py natively: the resonant command (resonant render, resonant pieces)
                python/module.cpp      natively, for Python: resonant._resonant (python/resonant: Session)

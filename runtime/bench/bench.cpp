@@ -23,7 +23,7 @@
 
 #include "kit.h"
 #include "resonant/core.hpp"
-#include "resonant/kick.hpp"
+#include "resonant/drum.hpp"
 #include "resonant/strings.hpp"
 
 using namespace resonant;
@@ -97,7 +97,7 @@ int main(int argc, char **argv) {
 
   // the kick (module 6): building its model, and a second of a stroke
   std::printf("\n%-14s %8s %8s %8s   (ms, best of 5)\n", "kick", "model", "1 s", "modes");
-  KickParams kp;
+  DrumParams kp;
   kp.strikeAt = {0.05, 0.35, 0.65};
   double bm = 1e9, br = 1e9;
   unsigned modes = 0;
@@ -105,9 +105,9 @@ int main(int argc, char **argv) {
   for (int rep = 0; rep < 5; rep++) {
     kp.fB = 55 + rep * 1e-9;   // a new model each time (the Bessel zeros stay cached, as in the page)
     const auto t0 = Clock::now();
-    const auto m = kickModel(kp, RATE);
+    const auto m = drumModel(kp, RATE);
     const auto t1 = Clock::now();
-    KickEngine e;
+    DrumEngine e;
     e.setModel(m);
     e.stroke(3.5);
     const auto t2 = Clock::now();

@@ -1,5 +1,5 @@
 // The simulating voices (docs/native.md, step 3, module 8): a grid
-// instrument, the kick, a bass's or guitar's strings. Each simulates at its own rate, resamples to
+// instrument, a two-head drum, a bass's or guitar's strings. Each simulates at its own rate, resamples to
 // the sound card's into a queue, mixes a block at a time, and sleeps once it has been silent for a while with
 // nothing pushing it, waking at the next message that could make sound.
 #pragma once
@@ -17,7 +17,7 @@
 
 #include "resonant/core.hpp"
 #include "resonant/dsp.hpp"
-#include "resonant/kick.hpp"
+#include "resonant/drum.hpp"
 #include "resonant/params.hpp"
 #include "resonant/piano.hpp"
 #include "resonant/strings.hpp"
@@ -279,45 +279,45 @@ class GridSim : public Sim {
   std::vector<double> P_;
 };
 
-/* the kick's messages */
-struct KickShow {
-  KickDisplay display;
+/* a two-head drum's messages (kick, toms, snare) */
+struct DrumShow {
+  DrumDisplay display;
   std::vector<std::uint32_t> ix;   // the drawing grid's inside cells
   double scale;
   unsigned NN;
 };
-struct KickModelMsg {
-  std::shared_ptr<const KickModel> model;
+struct DrumModelMsg {
+  std::shared_ptr<const DrumModel> model;
   std::optional<Beater> beater;
   std::optional<double> gain;
-  KickShow display;
+  DrumShow display;
   std::optional<double> again;   // a rebuild: the strokes sent for after this time are sent again
 };
-struct KickStroke {
+struct DrumStroke {
   double v, hold = 0;
   std::shared_ptr<const std::vector<float>> kin, top;
   std::optional<double> at;
 };
-struct KickRelease {};
-struct KickBeater {
+struct DrumRelease {};
+struct DrumBeater {
   Beater beater;
 };
-struct KickMic {
+struct DrumMic {
   std::string mic;
   double gain;
   std::optional<Outside> outside;
 };
-using KickMsg = std::variant<KickModelMsg, KickStroke, KickRelease, KickBeater, KickMic, Clear>;
+using DrumMsg = std::variant<DrumModelMsg, DrumStroke, DrumRelease, DrumBeater, DrumMic, Clear>;
 
-/** The kick drum's modal engine. */
-class KickSim : public Sim {
+/** A two-head drum's modal engine. */
+class DrumSim : public Sim {
  public:
-  KickSim(Post post, const KickModelMsg &d, Host host);
-  bool ready() const override { return kick_.ready(); }
-  void onMessage(const KickMsg &d);
+  DrumSim(Post post, const DrumModelMsg &d, Host host);
+  bool ready() const override { return drum_.ready(); }
+  void onMessage(const DrumMsg &d);
   /** Built again (another rate, say): the drum rings on, and a stroke due and not yet played still comes. */
-  void rebuild(const KickModelMsg &d);
-  KickEngine &kick() { return kick_; }
+  void rebuild(const DrumModelMsg &d);
+  DrumEngine &drum() { return drum_; }
 
  protected:
   bool pushing() const override;
@@ -331,14 +331,14 @@ class KickSim : public Sim {
  private:
   struct Due {
     int n;
-    KickStroke s;
+    DrumStroke s;
   };
-  void strike(const KickStroke &s, KickEngine &k);
-  void show(const KickModelMsg &d);
-  KickEngine kick_;
+  void strike(const DrumStroke &s, DrumEngine &k);
+  void show(const DrumModelMsg &d);
+  DrumEngine drum_;
   std::string mic_ = "inside";
   double gain_ = 1;
-  KickShow display_;
+  DrumShow display_;
   std::vector<float> disp_, glow_, dispU_, buf_;
   std::vector<Due> due_;
 };

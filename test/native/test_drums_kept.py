@@ -1,4 +1,4 @@
-"""The last few two-head drums made are kept, and the snare's wires once they lie still (resonant/kick.hpp drumMade): a drum
+"""The last few two-head drums made are kept, and the snare's wires once they lie still (resonant/drum.hpp drumMade): a drum
 played from what was kept sounds as one worked out afresh, to the bit, and a drum changed in any way is another drum."""
 
 import numpy as np
@@ -11,7 +11,7 @@ if not (PY / 'resonant' / '__init__.py').exists():
     pytest.skip('needs the Python module: uv sync && npm run runtime', allow_module_level=True)
 import resonant
 
-KEPT = 6   # as many as are kept (runtime/src/kick.cpp drumMade)
+KEPT = 6   # as many as are kept (runtime/src/drum_model.cpp drumMade)
 
 
 def sound(piece, threads=1, rate=48000, beside=(), **settings):

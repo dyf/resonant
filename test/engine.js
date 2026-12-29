@@ -289,28 +289,28 @@ const DRUM_SCALARS = ['h', 'betaB', 'betaR', 'stretch', 'Mm', 'Rm', 'Mf', 'Rf', 
 class DrumModel {
   constructor(h) {
     this.h = h;
-    [this.M, this.Mb, this.Mr, this.NC, this.nnz, this.port, this.heads] = [0, 1, 2, 3, 4, 5, 6].map((i) => rt._rs_kick_size(h, i));
+    [this.M, this.Mb, this.Mr, this.NC, this.nnz, this.port, this.heads] = [0, 1, 2, 3, 4, 5, 6].map((i) => rt._rs_drum_size(h, i));
   }
-  array(name) { return counted((pn) => withStr(name, (s) => rt._rs_kick_array(this.h, s, pn))); }
+  array(name) { return counted((pn) => withStr(name, (s) => rt._rs_drum_array(this.h, s, pn))); }
   arrays(names) { return Object.fromEntries(names.map((n) => [n, this.array(n)])); }
-  scalar(name) { return withStr(name, (s) => rt._rs_kick_scalar(this.h, s)); }
-  get wired() { return rt._rs_kick_size(this.h, 8) > 0; }
+  scalar(name) { return withStr(name, (s) => rt._rs_drum_scalar(this.h, s)); }
+  get wired() { return rt._rs_drum_size(this.h, 8) > 0; }
   /** The heads' modes, the air's, and each mode's name. */
-  get kept() { return Array.from({ length: this.heads }, (_, i) => Object.fromEntries(HEAD.map((f, k) => [f, rt._rs_kick_kept(this.h, i, k)]))); }
-  get cav() { return Array.from({ length: this.NC }, (_, i) => Object.fromEntries(AIR.map((f, k) => [f, rt._rs_kick_cav(this.h, i, k)]))); }
-  get ids() { return Array.from({ length: rt._rs_kick_size(this.h, 7) }, (_, i) => rt.UTF8ToString(rt._rs_kick_id(this.h, i))); }
+  get kept() { return Array.from({ length: this.heads }, (_, i) => Object.fromEntries(HEAD.map((f, k) => [f, rt._rs_drum_kept(this.h, i, k)]))); }
+  get cav() { return Array.from({ length: this.NC }, (_, i) => Object.fromEntries(AIR.map((f, k) => [f, rt._rs_drum_cav(this.h, i, k)]))); }
+  get ids() { return Array.from({ length: rt._rs_drum_size(this.h, 7) }, (_, i) => rt.UTF8ToString(rt._rs_drum_id(this.h, i))); }
   /** How many of the batter's modes are the uneven lugs' (the first). */
   get low() { return this.ids.filter((id) => id.startsWith('lug:')).length; }
   /** The air's coupling, by air mode: rowPtr, col (mode), val. */
-  get coupling() { return { rowPtr: i32(rt._rs_kick_index(this.h, 0), this.NC + 1).slice(), col: i32(rt._rs_kick_index(this.h, 1), this.nnz).slice(), val: this.array('val') }; }
+  get coupling() { return { rowPtr: i32(rt._rs_drum_index(this.h, 0), this.NC + 1).slice(), col: i32(rt._rs_drum_index(this.h, 1), this.nnz).slice(), val: this.array('val') }; }
   /** The batter modes' weights for a stroke at fraction f of the radius and angle phi. */
   strikeWeights(f, phi = 0) { return f32(rt._rs_strike_weights(this.h, f, phi), this.M).slice(); }
   /** The close mic's weights (TOP then TOS) after a stroke at angle phi; null without one. */
   micWeights(phi) { const p = rt._rs_mic_weights(this.h, phi); return p ? f32(p, 2 * this.M).slice() : null; }
   /** The batter's low shapes on a grid (an engine's handle, ni cells inside): which modes, and their shapes. */
   display(g, ni, fmax) {
-    const d = rt._rs_kick_display(this.h, g, fmax), n = rt._rs_kick_display_count(d);
-    try { return { idx: i32(rt._rs_kick_display_data(d, 0), n).slice(), basis: f32(rt._rs_kick_display_data(d, 1), n * ni).slice() }; } finally { rt._rs_kick_display_free(d); }
+    const d = rt._rs_drum_display(this.h, g, fmax), n = rt._rs_drum_display_count(d);
+    try { return { idx: i32(rt._rs_drum_display_data(d, 0), n).slice(), basis: f32(rt._rs_drum_display_data(d, 1), n * ni).slice() }; } finally { rt._rs_drum_display_free(d); }
   }
   /** All of its numbers, by what they are of. */
   all() {
@@ -318,55 +318,55 @@ class DrumModel {
     return {
       sizes: { M, Mb, Mr, NC, nnz, port }, ids, kept, cav, coupling: this.coupling, scalars: scalars(DRUM_SCALARS),
       modes: this.arrays(DRUM_ARRAYS.modes), mics: this.arrays(DRUM_ARRAYS.mics), air: this.arrays(DRUM_ARRAYS.air),
-      wires: this.wired ? { sizes: [8, 9, 10, 11, 12, 13].map((i) => rt._rs_kick_size(this.h, i)), ...scalars(WIRE_SCALARS), ...this.arrays(DRUM_ARRAYS.wires) } : null,
+      wires: this.wired ? { sizes: [8, 9, 10, 11, 12, 13].map((i) => rt._rs_drum_size(this.h, i)), ...scalars(WIRE_SCALARS), ...this.arrays(DRUM_ARRAYS.wires) } : null,
     };
   }
-  close() { rt._rs_kick_free(this.h); }
+  close() { rt._rs_drum_free(this.h); }
 }
 /** A drum model of parameters (an engine's handle, freed here) with these changed: numbers, lists, topMic null for none. */
 function drumModel(p, changes, fs) {
   try {
-    const list = (h, s, v) => { const q = put(v ?? []); try { return rt._rs_kickp_list(h, s, q, v?.length ?? 0); } finally { rt._free(q); } };
-    setAll(p, (h, s, v) => (typeof v === 'number' ? rt._rs_kickp_set(h, s, v) : list(h, s, v)), changes, 'drums');
-    return new DrumModel(rt._rs_kick_model(p, fs));
-  } finally { rt._rs_kickp_free(p); }
+    const list = (h, s, v) => { const q = put(v ?? []); try { return rt._rs_drump_list(h, s, q, v?.length ?? 0); } finally { rt._free(q); } };
+    setAll(p, (h, s, v) => (typeof v === 'number' ? rt._rs_drump_set(h, s, v) : list(h, s, v)), changes, 'drums');
+    return new DrumModel(rt._rs_drum_model(p, fs));
+  } finally { rt._rs_drump_free(p); }
 }
-/** The simpler drum the NumPy prototype has (KickParams' defaults), with these parameters changed. */
-export const plainDrum = (changes = {}, fs = 48000) => drumModel(rt._rs_kickp_new(), changes, fs);
+/** The simpler drum the NumPy prototype has (DrumParams' defaults), with these parameters changed. */
+export const plainDrum = (changes = {}, fs = 48000) => drumModel(rt._rs_drump_new(), changes, fs);
 /** A two-head drum in the engine (kick, tom, snare): what its controls (ui) and its beater or stick are. */
 export const drum = (id) => {
   const named = (fn) => withStr(id, fn);
   return {
     id,
-    params: (ui) => JSON.parse(withSettings(ui, (h) => named((n) => rt.UTF8ToString(rt._rs_kick_params_json(n, h))))),
-    model: (ui, fs = 48000, changes = {}) => drumModel(withSettings(ui, (h) => named((n) => rt._rs_kickp_for(n, h))), changes, fs),
+    params: (ui) => JSON.parse(withSettings(ui, (h) => named((n) => rt.UTF8ToString(rt._rs_drum_params_json(n, h))))),
+    model: (ui, fs = 48000, changes = {}) => drumModel(withSettings(ui, (h) => named((n) => rt._rs_drump_for(n, h))), changes, fs),
     /** The contact law of its beater or stick, soft (0) to hard (1). */
-    beater(hard) { const [K, p, lam] = doubles(3, (o) => named((n) => rt._rs_kick_beater(n, hard, o))); return { K, p, lam }; },
-    speed: (vel) => named((n) => rt._rs_kick_speed(n, vel)),
-    get hold() { return named((n) => rt._rs_kick_hold(n)); },
-    outGain: (mic) => named((n) => withStr(mic, (m) => rt._rs_kick_out_gain(n, m))),
-    get mic() { return named((n) => rt.UTF8ToString(rt._rs_kick_mic_default(n))); },
+    beater(hard) { const [K, p, lam] = doubles(3, (o) => named((n) => rt._rs_drum_beater(n, hard, o))); return { K, p, lam }; },
+    speed: (vel) => named((n) => rt._rs_drum_speed(n, vel)),
+    get hold() { return named((n) => rt._rs_drum_hold(n)); },
+    outGain: (mic) => named((n) => withStr(mic, (m) => rt._rs_drum_out_gain(n, m))),
+    get mic() { return named((n) => rt.UTF8ToString(rt._rs_drum_mic_default(n))); },
   };
 };
-export class KickEngine {
-  constructor() { this.e = rt._rs_kicke_new(); this.buf = 0; this.bufN = 0; }
-  get count() { return rt._rs_kicke_count(this.e); }
-  setModel(m) { rt._rs_kicke_set_model(this.e, m.h); }
-  setBeater(b) { rt._rs_kicke_set_beater(this.e, b.K, b.p, b.lam); }
-  setKin(w) { const p = put(w, Float32Array); rt._rs_kicke_set_kin(this.e, p, w.length); rt._free(p); }
-  setTop(w) { const p = put(w, Float32Array); rt._rs_kicke_set_top(this.e, p, w.length); rt._free(p); }
-  setOutside(o) { rt._rs_kicke_set_outside(this.e, o.front, o.top); }
-  stroke(v, hold = 0) { rt._rs_kicke_stroke(this.e, v, hold); }
-  release() { rt._rs_kicke_release(this.e); }
-  get holding() { return !!rt._rs_kicke_holding(this.e); }
-  reset() { rt._rs_kicke_reset(this.e); }
+export class DrumEngine {
+  constructor() { this.e = rt._rs_drume_new(); this.buf = 0; this.bufN = 0; }
+  get count() { return rt._rs_drume_count(this.e); }
+  setModel(m) { rt._rs_drume_set_model(this.e, m.h); }
+  setBeater(b) { rt._rs_drume_set_beater(this.e, b.K, b.p, b.lam); }
+  setKin(w) { const p = put(w, Float32Array); rt._rs_drume_set_kin(this.e, p, w.length); rt._free(p); }
+  setTop(w) { const p = put(w, Float32Array); rt._rs_drume_set_top(this.e, p, w.length); rt._free(p); }
+  setOutside(o) { rt._rs_drume_set_outside(this.e, o.front, o.top); }
+  stroke(v, hold = 0) { rt._rs_drume_stroke(this.e, v, hold); }
+  release() { rt._rs_drume_release(this.e); }
+  get holding() { return !!rt._rs_drume_holding(this.e); }
+  reset() { rt._rs_drume_reset(this.e); }
   /** n samples inside the drum and in front of it. */
   run(n) {
     if (this.bufN < n) { if (this.buf) rt._free(this.buf); this.buf = rt._malloc(8 * n); this.bufN = n; }
-    rt._rs_kicke_run(this.e, n, this.buf, this.buf + 4 * n);
+    rt._rs_drume_run(this.e, n, this.buf, this.buf + 4 * n);
     return { inside: f32(this.buf, n).slice(), front: f32(this.buf + 4 * n, n).slice() };
   }
-  get beaterState() { return { Fc: rt._rs_kicke_beater(this.e, 0), zb: rt._rs_kicke_beater(this.e, 1) }; }
+  get beaterState() { return { Fc: rt._rs_drume_beater(this.e, 0), zb: rt._rs_drume_beater(this.e, 1) }; }
   /**
    * The drum2 assembly under it, driven directly: array(name) (a live view), get, set, and run(n, events) with
    * events as the assembly takes them ({ name, at, args }), giving { inside, front }.
@@ -374,23 +374,23 @@ export class KickEngine {
   get c() {
     const e = this.e;
     return {
-      array(name) { const pn = rt._malloc(4); try { const p = withStr(name, (s) => rt._rs_kicke_array(e, s, pn)); return f32(p, u32(pn, 1)[0]); } finally { rt._free(pn); } },
-      set(name, v) { withStr(name, (s) => rt._rs_kicke_aset(e, s, v)); },
-      get(name) { return withStr(name, (s) => rt._rs_kicke_aget(e, s)); },
+      array(name) { const pn = rt._malloc(4); try { const p = withStr(name, (s) => rt._rs_drume_array(e, s, pn)); return f32(p, u32(pn, 1)[0]); } finally { rt._free(pn); } },
+      set(name, v) { withStr(name, (s) => rt._rs_drume_aset(e, s, v)); },
+      get(name) { return withStr(name, (s) => rt._rs_drume_aget(e, s)); },
       run(n, events = []) {
         const text = [...events].sort((a, b) => a.at - b.at)
           .map((ev) => [ev.name, ev.at, ...Object.entries(ev.args ?? {}).flat()].join(' ')).join('\n');
         const out = rt._malloc(8 * n);
         try {
-          withStr(text, (s) => rt._rs_kicke_asm_run(e, n, s, out));
+          withStr(text, (s) => rt._rs_drume_asm_run(e, n, s, out));
           return { inside: f32(out, n).slice(), front: f32(out + 4 * n, n).slice() };
         } finally { rt._free(out); }
       },
     };
   }
-  close() { rt._rs_kicke_free(this.e); if (this.buf) rt._free(this.buf); }
+  close() { rt._rs_drume_free(this.e); if (this.buf) rt._free(this.buf); }
 }
-// ---- the offline renderer (runtime/src/session.cpp, CPU voices)
+// ---- the offline renderer (runtime/src/offline.cpp, CPU voices)
 
 /** A score rendered on the CPU: { left, right, stems (when asked), unders }; throws the renderer's error. */
 export function render(score, { rate = 48000, seed = score.seed ?? 1, stems = false } = {}) {

@@ -278,7 +278,7 @@ API double *rs_eigh(const double *A, unsigned n) {
 
 // ---- module 6: assemblies, the kick
 #include "resonant/assembly.hpp"
-#include "resonant/kick.hpp"
+#include "resonant/drum.hpp"
 
 API int rs_asm_word(const char *id, const char *name) {
   const AssemblyDef *a = assembly(id);
@@ -294,9 +294,9 @@ API void rs_bessel_all(double x, unsigned M, double *out) {
   std::copy(J.begin(), J.end(), out);
 }
 
-API KickParams *rs_kickp_new() { return new KickParams(); }
-API void rs_kickp_free(KickParams *p) { delete p; }
-API int rs_kickp_set(KickParams *p, const char *name, double v) {
+API DrumParams *rs_drump_new() { return new DrumParams(); }
+API void rs_drump_free(DrumParams *p) { delete p; }
+API int rs_drump_set(DrumParams *p, const char *name, double v) {
   const std::string n = name;
   double *f = n == "a" ? &p->a : n == "L" ? &p->L : n == "sigB" ? &p->sigB : n == "sigR" ? &p->sigR : n == "HB" ? &p->HB
     : n == "HR" ? &p->HR : n == "E" ? &p->E : n == "nu" ? &p->nu : n == "fB" ? &p->fB : n == "fR" ? &p->fR
@@ -312,7 +312,7 @@ API int rs_kickp_set(KickParams *p, const char *name, double v) {
   return 1;
 }
 // strikeAt (n values), mic (3), topMic (3, or 0: none)
-API int rs_kickp_list(KickParams *p, const char *name, const double *v, unsigned n) {
+API int rs_drump_list(DrumParams *p, const char *name, const double *v, unsigned n) {
   const std::string s = name;
   if (s == "strikeAt") p->strikeAt.assign(v, v + n);
   else if (s == "mic") std::copy_n(v, 3, p->mic.begin());
@@ -326,19 +326,19 @@ API int rs_kickp_list(KickParams *p, const char *name, const double *v, unsigned
   return 1;
 }
 
-using KickPtr = std::shared_ptr<const KickModel>;
-API KickPtr *rs_kick_model(const KickParams *p, double fs) { return new KickPtr(kickModel(*p, fs)); }
-API void rs_kick_free(KickPtr *m) { delete m; }
+using DrumPtr = std::shared_ptr<const DrumModel>;
+API DrumPtr *rs_drum_model(const DrumParams *p, double fs) { return new DrumPtr(drumModel(*p, fs)); }
+API void rs_drum_free(DrumPtr *m) { delete m; }
 // what: 0 M, 1 Mb, 2 Mr, 3 NC, 4 nnz, 5 port, 6 kept, 7 ids; the wires': 8 QP (0: none), 9 NV, 10 to 13 ends
-API unsigned rs_kick_size(const KickPtr *m, int what) {
-  const KickModel &k = **m;
+API unsigned rs_drum_size(const DrumPtr *m, int what) {
+  const DrumModel &k = **m;
   const unsigned v[] = {k.M, k.Mb, k.Mr, k.NC, unsigned(k.val.size()), k.port, unsigned(k.kept.size()), unsigned(k.ids.size())};
   if (what >= 8) return !k.wires ? 0 : what == 8 ? k.wires->QP : what == 9 ? k.wires->NV : k.wires->ends[std::size_t(what - 10)];
   return v[what];
 }
 // one of its arrays, how long it is in n
-API const float *rs_kick_array(const KickPtr *m, const char *name, unsigned *n) {
-  const KickModel &k = **m;
+API const float *rs_drum_array(const DrumPtr *m, const char *name, unsigned *n) {
+  const DrumModel &k = **m;
   const std::map<std::string, const std::vector<float> *> a = {{"A1", &k.A1}, {"A2", &k.A2}, {"K1", &k.K1}, {"K2", &k.K2},
     {"UD", &k.UD}, {"UDH", &k.UDH}, {"LAM", &k.LAM}, {"KIN", &k.KIN}, {"VOL", &k.VOL}, {"W", &k.W}, {"TOP0", &k.TOP0}, {"TOS0", &k.TOS0}, {"TOS", &k.TOS},
     {"TOP", &k.TOP}, {"CW", &k.CW}, {"B1", &k.B1}, {"B2", &k.B2}, {"CUDH", &k.CUDH}, {"OUT", &k.OUT}, {"val", &k.val}};
@@ -350,9 +350,9 @@ API const float *rs_kick_array(const KickPtr *m, const char *name, unsigned *n) 
   if (it == a.end()) return nullptr;
   return *n = unsigned(it->second->size()), it->second->data();
 }
-API const std::int32_t *rs_kick_index(const KickPtr *m, int what) { return what == 0 ? (*m)->rowPtr.data() : (*m)->col.data(); }
-API double rs_kick_scalar(const KickPtr *m, const char *name) {
-  const KickModel &k = **m;
+API const std::int32_t *rs_drum_index(const DrumPtr *m, int what) { return what == 0 ? (*m)->rowPtr.data() : (*m)->col.data(); }
+API double rs_drum_scalar(const DrumPtr *m, const char *name) {
+  const DrumModel &k = **m;
   const std::string n = name;
   if (k.wires) {
     const WireModel &w = *k.wires;
@@ -365,44 +365,44 @@ API double rs_kick_scalar(const KickPtr *m, const char *name) {
     : n == "delay" ? k.front.delay : n == "gain" ? k.front.gain : -12345;
 }
 // a kept mode's field: 0 head, 1 m, 2 j, 3 w, 4 norm, 5 Jm1, 6 kin, 7 reach, 8 lam, 9 vol, 10 sg
-API double rs_kick_kept(const KickPtr *m, unsigned i, int f) {
+API double rs_drum_kept(const DrumPtr *m, unsigned i, int f) {
   const HeadMode &d = (*m)->kept[i];
   const double v[] = {double(d.head), double(d.m), d.j, d.w, d.norm, d.Jm1, d.kin, d.reach, d.lam, d.vol, double(d.sg)};
   return v[f];
 }
 // an air mode's field: 0 m, 1 s, 2 p, 3 w, 4 Js, 5 sk, 6 sg
-API double rs_kick_cav(const KickPtr *m, unsigned k, int f) {
+API double rs_drum_cav(const DrumPtr *m, unsigned k, int f) {
   const AirMode &c = (*m)->cav[k];
   const double v[] = {double(c.m), c.s, double(c.p), c.w, c.Js, c.sk, double(c.sg)};
   return v[f];
 }
-API const char *rs_kick_id(const KickPtr *m, unsigned i) { return (*m)->ids[i].c_str(); }
+API const char *rs_drum_id(const DrumPtr *m, unsigned i) { return (*m)->ids[i].c_str(); }
 // valid while the model lives (its cache keeps them)
-API const float *rs_strike_weights(const KickPtr *m, double f, double phi) { return strikeWeights(**m, f, phi)->data(); }
-API const float *rs_mic_weights(const KickPtr *m, double phi) { auto w = micWeights(**m, phi); return w ? w->data() : nullptr; }
+API const float *rs_strike_weights(const DrumPtr *m, double f, double phi) { return strikeWeights(**m, f, phi)->data(); }
+API const float *rs_mic_weights(const DrumPtr *m, double phi) { auto w = micWeights(**m, phi); return w ? w->data() : nullptr; }
 
-API KickDisplay *rs_kick_display(const KickPtr *m, const Grid *g, double fmax) { return new KickDisplay(kickDisplay(**m, *g, fmax)); }
-API void rs_kick_display_free(KickDisplay *d) { delete d; }
-API unsigned rs_kick_display_count(const KickDisplay *d) { return unsigned(d->idx.size()); }
-API const void *rs_kick_display_data(const KickDisplay *d, int what) { return what == 0 ? static_cast<const void *>(d->idx.data()) : d->basis.data(); }
+API DrumDisplay *rs_drum_display(const DrumPtr *m, const Grid *g, double fmax) { return new DrumDisplay(drumDisplay(**m, *g, fmax)); }
+API void rs_drum_display_free(DrumDisplay *d) { delete d; }
+API unsigned rs_drum_display_count(const DrumDisplay *d) { return unsigned(d->idx.size()); }
+API const void *rs_drum_display_data(const DrumDisplay *d, int what) { return what == 0 ? static_cast<const void *>(d->idx.data()) : d->basis.data(); }
 
-API KickEngine *rs_kicke_new() { return new KickEngine(); }
-API void rs_kicke_free(KickEngine *e) { delete e; }
-API void rs_kicke_set_model(KickEngine *e, const KickPtr *m) { e->setModel(*m); }
-API void rs_kicke_set_beater(KickEngine *e, double K, double p, double lam) { e->setBeater({K, p, lam}); }
-API void rs_kicke_set_kin(KickEngine *e, const float *w, unsigned n) { e->setKin({w, n}); }
-API void rs_kicke_set_top(KickEngine *e, const float *w, unsigned n) { e->setTop({w, n}); }
-API void rs_kicke_set_outside(KickEngine *e, double front, double top) { e->setOutside({front, top}); }
-API void rs_kicke_stroke(KickEngine *e, double v, double hold) { e->stroke(v, hold); }
-API void rs_kicke_release(KickEngine *e) { e->release(); }
-API int rs_kicke_holding(const KickEngine *e) { return e->holding(); }
+API DrumEngine *rs_drume_new() { return new DrumEngine(); }
+API void rs_drume_free(DrumEngine *e) { delete e; }
+API void rs_drume_set_model(DrumEngine *e, const DrumPtr *m) { e->setModel(*m); }
+API void rs_drume_set_beater(DrumEngine *e, double K, double p, double lam) { e->setBeater({K, p, lam}); }
+API void rs_drume_set_kin(DrumEngine *e, const float *w, unsigned n) { e->setKin({w, n}); }
+API void rs_drume_set_top(DrumEngine *e, const float *w, unsigned n) { e->setTop({w, n}); }
+API void rs_drume_set_outside(DrumEngine *e, double front, double top) { e->setOutside({front, top}); }
+API void rs_drume_stroke(DrumEngine *e, double v, double hold) { e->stroke(v, hold); }
+API void rs_drume_release(DrumEngine *e) { e->release(); }
+API int rs_drume_holding(const DrumEngine *e) { return e->holding(); }
 // the drum2 assembly under the engine, driven directly (test/unit/parts.test.js): its arrays and scalars by name, and
 // a run with events written one to a line, "name at key value key value ..." (at: samples from the run's start),
 // cut into OUT_MAX pieces as the engine's runs are; inside and front (n each) to out
-API float *rs_kicke_array(KickEngine *e, const char *name, unsigned *n) { auto a = e->assembly().array(name); *n = unsigned(a.size()); return a.data(); }
-API void rs_kicke_aset(KickEngine *e, const char *name, double v) { e->assembly().set(name, v); }
-API double rs_kicke_aget(KickEngine *e, const char *name) { return e->assembly().get(name); }
-API void rs_kicke_asm_run(KickEngine *e, unsigned n, const char *events, float *out) {
+API float *rs_drume_array(DrumEngine *e, const char *name, unsigned *n) { auto a = e->assembly().array(name); *n = unsigned(a.size()); return a.data(); }
+API void rs_drume_aset(DrumEngine *e, const char *name, double v) { e->assembly().set(name, v); }
+API double rs_drume_aget(DrumEngine *e, const char *name) { return e->assembly().get(name); }
+API void rs_drume_asm_run(DrumEngine *e, unsigned n, const char *events, float *out) {
   std::vector<AsmEventAt> all;
   std::istringstream lines(events);
   for (std::string line; std::getline(lines, line);) {
@@ -421,17 +421,17 @@ API void rs_kicke_asm_run(KickEngine *e, unsigned n, const char *events, float *
     std::copy(o[1].begin(), o[1].end(), out + n + t0);
   }
 }
-API void rs_kicke_reset(KickEngine *e) { e->reset(); }
-API unsigned rs_kicke_count(const KickEngine *e) { return e->count(); }
-API void rs_kicke_run(KickEngine *e, unsigned n, float *inside, float *front) {
+API void rs_drume_reset(DrumEngine *e) { e->reset(); }
+API unsigned rs_drume_count(const DrumEngine *e) { return e->count(); }
+API void rs_drume_run(DrumEngine *e, unsigned n, float *inside, float *front) {
   const auto [a, b] = e->run(n);
   std::copy(a.begin(), a.end(), inside);
   std::copy(b.begin(), b.end(), front);
 }
-API void rs_kicke_field(const KickEngine *e, const KickDisplay *d, float *out, unsigned NI) { e->field(*d, {out, NI}); }
-API double rs_kicke_beater(const KickEngine *e, int which) { const auto [Fc, zb] = e->beaterState(); return which == 0 ? Fc : zb; }
+API void rs_drume_field(const DrumEngine *e, const DrumDisplay *d, float *out, unsigned NI) { e->field(*d, {out, NI}); }
+API double rs_drume_beater(const DrumEngine *e, int which) { const auto [Fc, zb] = e->beaterState(); return which == 0 ? Fc : zb; }
 // the assembly's whole block (words), to compare with the JavaScript's
-API const std::uint32_t *rs_kicke_block(KickEngine *e, unsigned *words) {
+API const std::uint32_t *rs_drume_block(DrumEngine *e, unsigned *words) {
   const auto b = e->assembly().block();
   *words = unsigned(b.size());
   return b.data();
@@ -571,7 +571,7 @@ struct SimBox {
   double now = 0;
   std::unique_ptr<Sim> sim;
   GridSim *g = nullptr;
-  KickSim *k = nullptr;
+  DrumSim *k = nullptr;
   StringSim *s = nullptr;
   std::vector<Report> reports;
 };
@@ -659,38 +659,38 @@ API void rs_gsim_act(SimBox *b, const double *act) {
 }
 
 // the kick; beater: K, p, lam (null: none); gain NaN: none
-static KickModelMsg kickMsg(const KickPtr *m, const double *beater, double gain, const KickDisplay *d,
+static DrumModelMsg drumMsg(const DrumPtr *m, const double *beater, double gain, const DrumDisplay *d,
                             const std::uint32_t *ix, unsigned nix, double scale, unsigned NN) {
-  KickModelMsg x;
+  DrumModelMsg x;
   x.model = *m;
   if (beater) x.beater = Beater{beater[0], beater[1], beater[2]};
   x.gain = opt(gain);
-  x.display = KickShow{*d, std::vector<std::uint32_t>(ix, ix + nix), scale, NN};
+  x.display = DrumShow{*d, std::vector<std::uint32_t>(ix, ix + nix), scale, NN};
   return x;
 }
-API SimBox *rs_ksim_new(const KickPtr *m, const double *beater, double gain, const KickDisplay *d, const std::uint32_t *ix,
+API SimBox *rs_ksim_new(const DrumPtr *m, const double *beater, double gain, const DrumDisplay *d, const std::uint32_t *ix,
                         unsigned nix, double scale, unsigned NN, double rate) {
   auto *b = new SimBox();
-  auto k = std::make_unique<KickSim>(postOf(b), kickMsg(m, beater, gain, d, ix, nix, scale, NN), hostOf(b, rate));
+  auto k = std::make_unique<DrumSim>(postOf(b), drumMsg(m, beater, gain, d, ix, nix, scale, NN), hostOf(b, rate));
   b->k = k.get();
   b->sim = std::move(k);
   return b;
 }
-API void rs_ksim_model(SimBox *b, const KickPtr *m, const double *beater, double gain, const KickDisplay *d,
+API void rs_ksim_model(SimBox *b, const DrumPtr *m, const double *beater, double gain, const DrumDisplay *d,
                        const std::uint32_t *ix, unsigned nix, double scale, unsigned NN) {
-  b->k->onMessage(kickMsg(m, beater, gain, d, ix, nix, scale, NN));
+  b->k->onMessage(drumMsg(m, beater, gain, d, ix, nix, scale, NN));
 }
 API void rs_ksim_stroke(SimBox *b, double v, double hold, const float *kin, unsigned nk, const float *top, unsigned nt,
                         double at) {
-  KickStroke s{v, hold, nullptr, nullptr, opt(at)};
+  DrumStroke s{v, hold, nullptr, nullptr, opt(at)};
   if (kin) s.kin = std::make_shared<std::vector<float>>(kin, kin + nk);
   if (top) s.top = std::make_shared<std::vector<float>>(top, top + nt);
   b->k->onMessage(s);
 }
-API void rs_ksim_release(SimBox *b) { b->k->onMessage(KickRelease{}); }
-API void rs_ksim_beater(SimBox *b, double K, double p, double lam) { b->k->onMessage(KickBeater{Beater{K, p, lam}}); }
+API void rs_ksim_release(SimBox *b) { b->k->onMessage(DrumRelease{}); }
+API void rs_ksim_beater(SimBox *b, double K, double p, double lam) { b->k->onMessage(DrumBeater{Beater{K, p, lam}}); }
 API void rs_ksim_mic(SimBox *b, const char *mic, double gain, const double *outside) {
-  KickMic m{mic, gain, std::nullopt};
+  DrumMic m{mic, gain, std::nullopt};
   if (outside) m.outside = Outside{outside[0], outside[1]};
   b->k->onMessage(m);
 }
@@ -782,10 +782,10 @@ API const char *rs_settings_json(const Settings *s) {
   return (out += "}").c_str();
 }
 
-// a drum's parameters from its settings, to change (rs_kickp_set) and make a model of
-API KickParams *rs_kickp_for(const char *inst, const Settings *ui) { return new KickParams(kickModelParams(inst, *ui)); }
-API const char *rs_kick_params_json(const char *inst, const Settings *ui) {
-  const KickParams P = kickModelParams(inst, *ui);
+// a drum's parameters from its settings, to change (rs_drump_set) and make a model of
+API DrumParams *rs_drump_for(const char *inst, const Settings *ui) { return new DrumParams(drumParams(inst, *ui)); }
+API const char *rs_drum_params_json(const char *inst, const Settings *ui) {
+  const DrumParams P = drumParams(inst, *ui);
   out = "{\"a\":" + json(P.a) + ",\"L\":" + json(P.L) + ",\"sigB\":" + json(P.sigB) + ",\"sigR\":" + json(P.sigR) + ",\"HB\":" + json(P.HB) +
         ",\"HR\":" + json(P.HR) + ",\"E\":" + json(P.E) + ",\"nu\":" + json(P.nu) + ",\"fB\":" + json(P.fB) + ",\"fR\":" + json(P.fR) +
         ",\"portR\":" + json(P.portR) + ",\"portX\":" + json(P.portX) + ",\"fmaxB\":" + json(P.fmaxB) + ",\"fmaxR\":" + json(P.fmaxR) +
@@ -801,11 +801,11 @@ API const char *rs_kick_params_json(const char *inst, const Settings *ui) {
   return out.c_str();
 }
 // out: K, p, lam; speed; hold; out gain for mic
-API void rs_kick_beater(const char *inst, double hard, double *o) { const Beater b = kickBeater(inst, hard); o[0] = b.K; o[1] = b.p; o[2] = b.lam; }
-API double rs_kick_speed(const char *inst, double vel) { return kickSpeed(inst, vel); }
-API double rs_kick_hold(const char *inst) { return kickHold(inst); }
-API double rs_kick_out_gain(const char *inst, const char *mic) { return kickOutGain(inst, mic); }
-API const char *rs_kick_mic_default(const char *inst) { return (out = kickMicDefault(inst)).c_str(); }
+API void rs_drum_beater(const char *inst, double hard, double *o) { const Beater b = drumBeater(inst, hard); o[0] = b.K; o[1] = b.p; o[2] = b.lam; }
+API double rs_drum_speed(const char *inst, double vel) { return drumSpeed(inst, vel); }
+API double rs_drum_hold(const char *inst) { return drumHold(inst); }
+API double rs_drum_out_gain(const char *inst, const char *mic) { return drumOutGain(inst, mic); }
+API const char *rs_drum_mic_default(const char *inst) { return (out = drumMicDefault(inst)).c_str(); }
 
 // what the page and the kernels know of a string instrument by themselves (src/strings/necks.js)
 API const char *rs_strings_json(const char *inst) {

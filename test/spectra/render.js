@@ -7,14 +7,14 @@
  *   test/unit/spectra.test.js     compare
  */
 import { CHORDS } from '../../src/instruments/strings.js';
-import { KickEngine, StringEngine, StringAmp, drum, strings } from '../engine.js';
+import { DrumEngine, StringEngine, StringAmp, drum, strings } from '../engine.js';
 
 export const FS = 48000, FRAME = 8192, FRAMES = 6;
 const KICK_UI = { tension: 0.4, damp: 0.3, hard: 0.55, reso: 0.2, port: 0 };
 const TOM_UI = { size: 12, tension: 0.45, damp: 0.25, hard: 0.8, reso: 0.1 };
 
 function struck(id, ui) {
-  const e = new KickEngine(), d = drum(id);
+  const e = new DrumEngine(), d = drum(id);
   e.setModel(d.model(ui, FS)); e.setBeater(d.beater(ui.hard)); e.stroke(d.speed(1), 0);
   try { return e.run(FRAME * FRAMES).inside; } finally { e.close(); }
 }

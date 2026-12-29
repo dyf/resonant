@@ -15,7 +15,7 @@
 #include "resonant/eigh.hpp"
 #include "resonant/instruments.hpp"
 #include "resonant/json.hpp"
-#include "resonant/kick.hpp"
+#include "resonant/drum.hpp"
 #include "resonant/notation.hpp"
 #include "resonant/score.hpp"
 #include "resonant/session.hpp"
@@ -66,7 +66,7 @@ std::string jnum(double x) {
  * (little air compressed), and the strongest compressing one, from the m = 0 modes below 400 Hz and the axisymmetric
  * air modes (with uneven lugs, whose shapes mix: from every mode). A beater the foot leaves on the head rides on it.
  */
-std::pair<std::optional<double>, std::optional<double>> kickTones(const KickModel &model) {
+std::pair<std::optional<double>, std::optional<double>> drumTones(const DrumModel &model) {
   constexpr double PI = 3.141592653589793;
   std::vector<std::size_t> sel, ks;
   for (std::size_t i = 0; i < model.kept.size(); i++)
@@ -158,7 +158,7 @@ struct Page {
   std::unique_ptr<GpuVoices> gpuVoices;
 #endif
   // the kick's tones, for the model they were found for (held: a new model at the same address is still new)
-  std::map<std::string, std::pair<std::shared_ptr<const KickModel>, std::pair<std::optional<double>, std::optional<double>>>> tones;
+  std::map<std::string, std::pair<std::shared_ptr<const DrumModel>, std::pair<std::optional<double>, std::optional<double>>>> tones;
 };
 
 /* ---------------------------------- the page ---------------------------------- */
@@ -300,7 +300,7 @@ API const char *pg_info(Page *p, const char *piece) {
     std::string tones;
     if (const auto m = v->drumModel()) {
       auto &t = p->tones[v->id];
-      if (t.first != m) t = {m, kickTones(*m)};
+      if (t.first != m) t = {m, drumTones(*m)};
       const auto [boom, punch] = t.second;
       tones = ",\"tones\":{\"boom\":" + (boom ? jnum(*boom) : "null") + ",\"punch\":" + (punch ? jnum(*punch) : "null") + "}";
     }

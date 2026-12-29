@@ -511,43 +511,43 @@ Inspection GridSim::stateAt(unsigned a, unsigned) {
   return s;
 }
 
-/* ------------------------------ KickSim ------------------------------ */
+/* ------------------------------ DrumSim ------------------------------ */
 
-KickSim::KickSim(Post post, const KickModelMsg &d, Host host) : Sim(std::move(post), d.model->fs, std::move(host)) {
+DrumSim::DrumSim(Post post, const DrumModelMsg &d, Host host) : Sim(std::move(post), d.model->fs, std::move(host)) {
   onMessage(d);
 }
 
-bool KickSim::pushing() const { return kick_.beaterState().first > kick_.leaning() || !due_.empty(); }
+bool DrumSim::pushing() const { return drum_.beaterState().first > drum_.leaning() || !due_.empty(); }
 
-void KickSim::onMessage(const KickMsg &msg) {
-  if (!std::holds_alternative<KickModelMsg>(msg)) wake();
+void DrumSim::onMessage(const DrumMsg &msg) {
+  if (!std::holds_alternative<DrumModelMsg>(msg)) wake();
   std::visit(Visit{
-                 [&](const KickModelMsg &d) {
+                 [&](const DrumModelMsg &d) {
                    setRate(d.model->fs);
-                   kick_.setModel(d.model);
+                   drum_.setModel(d.model);
                    show(d);
                  },
-                 [&](const KickStroke &d) {
+                 [&](const DrumStroke &d) {
                    if (d.at && delayFor(d.at) > 0) {
                      due_.push_back({delayFor(d.at), d});
                      return;
                    }
-                   strike(d, kick_);
+                   strike(d, drum_);
                  },
-                 [&](const KickRelease &) { kick_.release(); },
-                 [&](const KickBeater &d) { kick_.setBeater(d.beater); },
-                 [&](const KickMic &d) {
+                 [&](const DrumRelease &) { drum_.release(); },
+                 [&](const DrumBeater &d) { drum_.setBeater(d.beater); },
+                 [&](const DrumMic &d) {
                    mic_ = d.mic;
                    gain_ = d.gain;
-                   if (d.outside) kick_.setOutside(*d.outside);
+                   if (d.outside) drum_.setOutside(*d.outside);
                  },
-                 [&](const Clear &) { kick_.reset(); },
+                 [&](const Clear &) { drum_.reset(); },
              },
              msg);
 }
 
-void KickSim::show(const KickModelMsg &d) {
-  if (d.beater) kick_.setBeater(*d.beater);
+void DrumSim::show(const DrumModelMsg &d) {
+  if (d.beater) drum_.setBeater(*d.beater);
   if (d.gain) gain_ = *d.gain;
   display_ = d.display;
   disp_.assign(d.display.NN, 0.0f);
@@ -555,37 +555,37 @@ void KickSim::show(const KickModelMsg &d) {
   dispU_.assign(d.display.ix.size(), 0.0f);
 }
 
-void KickSim::rebuild(const KickModelMsg &d) {
+void DrumSim::rebuild(const DrumModelMsg &d) {
   keepTime();
   // a late stroke: the session does not send it again (as StringSim::rebuild)
   std::erase_if(due_, [&](const Due &x) { return d.again && x.s.at && *x.s.at > *d.again; });
   for (Due &x : due_) x.n = int(jsRound(x.n * d.model->fs / fs_));
   setRate(d.model->fs);
-  kick_.rebuild(d.model);
+  drum_.rebuild(d.model);
   show(d);
 }
 
-void KickSim::strike(const KickStroke &s, KickEngine &k) {
+void DrumSim::strike(const DrumStroke &s, DrumEngine &k) {
   if (s.kin) k.setKin(*s.kin);
   if (s.top) k.setTop(*s.top);
   k.stroke(s.v, s.hold);
 }
 
-std::span<const float> KickSim::produce(unsigned n) {
+std::span<const float> DrumSim::produce(unsigned n) {
   if (buf_.size() < n) buf_.assign(std::max(n, 1024u), 0.0f);
   float *x = buf_.data();
   const double g = gain_;
   std::stable_sort(due_.begin(), due_.end(), [](const Due &a, const Due &b) { return a.n < b.n; });
   for (unsigned done = 0;;) {
     if (!due_.empty() && due_.front().n <= int(done)) {
-      const KickStroke s = due_.front().s;
+      const DrumStroke s = due_.front().s;
       due_.erase(due_.begin());
-      strike(s, kick_);
+      strike(s, drum_);
       continue;
     }
     const unsigned until = due_.empty() ? n : unsigned(std::min<int>(int(n), due_.front().n));
     if (until > done) {
-      const auto o = kick_.run(until - done);
+      const auto o = drum_.run(until - done);
       const auto y = mic_ == "inside" ? o.first : o.second;   // front and close mics share the outside channel
       for (unsigned i = 0; i < until - done; i++) x[done + i] = float(y[i] * g);
       done = until;
@@ -596,7 +596,7 @@ std::span<const float> KickSim::produce(unsigned n) {
   return {x, n};
 }
 
-void KickSim::report(unsigned L) {
+void DrumSim::report(unsigned L) {
   Report r;
   r.load = load();
   if (asleep_) {
@@ -606,8 +606,8 @@ void KickSim::report(unsigned L) {
     return;
   }
   // the batter from its low modes, scaled for drawing; glow = recent peak
-  const KickShow &D = display_;
-  kick_.field(D.display, dispU_);
+  const DrumShow &D = display_;
+  drum_.field(D.display, dispU_);
   const double dec = pm::exp((-double(VIS_BLOCKS) * L) / (engine::glowTime * host_.rate));
   std::fill(disp_.begin(), disp_.end(), 0.0f);
   for (std::size_t n = 0; n < D.ix.size(); n++) {
@@ -619,13 +619,13 @@ void KickSim::report(unsigned L) {
   r.u = disp_;
   r.e = glow_;
   r.engine = "modes";
-  r.modes = kick_.count();
-  r.beater = kick_.beaterState();
+  r.modes = drum_.count();
+  r.beater = drum_.beaterState();
   post_(r);
 }
 
-Inspection KickSim::stateAt(unsigned a, unsigned) {
-  KickEngine k(kick_);
+Inspection DrumSim::stateAt(unsigned a, unsigned) {
+  DrumEngine k(drum_);
   // as produce() runs the batch: the strokes due on the way, up to sample a
   std::vector<Due> due = due_;
   std::stable_sort(due.begin(), due.end(), [](const Due &x, const Due &y) { return x.n < y.n; });
@@ -646,7 +646,7 @@ Inspection KickSim::stateAt(unsigned a, unsigned) {
   s.values["beater.force"] = force;
   s.values["beater.position"] = pos;
   // the batter on the drawing grid
-  const KickShow &D = display_;
+  const DrumShow &D = display_;
   std::vector<float> f(D.ix.size());
   k.field(D.display, f);
   s.G = unsigned(std::lround(std::sqrt(double(D.NN))));

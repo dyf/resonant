@@ -50,8 +50,8 @@ struct RingSamples {
 };
 struct RingIdle {};
 using RingMsg = std::variant<RingSamples, RingIdle>;
-using VoiceSetup = std::variant<RingSetup, GridSetup, KickModelMsg, StringSetup, PianoSetup>;
-using VoiceMsg = std::variant<GridMsg, KickMsg, StringMsg, RingMsg, PianoMsg>;
+using VoiceSetup = std::variant<RingSetup, GridSetup, DrumModelMsg, StringSetup, PianoSetup>;
+using VoiceMsg = std::variant<GridMsg, DrumMsg, StringMsg, RingMsg, PianoMsg>;
 
 /**
  * Where the voices' sound is made: the mix here (Mixer), or in another thread, the
@@ -249,7 +249,7 @@ class Voice {
   unsigned steps() const { return K_; }
   virtual std::vector<double> controlParams() const { return {}; }
   virtual unsigned maxGrid() const { return grid_.G; }
-  virtual std::shared_ptr<const KickModel> drumModel() const { return nullptr; }
+  virtual std::shared_ptr<const DrumModel> drumModel() const { return nullptr; }
   virtual int lastString() const { return -1; }
   /** A gesture sent ahead of its time (now: the audio time), kept until it is due. A rebuild starts a new
    * simulation, which would lose it: the session plays the ones not yet due again on the rebuilt voice. */
