@@ -276,14 +276,14 @@ API double *rs_eigh(const double *A, unsigned n) {
   return out;
 }
 
-// ---- module 6: assemblies, the kick
-#include "resonant/assembly.hpp"
+// ---- module 6: programs, the kick
+#include "resonant/program.hpp"
 #include "resonant/drum.hpp"
 
-API int rs_asm_word(const char *id, const char *name) {
-  const AssemblyDef *a = assembly(id);
+API int rs_program_word(const char *id, const char *name) {
+  const ProgramDef *a = program(id);
   if (!a) return -2;
-  const AsmLayout L = asmLayout(*a);
+  const ProgramLayout L = programLayout(*a);
   if (std::string(name) == "header") return int(L.header);
   auto it = L.words.find(name);
   return it == L.words.end() ? -1 : int(it->second);
@@ -396,27 +396,27 @@ API void rs_drume_set_outside(DrumEngine *e, double front, double top) { e->setO
 API void rs_drume_stroke(DrumEngine *e, double v, double hold) { e->stroke(v, hold); }
 API void rs_drume_release(DrumEngine *e) { e->release(); }
 API int rs_drume_holding(const DrumEngine *e) { return e->holding(); }
-// the drum2 assembly under the engine, driven directly (test/unit/parts.test.js): its arrays and scalars by name, and
+// the drum2 program under the engine, driven directly (test/unit/parts.test.js): its arrays and scalars by name, and
 // a run with events written one to a line, "name at key value key value ..." (at: samples from the run's start),
 // cut into OUT_MAX pieces as the engine's runs are; inside and front (n each) to out
-API float *rs_drume_array(DrumEngine *e, const char *name, unsigned *n) { auto a = e->assembly().array(name); *n = unsigned(a.size()); return a.data(); }
-API void rs_drume_aset(DrumEngine *e, const char *name, double v) { e->assembly().set(name, v); }
-API double rs_drume_aget(DrumEngine *e, const char *name) { return e->assembly().get(name); }
+API float *rs_drume_array(DrumEngine *e, const char *name, unsigned *n) { auto a = e->program().array(name); *n = unsigned(a.size()); return a.data(); }
+API void rs_drume_aset(DrumEngine *e, const char *name, double v) { e->program().set(name, v); }
+API double rs_drume_aget(DrumEngine *e, const char *name) { return e->program().get(name); }
 API void rs_drume_asm_run(DrumEngine *e, unsigned n, const char *events, float *out) {
-  std::vector<AsmEventAt> all;
+  std::vector<EventAt> all;
   std::istringstream lines(events);
   for (std::string line; std::getline(lines, line);) {
     std::istringstream w(line);
-    AsmEventAt ev;
+    EventAt ev;
     if (!(w >> ev.name >> ev.at)) continue;
     for (std::string k; w >> k;) { double v; w >> v; ev.args[k] = v; }
     all.push_back(ev);
   }
   for (unsigned t0 = 0; t0 < n; t0 += OUT_MAX) {
     const unsigned m = std::min(OUT_MAX, n - t0);
-    std::vector<AsmEventAt> here;
+    std::vector<EventAt> here;
     for (const auto &ev : all) if (ev.at >= t0 && ev.at < t0 + m) { here.push_back(ev); here.back().at -= t0; }
-    const auto o = e->assembly().run(m, here);
+    const auto o = e->program().run(m, here);
     std::copy(o[0].begin(), o[0].end(), out + t0);
     std::copy(o[1].begin(), o[1].end(), out + n + t0);
   }
@@ -430,9 +430,9 @@ API void rs_drume_run(DrumEngine *e, unsigned n, float *inside, float *front) {
 }
 API void rs_drume_field(const DrumEngine *e, const DrumDisplay *d, float *out, unsigned NI) { e->field(*d, {out, NI}); }
 API double rs_drume_beater(const DrumEngine *e, int which) { const auto [Fc, zb] = e->beaterState(); return which == 0 ? Fc : zb; }
-// the assembly's whole block (words), to compare with the JavaScript's
+// the program's whole block (words), to compare with the JavaScript's
 API const std::uint32_t *rs_drume_block(DrumEngine *e, unsigned *words) {
-  const auto b = e->assembly().block();
+  const auto b = e->program().block();
   *words = unsigned(b.size());
   return b.data();
 }
@@ -552,15 +552,15 @@ API void rs_stre_shape(StringEngine *e, unsigned s, float *out, unsigned points)
 API int rs_stre_fret_of(StringEngine *e, unsigned s) { return e->model().frets[s]; }
 API double rs_stre_beta(StringEngine *e, unsigned s) { return e->model().betas[s]; }
 API const std::uint32_t *rs_stre_block(StringEngine *e, unsigned *words) {
-  const auto b = e->assembly().block();
+  const auto b = e->program().block();
   *words = unsigned(b.size());
   return b.data();
 }
 API unsigned rs_stre_pending(StringEngine *e) { return unsigned(e->pending()); }
-// the assembly's arrays and scalars by name (test/engine.js's stand-ins: e.c.array, e.c.set, e.c.get)
-API float *rs_stre_array(StringEngine *e, const char *name, unsigned *n) { auto a = e->assembly().array(name); *n = unsigned(a.size()); return a.data(); }
-API void rs_stre_set(StringEngine *e, const char *name, double v) { e->assembly().set(name, v); }
-API double rs_stre_get(StringEngine *e, const char *name) { return e->assembly().get(name); }
+// the program's arrays and scalars by name (test/engine.js's stand-ins: e.c.array, e.c.set, e.c.get)
+API float *rs_stre_array(StringEngine *e, const char *name, unsigned *n) { auto a = e->program().array(name); *n = unsigned(a.size()); return a.data(); }
+API void rs_stre_set(StringEngine *e, const char *name, double v) { e->program().set(name, v); }
+API double rs_stre_get(StringEngine *e, const char *name) { return e->program().get(name); }
 
 // --- module 8: the simulating voices ---
 #include "resonant/sim.hpp"

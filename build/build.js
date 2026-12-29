@@ -32,7 +32,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
 export const CPU_GRID_MAX = 128;
 
-/** Write the engine's C (every instrument's kernels, the assembly engine, the DSP) to outDir/kit.c. */
+/** Write the engine's C (every instrument's kernels, the programs, the DSP) to outDir/kit.c. */
 export function writeKitC(outDir = dist) {
   mkdirSync(outDir, { recursive: true });
   const cfgs = {};

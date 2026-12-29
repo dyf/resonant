@@ -6,7 +6,7 @@
  *   dist/kit_specs.inc     the same, as C++ initialisers (the runtime compiles it in: no JSON parser at run time)
  *   dist/kit_geometry.inc  each instrument's outline and fields as C++ functions (src/lang/geometry.js)
  *   dist/kit_control.inc   each instrument's step count and parameters as C++ functions (src/lang/control.js)
- *   dist/kit_programs.h    the programs' blocks and run functions (src/parts/program.js)
+ *   dist/kit_programs.h    the piano's block and run function (src/lang/program.js)
  *   dist/kit_instruments.inc  every instrument's controls (the kick, toms and strings too) and the kit's pieces
  *
  * Module 1 (parameters) reads: id, params, ramps, finger (damp, push), output (pickup, gain).
@@ -14,7 +14,7 @@
  * sizes.
  * Module 4 (the grid core) reads: carries, the coupling (none or stretch); the C++ gets each instrument's kernels
  * (dist/kit.c) as function pointers.
- * Modules 6 and 7 (the kick, the strings) read the assemblies (src/parts), in dist/kit_assemblies.inc: each one's counts, parameters,
+ * Modules 6 and 7 (the kick, the strings) read the programs (src/drums, src/strings), in dist/kit_program_defs.inc: each one's counts, parameters,
  * states, per-mode arrays, other arrays (each one's size a count plus a constant, which this checks), outputs and
  * events, and its run function in dist/kit.c.
  * Module 9 (the session) reads each instrument's controls as physics: the inputs and their defaults, the extra
@@ -26,43 +26,32 @@ import { fileURLToPath } from 'node:url';
 import { INSTRUMENTS } from '../src/instruments/index.js';
 import { compileGeometry, cppGeometry, cppName } from '../src/lang/geometry.js';
 import { controlInputs, cppControl, cppControlName } from '../src/lang/control.js';
-import { DRUM2, SNARE2 } from '../src/parts/drum2.js';
-import { BASS, GUITAR } from '../src/parts/strings.js';
+import { DRUM, SNARE } from '../src/drums/step.js';
+import { BASS, GUITAR } from '../src/strings/step.js';
 import { kick } from '../src/instruments/kick.js';
 import { tom } from '../src/instruments/tom.js';
 import { snare } from '../src/instruments/snare.js';
 import { bass, guitar } from '../src/instruments/strings.js';
 import { piano } from '../src/instruments/piano.js';
 import { PIANO } from '../src/piano/step.js';
-import { programsHeader } from '../src/parts/program.js';
+import { programsHeader } from '../src/lang/program.js';
 import { PIECES } from '../src/core/kit.js';
 import { DRUM_GESTURES } from '../src/instruments/gestures.js';
 import { kitTemplates } from '../src/engine/wgsl-kit.js';
 
-/** The assemblies the kernels are compiled with (src/engine/c.js emitC). */
-export const ASSEMBLIES = [DRUM2, SNARE2, BASS, GUITAR];
-const ARRAY_KIND = { coef: 'ArrayKind::coef', state: 'ArrayKind::state', index: 'ArrayKind::index' };
-/** An array's size as [count index, constant]: size(c) = c[count] + constant, checked on two assignments. */
-function sizeOf(a, x) {
-  const at = (f) => Object.fromEntries(a.counts.map((n, i) => [n, f(i)]));
-  const c1 = at((i) => 1000 * (i + 1)), c2 = at((i) => 7919 * (i + 3));
-  for (const [i, n] of a.counts.entries()) {
-    const k = x.size(c1) - c1[n];
-    if (Math.abs(k) < 100 && x.size(c2) - c2[n] === k) return [i, k];
-  }
-  throw new Error(`${a.id}: the size of ${x.name} must be a count plus a constant, for the C++ runtime`);
-}
+/** The programs whose blocks are the runtime's own (src/lang/program.js), in the order they are compiled. */
+export const PROGRAMS = [DRUM, SNARE, BASS, GUITAR];
 
-/** C++ aggregate initialisers for resonant::AssemblyDef (runtime/include/resonant/assembly.hpp), one per assembly. */
-export function assembliesInc(list = ASSEMBLIES) {
+/** C++ aggregate initialisers for resonant::ProgramDef (runtime/include/resonant/program.hpp), one per program. */
+export function programDefsInc(list = PROGRAMS) {
   const names = (xs) => `{${xs.map((x) => JSON.stringify(x)).join(', ')}}`;
-  const one = (a) => {
-    const arrays = a.arrays.map((x) => { const [c, k] = sizeOf(a, x); return `{${JSON.stringify(x.name)}, ${ARRAY_KIND[x.kind]}, ${c}, ${k}}`; });
-    const events = a.events.map((e) => `{${JSON.stringify(e.name)}, ${names(e.args)}}`);
-    return `{${JSON.stringify(a.id)}, ${names(a.parts ?? [])}, ${names(a.counts)}, ${names(a.params)}, ${names(a.states)}, ${names(Object.keys(a.perMode))},\n` +
-      ` {${arrays.join(', ')}},\n ${names(a.outputs)}, {${events.join(', ')}}, ${a.id}_run, ${a.maxModes}},`;
+  const one = (p) => {
+    const arrays = p.arrays.map((a) => `{${JSON.stringify(a.name)}, ${a.state}, ${p.counts.indexOf(a.size.count)}, ${a.size.add}}`);
+    const events = p.events.map((e) => `{${JSON.stringify(e.name)}, ${names(e.args)}}`);
+    return `{${JSON.stringify(p.id)}, ${names(p.counts)}, ${names(p.params.map(([n]) => n))}, ${names(p.states.map(([n]) => n))},\n` +
+      ` {${arrays.join(', ')}},\n ${names(p.outputs)}, {${events.join(', ')}}, ${p.id}_run, ${p.maxModes}},`;
   };
-  return `/* generated by build/kit-data.js from src/parts: do not edit */\n${list.map(one).join('\n')}\n`;
+  return `/* generated by build/kit-data.js from src/drums and src/strings: do not edit */\n${list.map(one).join('\n')}\n`;
 }
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -157,7 +146,7 @@ export function writeKitData(outDir = join(root, 'dist')) {
   const data = kitData();
   writeFileSync(join(outDir, 'kit.json'), JSON.stringify(data, null, 1));
   writeFileSync(join(outDir, 'kit_specs.inc'), specsInc(data));
-  writeFileSync(join(outDir, 'kit_assemblies.inc'), assembliesInc());
+  writeFileSync(join(outDir, 'kit_program_defs.inc'), programDefsInc());
   writeFileSync(join(outDir, 'kit_programs.h'), programsHeader([PIANO]));
   writeFileSync(join(outDir, 'kit_geometry.inc'),
     `/* generated by build/kit-data.js from src/instruments: do not edit */\n${cppGeometry(Object.values(INSTRUMENTS))}\n`);

@@ -14,10 +14,10 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
 ## The layers
 
 ```
-  kernels      dist/kit.c             generated: the grid instruments' kernels, the assembly engine,
-                                      the DSP's per-sample C (src/engine, src/parts, src/dsp)
+  kernels      dist/kit.c             generated: the grid instruments' kernels, the programs,      
+                                      the DSP's per-sample C (src/engine, src/lang, src/dsp)
      |
-  physics      runtime/src/core.cpp, eigh.cpp, drum_*.cpp, strings.cpp, piano.cpp, dsp.cpp, assembly.cpp
+  physics      runtime/src/core.cpp, eigh.cpp, drum_*.cpp, strings.cpp, piano.cpp, dsp.cpp, program.cpp
                                       the grid core, an eigensolver, the two-head drums, the strings, the piano,
                                       pickups, amps, resampler, master bus (no I/O, no clock)
      |
@@ -43,7 +43,7 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
 
 The page's JavaScript (`src/app`, and the thin hosts `src/cpu/worklet.js`, `src/cpu/voice-worker.js`)
 only routes bytes between the engine's copies on each thread, draws, and listens. The
-JavaScript under `src/engine`, `src/strings`, `src/parts`, `src/lang` and
+JavaScript under `src/engine`, `src/strings`, `src/drums`, `src/piano`, `src/lang` and
 `src/instruments` is the build's: it generates the kernels, the WGSL and the instruments' data the engine is
 compiled with, and the tests use it as a reference.
 
@@ -234,7 +234,7 @@ observation is the latest by the end of the block its time falls in.
 For analysis, a piece's own state at any sample: `render(inspect=[times])` (or `{piece: times}`), then
 `sim.inspect("snare")`, gives `Inspection`s: what the sim holds at the sample a stroke at that time would start
 on (`taken`, `sample`), not a picture of it. A grid instrument: its displacement `u` on every cell, a step
-before `up`, its energy `e`; the kick and toms: their assembly's state arrays (`arrays`: the modes `q`,
+before `up`, its energy `e`; the kick and toms: their program's state arrays (`arrays`: the modes `q`,
 `qp`, ...), the beater (`values`) and the batter on its drawing grid; the bass and guitar: their arrays and
 each string's shape; the piano: which keys are `down` and how hard each one's strings `pull` on the bridge. The CPU's voices only. Each is taken on a copy of the sim run up to that sample from its
 batch's start, so the sound is the same bytes as without.

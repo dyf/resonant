@@ -1,16 +1,16 @@
 /**
- * The C++ runtime's assemblies and two-head drums (runtime/src/assembly.cpp, drum_model.cpp). Needs npm run runtime.
+ * The C++ runtime's programs and two-head drums (runtime/src/program.cpp, drum_model.cpp). Needs npm run runtime.
  *
- * To the bit: every assembly's block layout, against the build's; and as the JavaScript had them, frozen before it went
+ * To the bit: every program's block layout, against the build's; and as the JavaScript had them, frozen before it went
  * (test/fixtures/kick.json, kick-engine.json): the kick's, toms' and snare's models (modes, air, coupling, coefficients,
  * mics, room, the wires) over their controls, where strokes land, the close mic's turns, the drawing's shapes, and the
- * engine (the whole block of the drum2 assembly, or the snare's snare2) through strokes, held strokes, releases,
+ * engine (the whole block of the drum2 program, or the snare's snare2) through strokes, held strokes, releases,
  * retunings that carry the motion over, and resets.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cLayout } from '../../src/parts/assembly.js';
-import { ASSEMBLIES } from '../../build/kit-data.js';
+import { cLayout } from '../../src/lang/program.js';
+import { PROGRAMS } from '../../build/kit-data.js';
 import { sin, cos, exp } from '../../src/engine/math.js';
 import { kick } from '../../src/instruments/kick.js';
 import { tom } from '../../src/instruments/tom.js';
@@ -26,9 +26,9 @@ function cppGrid(grid) {
   rt._free(p);
   return g;
 }
-test('the assemblies\' blocks are laid out alike', { skip }, () => {
-  for (const a of ASSEMBLIES) {
-    const L = cLayout(a), id = str(a.id), at = (n) => { const s = str(n), w = rt._rs_asm_word(id, s); rt._free(s); return w; };
+test('the programs\' blocks are laid out alike', { skip }, () => {
+  for (const a of PROGRAMS) {
+    const L = cLayout(a), id = str(a.id), at = (n) => { const s = str(n), w = rt._rs_program_word(id, s); rt._free(s); return w; };
     assert.equal(at('header'), L.header, `${a.id}: header`);
     for (const [n, w] of Object.entries(L.words)) assert.equal(at(n), w, `${a.id}: ${n}`);
     assert.equal(at('nothing'), -1);
@@ -97,7 +97,7 @@ test('where strokes land, the close mic\'s turns and the drawing are as they wer
   });
 });
 
-/** The engine's whole block (its assembly's), to check. */
+/** The engine's whole block (its program's), to check. */
 function block(c) {
   const words = rt._malloc(4), p = rt._rs_drume_block(c, words), n = u32(words, 1)[0];
   rt._free(words);

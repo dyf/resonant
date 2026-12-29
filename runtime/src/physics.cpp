@@ -245,7 +245,7 @@ StringPhysics stringPhysics(std::string_view inst, const Settings &ui) {
       }
   }
   // no more modes than the kernels hold (low, limp strings have the most): the highest go first
-  const unsigned most = assembly(x.P.name)->maxModes, row = 256;
+  const unsigned most = program(x.P.name)->maxModes, row = 256;
   while (own) {
     unsigned all = 0, longest = 0;
     for (unsigned n : modeCounts(x.P)) {

@@ -97,9 +97,10 @@ are made, and by hand. To release:
 ```
 src/
   lang/lang.js          the instrument language: tokenizer, parser + checker, WGSL/C emitters
-  lang/neutral.js       the assemblies' neutral language (src/parts): parsed, its names and types checked
-                        (an error says which assembly, phase and line), written as C; and whole steps
-                        (src/parts/program.js), with loops whose turns run side by side
+  lang/program.js       programs: an instrument made of modes, its whole step written as one piece (drums, strings,
+                        piano), compiled to C; its events; its block
+  lang/neutral.js       the language they are written in: parsed, its names and types checked (an error says which
+                        program and line), with loops whose turns run side by side
   instruments/          one file per instrument, plus shapes.js, controls.js and index.js
   engine/
     grid.js             masks, per-cell fields, inside-cell lists, draw mask
@@ -123,13 +124,10 @@ src/
   dsp/                  dsp.c: the signal processing after the simulation, per sample (pickups, the string
                         amps, the sample-rate converter, the limiter, the master bus: room, DC blocker,
                         gain), built into the engine with the kernels
-  parts/                modal assemblies: assembly.js (parts, components, phases, events; emits C;
-                        lays models out), components.js (tension modulation, shell air, room,
-                        contact, mics), strings.js (string components; bass, guitar), drum2.js (kick, toms);
-                        program.js (an instrument whose step fits no such phases: written whole)
+  drums/step.js         the step of the kick, the toms and the snare, a program; wires.js (the snare's wires, in C)
+  strings/step.js       the step of the bass and the guitar, a program; necks.js (their scales, frets, strings and
+                        pickups, for the page and the kernels)
   piano/step.js         the piano's step, a program
-  strings/              the bass and the guitar: necks.js (their scales, frets, strings and pickups, for the page and
-                        the kernels)
   app/                  the page, the engine's realtime driver: engine.js (the band: the engine's session
                         and voices, as the page sees them), main.js (controls, input, the picture, Auto),
                         solver.js and quality.js (Auto's choices of engine and grid size, and what each sounds like),

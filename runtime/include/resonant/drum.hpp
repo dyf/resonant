@@ -1,5 +1,5 @@
 // The two-head drum: the kick, the toms and the snare. Its model (the physics as modes, their couplings, the mics) and
-// the engine that plays it on its assembly (src/parts/drum2.js). In runtime/src: drum_head.cpp, drum_wires.cpp, drum_model.cpp and
+// the engine that plays it on its program (src/drums/step.js). In runtime/src: drum_head.cpp, drum_wires.cpp, drum_model.cpp and
 // drum_engine.cpp.
 //
 // Two circular membranes (the batter and the resonant head) at the ends of a rigid cylindrical shell, coupled through the
@@ -31,7 +31,7 @@
 #include <string>
 #include <vector>
 
-#include "resonant/assembly.hpp"
+#include "resonant/program.hpp"
 #include "resonant/grid.hpp"
 
 namespace resonant {
@@ -93,7 +93,7 @@ struct DrumParams {
   std::array<double, 9> wires = {0, 0, 0, 0, 0, 0, 0, 0, 0};
   bool operator==(const DrumParams &) const = default;
 };
-/** The snare wires: how many, and the points along each that can touch the head (as src/parts/drum2.js has them). */
+/** The snare wires: how many, and the points along each that can touch the head (as src/drums/step.js has them). */
 inline constexpr unsigned WIRES = 20, POINTS = 28;
 
 /** A head mode: J_m(j r/a) cos(m theta) (sg 1: sin) on head 0 (batter) or 1 (resonant). */
@@ -157,7 +157,7 @@ struct DrumModel {
   mutable std::mutex cacheLock;
   mutable std::map<double, std::shared_ptr<const std::vector<float>>> strikeCache;
   mutable std::map<int, std::shared_ptr<const std::vector<float>>> micCache;
-  // the snare's assembly once its wires lie still (DrumEngine::settle), and the settings it was stilled with
+  // the snare's program once its wires lie still (DrumEngine::settle), and the settings it was stilled with
   struct Settled {
     std::array<double, 5> with;
     std::vector<std::uint32_t> block;
@@ -195,8 +195,8 @@ DrumMade drumMade(const DrumParams &p, double fs, const Grid &grid, double fmax)
 
 /* ------------------------------ engine ------------------------------ */
 
-/** The model as its assembly's model: drum2's, or with a floor or wires snare2's (src/parts/drum2.js). */
-AsmModel drum2Model(const DrumModel &m);
+/** The model as its program's model: drum2's, or with a floor or wires snare2's (src/drums/step.js). */
+ProgramModel drum2Model(const DrumModel &m);
 
 /** Contact law F = K delta^p (1 + lam delta'). */
 struct Beater {
@@ -210,7 +210,7 @@ struct Outside {
 class DrumEngine {
  public:
   DrumEngine() = default;
-  /** A copy that runs on by itself (its own assembly), for looking ahead without touching this one. */
+  /** A copy that runs on by itself (its own program), for looking ahead without touching this one. */
   DrumEngine(const DrumEngine &o);
   DrumEngine &operator=(const DrumEngine &) = delete;
   bool ready() const { return bool(model_); }
@@ -241,16 +241,16 @@ class DrumEngine {
   /** N: a beater pressed no harder than this only rests on the head under the foot; the drum may fall silent. */
   double leaning() const { return model_ ? 2 * model_->P.foot : 0; }
 
-  Assembly &assembly() { return *c_; }
+  Program &program() { return *c_; }
 
  private:
   std::vector<float> mic() const;   // the close mic's weights as they stand
   bool snare() const { return model_ && (model_->wires || model_->floorDelay > 0); }
   void settle();                     // the wires laid on the head, and still
-  std::vector<std::uint32_t> still_;   // the assembly's block once they are
+  std::vector<std::uint32_t> still_;   // the program's block once they are
   std::shared_ptr<const DrumModel> model_;
-  std::unique_ptr<Assembly> c_;
-  std::vector<AsmEventAt> events_;
+  std::unique_ptr<Program> c_;
+  std::vector<EventAt> events_;
   Outside outside_;
   std::optional<Beater> beater_;
   std::vector<float> inside_, front_;

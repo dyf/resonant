@@ -1,6 +1,6 @@
 /**
  * The piano's step (runtime/include/resonant/piano.hpp has its physics; runtime/src/piano.cpp sets it up and plays
- * it), in the neutral language (src/lang/neutral.js), a program (src/parts/program.js).
+ * it), in the neutral language (src/lang/neutral.js), a program (src/lang/program.js).
  *
  * Everything meets at nine nodes, where the bridges are joined to the soundboard. A sample is:
  *
@@ -15,7 +15,7 @@
  * The rows are the 88 keys, then the lengths behind the bridge: a row's strings swing as LINES lines of LEN tones each, from AT, of which the first ACT
  * still sound (both by the eight). All of that changes between runs, as keys are struck and fall silent.
  */
-import { program } from '../parts/program.js';
+import { program } from '../lang/program.js';
 
 export const NODES = 9, LONG = 8, STRETCH = 96;   // nodes; lengthwise modes a string; the tones that stretch it
 

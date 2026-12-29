@@ -1,4 +1,4 @@
-// The two-head drums played: the model on its assembly (resonant/drum.hpp).
+// The two-head drums played: the model on its program (resonant/drum.hpp).
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -10,16 +10,16 @@ namespace resonant {
 using namespace drumparts;
 
 namespace {
-/** The states that carry over when a drum is retuned (src/parts/drum2.js): all of them. */
+/** The states that carry over when a drum is retuned (src/drums/step.js): all of them. */
 const char *const DRUM2_CARRY[] = {"r_batter", "r_reso", "UMm", "UMf0", "UMf1", "Qf0", "Qf1", "zb",
                                    "vb", "hold", "push", "dprev", "UnPrev", "UfPrev", "wm1", "wm2", "xm1", "Fc", "mx", "my1", "my2", "round"};
 }  // namespace
 
-AsmModel drum2Model(const DrumModel &m) {
+ProgramModel drum2Model(const DrumModel &m) {
   const unsigned M = m.M, NC = m.NC, nnz = unsigned(m.val.size());
   const unsigned DLEN = unsigned(std::max(1.0, m.front.delay));
   const double h = m.h;
-  AsmModel A;
+  ProgramModel A;
   A.counts = {{"M", M}, {"e0", m.Mb}, {"e1", M}, {"NC", NC}, {"nnz", nnz}, {"DLEN", DLEN}};
   A.arrays = {{"K1", m.K1}, {"K2", m.K2}, {"UD", m.UD}, {"UDH", m.UDH}, {"LAM", m.LAM}, {"VOL", m.VOL}, {"KIN", m.KIN},
               {"TOP", m.TOP}, {"TOS", m.TOS}, {"KINn", m.KIN}, {"TOPn", m.TOP}, {"TOSn", m.TOS}, {"CW", m.CW}, {"B1", m.B1}, {"B2", m.B2},
@@ -46,7 +46,7 @@ AsmModel drum2Model(const DrumModel &m) {
 
 DrumEngine::DrumEngine(const DrumEngine &o)
     : model_(o.model_),
-      c_(o.c_ ? std::make_unique<Assembly>(*o.c_) : nullptr),
+      c_(o.c_ ? std::make_unique<Program>(*o.c_) : nullptr),
       events_(o.events_),
       outside_(o.outside_),
       beater_(o.beater_),
@@ -70,7 +70,7 @@ void DrumEngine::setModel(std::shared_ptr<const DrumModel> m) {
     for (const char *k : DRUM2_CARRY) o.s.emplace_back(k, c_->get(k));
     old = std::move(o);
   }
-  static const AssemblyDef &DRUM2 = *resonant::assembly("drum2"), &SNARE2 = *resonant::assembly("snare2");
+  static const ProgramDef &DRUM2 = *resonant::program("drum2"), &SNARE2 = *resonant::program("snare2");
   const bool wired = old && model_->wires && m->wires;
   std::vector<float> w0, w1, wd, fbuf;   // the wires go on as they lie, and what is on its way off the floor
   const double fpos = old && snare() && model_->floorDelay == m->floorDelay ? c_->get("fpos") : -1;
@@ -83,7 +83,7 @@ void DrumEngine::setModel(std::shared_ptr<const DrumModel> m) {
       const auto a = c_->array(name);
       v->assign(a.begin(), a.end());
     }
-  c_ = std::make_unique<Assembly>(m->wires || m->floorDelay > 0 ? SNARE2 : DRUM2, drum2Model(*m));
+  c_ = std::make_unique<Program>(m->wires || m->floorDelay > 0 ? SNARE2 : DRUM2, drum2Model(*m));
   still_.clear();
   model_ = std::move(m);
   setBeater(beater_ ? *beater_ : Beater{3e8, 2.3, 0.3});
@@ -241,13 +241,13 @@ void DrumEngine::setOutside(const Outside &o) {
 }
 
 void DrumEngine::stroke(double v, double hold) {
-  events_ = {AsmEventAt{"stroke", 0, {{"sV", v}, {"sHold", hold}, {"land", 0}}}};
+  events_ = {EventAt{"stroke", 0, {{"sV", v}, {"sHold", hold}, {"land", 0}}}};
 }
-void DrumEngine::release() { events_.push_back(AsmEventAt{"release", 0, {}}); }
+void DrumEngine::release() { events_.push_back(EventAt{"release", 0, {}}); }
 bool DrumEngine::holding() const {
   if (!model_) return false;
   if (!events_.empty()) {
-    const AsmEventAt &last = events_.back();
+    const EventAt &last = events_.back();
     auto it = last.args.find("sHold");
     return last.name == "stroke" && it != last.args.end() && it->second > 0;
   }

@@ -255,7 +255,7 @@ export class StringEngine {
   setModel(m) { rt._rs_stre_set_model(this.e, m.h); this.m = m; }
   /** Each string's modes (as its model has them), and its fret as it is now. */
   get model() { const { Ns, starts } = this.m; return { Ns, starts, frets: Ns.map((_, s) => rt._rs_stre_fret_of(this.e, s)) }; }
-  /** The assembly's arrays (live views) and scalars by name. */
+  /** The program's arrays (live views) and scalars by name. */
   get c() {
     const e = this.e;
     return {
@@ -368,8 +368,8 @@ export class DrumEngine {
   }
   get beaterState() { return { Fc: rt._rs_drume_beater(this.e, 0), zb: rt._rs_drume_beater(this.e, 1) }; }
   /**
-   * The drum2 assembly under it, driven directly: array(name) (a live view), get, set, and run(n, events) with
-   * events as the assembly takes them ({ name, at, args }), giving { inside, front }.
+   * The drum2 program under it, driven directly: array(name) (a live view), get, set, and run(n, events) with
+   * events as the program takes them ({ name, at, args }), giving { inside, front }.
    */
   get c() {
     const e = this.e;

@@ -1,5 +1,5 @@
 """Finer observation (docs/native.md, step 10): a piece's own state at any sample (every cell, the modes' amplitudes,
-an assembly's arrays), taken on a copy of its sim run up to that sample from the start of its batch:
+a program's arrays), taken on a copy of its sim run up to that sample from the start of its batch:
 
     npm run runtime && uv run pytest test/native/test_inspect.py
 
