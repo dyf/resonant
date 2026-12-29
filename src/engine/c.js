@@ -1,6 +1,7 @@
 import { compileInstrument, emit } from '../lang/lang.js';
 import { layout } from './params.js';
-import { contactSolve, shutShare } from './contact.js';
+import { contactSolve, PRESS_APART } from './contact.js';
+import { ROD, PUSH, FINGER, SIN_SERIES, EXP_SERIES } from './laws.js';
 import { PROGRAM_C, emitProgramC } from '../lang/program.js';
 import { PIANO } from '../piano/step.js';
 import { DRUM, SNARE } from '../drums/step.js';
@@ -90,15 +91,15 @@ static inline UNUSED float sqrtf(float x) { return __builtin_sqrtf(x); }
 static inline UNUSED float expf(float x) {
   if (x < -80.f) return 0.f; if (x > 80.f) x = 80.f;
   float t = x * 1.44269504f, fi = __builtin_floorf(t), f = t - fi;
-  float p = 1.f + f*(0.6931472f + f*(0.2402265f + f*(0.0555041f + f*(0.0096181f + f*0.0013334f))));
+${EXP_SERIES('c')}
   union { float f; int i; } u; u.i = ((int)fi + 127) << 23; return p * u.f;
 }
 /* sin: reduce to [-pi/2, pi/2], odd polynomial (abs. error < 1e-6) */
 static inline UNUSED float sinf(float x) {
   x -= __builtin_rintf(x * 0.159154943f) * 6.28318531f;
   if (x > 1.57079633f) x = 3.14159265f - x; else if (x < -1.57079633f) x = -3.14159265f - x;
-  float x2 = x*x;
-  return x*(1.f - x2*(0.16666667f - x2*(0.0083333310f - x2*(0.00019840874f - x2*2.7525562e-6f))));
+${SIN_SERIES('c')}
+  return y;
 }
 static inline UNUSED float cosf(float x) { return sinf(x + 1.57079633f); }
 static inline UNUSED float hsh(unsigned x) {
@@ -190,8 +191,8 @@ typedef struct {
 #define ${p}AT(n) (S_->n)
 ${helpers}
 ${cc ? cc.fns(kernel) : ''}
-${CT ? `${contactSolve('c', CT).replace(/float contactF\(/g, `float ${p}contactF(const ${p}Params *Qp, `).replace(/\bQ\./g, 'Qp->')}
-#define contactF(...) ${p}contactF(&Q, __VA_ARGS__)` : ''}
+${air ? air.fns : ''}
+${CT ? contactSolve('c', `${p}contactF`) : ''}
 
 EXPORT unsigned ${p}size(void) { return sizeof(${p}S); }
 EXPORT void ${p}init(void *s_) {
@@ -265,16 +266,16 @@ ${fingerTable ? `  /* the finger's weight per cell (where it is and how wide hol
 ` : ''}  for (unsigned s = 0; s < Q.steps; s++) {
     const float fs = (float)s; int hitOn = 0; float hf[4];
 ${st ? st.force : `    for (int h = 0; h < 4; h++) {
-      float ph = (fs - Q.ht[h*4]) / fmaxf(Q.ht[h*4 + 1], 1.0f); hf[h] = 0;
-      if (ph >= 0 && ph < 1) { float q = sinf(3.14159265f*ph); hf[h] = Q.hit[h*4 + 3]*q*q; hitOn = 1; }
+      const float start = Q.ht[h*4], last = Q.ht[h*4 + 1], amp = Q.hit[h*4 + 3]; float push = 0;
+${PUSH('c')}
+      hf[h] = push; if (ph >= 0 && ph < 1) hitOn = 1;
     }`}
     const float fr = fs / (float)Q.steps;
-    const float at = fs*Q.ah, aA = Q.az0 - Q.aT, aB = Q.av0 + Q.aw*aA, ae = expf(-Q.aw*at);
-    const float actZ = Q.aT + (aA + aB*at)*ae, actA = ae*(Q.aw*Q.aw*(aA + aB*at) - 2.0f*Q.aw*aB)*Q.ah*Q.ah;
-    const float actV = ae*(aB - Q.aw*(aA + aB*at))*Q.ah;   /* the actuator's step */
+${ROD('c')}
     (void)actZ; (void)actA; (void)actV;
     float fF = 0;
-    if (fingerOn) fF = Q.pl0 + (Q.pl1 - Q.pl0)*fr + (Q.rb0 + (Q.rb1 - Q.rb0)*fr)*hsh(Q.seed + s);
+    if (fingerOn) { const float noise = hsh(Q.seed + s);
+${FINGER('c')} }
     const ix U = cu*NN, V = (1u - cu)*NN;
     const int last = (s % Q.K) == Q.K - 1u;${cc ? cc.pre : ''}
     ${sh ? sh.pre : ''}${st ? `${st.speeds}
@@ -289,31 +290,22 @@ ${st ? st.force : `    for (int h = 0; h < 4; h++) {
     } else if (fingerOn) {${sweep('finger')}` : ''}
     } else {${sweep(null)}
     }${CT ? `
-    { /* contact: press the facing cells apart (see contactF). A pair is two cells of one row, so this part's bands'
+    { /* contact: press the facing cells apart (contact.js). A pair is two cells of one row, so this part's bands'
          pairs are its own cells, swept just now: no barrier. Each band's sums its own. */
       const ix OFF = G / 2u;
       const float u = 1.0f / (1.0f + Q.s0);   /* both cymbals' force factor, as the GPU's split kernel (the finger's damping left out) */
-      ${CT.shutBy ? `/* shut: held stiffer, no film, no rubbing (contact.js) */
-      const float shut = ${shutShare('c', CT)}, loose = 1.0f - shut;
-      const float ck = Q.${CT.K}*(1.0f + ${(CT.shutK - 1).toFixed(1)}f*shut), cv = Q.${CT.visc}*loose, rub = Q.${CT.friction}*loose;` : `const float ck = Q.${CT.K}, cv = Q.${CT.visc}, rub = Q.${CT.friction};`}${CT.squeeze ? `
-      const float sq = Q.${CT.squeeze}${CT.shutBy ? '*loose' : ''};` : ''}
+      const float ck = Q.${CT.K}, cv = Q.${CT.visc}, cr = Q.${CT.friction};
       for (unsigned c = bA; c < bZ; c++) {${cc ? `
       ${cc.chunkStart}` : ''}
 #if defined(__wasm__)
       for (ix n = ${p}PBAND[c]; n < ${p}PBAND[c + 1u]; n++) {
         const ix k = ${p}PAIRS[n], kb = k + OFF; const float gp = F_${CT.field}[k];
-        ${CT.squeeze ? `{ /* the air squeezed between them (see the WGSL) */
-          const float hs = fmaxf(gp + actZ + A[V + k] - A[V + kb], Q.${CT.squeezeMin}), eta = fminf(0.5f, sq / (hs*hs*hs));
-          const float sqd = 0.5f*eta*((A[V + k] - A[U + k]) - (A[V + kb] - A[U + kb]));
-          ${cc ? `if (vkOn) { vkP1[0] += -${p}GV[k]*sqd; vkP1[1] += ${p}GV[kb]*sqd; }` : ''}
-          A[V + k] -= sqd; A[V + kb] += sqd;
-        }` : ''}
-        const float F = contactF(gp + actZ + A[V + k] - A[V + kb], -(gp + actZ + A[U + k] - A[U + kb]), 2.0f * u, ck, cv);
+        const float F = ${p}contactF(gp + actZ + A[V + k] - A[V + kb], -(gp + actZ + A[U + k] - A[U + kb]), 2.0f * u, ck, cv);
         if (F > 0) {
-          const float at = A[V + k] + u*F, ab = A[V + kb] - u*F;
-          const float nt = at - rub*(at - A[U + k]), nb = ab - rub*(ab - A[U + kb]);   /* rubbing loss */
-          ${cc ? `if (vkOn) { vkP1[0] += ${p}GV[k]*(nt - A[V + k]); vkP1[1] += ${p}GV[kb]*(nb - A[V + kb]); }` : ''}
-          A[V + k] = nt; A[V + kb] = nb;
+          const float a0 = A[U + k], b0 = A[U + kb], rub = cr; float a = A[V + k], b = A[V + kb];
+${PRESS_APART('c')}
+          ${cc ? `if (vkOn) { vkP1[0] += ${p}GV[k]*(a - A[V + k]); vkP1[1] += ${p}GV[kb]*(b - A[V + kb]); }` : ''}
+          A[V + k] = a; A[V + kb] = b;
         }
       }
 #else
@@ -328,28 +320,21 @@ ${st ? st.force : `    for (int h = 0; h < 4; h++) {
       for (ix n0 = ${p}PBAND[c]; n0 < ${p}PBAND[c + 1u]; n0 += CT_N) {
         const ix left = ${p}PBAND[c + 1u] - n0, m = left < CT_N ? left : CT_N, mv = (m + KIT_VW - 1u) / KIT_VW * KIT_VW;
         const unsigned *pr = ${p}PAIRS + n0;
-        KIT_ALIGN float gp[CT_N], a1[CT_N], b1[CT_N], a0[CT_N], b0[CT_N]${cc ? ', ga[CT_N], gb[CT_N]' : ''};
+        KIT_ALIGN float gp[CT_N], a1[CT_N], b1[CT_N], aw[CT_N], bw[CT_N]${cc ? ', ga[CT_N], gb[CT_N]' : ''};
         for (ix q = 0; q < m; q++) {
           const ix k = pr[q], kb = k + OFF;
-          gp[q] = F_${CT.field}[k] + actZ; a1[q] = A[V + k]; b1[q] = A[V + kb]; a0[q] = A[U + k]; b0[q] = A[U + kb];
+          gp[q] = F_${CT.field}[k] + actZ; a1[q] = A[V + k]; b1[q] = A[V + kb]; aw[q] = A[U + k]; bw[q] = A[U + kb];
           ${cc ? `ga[q] = ${p}GV[k]; gb[q] = ${p}GV[kb];` : ''}
         }
-        for (ix q = m; q < mv; q++) { gp[q] = 1e9f; a1[q] = b1[q] = a0[q] = b0[q] = 0; ${cc ? 'ga[q] = gb[q] = 0;' : ''} }
+        for (ix q = m; q < mv; q++) { gp[q] = 1e9f; a1[q] = b1[q] = aw[q] = bw[q] = 0; ${cc ? 'ga[q] = gb[q] = 0;' : ''} }
         float closest = 1e9f${cc ? ', pa = 0, pb = 0' : ''};
-        KIT_ROW for (ix q = 0; q < mv; q++) {
-          ${CT.squeeze ? `/* the air squeezed between them (see the WGSL) */
-          const float hs = fmaxf(gp[q] + a1[q] - b1[q], Q.${CT.squeezeMin}), eta = fminf(0.5f, sq / (hs*hs*hs));
-          const float sqd = 0.5f*eta*((a1[q] - a0[q]) - (b1[q] - b0[q]));
-          ${cc ? 'pa -= ga[q]*sqd; pb += gb[q]*sqd;' : ''}
-          a1[q] -= sqd; b1[q] += sqd;` : ''}
-          closest = fminf(closest, gp[q] + a1[q] - b1[q]);
-        }
+        KIT_ROW for (ix q = 0; q < mv; q++) closest = fminf(closest, gp[q] + a1[q] - b1[q]);
         if (closest < 0) KIT_ROW for (ix q = 0; q < mv; q++) {   /* some of them meet */
-          const float a = a1[q], b = b1[q], F = contactF(gp[q] + a - b, -(gp[q] + a0[q] - b0[q]), 2.0f*u, ck, cv);
-          const float fr = F > 0 ? rub : 0.0f, at = a + u*F, ab = b - u*F;
-          const float nt = at - fr*(at - a0[q]), nb = ab - fr*(ab - b0[q]);   /* rubbing loss */
-          ${cc ? 'pa += ga[q]*(nt - a); pb += gb[q]*(nb - b);' : ''}
-          a1[q] = nt; b1[q] = nb;
+          const float a0 = aw[q], b0 = bw[q]; float a = a1[q], b = b1[q];
+          const float F = ${p}contactF(gp[q] + a - b, -(gp[q] + a0 - b0), 2.0f*u, ck, cv), rub = F > 0 ? cr : 0.0f;
+${PRESS_APART('c')}
+          ${cc ? 'pa += ga[q]*(a - a1[q]); pb += gb[q]*(b - b1[q]);' : ''}
+          a1[q] = a; b1[q] = b;
         }
         ${cc ? 'if (vkOn) { vkP1[0] += pa; vkP1[1] += pb; }' : ''}
         for (ix q = 0; q < m; q++) { const ix k = pr[q]; A[V + k] = a1[q]; A[V + k + OFF] = b1[q]; }
@@ -376,7 +361,6 @@ ${st ? st.force : `    for (int h = 0; h < 4; h++) {
   return oi;`, { params: ', const unsigned tid_, const unsigned nt_, void (*sync_)(void *), void *ctx_', args: ', tid_, nt_, sync_, ctx_' })}
 /* one batch on the calling thread alone */
 EXPORT unsigned ${p}run(void *s_) { return ${p}runPart(s_, 0u, 1u, 0, 0); }
-${CT ? '#undef contactF' : ''}
 #undef GM
 #undef G
 #undef ${p}G

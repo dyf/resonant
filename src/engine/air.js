@@ -15,6 +15,9 @@
  * per step^2) and blow (the air that leaves by a metre a second through a cell's side a metre wide, as a displacement of
  * the whole plate a step).
  */
+import { lit } from '../lang/geometry.js';
+import { law, lawFn } from './laws.js';
+
 export const AIR = {
   viscosity: 1.8e-5,   // Pa s
   density: 1.2,        // kg / m^3
@@ -23,21 +26,42 @@ export const AIR = {
   floor: -9e4,         // Pa: nor the pressure under a near vacuum
 };
 
-const f = (v) => `${Number(v.toPrecision(9))}${/[.e]/.test(`${Number(v.toPrecision(9))}`) ? '' : '.'}f`;
+/** The air's laws for both kernels, with an instrument's own parameters. */
+export function airLaws(S) {
+  const n = (v) => lit(Number(v.toPrecision(9)));
+  return {
+    // the gap (m) at a cell: at rest, with the rod where it is, and how much further apart its plates have moved
+    gap: lawFn('the gap', ['rest', 'rod', 'open'], `return max((rest + rod + open)*${n(1e-3 / S.unit)}, ${n(AIR.least)});`),
+    // what stays the same through a batch: how much speed a pascal across a face gives in a step, between cells and out at
+    // the rim; the jet's and the walls' drag; the air's spring; a step's flow and closing as a cell's
+    batch: law('the air', { params: ['ah', S.cell, S.slit] }, `
+  let aGo = $ah/(${n(AIR.density)}*$${S.cell}); let aRim = $ah/(${n(AIR.density)}*(0.5*$${S.cell} + $${S.slit})); let aJet = 0.5*$ah/(0.5*$${S.cell} + $${S.slit});
+  let aDrag = $ah*${n(12 * AIR.viscosity / AIR.density)}; let aStiff = $ah*${n(AIR.stiff)}; let aCells = 1.0/$${S.cell}; let aRate = ${n(1e-3 / S.unit)}/$ah;`),
+    // the air through a face between a cell (mk: 1 in the plate, the gap hk) and the next one (mn, hn), where the pressure
+    // is dp higher: its speed, and the gap it goes through
+    face: law('the air through a face', { args: ['mk', 'mn', 'hk', 'hn', 'dp', 'aGo', 'aRim', 'aJet', 'aDrag'], vars: ['speed', 'he'] }, `
+  let both = mk*mn; var go = aRim; he = hn;
+  if (mk > 0.0) { he = hk; } if (both > 0.0) { he = 0.5*(hk + hn); go = aGo; }
+  speed = max(mk, mn)*(speed - dp*go)/(1.0 + aDrag/(he*he) + (1.0 - both)*aJet*abs(speed));`),
+    // a cell's pressure, from what flows out of it and how fast it shuts
+    press: law('the air\'s pressure', { args: ['p0', 'h', 'flow', 'shut', 'aStiff'] }, `
+  let next = max(p0 - aStiff/h*(flow + shut), ${n(AIR.floor)});`),
+  };
+}
 
 /** The C pieces (src/engine/c.js genC). */
 export function cAir(spec, p) {
   if (!spec.air) return null;
-  const S = spec.air, um = f(1e-3 / S.unit), q = (n) => `Q.${S[n]}`;
+  const S = spec.air, L = airLaws(S), q = (n) => `Q.${S[n]}`;
   // the top plate's part of a row (the plates stand side by side, H cells apart), in whole vectors
   const rows = (lo, hi, body) => `for (ix j = jA; j < jZ; j++) { ix lo = ${lo}, hi = ${hi}; if (hi <= lo) continue; KIT_PAD(lo, hi, H); KIT_ROW for (ix i = lo; i < hi; i++) { const ix k = j*G + i; ${body} } }`;
   const top = [`${p}LO[j]`, `${p}HI[j] > H ? ${p}HI[j] - H : 0u`];
-  const gap = (at) => `fmaxf((F_${S.gap}[${at}] + actZ + A[U + ${at}] - A[U + ${at} + H])*${um}, ${f(AIR.least)})`;
-  const face = (v, flux, n) => `{ const float mn = ${p}M[${n}], in = mk*mn, any = fmaxf(mk, mn), hn = ${gap(n)};
-        const float he = in > 0 ? 0.5f*(hk + hn) : mk > 0 ? hk : hn, was = ${v}[k];
-        const float now = any*(was - (${p}AP[${n}] - ${p}AP[k])*(in > 0 ? aGo : aRim))/(1.0f + aDrag/(he*he) + (1.0f - in)*aJet*fabsf(was));
-        ${v}[k] = now; ${flux}[k] = now*he; }`;
+  const gap = (at) => `${p}gapNow(F_${S.gap}[${at}], actZ, A[U + ${at}] - A[U + ${at} + H])`;
+  const face = (v, flux, n) => `{ const float mn = ${p}M[${n}], hn = ${gap(n)}, dp = ${p}AP[${n}] - ${p}AP[k]; float speed = ${v}[k], he;
+${L.face('c')}
+        ${v}[k] = speed; ${flux}[k] = speed*he; }`;
   return {
+    fns: L.gap('c', `${p}gapNow`),
     // AP: the pressure; AX, AY: the speed through each cell's right and lower face; FX, FY: the same times the gap there;
     // AF: the push on each cell of both plates; BL: what left at the rim; FL, FH: the rows' spans with their faces
     arrays: [...['AP', 'AX', 'AY', 'FX', 'FY', 'AF', 'BL'].map((n) => [`${p}${n}`, 'float', 'GM*GM']), [`${p}FL`, 'unsigned', 'GM'], [`${p}FH`, 'unsigned', 'GM']],
@@ -49,8 +73,7 @@ export function cAir(spec, p) {
     ${p}FL[j] = hi ? lo - 1u : 0u; ${p}FH[j] = hi;
   }`,
     start: `
-  const float aGo = Q.ah/(${f(AIR.density)}*${q('cell')}), aRim = Q.ah/(${f(AIR.density)}*(0.5f*${q('cell')} + ${q('slit')})), aJet = 0.5f*Q.ah/(0.5f*${q('cell')} + ${q('slit')});
-  const float aDrag = Q.ah*${f(12 * AIR.viscosity / AIR.density)}, aStiff = Q.ah*${f(AIR.stiff)}, aCells = 1.0f/${q('cell')}, aRate = ${um}/Q.ah;`,
+${L.batch('c')}`,
     // each step, from the plates as they are now: the air's speeds, then (they reach into the next band) its pressure
     pre: `
     { const ix H = G/2u;
@@ -59,8 +82,9 @@ export function cAir(spec, p) {
         ${face(`${p}AY`, `${p}FY`, 'k + G')}`)}
       SYNC();
       ${rows(...top, `const float shut = ((A[U + k] - A[V + k]) - (A[U + k + H] - A[V + k + H]) + actV)*aRate;
-        const float out = (${p}FX[k] - ${p}FX[k - 1u] + ${p}FY[k] - ${p}FY[k - G])*aCells;
-        const float pr = ${p}M[k]*fmaxf(${p}AP[k] - aStiff/${gap('k')}*(out + shut), ${f(AIR.floor)});
+        const float flow = (${p}FX[k] - ${p}FX[k - 1u] + ${p}FY[k] - ${p}FY[k - G])*aCells, p0 = ${p}AP[k], h = ${gap('k')};
+${L.press('c')}
+        const float pr = ${p}M[k]*next;
         ${p}AP[k] = pr; ${p}AF[k] = ${q('force')}*pr; ${p}AF[k + H] = -${q('force')}*pr;`)}
       if (last) { ${rows(...top, `${p}BL[k] = ${q('blow')}*${p}M[k]*((1.0f - ${p}M[k + 1u])*${p}FX[k] - (1.0f - ${p}M[k - 1u])*${p}FX[k - 1u] + (1.0f - ${p}M[k + G])*${p}FY[k] - (1.0f - ${p}M[k - G])*${p}FY[k - G]);`)} }
     }`,

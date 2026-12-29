@@ -94,8 +94,10 @@ function cShellPair(spec, p, N, Q, rows, three) {
 }
 
 /**
- * The WGSL pieces (src/engine/wgsl.js genWGSLCoupled), the same physics with the shapes worked out as they are needed
- * (powers of x + i y; read from a table they took longer than the plate): each thread sums its own cells' share of
+ * The WGSL pieces (src/engine/wgsl.js genWGSLCoupled), the same physics by another method: the C reads the shapes from a
+ * table, three at a time in whole vectors; on a GPU, reading that table took longer than the plate itself, so the
+ * shapes are worked out as they are needed (powers of x + i y). test/runtime/gpu.test.js compares the two
+ * ('cymbal-shell' and, for two plates, 'hihat-shell'). Each thread sums its own cells' share of
  * u z^n; SHELL_SHAPES threads turn the sums into each shape's strength with the shapes' inverse products (they are not
  * quite orthogonal on a grid: runtime/src/shell.cpp shellInverse, in psi at `inverse`); and every thread adds the shapes
  * up in its cells by Horner's rule. What they grow by is from the sample before, which wh and dw still tell. was: where in

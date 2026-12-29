@@ -109,12 +109,14 @@ src/
     wgsl-split.js       GPU kernel for two plates in contact (the hi-hat)
     wgsl-kit.js         one GPU kernel for every GPU voice: the instruments' kernels side by side
     wgsl-tokens.js      WGSL as tokens and top-level declarations, for that rewrite
-    wgsl-common.js      WGSL pieces all three kernels share (parameters, hits, rod, sums, SAV step)
-    coupling.js         the cymbals' crash: a plate stretches as it bends (C; the WGSL is in wgsl.js)
+    wgsl-common.js      WGSL pieces all three kernels share (parameters, bindings, sums)
+    laws.js             laws: physics both backends work out alike, written once and put into the C and the WGSL (the rod,
+                        a push, the finger; coupling.js, stick.js, air.js and contact.js hold their own)
+    coupling.js         the cymbals' crash: a plate stretches as it bends
     shell.js            a dished plate's stiffness (the crash, ride and hi-hat)
     stick.js            a wooden stick, and a microphone in the air (the crash, ride and hi-hat)
     air.js              the air between two plates that face each other (the hi-hat)
-    contact.js          the contact force solve between facing cells, for C and WGSL
+    contact.js          the contact force between facing cells (the hi-hat)
     c.js                C generator (compiled into the engine by the build)
     host.js             the engine's WebAssembly in a thread of the page: load it, move bytes in and out
   core/                 kit.js (the kit's pieces), wav.js (WAV files)

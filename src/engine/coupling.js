@@ -15,11 +15,25 @@
  * spurious stiffening on a fading ring; pulling it down only removes energy). Steps must be short
  * (the grid's K = 5 per sample is; 1 per sample is not accurate).
  *
- * This file holds the C code; the WGSL version is in wgsl.js.
+ * This file holds the C code, and the laws of r (SAV_*) for both kernels; the rest of the WGSL is in wgsl.js and
+ * wgsl-common.js.
  */
+import { law } from './laws.js';
 export const VK_EPS = 1e-12;
 /** Relaxation cap: r is pulled down to RELAX * sqrt(2 (V + EPS)) when it drifts above (only ever removes energy). */
 export const RELAX = 2;
+
+/** What r should be, from the sum of q^2 over the plate (q2) and how strong the coupling is. */
+export const SAV_GOAL = law('the stretching\'s r', { args: ['q2', 'strength'] }, `
+  let goal = sqrt(2.0*(0.5*strength*q2 + ${VK_EPS}));`);
+/** r held under the cap; pull: what the slopes' push is taken times. */
+export const SAV_CAP = law('the stretching\'s cap', { args: ['goal', 'strength'], vars: ['r'] }, `
+  let pull = -strength/goal; r = min(r, ${RELAX.toFixed(1)}*goal);`);
+/** After a step's sums, g . x (along) and g . D g (square): each cell gives back ud g corr (Sherman-Morrison), and r moves on (never below 0: that only removes energy). */
+export const SAV_STEP = law('the stretching\'s step', { args: ['along', 'square'], vars: ['r', 'corr'] }, `
+  let gy = along - r*square; let beta = gy/(4.0 + square);
+  corr = r + beta;
+  r = max(0.0, r + 0.5*(gy - beta*square));`);
 
 /* --------------------------------- C ---------------------------------- */
 
@@ -69,6 +83,12 @@ export const cCoupling = (spec, p) => (spec.coupling ? cStretch(spec, p) : null)
  * A plate with a free rim has a ring of cells outside it (src/engine/grid.js), whose slopes would reach past the ring,
  * where nothing moves: springs from the rim to thin air, on which the whole plate bounced. coupling.metal names a field
  * that is 0 on that ring: only the cells where it is not 0 stretch, and the forces on the plate add up to nothing.
+ *
+ * The WGSL (stretchCellWGSL in wgsl-common.js) works out the same push by another method. Here a pass over the rows leaves
+ * every cell's q and slopes in arrays and a second takes their differences: whole vectors, each q made once. A GPU thread
+ * has its cell's neighbours in registers for the bending already, so it makes the five q it needs from them, and
+ * waits neither for a second pass nor for memory. test/runtime/gpu.test.js compares the two
+ * ('cymbal-stretch', 'hihat-stretch').
  */
 function cStretch(spec, p) {
   const Q = `Q.${spec.coupling.strength}`;
@@ -96,7 +116,7 @@ function cStretch(spec, p) {
   for (unsigned b = 0; b < KIT_NB; b++) {${sumsBand}
     for (int pl = 0; pl < ${NP}; pl++) Q2t[pl] += Q2[pl];
   }
-  for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl + 1] = Q2t[pl]; ${p}vk[3*pl] = sqrtf(2*(0.5f*${Q}*Q2t[pl] + ${VK_EPS}f)); ${p}vk[3*pl + 2] = ${Q}; }
+  for (int pl = 0; pl < ${NP}; pl++) { ${p}vk[3*pl + 1] = Q2t[pl]; const float q2 = Q2t[pl], strength = ${Q}; ${SAV_GOAL('c')} ${p}vk[3*pl] = goal; ${p}vk[3*pl + 2] = strength; }
 }`;
   return {
     ...B,
@@ -116,9 +136,10 @@ function cStretch(spec, p) {
       if (s > 0u && !restarted) ${q2Sums('(s - 1u) & 1u')}   /* the last step's, every band's (after its barrier) */
       float c[${NP}];
       for (int pl = 0; pl < ${NP}; pl++) {
-        const float tgt = sqrtf(2*(0.5f*${Q}*VK[3*pl + 1] + ${VK_EPS}f));   /* V of the previous state */
-        c[pl] = -${Q}/tgt;
-        if (VK[3*pl] > ${RELAX.toFixed(1)}f*tgt) VK[3*pl] = ${RELAX.toFixed(1)}f*tgt;
+        const float q2 = VK[3*pl + 1], strength = ${Q}; float r = VK[3*pl];   /* (q2: the previous state's) */
+${SAV_GOAL('c')}
+${SAV_CAP('c')}
+        c[pl] = pull; VK[3*pl] = r;
       }
       { const float *Au = A + U;
         for (unsigned b = bA; b < bZ; b++) {${sumsBand}
@@ -146,9 +167,9 @@ function cStretch(spec, p) {
       float f[${NP}];
       for (int pl = 0; pl < ${NP}; pl++) {
         ${B.sums('pl')}
-        const float r = VK[3*pl], gy = s1 - r*s2, beta = gy/(4 + s2);
-        f[pl] = r + beta;
-        VK[3*pl] = fmaxf(0, r + 0.5f*(gy - beta*s2));
+        const float along = s1, square = s2; float r = VK[3*pl], corr;
+${SAV_STEP('c')}
+        f[pl] = corr; VK[3*pl] = r;
       }
       ${mine(`A[V + k] -= ${p}UD[k]*${p}GV[k]*${pick('f')};`)}
     }`,
