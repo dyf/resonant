@@ -39,29 +39,26 @@ struct Params { double mu2, s0, s1, s2, vk, rk, hd, hr, stm, stk, stv, eh, er, e
 
 constexpr double RATIO = 27.5 / 64;   // its radius in cells over the grid's side: some room round it for the free rim's ring
 constexpr GridTune TUNE = {RATIO, 36, 4, {1.1133, 1.0964, 1.0815, 1.0638, 1.0439, 1.0373, 1.0266, 1}};
-/** With the bending corrected, which leaves a grid less to make up for. (By grid_tune.js too; the grid it was fitted on goes without.) */
-constexpr GridTune CORRECTED = {RATIO, 36, 4, {1.0586, 1.0514, 1.0479, 1.0436, 1.0283, 1.0067, 0.9987, 1}};
-constexpr double COARSER = 63.5 * RATIO;   // (than that grid, however its radius is rounded)
+constexpr double COARSER = 63.5 * RATIO;   // than the grid it was fitted on, which keeps to its steps
 constexpr double GRAMS = 62.53;       // the stick
 constexpr double UNITS = 140;         // of displacement a metre
 constexpr double TURN = 6.28318530717959;
 
 /** The stiffness a step at 48 kHz. The metal is 0.5 * 4^tension mm thick; tones go as thickness over diameter squared. */
-double muOf(const Controls &c, const Values &v, double R, const GridTune &tune = TUNE) {
-  return 2.0 * pm::pow(14.0 / c.size, 2.0) * 0.5 * pm::pow(4.0, c.tension) * v.stiff * pm::pow(R / R_UNIT, 2.0) * tune.at(R);
+double muOf(const Controls &c, const Values &v, double R) {
+  return 2.0 * pm::pow(14.0 / c.size, 2.0) * 0.5 * pm::pow(4.0, c.tension) * v.stiff * pm::pow(R / R_UNIT, 2.0) * TUNE.at(R);
 }
-double correctedMu(const Controls &c, const Values &v, double R) { return R < COARSER ? muOf(c, v, R, CORRECTED) : 0; }
 double steps(const double *in, double fs, double R) {
   return plateSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), fs);
 }
 double longSteps(const double *in, double fs, double R) {
-  return correctedSteps(correctedMu(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), 1.0, fs);
+  return R < COARSER ? correctedSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), 1.0, fs) : 0;
 }
 void params(const double *in, double fs, double K, double R, double *out) {
   const auto c = readAs<Controls>(in);
   const auto v = readAs<Values>(in + COUNT<Controls>);
   const double r = K * fs / 48000.0, h2 = pm::pow(R / R_UNIT, 2.0), dt = 1.0 / (fs * K);
-  const double mu = muEither(muOf(c, v, R) / r, correctedMu(c, v, R) / r), heat = TURN * v.heatHz;
+  const double mu = muOf(c, v, R) / r, heat = TURN * v.heatHz;
   const Bending bending = bendingOf(v, c.wash, c.damp, r, h2, mu, heat);
   const double T60 = v.ring * pm::pow(1.0 - c.damp, 4.5) + 0.5 * c.damp;
   const double radius = c.size * 0.0127;   // m
@@ -93,7 +90,8 @@ Spec cymbalSpec() {
       .gain = 88000.0,
       .fields = {"dk", "clamp", "felt"},
       .outlines = {{"crash", inside, {stiffness, clamp, felt}, true}, {"ride", inside, {stiffness, clamp, felt}, true}},
-      .cpu = {36, 36 * RATIO},
+      // live on a CPU thread, at one step a sample (plate_step.hpp, Corrected): in the page twice as fast as it plays
+      .cpu = {48, 48 * RATIO},
       // live, the GPU plays it on 48 cells (the whole kit in 7.2 ms for 10.7 ms of sound on an RTX 5070 Ti; 9.7 on 56, 13.8 on 64);
       // offline renders take the 64 it was fitted on
       .gpu = {48, 48 * RATIO},

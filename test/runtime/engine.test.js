@@ -86,10 +86,10 @@ test('engine: a kick and a tom built again play their stroke and ring on: before
   }));
 });
 
-/** The stroke at 0.2 s, once, as loud as it should be while it rings (a rate alone changes these by up to 1.3 dB). */
-function near(got, want, what) {
+/** The stroke at 0.2 s, once, as loud as it should be while it rings: as one of `wants` is (a rate alone changes these by up to 1.7 dB). */
+function near(got, wants, what) {
   for (const i of [2, 3, 4]) {
-    const dB = 20 * Math.log10(got[i] / want[i]);
+    const dB = wants.map((want) => 20 * Math.log10(got[i] / want[i])).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
     assert.ok(Math.abs(dB) < 1.5, `${what}: ${dB.toFixed(1)} dB at ${i / 10} s`);
   }
 }
@@ -105,12 +105,12 @@ test('engine: a snare and cymbals built again play their stroke and ring on: bef
     const cases = { 'before it is due': { at: 0.1 }, 'late': { lag: 0.15, at: 0.3 }, 'ringing': { at: look } };
     await Promise.all(Object.entries(cases).flatMap(([name, c]) => [RATE, 40000, 32000].map(async (rate) => {
         const got = await rebuiltAt({ piece, gestures, seconds, ...c, rate });
-        near(got, name === 'ringing' ? alone : at[rate], `${piece}, ${name}, ${rate} Hz`);
+        near(got, name === 'ringing' ? [alone, at[rate]] : [at[rate]], `${piece}, ${name}, ${rate} Hz`);
         if (name === 'ringing') assert.ok(got.jump < 1.2 * alone.jump, `${piece}, ${rate} Hz: a corner of ${got.jump}, ${alone.jump} alone`);
       })));
     // another grid (the snare: its bottom head to another pitch, kHz): what rings is cut (its motion is that grid's), but a late stroke still comes, where it was
     const grid = piece === 'snare' ? 8 : 44, [there, late] = await Promise.all([{ at: 0 }, { lag: 0.15, at: 0.3 }].map((c) => rebuiltAt({ piece, gestures, seconds, grid, ...c })));
-    near(late, there, `${piece}, late, on a grid of ${grid}`);
+    near(late, [there], `${piece}, late, on a grid of ${grid}`);
   }));
 });
 

@@ -108,10 +108,15 @@ inline constexpr float WEIGHTS[2][33] = {
 template <class In> float stiffest(const In &in) { return in.mu2 + most(0.0f, in.mu2_step * float(in.steps)); }
 /** Whether the step is too long for the plain bending (the steps a sample are chosen by plate_spec.hpp). */
 template <class In> bool isCorrected(const In &in) { return stiffest(in) > float(PLAIN_MOST * PLAIN_MOST); }
+/** The mu2 that a batch's weights are for: 0, the plain bending's (none). */
+template <class In> float correctedFor(const In &in) { return isCorrected(in) ? stiffest(in) : 0.0f; }
 /** Each cell's weights: by the stiffest of the cells round it. */
-template <class State> void correct(State &S) {
+template <class State> void weigh(State &S, float mu2) {
   const Cell G = S.G, NN = G * G;
-  const float mu2 = S.correctFor = stiffest(S.in);
+  if (!(mu2 > 0)) {
+    for (Cell k = 0; k < NN; k++) S.byEdge[k] = S.byCorner[k] = 0;
+    return;
+  }
   for (Cell k = 0; k < NN; k++) {
     float D = 0;
     if (k > G && k + G + 1 < NN)
@@ -119,13 +124,49 @@ template <class State> void correct(State &S) {
     const float at = least(__builtin_sqrtf(mu2 * D) / WEIGHT_STEP, 31.999f);
     const Cell i = Cell(at);
     const float part = at - float(int(i));
-    S.byEdge[k] = WEIGHTS[0][i] + part * (WEIGHTS[0][i + 1] - WEIGHTS[0][i]);
-    S.byCorner[k] = WEIGHTS[1][i] + part * (WEIGHTS[1][i + 1] - WEIGHTS[1][i]);
+    // (not the ring outside the metal: what lies beyond it is not there, and a cell would bend for the plate only moving)
+    const float metal = S.dk[k] > 0.0f ? 1.0f : 0.0f;
+    S.byEdge[k] = metal * (WEIGHTS[0][i] + part * (WEIGHTS[0][i + 1] - WEIGHTS[0][i]));
+    S.byCorner[k] = metal * (WEIGHTS[1][i] + part * (WEIGHTS[1][i + 1] - WEIGHTS[1][i]));
   }
+}
+/** u through the stencil. */
+template <class State> void through(const State &S, const float *u, float *out) {
+  const Cell G = S.G;
+  const float *e = S.byEdge, *d = S.byCorner;
+  SIDE_BY_SIDE
+  for (Cell k = 2 * G; k < (G - 2) * G; k++) {   // (the metal is all in here)
+    const float c = u[k], x = u[k - 1] + u[k + 1] - 2.0f * c, t = u[k - G], b = u[k + G];
+    const float up = u[k - G - 1] + u[k - G + 1] - 2.0f * t, down = u[k + G - 1] + u[k + G + 1] - 2.0f * b;
+    out[k] = c - e[k] * (x + t + b - 2.0f * c) + d[k] * (up + down - 2.0f * x);
+  }
+}
+/**
+ * New weights. A plate that is moving keeps its bend, which is of what comes out of the stencil: with the old displacements and the
+ * new weights it would all at once be bent more, or less, and its shortest waves would ring with what nobody put in. So the metal is
+ * moved to where the new weights see the bend that the old ones saw (Jacobi's steps: the stencil is near 1).
+ */
+template <class State> void correct(State &S) {
+  const Cell G = S.G, NN = G * G;
+  const float was = S.correctFor, mu2 = S.correctFor = correctedFor(S.in);
+  if (was < 0) return weigh(S, mu2);   // (at rest, or put where it is as these weights see it)
+  float *bent[2] = {S.qx, S.qy}, *is = S.speed;   // (not in use between batches)
+  for (int n = 0; n < 2; n++) through(S, S.moved + n * NN, bent[n]);
+  weigh(S, mu2);
+  for (int n = 0; n < 2; n++) {
+    float *u = S.moved + n * NN;
+    const float *to = bent[n], *D = S.dk;
+    for (int turn = 0; turn < 24; turn++) {
+      through(S, u, is);
+      SIDE_BY_SIDE
+      for (Cell k = 2 * G; k < (G - 2) * G; k++) u[k] += D[k] > 0.0f ? to[k] - is[k] : 0.0f;
+    }
+  }
+  for (Cell k = 0; k < NN; k++) S.qx[k] = S.qy[k] = S.speed[k] = 0;
 }
 /** Before a batch: the weights, if they were another's. */
 template <class State> void correctAgain(State &S, const Part &part) {
-  if (!isCorrected(S.in) || S.correctFor == stiffest(S.in)) return;
+  if (S.correctFor == correctedFor(S.in)) return;
   part.wait();
   if (part.first()) correct(S);
   part.wait();
@@ -808,7 +849,7 @@ inline void restPlates(PlateState &S) {
   for (Cell i = 0; i < NN; i++) S.corner[i] = i + G + 1 < NN ? 1.4f * 0.25f * (S.dk[i] + S.dk[i + 1] + S.dk[i + G] + S.dk[i + G + 1]) : 0.0f;
   for (StretchState &p : S.stretch.at) { p.r = stretchOf(0, 0); p.square = 0; }
   for (float &w : S.shapesWere.at) w = 0;
-  S.correctFor = 0;
+  S.correctFor = -1;
   S.sticks[0] = {};
   for (unsigned i = 0; i < EAR_RING; i++) S.onWay[i] = S.lowOnWay[i] = 0;
 }

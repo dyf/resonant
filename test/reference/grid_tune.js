@@ -9,7 +9,7 @@
  * the stiffness per step (mu) that puts them where the tuned grid has them: the median, over the lowest N, of the
  * tuned grid's tone over this grid's. The controls read the factor by R (runtime/src/plate_spec.hpp).
  *
- * CORRECTED, beside each TUNE, is the same for the corrected bending (runtime/src/plate_step.hpp), at one step a 48 kHz sample.
+ * They hold for the corrected bending too (runtime/src/plate_step.hpp), at one step a 48 kHz sample: `corrected` prints its own, within 1.3%.
  *
  *   node test/reference/grid_tune.js        (about 3 minutes; it prints the factors to put there. The tuned grids' own is 1)
  *   node test/reference/grid_tune.js corrected [hihat|cymbal]

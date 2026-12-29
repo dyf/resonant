@@ -83,7 +83,7 @@ inline double stiffnessAt(const Metal &m, double r, double thicker) {
  * Every grid plays the plate that was fitted: a coarser one has bigger cells, so its stiffness a step goes as the square of the
  * plate's radius in cells, and it keeps the plate's tones, losing only those above its finest wave. What a coarse grid still puts
  * them off by, a factor on the stiffness makes up for, found for a few grids (test/reference/grid_tune.js: the median of the lowest
- * 16 tones' ratios) and in a straight line between them.
+ * 16 tones' ratios) and in a straight line between them. (With the bending corrected, plate_step.hpp, they are within 1.3% the same.)
  */
 struct GridTune {
   double ratio;                  // a grid's R over its cells across
@@ -106,16 +106,12 @@ constexpr double RIGID = 5.2078;      // the stick's weight over what its tip fe
 
 /** The fewest steps a sample that keep the scheme stable. mu: the stiffness a step at 48 kHz (PLAIN_MOST). */
 inline double plateSteps(double mu, double fs) { return std::fmax(2.0, std::ceil(mu * 48000.0 / fs / PLAIN_MOST - 1e-9)); }
-/** The same with the bending corrected for the grid and the step (plate_step.hpp, Corrected), mu the stiffness that takes (0: this grid
- * goes without), over: how much stiffer than that the stiffest plate is. 0: the plain one's few will do. */
+/** The same with the bending corrected for the grid and the step (plate_step.hpp, Corrected), over: how much stiffer than
+ * mu the stiffest plate is. 0: the plain one's few will do. */
 inline double correctedSteps(double mu, double over, double fs) {
-  if (mu <= 0) return 0.0;
   const double each = mu * 48000.0 / fs, steps = std::ceil(each * over / CORRECTED_MOST - 1e-9);
   return each / steps > PLAIN_MOST ? steps : 0.0;
 }
-
-/** The stiffness a step, of the plain bending's and the corrected one's: a step too long for the plain one is the corrected's. */
-inline double muEither(double plain, double corrected) { return corrected > PLAIN_MOST ? corrected : plain; }
 
 /** What bending costs: by the pitch, by its square, and as heat; and how strongly the metal stretches. */
 struct Bending { double s1, s2, hd, vk; };

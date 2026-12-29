@@ -103,7 +103,7 @@ struct PlateState : GridState {
   // the bending's correction (plate_step.hpp, Corrected): each cell's two weights, the mu2 they are for, and the cells of each row
   // that those up to 0, 1.. rows and columns away need
   Field byEdge, byCorner;
-  float correctFor;
+  float correctFor;   // (0: the plain bending, without; -1: none yet)
   Lined<std::uint32_t, REACHES * GRID_MOST> reachLo, reachHi;
   Field lp, bp, hb;                              // a step ago: the Laplacian, the bending; the bending whose heat has flowed
   Field wh, dw;                                  // the smooth part of the bending, and what it grows by a step

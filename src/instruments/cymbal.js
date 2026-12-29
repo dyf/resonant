@@ -14,7 +14,7 @@ export const cymbal = {
     { ...about(DAMPING, 'A hand on the metal: at 0 nothing touches it and its lowest tones ring (60 dB down) for 20 to 40 s; about 0.5 s at 1.'), def: 0 },
     { ...about(MALLET, 'What strikes it: a felt tip touches it for several milliseconds, a soft swell; a wood stick for about half of one, a bright ping.'), def: 1, on: 'params' }],
   look: 1,
-  prefer: 'gpu', cpuCost: 0.35,   // where Auto runs it: a big grid for the plate
-  grid: { gpu: { G: 48, R: 20.625 }, cpu: { G: 36, R: 15.46875 }, min: 36 },   // (as the engine's)
+  prefer: 'gpu', cpuCost: 0.5,   // where Auto runs it: a big grid for the plate
+  grid: { gpu: { G: 48, R: 20.625 }, cpu: { G: 48, R: 20.625 }, min: 36 },   // (as the engine's)
   noPitch: ['No pitch', 'hundreds of crowded partials · try the bell'],
 };
