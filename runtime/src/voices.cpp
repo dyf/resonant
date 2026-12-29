@@ -180,7 +180,7 @@ class GridVoice : public Voice {
     send(GridMic{mk_});
   }
   void clear() override { send(Clear{}); }
-  std::vector<double> controlParams() const override { return {P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size())}; }
+  unsigned stepsAt(double fs) const override { return stepsFor(spec_, ui_->setting(def), fs, grid_.R); }
   unsigned maxGrid() const override { return unsigned(GRID_MOST); }
 
  protected:
@@ -218,7 +218,7 @@ class GridVoice : public Voice {
     act_ = rodAt(pedalRates().calm);
   }
   void send(GridMsg m) { audio().to(id, VoiceMsg{std::move(m)}); }
-  void sendParams() { send(GridParams{K_, std::vector<double>(P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size()))}); }
+  void sendParams() { send(GridParams{K_, P_}); }
 
   const Spec &spec_;
   std::vector<double> P_;

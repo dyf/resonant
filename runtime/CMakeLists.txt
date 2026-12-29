@@ -52,7 +52,7 @@ if(NOT EMSCRIPTEN)   # the mix's voice threads (src/pool.cpp; under Emscripten t
   find_package(Threads REQUIRED)
   target_link_libraries(resonant PUBLIC Threads::Threads)
 endif()
-# no fused multiply-adds: the runtime computes as JavaScript does, step by IEEE-rounded step (src/lang/geometry.js hypot)
+# no fused multiply-adds: every step IEEE-rounded, so that every build makes the same models (resonant/pmath.hpp)
 target_compile_options(resonant PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
 
 # what the runtime costs on top of the kernels (runtime/bench/bench.cpp): native only

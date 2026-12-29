@@ -90,7 +90,7 @@ Grid buildGrid(GeometryFn inside, const std::vector<GeometryFn> &fieldFns, unsig
       const double x = (i + 0.5 - G / 2.0) / R, y = (j + 0.5 - G / 2.0) / R;
       if (inside(x, y, own) != 0) g.inside[std::size_t(j) * G + i] = 1;
     }
-  if (freeEdge) {   // the rim's ring (src/engine/grid.js)
+  if (freeEdge) {   // the rim's ring
     std::vector<std::uint8_t> ring(g.NN, 0);
     for (unsigned j = M; j < G - M; j++)
       for (unsigned i = M; i < G - M; i++) {

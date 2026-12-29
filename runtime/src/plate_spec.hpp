@@ -81,7 +81,7 @@ inline double stiffnessAt(const Metal &m, double r, double thicker) {
 /**
  * Every grid plays the plate that was fitted: a coarser one has bigger cells, so its stiffness a step goes as the square of the
  * plate's radius in cells, and it keeps the plate's tones, losing only those above its finest wave. What a coarse grid still puts
- * them off by, a factor on the stiffness makes up for, found for a few grids (test/reference/grid_tune.py: the median of the lowest
+ * them off by, a factor on the stiffness makes up for, found for a few grids (test/reference/grid_tune.js: the median of the lowest
  * 16 tones' ratios) and in a straight line between them.
  */
 struct GridTune {

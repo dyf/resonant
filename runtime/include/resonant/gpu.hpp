@@ -3,7 +3,7 @@
 //
 // The grid instruments play here; those made of modes (drums with two heads, strings, the piano) play on the CPU alone.
 // Every GPU voice is part of one kit: its kernel runs beside the others' in one dispatch (runtime/src/wgsl.cpp
-// writes it from the compiler's templates), its arrays are regions of three shared buffers. Between beginFrame()
+// puts it together from runtime/gpu), its arrays are regions of three shared buffers. Between beginFrame()
 // and endFrame() each voice may add one batch; endFrame() submits them together and reads each back. Nothing waits:
 // results arrive through callbacks, in each voice's submission order. Natively the callbacks run inside process()
 // (call it often: settle() does until every batch is back); under Emscripten they come from the browser's (or
@@ -31,7 +31,7 @@ namespace resonant {
 
 /** The most simulation samples one batch can produce. */
 inline constexpr unsigned TAPE_CAPACITY = 4096;
-/** And of an instrument with a stick: what its ring of sound has room for (src/engine/stick.js EAR_BATCH). */
+/** And of an instrument with a stick: what its ring of sound has room for. */
 inline constexpr unsigned STICK_CAPACITY = 1664;
 
 /** What a batch delivers: its samples, the state read back (u | prev | e, 3 NN floats), and its timings: the frame's wall time on the GPU,
@@ -147,7 +147,7 @@ class GpuEngine {
   std::array<WGPUBuffer, 3> arena_{};                // rw, ro, rou
   WGPUComputePipeline pipeline_ = nullptr;
   WGPUBindGroup bind_ = nullptr;
-  // the microphone (src/engine/stick.js EAR_WGSL): its four dispatches, and its table, a line for each voice that has one
+  // the microphone (runtime/gpu/ear.wgsl): its four dispatches, and its table, a line for each voice that has one
   std::array<WGPUComputePipeline, 4> ears_{};
   WGPUBindGroupLayout earLayout_ = nullptr;
   WGPUBindGroup earBind_ = nullptr;

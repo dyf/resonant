@@ -138,7 +138,7 @@ SPEC_OF = {'drum': 'drum', 'hihat': 'hihat', 'crash': 'cymbal', 'ride': 'cymbal'
 def on_gpu_grids(score):
     """The score with each grid piece on the CPU at its GPU grid size: a finer grid sounds different (the hi-hat's
     88 cells against the CPU's 32 ring 8 dB louder, on either backend), and this compares the backends."""
-    G = {s['id']: s['grid']['gpu']['G'] for s in json.loads((ROOT / 'dist' / 'kit.json').read_text(encoding='utf-8'))}
+    G = {'drum': 64, 'cymbal': 48, 'hihat': 72}   # (runtime/src/*_spec.cpp)
     kit = {p: {**k, 'gridSize': {**k.get('gridSize', {}), 'cpu': G[SPEC_OF[p]]}} if p in SPEC_OF else k
            for p, k in score.get('kit', {}).items()}
     return {**score, 'kit': kit}

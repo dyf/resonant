@@ -163,7 +163,7 @@ Spec hihatSpec() {
       .hit = {0.0163 * DISC, 0.024 * DISC, 0.25, 0.0, 1.0},
       .rod = RodTravel{.open = 6 * MM, .press = 1.51 * MM},
       .kernels = hihatKernels,
-      .control = {{{"tension", 0.4}, {"damp", 0.0}, {"wash", 0.5}, {"hard", 1.0}}, {}, steps, params},
+      .control = {{{"tension", 0.4}, {"damp", 0.0}, {"wash", 0.5}, {"hard", 1.0}}, steps, params},
       .stick = true,
       .shell = true,
       .plate = DISC,

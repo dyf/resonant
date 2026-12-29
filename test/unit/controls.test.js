@@ -7,8 +7,8 @@ import { snare } from '../../src/instruments/snare.js';
 import { bass, guitar } from '../../src/instruments/strings.js';
 import { piano } from '../../src/instruments/piano.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
-import { GRID_TUNE } from '../../src/instruments/grid-tune.js';
 import { drum, skip } from '../engine.js';
+import { GRIDS } from '../grids.js';
 
 const ALL = { ...INSTRUMENTS, snare, kick, tom, bass, guitar, piano };
 const ON = new Set(['params', 'rebuild', 'next', 'rod']);
@@ -39,10 +39,10 @@ test('the defaults are the settings the instruments were tuned with', () => {
 });
 
 test("each instrument's physics runs on its defaults alone", { skip }, () => {
-  for (const spec of Object.values(INSTRUMENTS)) {
-    const ui = defaultsFor(spec), { R } = spec.grid.cpu, K = spec.steps(ui, 48000, R);
+  for (const spec of Object.values(GRIDS)) {
+    const ui = defaultsFor(INSTRUMENTS[spec.id]), { R } = spec.grid.cpu, K = spec.steps(ui, 48000, R);
     const P = spec.setParams(ui, 48000, K, R);
-    for (const [k, v] of Object.entries(P)) if (typeof v === 'number') assert.ok(Number.isFinite(v), `${spec.id}.${k} = ${v}`);
+    for (const [k, v] of Object.entries(P)) assert.ok(Number.isFinite(v), `${spec.id}.${k} = ${v}`);
   }
   for (const spec of [kick, tom, snare]) assert.ok(drum(spec.id).model(defaultsFor(spec)).M > 0, spec.id);
 });
@@ -85,24 +85,34 @@ test("the guitar's keys: ten chords a set, each the notes its name says, whereve
   }
 });
 
-test('a larger cymbal is lower: the ride rings below the crash', () => {
-  const { cymbal } = INSTRUMENTS, K = 4, R = cymbal.grid.gpu.R;   // the grid it was tuned on: the most steps
+test('a larger cymbal is lower: the ride rings below the crash', { skip }, () => {
+  const { cymbal } = GRIDS, K = 4, R = cymbal.grid.gpu.R;   // the grid it was tuned on: the most steps
   const mu2 = (size) => cymbal.setParams({ tension: 0.4, damp: 0.3, wash: 0, size }, 48000, K, R).mu2;
   assert.ok(Math.abs(Math.sqrt(mu2(21) / mu2(17)) - (17 / 21) ** 2) < 1e-12);
   assert.ok(cymbal.steps({ tension: 1, size: 14 }, 48000, R) > cymbal.steps({ tension: 1, size: 22 }, 48000, R));
 });
 
-test('every grid plays the same plate: a coarser one is as stiff per cell as its bigger cells make it', () => {
+test('every grid plays the same plate: a coarser one is as stiff per cell as its bigger cells make it', { skip }, () => {
   // the plate's tones go as mu / R^2 (mu per step, R in cells), so mu goes as R^2 for the same tones, times the
-  // grid's own factor (GRID_TUNE: what its outline and fields falling on the cells cost its lowest tones)
-  const { cymbal, hihat } = INSTRUMENTS, ui = { tension: 0.4, damp: 0.3, wash: 0.5, size: 18 }, K = 4;
+  // grid's own factor (runtime/src/plate_spec.hpp GridTune: what its outline and fields falling on the cells cost its lowest tones)
+  const { cymbal, hihat } = GRIDS, own = { cymbal: 1.1133, hihat: 1.1139 }, ui = { tension: 0.4, damp: 0.3, wash: 0.5, size: 18 }, K = 4;
   for (const s of [cymbal, hihat]) {
-    const T = s.grid.tuned ?? s.grid.gpu.G;   // the grid it was tuned on
+    const T = s.grid.fine;   // the grid it was tuned on
     const fine = (T * s.grid.gpu.R) / s.grid.gpu.G, coarse = s.grid.cpu.R, a = s.setParams(ui, 48000, K, fine), b = s.setParams(ui, 48000, K, coarse);
-    const tn = GRID_TUNE[s.id].mu[s.grid.cpu.G];
-    assert.equal(GRID_TUNE[s.id].mu[T], 1, `${s.id}: the tuned grid's own factor`);
-    assert.ok(Math.abs(Math.sqrt(b.mu2 / a.mu2) - (coarse / fine) ** 2 * tn) < 1e-12, s.id);
+    assert.ok(Math.abs(Math.sqrt(b.mu2 / a.mu2) - (coarse / fine) ** 2 * own[s.id]) < 1e-12, s.id);
     assert.ok(Math.abs(b.vk / a.vk - (coarse / fine) ** 4) < 1e-12, `${s.id}: the stretching per cell`);
     assert.ok(s.steps(ui, 48000, coarse) <= s.steps(ui, 48000, fine), `${s.id}: no more steps on a coarser grid`);
   }
+});
+
+test('the page has the grids the engine has, and says the note the drum plays', { skip }, () => {
+  for (const [id, { grid: { cpu, gpu, min } }] of Object.entries(GRIDS)) assert.deepEqual({ min: 16, ...INSTRUMENTS[id].grid }, { cpu, gpu, min }, id);
+  // a membrane's waves at a speed c go round at j01 c / (2 pi R), and across a square at c / (sqrt 2 side)
+  const { drum: page } = INSTRUMENTS, { drum: engine } = GRIDS, { R } = engine.grid.cpu;
+  for (const tension of [0, 0.3, 1]) {
+    const c = Math.sqrt(engine.setParams({ tension }, 48000, 2, R).c2) * 96000;
+    assert.ok(Math.abs(page.pitch({ shape: 'round', tension }) / ((2.404826 * c) / (2 * Math.PI * R)) - 1) < 1e-3);
+    assert.ok(Math.abs(page.pitch({ shape: 'square', tension }) / (c / (Math.SQRT2 * 1.772 * R)) - 1) < 1e-3);
+  }
+  assert.equal(page.pitch({ shape: 'star', tension: 0.5 }), null);
 });

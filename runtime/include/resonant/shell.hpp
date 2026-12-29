@@ -1,4 +1,4 @@
-// The shapes a curved plate with a free rim bends in without stretching (src/engine/shell.js).
+// The shapes a curved plate with a free rim bends in without stretching.
 #pragma once
 #include <vector>
 

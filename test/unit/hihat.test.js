@@ -1,18 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { INSTRUMENTS } from '../../src/instruments/index.js';
-import { buildGrid } from '../../src/engine/grid.js';
-import { makeExcitation, addHit, makeOutput } from '../../src/engine/params.js';
-import { coreOn, rms } from './helpers.js';
+import { GRIDS, buildGrid, Excitation, cppCore, pickupOf } from '../grids.js';
+import { rms } from './helpers.js';
 
-const spec = INSTRUMENTS.hihat, G = 72, R = spec.grid.cpu.R, fs = 48000;
+const spec = GRIDS.hihat, G = 72, R = spec.grid.cpu.R, fs = 48000;
 const grid = buildGrid(spec, G, R, {});
 const top = [...grid.ix].filter((k) => grid.fields.top[k]), bottom = [...grid.ix].filter((k) => !grid.fields.top[k]);
 const pairs = [...grid.ix].filter((k) => grid.fields.gap[k] < 1e8 && grid.inside[k + G / 2]);
 
 /** Play a script of events ({at: seconds, hit?: strength, pedal?, rate?: Hz}) and record output and worst overlap. */
 async function play(ui, script, seconds, set = {}) {
-  const K = spec.steps(ui, fs, R), P = { ...spec.setParams(ui, fs, K, R), ...set }, core = coreOn(spec, grid), ex = makeExcitation(), out = makeOutput(spec, fs);
+  const K = spec.steps(ui, fs, R), P = { ...spec.setParams(ui, fs, K, R), ...set }, core = cppCore(spec, grid), ex = new Excitation(), out = pickupOf(spec, fs);
   const z = spec.rodTarget(script[0]?.pedal0 ?? 0); Object.assign(ex.act, { z, v: 0, T: z, w: 2 * Math.PI * 12 });
   ex.mk = grid.ix[0];
   for (let b = 0; b < 40; b++) core.run(128, P, ex, K, fs);                      // settle
@@ -26,7 +24,7 @@ async function play(ui, script, seconds, set = {}) {
   };
   for (const ev of script) {
     while (t < ev.at * fs) step();
-    if (ev.hit) addHit(ex, { x: 0.142 * G, y: 0.54 * G, w: spec.hit.width[0] * R, amp: ev.hit, durS: 0.25 * fs }, ex.samp);
+    if (ev.hit) ex.hit({ x: 0.142 * G, y: 0.54 * G, w: spec.hit[0] * R, amp: ev.hit, durS: 0.25 * fs }, ex.samp);
     if (ev.pedal !== undefined) { ex.act.T = spec.rodTarget(ev.pedal); ex.act.w = 2 * Math.PI * (ev.rate ?? 12); }
   }
   while (t < seconds * fs) step();

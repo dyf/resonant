@@ -47,13 +47,12 @@ struct Kernels {
 enum class CouplingKind { none = 0, stretch = 1 };
 
 /**
- * The controls as physics: the inputs (named controls, with their defaults, in the order the functions take them), the outputs (the
- * parameters, then extras the page alone reads), and the step count and parameters as functions of the inputs (then the physical
- * values, Spec::physics), the sample rate, the steps a sample and the grid.
+ * The controls as physics: the inputs (named controls, with their defaults, in the order the functions take them), and the step count
+ * and the parameters (Spec::params) as functions of the inputs (then the physical values, Spec::physics), the sample rate, the steps a
+ * sample and the grid.
  */
 struct Control {
   std::vector<std::pair<std::string, double>> inputs;
-  std::vector<std::string> extra;
   double (*steps)(const double *in, double fs, double R) = nullptr;
   void (*params)(const double *in, double fs, double K, double R, double *out) = nullptr;
 };
@@ -110,7 +109,7 @@ std::vector<double> ownValues(const Spec &spec, const Setting &ui);
 std::vector<double> controlInputs(const Spec &spec, const Setting &ui);
 /** Simulation steps per sample. */
 unsigned stepsFor(const Spec &spec, const Setting &ui, double fs, double R);
-/** The parameters, in spec.params order, then the extras. */
+/** The parameters, in spec.params order. */
 std::vector<double> paramsFor(const Spec &spec, const Setting &ui, double fs, unsigned K, double R);
 
 /** The drum, the cymbal, the hi-hat. */

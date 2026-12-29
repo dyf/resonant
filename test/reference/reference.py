@@ -1,9 +1,8 @@
 """
 Independent NumPy reference for the instrument physics.
 
-Written directly from the equations, not generated from the instrument
-language, so it checks both the physics and the code generators. Differences
-from the engine are deliberate re-formulations that must give the same numbers:
+Written directly from the equations, apart from the engine, whose steps it
+checks. Differences from the engine are deliberate re-formulations that must give the same numbers:
   - the cymbal runs in float64 throughout, its twisting stiffness built from corner differences and its sound sent
     from every cell on its own;
   - the previous step's Laplacian and bending are recomputed from u_prev instead of carried;
@@ -197,7 +196,7 @@ def run_cymbal(sc):
         smooth = smooth + grows
         hb += P['hr'] * (b - hb)
         if P['vk'] > 0:
-            # stretching, with a scalar auxiliary variable (src/engine/coupling.js, cStretch)
+            # stretching, with a scalar auxiliary variable (runtime/src/plate_step.hpp)
             tgt = np.sqrt(2 * (0.5 * P['vk'] * Q2 + EPS))
             sav = min(sav, 2 * tgt)
             gx, gy = 0.5 * (shift(u, 1, 0) - shift(u, -1, 0)), 0.5 * (shift(u, 0, 1) - shift(u, 0, -1))

@@ -31,8 +31,9 @@ export const GPU_OVER = { load: 0.95, seconds: 3 };
 export const ACTIVE = { recent: 30000, weight: 0.25 };   // ms played counts fully; after, it counts a quarter
 export const RATES = [48000, 40000, 32000];
 
-/** Whether a lower simulation rate would let a piece of this load keep up: a stiff one (the hi-hat) takes more steps a sample there. */
-export const rateSaves = (load, spec, ui, { fs, K, R }) => RATES.some((r) => r < fs && load * r * (spec.steps && R > 0 ? spec.steps(ui, r, R) : K) < fs * K);
+/** Whether a lower simulation rate than fs would let a piece of this load keep up. stepsAt(rate): the steps a sample it takes there, more
+ *  for a stiff one (the hi-hat). */
+export const rateSaves = (load, fs, stepsAt) => RATES.some((r) => r < fs && load * r * stepsAt(r) < fs * stepsAt(fs));
 /** What the page says of pieces ([name, load, cpuOnly]) no choice of Auto's lets this computer play in time; hasGpu: there is one, not used. */
 export function cantText(pieces, hasGpu) {
   if (!pieces.length) return '';

@@ -12,8 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
-import { buildGrid } from '../../src/engine/grid.js';
-import { ENGINE } from '../../src/engine/params.js';
+import { GRIDS, buildGrid, gridOf } from '../grids.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
 import { kick } from '../../src/instruments/kick.js';
 import { rt, skip, put, f32, drum } from '../engine.js';
@@ -22,7 +21,6 @@ import { frozen } from '../fixtures/frozen.js';
 const check = skip ? null : frozen('sim');
 
 const str = (s) => rt.stringToNewUTF8(s);
-const specIndex = (id) => { for (let s = 0; s < rt._rs_spec_count(); s++) if (rt.UTF8ToString(rt._rs_spec_id(s)) === id) return s; return -1; };
 const NONE = NaN;
 const SILENT = 1e-5;   // (resonant/sim.hpp) below this a voice is silent
 const RATE = 48000, L = 128;
@@ -90,12 +88,10 @@ test('sleep: peaks and quiet time', { skip }, () => {
 
 /** A grid instrument's setup and parameters. */
 function gridSetup(id, fs, set = {}) {
-  const spec = INSTRUMENTS[id], s = specIndex(id), ui = { ...defaultsFor(spec), ...set }, { G, R } = spec.grid.cpu;
+  const spec = GRIDS[id], ui = { ...defaultsFor(INSTRUMENTS[id]), ...set }, { G, R } = spec.grid.cpu;
   const grid = buildGrid(spec, G, R, { shape: ui.shape }), K = spec.steps(ui, fs, R), P = spec.setParams(ui, fs, K, R);
-  const out = { spec, s, ui, grid, G, R, K, P, mk: grid.ix[Math.floor(grid.ix.length * 0.41)], frad: ENGINE.fingerRadius * R };
-  return out;
+  return { spec, ui, grid, G, R, K, P, mk: grid.ix[Math.floor(grid.ix.length * 0.41)], frad: 0.05 * R };
 }
-const paramsOf = (spec, P) => spec.params.map((n) => P[n]);
 
 function gridVoice(S, fs, act) {
   const actArr = act ? put([act.z, act.v, act.T, act.w]) : 0;
@@ -104,7 +100,7 @@ function gridVoice(S, fs, act) {
   rt._free(i); rt._free(sh);
   if (actArr) rt._free(actArr);
   const { c } = v;
-  v.params = (K, P) => { const p = put(paramsOf(S.spec, P)); rt._rs_gsim_params(c, K, p, S.spec.params.length); rt._free(p); };
+  v.params = (K, P) => { const p = put(S.spec.list(P)); rt._rs_gsim_params(c, K, p, S.spec.params.length); rt._free(p); };
   v.hit = (h, at) => rt._rs_gsim_hit(c, h.x, h.y, h.w, h.amp, h.durS, at ?? NONE);
   v.finger = (on, pos, rub) => rt._rs_gsim_finger(c, on ? 1 : 0, pos[0], pos[1], rub ?? 0);
   v.mic = (mk) => rt._rs_gsim_mic(c, mk);
@@ -177,8 +173,8 @@ test('the hi-hat plays as it did: its rod moved by the pedal', { skip }, () => {
 });
 
 test('the kick plays as it did: strokes now and later, held, the beater, the mics, a retuning, sleep', { skip }, () => {
-  const fs = 44100, ui = defaultsFor(kick), { G, R } = kick.grid.cpu, grid = buildGrid(kick, G, R, {});
-  const ixp = put(grid.ix, Uint32Array), g = rt._rs_grid_from(G, R, ixp, grid.ix.length), scale = 1 / (30 * 2e-3);
+  const fs = 44100, ui = defaultsFor(kick), { G, R } = kick.grid.cpu, g = rt._rs_grid_round(G, R), grid = gridOf(g, G, R);
+  const ixp = put(grid.ix, Uint32Array), scale = 1 / (30 * 2e-3);
   const K = drum('kick'), make = (u) => { const m = K.model(u, fs); return { m, h: m.h, hd: rt._rs_drum_display(m.h, g, 500) }; };
   const A = make(ui), B = make({ ...ui, tension: 0.8 });
   const b0 = K.beater(ui.hard), bp = put([b0.K, b0.p, b0.lam]);

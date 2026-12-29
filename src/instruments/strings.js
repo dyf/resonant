@@ -2,8 +2,8 @@ import { slider, choice } from './controls.js';
 import { BASS_NECK, GUITAR_NECK } from '../strings/necks.js';
 
 /**
- * String instruments: the electric bass and the electric guitar, their strings as modes (src/strings), plucked,
- * fretted and damped by the hands, heard through magnetic pickups and an amp (src/dsp). Played by
+ * String instruments: the electric bass and the electric guitar, their strings as modes, plucked,
+ * fretted and damped by the hands, heard through magnetic pickups and an amp. Played by
  * notes: a note picks a string and a fret (near where the fretting hand already is, on a string not already
  * holding a note), and the hands do what a player's do: the fretting finger stops the string, the plucking finger
  * (or pick) pulls it and lets go, and lifting the finger damps it. The guitar also strums chords. The hands, the

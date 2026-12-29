@@ -33,7 +33,7 @@ using Field = Lined<float, CELLS_MOST + APART>;
 
 /**
  * What the engine tells a batch: the hits, the finger, the pedal's rod. The same words, in the same order, as the GPU's kernels
- * read (src/gpu/); params.cpp writes them. An instrument's own parameters come after these, in Spec::params' order.
+ * read (runtime/gpu); params.cpp writes them. An instrument's own parameters come after these, in Spec::params' order.
  */
 struct BatchIn {
   struct Hit { float x, y, width, force; } hit[4];             // in cells; how hard it presses (a stick: how hard it is played, 0 to 1)

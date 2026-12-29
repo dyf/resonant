@@ -42,7 +42,7 @@ unsigned stepsFor(const Spec &spec, const Setting &ui, double fs, double R) {
 }
 
 std::vector<double> paramsFor(const Spec &spec, const Setting &ui, double fs, unsigned K, double R) {
-  std::vector<double> out(spec.params.size() + spec.control.extra.size());
+  std::vector<double> out(spec.params.size());
   spec.control.params(controlInputs(spec, ui).data(), fs, K, R, out.data());
   return out;
 }

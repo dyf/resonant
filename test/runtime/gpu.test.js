@@ -1,18 +1,15 @@
 /**
  * The GPU's kernels against the CPU's, on the engine (runtime/src/gpu.cpp under Emscripten on Node's Dawn, and
- * runtime/src/core.cpp), generated from the same instrument definitions: the same grid, the same hits, fingers,
- * pedal and retunings must make the same sound, within a tolerance (this was the
- * browser harness's test_gpu_matches_cpu). Each instrument alone; several as one kit, a voice joining mid-run (the
+ * runtime/src/core.cpp): the same grid, the same hits, fingers,
+ * pedal and retunings must make the same sound, within a tolerance. Each instrument alone; several as one kit, a voice joining mid-run (the
  * kit rebuilt, the others' state carried across); a step-length change (retime). The crash is chaotic, so it must match tightly at first and loosely after.
  * Skipped without the webgpu package, without a GPU, or without the runtime's GPU build (npm run runtime).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { INSTRUMENTS } from '../../src/instruments/index.js';
-import { buildGrid } from '../../src/engine/grid.js';
-import { layout, makeExcitation, packParams, addHit, retime, carriesFor, rampTo } from '../../src/engine/params.js';
+import { GRIDS, buildGrid, Excitation, cppCore } from '../grids.js';
 import { gpuSkip, openGpu, settle, withHeap, takeBatches } from './gpu-helpers.js';
-import { rt, specIndex, withStr, cppCore } from '../engine.js';
+import { rt, withStr } from '../engine.js';
 
 const skip = gpuSkip;
 const fs = 48000;
@@ -26,7 +23,7 @@ function scenario(instrument, G, R, ui, tol, early = null) {
     batches: [{ k: 40 }, { k: 40, finger: [c - 4, c + 2], rub: 0.7 }, { k: 40 }] };
 }
 // A cymbal is heard by a microphone in the air. The GPU sums what it hears of the lows four samples at a time
-// (src/engine/stick.js), which is off by a thousandth or two of the peak. The levels by octave are checked below
+// (runtime/gpu/ear.wgsl), which is off by a thousandth or two of the peak. The levels by octave are checked below
 const HEARD = 2e-3, FIRM = 6e-3;
 const CASES = {
   'drum-round': scenario('drum', 64, 28, UI, 1e-4),
@@ -44,7 +41,7 @@ for (const [name, shape, hard] of [['crash', 'crash', 1], ['ride', 'ride', 1], [
   CASES[`cymbal-stroke-${name}`] = { ...scenario('cymbal', 64, 27.5, { ...UI, shape, size: 18, damp: 0, hard }, FIRM), hits: [{ x: 37.3, y: 28.9, w: 0.6, amp: 0.8, durS: 9600, startS: 20 }], batches: [{ k: 400 }, { k: 400 }] };
 // the hi-hat: two plates, contact between facing cells, the rod carrying the top one
 function hihat(G, R, ui, from, to, tol, hit = true) {
-  const z = (p) => INSTRUMENTS.hihat.rodTarget(p), c = G / 2;
+  const z = (p) => (skip ? 0 : GRIDS.hihat.rodTarget(p)), c = G / 2;
   return { instrument: 'hihat', G, R, ui, mic: 0.05, tol, early: null, act: { z: Math.max(0, z(from)), v: 0, T: z(from), w: from === to ? 1256.6 : 0 },   // (shut, from where they touch, as a voice starts)
     hits: hit ? [{ x: G * 0.14, y: c + 0.5, w: 0.6, amp: 0.8, durS: 9600, startS: 0 }] : [],
     batches: [{ k: 40 }, { k: 40, act: { T: z(to), w: 1256.6 } }, { k: 40 }] };
@@ -52,12 +49,12 @@ function hihat(G, R, ui, from, to, tol, hit = true) {
 const HH = { tension: 0.6, damp: 0.3, wash: 0.0 };
 // open, the top moves as a whole on its felt as well as bending: its slow drift rounds a little differently in each
 CASES['hihat-open-hit'] = hihat(72, 34.875, HH, 0, 0, 5e-3);
-// the curve's stiffness, whose smooth part each backend works out by a method of its own (src/engine/shell.js): plates dished
+// the curve's stiffness, whose smooth part each backend works out by a method of its own (plate.wgsl, shell.hpp): plates dished
 // four times as high or more, long enough for the curve's own swing (one plate's kernel, and two plates')
 const DISHED = { 'physics.lift': 0.15, 'physics.stiff': 0.5 }, LONG = [{ k: 400 }, { k: 400 }];
 CASES['cymbal-shell'] = { ...scenario('cymbal', 64, 27.5, { ...UI, damp: 0, ...DISHED }, FIRM), batches: LONG };
 CASES['hihat-shell'] = { ...hihat(72, 34.875, { ...HH, damp: 0, ...DISHED }, 0, 0, FIRM), batches: LONG };
-// the stretching's push on a cell, also by a method each (src/engine/coupling.js): metal that stretches so much that it decides
+// the stretching's push on a cell, also by a method each (plate.wgsl, plate_step.hpp): metal that stretches so much that it decides
 // the sound, before chaos parts the two runs. (With the stretching a cymbal really has, a push 2% off passes in 'cymbal-crash')
 const STRETCHY = { wash: 1.0, damp: 0, 'physics.stretch': 2e4, 'physics.speed': 60 };
 CASES['cymbal-stretch'] = { ...scenario('cymbal', 64, 27.5, { ...UI, ...STRETCHY }, FIRM), batches: [{ k: 60 }, { k: 60 }] };
@@ -80,14 +77,14 @@ for (const [name, wash] of [['cymbal-retime', 0], ['cymbal-retime-crash', 1]])
 
 /** A scenario's voice: its grid and excitation (one for each side). */
 function voice(sc) {
-  const spec = INSTRUMENTS[sc.instrument], grid = buildGrid(spec, sc.G, sc.R, sc.ui);
+  const spec = GRIDS[sc.instrument], grid = buildGrid(spec, sc.G, sc.R, sc.ui);
   const fresh = () => {
-    const ex = makeExcitation(); ex.mk = grid.ix[Math.floor(grid.ix.length * sc.mic)]; ex.frad = 0.05 * sc.R;
+    const ex = new Excitation({ mk: grid.ix[Math.floor(grid.ix.length * sc.mic)], frad: 0.05 * sc.R });
     if (sc.act) Object.assign(ex.act, sc.act);
-    for (const h of sc.hits) addHit(ex, h, h.startS);
+    for (const h of sc.hits) ex.hit(h);
     return ex;
   };
-  return { sc, spec, grid, fresh, lay: layout(spec) };
+  return { sc, spec, grid, fresh, K: spec.id === 'drum' ? 1 : 6 };   // (K: enough for the stiffest setting)
 }
 const steer = (ex, b) => {
   if (b.act) Object.assign(ex.act, b.act);   // the pedal: a new target and rate
@@ -99,20 +96,16 @@ const steer = (ex, b) => {
 function controls(v) {
   let ui = v.sc.ui;
   const P = (K) => v.spec.setParams(ui, fs, K, v.sc.R);
-  return { P, retune: (ex, b, K) => { if (!b.ui) return; const prev = P(K); ui = { ...ui, ...b.ui }; rampTo(ex, v.spec, P(K), prev, fs); } };
+  return { P, retune: (ex, b, K) => { if (!b.ui) return; const prev = P(K); ui = { ...ui, ...b.ui }; ex.rampTo(v.spec, P(K), prev, fs); } };
 }
 
 /** The CPU's run of a scenario. */
 function onCpu(v) {
-  const core = cppCore(v.spec), ex = v.fresh(), out = [], { P, retune } = controls(v);
-  core.setup(v.grid, v.sc.ui.shape);
-  let K = v.spec.stepsPerSample.gpu;
+  const core = cppCore(v.spec, v.grid), ex = v.fresh(), out = [], { P, retune } = controls(v);
+  let { K } = v;
   for (const b of v.sc.batches) {
     steer(ex, b);
-    if (b.K && b.K !== K) {
-      const st = core.getState(), prev = retime(st.cur, st.prev, b.K / K);
-      core.setState({ cur: st.cur, prev, carries: carriesFor(v.spec, v.grid, st.cur, prev) }); core.retimeSticks(b.K / K); K = b.K;
-    }
+    if (b.K && b.K !== K) { core.retime(b.K / K); K = b.K; }
     retune(ex, b, K);
     out.push(...core.run(b.k, P(K), ex, K, fs));
   }
@@ -122,17 +115,16 @@ function onCpu(v) {
 
 /** A GPU voice for a scenario, in the kit. */
 function gpuVoice(v) {
-  const h = withStr(v.sc.ui.shape ?? 'default', (sh) => rt._rs_gpu_add_voice(specIndex(v.spec.id), v.sc.G, v.sc.R, sh));
-  return { ...v, h, ex: v.fresh(), K: v.spec.stepsPerSample.gpu, ctl: controls(v), out: [] };
+  const h = withStr(v.sc.ui.shape ?? 'default', (sh) => rt._rs_gpu_add_voice(v.spec.s, v.sc.G, v.sc.R, sh));
+  return { ...v, h, ex: v.fresh(), ctl: controls(v), out: [] };
 }
 /** One batch for a GPU voice (inside a frame, or a frame of its own). */
 function dispatch(g, b) {
   steer(g.ex, b);
   if (b.K && b.K !== g.K) { rt._rs_gpu_retime(g.h, b.K / g.K); g.K = b.K; }
   g.ctl.retune(g.ex, b, g.K);
-  const block = new ArrayBuffer(g.lay.size);
-  packParams(g.spec, g.lay, g.ex, g.ctl.P(g.K), g.K, b.k, fs, new Float32Array(block), new Uint32Array(block));
-  assert.ok(withHeap([new Uint8Array(block)], (p) => rt._rs_gpu_dispatch(g.h, b.k, p, block.byteLength, fs)), `${g.spec.id}: the batch is taken`);
+  const block = g.ex.pack(g.spec, g.ctl.P(g.K), g.K, b.k, fs);
+  assert.ok(withHeap([block], (p) => rt._rs_gpu_dispatch(g.h, b.k, p, block.length, fs)), `${g.spec.id}: the batch is taken`);
 }
 
 /** The largest difference over the whole run and over the first 40 samples, against the CPU's peak. */
@@ -189,7 +181,7 @@ test('the GPU matches the CPU: how loud each octave of a stroke is', { skip }, a
 });
 
 // grids whose last cells fill a thread group only partly: a driver was seen to let that group lose a barrier, and run
-// a step behind the others, when its idle threads skipped a slot (src/engine/wgsl.js IDLE)
+// a step behind the others, when its idle threads skipped a slot (runtime/gpu has how they are written around it)
 for (const [instrument, sizes] of Object.entries({ drum: [40, 48, 56], cymbal: [28, 40, 48, 52, 56], hihat: [72, 80, 96] })) {
   test(`the GPU matches the CPU on grids of other sizes: ${instrument}`, { skip }, async () => {
     await openGpu();

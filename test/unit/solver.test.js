@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rateSaves, cantText, Solver, UP, GPU_OVER, ACTIVE } from '../../src/app/solver.js';
-import { INSTRUMENTS } from '../../src/instruments/index.js';
+import { GRIDS } from '../grids.js';
+import { skip } from '../engine.js';
 import { QUALITY } from '../../src/app/quality.js';
 
 // Auto's solver (src/app/solver.js), on a small table of its own (the real one is measured: src/app/quality.js)
@@ -116,11 +117,11 @@ test('solver: overloaded, a size down and capped there; at the coarsest, moved f
   assert.equal(s.sizes('snare').cpu, 64);
 });
 
-test('a lower rate is not enough for the hi-hat on a CPU, and is for a piece just over; the page says what can\'t be played', () => {
-  const { hihat } = INSTRUMENTS, R = hihat.grid.cpu.R, ui = { tension: 0.5, damp: 0.3, wash: 0.6 };
-  assert.equal(rateSaves(1.9, hihat, ui, { fs: 48000, K: hihat.steps(ui, 48000, R), R }), false);
-  assert.equal(rateSaves(1.1, { steps: () => 1 }, ui, { fs: 48000, K: 1, R }), true);
-  assert.equal(rateSaves(1.1, { steps: () => 1 }, ui, { fs: 32000, K: 1, R }), false, 'already at the lowest');
+test('a lower rate is not enough for the hi-hat on a CPU, and is for a piece just over; the page says what can\'t be played', { skip }, () => {
+  const { hihat } = GRIDS, R = hihat.grid.cpu.R, ui = { tension: 0.5, damp: 0.3, wash: 0.6 };
+  assert.equal(rateSaves(1.9, 48000, (fs) => hihat.steps(ui, fs, R)), false);
+  assert.equal(rateSaves(1.1, 48000, () => 1), true);
+  assert.equal(rateSaves(1.1, 32000, () => 1), false, 'already at the lowest');
   assert.equal(cantText([], true), '');
   assert.match(cantText([['Hi-hat', 1.93]], false), /^Hi-hat: .*1\.9 times.*WebGPU/);
   assert.match(cantText([['Hi-hat', 1.93]], true), /Auto/);

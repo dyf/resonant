@@ -1,7 +1,7 @@
 // Every instrument's controls and the kit's pieces (data from src/instruments and src/core/kit.js, through
 // build/kit-data.js: dist/kit_instruments.inc), the settings a piece keeps, and the instruments' controls turned
-// into their models where that is not in the instrument language: the kick's, toms' and snare's, and the
-// strings'. The grid instruments' are Spec::control (spec.hpp).
+// into their models for the kick, the toms, the snare and the
+// strings. The grid instruments' are Spec::control (spec.hpp).
 #pragma once
 #include <array>
 #include <map>
@@ -59,8 +59,7 @@ const std::vector<InstrumentDef> &instruments();
 const InstrumentDef *instrument(std::string_view id);
 
 /**
- * A piece's settings: values by control id over shared ones (the session's: backend, simRate, vol, room), as the
- * JavaScript's settings sit on the shared ones' prototype.
+ * A piece's settings: values by control id over shared ones (the session's: backend, simRate, vol, room).
  */
 class Settings {
  public:

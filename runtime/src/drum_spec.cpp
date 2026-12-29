@@ -23,12 +23,11 @@ double inHeart(double x, double y, const double *) {
 }
 
 struct Controls { double tension, damp; };
-/** membrane_step.cpp's, then the wave speed, for the page's readout of the pitch. */
-struct Params { double c2, s0, s1, speed; };
+struct Params { double c2, s0, s1; };   // (membrane_step.cpp)
 
 constexpr double FUNDAMENTAL = 0.3828;   // of a round membrane, in wave speeds a radius: j01 / 2 pi
 constexpr double FASTEST = 0.68;         // cells a step: the scheme is stable below 0.707
-/** The note it is tuned to: 60 to 240 Hz. */
+/** The note it is tuned to: 60 to 240 Hz (the page says it too: src/instruments/drum.js). */
 double noteOf(const Controls &c) { return 60.0 * pm::pow(2.0, c.tension * 2.0); }
 
 /** One step a sample, unless the waves would run too fast for it (high tension, a low rate, a fine grid). */
@@ -39,7 +38,7 @@ void params(const double *in, double fs, double K, double R, double *out) {
   const auto c = readAs<Controls>(in);
   const double speed = std::fmin(FASTEST, noteOf(c) * R / (FUNDAMENTAL * fs * K));
   const double T60 = 0.15 + 3.8 * pm::pow(1.0 - c.damp, 1.6);
-  writeTo(out, Params{.c2 = speed * speed, .s0 = 6.9 / (T60 * fs * K), .s1 = (0.0004 + 0.0035 * c.damp) * 48000.0 / (fs * K), .speed = speed});
+  writeTo(out, Params{.c2 = speed * speed, .s0 = 6.9 / (T60 * fs * K), .s1 = (0.0004 + 0.0035 * c.damp) * 48000.0 / (fs * K)});
 }
 
 }  // namespace
@@ -59,7 +58,7 @@ Spec drumSpec() {
       .carries = {"lp"},
       .hit = {0.025, 0.059, 0.00025, 0.0032, 0.5},
       .kernels = membraneKernels,
-      .control = {{{"tension", 0.4}, {"damp", 0.3}}, {"_c"}, steps, params},
+      .control = {{{"tension", 0.4}, {"damp", 0.3}}, steps, params},
   };
 }
 

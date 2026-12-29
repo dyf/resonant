@@ -24,7 +24,7 @@ test('headless: no browser globals here', () => {
 
 test('headless: nothing below the page names the page', () => {
   const dirs = readdirSync(join(ROOT, 'src')).filter((d) => d !== 'app' && statSync(join(ROOT, 'src', d)).isDirectory());
-  assert.ok(dirs.includes('engine') && dirs.includes('lang'));
+  assert.ok(dirs.includes('engine') && dirs.includes('instruments'));
   const files = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? files(join(d, f)) : f.endsWith('.js') ? [join(d, f)] : []));
   for (const d of dirs) for (const f of files(join(ROOT, 'src', d))) {
     if (f.endsWith('worklet.js') || f.endsWith('voice-worker.js')) continue;   // the thread entry points

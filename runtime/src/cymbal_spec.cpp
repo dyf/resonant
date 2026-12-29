@@ -96,7 +96,7 @@ Spec cymbalSpec() {
       .coupling = CouplingKind::stretch,
       .hit = {0.0206, 0.03, 0.25, 0.0, 1.0},   // (a stick: how long it rings on; its speed)
       .kernels = cymbalKernels,
-      .control = {{{"size", 18.0}, {"tension", 0.4}, {"wash", 0.5}, {"damp", 0.0}, {"hard", 1.0}}, {}, steps, params},
+      .control = {{{"size", 18.0}, {"tension", 0.4}, {"wash", 0.5}, {"damp", 0.0}, {"hard", 1.0}}, steps, params},
       .stick = true,
       .shell = true,
       .physics = physics(),

@@ -285,7 +285,7 @@ API int pg_set_mic(Page *p, const char *piece) {
 API int pg_clear(Page *p, const char *piece) { return withVoice(p, piece, [](Voice &v) { v.clear(); }); }
 
 /**
- * What the page shows of a voice, as JSON: { id, cfg, backend, busy, G, R, NN, cells, maxG, fs, K, P, engine, asleep,
+ * What the page shows of a voice, as JSON: { id, cfg, backend, busy, G, R, NN, cells, maxG, fs, K, engine, asleep,
  * modes, load, gpuLoad, timings (a GPU voice's batches timed), string (the last played, -1), tones? { boom, punch } (a drum) }.
  */
 API const char *pg_info(Page *p, const char *piece) {
@@ -294,9 +294,6 @@ API const char *pg_info(Page *p, const char *piece) {
     Voice *v = p->session.voice(piece);
     if (!v) return;
     const Grid &g = v->grid();
-    std::string P = "[";
-    for (const double x : v->controlParams()) P += (P.size() > 1 ? "," : "") + jnum(x);
-    P += "]";
     std::string tones;
     if (const auto m = v->drumModel()) {
       auto &t = p->tones[v->id];
@@ -307,12 +304,14 @@ API const char *pg_info(Page *p, const char *piece) {
     p->text = "{\"id\":" + jstr(v->id) + ",\"cfg\":" + std::to_string(v->cfg) + ",\"backend\":" + jstr(v->backend) +
               ",\"busy\":" + (v->busy ? "true" : "false") + ",\"G\":" + std::to_string(g.G) + ",\"R\":" + jnum(g.R) +
               ",\"NN\":" + std::to_string(g.NN) + ",\"cells\":" + std::to_string(g.ix.size()) + ",\"maxG\":" + std::to_string(v->maxGrid()) +
-              ",\"fs\":" + jnum(v->fs()) + ",\"K\":" + std::to_string(v->steps()) + ",\"P\":" + P + ",\"engine\":" + jstr(v->view.engine) +
+              ",\"fs\":" + jnum(v->fs()) + ",\"K\":" + std::to_string(v->steps()) + ",\"engine\":" + jstr(v->view.engine) +
               ",\"asleep\":" + (v->view.asleep ? "true" : "false") + ",\"modes\":" + std::to_string(v->view.modes) + ",\"detail\":" + std::to_string(v->view.detail) +
               ",\"load\":" + jnum(v->view.load) + ",\"gpuLoad\":" + jnum(v->view.gpuLoad) + ",\"timings\":" + std::to_string(v->view.timings) + ",\"string\":" + std::to_string(v->lastString()) + tones + "}";
   });
   return p->text.c_str();
 }
+/** The steps a sample it would take at another simulation rate. */
+API unsigned pg_steps_at(Page *p, const char *piece, double fs) { return p->session.voice(piece)->stepsAt(fs); }
 /* the voice's grid: inside (NN bytes), ix (cells: uint32), tex (NN RGBA) */
 API const std::uint8_t *pg_grid_inside(Page *p, const char *piece) { return p->session.voice(piece)->grid().inside.data(); }
 API const std::uint32_t *pg_grid_ix(Page *p, const char *piece) { return p->session.voice(piece)->grid().ix.data(); }

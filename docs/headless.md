@@ -12,11 +12,11 @@ build both run it; Node runs the WebAssembly only for the tests.
 ## The layers
 
 ```
-  kernels      dist/kit.c             generated: the grid instruments' kernels, and the
-                                      DSP's per-sample C (src/engine, src/lang, src/dsp)
+  steps        *_step.cpp, dsp_blocks.c  what runs every step and every sample: each instrument's, and the
+                                      DSP's; gpu/*.wgsl, the grid instruments' for the GPU
      |
-  physics      runtime/src/core.cpp, eigh.cpp, drum_*.cpp, strings.cpp, piano.cpp, *_step.cpp, dsp.cpp
-                                      the grid core, an eigensolver, the two-head drums, the strings, the piano,
+  physics      core.cpp, *_spec.cpp, eigh.cpp, drum_*.cpp, strings.cpp, piano.cpp, dsp.cpp
+                                      the grids, an eigensolver, the two-head drums, the strings, the piano,
                                       pickups, amps, resampler, master bus (no I/O, no clock)
      |
   voices       sim.cpp                a voice simulating on the CPU (wherever it runs), and sleep
@@ -40,10 +40,8 @@ build both run it; Node runs the WebAssembly only for the tests.
 ```
 
 The page's JavaScript (`src/app`, and the thin hosts `src/cpu/worklet.js`, `src/cpu/voice-worker.js`)
-only routes bytes between the engine's copies on each thread, draws, and listens. The
-JavaScript under `src/engine`, `src/strings`, `src/drums`, `src/piano`, `src/lang` and
-`src/instruments` is the build's: it generates the kernels, the WGSL and the instruments' data the engine is
-compiled with, and the tests use it as a reference.
+only routes bytes between the engine's copies on each thread, draws, and listens. `src/instruments` and
+`src/core` say what the controls and the kit's pieces are; the build hands them to the engine as data.
 
 ### The voices talk in messages
 
@@ -221,7 +219,7 @@ stems (with `stems=True`), the observations and inspections asked for, the rate,
 (`resonant pieces --controls`) and `level` (dB, -60 to 12: its fader in the mix), `pan` (-1 left to 1 right), `backend`, `mic`, `gridSize`, `simRate` (32,000 to 192,000 Hz), and `physics`, its physical values by name
 (`docs/fitting.md`); a `set` event may name the
 master's `vol` and `room` too. On the CPU an offline render gives the cymbals finer grids than the
-page plays live (`grid.fine` in `src/instruments`, else the GPU's grid: hi-hat 88, crash and ride 64; the GPU plays the
+page plays live (`.fine` in `runtime/src/*_spec.cpp`, else the GPU's grid: hi-hat 88, crash and ride 64; the GPU plays the
 hi-hat and the cymbals on 48 live, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
 `gridSize={"cpu": 44}` chooses another (the GPU takes an even one, the hi-hat a multiple of 4: the next below). The snare has no grid: its size is how high its bottom head goes, in kHz (17 offline, 6 live to
 begin with; `gridSize={"cpu": 8}`: 8). Only the grid instruments (the cymbals, hi-hat and shaped drum) have a GPU engine: the others play on the CPU even with `backend="gpu"`. An observation is a piece's
@@ -305,12 +303,12 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
 | Guitar's notes, the six strings' average | fall 8.9 dB in the first second, 11.2 in the next two | 8.5, 12.1 |
 
-The crash and the ride are fitted to recorded strokes (`src/instruments/cymbal.js`, and docs/instruments.md): how
+The crash and the ride are fitted to recorded strokes (`runtime/src/cymbal_spec.cpp`, and docs/instruments.md): how
 stiff, uneven and dished each plate is, what it loses, the stroke, and where the microphone was. One score weighed the
 levels, the fades and the spectrogram, and how far single tones stand out of the splash: the first crash passed all but
 the last, and to the ear had too clear a tone. Nothing is filtered: their lowest tones hardly sound, as the air runs round
 the rim from one face to the other and the microphone hears both.
-The hi-hat is two such cymbals, meeting, with the air between them (`src/instruments/hihat.js`), fitted the same way to recorded
+The hi-hat is two such cymbals, meeting, with the air between them (`runtime/src/hihat_spec.cpp`), fitted the same way to recorded
 strokes from Naked Drums: open, half-open, closed and the foot, one hat for all four. 60 dB down at 1, 4, 8 kHz (here an
 offline render, the mean of three strokes at 0.7):
 

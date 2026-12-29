@@ -36,7 +36,7 @@ class GpuGridVoice : public Voice {
     busy = false;
     return true;
   }
-  std::vector<double> controlParams() const override { return {P_.begin(), P_.begin() + std::ptrdiff_t(spec_.params.size())}; }
+  unsigned stepsAt(double fs) const override { return stepsFor(spec_, ui_->setting(def), fs, grid_.R); }
   unsigned maxGrid() const override { return gpu_.maxGrid(spec_); }
   void update() override {
     const unsigned K = stepsFor(spec_, ui_->setting(def), fs_, grid_.R);

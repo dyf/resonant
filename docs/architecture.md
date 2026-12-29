@@ -12,21 +12,25 @@ natively.
 | part | where | what it does |
 |---|---|---|
 | **the engine** | `runtime/src`, `runtime/include/resonant` | builds each instrument's model, runs its steps, mixes the voices, reads scores |
-| **the grids' steps** | `src/instruments`, `src/engine` | the physics of one time step of each cymbal, in a small language |
-| **their compiler** | `src/lang`, `src/engine`, `build` | turns those steps into C and into GPU code (WGSL), and the controls and the kit into data |
-| **the page** | `src/app`, `src/cpu` | controls, picture, input and the clock, round the engine |
+| **the GPU's kernels** | `runtime/gpu` | the cymbals', the hi-hat's and the shaped drum's steps again, for the GPU (WGSL) |
+| **the controls and the kit** | `src/instruments`, `src/core` | what each instrument's controls are, and the kit's pieces: the page and the engine share them |
+| **the page** | `src/app`, `src/cpu`, `src/engine` | controls, picture, input and the clock, round the engine |
 | **the Python package** | `python/resonant`, `runtime/python` | the `resonant` module and command |
 | **the fitting tools** | `fit` | search an instrument's physical values against recordings |
 
-JavaScript is the build's and the page's language. No simulation runs in it: what the build writes to `dist/`
-(`kit.c` and the `kit_*` files) is compiled into the engine.
+JavaScript is the build's and the page's language. No simulation runs in it. The build writes the controls, the kit and the
+kernels' text to `dist/` as two files of C++ data (`kit_instruments.inc`, `kit_wgsl.inc`), which the engine includes.
 
 ## Two ways to write an instrument
 
-**Grids** (the crash and ride, the hi-hat, the shaped drum). A plate or a skin is a grid of cells, and the instrument
-gives the update of one cell from its neighbours (`src/lang/lang.js`). The compiler writes the sweep over the grid
-round it, for the CPU (`src/engine/c.js`) and for the GPU (`src/engine/wgsl*.js`). What happens round the plate (the
-stick, the contact between the hi-hat's two, the air, the stretching) is in files of its own in `src/engine`.
+**Grids** (the crash and ride, the hi-hat, the shaped drum). A plate or a skin is a grid of cells, each moved by its
+neighbours. Such an instrument has three parts in `runtime`:
+
+- `src/<name>_spec.cpp`: its outline, what differs from cell to cell, its physical values, and what its controls set in its step.
+- its step on the CPU (`membrane_step.cpp`, `cymbal_step.cpp`, `hihat_step.cpp`). `grid_step.hpp` has what they all share (the rows
+  cut among threads, the finger), `plate_step.hpp` what the cymbals and the hi-hat do (the plate, the stick, the microphone).
+- its step on the GPU, `gpu/<name>.wgsl`, with `plate.wgsl`, `stick.wgsl`, `touch.wgsl` and `ear.wgsl` for the same shared parts.
+  `wgsl.cpp` puts the kit's one program together from these texts and fills in the sizes.
 
 **Whole steps** (the kick, toms, snare, bass, guitar and piano). The instrument is a set of modes that meet things: a
 beater, a fret, a hammer. Its whole time step is C++ (`drum_step.cpp`, `drum_wires_step.cpp`, `string_step.cpp` and `piano_step.cpp`
@@ -36,9 +40,9 @@ GPU ([instruments.md](instruments.md), "Playing a kit").
 Which to use: a grid if the whole surface matters at every instant and pushes back on itself, as a thin
 plate's does when it is struck hard; whole steps if a few hundred modes describe it.
 
-The grids' physics is written once. Where the C and the GPU code work something out the same way, it is a *law*
-(`src/engine/laws.js`): a few lines in the language that both take in. Where they use different methods, because
-each is quick only where it runs, the source says why, and a case in `test/runtime/gpu.test.js` compares the two.
+So the grids' physics is written twice, once for each kind of machine, and the two are laid out quite differently: a CPU
+thread sweeps rows, a GPU's threads keep a plate in their shared memory and wait for each other at each step. A change to one
+is a change to both. `test/runtime/gpu.test.js` plays the same strokes on the two and fails if they part.
 
 ## How a stroke becomes sound
 
@@ -70,11 +74,16 @@ Either way, start with these:
 
 ### A grid
 
-1. Write the cell's update, its fields and its outline in the description, as `src/instruments/drum.js` does.
-2. Add it to `src/instruments/index.js`.
+`cymbal` is a good model to follow.
 
-Both backends, the page's controls and the tests that go through every grid pick it up from there. No C++ is needed unless it does something no grid does yet.
-[instruments.md](instruments.md), "Adding an instrument", has the details and the tests to add.
+1. **The spec**: `runtime/src/<name>_spec.cpp`, declared in `instrument_specs.hpp` and listed in `spec.cpp`.
+2. **The step**: its state in `grid_state.hpp`, its step in `<name>_step.cpp`, and its table of functions in `grid_kernels.hpp`
+   and `.cpp`, which the core runs it by. List the step in the `steps` library in `runtime/CMakeLists.txt`, the spec with the
+   other sources.
+3. **The GPU's step**: `runtime/gpu/<name>.wgsl`, and its kind in `wgsl.hpp` and `wgsl.cpp`.
+4. Add its description to `src/instruments/index.js`, with the grid sizes the spec has.
+
+[instruments.md](instruments.md), "Adding a grid instrument", has the tests to add.
 
 ### Whole steps
 

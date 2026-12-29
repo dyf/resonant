@@ -11,19 +11,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
-import { buildGrid } from '../../src/engine/grid.js';
-import { carriesFor } from '../../src/engine/params.js';
+import { GRIDS, buildGrid, laplacian } from '../grids.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
-import { rt, skip, put, f32, specIndex, withStr } from '../engine.js';
+import { rt, skip, put, f32, withStr } from '../engine.js';
 import { frozen } from '../fixtures/frozen.js';
 
 const check = skip ? null : frozen('core');
 const F = { finger: 0, fx: 1, fy: 2, frad: 3, press: 4, rub: 5, mk: 6, seed: 7, samp: 8, az: 9, av: 10, aT: 11, aw: 12 };
-const GRID = Object.values(INSTRUMENTS);
 
 /** A core set up as a voice's is. */
 function setUp(spec, ui) {
-  const grid = buildGrid(spec, spec.grid.cpu.G, spec.grid.cpu.R, ui), s = specIndex(spec.id);
+  const grid = buildGrid(spec, spec.grid.cpu.G, spec.grid.cpu.R, ui), { s } = spec;
   const make = () => {
     const c = rt._rs_core_new(s), g = withStr(ui.shape ?? 'default', (sh) => rt._rs_grid_new(s, grid.G, grid.R, sh));
     rt._rs_core_setup(c, g);
@@ -36,11 +34,11 @@ const state = (c, NN) => ({ now: f32(rt._rs_core_state(c, 0), NN).slice(), befor
 
 const RATE = 48000, K = 4, BATCHES = [128, 37, 256, 1, 90, 128, 333];
 
-for (const spec of GRID) {
+for (const spec of Object.values(GRIDS)) {
   const outlines = spec.id === 'drum' ? ['round', 'star'] : [undefined];
   for (const shape of outlines) test(`the grid core plays as it did: ${spec.id}${shape ? ` (${shape})` : ''}`, { skip }, () => {
     const name = `${spec.id}${shape ? ` (${shape})` : ''}`;
-    const ui = { ...defaultsFor(spec), ...(shape ? { shape } : {}) };
+    const ui = { ...defaultsFor(INSTRUMENTS[spec.id]), ...(shape ? { shape } : {}) };
     const { grid, c, make, s } = setUp(spec, ui), G = grid.G, NN = grid.NN;
     const P0 = spec.setParams(ui, RATE, K, grid.R), names = spec.params;
     const P1 = { ...P0, [names[0]]: P0[names[0]] * 0.8 };   // a retuning, which glides
@@ -73,10 +71,9 @@ for (const spec of GRID) {
     check(`${name} the end: state`, state(c, NN));
 
     // a state moved over: into a fresh core, which plays on
-    const st = state(c, NN), carries = carriesFor(spec, grid, st.now, st.before), c2 = make();
-    const first = carries[spec.carries?.[0]], p = [put(st.now, Float32Array), put(st.before, Float32Array), first ? put(first, Float32Array) : 0, put(st.energy, Float32Array)];
+    const st = state(c, NN), c2 = make(), p = [st.now, st.before, laplacian(grid, st.before), st.energy].map((x) => put(x, Float32Array));
     rt._rs_core_set_state(c2, ...p);
-    p.forEach((q) => q && rt._free(q));
+    p.forEach((q) => rt._free(q));
     check(`${name} just after setState: state`, state(c2, NN));
     hit({ x: G / 2, y: G / 2 - 2, w: 1.4, amp: 0.35, durS: 18 }, rt._rs_ex_get(cx, F.samp));
     for (let i = 0; i < 40; i++) check(`${name} after setState, call ${i}`, run(c2, 128));

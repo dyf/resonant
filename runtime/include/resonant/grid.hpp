@@ -1,6 +1,6 @@
 // The simulation grid of an instrument: which cells are inside, the per-cell fields, the row spans the kernels
-// sweep, and a mask texture for drawing. A port of src/engine/grid.js; the
-// outline and the fields are the instrument's geometry, compiled from the instrument language (spec.hpp).
+// sweep, and a mask texture for drawing. The outline and the
+// fields are the instrument's (spec.hpp).
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +11,7 @@
 
 namespace resonant {
 
-/** Cells within this many of the grid's edge are never inside (the stencil's reach; src/lang/lang.js). */
+/** Cells within this many of the grid's edge are never inside (how far a cell's step reaches). */
 inline constexpr unsigned STENCIL_RADIUS = 2;
 
 struct Grid {

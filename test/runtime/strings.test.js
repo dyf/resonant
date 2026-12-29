@@ -9,7 +9,6 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pow2 } from '../../src/engine/math.js';
 import { rt, skip, put, f32, f64, u32, strings } from '../engine.js';
 import { frozen } from '../fixtures/frozen.js';
 
@@ -33,8 +32,8 @@ test('fret lengths: equal temperament', { skip }, () => {
     check(`fret lengths of ${scale}`, L);
     L.forEach((x, i) => assert.ok(Math.abs(x / (scale * 2 ** (-(i - 2) / 12)) - 1) < 1e-14, `fret ${i - 2} of ${scale}`));
   }
-  for (const x of [0.37, -0.81, 2.5, -4 / 6, 1 / 6, 0.6666666666666666, 1e-12]) assert.ok(Object.is(rt._rs_fret_length(-12 * x, 1), pow2((12 * x) / 12)), `2^${x} as src/engine/math.js has it`);
-  for (let k = -3; k <= 3; k++) assert.equal(pow2(k), 2 ** k, `2^${k} exact`);
+  for (const x of [0.37, -0.81, 2.5, -4 / 6, 1 / 6, 0.6666666666666666, 1e-12]) assert.ok(Math.abs(rt._rs_fret_length(-12 * x, 1) / 2 ** x - 1) < 1e-15, `2^${x}`);
+  for (let k = -3; k <= 3; k++) assert.equal(rt._rs_fret_length(-12 * k, 1), 2 ** k, `2^${k} exact`);
 });
 
 test('mode counts, the frets\' tables, the neck, plucking weights and stiffness are as they were', { skip }, () => {

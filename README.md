@@ -8,8 +8,8 @@ It plays live in the browser, the cymbals and hi-hat on the GPU (WebGPU) where t
 (WebAssembly), with every piece vibrating on screen.
 The same engine also renders scores to WAV files, from the command line or from Python.
 
-Each instrument's physics is written once, in a small checked language, and compiled to C and, for the cymbals, the hi-hat
-and a drum of any shape, to a GPU kernel too.
+The engine is C++. The cymbals, the hi-hat and a drum of any shape have GPU kernels too, written by hand beside their C++ and
+tested against it.
 
 ## Play it in the browser
 

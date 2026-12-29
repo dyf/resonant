@@ -7,14 +7,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { INSTRUMENTS } from '../../src/instruments/index.js';
-import { defaultsFor } from '../../src/instruments/controls.js';
+import { GRIDS } from '../../test/grids.js';
 
 const out = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'runtime');
 mkdirSync(out, { recursive: true });
-const lines = Object.values(INSTRUMENTS).map((spec) => {
-  const ui = defaultsFor(spec), { G, R } = spec.grid.cpu, P = spec.setParams(ui, 48000, 4, R);
-  return [spec.id, G, R, ...spec.params.map((n) => P[n])].join(' ');
+const lines = Object.values(GRIDS).map((spec) => {
+  const { G, R } = spec.grid.cpu;
+  return [spec.id, G, R, ...spec.list(spec.setParams({}, 48000, 4, R))].join(' ');
 });
 writeFileSync(join(out, 'bench-params.txt'), lines.join('\n') + '\n');
 console.log(lines.length, 'instruments');

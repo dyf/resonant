@@ -21,8 +21,8 @@ std::size_t paramIndex(const Spec &spec, const std::string &n) {
   return std::size_t(std::find(spec.params.begin(), spec.params.end(), n) - spec.params.begin());
 }
 
-// JavaScript's Math.round, for the values here (non-negative)
-double jsRound(double x) { return std::floor(x + 0.5); }
+/** To the nearest whole number, a half up (none here is negative). */
+double roundHalfUp(double x) { return std::floor(x + 0.5); }
 
 struct After {
   double press1, rub1;
@@ -58,7 +58,7 @@ void rampTo(Excitation &ex, const Spec &spec, const double *P, const double *pre
   for (std::size_t i = 0; i < spec.ramps.size(); i++) {
     const std::size_t p = paramIndex(spec, spec.ramps[i]);
     const double from = stepsChanged || !prev ? P[p] : !old.empty() ? rampAt(old[i], ex.samp) : prev[p];
-    ex.ramps[i] = {from, P[p], ex.samp, ex.samp + std::max(1.0, jsRound(over * fs))};
+    ex.ramps[i] = {from, P[p], ex.samp, ex.samp + std::max(1.0, roundHalfUp(over * fs))};
   }
 }
 
@@ -70,7 +70,7 @@ void packParams(const Spec &spec, const Layout &lay, Excitation &ex, const doubl
   auto setF = [&](int at, double v) { f[std::size_t(at)] = float(v); isU[std::size_t(at)] = false; };
   auto setU = [&](int at, std::uint32_t v) { u[std::size_t(at)] = v; isU[std::size_t(at)] = true; };
 
-  if (spec.stick) {   // a stick stays in the place it landed in (src/engine/stick.js)
+  if (spec.stick) {   // a stick stays in the place it landed in
     for (int h = 0; h < 4; h++) { setF(16 + h * 4, -1e9); setF(16 + h * 4 + 1, 1); }
     for (const Hit &x : ex.hits) {
       const int h = x.slot;

@@ -1,0 +1,38 @@
+{
+ "cymbal at 44100 Hz, 2 steps": {
+  "sha": "087300c97cb5f3beeafa919281ff75ed"
+ },
+ "cymbal at 48000 Hz, 1 steps": {
+  "sha": "796a4e91b797b1fc292fda980ed30274"
+ },
+ "cymbal at 48000 Hz, 4 steps": {
+  "sha": "14286a0e9142bf748726857a2722ecb5"
+ },
+ "cymbal at 96000 Hz, 3 steps": {
+  "sha": "65bf47ce9e315af685b10deabe161815"
+ },
+ "drum at 44100 Hz, 2 steps": {
+  "sha": "c65b0ab68277b5cb00101970a069687c"
+ },
+ "drum at 48000 Hz, 1 steps": {
+  "sha": "7d2808e2bbe8ad63be804f91cbd27308"
+ },
+ "drum at 48000 Hz, 4 steps": {
+  "sha": "dcade5eea92c8a1cf89b3ba0baa5258e"
+ },
+ "drum at 96000 Hz, 3 steps": {
+  "sha": "68f70ed86067a8f8a20b2850bc79960b"
+ },
+ "hihat at 44100 Hz, 2 steps": {
+  "sha": "92dbd8d8042e34d310067c28d209bc46"
+ },
+ "hihat at 48000 Hz, 1 steps": {
+  "sha": "6610eab53260f35c95b851423d9aed7a"
+ },
+ "hihat at 48000 Hz, 4 steps": {
+  "sha": "d006ffe5d76e4a335d91bac2fe30e842"
+ },
+ "hihat at 96000 Hz, 3 steps": {
+  "sha": "0391a9df207c6b8dda622a2e394c7528"
+ }
+}

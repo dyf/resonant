@@ -1,8 +1,6 @@
 // The parameter block a grid kernel reads, and the excitation that fills it: hits, the finger, the actuator,
-// ramped parameters. A port of src/engine/params.js; the block's layout is the
-// one the C and WGSL kernels declare (src/engine/c.js: p_Params).
-//
-// Arithmetic is in double, in the JavaScript's order, so the block comes out the same (test/runtime).
+// ramped parameters. The block's layout is the one the steps declare (grid_state.hpp; runtime/gpu/*.wgsl $In).
+// Arithmetic is in double.
 #pragma once
 #include <cstddef>
 #include <cstdint>

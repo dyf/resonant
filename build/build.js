@@ -9,19 +9,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
-import { INSTRUMENTS } from '../src/instruments/index.js';
 import { writeKitData } from './kit-data.js';
-import { jsSource } from '../src/lang/geometry.js';
-import { jsSource as controlSource } from '../src/lang/control.js';
-import { kick } from '../src/instruments/kick.js';
-import { tom } from '../src/instruments/tom.js';
-import { snare } from '../src/instruments/snare.js';
 import { buildRuntime } from './runtime.js';
-
-// every instrument's geometry as JavaScript, precompiled: the bundles then carry no language compiler (geometry.js)
-const GEOMETRY = JSON.stringify(Object.fromEntries([...Object.values(INSTRUMENTS), snare, kick, tom].map((s) => [s.id, jsSource(s)])));
-// and their controls as physics (src/lang/control.js)
-const CONTROL = JSON.stringify(Object.fromEntries(Object.values(INSTRUMENTS).map((s) => [s.id, controlSource(s)])));
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -30,14 +19,13 @@ async function bundle(entry, dev) {
     entryPoints: [join(root, entry)], bundle: true, format: 'iife', write: false, target: 'es2022',
     // the page's module (Emscripten's JavaScript) also runs in Node, behind checks the browser never passes
     external: ['module', 'node:*', 'fs', 'path', 'url', 'crypto', 'worker_threads'], logOverride: { 'empty-import-meta': 'silent' },
-    define: { __DEV__: String(dev), 'globalThis.__RESONANT_GEOMETRY__': GEOMETRY, 'globalThis.__RESONANT_GEOMETRY_BUILT__': 'true',
-      'globalThis.__RESONANT_CONTROL__': CONTROL, 'globalThis.__RESONANT_CONTROL_BUILT__': 'true' }, minifySyntax: !dev, legalComments: 'none',
+    define: { __DEV__: String(dev) }, minifySyntax: !dev, legalComments: 'none',
   });
   return r.outputFiles[0].text.replaceAll('</script', '<\\/script');
 }
 
 export async function build() {
-  writeKitData(dist);   // the instruments as data, for the C++ runtime (build/kit-data.js)
+  writeKitData(dist);
   await buildRuntime(['wasm']);   // dist/runtime/engine.wasm, engine-page.mjs (and the tests' module)
   const wasm = readFileSync(join(dist, 'runtime', 'engine.wasm'));
   const template = readFileSync(join(root, 'src/app/ui.html'), 'utf8');
