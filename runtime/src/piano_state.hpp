@@ -1,28 +1,17 @@
-// The piano's state (resonant/piano.hpp): private to piano.cpp, which sets it up and plays it, and piano_look.cpp, which is
-// compiled as the kernels are. The step itself is written in the language (src/piano/step.js; dist/kit_programs.h).
+// The piano's state (resonant/piano.hpp): private to piano.cpp, which sets it up and plays it, and piano_step.cpp and
+// piano_look.cpp, which are compiled as the kernels are.
 #pragma once
 #include <array>
 #include <cstdint>
-#include <new>
 #include <vector>
+
+#include "floats.hpp"
 
 namespace resonant {
 
 inline constexpr unsigned PIANO_NODES = 9, PIANO_LONG = 8;   // where the bridges are joined to the board; lengthwise modes a string
 inline constexpr unsigned PIANO_STRETCH = 96;                // the overtones that stretch a string
 inline constexpr unsigned PIANO_EVERY = 64;                  // samples between looks at the dampers
-
-/** Floats that start on a cache line, so that no eight of them lie across two. */
-template <class T> struct OnLine {
-  using value_type = T;
-  static constexpr std::align_val_t LINE{64};
-  OnLine() = default;
-  template <class U> OnLine(const OnLine<U> &) {}
-  T *allocate(std::size_t n) { return static_cast<T *>(::operator new(n * sizeof(T), LINE)); }
-  void deallocate(T *p, std::size_t) { ::operator delete(p, LINE); }
-  bool operator==(const OnLine &) const = default;
-};
-using Floats = std::vector<float, OnLine<float>>;
 
 /** The overtones of every form of every key, a value each. Their lines are padded to eights, with ones that never move. */
 struct PianoTones {
@@ -62,6 +51,14 @@ struct PianoHammer {
   double head, vh, speed;
   std::array<double, 3> f{};
 };
+struct PianoRow {    // a key's strings as the step goes through them, those that still sound
+  unsigned at, len, lines, act, node;
+  double share;
+};
+struct PianoLong {   // a string that stretches as it swings: its first tone, and how many stretch it
+  PianoKey *key;
+  unsigned string, at, n;
+};
 struct PianoState {
   double fs = 0, h = 0, feltLoss = 0, lever = 0, land = 0.1, up = 0;   // up: the sustain pedal
   bool sostenuto = false, soft = false;
@@ -74,7 +71,12 @@ struct PianoState {
   std::vector<PianoHammer> hammers;
   std::array<double, PIANO_NODES * PIANO_NODES> Phi{}, S{}, inv{};
   double wasM = 0, wasS = 0;
+  std::vector<PianoRow> rows;      // a run's (pianoSteps), kept for their room
+  std::vector<PianoLong> longs;
 };
+
+/** n samples, nothing played within them. */
+void pianoSteps(PianoState &s, unsigned n, float *mid, float *side);
 
 /** k1 and k2 of a form's modes at the key's damper level. */
 void pianoDamp(PianoState &s, const PianoKey &k, const PianoForm &f);

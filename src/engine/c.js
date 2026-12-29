@@ -2,10 +2,6 @@ import { compileInstrument, emit } from '../lang/lang.js';
 import { layout } from './params.js';
 import { contactSolve, PRESS_APART } from './contact.js';
 import { ROD, PUSH, FINGER, SIN_SERIES, EXP_SERIES } from './laws.js';
-import { PROGRAM_C, emitProgramC } from '../lang/program.js';
-import { PIANO } from '../piano/step.js';
-import { DRUM, SNARE } from '../drums/step.js';
-import { BASS, GUITAR } from '../strings/step.js';
 import { cCoupling } from './coupling.js';
 import { cStick } from './stick.js';
 import { cShell } from './shell.js';
@@ -377,5 +373,5 @@ ${spec.carries.map((c) => `#undef C_${c}`).join('\n')}
 
 /** Full C translation unit for all instruments. cfgs: {id: {G, GMAX}} */
 export function genCProgram(instruments, cfgs) {
-  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n') + PROGRAM_C + [DRUM, SNARE, BASS, GUITAR, PIANO].map(emitProgramC).join('');
+  return C_PRELUDE + Object.values(instruments).map((s) => genC(s, cfgs[s.id])).join('\n');
 }

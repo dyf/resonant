@@ -77,7 +77,7 @@ struct Inspection {
   std::string engine;        // grid, modes, asleep
   unsigned G = 0;            // u, up, e: G x G, row by row (a grid instrument's grid; the kick's drawing grid)
   std::vector<float> u, up, e;          // displacement now and a step before, and the energy (a grid instrument)
-  std::map<std::string, std::vector<float>> arrays;   // a program's state arrays by name (kick, toms, strings)
+  std::map<std::string, std::vector<float>> arrays;   // its state's arrays by name (kick, toms, strings)
   std::map<std::string, double> values;               // and its scalar states
   std::vector<std::vector<float>> strings;            // a string instrument: each string's shape, bridge to fret
 };

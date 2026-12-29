@@ -1,84 +1,42 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compile } from '../../src/lang/neutral.js';
-import { DRUM } from '../../src/drums/step.js';
 import { skip, DrumEngine, drum as twoHeads } from '../engine.js';
+import { defaultsFor } from '../../src/instruments/controls.js';
+import { kick } from '../../src/instruments/kick.js';
 import { maxAbs } from './helpers.js';
 
-test('the neutral language, written as C', () => {
-  const code = 'let a = max(x, 1e-30); var b = 0.5*a; repeat (30) { b += 1.0; if (b > f(N)) { break; } } buf[idx(b)] = a;';
-  const names = { x: 'f', N: 'i', buf: 'f[]' };
-  const c = compile(code, { names });
-  assert.match(c, /const float a = pa_max\(x, 1e-30f\);/);
-  assert.match(c, /float b = 0\.5f \* a;/);
-  assert.match(c, /for \(unsigned it0_ = 0u; it0_ < 30u; it0_\+\+\)/);
-  assert.match(c, /\(\(float\)\(N\)\)/);
-  assert.match(c, /buf\[\(\(unsigned\)\(b\)\)\] = a;/);
-});
-
-test('the neutral language: mistakes are errors, with where they are', () => {
-  const bad = (code, re) => assert.throws(() => compile(code, { names: { x: 'f', N: 'i', buf: 'f[]' }, refs: ['u', 'up'], where: 'test' }), re);
-  bad('let a = y;', /unknown name 'y' \(line 1, column 9\)/);
-  bad('let a = x; a = 1.0;', /'a' is a let/);
-  bad('let a = max(x);', /max takes 2 arguments, not 1/);
-  bad('let a = x + N;', /mixes a float and an index/);
-  bad('buf[x] = 1.0;', /index of 'buf' must be a whole number/);
-  bad('if (x) { }', /condition of an if/);
-  bad('break;', /break outside a repeat/);
-  bad('let a = x * 2.0', /expected ';'/);
-  bad('let a = sin(x);', /unknown function 'sin'/);
-  bad('@q = 1.0;', /no per-mode value '@q'/);
-});
-
-test('the drum\'s program takes a stroke and its release as events', () => {
-  assert.deepEqual(DRUM.events.map((e) => [e.name, e.args]), [['stroke', ['sV', 'sHold', 'land']], ['release', []]]);
-});
-
-/** The kick's program (drum2) in the engine, its beater and both mics set, to drive directly. */
-function drum(ui = { tension: 0.4, damp: 0.3, hard: 0.55, reso: 0.2, port: 0 }) {
-  const kick = twoHeads('kick'), m = kick.model(ui), e = new DrumEngine();
-  e.setModel(m); e.setBeater(kick.beater(ui.hard)); e.setOutside({ front: 1, top: 1 });
-  return { m, c: e.c };
+/** The kick in the engine, its beater and both mics set. */
+function drum() {
+  const its = twoHeads('kick'), ui = defaultsFor(kick), m = its.model(ui), e = new DrumEngine();
+  e.setModel(m); e.setBeater(its.beater(ui.hard)); e.setOutside({ front: 1, top: 1 });
+  return { m, e };
 }
 
-test('a stroke landing somewhere new mid-batch is the same as moving there before it', { skip }, () => {
+test('a stroke lands where the beater is, and rings the same wherever the runs are cut', { skip }, () => {
   const n = 3000, at = 700;
-  const a = drum(), w = a.m.strikeWeights(0.6);
-  a.c.run(at);
-  a.c.array('KINn').set(w);
-  const A = { inside: Float32Array.from(a.c.run(n, [{ name: 'stroke', at: 0, args: { sV: 1.2, land: 1 } }]).inside) };
-  const b = drum();
-  b.c.run(at);
-  b.c.array('KIN').set(w);
-  const B = b.c.run(n, [{ name: 'stroke', at: 0, args: { sV: 1.2 } }]);
-  assert.ok(maxAbs(A.inside) > 1);
-  assert.deepEqual(Array.from(A.inside), Array.from(B.inside));
-  // ...and an event at sample k of a batch is the same as one at the start of the next
-  const c = drum();
-  const C = Float32Array.from(c.c.run(at + n, [{ name: 'stroke', at, args: { sV: 1.2 } }]).inside);
-  const d = drum(); d.c.run(at);
-  const D = d.c.run(n, [{ name: 'stroke', at: 0, args: { sV: 1.2 } }]).inside;
-  assert.deepEqual(Array.from(C.subarray(at)), Array.from(D));
+  const go = (how, cuts) => {
+    const { m, e } = drum(), out = [];
+    e.run(at); how?.(m, e); e.stroke(1.2);
+    for (const c of cuts) out.push(...e.run(c).inside);
+    e.close();
+    return out;
+  };
+  const centre = go(null, [n]), edge = go((m, e) => e.setKin(m.strikeWeights(0.6)), [n]);
+  assert.ok(maxAbs(centre) > 1 && maxAbs(edge) > 1);
+  assert.notDeepEqual(edge, centre);
+  assert.deepEqual(go(null, [1, 128, 871, 2000]), centre);
 });
 
 test('a held stroke and its release: the beater stays in, then comes back', { skip }, () => {
-  const { c } = drum();
-  c.run(4800, [{ name: 'stroke', at: 0, args: { sV: 1.5, sHold: 40 } }]);
-  assert.ok(c.get('Fc') > 20, `held: ${c.get('Fc')} N`);
-  c.run(4800, [{ name: 'release', at: 0 }]);
-  assert.equal(c.get('Fc'), 0);
-  assert.ok(c.get('zb') < 0);
+  const { e } = drum();
+  e.stroke(1.5, 40);
+  assert.ok(e.holding);
+  e.run(4800);
+  assert.ok(e.beaterState.Fc > 20, `held: ${e.beaterState.Fc} N`);
+  e.release();
+  assert.ok(!e.holding);
+  e.run(4800);
+  assert.equal(e.beaterState.Fc, 0);
+  assert.ok(e.beaterState.zb < 0);
+  e.close();
 });
-
-test('events in one batch run in sample order, several of a kind', { skip }, () => {
-  // a stroke, a release, a second stroke: as three batches cut at those samples
-  const ev = [{ name: 'stroke', at: 2000, args: { sV: 1 } }, { name: 'stroke', at: 100, args: { sV: 2, sHold: 30 } }, { name: 'release', at: 900 }];
-  const a = drum(), A = Float32Array.from(a.c.run(4000, ev).inside);
-  const b = drum(), parts = [];
-  b.c.run(100);
-  parts.push(Float32Array.from(b.c.run(800, [ev[1]].map((e) => ({ ...e, at: 0 }))).inside));
-  parts.push(Float32Array.from(b.c.run(1100, [{ name: 'release', at: 0 }]).inside));
-  parts.push(Float32Array.from(b.c.run(2000, [{ name: 'stroke', at: 0, args: { sV: 1 } }]).inside));
-  assert.deepEqual(Array.from(A.subarray(100)), parts.flatMap((x) => Array.from(x)));
-});
-

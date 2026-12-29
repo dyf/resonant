@@ -11,9 +11,9 @@ natively.
 
 | part | where | what it does |
 |---|---|---|
-| **the instruments' steps** | `src/instruments`, `src/drums`, `src/strings`, `src/piano`, `src/engine` | the physics of one time step of each instrument, in a small language |
-| **the compiler** | `src/lang`, `src/engine`, `build` | turns those steps into C and, for the grids, into GPU code (WGSL), and the controls and the kit into data |
 | **the engine** | `runtime/src`, `runtime/include/resonant` | builds each instrument's model, runs its steps, mixes the voices, reads scores |
+| **the grids' steps** | `src/instruments`, `src/engine` | the physics of one time step of each cymbal, in a small language |
+| **their compiler** | `src/lang`, `src/engine`, `build` | turns those steps into C and into GPU code (WGSL), and the controls and the kit into data |
 | **the page** | `src/app`, `src/cpu` | controls, picture, input and the clock, round the engine |
 | **the Python package** | `python/resonant`, `runtime/python` | the `resonant` module and command |
 | **the fitting tools** | `fit` | search an instrument's physical values against recordings |
@@ -29,13 +29,14 @@ round it, for the CPU (`src/engine/c.js`) and for the GPU (`src/engine/wgsl*.js`
 stick, the contact between the hi-hat's two, the air, the stretching) is in files of its own in `src/engine`.
 
 **Whole steps** (the kick, toms, snare, bass, guitar and piano). The instrument is a set of modes that meet things: a
-beater, a fret, a hammer. Its whole time step is one program (`src/lang/program.js`), compiled to one C function. These run
-on the CPU only, where one thread outran a GPU ([instruments.md](instruments.md), "Playing a kit").
+beater, a fret, a hammer. Its whole time step is C++ (`drum_step.cpp`, `drum_wires_step.cpp`, `string_step.cpp` and `piano_step.cpp`
+in `runtime/src`), on a plain struct of its state (`drum_state.hpp` and so on). These run on the CPU only, where one thread outran a
+GPU ([instruments.md](instruments.md), "Playing a kit").
 
 Which to use: a grid if the whole surface matters at every instant and pushes back on itself, as a thin
 plate's does when it is struck hard; whole steps if a few hundred modes describe it.
 
-The physics is written once. Where the C and the GPU code work something out the same way, it is a *law*
+The grids' physics is written once. Where the C and the GPU code work something out the same way, it is a *law*
 (`src/engine/laws.js`): a few lines in the language that both take in. Where they use different methods, because
 each is quick only where it runs, the source says why, and a case in `test/runtime/gpu.test.js` compares the two.
 
@@ -47,7 +48,7 @@ each is quick only where it runs, the source says why, and a case in `test/runti
 3. **The voice** (`voices.cpp`; on the GPU `gpu_voices.cpp`) turns it into physical terms, such as a stick's speed and
    place or a finger on a string, and sends that as a message with its time.
 4. **The simulating voice** (`sim.cpp`) gets the message, and at its sample gives it to the instrument's engine:
-   `core.cpp` for the grids, `drum_engine.cpp`, `strings.cpp`, `piano.cpp`. That runs the compiled step, sample by sample.
+   `core.cpp` for the grids, `drum_engine.cpp`, `strings.cpp`, `piano.cpp`. That runs the step, sample by sample.
 5. **A microphone, a pickup or an amp** makes a signal of the motion (`ears.cpp`, `dsp.cpp`, or the instrument's own model),
    and it is resampled to the output's rate.
 6. **The mixer** (`mixer.cpp`) adds the voices up at their levels and places, and the master bus finishes the mix.
@@ -79,8 +80,9 @@ Both backends, the page's controls and the tests that go through every grid pick
 
 The bass and guitar are a good model to follow.
 
-1. **The step**: `src/<name>/step.js`, a program. Add it to the lists in `src/engine/c.js` (`genCProgram`) and
-   `build/kit-data.js` (`PROGRAMS`).
+1. **The step**: `runtime/src/<name>_step.cpp`, on a struct of its state. List it in the `steps` library in
+   `runtime/CMakeLists.txt`, which compiles it as the kernels are: wide vectors, and sums in any order. `step.hpp` has what
+   the steps share.
 2. **The description**: add it to `all` in `build/kit-data.js` and `ALL_INSTRUMENTS` in `src/app/engine.js`.
 3. **The model**: a header and a source in `runtime` that work out what the step runs on (modes, masses, losses)
    from physical values, and an engine that plays it. List the source in `runtime/CMakeLists.txt`.

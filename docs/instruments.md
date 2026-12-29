@@ -73,7 +73,7 @@ The kick's two-head model (below) at a 14" snare's size (`instruments/snare.js`)
 film (0.07 mm), the air between them, and 20 steel wires lying across the bottom one. Its values were fitted to one recorded snare
 (Virtuosity Drums), struck hard and softly with its wires on and thrown off: one drum for all four strokes.
 
-- **Wires** (`src/drums/wires.js`, `wireModel` in `runtime/src/drum_wires.cpp`). Each is a string of its own, 24 cm long with 28
+- **Wires** (`runtime/src/drum_wires_step.cpp`, `wireModel` in `runtime/src/drum_wires.cpp`). Each is a string of its own, 24 cm long with 28
   points along it, tuned to about 29 Hz and a little unlike its neighbours, its ends held 0.03 mm past the head by the strainer, so that it
   presses on the head. A point can push the head but never pull it. The head throws the wires off and they slap back, all along their
   length and never quite together: the buzz, louder and longer the harder the stroke. Nothing adds noise: it is all contact.
@@ -120,7 +120,7 @@ what the fit settled on, not a measurement. The recordings themselves are not in
 - **The mic inside**, 17 cm off the batter, hears the pressure in the shell from the air's own modes, and above 1.5 kHz the
   batter itself (Rayleigh's integral, with the time sound takes from each point of the head). It is a real mic, not a
   perfect one: its diaphragm stands on a spring and the air leaks round behind it, so it loses the lowest tones, two
-  first-order high-passes at 37 Hz (`src/drums/step.js`, `micCut`). That is a fitted property of the microphone, not of
+  first-order high-passes at 37 Hz (`runtime/src/drum_step.cpp`, `micCut`). That is a fitted property of the microphone, not of
   the drum: the drum itself pushes more air at 10 to 30 Hz than the recording holds.
 - **The mic in front** is the far field of both heads 1 m away, the batter delayed by the shell and, as it faces the other way,
   heard only as far as its sound bends round the rim: less by 1/ka.
@@ -285,8 +285,8 @@ pickups; the stiffness is held to what the recordings measure. Slap and pop, and
   wide swing sounds brighter, and the strings' heights set their balance. Then the coils' resonance with the cable
   (the tone knob; its default is the fitted coil), a preamp
   that saturates smoothly, and a cabinet. The amp is C (`dsp/dsp.c`): in the voice's thread.
-- **Engine:** the `bass` program (`src/strings/step.js`), on the CPU (about 24× real time in a thread). The host computes a string's tables for each fret in double precision and
-  writes them to the engine's next arrays before the batch whose event switches to them.
+- **Engine:** `runtime/src/strings.cpp` and its step, `string_step.cpp`, on the CPU (about 24× real time in a thread). A string's tables for a fret are
+  worked out in double precision when the change is asked for, and the string goes on with them from its sample.
 - **Pitch in float32:** every mode advances as u' = 2u − u_prev − K1 u + K2 u_prev, K1 = 2 − 2R cos ωh and
   K2 = 1 − R² kept apart from the 2 and the 1: stored as A1 = 2 − K1 they lose the low modes' pitch to
   rounding (cents at 40 Hz). The C compiler is kept from folding it back (`pa_step`).
@@ -337,7 +337,7 @@ to 12 kHz. All six are fitted as the bass's are, to a real guitar's open strings
 ## The piano
 
 A 2 m grand: 88 keys, their hammers, 230 strings, two bridges, a soundboard, dampers and three pedals, heard by two microphones
-over the strings (`runtime/src/piano.cpp`; the step, `src/piano/step.js`, in the language). It plays on the CPU only (below). Everything is fitted to one real
+over the strings (`runtime/src/piano.cpp`; the step, `piano_step.cpp`). It plays on the CPU only (below). Everything is fitted to one real
 piano (a Yamaha C5: [fitting.md](fitting.md), and [headless.md](headless.md) for how close it is).
 
 - **Hammers:** a weight of 10 g in the bass to 5 in the treble flies at its strings, and its felt pushes back as a power of how far it is
@@ -372,7 +372,7 @@ Not modelled: the lid (it is off), the noise of the pedals and of keys coming ba
 ## Playing a kit
 
 Every instrument that has been played stays alive as a **voice** (in the engine's session), whichever engine runs it:
-a grid, or a program (the two-head drums, the strings, the piano). Every kind has a CPU voice (`runtime/src/voices.cpp`), whose simulating side (`runtime/src/sim.cpp`)
+a grid, or modes with a step of their own (the two-head drums, the strings, the piano). Every kind has a CPU voice (`runtime/src/voices.cpp`), whose simulating side (`runtime/src/sim.cpp`)
 runs in a worker or the worklet; the grids have a GPU voice too (`gpu_voices.cpp`). The others are a few hundred modes that
 meet several times a sample, which one CPU thread plays far faster than a GPU ("Only the grids on the GPU", below).
 The kit's pieces are listed in `src/core/kit.js`: each is an instrument with a preset (the crash and ride are both

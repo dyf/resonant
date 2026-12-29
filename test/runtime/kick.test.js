@@ -1,16 +1,14 @@
 /**
- * The C++ runtime's programs and two-head drums (runtime/src/program.cpp, drum_model.cpp). Needs npm run runtime.
+ * The C++ runtime's two-head drums (runtime/src/drum_model.cpp, drum_engine.cpp, drum_step.cpp). Needs npm run runtime.
  *
- * To the bit: every program's block layout, against the build's; and as the JavaScript had them, frozen before it went
+ * To the bit, as they were, frozen
  * (test/fixtures/kick.json, kick-engine.json): the kick's, toms' and snare's models (modes, air, coupling, coefficients,
  * mics, room, the wires) over their controls, where strokes land, the close mic's turns, the drawing's shapes, and the
- * engine (the whole block of the drum2 program, or the snare's snare2) through strokes, held strokes, releases,
+ * engine (all of its state) through strokes, held strokes, releases,
  * retunings that carry the motion over, and resets.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cLayout } from '../../src/lang/program.js';
-import { PROGRAMS } from '../../build/kit-data.js';
 import { sin, cos, exp } from '../../src/engine/math.js';
 import { kick } from '../../src/instruments/kick.js';
 import { tom } from '../../src/instruments/tom.js';
@@ -20,22 +18,11 @@ import { buildGrid } from '../../src/engine/grid.js';
 import { rt, skip, put, f32, u32, drum, plainDrum } from '../engine.js';
 import { frozen } from '../fixtures/frozen.js';
 
-const str = (s) => rt.stringToNewUTF8(s);
 function cppGrid(grid) {
   const p = put(grid.ix, Uint32Array), g = rt._rs_grid_from(grid.G, grid.R, p, grid.ix.length);
   rt._free(p);
   return g;
 }
-test('the programs\' blocks are laid out alike', { skip }, () => {
-  for (const a of PROGRAMS) {
-    const L = cLayout(a), id = str(a.id), at = (n) => { const s = str(n), w = rt._rs_program_word(id, s); rt._free(s); return w; };
-    assert.equal(at('header'), L.header, `${a.id}: header`);
-    for (const [n, w] of Object.entries(L.words)) assert.equal(at(n), w, `${a.id}: ${n}`);
-    assert.equal(at('nothing'), -1);
-    rt._free(id);
-  }
-});
-
 test('the portable sin, cos and exp agree, and are those of fdlibm', { skip }, () => {
   let seed = 99;
   const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
@@ -97,14 +84,14 @@ test('where strokes land, the close mic\'s turns and the drawing are as they wer
   });
 });
 
-/** The engine's whole block (its program's), to check. */
-function block(c) {
-  const words = rt._malloc(4), p = rt._rs_drume_block(c, words), n = u32(words, 1)[0];
-  rt._free(words);
-  return u32(p, n).slice();
+/** All of the engine's state, to check. */
+function state(c) {
+  const pn = rt._malloc(4), p = rt._rs_drume_state(c, pn), n = u32(pn, 1)[0];
+  rt._free(pn);
+  return f32(p, n).slice();
 }
 
-test('the engine plays as the JavaScript did: strokes, holds, retunings, resets', { skip }, () => {
+test('the engine plays as it did: strokes, holds, retunings, resets', { skip }, () => {
   const check = frozen('kick-engine');
   let run = 0;
   for (const [spec, first, second] of [[kick, 1, 2], [tom, 5, 6], [snare, 7, 8], [snare, 8, 9]]) {
@@ -118,12 +105,12 @@ test('the engine plays as the JavaScript did: strokes, holds, retunings, resets'
       for (const x of inside) peak = Math.max(peak, Math.abs(x));
       check(`${what}: inside`, inside);
       check(`${what}: front`, f32(fro, n).slice());
-      if (batch % 4 === 0) check(`${what}: block`, block(c));
+      if (batch % 4 === 0) check(`${what}: state`, state(c));
       check(`${what}: holding, beater`, [rt._rs_drume_holding(c), rt._rs_drume_beater(c, 0), rt._rs_drume_beater(c, 1)]);
     };
     const weights = (w, set) => { if (!w) return; const p = put(w, Float32Array); set(p, w.length); rt._free(p); };
     rt._rs_drume_set_model(c, A.h);
-    check(`${id}: loaded`, block(c));
+    check(`${id}: loaded`, state(c));
     const b = its.beater(0.55);
     rt._rs_drume_set_beater(c, b.K, b.p, b.lam);
     rt._rs_drume_stroke(c, its.speed(1), 0);
@@ -138,7 +125,7 @@ test('the engine plays as the JavaScript did: strokes, holds, retunings, resets'
     for (let i = 0; i < 4; i++) play(700);
     // retuned while it rings: the motion carries over
     rt._rs_drume_set_model(c, B.h);
-    check(`${id}: retuned`, block(c));
+    check(`${id}: retuned`, state(c));
     for (let i = 0; i < 6; i++) play(333);
     rt._rs_drume_stroke(c, its.speed(0.3), 0);
     rt._rs_drume_release(c);
@@ -153,7 +140,7 @@ test('the engine plays as the JavaScript did: strokes, holds, retunings, resets'
       rt._free(out); rt._rs_drum_display_free(hd); rt._rs_grid_free(g);
     }
     rt._rs_drume_reset(c);
-    check(`${id}: reset`, block(c));
+    check(`${id}: reset`, state(c));
     rt._rs_drume_stroke(c, its.speed(0.8), 0);
     for (let i = 0; i < 3; i++) play(1024);
     assert.ok(peak > 1 && Number.isFinite(peak), `${id} made a sound (${peak} Pa)`);

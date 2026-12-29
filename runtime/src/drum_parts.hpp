@@ -17,7 +17,6 @@ inline constexpr double PI = std::numbers::pi;
 inline constexpr unsigned MMAX = 40;
 inline constexpr double XMAX = 520;
 inline constexpr double LOW = 20;   // shapes with j below this feel the lugs; the finer ones mix too little to hear (0.2-0.5 dB, no pitch)
-inline constexpr unsigned WIRED_MOST = 4096;   // the bottom head's shapes the wires' kernel has room for (src/drums/wires.js eu)
 
 /** JavaScript's Math.round: the nearest integer, halves up. */
 inline double jsRound(double x) {

@@ -255,15 +255,11 @@ export class StringEngine {
   setModel(m) { rt._rs_stre_set_model(this.e, m.h); this.m = m; }
   /** Each string's modes (as its model has them), and its fret as it is now. */
   get model() { const { Ns, starts } = this.m; return { Ns, starts, frets: Ns.map((_, s) => rt._rs_stre_fret_of(this.e, s)) }; }
-  /** The program's arrays (live views) and scalars by name. */
-  get c() {
-    const e = this.e;
-    return {
-      array(name) { const pn = rt._malloc(4); try { const p = withStr(name, (s) => rt._rs_stre_array(e, s, pn)); return f32(p, u32(pn, 1)[0]); } finally { rt._free(pn); } },
-      set(name, v) { withStr(name, (s) => rt._rs_stre_set(e, s, v)); },
-      get(name) { return withStr(name, (s) => rt._rs_stre_get(e, s)); },
-    };
-  }
+  /** Its strings' modes as they move (a live view), all of its state, and what a test changes: how stiff the frets are, how far the bridge gives. */
+  get u() { const pn = rt._malloc(4); try { const p = rt._rs_stre_u(this.e, pn); return f32(p, u32(pn, 1)[0]); } finally { rt._free(pn); } }
+  get state() { return counted((pn) => rt._rs_stre_state(this.e, pn)); }
+  frets(stiffness) { rt._rs_stre_frets(this.e, stiffness); }
+  give(give) { rt._rs_stre_give(this.e, give); }
   /** Changes waiting (only their count). */
   get events() { return { length: rt._rs_stre_pending(this.e) }; }
   fret(s, fret, at = 0) { rt._rs_stre_fret(this.e, s, fret, at); }
@@ -367,27 +363,6 @@ export class DrumEngine {
     return { inside: f32(this.buf, n).slice(), front: f32(this.buf + 4 * n, n).slice() };
   }
   get beaterState() { return { Fc: rt._rs_drume_beater(this.e, 0), zb: rt._rs_drume_beater(this.e, 1) }; }
-  /**
-   * The drum2 program under it, driven directly: array(name) (a live view), get, set, and run(n, events) with
-   * events as the program takes them ({ name, at, args }), giving { inside, front }.
-   */
-  get c() {
-    const e = this.e;
-    return {
-      array(name) { const pn = rt._malloc(4); try { const p = withStr(name, (s) => rt._rs_drume_array(e, s, pn)); return f32(p, u32(pn, 1)[0]); } finally { rt._free(pn); } },
-      set(name, v) { withStr(name, (s) => rt._rs_drume_aset(e, s, v)); },
-      get(name) { return withStr(name, (s) => rt._rs_drume_aget(e, s)); },
-      run(n, events = []) {
-        const text = [...events].sort((a, b) => a.at - b.at)
-          .map((ev) => [ev.name, ev.at, ...Object.entries(ev.args ?? {}).flat()].join(' ')).join('\n');
-        const out = rt._malloc(8 * n);
-        try {
-          withStr(text, (s) => rt._rs_drume_asm_run(e, n, s, out));
-          return { inside: f32(out, n).slice(), front: f32(out + 4 * n, n).slice() };
-        } finally { rt._free(out); }
-      },
-    };
-  }
   close() { rt._rs_drume_free(this.e); if (this.buf) rt._free(this.buf); }
 }
 // ---- the offline renderer (runtime/src/offline.cpp, CPU voices)

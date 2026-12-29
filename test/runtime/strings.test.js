@@ -3,8 +3,8 @@
  *
  * To the bit, as the JavaScript had them, frozen before it went (test/fixtures/strings.json): fret lengths, mode counts,
  * the frets' shared tables, the neck, plucking weights, the bass's and guitar's models over frets, rates and the tables'
- * options (and changed instruments), and the engine (the program's whole block and the pickups) through plucks,
- * hammer-ons, a string changed twice in a run, damping, bends with vibrato, slides, more events than a batch takes,
+ * options (and changed instruments), and the engine (all of its state and the pickups) through plucks,
+ * hammer-ons, a string changed twice in a run, damping, bends with vibrato, slides, many changes in a run,
  * changes waiting past a run, retabling every string, runs longer than a batch, and the strings' shapes.
  */
 import { test } from 'node:test';
@@ -89,14 +89,14 @@ test('the bass\'s and guitar\'s models are as they were', { skip }, () => {
   assert.ok(inert > 0, 'some modes inert (above a quarter of the rate)');
 });
 
-/** The engine's whole block (the program's), to check. */
-function block(c) {
-  const words = rt._malloc(4), p = rt._rs_stre_block(c, words), n = u32(words, 1)[0];
-  rt._free(words);
-  return u32(p, n).slice();
+/** All of the engine's state, to check. */
+function state(c) {
+  const pn = rt._malloc(4), p = rt._rs_stre_state(c, pn), n = u32(pn, 1)[0];
+  rt._free(pn);
+  return f32(p, n).slice();
 }
 
-test('the engine plays as the JavaScript did: plucks, hammer-ons, damping, bends, slides, retabling', { skip }, () => {
+test('the engine plays as it did: plucks, hammer-ons, damping, bends, slides, retabling', { skip }, () => {
   for (const [what, make, nf] of INSTRUMENTS.slice(0, 2).concat([INSTRUMENTS[3]])) {
     const I = make(), S = I.S, fs = 48000;
     const c = rt._rs_stre_new(), out = rt._malloc(4 * 20000);
@@ -109,16 +109,16 @@ test('the engine plays as the JavaScript did: plucks, hammer-ons, damping, bends
       const b = f32(out, n).slice();
       for (const x of b) peak = Math.max(peak, Math.abs(x));
       check(`${w}: pickup`, b);
-      check(`${w}: block`, block(c));
+      check(`${w}: state`, state(c));
       check(`${w}: waiting, frets, betas`, [rt._rs_stre_pending(c), ...frets(), ...Array.from({ length: S }, (_, s) => rt._rs_stre_beta(c, s))]);
     };
     const pluck = (s, x, width, angle, force, time, at) => rt._rs_stre_pluck(c, s, x, width, angle, force, time, s % 2 ? 0 : 2.5e-3, at);
     load();
-    check(`${what}: loaded`, block(c));
+    check(`${what}: loaded`, state(c));
     // a strum, string by string
     for (let s = 0; s < S; s++) pluck(s, 0.1 + 0.01 * s, 0.012, 1 - 0.1 * s, 3 + s, 0.012, 40 * s);
     for (const n of [128, 37, 500, 1]) play(n);
-    // a hammer-on and a pull-off on one string in one run (the second waits for the first), damping another
+    // a hammer-on and a pull-off on one string in one run, damping another
     rt._rs_stre_fret(c, 1, 5, 10);
     pluck(1, 0.15, 0.012, 1.2, 5, 0.012, 10);
     rt._rs_stre_fret(c, 1, 7, 90);
@@ -141,23 +141,23 @@ test('the engine plays as the JavaScript did: plucks, hammer-ons, damping, bends
     pluck(0, 0.12, 0.012, 1.2, 4, 0.012, 30);
     pluck(1, 0.12, 0.012, 1.2, 2, 0.012, 900);
     play(256); play(256); play(700);
-    // more events than a batch takes: every string plucked and damped, and played
+    // many changes in a run: every string plucked and damped, and played
     for (let s = 0; s < S; s++) for (let k = 0; k < 3; k++) {
       rt._rs_stre_damp(c, s, k, 7 * k + s);
       pluck(s, 0.12, 0.012, 1.2, 2 + k, 0.012, 100 * k + s);
     }
     play(128); play(512);
-    // twenty events of other kinds in one run (no string changed twice): the sixteenth fills the batch
+    // twenty of another kind
     for (let k = 0; k < 20; k++) rt._rs_stre_damp(c, k % S, 0.5 * k, 3 * k);
     play(256);
-    // two changes to one string at one sample (the second waits a sample), twenty events at one sample, and a
+    // two changes to one string at one sample (the last holds), twenty changes at one sample, and a
     // change at the very end of a run (the next run's first)
     rt._rs_stre_fret(c, 1, 5, 40);
     rt._rs_stre_fret(c, 1, 7, 40);
     for (let k = 0; k < 20; k++) rt._rs_stre_damp(c, k % S, 0.3 * k, 60);
     pluck(2, 0.12, 0.012, 1.2, 3, 0.012, 256);
     play(256); play(256);
-    // an event on the boundary between two batches of a long run, and one at the very sample a run is flushed to
+    // changes far into a long run, and two strings changed at one sample
     pluck(0, 0.12, 0.012, 1.2, 6, 0.012, 4096);
     rt._rs_stre_damp(c, 0, 2, 4096);
     rt._rs_stre_fret(c, 1, 3, 100);
@@ -180,7 +180,7 @@ test('the engine plays as the JavaScript did: plucks, hammer-ons, damping, bends
     assert.ok(up.table('K1').some((x) => x === 2), `${what}: inert modes`);
     up.close();
     load(high, opts);
-    check(`${what}: reloaded`, block(c));
+    check(`${what}: reloaded`, state(c));
     pluck(0, 0.12, 0.012, 1.2, 8, 0.012, 0);
     play(2048);
     assert.ok(peak > 1e-3 && Number.isFinite(peak), `${what} made a sound (${peak})`);
