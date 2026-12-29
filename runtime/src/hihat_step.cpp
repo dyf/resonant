@@ -76,7 +76,7 @@ void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bo
     }
   }
   part.wait();
-  eachTopCell(S, from, to, CELL(Cell k) {
+  eachCellOf(S, 0, from, to, CELL(Cell k) {
     const float shuts = ((u[k] - before[k]) - (u[k + H] - before[k + H]) + speed) * air.closing;
     const float leaves = (S.flowRight[k] - S.flowRight[k - 1] + S.flowDown[k] - S.flowDown[k - G]) * air.cells;
     const float p = S.mask[k] * most(S.press[k] - air.stiff / gapAt(k) * (leaves + shuts), VACUUM);
@@ -85,7 +85,7 @@ void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bo
     S.push[k + H] = -in.af * p;
   });
   if (!sampleEnds) return;
-  eachTopCell(S, from, to, CELL(Cell k) {   // (through the faces that have no cell beyond)
+  eachCellOf(S, 0, from, to, CELL(Cell k) {   // (through the faces that have no cell beyond)
     S.blown[k] = in.ab * S.mask[k] * ((1.0f - S.mask[k + 1]) * S.flowRight[k] - (1.0f - S.mask[k - 1]) * S.flowRight[k - 1] +
                                       (1.0f - S.mask[k + G]) * S.flowDown[k] - (1.0f - S.mask[k - G]) * S.flowDown[k - G]);
   });
@@ -117,7 +117,7 @@ void touch(HihatState &S, float rod, const float *u, float *next, const Part &pa
   const float yields = 1.0f / (1.0f + in.s0);   // how far a push moves a cell (its finger's damping left out)
   for (unsigned band = part.from(BANDS); band < part.to(BANDS); band++) {
     float top = 0, low = 0, nearest = 1e9f;
-    eachTopCell(S, S.band[band], S.band[band + 1], CELL(Cell k) { nearest = least(nearest, S.gap[k] + rod + next[k] - next[k + H]); });
+    eachCellOf(S, 0, S.band[band], S.band[band + 1], CELL(Cell k) { nearest = least(nearest, S.gap[k] + rod + next[k] - next[k + H]); });
     // a lot at a time, gathered into short arrays, so that the solve runs in whole vectors; then put back
     constexpr Cell LOT = 64;
     for (Cell n = S.pairBand[band]; nearest < 0 && n < S.pairBand[band + 1]; n += LOT) {
@@ -163,18 +163,20 @@ void sweep(HihatState &S, const Pushes &pushes, float mu2, const Rod &rod, const
   const float press = pushes.finger, acceleration = rod.acceleration;
   // pressed together, the pair stops sooner: not until the rod is down to where the rims meet, fully from half a millimetre below
   const float pressed = in.sc * least(1.0f, most(0.0f, -rod.place / (0.5f * MM)));
-  sweepCells(S, next, part.from(BANDS), part.to(BANDS), CELL(Cell i, Cell j, Cell k, float &give) {
-    const float c = u[k], top = S.top[k], finger = TOUCH == Touch::none ? 0.0f : S.finger[k];
+  sweepCells(S, next, part.from(BANDS), part.to(BANDS), CELL(auto plate, Cell i, Cell j, Cell k, float &give) {
+    const float c = u[k], finger = TOUCH == Touch::none ? 0.0f : S.finger[k];
     const float loss = in.s0 + in.fdamp * finger + pressed, yields = 1.0f / (1.0f + loss), moved = c - next[k];
-    // the top cymbal's middle is on the clutch's felts, which spring back at once and, some of it, a little late
-    const float held = S.clamp[k] * top;
-    S.fe[k] = in.fr * (S.fe[k] + in.fk * held * moved);
-    const float moves = (1.0f - loss) * moved + metal(S, in, mu2, u, k, G) - in.rk * held * c - S.fe[k];
-    float to = c + moves * yields - press * finger - acceleration * top + S.push[k];
-    if constexpr (TOUCH == Touch::hits) to -= struckBy(in, pushes, i, j);
-    const bool cup = S.clamp[k] > 0.5f && top < 0.5f;
+    float moves = (1.0f - loss) * moved + metal(S, in, mu2, u, k, G), pushed = S.push[k] - press * finger;
+    if constexpr (TOUCH == Touch::hits) pushed -= struckBy(in, pushes, i, j);
+    if constexpr (plate == 0) {   // the top one's middle is on the clutch's felts, which spring back at once and, some of it, a little late
+      const float held = S.clamp[k];
+      S.fe[k] = in.fr * (S.fe[k] + in.fk * held * moved);
+      moves -= in.rk * held * c + S.fe[k];
+      pushed -= acceleration;
+    }
+    const bool cup = plate == 1 && S.clamp[k] > 0.5f;   // the bottom one's is held fast
     give = cup ? 0.0f : yields;
-    return cup ? 0.0f : to;
+    return cup ? 0.0f : c + moves * yields + pushed;
   });
 }
 

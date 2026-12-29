@@ -2,13 +2,36 @@
 // drumstick that strikes it, and the microphone in the air that hears both. A hi-hat is two such plates side by side on the grid,
 // the top one left, the bottom one right, each cell of one facing the cell half a grid across.
 #pragma once
+#include <type_traits>
+
 #include "grid_step.hpp"
 
 namespace resonant {
 
-/** 1 on the top plate (or the only one), 0 on the bottom one: sums over the plates' cells are taken for each by it. */
-[[gnu::always_inline]] inline float topShare(const CymbalState &, Cell) { return 1.0f; }
-[[gnu::always_inline]] inline float topShare(const HihatState &S, Cell k) { return S.top[k]; }
+/** Which plate: 0 the top one (or the only one), 1 the bottom one. (A type each, so that a loop is compiled for each.) */
+template <int P> using Plate = std::integral_constant<int, P>;
+/** f(plate) for each plate. */
+template <class State, class F> [[gnu::always_inline]] inline void eachPlate(const State &, F &&f) {
+  f(Plate<0>());
+  if constexpr (State::PLATES == 2) f(Plate<1>());
+}
+/** The columns [from, to) of row j the vectors take in for plate p. */
+template <class State> [[gnu::always_inline]] inline Span columnsOf(const State &S, int p, Cell j) {
+  if (S.hi[j] <= S.lo[j]) return {0, 0};
+  const Cell G = S.G, width = G / State::PLATES, left = Cell(p) * width;
+  const Span top = wholeVectors(S.lo[j], S.hi[j] - (G - width), width);
+  return {left + top.from, left + top.to};
+}
+/** eachCell, but of plate p's cells alone. */
+template <class State, class F> [[gnu::always_inline]] inline void eachCellOf(const State &S, int p, Cell from, Cell to, F &&f) {
+  const Cell G = S.G;
+  for (Cell j = from; j < to; j++) {
+    const Span row = columnsOf(S, p, j);
+    const Cell a = j * G + row.from, z = j * G + row.to;
+    ALONG_ROW
+    for (Cell k = a; k < z; k++) f(k);
+  }
+}
 
 // ---- bending ----
 
@@ -20,6 +43,7 @@ struct Bent { float lap, bend; };
  * averaged over the four cells round each): 0 where dk is even, it holds the rim where dk falls to 0.
  */
 [[gnu::always_inline]] inline Bent bentAt(const float *u, const float *dk, Cell k, Cell G) {
+#pragma clang fp reassociate(off)   // (summed as written: in the order clang picks, a hi-hat takes 3% longer)
   const float c = u[k], l = u[k - 1], r = u[k + 1], d = u[k - G], t = u[k + G];
   const float LU = u[k + G - 1], LD = u[k - G - 1], RU = u[k + G + 1], RD = u[k - G + 1];
   const float D = dk[k], Dl = dk[k - 1], Dr = dk[k + 1], Dd = dk[k - G], Dt = dk[k + G];
@@ -52,33 +76,30 @@ struct Bent { float lap, bend; };
   return force;
 }
 
-/** A step of the cells in bands [from, to): cell(i, j, k, give) says where each goes, and how far a push would have moved it (give).
+/** A step of the cells in bands [from, to): cell(plate, i, j, k, give) says where each goes, and how far a push would have moved it (give).
  * `next` holds where it was. (Not the two as one struct: clang packs a pair of floats into an integer, and that costs a tenth here.) */
 template <class State, class F>
 [[gnu::always_inline]] inline void sweepCells(State &S, float *next, unsigned from, unsigned to, F &&cell) {
   const Cell G = S.G;
-  for (unsigned b = from; b < to; b++) {
-    float along = 0, alongLow = 0, give = 0, giveLow = 0;
-    for (Cell j = S.band[b]; j < S.band[b + 1]; j++) {
-      const Span row = wholeVectors(S.lo[j], S.hi[j], G);
-      ALONG_ROW
-      for (Cell i = row.from; i < row.to; i++) {
-        const Cell k = j * G + i;
-        float gives;
-        const float at = cell(i, j, k, gives) * S.mask[k], pull = S.pull[k], top = topShare(S, k);
-        const float a = pull * (at - next[k]), g = gives * pull * pull;
-        along += top * a;
-        alongLow += (1.0f - top) * a;
-        give += top * g;
-        giveLow += (1.0f - top) * g;
-        S.give[k] = gives;
-        next[k] = at;
+  for (unsigned b = from; b < to; b++)
+    eachPlate(S, CELL(auto plate) {
+      float along = 0, give = 0;
+      for (Cell j = S.band[b]; j < S.band[b + 1]; j++) {
+        const Span row = columnsOf(S, plate, j);
+        ALONG_ROW
+        for (Cell i = row.from; i < row.to; i++) {
+          const Cell k = j * G + i;
+          float gives;
+          const float at = cell(plate, i, j, k, gives) * S.mask[k], pull = S.pull[k];
+          along += pull * (at - next[k]);
+          give += gives * pull * pull;
+          S.give[k] = gives;
+          next[k] = at;
+        }
       }
-    }
-    BandSums &sum = S.sums[b];
-    sum.along[0] = along; sum.along[1] = alongLow;
-    sum.give[0] = give; sum.give[1] = giveLow;
-  }
+      S.sums[b].along[plate] = along;
+      S.sums[b].give[plate] = give;
+    });
 }
 
 // ---- stretching ----
@@ -102,17 +123,16 @@ struct Slope { float q, x, y; };
 /** Band b's slopes, and its share of each plate's sum of q^2. */
 template <class State> void strain(State &S, const float *u, unsigned b, float square[2]) {
   const Cell G = S.G;
-  float top = 0, low = 0;
-  eachCell(S, S.band[b], S.band[b + 1], CELL(Cell k) {
-    const Slope s = slopeAt(u, S.dk, k, G);
-    const float q2 = s.q * s.q, share = topShare(S, k);
-    top += share * q2;
-    low += (1.0f - share) * q2;
-    S.qx[k] = s.q * s.x;
-    S.qy[k] = s.q * s.y;
+  eachPlate(S, CELL(auto plate) {
+    float sum = 0;
+    eachCellOf(S, plate, S.band[b], S.band[b + 1], CELL(Cell k) {
+      const Slope s = slopeAt(u, S.dk, k, G);
+      sum += s.q * s.q;
+      S.qx[k] = s.q * s.x;
+      S.qy[k] = s.q * s.y;
+    });
+    square[plate] = sum;
   });
-  square[0] = top;
-  square[1] = low;
 }
 
 /** The stretching from the displacements alone: at the start, and when its strength changes. */
@@ -165,13 +185,15 @@ template <class State> void stretchPull(State &S, const float *u, unsigned s, St
   for (Cell j = from; j < to; j++) {
     const float *up = othersAbove && j == from ? above : S.qy + (j - 1) * G;
     const float *down = othersBelow && j + 1 == to ? below : S.qy + (j + 1) * G;
-    const Span row = wholeVectors(S.lo[j], S.hi[j], G);
-    ALONG_ROW
-    for (Cell i = row.from; i < row.to; i++) {
-      const Cell k = j * G + i;
-      const float of = topShare(S, k) > 0.5f ? pull[0] : pull[1];
-      S.pull[k] = S.mask[k] * of * (0.5f * (S.qx[k + 1] - S.qx[k - 1]) + 0.5f * (down[i] - up[i]));
-    }
+    eachPlate(S, CELL(auto plate) {
+      const Span row = columnsOf(S, plate, j);
+      const float of = pull[plate];
+      ALONG_ROW
+      for (Cell i = row.from; i < row.to; i++) {
+        const Cell k = j * G + i;
+        S.pull[k] = S.mask[k] * of * (0.5f * (S.qx[k + 1] - S.qx[k - 1]) + 0.5f * (down[i] - up[i]));
+      }
+    });
   }
 }
 
@@ -186,9 +208,10 @@ template <class State> void stretchStep(State &S, float *next, StretchState *str
     back[p] = r + beta;
     stretch[p].r = most(0.0f, r + 0.5f * (gy - beta * square));
   }
-  const float top = back[0], low = back[1];
-  eachCell(S, S.band[part.from(BANDS)], S.band[part.to(BANDS)],
-           CELL(Cell k) { next[k] -= S.give[k] * S.pull[k] * (topShare(S, k) > 0.5f ? top : low); });
+  eachPlate(S, CELL(auto plate) {
+    const float by = back[plate];
+    eachCellOf(S, plate, S.band[part.from(BANDS)], S.band[part.to(BANDS)], CELL(Cell k) { next[k] -= S.give[k] * S.pull[k] * by; });
+  });
 }
 
 // ---- the curve ----
@@ -202,17 +225,6 @@ template <class State> void stretchStep(State &S, float *next, StretchState *str
 /** How much of each shape is in each plate; and a sample ago, if there was one. */
 struct Smooth { float were[2 * SHELL_SHAPES + 1]; };
 
-/** eachCell, but of the top plate's cells alone (or the only one's); its other cell of each pair is half a grid on. */
-template <class State, class F> [[gnu::always_inline]] inline void eachTopCell(const State &S, Cell from, Cell to, F &&f) {
-  const Cell G = S.G, width = G / State::PLATES, other = G - width;
-  for (Cell j = from; j < to; j++) {
-    const Span row = S.hi[j] > S.lo[j] ? wholeVectors(S.lo[j], S.hi[j] - other, width) : Span{0, 0};
-    const Cell a = j * G + row.from, z = j * G + row.to;
-    ALONG_ROW
-    for (Cell k = a; k < z; k++) f(k);
-  }
-}
-
 /** steady: how much of the curve's spring still holds a plate's bobbing and rocking, which bend nothing (its stand's felts). */
 template <class State> void followCurve(State &S, const float *u, float K, float steady, Smooth &smooth, const Part &part) {
   static_assert(SHELL_SHAPES % 3 == 0);   // (three at a time: one at a time is slower)
@@ -222,7 +234,7 @@ template <class State> void followCurve(State &S, const float *u, float K, float
     for (unsigned a = 0; a < SHELL_SHAPES; a += 3) {
       const float *q0 = S.shapes + a * NN, *q1 = q0 + NN, *q2 = q1 + NN;
       float x0 = 0, x1 = 0, x2 = 0, y0 = 0, y1 = 0, y2 = 0;
-      eachTopCell(S, S.band[b], S.band[b + 1], CELL(Cell k) {
+      eachCellOf(S, 0, S.band[b], S.band[b + 1], CELL(Cell k) {
         const float x = u[k];
         x0 += q0[k] * x; x1 += q1[k] * x; x2 += q2[k] * x;
         if constexpr (two) {
@@ -252,7 +264,7 @@ template <class State> void followCurve(State &S, const float *u, float K, float
     const float w0 = w[0], w1 = w[1], w2 = w[2], g0 = g[0], g1 = g[1], g2 = g[2];
     const float v0 = w[SHELL_SHAPES], v1 = w[SHELL_SHAPES + 1], v2 = w[SHELL_SHAPES + 2];
     const float h0 = g[SHELL_SHAPES], h1 = g[SHELL_SHAPES + 1], h2 = g[SHELL_SHAPES + 2];
-    eachTopCell(S, from, to, CELL(Cell k) {
+    eachCellOf(S, 0, from, to, CELL(Cell k) {
       S.wh[k] += w0 * q0[k] + w1 * q1[k] + w2 * q2[k];
       S.dw[k] += g0 * q0[k] + g1 * q1[k] + g2 * q2[k];
       if constexpr (two) {

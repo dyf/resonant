@@ -12,7 +12,7 @@ void sweep(CymbalState &S, const Pushes &pushes, float mu2, const float *u, floa
   const Cell G = S.G;
   const CymbalIn in = S.in;   // (copied: the cell loop need not read it again)
   const float press = pushes.finger;
-  sweepCells(S, next, part.from(BANDS), part.to(BANDS), CELL(Cell i, Cell j, Cell k, float &give) {
+  sweepCells(S, next, part.from(BANDS), part.to(BANDS), CELL(Plate<0>, Cell i, Cell j, Cell k, float &give) {
     const float c = u[k], finger = TOUCH == Touch::none ? 0.0f : S.finger[k];
     const float loss = in.s0 + in.fdamp * finger + in.sf * S.felt[k];
     give = 1.0f / (1.0f + loss);
