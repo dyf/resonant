@@ -63,6 +63,7 @@ WireModel wireModel(const DrumParams &P, const std::vector<HeadMode> &kept, cons
   std::size_t first = 0;
   while (first < kept.size() && kept[first].head != 1) first++;
   constexpr unsigned HW = WIRES / 2, HP = POINTS / 2, QP = HW * HP;
+  constexpr unsigned ROW = 4 * ((HP + 3) / 4);   // (rows ROW apart, as the solver has them: whole vectors)
   const double a = P.a, dx = len / (POINTS + 1);
   std::size_t n[4] = {0, 0, 0, 0};
   for (std::size_t i = first; i < kept.size(); i++) n[wireClass(kept[i])]++;
@@ -100,7 +101,7 @@ WireModel wireModel(const DrumParams &P, const std::vector<HeadMode> &kept, cons
   const unsigned RP = NV * HP;
   W.NV = NV;
   W.FQ.assign(RP * (kept.size() - first), 0);
-  W.GG.assign(std::size_t(4) * RP * RP, 0);
+  W.GG.assign(std::size_t(4) * RP * RP + ROW - HP, 0);   // (its rows of HP are read ROW at a time: past the last one too)
   W.WV.assign(std::size_t(4) * HW * NV, 0);
   at = first;
   for (unsigned g = 0; g < 4; g++) {
@@ -130,7 +131,6 @@ WireModel wireModel(const DrumParams &P, const std::vector<HeadMode> &kept, cons
       }
     at += N;
   }
-  constexpr unsigned ROW = 4 * ((HP + 3) / 4);   // (rows ROW apart, as the solver has them: whole vectors)
   W.GS.assign(HW * ROW, 0);
   for (unsigned q = 0; q < QP; q++) W.GS[(q / HP) * ROW + (q % HP)] = float(sum[q]);
   std::uint32_t seed = 12345;

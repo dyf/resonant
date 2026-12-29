@@ -3,7 +3,7 @@ import { slider, choice } from './controls.js';
 
 /**
  * Snare drum: a tom's two heads, shell and air (tom.js, runtime/src/drum_model.cpp) at a 14" snare's size, its thin bottom head
- * with 20 steel wires lying across it (src/drums/wires.js). Each wire is a string of its own, held by the
+ * with 20 steel wires lying across it (runtime/src/drum_wires_step.cpp). Each wire is a string of its own, held by the
  * strainer a little past the head so that it presses on it; the head throws the wires off and they slap back, all along
  * their length and never quite together: the buzz. A mic over the kit hears that from below, off the floor.
  *

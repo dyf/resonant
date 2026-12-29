@@ -1,5 +1,5 @@
-// Strings as modes, for the bass and the guitar, each stopped at a fret, and the engine that plays them on their program
-// (src/strings/step.js) through the generic host (program.hpp).
+// Strings as modes, for the bass and the guitar, each stopped at a fret, and the engine that plays them
+// (runtime/src/strings.cpp; what runs every sample: runtime/src/string_step.cpp).
 //
 // Each string is pinned at the bridge and at the fret (or the nut) that stops it: a stiff string of speaking length L,
 // tension T, mass per length mu, bending stiffness EI:
@@ -24,12 +24,12 @@
 // neck's bow, deepest midway): gap_j = 2 a12 (1 - 2^(-j/12)) + relief sin(pi x_j / scale).
 #pragma once
 #include <array>
+#include <functional>
+#include <map>
 #include <memory>
 #include <span>
 #include <string>
 #include <vector>
-
-#include "resonant/program.hpp"
 
 namespace resonant {
 
@@ -71,7 +71,7 @@ struct TableOpts {
 };
 
 inline constexpr std::array<const char *, 8> STRING_TABLES = {"K1", "K2", "UD", "UDH", "LAM", "PA", "PB", "BR"};
-/** How many of them an instrument's program takes: the last (the bridge) only where the strings share one that gives. */
+/** How many of them an instrument has: the last (the bridge) only where the strings share one that gives. */
 inline std::size_t tableCount(const StringParams &P) { return STRING_TABLES.size() - (P.give > 0 ? 0 : 1); }
 /** Per-mode tables, in STRING_TABLES order. */
 using StringTables = std::array<std::vector<float>, 8>;
@@ -123,9 +123,6 @@ struct StringModel {
 /** A fresh model of an instrument: every string at its fret (none given: open), tables for all. */
 StringModel stringModel(const StringParams &P, double fs = 48000, std::vector<int> frets = {}, const TableOpts &opts = {});
 
-/** A stringModel as its program's model. */
-ProgramModel stringProgram(const StringModel &m);
-const ProgramDef &programFor(const StringModel &m);
 double bendTension(const StringModel &m, unsigned s, double semis);
 inline constexpr double MAX_BEND = 4;
 struct SlideStep {
@@ -138,33 +135,17 @@ struct Pluck {
   double x = 0.12, width = 0.012, angle = 1.2, force = 5, time = 0.012, slip = 0;   // (slip: how long the string takes to slip off the finger, s)
 };
 
-/** A change to a string as its program takes it: arrays written (from word `at`), then the event that uses them. */
-struct StringWrite {
-  std::string name;
-  std::size_t at;
-  std::vector<float> data;
-};
-struct StringChange {
-  std::vector<StringWrite> writes;
-  EventAt event;
-};
-/** Stop string s at a fret: its next tables, and the tune event (the model's fret, beta and gaps move on). */
-StringChange stringFret(StringModel &m, unsigned s, int fret, int at = 0);
-/** A pluck of string s: its weights, and the pluck event. */
-StringChange stringPluck(const StringModel &m, unsigned s, const Pluck &how, int at = 0);
-EventAt stringDamp(unsigned s, double rate, int at = 0);
-/** A bend of string s to semis semitones (0: back; within MAX_BEND), with vibrato vib semitones deep (0..1). */
-EventAt stringBend(const StringModel &m, unsigned s, double semis, double vib = 0, int at = 0);
+struct StringState;   // runtime/src/string_state.hpp
 
 /** Changes at samples from the next run's start (past it: a later run's). */
 class StringEngine {
  public:
-  StringEngine() = default;
-  /** A copy that runs on by itself (its own program), for looking ahead without touching this one. */
-  StringEngine(const StringEngine &o)
-      : m_(o.m_), a_(o.a_), c_(o.c_ ? std::make_unique<Program>(*o.c_) : nullptr), changes_(o.changes_), tape_(o.tape_) {}
+  StringEngine();
+  ~StringEngine();
+  /** A copy that runs on by itself, for looking ahead without touching this one. */
+  StringEngine(const StringEngine &o);
   StringEngine &operator=(const StringEngine &) = delete;
-  bool ready() const { return bool(c_); }
+  bool ready() const { return bool(s_); }
   void setModel(StringModel m);
   /** The strings as they are, at another rate, with other tables or other values: they ring on (their frets, bends and damping too). */
   void rebuild(double fs, const TableOpts &opts) { rebuild(fs, opts, StringParams(m_.P)); }
@@ -182,23 +163,22 @@ class StringEngine {
   /** String s's displacement at points along it, from the bridge to its fret. */
   void shape(unsigned s, std::span<float> out);
 
-  Program &program() { return *c_; }
+  /** The strings' state, for tests. */
+  StringState &state() { return *s_; }
+  /** Its arrays and numbers by name, for a picture of its state (resonant/sim.hpp Inspection). */
+  void show(std::map<std::string, std::vector<float>> &arrays, std::map<std::string, double> &values) const;
   /** Changes waiting (for this run or a later one). */
   std::size_t pending() const { return changes_.size(); }
 
  private:
-  using Write = StringWrite;
+  /** A change to a string at a sample from the next run's start. */
   struct Change {
-    std::vector<Write> writes;
-    EventAt event;
-    int betaOf = -1;   // a fret change: the string whose beta it sets
-    double beta = 0;
+    int at;
+    std::function<void(StringState &)> make;
   };
-  void runRaw(unsigned n, const std::vector<EventAt> &events, float *out);
 
   StringModel m_;
-  const ProgramDef *a_ = nullptr;
-  std::unique_ptr<Program> c_;
+  std::unique_ptr<StringState> s_;
   std::vector<Change> changes_;
   std::vector<float> tape_;
 };

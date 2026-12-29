@@ -1,4 +1,4 @@
-// The grand piano: see resonant/piano.hpp. Its step is written in the language: src/piano/step.js.
+// The grand piano: see resonant/piano.hpp. What runs every sample is in piano_step.cpp.
 #include "resonant/piano.hpp"
 
 #include <algorithm>
@@ -7,7 +7,6 @@
 #include <numbers>
 #include <utility>
 
-#include "kit_programs.h"
 #include "piano_state.hpp"
 #include "resonant/pmath.hpp"
 
@@ -475,81 +474,6 @@ void PianoEngine::soft(bool on) {
   if (s_) s_->soft = on;
 }
 
-void PianoEngine::Tables::clear() {
-  for (auto *v : {&at, &len, &lines, &act, &node, &hAt, &hLen, &hStr, &hNode, &hAge, &hFrame, &lAt, &lM, &lNode}) v->clear();
-  for (auto *v : {&share, &hShare, &hKg, &hK, &hP, &gs, &cs, &head, &hv, &force, &lShare, &lEA, &lNorm, &lK0, &along, &gl, &gv}) v->clear();
-  for (auto *v : {&hSpeed, &on, &slope}) v->clear();
-}
-
-/** n samples, nothing played within them: what the step (src/piano/step.js) goes by, laid out for it, and what it changed taken back. */
-void PianoEngine::steps(unsigned n, float *mid, float *side) {
-  PianoState &s = *s_;
-  static constexpr std::array<double, PIANO_LONG> SIGN = {-1, 1, -1, 1, -1, 1, -1, 1};
-  Tables &T = tables_;
-  T.clear();
-  for (const PianoKey &k : s.keys) {
-    const PianoForm &f = k.f();
-    T.at.push_back(f.at), T.len.push_back(f.len), T.lines.push_back(f.act ? f.lines : 0), T.act.push_back(f.act), T.node.push_back(k.node), T.share.push_back(k.share);
-  }
-  for (const PianoHammer &m : s.hammers) {
-    const PianoKey &k = s.keys[m.key];
-    const PianoForm &f = k.form[1];
-    T.hAt.push_back(f.at), T.hLen.push_back(f.len), T.hStr.push_back(k.struck), T.hNode.push_back(k.node), T.hShare.push_back(k.share);
-    T.hAge.push_back(unsigned(s.t - m.t0)), T.hSpeed.push_back(float(m.speed)), T.hFrame.push_back(k.frame - 1);
-    T.hKg.push_back(k.kg), T.hK.push_back(k.K), T.hP.push_back(k.p), T.on.push_back(m.on), T.head.push_back(m.head), T.hv.push_back(m.vh);
-    T.gs.insert(T.gs.end(), k.gs.begin(), k.gs.end());
-    T.cs.insert(T.cs.end(), k.cs.begin(), k.cs.end());
-    T.force.insert(T.force.end(), m.f.begin(), m.f.end());
-  }
-  const auto stretched = [&](const auto &each) {
-    if (s.lever != 0)
-      for (PianoKey &k : s.keys)
-        if (k.now && k.loud)
-          for (unsigned c = 0; c < k.strings; c++) each(k, c);
-  };
-  stretched([&](const PianoKey &k, unsigned c) {
-    const PianoForm &f = k.f();
-    T.lAt.push_back(f.at + 2 * c * f.len), T.lM.push_back(std::min(f.act, PIANO_STRETCH)), T.lNode.push_back(k.node), T.lShare.push_back(k.share);
-    T.lEA.push_back(k.EA), T.lNorm.push_back(k.norm2), T.lK0.push_back(k.k0);
-    for (const auto &o : k.along) T.along.insert(T.along.end(), o.begin(), o.end());
-    T.gl.insert(T.gl.end(), k.gl[c].begin(), k.gl[c].end());
-    T.gv.insert(T.gv.end(), k.vl[c].begin(), k.vl[c].end());
-  });
-  T.slope.assign(T.lAt.size() * (PIANO_STRETCH + PIANO_LONG), 0);
-  PianoTones &x = s.tones;
-  PianoPlate &p = s.plate;
-  piano_block D{
-      .K = unsigned(s.keys.size()), .Q = unsigned(p.q.size()), .H = unsigned(s.hammers.size()), .KN = unsigned(s.knock.size()), .S = unsigned(T.lAt.size()),
-      .h = s.h, .h2 = s.h * s.h, .loss = s.feltLoss, .lever = s.lever, .wasM = s.wasM, .wasS = s.wasS,
-      .AT = T.at.data(), .LEN = T.len.data(), .LINES = T.lines.data(), .ACT = T.act.data(), .NODE = T.node.data(), .SHARE = T.share.data(),
-      .U = x.u.data(), .V = x.v.data(), .K1 = x.k1.data(), .K2 = x.k2.data(), .C = x.c.data(), .HIT = x.hit.data(), .SH = x.sh.data(), .KN_ = x.kn.data(),
-      .HAT = T.hAt.data(), .HLEN = T.hLen.data(), .HSTR = T.hStr.data(), .HNODE = T.hNode.data(), .HSHARE = T.hShare.data(), .HAGE = T.hAge.data(),
-      .HSPEED = T.hSpeed.data(), .HFR = T.hFrame.data(), .HKG = T.hKg.data(), .HK = T.hK.data(), .HP = T.hP.data(), .HGS = T.gs.data(), .HCS = T.cs.data(),
-      .HON = T.on.data(), .HEAD = T.head.data(), .HV = T.hv.data(), .HF = T.force.data(),
-      .LAT = T.lAt.data(), .LM = T.lM.data(), .LNODE = T.lNode.data(), .LSHARE = T.lShare.data(), .LEA = T.lEA.data(), .LN2 = T.lNorm.data(), .LK0 = T.lK0.data(),
-      .LMODE = T.along.data(), .LSIGN = SIGN.data(), .SLOPE = T.slope.data(), .GL = T.gl.data(), .GV = T.gv.data(),
-      .BQ = p.q.data(), .BR = p.r.data(), .BK1 = p.k1.data(), .BK2 = p.k2.data(), .PH = s.ph.data(), .PG = s.pg.data(), .KON = s.knockOn.data(),
-      .FRAME = s.frames.data(), .PUSH = s.push.data(), .KNOCK = s.knock.data(), .MA = p.Ma.data(), .MB = p.Mb.data(), .SA = p.Sa.data(), .SB = p.Sb.data(),
-      .PHI = s.Phi.data(), .WEIGHT = s.S.data(), .INV = s.inv.data(), .out_mid = mid, .out_side = side};
-  piano_run(&D, n);
-  s.t += n;
-  s.wasM = D.wasM;
-  s.wasS = D.wasS;
-  for (std::size_t m = 0; m < s.hammers.size(); m++) {
-    PianoHammer &o = s.hammers[m];
-    o.on = T.on[m] > 0.5f;
-    o.head = T.head[m];
-    o.vh = T.hv[m];
-    std::copy_n(&T.force[3 * m], 3, o.f.begin());
-  }
-  std::size_t e = 0;
-  stretched([&](PianoKey &k, unsigned c) {
-    std::copy_n(&T.gl[e], PIANO_LONG, k.gl[c].begin());
-    std::copy_n(&T.gv[e], PIANO_LONG, k.vl[c].begin());
-    e += PIANO_LONG;
-  });
-}
-
 std::pair<std::span<const float>, std::span<const float>> PianoEngine::run(unsigned n) {
   mid_.assign(n, 0);
   side_.assign(n, 0);
@@ -562,7 +486,7 @@ std::pair<std::span<const float>, std::span<const float>> PianoEngine::run(unsig
           std::fill(s.push.begin(), s.push.end(), 0.f);
       }
       const unsigned m = std::min(n - a, unsigned(PIANO_EVERY - s.t % PIANO_EVERY));
-      steps(m, &mid_[a], &side_[a]);
+      pianoSteps(s, m, &mid_[a], &side_[a]);
       a += m;
     }
   return {mid_, side_};

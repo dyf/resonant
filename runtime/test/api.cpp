@@ -276,18 +276,8 @@ API double *rs_eigh(const double *A, unsigned n) {
   return out;
 }
 
-// ---- programs, the kick
-#include "resonant/program.hpp"
+// ---- the drums with two heads
 #include "resonant/drum.hpp"
-
-API int rs_program_word(const char *id, const char *name) {
-  const ProgramDef *a = program(id);
-  if (!a) return -2;
-  const ProgramLayout L = programLayout(*a);
-  if (std::string(name) == "header") return int(L.header);
-  auto it = L.words.find(name);
-  return it == L.words.end() ? -1 : int(it->second);
-}
 
 API void rs_bessel_all(double x, unsigned M, double *out) {
   const auto J = besselJAll(x, M);
@@ -396,31 +386,6 @@ API void rs_drume_set_outside(DrumEngine *e, double front, double top) { e->setO
 API void rs_drume_stroke(DrumEngine *e, double v, double hold) { e->stroke(v, hold); }
 API void rs_drume_release(DrumEngine *e) { e->release(); }
 API int rs_drume_holding(const DrumEngine *e) { return e->holding(); }
-// the drum2 program under the engine, driven directly (test/unit/parts.test.js): its arrays and scalars by name, and
-// a run with events written one to a line, "name at key value key value ..." (at: samples from the run's start),
-// cut into OUT_MAX pieces as the engine's runs are; inside and front (n each) to out
-API float *rs_drume_array(DrumEngine *e, const char *name, unsigned *n) { auto a = e->program().array(name); *n = unsigned(a.size()); return a.data(); }
-API void rs_drume_aset(DrumEngine *e, const char *name, double v) { e->program().set(name, v); }
-API double rs_drume_aget(DrumEngine *e, const char *name) { return e->program().get(name); }
-API void rs_drume_asm_run(DrumEngine *e, unsigned n, const char *events, float *out) {
-  std::vector<EventAt> all;
-  std::istringstream lines(events);
-  for (std::string line; std::getline(lines, line);) {
-    std::istringstream w(line);
-    EventAt ev;
-    if (!(w >> ev.name >> ev.at)) continue;
-    for (std::string k; w >> k;) { double v; w >> v; ev.args[k] = v; }
-    all.push_back(ev);
-  }
-  for (unsigned t0 = 0; t0 < n; t0 += OUT_MAX) {
-    const unsigned m = std::min(OUT_MAX, n - t0);
-    std::vector<EventAt> here;
-    for (const auto &ev : all) if (ev.at >= t0 && ev.at < t0 + m) { here.push_back(ev); here.back().at -= t0; }
-    const auto o = e->program().run(m, here);
-    std::copy(o[0].begin(), o[0].end(), out + t0);
-    std::copy(o[1].begin(), o[1].end(), out + n + t0);
-  }
-}
 API void rs_drume_reset(DrumEngine *e) { e->reset(); }
 API unsigned rs_drume_count(const DrumEngine *e) { return e->count(); }
 API void rs_drume_run(DrumEngine *e, unsigned n, float *inside, float *front) {
@@ -430,12 +395,19 @@ API void rs_drume_run(DrumEngine *e, unsigned n, float *inside, float *front) {
 }
 API void rs_drume_field(const DrumEngine *e, const DrumDisplay *d, float *out, unsigned NI) { e->field(*d, {out, NI}); }
 API double rs_drume_beater(const DrumEngine *e, int which) { const auto [Fc, zb] = e->beaterState(); return which == 0 ? Fc : zb; }
-// the program's whole block (words), to compare with the JavaScript's
-API const std::uint32_t *rs_drume_block(DrumEngine *e, unsigned *words) {
-  const auto b = e->program().block();
-  *words = unsigned(b.size());
-  return b.data();
+/** An engine's state as one list, its arrays and then its numbers, by name: to compare with what it was. */
+template <class E> static const float *stateOf(const E &e, unsigned *n) {
+  static std::vector<float> all;
+  std::map<std::string, std::vector<float>> arrays;
+  std::map<std::string, double> values;
+  e.show(arrays, values);
+  all.clear();
+  for (const auto &[name, v] : arrays) all.insert(all.end(), v.begin(), v.end());
+  for (const auto &[name, v] : values) all.push_back(float(v));
+  *n = unsigned(all.size());
+  return all.data();
 }
+API const float *rs_drume_state(const DrumEngine *e, unsigned *n) { return stateOf(*e, n); }
 // a grid from its inside cells (the kick's drawing grid: not one of the grid instruments')
 API Grid *rs_grid_from(unsigned G, double R, const std::uint32_t *ix, unsigned nix) {
   Grid *g = new Grid();
@@ -466,6 +438,7 @@ API double rs_pmath(int f, double x) { return f == 0 ? pm::sin(x) : f == 1 ? pm:
 // --- the strings ---
 #include <string_view>
 #include "resonant/strings.hpp"
+#include "../src/string_state.hpp"
 
 API StringParams *rs_strp_new(int guitar) { return new StringParams(guitar ? guitarDefaults() : bassDefaults()); }
 API void rs_strp_free(StringParams *p) { delete p; }
@@ -551,16 +524,12 @@ API void rs_stre_shape(StringEngine *e, unsigned s, float *out, unsigned points)
 }
 API int rs_stre_fret_of(StringEngine *e, unsigned s) { return e->model().frets[s]; }
 API double rs_stre_beta(StringEngine *e, unsigned s) { return e->model().betas[s]; }
-API const std::uint32_t *rs_stre_block(StringEngine *e, unsigned *words) {
-  const auto b = e->program().block();
-  *words = unsigned(b.size());
-  return b.data();
-}
+API const float *rs_stre_state(const StringEngine *e, unsigned *n) { return stateOf(*e, n); }
 API unsigned rs_stre_pending(StringEngine *e) { return unsigned(e->pending()); }
-// the program's arrays and scalars by name (test/engine.js's stand-ins: e.c.array, e.c.set, e.c.get)
-API float *rs_stre_array(StringEngine *e, const char *name, unsigned *n) { auto a = e->program().array(name); *n = unsigned(a.size()); return a.data(); }
-API void rs_stre_set(StringEngine *e, const char *name, double v) { e->program().set(name, v); }
-API double rs_stre_get(StringEngine *e, const char *name) { return e->program().get(name); }
+// the strings' motion, live (M); how stiff the frets are, and how far the bridge gives
+API float *rs_stre_u(StringEngine *e, unsigned *n) { auto &u = e->state().u; *n = unsigned(u.size()); return u.data(); }
+API void rs_stre_frets(StringEngine *e, double Kf) { e->state().Kf = float(Kf); }
+API void rs_stre_give(StringEngine *e, double give) { e->state().give = float(give); }
 
 // --- the simulating voices ---
 #include "resonant/sim.hpp"

@@ -9,6 +9,7 @@
 
 #include "resonant/params.hpp"
 #include "resonant/pmath.hpp"
+#include "string_state.hpp"
 
 namespace resonant {
 
@@ -234,65 +235,54 @@ StringModel stringModel(const StringParams &P, double fs, std::vector<int> frets
   return m;
 }
 
-const ProgramDef &programFor(const StringModel &m) {
-  const ProgramDef *a = program(m.P.name);
-  if (!a) throw std::runtime_error("no program for " + m.P.name);
-  return *a;
+namespace {
+/** String k stopped at a fret with its tables in: what it takes to know when it could meet the frets past it. */
+void stopAt(StringState &S, const StringParams &P, unsigned k, int fret, double action, double blend, double beta) {
+  OneString &s = S.strings[k];
+  s.beta = float(beta);
+  s.fret = unsigned(fret);
+  s.action = float(action);
+  s.blend = float(blend);
+  s.norm = float(std::sqrt(2 / (stringConsts(P.strings[k], P.scale).mu * P.scale))) * S.fret.NW[s.fret];
+  s.lim = 1e30f;
+  for (unsigned a = 0; a < S.reach && s.fret + a < S.frets; a++) {
+    const float gap = s.action * S.fret.FH[a] + S.relief * S.fret.FR[s.fret + a + 1];
+    s.lim = std::min(s.lim, gap * gap / (S.fret.BF[s.fret] * S.fret.QF[a]));
+  }
 }
 
-ProgramModel stringProgram(const StringModel &m) {
-  ProgramModel x;
-  for (const char *n : {"u", "up", "PLK", "PLKn"}) x.arrays[n].assign(m.M, 0.0f);
-  for (std::size_t k = 0; k < tableCount(m.P); k++) {
-    x.arrays[STRING_TABLES[k]] = m.t[k];
-    x.arrays[std::string(STRING_TABLES[k]) + "n"] = m.t[k];
-  }
-  const unsigned row = *std::max_element(m.Ns.begin(), m.Ns.end());
-  FretTables ft = fretTables(m.P, row);
-  x.counts["M"] = m.M;
-  x.counts["NZ"] = row;
-  x.counts["ZS"] = unsigned(ft.SZ.size());
-  x.counts["NF"] = unsigned(m.P.frets);
-  for (std::size_t i = 0; i < m.Ns.size(); i++) {
-    x.counts["v" + std::to_string(i)] = m.starts[i] + m.Ns[i];   // its up-and-down modes come first
-    x.counts["e" + std::to_string(i)] = m.starts[i] + 2 * m.Ns[i];
-  }
+StringState stringState(const StringModel &m) {
+  StringState S;
   const double bend = -1000 / (BEND_MS * m.fs), vib = (2 * PI * VIBRATO_HZ) / m.fs;
-  x.params = {{"h", m.h},
-              {"eps", 1e-12},
-              {"touch", m.P.touch},
-              {"relief", m.P.relief},
-              {"off", m.P.pickups.offCentre},
-              {"pole2", POLE_RADIUS * POLE_RADIUS},
-              {"bendA", 1 - pm::exp(bend)},
-              {"vibC", pm::cos(vib)},
-              {"vibS", pm::sin(vib)},
-              {"Kf", FRET_K}};
-  if (m.P.give > 0) x.params.emplace_back("give", m.P.give);
-  x.init = {{"vc", 1}};
-  for (std::size_t i = 0; i < m.P.strings.size(); i++) {
-    const std::string &p = m.P.strings[i].name;
-    x.init.emplace_back("r_" + p, std::sqrt(2e-12));
-    x.params.emplace_back("beta_" + p, m.betas[i]);
-    const double nzo = std::sqrt(2 / (stringConsts(m.P.strings[i], m.P.scale).mu * m.P.scale));
-    x.params.insert(x.params.end(), {{"nzo_" + p, nzo}, {"dist_" + p, m.P.strings[i].pole}, {"mg_" + p, pickupGain(m.P, unsigned(i)) * m.fs}});
-    // as the tune event sets them (src/strings/step.js)
-    const std::size_t fr = std::size_t(m.frets[i]);
-    double lim = 1e30;
-    for (std::size_t a = 0; a < std::size_t(m.P.reach) && fr + a < std::size_t(m.P.frets); a++) {
-      const double g = m.opts.action * ft.FH[a] + m.P.relief * ft.FR[fr + a + 1];
-      lim = std::min(lim, (g * g) / (double(ft.BF[fr]) * ft.QF[a]));
-    }
-    x.init.insert(x.init.end(), {{"fr_" + p, double(fr)}, {"act_" + p, m.opts.action}, {"mx_" + p, m.opts.pickup}, {"lim_" + p, lim}, {"nz_" + p, nzo * ft.NW[fr]}});
+  S.h = float(m.h);
+  S.touch = float(m.P.touch);
+  S.bendA = float(1 - pm::exp(bend));
+  S.vibC = float(pm::cos(vib));
+  S.vibS = float(pm::sin(vib));
+  S.give = float(m.P.give);
+  S.Kf = float(FRET_K);
+  S.relief = float(m.P.relief);
+  S.off = float(m.P.pickups.offCentre);
+  S.pole2 = float(POLE_RADIUS * POLE_RADIUS);
+  S.row = *std::max_element(m.Ns.begin(), m.Ns.end());
+  S.frets = unsigned(m.P.frets);
+  S.reach = unsigned(m.P.reach);
+  S.fret = fretTables(m.P, S.row);
+  for (std::size_t k = 0; k < tableCount(m.P); k++) S.t[k] = m.t[k];
+  for (auto *v : {&S.u, &S.up, &S.pluck, &S.next}) v->assign(m.M, 0.0f);
+  for (unsigned k = 0; k < m.Ns.size(); k++) {
+    OneString &s = S.strings.emplace_back();
+    s.from = m.starts[k];
+    s.along = s.from + m.Ns[k];   // its up-and-down modes come first
+    s.to = s.along + m.Ns[k];
+    s.dist = float(m.P.strings[k].pole);
+    s.mg = float(pickupGain(m.P, k) * m.fs);
+    s.now.r = float(std::sqrt(2e-12));
+    stopAt(S, m.P, k, m.frets[k], m.opts.action, m.opts.pickup, m.betas[k]);
   }
-  x.arrays["SZ"] = std::move(ft.SZ);
-  x.arrays["FH"] = std::move(ft.FH);
-  x.arrays["QF"] = std::move(ft.QF);
-  x.arrays["FR"] = std::move(ft.FR);
-  x.arrays["BF"] = std::move(ft.BF);
-  x.arrays["NW"] = std::move(ft.NW);
-  return x;
+  return S;
 }
+}  // namespace
 
 double bendTension(const StringModel &m, unsigned s, double semis) {
   return m.P.strings[s].T * (pm::pow2(semis / 6) - 1);
@@ -319,152 +309,128 @@ void stringShape(const StringModel &m, unsigned s, std::span<const float> a, uns
 
 // --- the engine ---
 
+StringEngine::StringEngine() = default;
+StringEngine::~StringEngine() = default;
+StringEngine::StringEngine(const StringEngine &o)
+    : m_(o.m_), s_(o.s_ ? std::make_unique<StringState>(*o.s_) : nullptr), changes_(o.changes_), tape_(o.tape_) {}
+
 void StringEngine::setModel(StringModel m) {
+  if (m.P.strings.size() > 6) throw std::invalid_argument("a string instrument has at most six strings");
   m_ = std::move(m);
-  a_ = &programFor(m_);
-  c_ = std::make_unique<Program>(*a_, stringProgram(m_));
+  s_ = std::make_unique<StringState>(stringState(m_));
   changes_.clear();
 }
 
 void StringEngine::rebuild(double fs, const TableOpts &opts, const StringParams &P) {
   const double ratio = m_.fs / fs;   // the new step over the old
-  const std::unique_ptr<Program> was = std::move(c_);
-  const std::vector<unsigned> Ns = m_.Ns, starts = m_.starts;
+  const std::unique_ptr<StringState> was = std::move(s_);
+  const std::vector<unsigned> Ns = m_.Ns;
   setModel(stringModel(P, fs, m_.frets, opts));
   // mode by mode: a string of another make can have more or fewer of them
-  const auto over = [&](std::span<const float> from, std::span<float> to) {
+  const auto over = [&](const Floats &from, Floats &to) {
     for (std::size_t s = 0; s < Ns.size(); s++)
       for (unsigned pol = 0; pol < 2; pol++)
-        std::copy_n(from.begin() + starts[s] + pol * Ns[s], std::min(Ns[s], m_.Ns[s]), to.begin() + m_.starts[s] + pol * m_.Ns[s]);
+        std::copy_n(from.begin() + was->strings[s].from + pol * Ns[s], std::min(Ns[s], m_.Ns[s]), to.begin() + m_.starts[s] + pol * m_.Ns[s]);
   };
-  const auto u = was->array("u"), up = was->array("up");
-  std::vector<float> before(u.size());
-  retime(u.data(), up.data(), before.data(), u.size(), 1 / ratio);
-  over(u, c_->array("u"));
-  over(before, c_->array("up"));
-  for (const char *n : {"PLK", "PLKn"}) over(was->array(n), c_->array(n));
+  Floats before(was->u.size());
+  retime(was->u.data(), was->up.data(), before.data(), before.size(), 1 / ratio);
+  over(was->u, s_->u);
+  over(before, s_->up);
+  over(was->pluck, s_->pluck);
   // the hands' and the bends' states are in seconds and newtons, where the strings were over the pickups in metres: as
-  // they are. The frets' (fr ... nz) come with the model; the tension's r is ~ G sqrt(2 beta), and beta has the step squared in it
-  for (const std::string &n : a_->states) {
-    const std::string kind = n.substr(0, n.find('_'));
-    if (kind == "fr" || kind == "act" || kind == "mx" || kind == "lim" || kind == "nz") continue;
-    c_->set(n, was->get(n) * (kind == "r" ? ratio : 1));
+  // they are. The stretch's r is ~ G sqrt(2 beta), and beta has the step squared in it
+  for (std::size_t s = 0; s < Ns.size(); s++) {
+    s_->strings[s].now = was->strings[s].now;
+    s_->strings[s].now.r *= float(ratio);
   }
+  s_->vc = was->vc;
+  s_->vs = was->vs;
 }
 
-StringChange stringFret(StringModel &m, unsigned s, int fret, int at) {
-  const unsigned N = m.Ns[s], o = m.starts[s];
+/** Its tables for the fret, worked out now; from sample `at` it goes on with them (a hammer-on, a slide's step, a new note on a
+ *  ringing string). */
+void StringEngine::fret(unsigned s, int fret, int at) {
+  const unsigned N = m_.Ns[s];
   StringTables t;
   for (auto &x : t) x.assign(2 * N, 0.0f);
-  m.betas[s] = stringTables(m.P, s, N, fret, m.fs, t, 0, m.opts);
-  m.frets[s] = fret;
-  StringChange c{{}, EventAt{"tune", double(at), {{"str", s}, {"fr", fret}, {"act", m.opts.action}, {"mx", m.opts.pickup}}}};
-  for (std::size_t k = 0; k < tableCount(m.P); k++) c.writes.push_back({std::string(STRING_TABLES[k]) + "n", o, t[k]});
-  return c;
-}
-
-StringChange stringPluck(const StringModel &m, unsigned s, const Pluck &how, int at) {
-  const unsigned N = m.Ns[s];
-  std::vector<float> w(2 * N);
-  pluckWeights(m.P, s, N, fretLength(m.frets[s], m.P.scale), how.x, how.width, how.angle, w);
-  return {{{"PLKn", m.starts[s], std::move(w)}}, EventAt{"pluck", double(at), {{"str", s}, {"pF", how.force}, {"pT", how.time}, {"pS", how.slip}}}};
-}
-
-EventAt stringDamp(unsigned s, double rate, int at) { return EventAt{"damp", double(at), {{"str", s}, {"dv", rate}}}; }
-
-EventAt stringBend(const StringModel &m, unsigned s, double semis, double vib, int at) {
-  const double b = std::max(-MAX_BEND, std::min(MAX_BEND, semis)), v = std::min(1.0, std::max(0.0, vib));
-  return EventAt{"bend", double(at), {{"str", s}, {"bT", bendTension(m, s, b)}, {"vT", bendTension(m, s, v)}}};
-}
-
-void StringEngine::fret(unsigned s, int fret, int at) {
-  StringChange c = stringFret(m_, s, fret, at);
-  changes_.push_back({std::move(c.writes), std::move(c.event), int(s), m_.betas[s]});
+  const double beta = m_.betas[s] = stringTables(m_.P, s, N, fret, m_.fs, t, 0, m_.opts);
+  m_.frets[s] = fret;
+  changes_.push_back({at, [P = m_.P, s, fret, beta, t = std::move(t), opts = m_.opts](StringState &S) {
+    OneString &o = S.strings[s];
+    for (std::size_t k = 0; k < t.size(); k++)
+      if (!S.t[k].empty()) std::copy(t[k].begin(), t[k].end(), S.t[k].begin() + o.from);
+    stopAt(S, P, s, fret, opts.action, opts.pickup, beta);
+    stringOver(S, o);
+  }});
 }
 
 void StringEngine::pluck(unsigned s, const Pluck &how, int at) {
-  StringChange c = stringPluck(m_, s, how, at);
-  changes_.push_back({std::move(c.writes), std::move(c.event)});
+  std::vector<float> w(2 * m_.Ns[s]);
+  pluckWeights(m_.P, s, m_.Ns[s], fretLength(m_.frets[s], m_.P.scale), how.x, how.width, how.angle, w);
+  changes_.push_back({at, [s, how, w = std::move(w)](StringState &S) {
+    OneString &o = S.strings[s];
+    std::copy(w.begin(), w.end(), S.pluck.begin() + o.from);
+    o.now.tp = 0;
+    o.now.fp = float(how.force);
+    o.now.tr = float(how.time);
+    o.now.ts = float(how.slip);
+  }});
 }
 
-void StringEngine::damp(unsigned s, double rate, int at) { changes_.push_back({{}, stringDamp(s, rate, at)}); }
+void StringEngine::damp(unsigned s, double rate, int at) {
+  changes_.push_back({at, [s, rate](StringState &S) { S.strings[s].now.dm = float(rate); }});
+}
 
-void StringEngine::bend(unsigned s, double semis, double vib, int at) { changes_.push_back({{}, stringBend(m_, s, semis, vib, at)}); }
+void StringEngine::bend(unsigned s, double semis, double vib, int at) {
+  const double b = std::max(-MAX_BEND, std::min(MAX_BEND, semis)), v = std::min(1.0, std::max(0.0, vib));
+  changes_.push_back({at, [s, to = float(bendTension(m_, s, b)), deep = float(bendTension(m_, s, v))](StringState &S) {
+    S.strings[s].now.bT = to;
+    S.strings[s].now.vdT = deep;
+  }});
+}
 
 void StringEngine::slide(unsigned s, int to, double dur, int at) {
   for (const SlideStep &st : slideSteps(m_.frets[s], to, dur)) fret(s, st.fret, at + int(jsRound(st.t * m_.fs)));
 }
 
-void StringEngine::runRaw(unsigned n, const std::vector<EventAt> &events, float *out) {
-  for (unsigned t0 = 0; t0 < n; t0 += OUT_MAX) {
-    const unsigned k = std::min(OUT_MAX, n - t0);
-    std::vector<EventAt> ev;
-    for (const EventAt &e : events)
-      if (e.at >= t0 && e.at < t0 + k) {
-        EventAt x = e;
-        x.at = e.at - t0;
-        ev.push_back(std::move(x));
-      }
-    const auto o = c_->run(k, ev)[0];
-    std::copy(o.begin(), o.end(), out + t0);
-  }
-}
-
 std::span<const float> StringEngine::run(unsigned n) {
   if (tape_.size() < n) tape_.assign(std::max(n, 1024u), 0.0f);
-  std::vector<Change> due, later;
-  for (Change &c : changes_) {
-    if (c.event.at < n) {
-      due.push_back(std::move(c));
-    } else {
-      c.event.at -= n;
-      later.push_back(std::move(c));
-    }
+  std::stable_sort(changes_.begin(), changes_.end(), [](const Change &x, const Change &y) { return x.at < y.at; });
+  unsigned t = 0;
+  const auto until = [&](unsigned to) {
+    if (to > t) stringSteps(*s_, to - t, tape_.data() + t), t = to;
+  };
+  auto c = changes_.begin();
+  for (; c != changes_.end() && c->at < int(n); ++c) {
+    until(unsigned(std::max(c->at, 0)));
+    c->make(*s_);
   }
-  changes_ = std::move(later);
-  std::stable_sort(due.begin(), due.end(), [](const Change &x, const Change &y) { return x.event.at < y.event.at; });
-  std::size_t i = 0;
-  for (unsigned t = 0; t < n;) {
-    std::vector<const Change *> batch;
-    std::vector<std::pair<std::string, double>> keys;
-    double end = n;
-    for (; i < due.size(); i++) {
-      const Change &c = due[i];
-      const bool keyed = !c.writes.empty();
-      const std::pair<std::string, double> key{c.event.name, keyed ? c.event.args.at("str") : 0};
-      if (batch.size() == EV_MAX || (keyed && std::find(keys.begin(), keys.end(), key) != keys.end())) {
-        end = std::max(c.event.at, double(t + 1));
-        break;
-      }
-      if (keyed) keys.push_back(key);
-      batch.push_back(&c);
-    }
-    while (!batch.empty() && batch.back()->event.at >= end) {   // they start the next
-      batch.pop_back();
-      i--;
-    }
-    std::vector<EventAt> ev;
-    for (const Change *c : batch) {
-      for (const Write &w : c->writes) {
-        auto dst = c_->array(w.name);
-        std::copy(w.data.begin(), w.data.end(), dst.begin() + std::ptrdiff_t(w.at));
-      }
-      if (c->betaOf >= 0) c_->set("beta_" + m_.P.strings[std::size_t(c->betaOf)].name, c->beta);
-      EventAt e = c->event;
-      e.at = std::max(0.0, e.at - t);
-      ev.push_back(std::move(e));
-    }
-    const unsigned e = unsigned(end);
-    runRaw(e - t, ev, tape_.data() + t);
-    t = e;
-  }
+  until(n);
+  changes_.erase(changes_.begin(), c);
+  for (Change &x : changes_) x.at -= int(n);   // a later run's
   return {tape_.data(), n};
 }
 
 void StringEngine::shape(unsigned s, std::span<float> out) {
-  const unsigned N = m_.Ns[s], o = m_.starts[s];
-  const auto u = c_->array("u");
-  stringShape(m_, s, u.subspan(o, 2 * N), N, fretLength(m_.frets[s], m_.P.scale), out);
+  const unsigned N = m_.Ns[s];
+  stringShape(m_, s, std::span<const float>(s_->u).subspan(m_.starts[s], 2 * N), N, fretLength(m_.frets[s], m_.P.scale), out);
+}
+
+void StringEngine::show(std::map<std::string, std::vector<float>> &arrays, std::map<std::string, double> &values) const {
+  const StringState &S = *s_;
+  for (const auto &[name, v] : {std::pair{"u", &S.u}, {"up", &S.up}, {"PLK", &S.pluck}}) arrays[name].assign(v->begin(), v->end());
+  for (std::size_t k = 0; k < tableCount(m_.P); k++) arrays[STRING_TABLES[k]] = S.t[k];
+  values["vc"] = S.vc;
+  values["vs"] = S.vs;
+  for (std::size_t k = 0; k < S.strings.size(); k++) {
+    const OneString &s = S.strings[k];
+    const OneString::Moving &o = s.now;
+    for (const auto &[name, v] : std::initializer_list<std::pair<const char *, double>>{
+             {"tp", o.tp}, {"fp", o.fp}, {"tr", o.tr}, {"ts", o.ts}, {"dm", o.dm}, {"bt", o.bt}, {"bT", o.bT}, {"vd", o.vd}, {"vdT", o.vdT},
+             {"fr", s.fret}, {"act", s.action}, {"mx", s.blend}, {"lim", s.lim}, {"nz", s.norm}, {"r", o.r},
+             {"yao", o.ya}, {"zao", o.za}, {"ybo", o.yb}, {"zbo", o.zb}})
+      values[std::string(name) + "_" + m_.P.strings[k].name] = v;
+  }
 }
 
 }  // namespace resonant

@@ -225,18 +225,6 @@ void Sim::take(unsigned n, bool asleep, unsigned L) {
   }
 }
 
-namespace {
-// a program's state, by name
-void programState(Program &c, Inspection &s) {
-  for (const ProgramArray &a : c.def().arrays)
-    if (a.state) {
-      const auto v = c.array(a.name);
-      s.arrays[a.name].assign(v.begin(), v.end());
-    }
-  for (const std::string &n : c.def().states) s.values[n] = c.get(n);
-}
-}  // namespace
-
 /* ------------------------------ GridSim ------------------------------ */
 
 namespace {
@@ -641,7 +629,7 @@ Inspection DrumSim::stateAt(unsigned a, unsigned) {
   }
   Inspection s;
   s.engine = "modes";
-  programState(k.program(), s);
+  k.show(s.arrays, s.values);
   const auto [force, pos] = k.beaterState();
   s.values["beater.force"] = force;
   s.values["beater.position"] = pos;
@@ -792,7 +780,7 @@ Inspection StringSim::stateAt(unsigned a, unsigned n) {
   if (a) e.run(a);
   Inspection s;
   s.engine = "modes";
-  programState(e.program(), s);
+  e.show(s.arrays, s.values);
   for (unsigned k = 0; k < e.model().Ns.size(); k++) {
     std::vector<float> y(48);
     e.shape(k, y);

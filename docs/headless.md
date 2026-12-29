@@ -12,10 +12,10 @@ build both run it; Node runs the WebAssembly only for the tests.
 ## The layers
 
 ```
-  kernels      dist/kit.c             generated: the grid instruments' kernels, the programs,      
-                                      the DSP's per-sample C (src/engine, src/lang, src/dsp)
+  kernels      dist/kit.c             generated: the grid instruments' kernels, and the
+                                      DSP's per-sample C (src/engine, src/lang, src/dsp)
      |
-  physics      runtime/src/core.cpp, eigh.cpp, drum_*.cpp, strings.cpp, piano.cpp, dsp.cpp, program.cpp
+  physics      runtime/src/core.cpp, eigh.cpp, drum_*.cpp, strings.cpp, piano.cpp, *_step.cpp, dsp.cpp
                                       the grid core, an eigensolver, the two-head drums, the strings, the piano,
                                       pickups, amps, resampler, master bus (no I/O, no clock)
      |
@@ -232,7 +232,7 @@ observation is the latest by the end of the block its time falls in.
 For analysis, a piece's own state at any sample: `render(inspect=[times])` (or `{piece: times}`), then
 `sim.inspect("snare")`, gives `Inspection`s: what the sim holds at the sample a stroke at that time would start
 on (`taken`, `sample`), not a picture of it. A grid instrument: its displacement `u` on every cell, a step
-before `up`, its energy `e`; the kick and toms: their program's state arrays (`arrays`: the modes `q`,
+before `up`, its energy `e`; the kick and toms: their state's arrays (`arrays`: the modes `q`,
 `qp`, ...), the beater (`values`) and the batter on its drawing grid; the bass and guitar: their arrays and
 each string's shape; the piano: which keys are `down` and how hard each one's strings `pull` on the bridge. The CPU's voices only. Each is taken on a copy of the sim run up to that sample from its
 batch's start, so the sound is the same bytes as without.

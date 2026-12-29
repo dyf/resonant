@@ -37,28 +37,44 @@ test('guitar: a strummed chord rings on every string; strings out of the shape s
   const x = Float32Array.from(e.run(fs).pickup);
   assert.ok(x.every(Number.isFinite) && rms(x, 2400, 4800) > 0.1);
   // the strings left alone move only as the bridge moves them
-  const u = e.c.array('u'), m = e.model, most = (s) => u.subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+  const u = e.u, m = e.model, most = (s) => u.subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).reduce((a, v) => Math.max(a, Math.abs(v)), 0);
   for (const s of [0, 4, 5]) assert.ok(most(s) > 0 && most(s) < 0.1 * most(2), `string ${s} untouched: ${most(s)} of ${most(2)}`);
 });
 
-test('guitar: palm muting shortens the note; more events than a run takes still all happen', { skip }, () => {
+test('guitar: palm muting shortens the note; many changes in one run all happen', { skip }, () => {
   const ring = make(), mute = make();
   for (const e of [ring, mute]) e.fret(0, 0);
   mute.damp(0, guitar.holdDamp({ hand: 'pick', palm: 1 }));
   for (const e of [ring, mute]) e.pluck(0, { force: 1.5, x: 0.05, width: 0.002, time: 0.003 });
   const a = Float32Array.from(ring.run(fs).pickup), b = Float32Array.from(mute.run(fs).pickup);
   assert.ok(rms(b, 0.5 * fs, 4800) < rms(a, 0.5 * fs, 4800) / 10, 'palm muted: 20 dB down half a second on');
-  // twenty plucks in one run (the queue holds 16): every string sounds, the samples line up
+  // twenty plucks in one run: every string sounds
   const e = make();
   for (let k = 0; k < 20; k++) e.pluck(k % 6, { force: 0.8 }, 100 * k);
   const y = Float32Array.from(e.run(fs / 2).pickup);
   assert.ok(y.every(Number.isFinite) && rms(y, 2000, 4000) > 0.05);
-  const u = e.c.array('u'), m = e.model;
+  const u = e.u, m = e.model;
   for (let s = 0; s < 6; s++) assert.ok(u.subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).some((v) => v !== 0), `string ${s} plucked`);
 });
 
+test('guitar: a change holds from its sample, whole, wherever the runs are cut', { skip }, () => {
+  const go = (cuts) => {
+    const e = make(), out = [];
+    e.pluck(1, { force: 1.5 }, 0); e.fret(1, 5, 300); e.pluck(1, { force: 1 }, 420); e.slide(1, 9, 0.02, 700); e.bend(1, 1, 0.2, 1500);
+    for (const n of cuts) out.push(...e.run(n).pickup);
+    return out;
+  };
+  const whole = go([4000]);
+  assert.ok(rms(Float32Array.from(whole), 500, 3000) > 0.01);
+  // (to rounding: sums may be carried from one sample to the next. A string stretched as stiffly as its next fret's was 1e-3 off)
+  for (const cuts of [Array(4000).fill(1), [300, 120, 280, 800, 2500]]) {
+    const off = go(cuts).reduce((m, x, i) => Math.max(m, Math.abs(x - whole[i])), 0);
+    assert.ok(off < 2e-5, `${cuts.length} runs: ${off} apart`);
+  }
+});
+
 test('guitar: changes past a run wait for a later one; a slide over many runs leaves the other strings playable', { skip }, () => {
-  const e = make(), m = e.model, moved = (s) => e.c.array('u').subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).some((v) => v !== 0);
+  const e = make(), m = e.model, moved = (s) => e.u.subarray(m.starts[s], m.starts[s] + 2 * m.Ns[s]).some((v) => v !== 0);
   e.pluck(2, { force: 0.8 }, 300);                       // in the third block
   e.run(128);
   assert.ok(!moved(2), 'not yet');
