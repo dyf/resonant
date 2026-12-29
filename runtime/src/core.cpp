@@ -37,17 +37,13 @@ void Core::setup(Grid grid) {
   std::copy(grid_.hi.begin(), grid_.hi.end(), S.hi.at);
   for (std::size_t f = 0; f < spec_.fields.size(); f++) std::copy(grid_.fields[f].begin(), grid_.fields[f].end(), spec_.kernels.field(S_.get(), unsigned(f)));
   if (spec_.plate > 0) plate_ = plateGrid(grid_, spec_.plate);
-  if (spec_.shell && spec_.plate > 0) {   // each plate's own shapes, in its cells
-    const std::vector<float> s = shellShapes(plate_);
-    float *to = plates().shapes;
-    std::fill(to, to + SHELL_SHAPES * grid_.NN, 0.0f);
-    const std::size_t G = grid_.G, H = G / 2;
-    for (std::size_t a = 0; a < SHELL_SHAPES; a++)
-      for (const std::uint32_t k : plate_.ix) {
-        const std::size_t q = a * grid_.NN + (k / H + H / 2) * G + k % H;
-        to[q] = to[q + H] = s[a * plate_.NN + k];
-      }
-  } else if (spec_.shell) { const std::vector<float> s = shellShapes(grid_); std::copy(s.begin(), s.end(), plates().shapes.at); }
+  if (spec_.shell) {   // (two plates: each's own, in its cells, of its grid's rows)
+    const Grid &own = heard();
+    const ShellRows rows = shellRows(own);
+    std::copy(rows.powers.begin(), rows.powers.end(), plates().shellPowers.at);
+    std::fill(std::begin(plates().shellHas.at), std::end(plates().shellHas.at), 0.0f);
+    std::copy(rows.has.begin(), rows.has.end(), plates().shellHas + (grid_.G - own.G) / 2 * SHELL_POWERS * SHELL_SIDE);
+  }
   reset();
   if (spec_.kernels.restretch) spec_.kernels.restretch(S_.get());
 }
@@ -145,7 +141,7 @@ void Core::setState(std::span<const float> c, std::span<const float> p, const st
     if (it != carries.end()) std::copy(it->second.begin(), it->second.end(), carry(i).begin());
   }
   if (!e.empty()) std::copy(e.begin(), e.end(), energy().begin());
-  if (spec_.shell) plates().shapesWere[2 * SHELL_SHAPES] = 0;   // (a sample ago was another state)
+  if (spec_.shell) plates().shapesWere[SHELL_PLACES] = 0;   // (a sample ago was another state)
   if (spec_.kernels.restretch) spec_.kernels.restretch(S_.get());
 }
 

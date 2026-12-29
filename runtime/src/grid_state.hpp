@@ -90,6 +90,9 @@ struct StretchState { float r, square, strength; };
 /** A band's share of the sums over the cells, for each of two plates: the coupling's, and the squares of this step and the last. */
 struct BandSums { float along[2], give[2], touch[2], square[2][2]; };
 
+/** The curve's shapes in the top plate, those alike left and right first, then in the bottom one. */
+inline constexpr unsigned SHELL_PLACES = 2 * 2 * SHELL_SIDE;
+
 /** What a cymbal and a hi-hat keep alike. */
 struct PlateState : GridState {
   Field dk;                                      // each cell's stiffness over the bell's; 0: the ring outside the metal
@@ -101,9 +104,10 @@ struct PlateState : GridState {
   Lined<StretchState, 2> stretch;
   Lined<BandSums, BANDS> sums;
   // the curve
-  Lined<float, SHELL_SHAPES * CELLS_MOST + APART> shapes;
-  Lined<float, BANDS * 2 * SHELL_SHAPES> shapeSums;
-  Lined<float, 2 * SHELL_SHAPES + 1> shapesWere;   // how much of each a sample ago; then, 1: there was one
+  Lined<float, SHELL_POWERS * GRID_MOST / 2> shellPowers;   // (shell.hpp, ShellRows)
+  Lined<float, GRID_MOST * SHELL_POWERS * SHELL_SIDE> shellHas;
+  Lined<float, BANDS * SHELL_PLACES> shapeSums;
+  Lined<float, SHELL_PLACES + 1> shapesWere;       // how much of each a sample ago; then, 1: there was one
   // the sticks, and what the microphone hears (ears.hpp's tables)
   Lined<Sticks, 1> sticks;
   Lined<float, CELLS_MOST * 5 / 4 + APART> speed;   // each cell's and block's; of two plates: their mean's, half their difference's, the air's at the rim
@@ -137,8 +141,8 @@ struct HihatState : PlateState {
   Field top, clamp, gap;                         // 1: the top cymbal's; 1 where each is held; how far apart they are at rest
   Field fe;                                      // what the felts still push back with
   // the air between them, at the top cymbal's cells: its pressure, its speed through each cell's right and lower face, the same times
-  // the gap there, its push on both cymbals' cells, what leaves at the rim
-  Field press, right, down, flowRight, flowDown, push, blown;
+  // the gap there, its push on both cymbals' cells, what leaves at the rim; the gap (m)
+  Field press, right, down, flowRight, flowDown, push, blown, wide;
   Lined<std::uint32_t, GRID_MOST> faceLo, faceHi;   // a row's cells that have a face
   // the top cymbal's cells that can touch the bottom one, and each band's: [pairBand[b], pairBand[b + 1])
   Lined<std::uint32_t, CELLS_MOST / 2 + APART> pairs;

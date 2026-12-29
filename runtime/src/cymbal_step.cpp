@@ -53,7 +53,7 @@ unsigned cymbalRun(CymbalState &S, const Part &part) {
   StretchState stretch = S.stretch[0];
   Sticks sticks = S.sticks[0];
   Smooth smooth;
-  for (unsigned i = 0; i <= 2 * SHELL_SHAPES; i++) smooth.were[i] = S.shapesWere[i];
+  for (unsigned i = 0; i <= SHELL_PLACES; i++) smooth.were[i] = S.shapesWere[i];
   const unsigned at = unsigned(sticks.at);
   unsigned now = S.now, made = 0;
 
@@ -92,7 +92,7 @@ unsigned cymbalRun(CymbalState &S, const Part &part) {
     S.now = now;
     S.stretch[0] = stretch;
     S.sticks[0] = sticks;
-    for (unsigned i = 0; i <= 2 * SHELL_SHAPES; i++) S.shapesWere[i] = smooth.were[i];
+    for (unsigned i = 0; i <= SHELL_PLACES; i++) S.shapesWere[i] = smooth.were[i];
   }
   return made;
 }

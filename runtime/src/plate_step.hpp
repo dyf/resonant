@@ -264,57 +264,112 @@ template <class State> void stretchStep(State &S, float *next, StretchState *str
 // shapes with straight nodal lines keep their low tones, which hardly reach the air. The smooth part changes slowly: it is worked
 // out once a sample (S.wh), and carried on in a straight line through the sample's steps (S.dw).
 
-/** How much of each shape is in each plate; and a sample ago, if there was one. */
-struct Smooth { float were[2 * SHELL_SHAPES + 1]; };
+/** How much of each shape was in each plate a sample ago; then, 1: there was one. */
+struct Smooth { float were[SHELL_PLACES + 1]; };
+
+// (these loops in vectors by hand: clang would not take a row from both its ends at once)
+template <Cell N> struct Lanes {
+  typedef float Of __attribute__((vector_size(4 * N)));
+  static Of from(const float *p) { Of v; __builtin_memcpy(&v, p, sizeof v); return v; }
+  static void to(float *p, Of v) { __builtin_memcpy(p, &v, sizeof v); }
+  static Of turned(Of v) {
+    if constexpr (N == 8) return __builtin_shufflevector(v, v, 7, 6, 5, 4, 3, 2, 1, 0);
+    else if constexpr (N == 4) return __builtin_shufflevector(v, v, 3, 2, 1, 0);
+    else return v;
+  }
+  static float sum(Of v) { float x = 0; for (Cell n = 0; n < N; n++) x += v[n]; return x; }
+};
+/** f(lanes, i) for i from 0 to n, by whole vectors and then one at a time. */
+template <class F> [[gnu::always_inline]] inline void byLanes(Cell n, F &&f) {
+  Cell i = 0;
+  for (; i + LANES <= n; i += LANES) f(Lanes<LANES>(), i);
+  for (; i < n; i++) f(Lanes<1>(), i);
+}
+/** Columns of row j to go out from the middle, either way: whole vectors, if they fit. */
+template <class State> [[gnu::always_inline]] inline Cell outwards(const State &S, Cell j) {
+  const Cell half = S.G / State::PLATES / 2, n = half - least<Cell>(S.lo[j], S.G - S.hi[j]), whole = (n + LANES - 1) / LANES * LANES;
+  return whole <= half ? whole : n;
+}
+
+/** What the shapes have of row j of a plate, `row` its middle: added to `sums`. */
+template <class State> [[gnu::always_inline]] inline void shapesIn(const State &S, Cell j, const float *row, float *sums) {
+  using Four = Lanes<4>;
+  const Cell half = S.G / State::PLATES / 2;
+  const float *P = S.shellPowers, *has = S.shellHas + j * SHELL_POWERS * SHELL_SIDE;
+  float in[SHELL_POWERS];
+  Lanes<LANES>::Of sum[SHELL_POWERS] = {};
+  float rest[SHELL_POWERS] = {};
+  byLanes(outwards(S, j), CELL(auto lanes, Cell i) {
+    using L = decltype(lanes);
+    const auto right = L::from(row + i), left = L::turned(L::from(row - i - sizeof(typename L::Of) / 4));
+    const auto even = right + left, odd = right - left;
+#pragma clang loop unroll(full)
+    for (unsigned p = 0; p < SHELL_POWERS; p++) {
+      const auto part = (p < SHELL_EVEN ? even : odd) * L::from(P + p * half + i);
+      if constexpr (sizeof(part) == sizeof(sum[0])) sum[p] += part;
+      else rest[p] += part[0];
+    }
+  });
+  for (unsigned p = 0; p < SHELL_POWERS; p++) in[p] = Lanes<LANES>::sum(sum[p]) + rest[p];
+  for (unsigned side = 0; side < 2; side++) {
+    const unsigned first = side ? SHELL_EVEN : 0, end = side ? SHELL_POWERS : SHELL_EVEN;
+    for (unsigned n = 0; n < SHELL_SIDE; n += 4) {
+      Four::Of to = Four::from(sums + side * SHELL_SIDE + n);
+      for (unsigned p = first; p < end; p++) to += in[p] * Four::from(has + p * SHELL_SIDE + n);
+      Four::to(sums + side * SHELL_SIDE + n, to);
+    }
+  }
+}
+/** Row j of so much of each shape; `mask` and `row` are its middle. */
+template <class State> [[gnu::always_inline]] inline void shapesOut(const State &S, Cell j, const float *much, const float *mask, float *row) {
+  using Four = Lanes<4>;
+  const Cell half = S.G / State::PLATES / 2;
+  const float *P = S.shellPowers, *has = S.shellHas + j * SHELL_POWERS * SHELL_SIDE;
+  float c[SHELL_POWERS];
+  for (unsigned p = 0; p < SHELL_POWERS; p++) {
+    const float *of = p < SHELL_EVEN ? much : much + SHELL_SIDE;
+    Four::Of sum = {};
+    for (unsigned n = 0; n < SHELL_SIDE; n += 4) sum += Four::from(of + n) * Four::from(has + p * SHELL_SIDE + n);
+    c[p] = Four::sum(sum);
+  }
+  byLanes(outwards(S, j), CELL(auto lanes, Cell i) {
+    using L = decltype(lanes);
+    typename L::Of even = {}, odd = {};
+#pragma clang loop unroll(full)
+    for (unsigned p = 0; p < SHELL_POWERS; p++) (p < SHELL_EVEN ? even : odd) += c[p] * L::from(P + p * half + i);
+    const Cell left = i + sizeof(typename L::Of) / 4;
+    L::to(row + i, L::from(mask + i) * (even + odd));
+    L::to(row - left, L::from(mask - left) * L::turned(even - odd));
+  });
+}
 
 /** steady: how much of the curve's spring still holds a plate's bobbing and rocking, which bend nothing (its stand's felts). */
 template <class State> void followCurve(State &S, const float *u, float K, float steady, Smooth &smooth, const Part &part) {
-  static_assert(SHELL_SHAPES % 3 == 0);   // (three at a time: one at a time is slower)
-  constexpr bool two = State::PLATES == 2;
-  const Cell G = S.G, NN = G * G, H = G / 2;
-  for (unsigned b = part.from(BANDS); b < part.to(BANDS); b++)
-    for (unsigned a = 0; a < SHELL_SHAPES; a += 3) {
-      const float *q0 = S.shapes + a * NN, *q1 = q0 + NN, *q2 = q1 + NN;
-      float x0 = 0, x1 = 0, x2 = 0, y0 = 0, y1 = 0, y2 = 0;
-      eachCellOf(S, 0, S.band[b], S.band[b + 1], CELL(Cell k) {
-        const float x = u[k];
-        x0 += q0[k] * x; x1 += q1[k] * x; x2 += q2[k] * x;
-        if constexpr (two) {
-          const float y = u[k + H];
-          y0 += q0[k] * y; y1 += q1[k] * y; y2 += q2[k] * y;
-        }
-      });
-      float *top = S.shapeSums + b * 2 * SHELL_SHAPES + a, *low = top + SHELL_SHAPES;
-      top[0] = x0; top[1] = x1; top[2] = x2;
-      low[0] = y0; low[1] = y1; low[2] = y2;
-    }
+  constexpr unsigned EACH = 2 * SHELL_SIDE;   // a plate's
+  const Cell G = S.G, H = G / 2, middle = G / State::PLATES / 2;
+  for (unsigned b = part.from(BANDS); b < part.to(BANDS); b++) {
+    float sums[SHELL_PLACES] = {};
+    for (Cell j = S.band[b]; j < S.band[b + 1]; j++)
+      if (S.hi[j] > S.lo[j]) eachPlate(S, CELL(auto plate) { shapesIn(S, j, u + j * G + plate * H + middle, sums + plate * EACH); });
+    for (unsigned n = 0; n < SHELL_PLACES; n++) S.shapeSums[b * SHELL_PLACES + n] = sums[n];
+  }
   part.wait();
-  float is[2 * SHELL_SHAPES] = {}, grows[2 * SHELL_SHAPES] = {};
-  float &known = smooth.were[2 * SHELL_SHAPES];
-  for (unsigned n = 0; n < SHELL_SHAPES * unsigned(State::PLATES); n++) {
-    for (unsigned b = 0; b < BANDS; b++) is[n] += S.shapeSums[b * 2 * SHELL_SHAPES + n];
-    if (n < 3) is[n] *= 1.0f - steady;   // (the first three: up and down, and rocking either way)
+  float is[SHELL_PLACES] = {}, grows[SHELL_PLACES] = {};
+  float &known = smooth.were[SHELL_PLACES];
+  for (unsigned n = 0; n < EACH * unsigned(State::PLATES); n++) {
+    for (unsigned b = 0; b < BANDS; b++) is[n] += S.shapeSums[b * SHELL_PLACES + n];
+    const unsigned shape = n % EACH;
+    if (shape < 2 || shape == SHELL_SIDE) is[n] *= 1.0f - steady;   // (up and down, and rocking either way)
     grows[n] = known > 0 ? (is[n] - smooth.were[n]) / K : 0.0f;
     smooth.were[n] = is[n];
   }
   known = 1;
-  const Cell from = S.band[part.from(BANDS)], to = S.band[part.to(BANDS)];
-  eachCell(S, from, to, CELL(Cell k) { S.wh[k] = 0; S.dw[k] = 0; });
-  for (unsigned a = 0; a < SHELL_SHAPES; a += 3) {
-    const float *q0 = S.shapes + a * NN, *q1 = q0 + NN, *q2 = q1 + NN;
-    const float *w = is + a, *g = grows + a;
-    const float w0 = w[0], w1 = w[1], w2 = w[2], g0 = g[0], g1 = g[1], g2 = g[2];
-    const float v0 = w[SHELL_SHAPES], v1 = w[SHELL_SHAPES + 1], v2 = w[SHELL_SHAPES + 2];
-    const float h0 = g[SHELL_SHAPES], h1 = g[SHELL_SHAPES + 1], h2 = g[SHELL_SHAPES + 2];
-    eachCellOf(S, 0, from, to, CELL(Cell k) {
-      S.wh[k] += w0 * q0[k] + w1 * q1[k] + w2 * q2[k];
-      S.dw[k] += g0 * q0[k] + g1 * q1[k] + g2 * q2[k];
-      if constexpr (two) {
-        S.wh[k + H] += v0 * q0[k] + v1 * q1[k] + v2 * q2[k];
-        S.dw[k + H] += h0 * q0[k] + h1 * q1[k] + h2 * q2[k];
-      }
+  for (Cell j = S.band[part.from(BANDS)]; j < S.band[part.to(BANDS)]; j++)
+    if (S.hi[j] > S.lo[j]) eachPlate(S, CELL(auto plate) {
+      const Cell k = j * G + plate * H + middle;
+      shapesOut(S, j, is + plate * EACH, S.mask + k, S.wh + k);
+      shapesOut(S, j, grows + plate * EACH, S.mask + k, S.dw + k);
     });
-  }
 }
 
 // ---- the stick ----
