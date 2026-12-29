@@ -15,6 +15,6 @@ export const cymbal = {
     { ...about(MALLET, 'What strikes it: a felt tip touches it for several milliseconds, a soft swell; a wood stick for about half of one, a bright ping.'), def: 1, on: 'params' }],
   look: 1,
   prefer: 'gpu', cpuCost: 0.5,   // where Auto runs it: a big grid for the plate
-  grid: { gpu: { G: 48, R: 20.625 }, cpu: { G: 48, R: 20.625 }, min: 36 },   // (as the engine's)
+  grid: { gpu: { G: 52, R: 22.34375 }, cpu: { G: 48, R: 20.625 }, min: 36 },   // (as the engine's)
   noPitch: ['No pitch', 'hundreds of crowded partials · try the bell'],
 };

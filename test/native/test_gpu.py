@@ -250,7 +250,8 @@ def test_an_odd_grid_size_is_the_one_below(piece, G, even):
 def test_a_ringing_plate_made_thicker_or_thinner(piece, to):
     """A new thickness is a new correction of the bending, or (0.9) shorter steps with none, taken up by metal that is
     moving: on the GPU as on the CPU, with no click and nothing won. (Without wash: no chaos.)"""
-    score = {'rate': 48000, 'seconds': 1, 'seed': 2, 'kit': {piece: {'wash': 0, 'gridSize': {'cpu': 48 if piece == 'ride' else 72}}},
+    G = 48 if piece == 'ride' else 72
+    score = {'rate': 48000, 'seconds': 1, 'seed': 2, 'kit': {piece: {'wash': 0, 'gridSize': {'cpu': G, 'gpu': G}}},
              'events': [R.hit(0.01, piece), {'t': 0.4, 'piece': piece, 'set': {'tension': to}}]}
     a, b = (render(score, backend)[0][piece].astype(np.float64) for backend in ('cpu', 'gpu'))
     assert np.isfinite(b).all()
