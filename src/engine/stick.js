@@ -18,6 +18,8 @@
  *
  * spec.stick may give a hand of its own ({ hand }).
  */
+import { lit } from '../lang/geometry.js';
+import { law } from './laws.js';
 
 // the stick's bending shapes, free at both ends (a 406 mm hickory stick, 14.4 mm thick, tapering to a 6.5 mm neck and
 // a 9.5 mm bead; thin-beam elements, test/reference/stick.py): frequency; its share of the tip's motion for a push there.
@@ -46,6 +48,25 @@ const EAR_Q = Math.SQRT2;
 /** The parameters an instrument with a stick must have: see cStick, and earTable for eh, er and es. */
 export const STICK_PARAMS = ['stm', 'stk', 'stv', 'eh', 'er', 'es'];
 const handOf = (spec) => spec.stick.hand ?? STICK.hand;
+
+/* The laws of the stick and the microphone, for both kernels. */
+/** One of the stick's shapes, hz high and moving the tip by `tip` of itself: its spring, what it keeps, and what a push on the tip gives it, a step. */
+const shapeLaw = (spec) => law('the stick\'s shapes', { args: ['hz', 'tip'], params: ['ah', 'stm'] }, `
+  let hw = sin(3.14159265*hz*$ah); let stiff = 4.0*hw*hw;
+  // e^-x by its series: x is small, and the kernels' exp is 1e-4 off there, which every step would add up
+  let x = 2.0*$ah*(${lit(6.9 / handOf(spec))} + ${lit(Math.PI * STICK.wood)}*hz); let keep = 1.0 - x*(1.0 - x*(0.5 - x*0.16666667));
+  let give = tip/($stm*${lit(STICK.rigid)});`);
+/** The tip d into the plate: the force between them, and the tip's own step. */
+const TIP = law('the stick\'s tip', { args: ['d'], vars: ['f', 'speed', 'place'], params: ['stk', 'stm'] }, `
+  if (d > 0.0) { f = $stk*d*sqrt(d); }
+  speed = speed - f/$stm; place = place + speed;`);
+/** A shape's step under that force. */
+const RING = law('the stick\'s ring', { args: ['f', 'stiff', 'keep', 'give'], vars: ['bend', 'speed'] }, `
+  speed = (speed - stiff*bend - f*give)*keep; bend = bend + speed;`);
+/** The paths' high-pass, Butterworth's second order (twice: ears.hpp): a sample x through one of them, whose memory is a and b. */
+const HIGH_PASS = law('the microphone\'s high-pass', { args: ['g'], vars: ['x', 'a', 'b'] }, `
+  let hp = (x - (${lit(EAR_Q)} + g)*a - b)/(1.0 + g*(g + ${lit(EAR_Q)})); let bp = g*hp + a; let lp = g*bp + b;
+  a = g*hp + bp; b = g*bp + lp; x = hp;`);
 const num = (v) => `${v}${/[.e]/.test(`${v}`) ? '' : '.'}f`, list = (a) => a.map(num).join(', ');
 
 /** The C pieces (src/engine/c.js genC). */
@@ -85,9 +106,9 @@ export function cStick(spec, p) {
   float SK[${STICK_KEPT}], sw[${M}], sl[${M}], sg[${M}], tw[4][${(2 * STICK_BOX + 1) ** 2}], ts[4] = {0, 0, 0, 0};
   for (int i = 0; i < ${STICK_KEPT}; i++) SK[i] = ${p}SK[i];
   for (int m = 0; m < ${M}; m++) {
-    const float hw = sinf(3.14159265f*stHz[m]*Q.ah); sw[m] = 4*hw*hw;
-    /* e^-x by its series: x is small, and the kernels' expf is 1e-4 off there, which every step would add up */
-    const float x = 2*Q.ah*(${6.9 / handOf(spec)}f + ${Math.PI * STICK.wood}f*stHz[m]); sl[m] = 1 - x*(1 - x*(.5f - x*.16666667f)); sg[m] = stTip[m]/(Q.stm*${STICK.rigid}f);
+    const float hz = stHz[m], tip = stTip[m];
+${shapeLaw(spec)('c')}
+    sw[m] = stiff; sl[m] = keep; sg[m] = give;
   }
   ix ti[4], tj[4], tb[4];   /* the tip's square of cells: where it starts, and how far it goes each way (four widths) */
   for (int h = 0; h < 4; h++) {
@@ -124,10 +145,13 @@ export function cStick(spec, p) {
         for (ix j = 0; j < n; j++) for (ix i = 0; i < n; i++) d += tw[h][j*n + i]*Au[(tj[h] + j)*G + ti[h] + i];
         d /= ts[h]; if (ph < 1) k[0] = -d;   /* it lands where it meets the plate, however far that has swung */
         d += k[0]; for (int m = 0; m < ${M}; m++) d += mq[m];
-        if (d > 0) f = Q.stk*d*sqrtf(d);
-        k[1] -= f/Q.stm; k[0] += k[1];
+        float speed = k[1], place = k[0];
+${TIP('c')}
+        k[1] = speed; k[0] = place;
       }
-      for (int m = 0; m < ${M}; m++) { mv[m] = (mv[m] - sw[m]*mq[m] - f*sg[m])*sl[m]; mq[m] += mv[m]; }
+      for (int m = 0; m < ${M}; m++) { const float stiff = sw[m], keep = sl[m], give = sg[m]; float bend = mq[m], speed = mv[m];
+${RING('c')}
+        mv[m] = speed; mq[m] = bend; }
       if (f > 0) { hf[h] = f/ts[h]; hitOn = 1; }
     }`,
     // the first step of each sample: how fast every cell moves (each part a slice). All of it before any part's sweep,
@@ -170,7 +194,9 @@ export function cStick(spec, p) {
         /* and the paths' share, above them: Butterworth's second order twice (ears.hpp) */
         float hs = ${p}EO[at];
         { float *w = SK + ${4 * STICK_WORDS + M + 1}; const float g = eg;
-          for (int i = 0; i < 4; i += 2) { const float hp = (hs - (${EAR_Q}f + g)*w[i] - w[i + 1])/(1 + g*(g + ${EAR_Q}f)), bp = g*hp + w[i], lp = g*bp + w[i + 1]; w[i] = g*hp + bp; w[i + 1] = g*bp + lp; hs = hp; }
+          for (int i = 0; i < 4; i += 2) { float x = hs, a = w[i], b = w[i + 1];
+${HIGH_PASS('c')}
+            w[i] = a; w[i + 1] = b; hs = x; }
           for (int i = 0; i < 4; i++) if (fabsf(w[i]) < 1e-25f) w[i] = 0; }
         /* the stick's: its shapes' speeds, laid out like the lows (it hears a change: from silence, none yet) */
         float mt[${M}]; for (int m = 0; m < ${M}; m++) { float z = 0; for (int h = 0; h < 4; h++) z += SK[h*${STICK_WORDS} + ${2 + M} + m]; mt[m] = z/(48000.f*Q.ah); }
@@ -187,7 +213,11 @@ export function cStick(spec, p) {
 }
 
 /**
- * The WGSL pieces (src/engine/wgsl.js genWGSLCoupled), the same physics. One thread works out the sticks and shares
+ * The WGSL pieces (src/engine/wgsl.js genWGSLCoupled), the same physics: the stick's by the same laws (above), what the
+ * microphone hears by another method. The C lays each cell's sound out over the samples it arrives at, a few steps at a
+ * time, as the memory it has just read lets it; on a GPU many threads would add to one sample at once, so here every sample
+ * gathers what has reached it, from the speeds the plate left behind. test/runtime/gpu.test.js compares the two, over all
+ * they hear and octave by octave ('cymbal-clean', 'how loud each octave of a stroke is'). One thread works out the sticks and shares
  * their forces (a copy of the stick's tables in every thread took the registers the plate needs: 16 ms for what takes
  * 7). The microphone is a program of its own (EAR_WGSL), run after the plates' own batch: a plate must be one workgroup,
  * which is one of the GPU's many cores, but what the microphone hears of one sample needs nothing of the next, so its
@@ -232,9 +262,9 @@ var<workgroup> hfw: array<f32, 4>;               // the forces, for every thread
   if (li == 0u) {
     for (var i = 0u; i < ${STICK_STATE}u; i++) { SK[i] = st[3u*NN + ${STICK_AT}u + i]; }
     for (var m = 0u; m < ${M}u; m++) {
-      let hw = sin_acc(3.14159265 * ST_HZ[m] * Q.ah);
-      let x = 2.0 * Q.ah * (${6.9 / handOf(spec)} + ${Math.PI * STICK.wood} * ST_HZ[m]);
-      sh[3u*m] = 4.0 * hw * hw; sh[3u*m + 1u] = 1.0 - x * (1.0 - x * (0.5 - x * 0.16666667)); sh[3u*m + 2u] = ST_TIP[m] / (Q.stm * ${STICK.rigid});
+      let hz = ST_HZ[m]; let tip = ST_TIP[m];
+${shapeLaw(spec)('wgsl')}
+      sh[3u*m] = stiff; sh[3u*m + 1u] = keep; sh[3u*m + 2u] = give;
     }
     for (var h = 0u; h < 4u; h++) {
       ti[4u*h + 3u] = 0.0; let w = Q.hit[h].z;
@@ -266,10 +296,13 @@ var<workgroup> hfw: array<f32, 4>;               // the forces, for every thread
           for (var j = 0u; j < b.z; j++) { var r = 0.0; for (var i = 0u; i < b.z; i++) { r += tw[h*${2 * W}u + i] * A[(b.y + j) * G + b.x + i]; } d += tw[h*${2 * W}u + ${W}u + j] * r; }
           d /= ti[4u*h + 3u]; if (ph < 1.0) { SK[k] = -d; }
           d += SK[k]; for (var m = 0u; m < ${M}u; m++) { d += SK[k + 2u + m]; }
-          if (d > 0.0) { f = Q.stk * d * sqrt(d); }
-          SK[k + 1u] -= f / Q.stm; SK[k] += SK[k + 1u];
+          var speed = SK[k + 1u]; var place = SK[k];
+${TIP('wgsl')}
+          SK[k + 1u] = speed; SK[k] = place;
         }
-        for (var m = 0u; m < ${M}u; m++) { let v = k + ${2 + M}u + m; SK[v] = (SK[v] - sh[3u*m] * SK[k + 2u + m] - f * sh[3u*m + 2u]) * sh[3u*m + 1u]; SK[k + 2u + m] += SK[v]; }
+        for (var m = 0u; m < ${M}u; m++) { let stiff = sh[3u*m]; let keep = sh[3u*m + 1u]; let give = sh[3u*m + 2u]; var speed = SK[k + ${2 + M}u + m]; var bend = SK[k + 2u + m];
+${RING('wgsl')}
+          SK[k + ${2 + M}u + m] = speed; SK[k + 2u + m] = bend; }
         hfw[h] = f / ti[4u*h + 3u];
       }
     }
@@ -389,12 +422,16 @@ fn filter_(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wid:
   for (var i = li; i < v.samples; i += ${EAR_WG}u) { path[i] = rw[from_ + i]; }
   workgroupBarrier();
   if (li == 0u && v.samples > 0u) {
-    let g = v.eg; let d = 1.0 / (1.0 + g * (g + ${EAR_Q})); let at = word(v, 2u);
+    let g = v.eg; let at = word(v, 2u);
     var f = vec4f(rw[at], rw[at + 1u], rw[at + 2u], rw[at + 3u]);
     for (var i = 0u; i < v.samples; i++) {
       var x = path[i];
-      { let hp = (x - (${EAR_Q} + g) * f.x - f.y) * d; let bp = g * hp + f.x; let lp = g * bp + f.y; f.x = g * hp + bp; f.y = g * bp + lp; x = hp; }
-      { let hp = (x - (${EAR_Q} + g) * f.z - f.w) * d; let bp = g * hp + f.z; let lp = g * bp + f.w; f.z = g * hp + bp; f.w = g * bp + lp; x = hp; }
+      { var a = f.x; var b = f.y;
+${HIGH_PASS('wgsl')}
+        f.x = a; f.y = b; }
+      { var a = f.z; var b = f.w;
+${HIGH_PASS('wgsl')}
+        f.z = a; f.w = b; }
       path[i] = x;
     }
     f = select(f, vec4f(0.0), abs(f) < vec4f(1e-25));

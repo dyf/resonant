@@ -124,12 +124,12 @@
   "sha": "ad6d48dea0e87fffecd5cba351be3805"
  },
  "groove: left": {
-  "sha": "cf393fc8a8abdda2960d5b9d1d524344",
+  "sha": "5d85f2b6003f6b0fe6699c3db74be684",
   "n": 120000,
   "peak": 0.9141182899475098
  },
  "groove: right": {
-  "sha": "b435b577a1d36f722292ff128189f636",
+  "sha": "102de550d2aed954b36d997cc6ffb3db",
   "n": 120000,
   "peak": 0.9013386964797974
  },
@@ -149,7 +149,7 @@
   "peak": 0.3865329325199127
  },
  "groove: stem hihat": {
-  "sha": "033ed34d2bc30bb508e4fd5107b39e37",
+  "sha": "7455e2b9c3ef2ced8ec14a00404f4d35",
   "n": 120000,
   "peak": 0.3811703026294708
  },

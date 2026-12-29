@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { law } from '../../src/engine/laws.js';
 import { parse, emit, compileInstrument, LangError } from '../../src/lang/lang.js';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 
@@ -39,6 +40,15 @@ test('rejects mistakes with clear messages', () => {
 
 test('reports line and column', () => {
   assert.throws(() => parse('let x = 1.0;\n  un = y;', ctx), /line 2, column 8/);
+});
+
+test('a law: one text for both backends, setting only what it is given', () => {
+  const l = law('a law', { args: ['x'], vars: ['v'], params: ['ah'] }, 'let y = exp(x)*$ah; v = v + y;');
+  assert.equal(l('c'), 'const float y = (expf(x) * Q.ah);\nv = (v + y);');
+  assert.equal(l('wgsl'), 'let y = (exp_acc(x) * Q.ah);\nv = (v + y);');   // (the kernels' own exp)
+  assert.throws(() => law('a law', { args: ['x'] }, 'x = 1.0;'), /a law: 'x' was declared with let/);
+  assert.throws(() => law('a law', {}, 'let y = z;'), /a law: unknown name 'z'/);
+  assert.throws(() => law('a law', {}, 'return 1.0;'), /return is only allowed in helpers/);
 });
 
 test('emits the same structure to WGSL and C', () => {

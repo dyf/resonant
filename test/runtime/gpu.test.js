@@ -52,6 +52,16 @@ function hihat(G, R, ui, from, to, tol, hit = true) {
 const HH = { tension: 0.6, damp: 0.3, wash: 0.0 };
 // open, the top moves as a whole on its felt as well as bending: its slow drift rounds a little differently in each
 CASES['hihat-open-hit'] = hihat(72, 34.875, HH, 0, 0, 5e-3);
+// the curve's stiffness, whose smooth part each backend works out by a method of its own (src/engine/shell.js): plates dished
+// four times as high or more, long enough for the curve's own swing (one plate's kernel, and two plates')
+const DISHED = { 'physics.lift': 0.15, 'physics.stiff': 0.5 }, LONG = [{ k: 400 }, { k: 400 }];
+CASES['cymbal-shell'] = { ...scenario('cymbal', 64, 27.5, { ...UI, damp: 0, ...DISHED }, FIRM), batches: LONG };
+CASES['hihat-shell'] = { ...hihat(72, 34.875, { ...HH, damp: 0, ...DISHED }, 0, 0, FIRM), batches: LONG };
+// the stretching's push on a cell, also by a method each (src/engine/coupling.js): metal that stretches so much that it decides
+// the sound, before chaos parts the two runs. (With the stretching a cymbal really has, a push 2% off passes in 'cymbal-crash')
+const STRETCHY = { wash: 1.0, damp: 0, 'physics.stretch': 2e4, 'physics.speed': 60 };
+CASES['cymbal-stretch'] = { ...scenario('cymbal', 64, 27.5, { ...UI, ...STRETCHY }, FIRM), batches: [{ k: 60 }, { k: 60 }] };
+CASES['hihat-stretch'] = { ...hihat(72, 34.875, { ...HH, ...STRETCHY }, 0, 0, FIRM), batches: [{ k: 60 }, { k: 60 }] };
 // pressed together the free rims chatter, and that is chaotic (the more so with the crash on): the two runs'
 // roundings part within 5 to 20 samples and grow to tens of per cent of the sound by the end, as two takes would.
 // So these match their first samples (to 1e-5 of the peak, or less) and their level, not every sample

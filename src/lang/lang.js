@@ -22,6 +22,9 @@
  * Built-in functions: exp sin cos sqrt abs max min.
  * Float literals must contain a dot or exponent (2.0, not 2).
  *
+ * Laws (src/engine/laws.js): pieces of the engine's own kernels (mode 'law'), statements that read the names they are given,
+ * set the variables they are given, and leave what they declare for the code after them.
+ *
  * Geometry (src/lang/geometry.js): an instrument's outline and per-cell fields are helper-like bodies of the
  * cell's x, y (in instrument radii) that end in a return, with more built-ins: atan2 hypot pow floor, and
  * spot(x, y), a fixed pseudo-random number in [0, 1) for a place. They run once, when a grid is built, in double
@@ -79,8 +82,9 @@ function tokenize(src, where) {
 
 /**
  * Parse and check source.
- * ctx: { params, fields, carries, helpers: {name: arity}, mode: 'update'|'helper'|'output', args: [], where,
- *        geometry | control (more built-ins), outputs (mode 'output': the $names it assigns, all of them) }
+ * ctx: { params, fields, carries, helpers: {name: arity}, mode: 'update'|'helper'|'output'|'law', args: [], where,
+ *        geometry | control (more built-ins), outputs (mode 'output': the $names it assigns, all of them),
+ *        vars (mode 'law': the variables of the code round it that it may set) }
  */
 export function parse(src, ctx) {
   const where = ctx.where || '';
@@ -92,7 +96,8 @@ export function parse(src, ctx) {
   const expect = (v) => { const t = next(); if (t.v !== v || (t.t !== 'p' && t.t !== 'kw')) err(`expected '${v}' but found '${t.v || 'end of input'}'`, t); return t; };
 
   // scopes: each maps name -> {mutable}
-  const scopes = [new Map((ctx.args || []).map((a) => [a, { mutable: false }]))];
+  const scopes = [new Map([...(ctx.args || []).map((a) => [a, { mutable: false }]), ...(ctx.vars || []).map((a) => [a, { mutable: true }])])];
+  const engines = ctx.mode === 'law' ? [] : ENGINE_INPUTS;   // (a law may be what works those out)
   const lookup = (n) => { for (let s = scopes.length - 1; s >= 0; s--) if (scopes[s].has(n)) return scopes[s].get(n); return null; };
   let assignedUn = false, sawReturn = false, depth = 0;
   const assigned = new Set();
@@ -145,7 +150,7 @@ export function parse(src, ctx) {
       if (args.length !== arity) err(`'${n}' takes ${arity} argument${arity > 1 ? 's' : ''}, got ${args.length}`, t);
       return { t: 'call', fn: n, helper: !(n in builtins), args };
     }
-    if (ENGINE_INPUTS.includes(n)) { if (!inUpdate) err(`'${n}' is only available in the update`, t); return { t: 'ext', name: n }; }
+    if (engines.includes(n)) { if (!inUpdate) err(`'${n}' is only available in the update`, t); return { t: 'ext', name: n }; }
     if (n === 'un' || n === 'ud') err(`'${n}' is an output; it can be assigned but not read`, t);
     if (!lookup(n)) err(`unknown name '${n}'`, t);
     return { t: 'var', name: n };
@@ -172,7 +177,7 @@ export function parse(src, ctx) {
     if (t.t === 'kw' && (t.v === 'let' || t.v === 'var')) {
       next(); const nt = next();
       if (nt.t !== 'name') err('expected a name', nt);
-      if (nt.v === 'un' || nt.v === 'ud' || nt.v.startsWith('C_') || nt.v.startsWith('F_') || ENGINE_INPUTS.includes(nt.v) || nt.v in BUILTINS || nt.v === 'U' || nt.v === 'PREV')
+      if (nt.v === 'un' || nt.v === 'ud' || nt.v.startsWith('C_') || nt.v.startsWith('F_') || engines.includes(nt.v) || nt.v in BUILTINS || nt.v === 'U' || nt.v === 'PREV')
         err(`'${nt.v}' is reserved`, nt);
       if (scopes[scopes.length - 1].has(nt.v)) err(`'${nt.v}' is already declared`, nt);
       expect('='); const e = expr(); expect(';');
@@ -237,6 +242,8 @@ export function offsetExpr(dx, dy) {
 }
 export const fieldId = (name, dx, dy) => `f_${name}_${dx < 0 ? 'm' + -dx : dx}_${dy < 0 ? 'm' + -dy : dy}`;
 
+// the kernels' own sin and exp (src/engine/laws.js), where WGSL's are not good enough
+const PRECISE_FN = { exp: 'exp_acc', sin: 'sin_acc' };
 const C_FN = { exp: 'expf', sin: 'sinf', cos: 'cosf', sqrt: 'sqrtf', abs: 'fabsf', max: 'fmaxf', min: 'fminf' };
 // geometry, in double precision (spot: the runtime's own, src/lang/geometry.js and runtime/include/resonant/geometry.hpp)
 const JS_FN = { exp: 'Math.exp', sin: 'Math.sin', cos: 'Math.cos', sqrt: 'Math.sqrt', abs: 'Math.abs', max: 'Math.max', min: 'Math.min',
@@ -246,7 +253,7 @@ const CPP_FN = { exp: 'std::exp', sin: 'std::sin', cos: 'std::cos', sqrt: 'std::
 
 /**
  * target: 'wgsl' | 'c' (the update and its helpers, in float); 'js' | 'cpp' (geometry, in double)
- * names: { helperPrefix, slot, near(dx, dy) -> the register that has the cell there } — slot suffix for per-cell GPU registers
+ * names: { helperPrefix, slot, precise (sin and exp the kernels' own), near(dx, dy) -> the register that has the cell there } — slot suffix for per-cell GPU registers
  */
 export function emit(ast, target, names = {}) {
   if (target === 'js' || target === 'cpp') return emitGeometry(ast, target, names);
@@ -263,7 +270,7 @@ export function emit(ast, target, names = {}) {
       case 'F': return W ? `${fieldId(e.name, e.dx, e.dy)}${sfx}` : `F_${e.name}[k${offsetExpr(e.dx, e.dy)}]`;
       case 'C': return W ? `c_${e.name}${sfx}` : `C_${e.name}[k]`;
       case 'ext': return e.name;
-      case 'call': return `${e.helper ? (names.helperPrefix || '') + e.fn : W ? e.fn : C_FN[e.fn]}(${e.args.map(ex).join(', ')})`;
+      case 'call': return `${e.helper ? (names.helperPrefix || '') + e.fn : W ? (names.precise && PRECISE_FN[e.fn]) || e.fn : C_FN[e.fn]}(${e.args.map(ex).join(', ')})`;
       case 'neg': return `${e.op}(${ex(e.a)})`;
       case 'bin': return `(${ex(e.a)} ${e.op} ${ex(e.b)})`;
     }

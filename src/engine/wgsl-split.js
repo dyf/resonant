@@ -14,11 +14,11 @@
  *
  * Bindings as genWGSLCoupled. Behind the carries in cr, AIR_KEPT more words a cell (the top ones' used): the air's pressure,
  * its speed through the left, right, upper and lower face, and what left at the rim. The pair's force factor is 1/(1 + s0) on
- * both sides (the finger's local damping is left out), as in C. The C engine computes the same thing (engine/c.js).
+ * both sides (the finger's local damping is left out), as in C.
  */
 import { compileInstrument, emit, fieldId } from '../lang/lang.js';
-import { contactSolve } from './contact.js';
-import { AIR } from './air.js';
+import { contactSolve, PRESS_APART } from './contact.js';
+import { airLaws } from './air.js';
 import { wgslStick, SHELL_WAS, SHELL_INVERSE } from './stick.js';
 import { wgslShellPair } from './shell.js';
 import { kernelNumbers, templateNumbers, perSlot } from './wgsl-template.js';
@@ -36,7 +36,7 @@ export const splitCounts = (grid) => {
 export const splitFloats = (G, WG) => { const n = kernelNumbers('split', { G, WG }); return 2 * n.NW + 2 * n.MBN + n.HN + n.RED + 490; };
 
 export function genWGSLSplit(spec, grid, WG, { subgroups = false, template = false } = {}) {
-  const prog = compileInstrument(spec), CT = spec.contact, S = spec.air;
+  const prog = compileInstrument(spec), CT = spec.contact, S = spec.air, L = S && airLaws(S);
   if (spec.coupling?.kind !== 'stretch' || !spec.coupling.metal || !CT || !S || !spec.stick || !spec.shell || !spec.plate) throw new Error('split kernels are for two curved plates in contact, air between them, struck by a stick, with the stretching crash');
   let n;
   if (template) n = templateNumbers('split');
@@ -84,10 +84,14 @@ export function genWGSLSplit(spec, grid, WG, { subgroups = false, template = fal
     { let a = pa${m}; let p0 = ap${m}; let h = gapNow(gp${m}, actZ, ${open(m, 0, 0)});
       // (past the kept part's edge an index comes round to the other rim: what is outside counts as 0)
       ${faces.map(([a], i) => `let m${a} = bit(mask${m}, ${i + 5}u);`).join(' ')}
-      ${faces.map(([a, o, x, y]) => { const q = `m${a} * P[a ${o.replace('G', 'AW')}]`; return `let f${a} = face(v${a}${m}, ${a === 'r' || a === 'd' ? `${q} - p0` : `p0 - ${q}`}, h, gapNow(g${a}${m}, actZ, ${open(m, x, y)}), m${a}); v${a}${m} = f${a}.x;`; }).join('\n      ')}
+      ${faces.map(([a, o, x, y]) => { const q = `m${a} * P[a ${o.replace('G', 'AW')}]`; return `var f${a} = 0.0; { let mk = 1.0; let mn = m${a}; let hk = h; let hn = gapNow(g${a}${m}, actZ, ${open(m, x, y)}); let dp = ${a === 'r' || a === 'd' ? `${q} - p0` : `p0 - ${q}`}; var speed = v${a}${m}; var he = 0.0;
+${L.face('wgsl')}
+        v${a}${m} = speed; f${a} = speed * he; }`; }).join('\n      ')}
       let shut = ((${near(`${m}t`)(0, 0)} - pv${m}t) - (${near(`${m}b`)(0, 0)} - pv${m}b) + actV) * aRate; let ins = select(0.0, 1.0, k${m}t != IDLE);
-      ap${m} = ins * max(p0 - aStiff / h * ((fr.y - fl.y + fd.y - fu.y) * aCells + shut), ${f(AIR.floor)});
-      if (last) { bl${m} = Q.${S.blow} * ins * ((1.0 - mr) * fr.y - (1.0 - ml) * fl.y + (1.0 - md) * fd.y - (1.0 - mu) * fu.y); }
+      let flow = (fr - fl + fd - fu) * aCells;
+${L.press('wgsl')}
+      ap${m} = ins * next;
+      if (last) { bl${m} = Q.${S.blow} * ins * ((1.0 - mr) * fr - (1.0 - ml) * fl + (1.0 - md) * fd - (1.0 - mu) * fu); }
     }`;
   const cell = (m, w) => `
     {
@@ -104,7 +108,9 @@ ${emit(prog.update, 'wgsl', { slot: m, helperPrefix: 'h_', indent: '      ', pre
   const contact = (m) => `
     if (gp${m} < ${f(CT.within ?? 1e8)}) {
       let F = contactF(gp${m} + actZ + un${m}t - un${m}b, -(gp${m} + actZ + ${open(m, 0, 0)}), 2.0 * udc, Q.${CT.K}, Q.${CT.visc});
-      if (F > 0.0) { let t = un${m}t + udc * F; let b = un${m}b - udc * F; un${m}t = t - Q.${CT.friction} * (t - ${near(`${m}t`)(0, 0)}); un${m}b = b - Q.${CT.friction} * (b - ${near(`${m}b`)(0, 0)}); }
+      if (F > 0.0) { let u = udc; let rub = Q.${CT.friction}; let a0 = ${near(`${m}t`)(0, 0)}; let b0 = ${near(`${m}b`)(0, 0)}; var a = un${m}t; var b = un${m}b;
+${PRESS_APART('wgsl')}
+        un${m}t = a; un${m}b = b; }
     }
     if (vkOn) { qs[0] += gv${m}t * (un${m}t - pv${m}t); qs[3] += gv${m}b * (un${m}b - pv${m}b); gv${m}t *= ud${m}t; gv${m}b *= ud${m}b; }`;
   const write = (m, w) => `
@@ -137,23 +143,16 @@ fn air(k: u32) -> u32 { return (k / G - CROP) * AW + (k % G - CROP); }
 ${MATH_WGSL}
 ${stretchWGSL(true, 'NW')}
 ${MASK_WGSL}
-${contactSolve('wgsl', CT)}
+${contactSolve('wgsl')}
 ${stick.decl}
 ${wgslShellPair.decl}
-fn gapNow(g: f32, actZ: f32, open: f32) -> f32 { return max((g + actZ + open) * ${f(1e-3 / S.unit)}, ${f(AIR.least)}); }
-// the air's speed through a face after a step, and times the gap there. dp: the pressure's rise along it; hk: the gap in
-// the cell, hn in the next, which is one (mn: 1) or the room outside (0)
-fn face(was: f32, dp: f32, hk: f32, hn: f32, mn: f32) -> vec2f {
-  let half = 0.5 * Q.${S.cell} + Q.${S.slit}; let he = select(hk, 0.5 * (hk + hn), mn > 0.0);
-  let go = Q.ah / (${f(AIR.density)} * select(half, Q.${S.cell}, mn > 0.0));
-  let v = (was - dp * go) / (1.0 + Q.ah * ${f(12 * AIR.viscosity / AIR.density)} / (he * he) + (1.0 - mn) * (0.5 * Q.ah / half) * abs(was));
-  return vec2f(v, v * he);
-}
+${L.gap('wgsl', 'gapNow')}
 ${helpersWGSL(prog)}
 
 @compute @workgroup_size(${n.WG})
 fn main(@builtin(local_invocation_index) li: u32${subgroups ? ', @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32' : ''}) {
-  let aCells = 1.0 / Q.${S.cell}; let aStiff = Q.ah * ${f(AIR.stiff)}; let aRate = ${f(1e-3 / S.unit)} / Q.ah; let udc = 1.0 / (1.0 + Q.s0);
+${L.batch('wgsl')}
+  let udc = 1.0 / (1.0 + Q.s0);
   ${decl}
   for (var l = li; l < NW; l += WG) { A[l] = st[${at}]; A[l + NW] = st[${at} + OFF]; }
   for (var l = li; l < ${n.HN}u; l += WG) { P[l] = 0.0; }

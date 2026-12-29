@@ -4,7 +4,8 @@
  */
 import { emit } from '../lang/lang.js';
 import { layout } from './params.js';
-import { VK_EPS, RELAX } from './coupling.js';
+import { SAV_GOAL, SAV_CAP, SAV_STEP } from './coupling.js';
+import { ROD, PUSH, FINGER, SIN_SERIES, EXP_SERIES } from './laws.js';
 import { SHELL_SHAPES } from './shell.js';
 
 /**
@@ -36,14 +37,14 @@ export const MATH_WGSL = `
 fn sin_acc(x0: f32) -> f32 {
   var x = x0 - round(x0 * 0.159154943) * 6.28318531;
   if (x > 1.57079633) { x = 3.14159265 - x; } else if (x < -1.57079633) { x = -3.14159265 - x; }
-  let x2 = x * x;
-  return x * (1.0 - x2 * (0.16666667 - x2 * (0.0083333310 - x2 * (0.00019840874 - x2 * 2.7525562e-6))));
+${SIN_SERIES('wgsl')}
+  return y;
 }
 fn exp_acc(x0: f32) -> f32 {
   if (x0 < -80.0) { return 0.0; }
   let x = min(x0, 80.0);
   let t = x * 1.44269504; let fi = floor(t); let f = t - fi;
-  let p = 1.0 + f * (0.6931472 + f * (0.2402265 + f * (0.0555041 + f * (0.0096181 + f * 0.0013334))));
+${EXP_SERIES('wgsl')}
   return p * bitcast<f32>(u32(i32(fi) + 127) << 23u);
 }
 fn hsh(x: u32) -> f32 {
@@ -64,7 +65,7 @@ export const nearWGSL = (m, k) => NEAR.map(([x, y]) => `let ${nearName(m, x, y)}
 const FOUR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const MASK_WGSL = `fn bit(w: u32, i: u32) -> f32 { return f32((w >> i) & 1u); }`;
 export const maskWGSL = (metal, k) => `(u32(${metal ? 'metal' : 'inside'}(${k})) | ${['+ 1u', '- 1u', '+ G', '- G'].map((o, i) => `(u32(${metal ? 'metal' : 'inside'}(${k} ${o})) << ${i + 1}u) | (u32(inside(${k} ${o})) << ${i + 5}u)`).join(' | ')})`;
-/** gv, the stretching's push on slot m's cell (two_r: that plate's), and q, its |grad u|^2 / 2; mask: maskWGSL's word. */
+/** gv, the stretching's push on slot m's cell, from the cells round it (why not as the C does: coupling.js cStretch) (two_r: that plate's), and q, its |grad u|^2 / 2; mask: maskWGSL's word. */
 export function stretchCellWGSL(m, two_r, mask) {
   const u = near(m), s = (x, y, i) => {   // (sq, at a cell of the five)
     const at = (dx, dy) => u(x + dx, y + dy);
@@ -96,14 +97,14 @@ export const STEP_INPUTS_WGSL = stepInputsWGSL();
 export function stepInputsWGSL(force) {
   return `
     let fs = f32(s); var hitOn = false;
-    ${force ?? [0, 1, 2, 3].map((h) => `var hf${h} = 0.0; { let t = Q.ht[${h}]; let ph = (fs - t.x) / max(t.y, 1.0); if (ph >= 0.0 && ph < 1.0) { let q = sin_acc(3.14159265 * ph); hf${h} = Q.hit[${h}].w * q * q; hitOn = true; } }`).join('\n    ')}
+    ${force ?? [0, 1, 2, 3].map((h) => `var hf${h} = 0.0; { let start = Q.ht[${h}].x; let last = Q.ht[${h}].y; let amp = Q.hit[${h}].w; var push = 0.0;
+${PUSH('wgsl')}
+      hf${h} = push; if (ph >= 0.0 && ph < 1.0) { hitOn = true; } }`).join('\n    ')}
     let fr = fs / f32(Q.steps);
-    let at = fs * Q.ah; let aA = Q.az0 - Q.aT; let aB = Q.av0 + Q.aw * aA; let ae = exp_acc(-Q.aw * at);
-    let actZ = Q.aT + (aA + aB * at) * ae;   // actuator (hi-hat rod) position and acceleration per step^2
-    let actA = ae * (Q.aw * Q.aw * (aA + aB * at) - 2.0 * Q.aw * aB) * Q.ah * Q.ah;
-    let actV = ae * (aB - Q.aw * (aA + aB * at)) * Q.ah;   // and its step
+${ROD('wgsl')}
     var fF = 0.0;
-    if (fingerOn) { fF = mix(Q.pl0, Q.pl1, fr) + mix(Q.rb0, Q.rb1, fr) * hsh(Q.seed + s); }`;
+    if (fingerOn) { let noise = hsh(Q.seed + s);
+${FINGER('wgsl')} }`;
 }
 
 /** Per cell: hitF, fingerDamp, fingerForce at the cell whose global index is kg (row length row). */
@@ -151,14 +152,14 @@ export function reduceWGSL(subgroups, NSG) {
  * previous state's sum of q^2 (Q2), the restart when the strength changed, the relaxation cap.
  */
 export const stretchStepWGSL = (VK) => `if (vkOn) {
-      let tgt = sqrt(2.0 * (0.5 * ${VK} * Q2 + ${VK_EPS}));
-      two_r = -${VK} / tgt;
-      if (s == 0u && resync) { r = tgt; }
-      r = min(r, ${RELAX.toFixed(1)} * tgt);
+      let q2 = Q2; let strength = ${VK};
+${SAV_GOAL('wgsl')}
+      if (s == 0u && resync) { r = goal; }
+${SAV_CAP('wgsl')}
+      two_r = pull;
     }`;
 
-/** After the step's sums (qt: g.x, g.D.g, sum q^2): the Sherman-Morrison correction and the SAV update. */
+/** After the step's sums (qt: g.x, g.D.g, sum q^2): the correction and the SAV update (coupling.js). */
 export const savUpdateWGSL = `
-      let gy = qt[0] - r * qt[1]; let beta = gy / (4.0 + qt[1]);
-      corr = r + beta;
-      r = max(0.0, r + 0.5 * (gy - beta * qt[1]));   // r >= 0: clamping only removes energy`;
+      let along = qt[0]; let square = qt[1];
+${SAV_STEP('wgsl')}`;
