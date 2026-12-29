@@ -3,7 +3,8 @@
     node build/runtime.js address && uv run python test/sanitize.py address     memory errors, undefined behaviour
     node build/runtime.js thread && uv run python test/sanitize.py thread       data races (not on Windows)
 
-Any report fails, and so does any end but a sound or a refusal with its reason. Short sounds: these builds are slow.
+Any report fails, and so does any end but a sound or a refusal with its reason. Variables start out as no number in these builds, and
+a sound with one in it fails: something was used that was never set. Short sounds: these builds are slow.
 """
 import json
 import os
@@ -13,6 +14,8 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 KIND = sys.argv[1]
@@ -56,14 +59,19 @@ def odd():
         yield f'{i}.mid', bytes(b[:rnd.randint(10, len(b))] if i % 3 == 0 else b)
 
 
-def run(name, *cmd, ends=(0, 1)):
-    """what went wrong, or None"""
+def run(name, *cmd, ends=(0, 1), sound=None):
+    """what went wrong, or None. sound: the file of 32 bit floats it should leave"""
     try:
         r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, errors='replace', timeout=300, env=ENV)
     except subprocess.TimeoutExpired:
         return f'{name}: still running after 300 s'
     if r.returncode not in ends or any(x in r.stderr for x in REPORTS):
         return f'{name}: exit {r.returncode}\n{r.stderr[:6000]}'
+    if sound and r.returncode == 0:
+        data = Path(sound).read_bytes()
+        bad = np.flatnonzero(~np.isfinite(np.frombuffer(data[data.index(b'data') + 8:], '<f4')))
+        if len(bad):
+            return f'{name}: no number from sample {bad[0] // 2} on'
     return None
 
 
@@ -73,16 +81,16 @@ def main():
         def add(name, content, ends):
             f = Path(d) / (name if '.' in name else f'{name}.json')
             f.write_bytes(content if isinstance(content, bytes) else json.dumps(content).encode())
-            jobs.append((name, render, f, f'{f}.wav', '--backend', 'cpu', '--threads', '3', ends))
+            jobs.append((name, render, f, f'{f}.wav', '--backend', 'cpu', '--threads', '6', '--bits', '32', f'{f}.wav', ends))
         for name, score in songs():
             add(name, score, ends=(0,))
         if KIND == 'address':
             for name, content in odd():
                 add(name, content, ends=(0, 1))
-        jobs.append(('crew_test', BUILD / f'crew_test{EXT}', (0,)))
-        # its waiting threads spin, so no more of them than cores
-        with ThreadPoolExecutor(max(1, (os.cpu_count() or 1) // 4)) as pool:
-            wrong = [w for w in pool.map(lambda j: run(*j[:-1], ends=j[-1]), jobs) if w]
+        jobs.append(('crew_test', BUILD / f'crew_test{EXT}', None, (0,)))
+        # (six: a crew's most, which cuts a grid in the most places.) The waiting threads spin, so no more of them than cores
+        with ThreadPoolExecutor(max(1, (os.cpu_count() or 1) // 6)) as pool:
+            wrong = [w for w in pool.map(lambda j: run(*j[:-2], sound=j[-2], ends=j[-1]), jobs) if w]
     print('\n\n'.join(wrong) if wrong else f'{len(jobs)} runs, nothing reported')
     return bool(wrong)
 
