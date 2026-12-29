@@ -7,12 +7,12 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import recordings
-from .loss import DRUM, HEARD, PLACED, Target
+from .loss import DRUM, HEARD, PLACED, Target, weights
 from .search import Param, cma
-from .sounds import FS, cut, ear
+from .sounds import FS, background, cut, ear
 
 FAILED = 1e3          # a try that blew up or made no sound
-PITCH = 0.5           # a semitone of error in the note
+PITCH = 2.0           # a semitone of error in the note: at 0.5 a snare stayed 40 cents flat
 LOUDNESS = 0.1        # a dB of error in how much louder one stroke is than another, against the loss's own terms
 
 
@@ -48,6 +48,7 @@ class Fit:
     low: float = 50.0                # the lowest pitch compared (Hz): under the instrument's lowest note
     lone: float = DRUM
     fade: float = 0.0                # how much its dying away counts on its own: loss.RING for a string
+    balance: float = 1.0             # how much its thirds' balance counts, over the loss's own weight
     placed: float = PLACED           # how much where each tone lies counts: 0 for a string or a piano
     others: tuple[float, ...] = ()   # Hz: tones of the kit's other drums, ringing along in the recordings: cut out of both before they are compared
     note: tuple[float, float] | None = None   # Hz: where its note is; compared on its own, or a fit trades it for the rest
@@ -189,13 +190,18 @@ class Judge:
         self.takes = real = {s.name: takes[s.name] if takes else [recordings.load(t) for t in s.takes] for s in fit.strokes}
         # what is heard is as much as our render is long: no recording rings on where ours was not played
         self.real = {s.name: [self.compared(x, s) for x in real[s.name]] for s in fit.strokes}
-        self.targets = {s.name: Target(self.real[s.name][:1] if s.gesture == 'release' else self.real[s.name], low=fit.lowest(s), heard=s.heard, lone=fit.lone, fade=fit.fade, placed=fit.placed) for s in fit.strokes}
+        self.targets = {s.name: Target(self.real[s.name][:1] if s.gesture == 'release' else self.real[s.name], low=fit.lowest(s), heard=s.heard, weights=weights(fit.balance), lone=fit.lone, fade=fit.fade, placed=fit.placed,
+                                       background=self.behind(real[s.name][0]) if fit.placed else None) for s in fit.strokes}
         self.notes = {s.name: pitch(self.real[s.name][0], fit.between(s)) for s in fit.strokes if fit.between(s)}
         self.levels = {s.name: level(self.real[s.name][0], min(s.heard, .4)) for s in fit.strokes}
 
     @staticmethod
     def _end(x, heard):
         return cut(x)[:int(heard * FS)]
+
+    def behind(self, take) -> np.ndarray | None:
+        b = background(take)
+        return None if b is None else without(b, self.fit.others)
 
     def compared(self, x, s: Stroke) -> np.ndarray:
         """what of a stroke is compared"""

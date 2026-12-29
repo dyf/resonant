@@ -82,8 +82,10 @@ def write(fit: Fit, name: str, result: dict, out: Path) -> str:
         ours = {k: x for k, x in ours.items() if x is not None}
         L += ['', f'## {s.name}', '', '| | ' + ' | '.join(NAMES) + ' | loss | note, Hz |', '|---|' + '---|' * (len(NAMES) + 2)]
         for k, x in ours.items():
+            bare, judge.targets[s.name].background = judge.targets[s.name].background, judge.targets[s.name].background if k in ('NOW', 'OURS') else None
             t = judge.targets[s.name].terms(x := without(x, fit.others) if k in ('NOW', 'OURS') else x)
             L.append(f"| {k} | {row([(t[n], 2) for n in NAMES])} | {judge.targets[s.name](x):.2f} | {pitch(x, fit.between(s) or (fit.lowest(s), 2000)):.0f} |")
+            judge.targets[s.name].background = bare
         if more := {k: e for k, v in (('NOW', None), ('OURS', values)) if (e := judge.extra(s, v))}:
             L += ['', '| against the recording | ' + ' | '.join(f"{n}, {'cents' if n == 'cents' else 'dB'}" for n in more['OURS']) + ' |', '|---|' + '---|' * len(more['OURS'])]
             L += [f"| {k} | {row([(v, 1) for v in e.values()])} |" for k, e in more.items()]

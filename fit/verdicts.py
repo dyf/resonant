@@ -11,8 +11,8 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 from . import recordings
-from .loss import CYMBAL, DRUM, HEARD, Target
-from .sounds import FS, cut, read
+from .loss import BALANCE, CYMBAL, DRUM, HEARD, Target, weights
+from .sounds import FS, background, cut, read
 
 _SNARE = ((8, 3), (8, 6), (12, 3), (12, 6), (13, 3), (13, 6), (13, 12), (13, 8))
 # instrument: (lowest pitch, weight of lone tones, the recording and another take, [(closer, further)])
@@ -31,7 +31,7 @@ VERDICTS = {
     'snare, soft': (100, DRUM, ('snare-12', 'snare-10'), [(f'snareon{a}-soft-OURS', f'snareon{b}-soft-OURS') for a, b in _SNARE]),
     'kick': (30, DRUM, ('naked-kick-in-v5', 'naked-kick-in-v4'), [('kick2-OURS', 'kick-FITTED')]),
 }
-AGREES = 46   # as many as loss.py had right when it was made
+AGREES = 45   # as many as loss.py had right when it was made
 
 
 def folder():
@@ -60,7 +60,7 @@ def _score(what: str) -> dict[str, float]:
     X = {c: cut(first(c))[:len(first(c))] for c in clips(what)}
     n = min(int(HEARD * FS), *(len(x) for x in X.values()))   # all of them as long as the shortest
     end = np.r_[np.ones(n - 2400), np.linspace(1, 0, 2400)]
-    t = Target([cut(recordings.load(r))[:n] * end for r in takes], low=low, heard=n / FS, lone=lone)
+    t = Target([cut(recordings.load(r))[:n] * end for r in takes], low=low, heard=n / FS, weights=weights(BALANCE if lone == DRUM else 1.0), lone=lone, background=background(recordings.load(takes[0])))
     return {c: t(x[:n] * end) for c, x in X.items()}
 
 

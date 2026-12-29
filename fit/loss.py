@@ -42,11 +42,16 @@ SPANS = ((0, .01, .3), (.01, .05, 1.), (.05, .15, 1.), (.15, .3, 1.), (.3, .6, 1
 WINDOWS = (256, 1024, 4096, 16384)
 NAMES = ('picture', 'balance', 'tones', 'motion', 'steady', 'main', 'lone', 'placed', 'fade')
 WEIGHTS = np.array([1, 2, 1, 1, 1, 2]) / 8
+BALANCE = 2.0   # how much more `balance` counts for a drum: a kick fitted without lost its click for the rest
 CLEAR = 25.0   # dB: a tone this far over the rest of its third octave is on its own; past it only the rest's quiet counts, a recorder's noise
 UNITS = np.array([5.3, 10.72, 1.83, 0.17, 0.0165, 0.17, 0.33, 0.29, 1.0])   # the six, `lone`, `placed` and `fade`
 CYMBAL, DRUM = 0.3, 1.0     # how much `lone` counts
 PLACED = 1.0                # how much `placed` counts for a drum or a cymbal
 RING = 2.0                  # how much `fade` counts for a string
+
+
+def weights(balance: float = 1.0) -> np.ndarray:
+    return WEIGHTS * np.array([1, balance, 1, 1, 1, 1])
 
 
 def _level(x, h):
@@ -264,13 +269,15 @@ class Target:
     """The recording to come close to: takes = [the one, others of the same stroke (which tones stand out varies)]. low:
     the lowest pitch looked at (Hz): 200 for cymbals; below its lowest note for a drum or a string, so a low end that is
     missing is seen. heard: how much of the stroke is compared (s): no more than is on both, or silence is judged. lone:
-    CYMBAL or DRUM. placed: 0 for a string or a piano. fade: RING for a string."""
+    CYMBAL or DRUM. placed: 0 for a string or a piano. fade: RING for a string. background:
+    what the recording holds once its stroke is over (sounds.background): laid under ours, or silence is judged against it."""
 
     def __init__(self, takes, low: float = 200.0, heard: float = HEARD, weights=WEIGHTS, lone: float = CYMBAL, fade: float = 0.0,
-                 placed: float = PLACED):
+                 placed: float = PLACED, background=None):
         if not .3 <= heard <= HEARD:
             raise ValueError(f'heard is {heard}: from 0.3 to {HEARD} s')
         self.heard, self.h = float(heard), int(heard * FS)
+        self.background = background
         self.low, self.weights = float(low), np.r_[np.asarray(weights, float), lone, placed, fade]
         self.bands = _Bands(self.low, self.heard)
         self.thirds = self.low * 2**(np.arange(int(round(3 * np.log2(20159 / self.low))) + 1) / 3)
@@ -326,6 +333,8 @@ class Target:
     def raw(self, sound) -> np.ndarray:
         """the terms, not yet in units"""
         x = cut(sound, SECONDS)
+        if self.background is not None:
+            x = x + np.r_[self.background, np.zeros(N)][:N] * np.sqrt(np.mean(x[:int(.3 * FS)]**2))
         lone = np.mean([_apart(_lone(x, self.heard), t) for t in self.lones])
         places = _placed(x, self.low, self.heard)
         placed = min(np.sum(np.abs(places - p)) for p in self.places) / np.sum(np.mean(self.places, 0))   # either take will do

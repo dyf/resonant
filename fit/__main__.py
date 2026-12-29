@@ -1,8 +1,10 @@
 """python -m fit fetch | list | run <name> [--tries N] [--seed N] [--workers N] [--out folder] | verdicts   (docs/fitting.md)"""
 import argparse
+import json
 import os
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')   # before NumPy: the fits' processes are the parallel part
@@ -20,6 +22,9 @@ def main(argv=None) -> int:
     r.add_argument('--seed', type=int, default=1)
     r.add_argument('--sigma', type=float, default=0.12, help='how far round where it is now it looks first, as a share of each range')
     r.add_argument('--workers', type=int)
+    r.add_argument('--only', help='the values to search for, by name and commas (fB,mount.1 or mount): the rest stay as they are')
+    r.add_argument('--start', type=Path, help='begin at another run\'s values.json, not at how it plays now')
+    r.add_argument('--full', action='store_true', help='search on the grid that is heard, not the coarser one (slow)')
     r.add_argument('--out', type=Path)
     sub.add_parser('verdicts', help='test the loss on what a listener said of earlier clips')
     a = ap.parse_args(argv)
@@ -48,9 +53,19 @@ def main(argv=None) -> int:
         if time.time() - last[0] > 15:
             last[0] = time.time()
             print(f'{time.time() - t:5.0f} s  {made:6d} tries  loss {loss:.3f}', flush=True)
-    result = fits.run(FITS[a.name], a.tries, a.seed, a.workers, a.sigma, say=say)
+    fit = FITS[a.name]
+    if a.only:
+        names = a.only.split(',')
+        fit = replace(fit, params=tuple(p for p in fit.params if any(p.id == n or p.id.startswith((n + '.', n + ':')) for n in names)))
+        if lost := [n for n in names if not any(p.id == n or p.id.startswith((n + '.', n + ':')) for p in fit.params)]:
+            print(f"{a.name} has no {', '.join(lost)}", file=sys.stderr)
+            return 2
+    if a.full:
+        fit = replace(fit, quick={})
+    start = {**fit.start(), **json.loads(a.start.read_text(encoding='utf-8'))['values']} if a.start else None
+    result = fits.run(fit, a.tries, a.seed, a.workers, a.sigma, start=start, say=say)
     out = a.out or recordings.ROOT / 'fits' / a.name
-    print(report.write(FITS[a.name], a.name, result, out))
+    print(report.write(fit, a.name, result, out))
     print(f'{time.time() - t:.0f} s; written to {out}')
     return 0
 

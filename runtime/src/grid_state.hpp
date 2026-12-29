@@ -139,7 +139,7 @@ struct CymbalState : PlateState {
 struct alignas(16) HihatIn : PlateIn {
   float fk, fr;                                  // the clutch's felts that give late: how stiff, what they keep of it
   float sc;                                      // what the pair loses, shut
-  float ck, cv, cf;                              // touching: the spring, what it loses, what rubbing takes
+  float ck, cv, cf, cg;                          // touching: the spring, what it loses, what rubbing takes, and at most, of the push
   float ax, al, af, ab;                          // the air: a cell's side and the rim's slit (m), a pascal's push, what leaves at the rim
   float mu2_step;
 };

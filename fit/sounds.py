@@ -46,6 +46,27 @@ def cut(x: np.ndarray, seconds: float = 2.0) -> np.ndarray:
     return x
 
 
+def background(x: np.ndarray, seconds: float = 2.0) -> np.ndarray | None:
+    """What a recording holds when its stroke is over (the room, the recorder, other drums still ringing), `seconds` of it,
+    against the stroke's first 0.3 s at 1: its quietest quarter second, laid over itself at random. None if the stroke has
+    not died away by then."""
+    n = FS // 4
+    y = np.asarray(x, float)[onset(x):]
+    strong = np.sqrt(np.mean(y[:int(.3 * FS)]**2))
+    parts = [y[a:a + n] for a in range(FS // 2, len(y) - n - FS // 20, n // 2)]
+    parts = [p for p in parts if np.abs(p[::50]).max() > 0]   # (not a file's empty end)
+    if not parts:
+        return None
+    quiet = min(parts, key=lambda p: np.mean(p**2)) / strong
+    if np.sqrt(np.mean(quiet**2)) > 10**(-30 / 20):
+        return None
+    rng, w, m = np.random.default_rng(11), np.sqrt(np.hanning(n)), int(seconds * FS)
+    out = np.zeros(m + 2 * n)
+    for a in range(0, m + n, n // 2):
+        out[a:a + n] += np.roll(quiet, int(rng.integers(n))) * w * rng.choice((-1, 1))
+    return out[n:n + m]
+
+
 def ear(f: np.ndarray) -> np.ndarray:
     """How strongly the ear hears a frequency (A-weighting), as a gain: 1 at 1 kHz."""
     q = np.maximum(f, 1.0) ** 2

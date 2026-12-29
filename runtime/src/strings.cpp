@@ -66,8 +66,8 @@ StringParams guitarDefaults() {
   P.muRef = 0.002;
   // E A D G B E: three wound strings, three plain
   P.strings = {{"E", 82.407, 110, 0.000138, 0.409e-3, 1.5e-3},   {"A", 110.00, 118, 7.95e-05, 0.406e-3, 1.97e-3},
-               {"D", 146.83, 125, 7.25e-05, 0.612e-3, 1.72e-3},   {"G", 196.00, 49, 0.000122, 0.274e-3, 1.53e-3},
-               {"B", 246.94, 78.1, 4.17e-05, 0.198e-3, 2.73e-3}, {"e", 329.63, 112, 2.18e-05, 0.432e-3, 1.56e-3}};
+               {"D", 146.83, 125, 7.25e-05, 0.4e-3, 1.72e-3},   {"G", 196.00, 49, 0.000122, 0.274e-3, 1.53e-3},
+               {"B", 246.94, 78.1, 4.17e-05, 0.198e-3, 2.73e-3}, {"e", 329.63, 112, 2.18e-05, 0.29e-3, 1.56e-3}};
   // a note fades fast, then slowly: the up-and-down swing, which the pickups hear best, loses energy fastest, and the swing
   // along the body, which they hear a little, lingers
   P.s0 = 0.168;

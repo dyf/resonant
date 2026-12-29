@@ -57,7 +57,8 @@ CYMBALS = {
         piece='crash', settings={'mic': [0.442, 0.769]}, low=200, lone=CYMBAL, strokes=struck('crash'), land=(0.0, 1.0),
         params=(*metal((0.6, 2.0), (30, 1000)), *STAND, *stick(), Param('strike', 0.55, 0.99, 'on the edge, or half way in'), *over((1.5, 8.0)), *SOFTER)),
     'ride': Fit(
-        piece='ride', settings={'mic': [0.112, 0.195]}, low=200, lone=CYMBAL, strokes=struck('ride'), land=(0.0, 1.0),
+        piece='ride', settings={'mic': [0.112, 0.195]}, low=90,   # (compared from 200, a fit boomed at 125)
+        lone=CYMBAL, strokes=struck('ride'), land=(0.0, 1.0),
         params=(*metal((1.2, 3.0), (150, 5000)), *STAND, *stick(), Param('strike', 0.4, 0.85, 'on the bow, between the bell and the edge'), *over((1.5, 8.0)), *SOFTER)),
     # one hat, its pedal in three places and stamped. Half open is heard by the microphone beside it; the foot by the one
     # over another kit, where a drum rings along at 320 Hz, so that is compared from over it
@@ -72,7 +73,7 @@ CYMBALS = {
                 Param('seat', 100.0, 3000.0, 'the clutch\'s felts, screwed down on it'), Param('clamp', 0.08, 0.14, 'felts of 3 to 5 cm'),
                 Param('late', 0.05, 0.5, 'felt\'s loss factor'), Param('bottom', 0.6, 1.25, 'a pair is sold with a heavier bottom, or the player has turned it over'),
                 Param('hard', 200.0, 20000.0, 'thin edges that bend as they touch, to bronze on bronze'), Param('sticky', 0.003, 3.0, 'edges that bounce, to ones that don\'t'),
-                Param('rub', 1e-4, 0.1, 'sliding on each other'), Param('shut', 0.03, 5.0, 'held together by a foot'),
+                Param('rub', 1e-4, 0.1, 'sliding on each other'), Param('grip', 0.02, 1.0, 'dry bronze slides at 0.2 to 0.6 of what presses it; more where edges catch, less where few do'), Param('shut', 0.03, 5.0, 'held together by a foot'),
                 Param('tilt', 0.1, 6.0, 'the screw under the bottom one, up to 6 mm at the edge'), Param('slit', 0.003, 0.08, 'the edges together, to as far apart as they go'),
                 Param('strike', 0.6, 0.97, 'on the bow, to the edge'), Param('strike:closed', 0.55, 0.95, 'another place'), Param('strike:half', 0.55, 0.95, 'another place'),
                 *over((2.0, 9.0), (_X - _R, _X + _R), (-_R, _R)),
