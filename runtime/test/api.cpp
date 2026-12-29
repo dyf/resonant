@@ -26,7 +26,7 @@ const Layout &layoutOf(int s) {
 
 API int rs_spec_count() { return int(specs().size()); }
 API const char *rs_spec_id(int s) { return specs()[std::size_t(s)].id.c_str(); }
-// module 9: the controls as physics (src/lang/control.js); in: the inputs in order (rs_control_input)
+// the controls as physics (src/lang/control.js); in: the inputs in order (rs_control_input)
 API int rs_control_inputs(int s) { return int(specs()[std::size_t(s)].control.inputs.size()); }
 API const char *rs_control_input(int s, int i) { return specs()[std::size_t(s)].control.inputs[std::size_t(i)].first.c_str(); }
 API double rs_control_default(int s, int i) { return specs()[std::size_t(s)].control.inputs[std::size_t(i)].second; }
@@ -126,7 +126,7 @@ API void rs_laplacian(unsigned G, const std::uint32_t *ix, unsigned nix, const f
   gridLaplacian(G, ix, nix, v, out, n);
 }
 
-// ---- module 2: grids
+// ---- grids
 #include "resonant/grid.hpp"
 
 API Grid *rs_grid_new(int s, unsigned G, double R, const char *shape) { return new Grid(buildGrid(specs()[std::size_t(s)], G, R, shape)); }
@@ -145,7 +145,7 @@ API const void *rs_grid_data(const Grid *g, int what) {
 }
 API unsigned rs_grid_nearest(const Grid *g, double x, double y) { return nearestInside(*g, x, y); }
 
-// ---- module 3: the DSP's design, and its blocks
+// ---- the DSP's design, and its blocks
 #include <cmath>
 
 #include "resonant/dsp.hpp"
@@ -234,7 +234,7 @@ API void rs_dsp_free(void *p) { std::free(p); }
 API Pickup *rs_dsp_pickup_new(int kind, float g, float lows) { return new Pickup(kind, g, lows); }
 API void rs_dsp_pickup_run(Pickup *p, float *x, unsigned n) { p->run(x, n); }
 API void rs_dsp_pickup_free(Pickup *p) { delete p; }
-// ---- module 4: the grid core
+// ---- the grid core
 #include "resonant/core.hpp"
 
 API Core *rs_core_new(int s) { return new Core(specs()[std::size_t(s)]); }
@@ -262,7 +262,7 @@ API void rs_core_set_state(Core *c, const float *cur, const float *prev, const f
 }
 API void rs_core_retime_sticks(Core *c, double ratio) { c->retimeSticks(ratio); }
 
-// ---- module 5: the eigensolver
+// ---- the eigensolver
 #include <cstdlib>
 #include "resonant/eigh.hpp"
 
@@ -276,7 +276,7 @@ API double *rs_eigh(const double *A, unsigned n) {
   return out;
 }
 
-// ---- module 6: programs, the kick
+// ---- programs, the kick
 #include "resonant/program.hpp"
 #include "resonant/drum.hpp"
 
@@ -463,7 +463,7 @@ API double rs_libm(int f, double x, double y) {
 #include "resonant/pmath.hpp"
 API double rs_pmath(int f, double x) { return f == 0 ? pm::sin(x) : f == 1 ? pm::cos(x) : pm::exp(x); }
 
-// --- module 7: the strings ---
+// --- the strings ---
 #include <string_view>
 #include "resonant/strings.hpp"
 
@@ -562,7 +562,7 @@ API float *rs_stre_array(StringEngine *e, const char *name, unsigned *n) { auto 
 API void rs_stre_set(StringEngine *e, const char *name, double v) { e->program().set(name, v); }
 API double rs_stre_get(StringEngine *e, const char *name) { return e->program().get(name); }
 
-// --- module 8: the simulating voices ---
+// --- the simulating voices ---
 #include "resonant/sim.hpp"
 
 namespace {
@@ -723,7 +723,7 @@ API void rs_ssim_bend(SimBox *b, unsigned s, double semis, double vib, double at
 API void rs_ssim_amp(SimBox *b, const double *knobs) { b->s->onMessage(StringAmpMsg{knobsOf(knobs)}); }
 API int rs_ssim_fret(SimBox *b, unsigned s) { return b->s->strings().model().frets[s]; }
 
-/* --------------------------- module 9: instruments --------------------------- */
+/* --------------------------- instruments --------------------------- */
 
 #include <cstdio>
 
@@ -846,7 +846,7 @@ API const char *rs_chords_json() {
 }
 API void rs_pedal_rates(double *o) { const PedalRates &r = pedalRates(); o[0] = r.calm; o[1] = r.follow; o[2] = r.stamp; o[3] = r.release; }
 
-/* ---------------------- module 9: the session and the offline renderer ---------------------- */
+/* ---------------------- the session and the offline renderer ---------------------- */
 #include "resonant/session.hpp"
 
 namespace {
@@ -942,7 +942,7 @@ API char *rs_views(const char *score, double rate, unsigned seed, int wire) {
 API double rs_master_gain(double vol) { return masterGain(vol); }
 API void rs_pan_gains(double gain, double pan, double *o) { const auto [l, r] = panGains(gain, pan); o[0] = l; o[1] = r; }
 
-// module 10: the kit's kernels from the templates (runtime/src/wgsl.cpp). in: JSON
+// the kit's kernels from the templates (runtime/src/wgsl.cpp). in: JSON
 //   {"WG": 256, "subgroups": false, "voices": [{"spec": "drum", "G": 40, "shape": "round", "bases": {"st": 8, ...}}]}
 // out: the kit's code (rs_kit_wgsl), a voice's step-change pass (rs_retime_wgsl: voice i), or "error: ..."
 #include "resonant/json.hpp"
@@ -981,7 +981,7 @@ API const char *rs_retime_wgsl(const char *in, int i) {
   return out.c_str();
 }
 
-// module 10: the GPU host (runtime/src/gpu.cpp), driven by test/runtime/gpu.test.js on Node's
+// the GPU host (runtime/src/gpu.cpp), driven by test/runtime/gpu.test.js on Node's
 // Dawn. Nothing here waits: the test polls rs_gpu_ready and rs_gpu_reading while Node's event loop runs.
 #ifdef RESONANT_GPU
 #include <deque>

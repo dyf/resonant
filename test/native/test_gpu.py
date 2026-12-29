@@ -1,4 +1,4 @@
-"""The C++ runtime's GPU natively (docs/native.md, module 10): Dawn (build/dawn.js) linked by the native build finds
+"""The C++ runtime's GPU natively: Dawn (build/dawn.js) linked by the native build finds
 an adapter that can run the kernels, the host runs the kit, and resonant-render --backend gpu renders scores that
 sound like the CPU's. Skipped when the build has no GPU (no Dawn for this machine, or RESONANT_NO_GPU) or the machine
 has no adapter.
@@ -8,7 +8,7 @@ CPU (on the GPU's grid sizes) they differ by design (float32 kernels), so here e
 what a listener hears:
 - every stroke where the CPU's is: each 125 ms window's peak within WINDOW_DB of the CPU's, wherever the CPU's is
   within 40 dB of the piece's loudest (a stroke late, early or lost moves a window by 20 dB or more);
-- the band spectrum and envelope within SPECTRUM_DB and ENVELOPE_DB (the step 0 metric);
+- the band spectrum and envelope within SPECTRUM_DB and ENVELOPE_DB (the reference renders' measure);
 - no batch late (the renderer waits for each, so a late one is a voice that fell behind its own clock).
 """
 import json

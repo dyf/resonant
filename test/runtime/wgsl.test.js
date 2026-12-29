@@ -1,6 +1,6 @@
 /**
  * The C++ runtime's GPU kernels (runtime/src/wgsl.cpp: the compiler's templates, dist/kit_wgsl.inc, expanded and
- * assembled into the kit) against src/engine/wgsl-kit.js (docs/native.md, module 10): the very same WGSL, character
+ * assembled into the kit) against src/engine/wgsl-kit.js: the very same WGSL, character
  * for character, for every instrument, outline and grid size, at the kit's workgroup sizes, with and without
  * subgroups, alone and together; and every step-change pass. Needs npm run runtime.
  */

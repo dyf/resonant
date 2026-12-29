@@ -1,8 +1,7 @@
 /**
- * The band as the page plays it, on the engine (docs/native.md, step 4): the session and the GPU's voices in the
+ * The band as the page plays it, on the engine: the session and the GPU's voices in the
  * page's module (dist/runtime/engine-page.mjs, runtime/engine/page.cpp); the mix in the audio worklet and the CPU
- * voices there or in threads of the pool (src/cpu/worklet.js, src/cpu/voice-worker.js). What the session sends leaves its module as bytes, and this routes them as the
- * JavaScript runtime placed its voices before step 4: a CPU voice simulates in a thread of the pool when the page
+ * voices there or in threads of the pool (src/cpu/worklet.js, src/cpu/voice-worker.js). What the session sends leaves its module as bytes, and this routes them: a CPU voice simulates in a thread of the pool when the page
  * may have threads (playing through a port voice in the worklet), else in the worklet; the rest goes to the worklet.
  *
  * The page sees what it saw of the JavaScript's session: settingsFor, build, voiceFor, voices (piece -> voice), perform,

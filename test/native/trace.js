@@ -1,6 +1,6 @@
 /**
- * Traces of the grid kernels in WebAssembly (the engine's grid core, its test build: npm run runtime), for the native build to replay (docs/native.md, step 2; replayed by
- * test/native/test_kernels.py). Each grid instrument is set up as a voice is (its default settings and grid), struck twice, and run for a second in 128-sample calls. A trace holds:
+ * Traces of the grid kernels in WebAssembly (the engine's grid core, its test build: npm run runtime), for the native build to replay.
+ * Each grid instrument is set up as a voice is (its default settings and grid), struck twice, and run for a second in 128-sample calls. A trace holds:
  *
  *   <id>.bin: the state as it is before the first call (the instrument's struct: grid, mask, fields, everything;
  *   it has no pointers, so its bytes mean the same natively), then for every call the parameter block the host
@@ -8,8 +8,8 @@
  *   <id>.snap.bin: the state again before every SNAP-th call, the checkpoints.
  *
  * A replay copies a state into a struct of its own, and for each call writes the block and runs. Nothing of the
- * engine around the kernels is needed: it checks the C alone. The cymbals are chaotic (docs/native.md, step
- * 0), so a native replay of the whole second drifts from this one; from each checkpoint, a few calls still match.
+ * engine around the kernels is needed: it checks the C alone. The cymbals are chaotic,
+ * so a native replay of the whole second drifts from this one; from each checkpoint, a few calls still match.
  *
  *   node test/native/trace.js       writes dist/native/traces/<id>.bin, <id>.snap.bin, traces.json, and kit.sha256:
  *                                   the kernels they are of, so that a replay can tell when they are out of date

@@ -1,4 +1,4 @@
-"""The command line (docs/native.md, step 8): rendering scores on the native build.
+"""The command line: rendering scores on the native build.
 
     resonant render score.json|song.txt|song.mid [-o out.wav] [--backend cpu|gpu] [--stems dir] [--rate 48000] [--seconds s]
                                [--seed n] [--bits 16|24|32] [--threads n] [--spectrogram out.png]

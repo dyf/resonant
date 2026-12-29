@@ -1,4 +1,4 @@
-// The GPU kernels from the compiler's templates (docs/native.md, module 10): a port of src/engine/wgsl-template.js
+// The GPU kernels from the compiler's templates: a port of src/engine/wgsl-template.js
 // (expand, kernelNumbers) and of the kit's assembly in src/engine/wgsl-kit.js (kitFromTemplates,
 // retimeFromTemplate). The templates themselves are data the build writes (dist/kit_wgsl.inc), so the runtime
 // writes the very WGSL the page does, character for character, with no compiler.

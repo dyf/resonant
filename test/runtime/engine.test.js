@@ -1,5 +1,5 @@
 /**
- * The engine as the page's threads hold it (docs/native.md, step 4): the page's module (dist/runtime/engine-page.mjs:
+ * The engine as the page's threads hold it: the page's module (dist/runtime/engine-page.mjs:
  * the session) with the mix in another module (dist/runtime/engine.wasm, through src/engine/host.js),
  * every message crossing as bytes, as between the page and the audio worklet. It must play what
  * the page's module plays with the mix inside it, to the bit. Needs npm run runtime.

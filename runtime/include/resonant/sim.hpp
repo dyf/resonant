@@ -1,4 +1,4 @@
-// The simulating voices (docs/native.md, step 3, module 8): a grid
+// The simulating voices: a grid
 // instrument, a two-head drum, a bass's or guitar's strings. Each simulates at its own rate, resamples to
 // the sound card's into a queue, mixes a block at a time, and sleeps once it has been silent for a while with
 // nothing pushing it, waking at the next message that could make sound.
@@ -66,7 +66,7 @@ struct Report {
 using Post = std::function<void(const Report &)>;
 
 /**
- * A sim's own state at a sample (docs/native.md, step 10): what it holds, not a picture of it. Taken on a copy run
+ * A sim's own state at a sample: what it holds, not a picture of it. Taken on a copy run
  * up to that sample from the start of the batch it falls in, so the sound goes on exactly as without it.
  */
 struct Inspection {

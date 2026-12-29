@@ -23,7 +23,7 @@ import { cAir } from './air.js';
  * and p_gmax take nothing. addr slots: 0 params, 1 state, 2 energy, 4 tape, 5 mask, 6 row starts, 7 row ends, 10+
  * fields, 20+ carries, 31 the coupling's.
  *
- * A batch can run as several parts at once (p_runPart(S, tid, nt, sync, ctx), docs/native.md step 12): reset cuts the
+ * A batch can run as several parts at once (p_runPart(S, tid, nt, sync, ctx); resonant/crew.hpp): reset cuts the
  * inside rows into KIT_NB bands, part tid of nt takes whole bands, and sync(ctx) is a barrier between the phases that
  * read other bands' cells. Every sum across cells (the coupling's) is kept per band and added up in band order, so
  * the bits are the same for any nt; p_run is p_runPart with nt = 1.
@@ -246,7 +246,7 @@ ${kernel('reset', 'void', `
       ${p}PBAND[b] = n;
     }
   }` : ''}`)}
-/* One batch as part tid of nt (docs/native.md, step 12): this part simulates its bands of rows, and sync(ctx) waits
+/* One batch as part tid of nt: this part simulates its bands of rows, and sync(ctx) waits
    for every part (a barrier) where a phase reads what other bands wrote. Any nt gives the same bits. The arrays stay
    restrict: between barriers each part writes only its own bands' cells (and its own bands' sums). */
 ${kernel('runPart', 'unsigned', `

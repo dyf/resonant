@@ -1,5 +1,4 @@
-// The grid core: drives one instrument's kernels (dist/kit.c) on a state of its own (docs/native.md, step 3,
-// module 4).
+// The grid core: drives one instrument's kernels (dist/kit.c) on a state of its own.
 #pragma once
 #include <cstddef>
 #include <map>

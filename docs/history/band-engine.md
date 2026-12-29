@@ -1,7 +1,7 @@
 # Toward a rock band engine
 
 *A plan from the JavaScript engine's time, kept as a record: its stages and steps are done except where it says
-so below. The engine is C++ now (`docs/native.md`); `docs/instruments.md` describes the instruments as they are.*
+so below. The engine is C++ now (`docs/architecture.md`); `docs/instruments.md` describes the instruments as they are.*
 
 The drum kit grew instrument by instrument. A band (drums, bass, guitar) needs a few things the kit never did:
 strings, continuous gestures, notes that end, voices that line up in time, and more compute than one engine

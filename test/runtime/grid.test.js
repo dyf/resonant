@@ -1,6 +1,6 @@
 /**
  * The C++ runtime's grids (runtime/src/grid.cpp, with the geometry compiled from the instrument language) against
- * src/engine/grid.js and the CPU core's row spans (docs/native.md, step 3, module 2). Needs npm run runtime.
+ * src/engine/grid.js and the CPU core's row spans. Needs npm run runtime.
  *
  * Every instrument and outline, every grid size from 16 to 128, at the instrument's own scale and at two others:
  * the cells inside, the mask texture and the row spans exactly; the fields to an f32 ulp (the C library's hypot,

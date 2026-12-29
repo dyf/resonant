@@ -1,6 +1,6 @@
 /**
  * The controls as physics (src/lang/control.js), compiled into the C++ runtime (dist/kit_control.inc), against the
- * JavaScript the same source compiles to (docs/native.md, step 3, module 9). Needs npm run runtime.
+ * JavaScript the same source compiles to. Needs npm run runtime.
  *
  * Every grid instrument over thousands of random settings, rates and grid scales: the step count and every
  * parameter to the bit, through the generated functions and through stepsFor and paramsFor (whose unset settings

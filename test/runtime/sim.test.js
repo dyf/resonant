@@ -1,6 +1,6 @@
 /**
- * The C++ runtime's simulating voices (runtime/src/sim.cpp), as the JavaScript's played them
- * (docs/native.md, step 3, module 8). Needs npm run runtime.
+ * The C++ runtime's simulating voices (runtime/src/sim.cpp), as the JavaScript's played them.
+ * Needs npm run runtime.
  *
  * Each voice is driven block by block on one clock, at a simulation rate other than the sound card's: the mixed
  * output, sleeping, the resampled queue and every visual report are what the JavaScript's voices (now gone) produced

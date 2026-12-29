@@ -5,8 +5,8 @@
 //
 // A MIDI file plays as the score it makes (resonant/midi.hpp), and so does a text in the notation (docs/notation.md). The score's rate, seed and backend are used unless
 // given here. --threads: how many threads simulate the voices
-// (default: one per hardware thread); the output is the same for any count (docs/native.md, step 6). With backend gpu the pieces run on the GPU (Dawn,
-// docs/native.md module 10) when the build has one and the machine an adapter; otherwise "no GPU". The WAV is float32
+// (default: one per hardware thread); the output is the same for any count. With backend gpu the pieces run on the GPU (Dawn)
+// when the build has one and the machine an adapter; otherwise "no GPU". The WAV is float32
 // (format 3) or PCM, as src/core/wav.js writes it (resonant/wav.hpp). Errors go to stderr with exit code 1.
 #include <charconv>
 #include <cmath>

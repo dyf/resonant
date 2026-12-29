@@ -1,6 +1,5 @@
 /**
- * Each grid instrument's default parameters at 48 kHz, 4 steps a sample, for runtime/bench/bench.cpp (the
- * settings formulas are JavaScript until module 9): dist/runtime/bench-params.txt, a line per instrument,
+ * Each grid instrument's default parameters at 48 kHz, 4 steps a sample, for runtime/bench/bench.cpp: dist/runtime/bench-params.txt, a line per instrument,
  * "id G R p0 p1 ...".
  *
  *   node runtime/bench/params.js

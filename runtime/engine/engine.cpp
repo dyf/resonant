@@ -1,4 +1,4 @@
-// The engine as the page's threads load it (docs/native.md, step 4): engine.wasm, standalone (no Emscripten glue: the
+// The engine as the page's threads load it: engine.wasm, standalone (no Emscripten glue: the
 // audio worklet has little of what that wants), CPU only. One module, two uses:
 //   the audio worklet  the mix (en_mix_*): the session's bytes in, the sound out, reports and dropouts back as bytes;
 //                      a voice simulating in a thread of the pool plays here through a port voice (en_port_*);

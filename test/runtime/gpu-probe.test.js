@@ -1,5 +1,5 @@
 /**
- * The C++ runtime's WebGPU under Emscripten (emdawnwebgpu, docs/native.md module 10) on Node's Dawn (the webgpu
+ * The C++ runtime's WebGPU under Emscripten (emdawnwebgpu) on Node's Dawn (the webgpu
  * package as navigator.gpu): the probe (runtime/tools/gpu_probe.cpp) finds an adapter. Skipped without the probe's
  * build, the package or a GPU. In a child process: Dawn's instance keeps Node running, so the child exits itself.
  */

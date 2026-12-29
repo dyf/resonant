@@ -1,4 +1,4 @@
-// A small thread pool for the mix (docs/native.md, step 6): run(n, f) calls f(0) .. f(n - 1) across its threads and
+// A small thread pool for the mix: run(n, f) calls f(0) .. f(n - 1) across its threads and
 // the calling thread, each index taken by whichever thread is free first, and returns when every call has. Callers
 // keep their results apart by index and combine them afterwards in a fixed order, so the output never depends on
 // which thread ran what. Under Emscripten (no wasm threads in the page) and with one thread, everything runs on the
@@ -37,7 +37,7 @@ class Pool {
   /** The cache domain (the cores sharing a last-level cache: one of a Ryzen's dies) the calling thread runs on, from
    * 0; 0 where the platform does not say. The pool's own threads each stay on one domain, spread across them, so a
    * voice split across threads (resonant/crew.hpp) can take helpers only from its own: across two dies its barriers
-   * cost more than the split saves (docs/native.md, step 12). */
+   * cost more than the split saves. */
   static unsigned here();
   /** How many cache domains the machine has (at least 1). */
   static unsigned domains();

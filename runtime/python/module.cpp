@@ -1,4 +1,4 @@
-// The engine for Python (docs/native.md, step 7): resonant._resonant, under python/resonant/__init__.py's Session.
+// The engine for Python: resonant._resonant, under python/resonant/__init__.py's Session.
 // A score goes in as JSON (docs/headless.md); the mix, the stems and the pieces' pictures come out as NumPy arrays.
 // The GIL is released while it renders.
 #include <nanobind/nanobind.h>
@@ -185,7 +185,7 @@ nb::dict render(const std::string &text, double rate, std::uint32_t seed, unsign
   return out;
 }
 
-// A render stepped from Python (docs/native.md, step 10): an Offline opened on a score, rendered a stretch at a
+// A render stepped from Python: an Offline opened on a score, rendered a stretch at a
 // time, with events put in between. On the GPU it holds the process's engine while open.
 class Run {
  public:
@@ -276,7 +276,7 @@ NB_MODULE(_resonant, m) {
   if (!__builtin_cpu_supports("avx2") || !__builtin_cpu_supports("fma") || !__builtin_cpu_supports("bmi2"))
     throw nb::import_error("resonant needs a CPU with AVX2 and FMA (x86-64-v3: Intel from 2013, AMD from 2015)");
 #endif
-  m.doc() = "The resonant engine (docs/native.md, step 7): use resonant.Session.";
+  m.doc() = "The resonant engine: use resonant.Session.";
   m.def("render", &render, nb::arg("score"), nb::arg("rate"), nb::arg("seed"), nb::arg("threads"), nb::arg("stems"),
         nb::arg("times"), nb::arg("pieces"), nb::arg("inspect_times"), nb::arg("inspect_pieces"),
         "Render a score (JSON text, docs/headless.md): {mix: (2, n) float32, stems: {piece: (n,)}, snapshots and "

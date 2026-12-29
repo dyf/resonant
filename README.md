@@ -87,12 +87,13 @@ that says what's allowed, never silence. MIDI files render too.
 - [docs/headless.md](docs/headless.md): JSON scores, gestures, MIDI, the command and the Python API, and
   how the kit compares with recordings of real instruments.
 - [docs/fitting.md](docs/fitting.md): fitting an instrument's physical values to recordings.
+- [docs/architecture.md](docs/architecture.md): the parts of the engine, how a stroke becomes sound, and where to add an
+  instrument.
 - [docs/instruments.md](docs/instruments.md): how each instrument works, how the kit plays together, and the
   known limits.
 - [docs/development.md](docs/development.md): building, testing, the layout of the code, and what the tests
   establish.
-- [docs/native.md](docs/native.md) and [docs/band-engine.md](docs/band-engine.md): the plans the engine was built
-  from, step by step.
+- [docs/history](docs/history): the plans the engine was built from, kept as a record.
 
 ## License
 

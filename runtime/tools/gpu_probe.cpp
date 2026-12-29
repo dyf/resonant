@@ -1,4 +1,4 @@
-// What WebGPU the runtime finds (docs/native.md, module 10): the adapter, its backend, its limits for the kernels.
+// What WebGPU the runtime finds: the adapter, its backend, its limits for the kernels.
 // Natively on Dawn (build/dawn.js), under Emscripten on emdawnwebgpu (navigator.gpu: the browser's, or in Node the
 // webgpu package's). Exit status 0 with an adapter, 1 without.
 //

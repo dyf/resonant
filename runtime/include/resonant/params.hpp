@@ -1,5 +1,5 @@
 // The parameter block a grid kernel reads, and the excitation that fills it: hits, the finger, the actuator,
-// ramped parameters. A port of src/engine/params.js (docs/native.md, step 3, module 1); the block's layout is the
+// ramped parameters. A port of src/engine/params.js; the block's layout is the
 // one the C and WGSL kernels declare (src/engine/c.js: p_Params).
 //
 // Arithmetic is in double, in the JavaScript's order, so the block comes out the same (test/runtime).

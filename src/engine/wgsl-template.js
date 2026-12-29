@@ -1,5 +1,5 @@
 /**
- * The GPU kernels as templates (docs/native.md, module 10). A kernel's text depends on its grid and workgroup size
+ * The GPU kernels as templates. A kernel's text depends on its grid and workgroup size
  * only through a few numbers (the grid side, cell counts, array sizes, the region bases in the kit) and through how
  * many cell slots each thread holds (CPT = ceil(cells / WG)), whose code is written once per slot. So the compiler
  * writes each kernel once, at build time, with those numbers as placeholders and each slot's code as a block, and a

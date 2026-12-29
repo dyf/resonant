@@ -6,10 +6,8 @@ recording comes out, on the CPU or the GPU. Headless, it runs natively (the C++ 
 command, and from Python. This document says how the engine is divided so that all of these work, and
 what each part may depend on.
 
-There is one engine: the C++ in `runtime/` (`docs/native.md`). The page (built for WebAssembly) and the native
+There is one engine: the C++ in `runtime/` ([architecture.md](architecture.md)). The page (built for WebAssembly) and the native
 build both run it; Node runs the WebAssembly only for the tests.
-Until step 4 of `docs/native.md` the page ran a JavaScript runtime of its own; the C++ was ported from it, and
-matched it to the bit before it was deleted (its outputs are frozen in `test/fixtures`).
 
 ## The layers
 
@@ -27,7 +25,7 @@ matched it to the bit before it was deleted (its outputs are frozen in `test/fix
                                       C API: Dawn natively and in Node's tests, the browser's WebGPU in the page)
      |
   band         mixer.cpp              the voices mixed: ring and port voices, levels, pans, the master bus
-               crew.cpp               natively, a slow grid's rows split across threads (docs/native.md, step 12)
+               crew.cpp               natively, a slow grid's rows split across threads
                session.cpp            the kit: pieces, settings, voices, gestures, control changes
                instruments.cpp        the pieces of the kit and their defaults (from src/core/kit.js, built)
      |
@@ -141,7 +139,7 @@ event 3 (at 1.5 s): snare strike has no field 'velocty': it takes vel, where, u
 Music can also be written as plain text, bar by bar and beat by beat ([docs/notation.md](notation.md)): `resonant render
 song.txt`. It becomes a score like the one above (`runtime/src/notation.cpp`; `resonant notation song.txt --score` shows it).
 
-Natively (`docs/native.md`, modules 9 and 10):
+Natively:
 
 ```
 npm run build && node build/runtime.js native
@@ -152,7 +150,7 @@ Writes a stereo WAV of the mix after the master bus (32-bit float unless `--bits
 mono WAV per piece before its level and pan. `--threads`: how many threads render the voices, each block
 (default: one per hardware thread), and the slowest grid voices have their rows split across up to six of them, as far
 as there are cores. The voices are mixed in their order after, and a split grid adds up its sums in a fixed order, so the output
-is the same for any count (`docs/native.md`, steps 6 and 12).
+is the same for any count.
 
 With the Python package installed (below), the same as a command, with the same bytes as `resonant-render`:
 
@@ -199,7 +197,7 @@ no sound (under -70 dB for the 0.1 s after them: one that comes while the piece 
 
 ### From Python
 
-The same renderer as a module (`docs/native.md`, step 7). `npm run runtime` builds it into
+The same renderer as a module. `npm run runtime` builds it into
 `build-native/python` when the project's `.venv` has nanobind (`uv sync`), for the tests. `uv pip install --python
 <env> ./python` installs it as the package `resonant` into an environment of its own (`python/pyproject.toml`;
 `--config-settings=cmake.define.DAWN_DIR=...` for the GPU): not the tests' `.venv`, where it would shadow that build.
@@ -239,7 +237,7 @@ before `up`, its energy `e`; the kick and toms: their program's state arrays (`a
 each string's shape; the piano: which keys are `down` and how hard each one's strings `pull` on the bridge. The CPU's voices only. Each is taken on a copy of the sim run up to that sample from its
 batch's start, so the sound is the same bytes as without.
 
-A render can also go a stretch at a time, with changes on the way (`docs/native.md`, step 10):
+A render can also go a stretch at a time, with changes on the way:
 
 ```python
 with sim.start(stems=False) as run:              # the score so far, with no end
@@ -373,4 +371,4 @@ On a Ryzen 9 9900X (24 threads), best of 2, `examples/groove.json` (6 s) renders
 | Offline (the default) | 12.0 s | |
 | Offline, `gridSize={"cpu": 72}` on the hi-hat | 6.3 s | |
 
-The hi-hat is the slowest voice, so its rows are split across threads (`docs/native.md`, step 12).
+The hi-hat is the slowest voice, so its rows are split across threads.

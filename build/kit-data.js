@@ -1,6 +1,5 @@
 /**
- * The instruments as data, for the C++ runtime (docs/native.md: kit.json). The runtime reads what today comes
- * from importing src/instruments: this grows a module at a time as the port goes (step 3).
+ * The instruments as data, for the C++ runtime.
  *
  *   dist/kit.json          for any host
  *   dist/kit_specs.inc     the same, as C++ initialisers (the runtime compiles it in: no JSON parser at run time)
@@ -9,15 +8,15 @@
  *   dist/kit_programs.h    the piano's block and run function (src/lang/program.js)
  *   dist/kit_instruments.inc  every instrument's controls (the kick, toms and strings too) and the kit's pieces
  *
- * Module 1 (parameters) reads: id, params, ramps, finger (damp, push), output (pickup, gain).
- * Module 2 (grids) reads: fields, the geometry (kit.json carries its source; the C++ gets it compiled), the grid
+ * The parameters (runtime/src/params.cpp) read: id, params, ramps, finger (damp, push), output (pickup, gain).
+ * The grids (grid.cpp) read: fields, the geometry (kit.json carries its source; the C++ gets it compiled), the grid
  * sizes.
- * Module 4 (the grid core) reads: carries, the coupling (none or stretch); the C++ gets each instrument's kernels
+ * The grid core (core.cpp) reads: carries, the coupling (none or stretch); the C++ gets each instrument's kernels
  * (dist/kit.c) as function pointers.
- * Modules 6 and 7 (the kick, the strings) read the programs (src/drums, src/strings), in dist/kit_program_defs.inc: each one's counts, parameters,
+ * The drums and the strings read their programs (src/drums, src/strings), in dist/kit_program_defs.inc: each one's counts, parameters,
  * states, per-mode arrays, other arrays (each one's size a count plus a constant, which this checks), outputs and
  * events, and its run function in dist/kit.c.
- * Module 9 (the session) reads each instrument's controls as physics: the inputs and their defaults, the extra
+ * The session reads each instrument's controls as physics: the inputs and their defaults, the extra
  * outputs, and the functions, compiled (spec.control).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';

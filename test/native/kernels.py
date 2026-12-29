@@ -80,7 +80,7 @@ def snapshot(t, data, i):
 
 
 def parts(lib, id, t, data, state, calls, nt):
-    """the calls from a state, each batch as nt parts (runPart, docs/native.md step 12), part 0 on this thread and
+    """the calls from a state, each batch as nt parts (runPart), part 0 on this thread and
     each other on a thread of its own, a Python barrier between their phases: (samples, the state after)"""
     import threading
     S, _run, tape, keep = _voice(lib, id, t, state)
@@ -115,7 +115,7 @@ def db(x):
     return 10 * np.log10(x + 1e-30)
 
 
-# the step 0 metric (test/reference/renders.js, bandsDb and bandError): 24 log bands from 40 Hz to 16 kHz over
+# the reference renders' measure (test/reference/renders.js, bandsDb and bandError): 24 log bands from 40 Hz to 16 kHz over
 # 8192-sample Hann frames, hop 4800
 FRAME, HOP, NB = 8192, 4800, 24
 

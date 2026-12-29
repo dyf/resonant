@@ -1,4 +1,4 @@
-"""Stepping a render from Python (docs/native.md, step 10): Session.start() plays the score a stretch at a time, with
+"""Stepping a render from Python: Session.start() plays the score a stretch at a time, with
 events put in on the way. An event at or past the run's horizon plays as it would have in the score from the start,
 so on the CPU the steps join into a whole render's bytes:
 

@@ -1,4 +1,4 @@
-// The GPU host (docs/native.md, module 10), on WebGPU's C API (webgpu.h):
+// The GPU host, on WebGPU's C API (webgpu.h):
 // natively Dawn, under Emscripten emdawnwebgpu (the page's navigator.gpu, or Node's in the tests).
 //
 // The grid instruments play here; those made of modes (drums with two heads, strings, the piano) play on the CPU alone.

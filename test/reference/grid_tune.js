@@ -3,7 +3,7 @@
  *
  * A plate's tones on a grid depend on how its outline and fields fall on the cells: the hi-hat's centre clamp is
  * 1.4 cells across on a 40² grid, so its lowest tones there were 4 semitones under the 88² grid's (the one it was
- * tuned on), the 56²'s 1.5. Scaling the stiffness per cell as (R / R_TUNED)^2 (docs/native.md, step 15) keeps the
+ * tuned on), the 56²'s 1.5. Scaling the stiffness per cell as (R / R_TUNED)^2 keeps the
  * plate only where the cells resolve it. So for each size this probes the grid's own stiffness operator (one explicit
  * step of the compiled kernel on spaced impulses: probeOperator), takes its lowest tones, and finds the factor on
  * the stiffness per step (mu) that puts them where the tuned grid has them: the median, over the lowest N, of the

@@ -1,4 +1,4 @@
-// The crew's late helper (docs/native.md, step 12), natively: a helper that joins after the owner has counted a
+// The crew's late helper, natively: a helper that joins after the owner has counted a
 // batch's parts, but before it offers the batch, must sit that batch out and take part in the next. No render reaches
 // that window on its own (a few instructions wide), so the test holds it open (Crew::beforeOffer, built in only here)
 // and sends the late helper in while it is. Exits 0 if every batch ran as exactly the parts it was counted for, 1 if

@@ -1,4 +1,4 @@
-"""resonant: the kit's engine for Python (docs/native.md, step 7), the native build behind the page and resonant-render.
+"""resonant: the kit's engine for Python, the native build behind the page and resonant-render.
 
     import resonant
     sim = resonant.Session(rate=48000, backend="cpu", seed=1, threads=8)
@@ -196,7 +196,7 @@ class Observation:
 
 @dataclass
 class Inspection:
-    """A piece's own state at time t (docs/native.md, step 10): what its sim holds at the sample a stroke at t would
+    """A piece's own state at time t: what its sim holds at the sample a stroke at t would
     start on, not a picture of it. The CPU's voices only. Taken on a copy, so the sound is the same as without."""
     t: float                # the time asked for (s)
     piece: str
@@ -408,7 +408,7 @@ class Session:
         return self.render(seconds=self._through(at), inspect={piece: at}).inspections
 
     def start(self, stems: bool = False) -> 'Running':
-        """The score played a stretch at a time (docs/native.md, step 10): its pieces and events so far, with no end.
+        """The score played a stretch at a time: its pieces and events so far, with no end.
         Render a while, look, change, go on:
 
             with sim.start() as run:
