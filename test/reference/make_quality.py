@@ -53,7 +53,7 @@ DEFAULT = {'cpu': {'crash': 48, 'ride': 48, 'hihat': 72, 'snare': 6, 'drum': 64}
            'gpu': {'crash': 48, 'ride': 48, 'hihat': 72, 'drum': 64}}
 # costs measured in the page's WebAssembly instead (on a 9900X, the kernel alone): 4 cells to a vector there, 8 natively
 PLATE = {36: 0.66, 44: 0.87, 48: 1.0, 52: 1.14}
-PAGE_COST = {'hihat': {80: 1.2, 88: 1.4}, 'crash': PLATE, 'ride': PLATE, 'snare': {4: 0.93, 6: 1.0, 8: 1.2, 10: 1.55, 12: 1.71, 14: 2.07}}
+PAGE_COST = {'hihat': {80: 1.2, 88: 1.4}, 'crash': PLATE, 'ride': PLATE, 'snare': {4: 0.93, 6: 1.0, 8: 1.29, 10: 1.67, 12: 1.86, 14: 2.35}}
 RATES = (40000, 32000)
 RATE_PIECES = ('kick', 'snare', 'hihat', 'tom1', 'tom2', 'floor', 'crash', 'ride', 'drum', 'bass', 'guitar')
 

@@ -8,7 +8,8 @@
 //
 // Four classes of shapes serve a quarter of the points: +x +y, -x +y, +x -y, -x -y. The head at the points, and the pushes on it, go
 // through NV combinations of the rows (WV), which say all of them. The loops are laid out by hand: a row's points are whole vectors
-// (ROW), and sums over the shapes are taken half a row at a time.
+// (ROW), and sums over the shapes are taken half a row at a time. In the page at 6 kHz the solve is about half of the work; at 17 kHz
+// more than half is the shapes at the points and back (sums, pushes), all of whose table counts: no part of it is small enough to skip.
 #include <utility>
 
 #include "drum_state.hpp"
@@ -22,38 +23,74 @@ constexpr unsigned HW = WIRES / 2, HP = POINTS / 2, HALF = HP / 2, ROW = 4 * ((H
 constexpr unsigned CLASSES = 4, NV_MOST = HW;   // the combinations of the rows: no more than there are
 constexpr float MOMENTUM[] = {1.0f, 0.0f, 0.4f, 1.0f, 0.0f};
 constexpr unsigned PASSES = sizeof(MOMENTUM) / sizeof(MOMENTUM[0]);
+/** A few points at once, as many as the CPU takes in one go. The solve is written in these: left to itself, clang takes the forces a
+ *  point at a time in WebAssembly. */
+#ifdef __AVX__
+constexpr unsigned LANES = 8;
+#else
+constexpr unsigned LANES = 4;
+#endif
+typedef float Lanes __attribute__((vector_size(LANES * sizeof(float))));
+inline Lanes lanes(const float *p) {
+  Lanes x;
+  __builtin_memcpy(&x, p, sizeof x);
+  return x;
+}
+inline void lanes(float *p, Lanes x) { __builtin_memcpy(p, &x, sizeof x); }
+static_assert(ROW % LANES == 0 && HP % 2 == 0 && HW % 2 == 0);
+constexpr unsigned ACROSS = ROW / LANES;   // vectors a row
 using Quarters = float[CLASSES][QR];   // a quarter's points, by class of shape or by which quarter
 
-/** The points' rows from their combinations: compiled for each number of them there is, half as long again if not. */
+/** The points' rows from their combinations: compiled for each number of them there is, half as long again if not. (Rows of HP are
+ *  read and written ROW at a time, in order: what is past a row's end is the next one's, or nobody's.) */
 template <unsigned FIXED> inline void spreadBy(unsigned any, float *__restrict o, const float *__restrict V, const float *__restrict I) {
   const unsigned NV = FIXED ? FIXED : any;
   for (unsigned l = 0; l < HW; l++, V += NV, o += ROW)
-    for (unsigned r = 0; r < ROW; r++) {
-      float s = 0;
-      for (unsigned v = 0; v < NV; v++) s += V[v] * I[v * HP + r];
-      o[r] = s;
+    for (unsigned r = 0; r < ROW; r += LANES) {
+      Lanes s{};
+      for (unsigned v = 0; v < NV; v++) s += V[v] * lanes(I + v * HP + r);
+      lanes(o + r, s);
     }
-}
-__attribute__((noinline)) void spread(unsigned NV, float *__restrict o, const float *__restrict V, const float *__restrict I) {
-  switch (NV) {
-    case 3: return spreadBy<3>(NV, o, V, I);
-    case 4: return spreadBy<4>(NV, o, V, I);
-    case 5: return spreadBy<5>(NV, o, V, I);
-    case 6: return spreadBy<6>(NV, o, V, I);
-    case 7: return spreadBy<7>(NV, o, V, I);
-    default: return spreadBy<0>(NV, o, V, I);
-  }
 }
 /** And back: the combinations from the points' rows. */
-inline void gather(unsigned NV, float *__restrict o, const float *__restrict V, const float *__restrict I) {
-  for (unsigned v = 0; v < NV; v++) {
-    float a[ROW] = {};
-    for (unsigned l = 0; l < HW; l++) {
-      const float w = V[l * NV + v];
-      for (unsigned r = 0; r < ROW; r++) a[r] += w * I[l * ROW + r];
+template <unsigned FIXED> inline void gatherBy(unsigned any, float *__restrict o, const float *__restrict V, const float *__restrict I) {
+  const unsigned NV = FIXED ? FIXED : any;
+  for (unsigned v = 0; v < NV; v++)
+    for (unsigned r = 0; r < ROW; r += LANES) {
+      Lanes a{}, b{};   // (two sums side by side: neither waits for the other)
+      for (unsigned l = 0; l < HW; l += 2) {
+        a += V[l * NV + v] * lanes(I + l * ROW + r);
+        b += V[(l + 1) * NV + v] * lanes(I + (l + 1) * ROW + r);
+      }
+      lanes(o + v * HP + r, a + b);
     }
-    for (unsigned r = 0; r < HP; r++) o[v * HP + r] = a[r];
+}
+/** Either, by how many combinations there are. */
+template <class F> inline void byCount(unsigned NV, const F &f) {
+  switch (NV) {
+    case 3: return f.template operator()<3>();
+    case 4: return f.template operator()<4>();
+    case 5: return f.template operator()<5>();
+    case 6: return f.template operator()<6>();
+    case 7: return f.template operator()<7>();
+    default: return f.template operator()<0>();
   }
+}
+__attribute__((noinline)) void spread(unsigned NV, float *__restrict o, const float *__restrict V, const float *__restrict I) {
+  byCount(NV, [&]<unsigned N>() { spreadBy<N>(NV, o, V, I); });
+}
+__attribute__((noinline)) void gather(unsigned NV, float *__restrict o, const float *__restrict V, const float *__restrict I) {
+  byCount(NV, [&]<unsigned N>() { gatherBy<N>(NV, o, V, I); });
+}
+/** How far the pushes p at a row's points move them (G's rows are RP apart). */
+inline void within(float *__restrict o, const float *__restrict G, const float *__restrict p, unsigned RP) {
+  Lanes a[ACROSS] = {}, b[ACROSS] = {};
+  for (unsigned r = 0; r < HP; r += 2, G += 2 * RP)
+    for (unsigned j = 0; j < ACROSS; j++) {
+      a[j] += p[r] * lanes(G + j * LANES);
+      b[j] += p[r + 1] * lanes(G + RP + j * LANES);
+    }
+  for (unsigned j = 0; j < ACROSS; j++) lanes(o + j * LANES, a[j] + b[j]);
 }
 
 /** Sums over the classes at the four mirrored points, and back (the same). */
@@ -168,12 +205,8 @@ void wiresStep(const DrumModel &K, DrumState &S) {
             for (unsigned r = 0; r < RP; r += HALF) pushes(Half{}, o, G + r * RP, p + r, RP);
           }
           for (unsigned v = 0; v < NV; v++) {
-            const float *__restrict z = G + v * HP * (RP + 1), *__restrict y = p + v * HP;
-            float own[ROW] = {};
-            for (unsigned r = 0; r < HP; r++) {
-              const float f = y[r];
-              for (unsigned j = 0; j < ROW; j++) own[j] += z[r * RP + j] * f;
-            }
+            float own[ROW];
+            within(own, G + v * HP * (RP + 1), p + v * HP, RP);
             if (work)
               for (unsigned j = 0; j < HP; j++) o[v * HP + j] -= own[j];
             for (unsigned j = 0; j < HP; j++) hr[v * HP + j] = own[j] + (use ? o[v * HP + j] : 0.0f);
@@ -187,11 +220,12 @@ void wiresStep(const DrumModel &K, DrumState &S) {
       }
       const float on = MOMENTUM[pass];
       for (unsigned e = 0; e < CLASSES; e++)
-        for (unsigned q = 0; q < QR; q++) {
-          const float d = de[e][q] - im * ff[e][q] - hd[e][q], want = d > 0.0f ? kk * d - wq[e][q] : 0.0f;
-          const float next = most(0.0f, ff[e][q] + (want - ff[e][q]) * st[q]);
-          ff[e][q] = most(0.0f, next + on * (next - fo[e][q]));
-          fo[e][q] = next;
+        for (unsigned q = 0; q < QR; q += LANES) {
+          const Lanes f = lanes(ff[e] + q), d = lanes(de[e] + q) - im * f - lanes(hd[e] + q), none{};
+          const Lanes pull = kk * d - lanes(wq[e] + q), want = d > none ? pull : none;
+          const Lanes to = f + (want - f) * lanes(st + q), next = to > none ? to : none, past = next + on * (next - lanes(fo[e] + q));
+          lanes(ff[e] + q, past > none ? past : none);
+          lanes(fo[e] + q, next);
         }
     }
     eachPoint([&](unsigned e, unsigned q, unsigned w, unsigned k) {

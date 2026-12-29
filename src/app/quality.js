@@ -127,25 +127,25 @@ export const QUALITY = {
     "backend": "cpu",
     "G": 8,
     "err": 3.36,
-    "cost": 1.2
+    "cost": 1.29
    },
    {
     "backend": "cpu",
     "G": 10,
     "err": 2.97,
-    "cost": 1.55
+    "cost": 1.67
    },
    {
     "backend": "cpu",
     "G": 12,
     "err": 2.18,
-    "cost": 1.71
+    "cost": 1.86
    },
    {
     "backend": "cpu",
     "G": 14,
     "err": 0.94,
-    "cost": 2.07
+    "cost": 2.35
    }
   ],
   "drum": [
