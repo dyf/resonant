@@ -51,7 +51,7 @@ Numbers numbersOf(const KitVoice &v, unsigned WG) {
   for (std::size_t r = 0; r < REGIONS.size(); r++) n[std::string(REGIONS[r])] = v.bases[r];
   if (v.kind == Kind::drum) return n;
   n.insert({{"ROW", w.row}, {"TOP", w.top}, {"WIN", w.cells()}, {"E", E}, {"N", v.NI / w.plates}, {"SUMS", 3 * w.plates}, {"GROUPS", MOST_GROUPS},
-            {"CELLS", WG ? ceilDiv(v.NI, WG) : 1}, {"CORRECTS", v.corrects}, {"ROOM", (w.plates == 2 ? 8 : 5) * plate}, {"HEARD", plate + plate / 4 + (w.plates == 2 ? 2 * plate : 0)}});
+            {"CELLS", WG ? ceilDiv(v.NI, WG) : 1}, {"CORRECTS", v.corrects}, {"FIELDS", v.kind == Kind::hihat ? 4 : 3}, {"ROOM", (w.plates == 2 ? 8 : 5) * plate}, {"HEARD", plate + plate / 4 + (w.plates == 2 ? 2 * plate : 0)}});
   if (v.kind == Kind::hihat) n.insert({{"PAD", w.pad}, {"CROP", w.crop}, {"AIR_ROW", w.airRow()}, {"AIR", w.air()}});
   return n;
 }

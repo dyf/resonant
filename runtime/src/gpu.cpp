@@ -248,7 +248,7 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   k->words[CR] = unsigned(spec.carries.size() + (k->split ? AIR_KEPT : 0)) * NI;
   const unsigned EN = unsigned(k->grid.NN), ears = spec.stick ? earEntries(spec) * EN : 0;
   k->words[CP] = spec.stick ? GPU_RING * (EN + EN / 4 + (k->split ? 2 * EN : 0)) + LOW_RING / 4 * EAR_SHAPES + STICK_CAPACITY + STICK_ROWS * STICK_SHAPES : coupled ? 3 * NN : 0;
-  k->words[FLD] = unsigned(spec.fields.size()) * NN;
+  k->words[FLD] = unsigned(spec.fields.size() + (spec.stick ? 1 : 0)) * NN;
   k->words[PSI] = coupled ? NN : 0;
   if (ears) k->words[PSI] += ears + EAR_SHAPES * EN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES + SHELL_SHAPES * SHELL_SHAPES;
   k->words[IX] = NI + (ears ? 4 + ears : 0);
@@ -260,8 +260,11 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   dirty_ = true;   // placed at the next frame (its writes wait till then)
   // its constant data: fields, the inside cells in the kernel's order, and as a mask for the coupling
   if (!spec.fields.empty()) {
-    std::vector<float> f(spec.fields.size() * NN);
+    std::vector<float> f(raw->words[FLD]);
     for (std::size_t i = 0; i < spec.fields.size(); i++) std::copy(grid.fields[i].begin(), grid.fields[i].end(), f.begin() + i * NN);
+    if (spec.stick)   // and how stiff a plate is to twist, at the corner between each cell and the one a row and a column on (plate_step.hpp restPlates)
+      for (std::size_t i = 0, G = raw->G, to = spec.fields.size() * NN; i + G + 1 < NN; i++)
+        f[to + i] = 1.4f * 0.25f * (f[i] + f[i + 1] + f[i + G] + f[i + G + 1]);
     put(raw, FLD, 0, f.data(), f.size() * 4);
   }
   put(raw, IX, 0, raw->order.data(), raw->order.size() * 4);

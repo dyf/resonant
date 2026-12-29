@@ -81,7 +81,7 @@ fn $run(id: Thread) {
       }
       let row = $ringRow(made);
       $each rw[row + cell$m.k] = (W[$moved + cell$m.k] - cell$m.before) / (48000.0 * $Q.dt);
-      if (li == 0u) { $hearSticks(made); }
+      if (li < STICK_SHAPES) { $hearSticks(li, made); }
       made++;
     }
     var pulls = 0.0;
@@ -106,6 +106,12 @@ fn $run(id: Thread) {
       workgroupBarrier();
     }
     $each $settle(&cell$m, back, $IDLE);
+    if (s % 8u == 7u) {
+      $each $glowOn(cell$m);
+    }
+    if (s + 1u == $Q.steps) {
+      $each if (li + $m * $WG < $NI) { $saveBend(seen$m, li + $m * $WG); }
+    }
     workgroupBarrier();
   }
   for (var k = li; k < $WIN; k += $WG) { rw[$st + k] = W[$moved + k]; }
