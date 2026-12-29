@@ -47,14 +47,14 @@ struct Bent { float lap, bend; };
  */
 class Moments {
  public:
-  /** Those of row j, and of the corners between it and row j + 1, for the cells [from, to). */
+  /** Those of row j, and of the corners between it and row j + 1, for the cells [from, to): columns counted from LANES before the row. */
   [[gnu::always_inline]] inline void work(const PlateState &S, const float *u, Cell j, Cell from, Cell to) {
     const Cell G = S.G, row = j * G;
     float *lap = lap_[j % 3], *across = across_[j % 3], *down = down_[j % 3], *twist = twist_[j % 3];
     const float *D = S.dk, *corner = S.corner;
     ALONG_ROW
     for (Cell i = from; i < to; i++) {
-      const Cell k = row + i;
+      const Cell k = row + i - LANES;
       const float c = u[k], r = u[k + 1], t = u[k + G], xx = (u[k - 1] - c) + (r - c), yy = (u[k - G] - c) + (t - c);
       lap[i] = xx + yy;
       across[i] = D[k] * (xx + 0.3f * yy);
@@ -72,11 +72,12 @@ class Moments {
   };
   Row row(Cell j) const {
     const Cell a = (j - 1) % 3, b = j % 3, c = (j + 1) % 3;
-    return {lap_[b], across_[b], down_[a], down_[b], down_[c], twist_[b], twist_[a]};
+    constexpr Cell M = LANES;
+    return {lap_[b] + M, across_[b] + M, down_[a] + M, down_[b] + M, down_[c] + M, twist_[b] + M, twist_[a] + M};
   }
 
  private:
-  static constexpr Cell WIDE = GRID_MOST + 16;
+  static constexpr Cell WIDE = GRID_MOST + 4 * LANES;
   alignas(64) float lap_[3][WIDE], across_[3][WIDE], down_[3][WIDE], twist_[3][WIDE];
 };
 
@@ -116,8 +117,8 @@ template <class State, class F>
         if (row.to > row.from) { a = least(a, row.from); z = most(z, row.to); }
       }
       if (z <= a) return;
-      a -= 1;
-      moments.work(S, u, j, a, a + (z + 1 - a + LANES - 1) / LANES * LANES);
+      a += LANES - 1;   // (one more on either side; a row's vectors may begin at its first column)
+      moments.work(S, u, j, a, a + (z + LANES + 1 - a + LANES - 1) / LANES * LANES);
     };
     work(S.band[from] - 1);
     work(S.band[from]);
