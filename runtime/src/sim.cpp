@@ -226,10 +226,10 @@ void Sim::take(unsigned n, bool asleep, unsigned L) {
 }
 
 namespace {
-// an assembly's state, by name
-void assemblyState(Assembly &c, Inspection &s) {
-  for (const AsmArray &a : c.def().arrays)
-    if (a.kind == ArrayKind::state) {
+// a program's state, by name
+void programState(Program &c, Inspection &s) {
+  for (const ProgramArray &a : c.def().arrays)
+    if (a.state) {
       const auto v = c.array(a.name);
       s.arrays[a.name].assign(v.begin(), v.end());
     }
@@ -641,7 +641,7 @@ Inspection DrumSim::stateAt(unsigned a, unsigned) {
   }
   Inspection s;
   s.engine = "modes";
-  assemblyState(k.assembly(), s);
+  programState(k.program(), s);
   const auto [force, pos] = k.beaterState();
   s.values["beater.force"] = force;
   s.values["beater.position"] = pos;
@@ -792,7 +792,7 @@ Inspection StringSim::stateAt(unsigned a, unsigned n) {
   if (a) e.run(a);
   Inspection s;
   s.engine = "modes";
-  assemblyState(e.assembly(), s);
+  programState(e.program(), s);
   for (unsigned k = 0; k < e.model().Ns.size(); k++) {
     std::vector<float> y(48);
     e.shape(k, y);

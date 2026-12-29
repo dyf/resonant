@@ -1,6 +1,5 @@
 /**
- * The neutral language of the instruments made of modes (src/parts): parsed, checked and typed once, then written as C
- * (assemblies and programs). A typo, an unknown name or a wrong argument count is an error at build time with
+ * The neutral language of the instruments made of modes (src/lang/program.js): parsed, checked and typed once, then written as C. A typo, an unknown name or a wrong argument count is an error at build time with
  * the line it is on, not a compile error in generated code far away.
  *
  *   stmt   := 'let' NAME '=' expr ';' | 'var' NAME '=' expr ';'
@@ -12,6 +11,7 @@
  *                                                     number is a multiple of eight (the leftovers are dropped), so the
  *                                                     compiler can take short ones whole, eight at a time
  *           | 'array' NAME '[' INT ']' '=' expr ';'                 a small array of the code's own, filled
+ *           | 'call' NAME ';'                                      a named piece of C, put here (pieces, below)
  *   expr   := || && (== !=) (< > <= >=) (+ -) (* / %) unary(- !) postfix(call) atom
  *   atom   := FLOAT | INT | NAME | @NAME | NAME '[' expr ']' | fn '(' args ')' | '(' expr ')'
  *
@@ -31,8 +31,9 @@
  *             { type, mut: false (it cannot change), model: true (an array of the model: the rules above) }
  *   ref(n)    how @n (this mode's value of n) is written; refs: the names @ may use (all, if not given)
  *   index(name, k)   how an array element is written (k: the index, written); default name[k]
+ *   pieces    { name: C }: what `call name;` puts in the code, for what the language cannot say well
  *   keep      true: the code's own top-level names stay declared after it (added to names), for the code that
- *             follows it in the same function (a step's phases share their scalars)
+ *             follows it in the same function (a program's before, for its step)
  *   where     a label for errors
  */
 
@@ -53,7 +54,7 @@ const TAKEN = new Set(('asm auto bool case catch char class const continue defau
   + 'extern false float friend goto inline int long mutable namespace new nullptr operator private protected public register '
   + 'restrict return short signed sizeof static struct switch template this throw true try '
   + 'typedef typeof union unsigned using virtual void volatile while').split(' '));
-const KEYWORDS = new Set(['let', 'var', 'if', 'else', 'repeat', 'break', 'for', 'over', 'array']);
+const KEYWORDS = new Set(['let', 'var', 'if', 'else', 'repeat', 'break', 'for', 'over', 'array', 'call']);
 const CAST = { f: 'float', d: 'double', idx: 'unsigned' };
 /** Constants take the type of what they stand beside: this one as t. */
 const as = (e, t) => (e.type === t || !e.con ? e : { ...e, type: t, ...(e.l ? { l: as(e.l, t), r: as(e.r, t) } : {}), ...(e.e ? { e: as(e.e, t) } : {}) });
@@ -167,6 +168,11 @@ function parse(src, opts) {
       const x = { type: `${e.type}[]`, mut: true };
       scopes.at(-1).set(n.v, x);
       return { k: 'array', name: n.v, size: +s.v, type: e.type, e, x };
+    }
+    if (t.t === 'kw' && t.v === 'call') {
+      next(); const n = next(); expect(';');
+      if (!Object.hasOwn(opts.pieces ?? {}, n.v)) err(`no piece of C called '${n.v}'`, n);
+      return { k: 'call', c: opts.pieces[n.v], tok: t };
     }
     if (t.t === 'kw' && t.v === 'break') { next(); expect(';'); if (!loops) err('break outside a repeat', t); return { k: 'break' }; }
     if (is('{')) return block();
@@ -300,6 +306,7 @@ function sideBySide(ast, err) {
         }
         break;
       }
+      case 'call': if (over) err('a piece of C cannot be in an over', s.tok); break;
       case 'if': read(s.c); walk(s.then); if (s.other) walk(s.other); break;
       case 'repeat': walk(s.body); break;
       case 'for': read(s.from); read(s.to); walk(s.body); break;
@@ -380,6 +387,7 @@ function write(ast, o) {
         return zero ? head : `${head} for (unsigned ${v} = 0u; ${v} < ${s.size}u; ${v}++) { ${s.name}[${v}] = ${ex(s.e)}; }`;
       }
       case 'break': return `${pad}break;`;
+      case 'call': return `{\n${s.c.trim()}\n}`;
     }
     throw new Error(s.k);
   };

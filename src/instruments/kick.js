@@ -2,7 +2,7 @@ import { SHAPES } from './shapes.js';
 import { slider, choice } from './controls.js';
 
 /**
- * Kick drum: a modal instrument (the drum2 assembly, src/parts/drum2.js), not a grid one, so it is not in
+ * Kick drum: a modal instrument (the drum2 program, src/drums/step.js), not a grid one, so it is not in
  * INSTRUMENTS (whose members the code generators compile). The page draws the
  * batter head on a display grid from the model's low modes. What its controls set in the drum, and its beater,
  * is the engine's: runtime/src/instruments.cpp (drumParams, drumBeater).

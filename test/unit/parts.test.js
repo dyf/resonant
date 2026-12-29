@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from '../../src/lang/neutral.js';
-import { DRUM2 } from '../../src/parts/drum2.js';
+import { DRUM } from '../../src/drums/step.js';
 import { skip, DrumEngine, drum as twoHeads } from '../engine.js';
 import { maxAbs } from './helpers.js';
 
@@ -30,11 +30,11 @@ test('the neutral language: mistakes are errors, with where they are', () => {
   bad('@q = 1.0;', /no per-mode value '@q'/);
 });
 
-test('the drum assembly takes a stroke and its release as events', () => {
-  assert.deepEqual(DRUM2.events.map((e) => [e.name, e.args]), [['stroke', ['sV', 'sHold', 'land']], ['release', []]]);
+test('the drum\'s program takes a stroke and its release as events', () => {
+  assert.deepEqual(DRUM.events.map((e) => [e.name, e.args]), [['stroke', ['sV', 'sHold', 'land']], ['release', []]]);
 });
 
-/** The kick's drum2 assembly in the engine, its beater and both mics set, to drive directly. */
+/** The kick's program (drum2) in the engine, its beater and both mics set, to drive directly. */
 function drum(ui = { tension: 0.4, damp: 0.3, hard: 0.55, reso: 0.2, port: 0 }) {
   const kick = twoHeads('kick'), m = kick.model(ui), e = new DrumEngine();
   e.setModel(m); e.setBeater(kick.beater(ui.hard)); e.setOutside({ front: 1, top: 1 });

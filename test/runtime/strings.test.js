@@ -3,7 +3,7 @@
  *
  * To the bit, as the JavaScript had them, frozen before it went (test/fixtures/strings.json): fret lengths, mode counts,
  * the frets' shared tables, the neck, plucking weights, the bass's and guitar's models over frets, rates and the tables'
- * options (and changed instruments), and the engine (the assembly's whole block and the pickups) through plucks,
+ * options (and changed instruments), and the engine (the program's whole block and the pickups) through plucks,
  * hammer-ons, a string changed twice in a run, damping, bends with vibrato, slides, more events than a batch takes,
  * changes waiting past a run, retabling every string, runs longer than a batch, and the strings' shapes.
  */
@@ -89,7 +89,7 @@ test('the bass\'s and guitar\'s models are as they were', { skip }, () => {
   assert.ok(inert > 0, 'some modes inert (above a quarter of the rate)');
 });
 
-/** The engine's whole block (the assembly's), to check. */
+/** The engine's whole block (the program's), to check. */
 function block(c) {
   const words = rt._malloc(4), p = rt._rs_stre_block(c, words), n = u32(words, 1)[0];
   rt._free(words);

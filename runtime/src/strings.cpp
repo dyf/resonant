@@ -234,15 +234,14 @@ StringModel stringModel(const StringParams &P, double fs, std::vector<int> frets
   return m;
 }
 
-const AssemblyDef &assemblyFor(const StringModel &m) {
-  const AssemblyDef *a = assembly(m.P.name);
-  if (!a) throw std::runtime_error("no assembly for " + m.P.name);
+const ProgramDef &programFor(const StringModel &m) {
+  const ProgramDef *a = program(m.P.name);
+  if (!a) throw std::runtime_error("no program for " + m.P.name);
   return *a;
 }
 
-AsmModel stringAsm(const StringModel &m) {
-  const AssemblyDef &a = assemblyFor(m);
-  AsmModel x;
+ProgramModel stringProgram(const StringModel &m) {
+  ProgramModel x;
   for (const char *n : {"u", "up", "PLK", "PLKn"}) x.arrays[n].assign(m.M, 0.0f);
   for (std::size_t k = 0; k < tableCount(m.P); k++) {
     x.arrays[STRING_TABLES[k]] = m.t[k];
@@ -271,13 +270,13 @@ AsmModel stringAsm(const StringModel &m) {
               {"Kf", FRET_K}};
   if (m.P.give > 0) x.params.emplace_back("give", m.P.give);
   x.init = {{"vc", 1}};
-  for (std::size_t i = 0; i < a.parts.size(); i++) {
-    const std::string &p = a.parts[i];
+  for (std::size_t i = 0; i < m.P.strings.size(); i++) {
+    const std::string &p = m.P.strings[i].name;
     x.init.emplace_back("r_" + p, std::sqrt(2e-12));
     x.params.emplace_back("beta_" + p, m.betas[i]);
     const double nzo = std::sqrt(2 / (stringConsts(m.P.strings[i], m.P.scale).mu * m.P.scale));
     x.params.insert(x.params.end(), {{"nzo_" + p, nzo}, {"dist_" + p, m.P.strings[i].pole}, {"mg_" + p, pickupGain(m.P, unsigned(i)) * m.fs}});
-    // as the tune event sets them (src/parts/strings.js frets)
+    // as the tune event sets them (src/strings/step.js)
     const std::size_t fr = std::size_t(m.frets[i]);
     double lim = 1e30;
     for (std::size_t a = 0; a < std::size_t(m.P.reach) && fr + a < std::size_t(m.P.frets); a++) {
@@ -322,14 +321,14 @@ void stringShape(const StringModel &m, unsigned s, std::span<const float> a, uns
 
 void StringEngine::setModel(StringModel m) {
   m_ = std::move(m);
-  a_ = &assemblyFor(m_);
-  c_ = std::make_unique<Assembly>(*a_, stringAsm(m_));
+  a_ = &programFor(m_);
+  c_ = std::make_unique<Program>(*a_, stringProgram(m_));
   changes_.clear();
 }
 
 void StringEngine::rebuild(double fs, const TableOpts &opts, const StringParams &P) {
   const double ratio = m_.fs / fs;   // the new step over the old
-  const std::unique_ptr<Assembly> was = std::move(c_);
+  const std::unique_ptr<Program> was = std::move(c_);
   const std::vector<unsigned> Ns = m_.Ns, starts = m_.starts;
   setModel(stringModel(P, fs, m_.frets, opts));
   // mode by mode: a string of another make can have more or fewer of them
@@ -359,7 +358,7 @@ StringChange stringFret(StringModel &m, unsigned s, int fret, int at) {
   for (auto &x : t) x.assign(2 * N, 0.0f);
   m.betas[s] = stringTables(m.P, s, N, fret, m.fs, t, 0, m.opts);
   m.frets[s] = fret;
-  StringChange c{{}, AsmEventAt{"tune", double(at), {{"str", s}, {"fr", fret}, {"act", m.opts.action}, {"mx", m.opts.pickup}}}};
+  StringChange c{{}, EventAt{"tune", double(at), {{"str", s}, {"fr", fret}, {"act", m.opts.action}, {"mx", m.opts.pickup}}}};
   for (std::size_t k = 0; k < tableCount(m.P); k++) c.writes.push_back({std::string(STRING_TABLES[k]) + "n", o, t[k]});
   return c;
 }
@@ -368,14 +367,14 @@ StringChange stringPluck(const StringModel &m, unsigned s, const Pluck &how, int
   const unsigned N = m.Ns[s];
   std::vector<float> w(2 * N);
   pluckWeights(m.P, s, N, fretLength(m.frets[s], m.P.scale), how.x, how.width, how.angle, w);
-  return {{{"PLKn", m.starts[s], std::move(w)}}, AsmEventAt{"pluck", double(at), {{"str", s}, {"pF", how.force}, {"pT", how.time}, {"pS", how.slip}}}};
+  return {{{"PLKn", m.starts[s], std::move(w)}}, EventAt{"pluck", double(at), {{"str", s}, {"pF", how.force}, {"pT", how.time}, {"pS", how.slip}}}};
 }
 
-AsmEventAt stringDamp(unsigned s, double rate, int at) { return AsmEventAt{"damp", double(at), {{"str", s}, {"dv", rate}}}; }
+EventAt stringDamp(unsigned s, double rate, int at) { return EventAt{"damp", double(at), {{"str", s}, {"dv", rate}}}; }
 
-AsmEventAt stringBend(const StringModel &m, unsigned s, double semis, double vib, int at) {
+EventAt stringBend(const StringModel &m, unsigned s, double semis, double vib, int at) {
   const double b = std::max(-MAX_BEND, std::min(MAX_BEND, semis)), v = std::min(1.0, std::max(0.0, vib));
-  return AsmEventAt{"bend", double(at), {{"str", s}, {"bT", bendTension(m, s, b)}, {"vT", bendTension(m, s, v)}}};
+  return EventAt{"bend", double(at), {{"str", s}, {"bT", bendTension(m, s, b)}, {"vT", bendTension(m, s, v)}}};
 }
 
 void StringEngine::fret(unsigned s, int fret, int at) {
@@ -396,13 +395,13 @@ void StringEngine::slide(unsigned s, int to, double dur, int at) {
   for (const SlideStep &st : slideSteps(m_.frets[s], to, dur)) fret(s, st.fret, at + int(jsRound(st.t * m_.fs)));
 }
 
-void StringEngine::runRaw(unsigned n, const std::vector<AsmEventAt> &events, float *out) {
+void StringEngine::runRaw(unsigned n, const std::vector<EventAt> &events, float *out) {
   for (unsigned t0 = 0; t0 < n; t0 += OUT_MAX) {
     const unsigned k = std::min(OUT_MAX, n - t0);
-    std::vector<AsmEventAt> ev;
-    for (const AsmEventAt &e : events)
+    std::vector<EventAt> ev;
+    for (const EventAt &e : events)
       if (e.at >= t0 && e.at < t0 + k) {
-        AsmEventAt x = e;
+        EventAt x = e;
         x.at = e.at - t0;
         ev.push_back(std::move(x));
       }
@@ -444,14 +443,14 @@ std::span<const float> StringEngine::run(unsigned n) {
       batch.pop_back();
       i--;
     }
-    std::vector<AsmEventAt> ev;
+    std::vector<EventAt> ev;
     for (const Change *c : batch) {
       for (const Write &w : c->writes) {
         auto dst = c_->array(w.name);
         std::copy(w.data.begin(), w.data.end(), dst.begin() + std::ptrdiff_t(w.at));
       }
-      if (c->betaOf >= 0) c_->set("beta_" + a_->parts[std::size_t(c->betaOf)], c->beta);
-      AsmEventAt e = c->event;
+      if (c->betaOf >= 0) c_->set("beta_" + m_.P.strings[std::size_t(c->betaOf)].name, c->beta);
+      EventAt e = c->event;
       e.at = std::max(0.0, e.at - t);
       ev.push_back(std::move(e));
     }

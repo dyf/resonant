@@ -1,8 +1,9 @@
-/** Programs: whole steps in the neutral language (src/lang/neutral.js's loops side by side, src/parts/program.js), and the piano's. */
+/** Programs: whole steps in the neutral language (src/lang/neutral.js's loops side by side, src/lang/program.js), and the piano's. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from '../../src/lang/neutral.js';
-import { emitProgramC, program } from '../../src/parts/program.js';
+import { cLayout, emitProgramC, program } from '../../src/lang/program.js';
+import { BASS } from '../../src/strings/step.js';
 import { PIANO } from '../../src/piano/step.js';
 
 const NAMES = { N: { type: 'i', mut: false }, x: { type: 'f', mut: false }, w: { type: 'd', mut: false }, X: { type: 'f[]', mut: true, model: true }, Y: { type: 'f[]', mut: true, model: true }, W: { type: 'f[]', mut: false, model: true } };
@@ -58,6 +59,31 @@ test('a program: its block, its arrays and what it keeps', () => {
   assert.match(code, /D->last = last;/);
   assert.match(code, /const float \*W;/);
   assert.throws(() => emitProgramC(program({ id: 't', counts: ['N'], params: {}, states: {}, arrays: { X: 'f' }, outputs: [], step: 'over (i : 0 .. N) { X[i] = 1.0; }' })), /'X'/);
+});
+
+test('a program in the runtime\'s own block: sizes, events, a piece of C', () => {
+  const def = { id: 'own', counts: ['M'], params: ['g'], states: ['v'], arrays: { X: 'state f M', AT: 'i M+1' }, outputs: ['o'],
+    events: { hit: { args: ['by'], code: 'v += by;' } }, c: { more: { helpers: 'static int help;\n', code: 'v += X[0];' } }, step: 'call more; out_o = g*v;' };
+  const p = program(def), L = cLayout(p), out = emitProgramC(p);
+  assert.deepEqual(p.arrays.map((a) => a.size), [{ count: 'M', add: 0 }, { count: 'M', add: 1 }]);
+  assert.deepEqual(L.arrays, ['X', 'AT', 'out_o']);
+  assert.match(out, /static int help;\nEXPORT void own_run\(unsigned \*H, unsigned n\)/);
+  assert.match(out, /const float by = A_\[0\];\nv \+= by;/);
+  assert.match(out, /\{\nv \+= X\[0\];\n\}/);
+  const bad = (more, re) => assert.throws(() => emitProgramC(program({ ...def, ...more })), re);
+  bad({ arrays: { X: 'state f M', Y: 'f' } }, /array Y needs a size/);
+  bad({ arrays: { X: 'state f N' } }, /array X needs a size, a count/);
+  bad({ arrays: { X: 'real' } }, /array X: 'real'/);
+  bad({ states: { v: 'd' } }, /holds no precise numbers/);
+  bad({ states: ['v', 'g'] }, /g is declared twice/);
+  bad({ step: 'call less;' }, /no piece of C called 'less'/);
+  bad({ step: 'over (i : 0 .. M) { call more; }' }, /cannot be in an over/);
+  bad({ events: { hit: { args: ['a', 'b', 'c', 'd', 'e'], code: '' } } }, /more than 4 arguments/);
+  bad({ arrays: { X: 'state f' } }, /events need the runtime's own block/);
+});
+
+test('the strings\' programs hold a set of tables for each that may change', () => {
+  for (const n of ['K1', 'UDH', 'LAM', 'PA', 'PLK']) assert.ok(BASS.arrays.some((a) => a.name === `${n}n` && a.state), n);
 });
 
 test('the piano\'s step is a program', () => {

@@ -208,7 +208,7 @@ class Inspection:
                                         # their drawing grid
     up: np.ndarray | None = None     # (G, G): the grid's displacement one step before
     e: np.ndarray | None = None      # (G, G): the grid's energy
-    arrays: dict[str, np.ndarray | None] = field(default_factory=dict)   # an assembly's state arrays by name (kick,
+    arrays: dict[str, np.ndarray | None] = field(default_factory=dict)   # a program's state arrays by name (kick,
                                                                          # toms, strings)
     values: dict[str, float] = field(default_factory=dict)    # and its scalar states (the kick: beater.force, ...)
     strings: list[np.ndarray | None] = field(default_factory=list)   # a string instrument: each string's shape
