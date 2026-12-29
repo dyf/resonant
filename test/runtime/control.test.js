@@ -36,9 +36,10 @@ for (const spec of Object.values(GRIDS)) {
         const { min, max } = controls.find((x) => x.id === n), u = r();
         if (u >= 0.1) ui[n] = u < 0.15 ? min : u < 0.2 ? max : min + (max - min) * r();
       }
-      // a cymbal's shape, and some of its physical values: a quarter to four times the fitted one
+      // a cymbal's shape, and some of its physical values: a quarter to four times the fitted one (JavaScript's own 4 ** x
+      // differs between systems in its last digit)
       ui.shape = spec.shapes[Math.floor(r() * spec.shapes.length)];
-      for (const p of spec.physics) if (r() < 0.2) ui[`physics.${p.id}`] = Math.min(p.max, Math.max(p.min, p.value[spec.shapes.indexOf(ui.shape)] * 4 ** (2 * r() - 1)));
+      for (const p of spec.physics) if (r() < 0.2) ui[`physics.${p.id}`] = Math.min(p.max, Math.max(p.min, p.value[spec.shapes.indexOf(ui.shape)] * rt._rs_pm_pow(4, 2 * r() - 1)));
       const fs = i % 3 ? rates[i % rates.length] : 8000 + r() * 184000, R = spec.grid.cpu.R * (0.5 + r()), K = spec.steps(ui, fs, R);
       steps.push(K);
       for (const k of [K, K + 1]) {
