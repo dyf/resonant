@@ -19,6 +19,8 @@ set(SANITIZE "" CACHE STRING "the -fsanitize= checks: address,undefined or threa
 if(SANITIZE)
   add_compile_options(-fsanitize=${SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer -g1)
   add_link_options(-fsanitize=${SANITIZE})
+  # what a function never set is not a number: test/sanitize.py finds it in the sound
+  add_compile_options(-ftrivial-auto-var-init=pattern)
 endif()
 set(KIT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dist" CACHE PATH "where build/kit-data.js wrote kit_instruments.inc and kit_wgsl.inc")
 if(NOT EXISTS "${KIT_DIR}/kit_instruments.inc")

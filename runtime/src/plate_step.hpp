@@ -443,12 +443,14 @@ template <class State> void stretchPull(State &S, const float *u, unsigned s, St
   // the rows just outside are other parts', perhaps not done: this one works out what it needs of them itself
   float above[GRID_MOST], below[GRID_MOST];
   const auto beyond = [&](Cell j, Cell beside, float *qy) {
-    const Span row = wholeVectors(S.lo[beside], S.hi[beside], G);
-    ALONG_ROW
-    for (Cell i = row.from; i < row.to; i++) {
-      const Slope at = slopeAt(u, S.dk, j * G + i, G);
-      qy[i] = at.q * at.y;
-    }
+    eachPlate(S, CELL(auto plate) {   // (the very columns read below: any other would not be set)
+      const Span row = columnsOf(S, plate, beside);
+      ALONG_ROW
+      for (Cell i = row.from; i < row.to; i++) {
+        const Slope at = slopeAt(u, S.dk, j * G + i, G);
+        qy[i] = at.q * at.y;
+      }
+    });
   };
   const bool othersAbove = bandFrom > 0, othersBelow = bandTo < BANDS;
   if (othersAbove) beyond(from - 1, from, above);
