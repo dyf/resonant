@@ -40,6 +40,9 @@ else()
   target_compile_options(steps PRIVATE -O3 -march=${KIT_ARCH} -ffast-math -mrecip=none)
 endif()
 target_compile_options(steps PRIVATE -Wall -Wextra -Werror)
+if(SANITIZE)   # (their checks keep clang from vectorizing the loops that ask for it: no matter there)
+  target_compile_options(steps PRIVATE -Wno-pass-failed)
+endif()
 
 set(RESONANT_SOURCES src/spec.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/grid_kernels.cpp src/ears.cpp src/shell.cpp src/eigh.cpp
   src/drum_head.cpp src/drum_wires.cpp src/drum_model.cpp src/drum_engine.cpp src/strings.cpp src/piano.cpp src/sim.cpp src/instruments.cpp src/physics.cpp src/json.cpp src/mixer.cpp src/voices.cpp src/session.cpp src/offline.cpp src/wire.cpp src/wgsl.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp src/score.cpp src/notation.cpp)
