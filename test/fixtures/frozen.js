@@ -1,6 +1,6 @@
 /**
- * Frozen outputs: what the JavaScript runtime produced, kept as fingerprints now that it is gone (docs/native.md,
- * step 4). Each test file has its own fixture file (test/fixtures/<name>.json), keyed by what was checked.
+ * Frozen outputs: what the JavaScript runtime produced, kept as fingerprints now that it is gone.
+ * Each test file has its own fixture file (test/fixtures/<name>.json), keyed by what was checked.
  *
  *   const check = frozen('kick-engine');
  *   check('kick batch 3 inside', floats);     // passes if the value is what was recorded under that key
