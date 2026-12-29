@@ -1,68 +1,59 @@
 /**
  * The neutral language of the instruments made of modes (src/parts): parsed, checked and typed once, then written as C
- * (assemblies and programs) or WGSL (programs). A typo, an unknown name or a wrong argument count is an error at build time with
+ * (assemblies and programs). A typo, an unknown name or a wrong argument count is an error at build time with
  * the line it is on, not a compile error in generated code far away.
  *
  *   stmt   := 'let' NAME '=' expr ';' | 'var' NAME '=' expr ';'
  *           | lvalue ('=' | '+=' | '-=' | '*=' | '/=') expr ';'      lvalue: NAME | @NAME | NAME '[' expr ']'
  *           | 'if' '(' expr ')' block ('else' (block | if-stmt))?
- *           | 'repeat' '(' NAME | INT ')' block | 'once' block | block | 'break' ';'
+ *           | 'repeat' '(' NAME | INT ')' block | block | 'break' ';'
  *           | 'for' '(' NAME ':' expr '..' expr ('by' '8')? ')' block      one after another, up to but not with the second
  *           | 'over' '(' NAME ':' expr '..' expr ('by' '8')? ')' block     side by side, in any order (below); by 8: their
- *                                                     number is a multiple of eight (the leftovers are dropped), so C's
+ *                                                     number is a multiple of eight (the leftovers are dropped), so the
  *                                                     compiler can take short ones whole, eight at a time
  *           | 'array' NAME '[' INT ']' '=' expr ';'                 a small array of the code's own, filled
- *           | 'sum' NAME ('[' INT ']')? '=' zero ';' | 'gather' (NAME (',' NAME)*)? ';'
  *   expr   := || && (== !=) (< > <= >=) (+ -) (* / %) unary(- !) postfix(call) atom
  *   atom   := FLOAT | INT | NAME | @NAME | NAME '[' expr ']' | fn '(' args ')' | '(' expr ')'
  *
- * Types: f (float), i (an index: unsigned), b (a truth value), d (a precise number: a double in C, a float in WGSL,
- * which has no other). Floats are written with a dot or an exponent
- * (1.0, 2e-3); whole numbers are indices, or floats where a float is needed (as WGSL's abstract numbers are).
+ * Types: f (float), i (an index: unsigned), b (a truth value), d (a precise number: a double). Floats are written with a
+ * dot or an exponent (1.0, 2e-3); whole numbers are indices, or floats where a float is needed.
  * Locals take the type of what they are set to. A float beside a precise number becomes one; back takes f(x). Functions:
  * sqrt abs max min floor (floats, precise numbers; max and min of indices too), pow (floats), f(x) (to a float), d(x) (to a precise
  * number), idx(x) (to an index), step2(u, up, K1, K2, g) (a mode's explicit step).
  *
- * Loops side by side. `over` says that its turns do not depend on one another: C runs them in order (and its compiler
- * several at once), the GPU's threads share them out. So within one, only its own locals, the arrays of the model and sums
- * may change, and each turn must keep to its own elements of what it changes. A `sum` starts at zero and is only added to: `+=` (or `-=`) in an
- * over, or outside one, there also of other sums times what every thread knows (pull[n] += share*got). `gather a, b;`, in the block that declared
- * them, makes them whole: only then can they be read, and no more be added to. What an over has changed can be read by another, or
- * outside, once anything has been gathered after it (`gather;` alone will do). An array of the model changes only in an over. A gather cannot be in an if.
- * All of this is checked, but for each turn keeping to its own elements: C would give the same without the gathers, a GPU would not.
+ * Loops side by side. `over` promises that its turns do not depend on one another, so the compiler may take several at
+ * once without checking. Within one, its own locals and the arrays of the model may change (each turn keeping to its own
+ * elements), and anything declared outside it may only be added to (`+=` or `-=`: a sum), and not read. All of this is
+ * checked, but for each turn keeping to its own elements.
  *
- * compile(src, opts) -> text. opts:
- *   target    'c' | 'wgsl'
+ * compile(src, opts) -> C. opts:
  *   names     { name: 'f' | 'i' | 'b' | 'd' | 'f[]' | 'i[]' | 'd[]' }: what the code may use besides its own locals; or
  *             { type, mut: false (it cannot change), model: true (an array of the model: the rules above) }
  *   ref(n)    how @n (this mode's value of n) is written; refs: the names @ may use (all, if not given)
  *   index(name, k)   how an array element is written (k: the index, written); default name[k]
  *   keep      true: the code's own top-level names stay declared after it (added to names), for the code that
  *             follows it in the same function (a step's phases share their scalars)
- *   workers   (wgsl) the threads that share an over
- *   again     the code is run over and over (a step): what one round leaves changed, the next one meets
  *   where     a label for errors
  */
 
 const FNS = {
-  sqrt: { n: 1, c: '__builtin_sqrtf', cd: '__builtin_sqrt', w: 'sqrt', t: 'f' },
-  abs: { n: 1, c: '__builtin_fabsf', cd: '__builtin_fabs', w: 'abs', t: 'f' },
-  max: { n: 2, c: 'pa_max', cd: 'pa_maxd', ci: 'pa_maxi', w: 'max', t: 'f' },
-  min: { n: 2, c: 'pa_min', cd: 'pa_mind', ci: 'pa_mini', w: 'min', t: 'f' },
-  pow: { n: 2, c: 'pa_powf', w: 'pow', t: 'f' },
-  floor: { n: 1, c: '__builtin_floorf', cd: '__builtin_floor', w: 'floor', t: 'f' },
-  step2: { n: 5, c: 'pa_step', w: 'step2', t: 'f' },
-  f: { n: 1, c: null, w: 'f32', t: 'f' },
-  d: { n: 1, c: null, w: 'f32', t: 'd' },
-  idx: { n: 1, c: null, w: 'u32', t: 'i' },
+  sqrt: { n: 1, c: '__builtin_sqrtf', cd: '__builtin_sqrt', t: 'f' },
+  abs: { n: 1, c: '__builtin_fabsf', cd: '__builtin_fabs', t: 'f' },
+  max: { n: 2, c: 'pa_max', cd: 'pa_maxd', ci: 'pa_maxi', t: 'f' },
+  min: { n: 2, c: 'pa_min', cd: 'pa_mind', ci: 'pa_mini', t: 'f' },
+  pow: { n: 2, c: 'pa_powf', t: 'f' },
+  floor: { n: 1, c: '__builtin_floorf', cd: '__builtin_floor', t: 'f' },
+  step2: { n: 5, c: 'pa_step', t: 'f' },
+  f: { n: 1, c: null, t: 'f' },
+  d: { n: 1, c: null, t: 'd' },
+  idx: { n: 1, c: null, t: 'i' },
 };
-// Names a program may not take: C or WGSL has them already (those a short name is likely to meet).
-const TAKEN = new Set(('as asm auto become bool case cast catch char class common const continue default delete demote discard do double enum explicit export '
-  + 'extends extern external f16 f32 false final finally float fn friend from get goto handle i32 impl inline inout int interface layout long loop lowp macro '
-  + 'match meta mod module move mut namespace new nil null of operator out override package pass patch precise private protected ptr pub public ref register '
-  + 'require resource restrict return self set shared short signed sizeof smooth static std struct super switch target template this throw trait true try type '
-  + 'typedef typeof u32 union unless unsigned using varying vec2 vec3 vec4 virtual void volatile while with yield').split(' '));
-const KEYWORDS = new Set(['let', 'var', 'if', 'else', 'repeat', 'once', 'break', 'for', 'over', 'array', 'sum', 'gather']);
+// Names a program may not take: C or C++ has them already (those a short name is likely to meet).
+const TAKEN = new Set(('asm auto bool case catch char class const continue default delete do double enum explicit export '
+  + 'extern false float friend goto inline int long mutable namespace new nullptr operator private protected public register '
+  + 'restrict return short signed sizeof static struct switch template this throw true try '
+  + 'typedef typeof union unsigned using virtual void volatile while').split(' '));
+const KEYWORDS = new Set(['let', 'var', 'if', 'else', 'repeat', 'break', 'for', 'over', 'array']);
 const CAST = { f: 'float', d: 'double', idx: 'unsigned' };
 /** Constants take the type of what they stand beside: this one as t. */
 const as = (e, t) => (e.type === t || !e.con ? e : { ...e, type: t, ...(e.l ? { l: as(e.l, t), r: as(e.r, t) } : {}), ...(e.e ? { e: as(e.e, t) } : {}) });
@@ -128,11 +119,12 @@ function parse(src, opts) {
       const n = next();
       if (n.t !== 'name') err(`expected a name after '${t.v}'`, n);
       if (scopes.at(-1).has(n.v)) err(`'${n.v}' is already declared here`, n);
-      if (TAKEN.has(n.v)) err(`'${n.v}' is a word of C or WGSL: take another name`, n);
+      if (TAKEN.has(n.v)) err(`'${n.v}' is a word of C: take another name`, n);
       expect('=');
       const e = expr(); expect(';');
-      scopes.at(-1).set(n.v, { type: e.type, mut: t.v === 'var' });
-      return { k: 'decl', mut: t.v === 'var', name: n.v, type: e.type, e };
+      const x = { type: e.type, mut: t.v === 'var' };
+      scopes.at(-1).set(n.v, x);
+      return { k: 'decl', mut: x.mut, name: n.v, type: e.type, e, x };
     }
     if (t.t === 'kw' && t.v === 'if') {
       next(); expect('('); const c = expr(); expect(')');
@@ -163,32 +155,19 @@ function parse(src, opts) {
       const body = block(); scopes.pop(); loops = was;
       return { k: t.v, name: n.v, from, to, eights, body, tok: t };
     }
-    if (t.t === 'kw' && (t.v === 'array' || t.v === 'sum')) {
+    if (t.t === 'kw' && t.v === 'array') {
       next();
       const n = next();
-      if (n.t !== 'name') err(`expected a name after '${t.v}'`, n);
+      if (n.t !== 'name') err(`expected a name after 'array'`, n);
       if (scopes.at(-1).has(n.v)) err(`'${n.v}' is already declared here`, n);
-      if (TAKEN.has(n.v)) err(`'${n.v}' is a word of C or WGSL: take another name`, n);
-      let size = 0;
-      if (t.v === 'array' || is('[')) { expect('['); const s = next(); if (s.t !== 'int' || !+s.v) err(`the size of '${n.v}' must be a number`, s); size = +s.v; expect(']'); }
+      if (TAKEN.has(n.v)) err(`'${n.v}' is a word of C: take another name`, n);
+      expect('['); const s = next(); if (s.t !== 'int' || !+s.v) err(`the size of '${n.v}' must be a number`, s); expect(']');
       expect('='); const e = expr(); expect(';');
-      if (e.type === 'b' || (t.v === 'sum' && e.type === 'i')) err(`'${n.v}' must hold floats${t.v === 'array' ? ' or indices' : ''}`, n);
-      if (t.v === 'sum' && !(e.k === 'num' || (e.k === 'call' && e.fn === 'd' && e.args[0].k === 'num')) || (t.v === 'sum' && +(e.v ?? e.args[0].v) !== 0)) err(`a sum starts at zero: 0.0 or d(0.0)`, n);
-      const x = { type: e.type + (size ? '[]' : ''), mut: true, sum: t.v === 'sum', size };
+      if (e.type === 'b') err(`'${n.v}' must hold floats or indices`, n);
+      const x = { type: `${e.type}[]`, mut: true };
       scopes.at(-1).set(n.v, x);
-      return { k: t.v, name: n.v, size, type: e.type, e, x, tok: n };
+      return { k: 'array', name: n.v, size: +s.v, type: e.type, e, x };
     }
-    if (t.t === 'kw' && t.v === 'gather') {
-      next(); const list = [];
-      if (!is(';')) do {
-        const n = next(), x = n.t === 'name' ? scopes.at(-1).get(n.v) : null;
-        if (!x?.sum) err(`gather takes sums declared in this block, not '${n.v}'`, n);
-        list.push({ name: n.v, x });
-      } while (is(',') && next());
-      expect(';');
-      return { k: 'gather', list, tok: t };
-    }
-    if (t.t === 'kw' && t.v === 'once') { next(); return { k: 'once', body: block() }; }
     if (t.t === 'kw' && t.v === 'break') { next(); expect(';'); if (!loops) err('break outside a repeat', t); return { k: 'break' }; }
     if (is('{')) return block();
     // an assignment
@@ -291,7 +270,7 @@ function parse(src, opts) {
   while (peek().t !== 'eof') body.push(stmt());
   if (opts.keep) for (const [n, x] of scopes[0]) opts.names[n] = x;
   const ast = { k: 'block', body, top: true };
-  sideBySide(ast, err, opts.again);
+  sideBySide(ast, err);
   return ast;
 }
 
@@ -302,87 +281,45 @@ function* within(e) {
   yield e;
   for (const x of [e.l, e.r, e.e, e.i, ...(e.args ?? [])]) if (x) yield* within(x);
 }
-const isSum = (e) => !!e.x?.sum;
 
-/** The rules of over, sum and gather (above). Notes on the tree what the writers need: an assignment to a sum outside an over that every
- *  thread knows (once: the GPU must count it once). */
-function sideBySide(ast, err, again) {
-  const whole = new Set();                // the sums gathered
-  let over = null, inIf = 0, own = null;
-  let changed = new Map();                // arrays of the model changed since the last gather: by which over
-  // a sum not gathered yet appears in e only as a share of a sum: times and over what every thread knows, plus others like it
-  const share = (e) => {
-    const has = [...within(e)].some((x) => isSum(x) && !whole.has(x.x));
-    if (!has) return false;
-    const no = () => err('a sum that is not gathered can only be added to another, times what is known (gather it first)', [...within(e)].find(isSum).tok);
-    if (isSum(e)) { if (e.i) read(e.i); return true; }
-    if (e.k === 'paren' || e.k === 'neg' || (e.k === 'call' && (e.fn === 'f' || e.fn === 'd'))) return share(e.e ?? e.args[0]);
-    if (e.k !== 'bin') no();
-    if (e.o === '*') { const l = share(e.l), r = share(e.r); if (l && r) no(); read(l ? e.r : e.l); return true; }
-    if (e.o === '/') { if (!share(e.l)) no(); read(e.r); return true; }
-    if (e.o === '+' || e.o === '-') { if (!share(e.l) || !share(e.r)) no(); return true; }
-    return no();
-  };
-  const read = (e) => {
-    for (const x of within(e)) {
-      if (isSum(x) && !whole.has(x.x)) err(`'${x.name}' is a sum that is not gathered yet`, x.tok);
-      if (x.k === 'index') clean(x);
-    }
-  };
-  const clean = (x) => {
-    const by = changed.get(x.name);
-    if (by && by !== over) err(`'${x.name}' was changed by another over: gather before it is used again`, x.tok);
-  };
+/** The rules of over (above). */
+function sideBySide(ast, err) {
+  let over = null, own, added, seen;      // the over we are in; its own locals; what it adds to, and what it reads, of the names outside
+  const read = (e) => { if (over) for (const x of within(e)) if (x.name && !own.has(x.x) && !x.x?.model) seen.push(x); };
   const walk = (s) => {
     switch (s.k) {
       case 'block': s.body.forEach(walk); break;
-      case 'decl': read(s.e); if (over) own.add(s.name); break;
-      case 'array': read(s.e); if (over) own.add(s.name); break;
-      case 'sum': whole.delete(s.x); if (over) err('a sum cannot be declared in an over (a var can)', s.tok); break;
-      case 'gather':
-        if (over) err('gather cannot be in an over', s.tok);
-        if (inIf) err('gather cannot be in an if (on a GPU every thread must meet there)', s.tok);
-        for (const g of s.list) { if (whole.has(g.x)) err(`'${g.name}' is gathered already`, s.tok); whole.add(g.x); }
-        changed = new Map();
-        break;
+      case 'decl': case 'array': read(s.e); if (over) own.add(s.x); break;
       case 'assign': {
         const v = s.lv;
         if (v.i) read(v.i);
-        if (isSum(v)) {
-          if (whole.has(v.x)) err(`'${v.name}' is gathered: nothing can be added to it`, s.tok);
-          if (s.op !== '+=' && s.op !== '-=') err(`'${v.name}' is a sum: it can only be added to`, s.tok);
-          if (over) read(s.e); else if (!share(s.e)) { read(s.e); s.once = true; }
-          break;
-        }
         read(s.e);
-        if (v.x?.model) {
-          if (!over) err(`'${v.name}' can only change in an over`, s.tok);
-          clean(v); changed.set(v.name, over);
-        } else if (over && v.k !== 'mode' && !own.has(v.name)) err(`'${v.name}' is not this over's own: use a sum`, s.tok);
+        if (over && v.k !== 'mode' && !own.has(v.x) && !v.x?.model) {
+          if (s.op !== '+=' && s.op !== '-=') err(`'${v.name}' is not this over's own: it can only be added to`, s.tok);
+          added.add(v.name);
+        }
         break;
       }
-      case 'if': { read(s.c); inIf++; walk(s.then); if (s.other) walk(s.other); inIf--; break; }
+      case 'if': read(s.c); walk(s.then); if (s.other) walk(s.other); break;
       case 'repeat': walk(s.body); break;
-      case 'for': {
-        read(s.from); read(s.to);
-        walk(s.body); walk(s.body);   // (twice: what one turn leaves changed, the next one meets)
+      case 'for': read(s.from); read(s.to); walk(s.body); break;
+      case 'over': {
+        if (over) err('an over cannot be in another (a for can)', s.tok);
+        over = s; own = new Set(); added = new Set(); seen = [];
+        walk(s.body);
+        const both = seen.find((x) => added.has(x.name));
+        if (both) err(`'${both.name}' is added to by this over: it cannot be read in it`, both.tok);
+        over = null;
         break;
       }
-      case 'over':
-        if (over) err('an over cannot be in another (a for can)', s.tok);
-        read(s.from); read(s.to);
-        over = s; own = new Set(); walk(s.body); over = null; own = null;
-        break;
-      case 'once': if (over) err('once cannot be in an over', s.tok); walk(s.body); break;
     }
   };
   walk(ast);
-  if (again) walk(ast);
 }
 
 /* ------------------------------ writing ------------------------------ */
 
-/** A counted loop in C. An over's turns don't meet (sideBySide): its compiler need not check that they don't. */
+/** A counted loop in C. An over's turns don't meet (sideBySide): the compiler need not check that they don't. */
 function cLoop(pad, { k, name: v, eights }, from, to, body) {
   if (!eights) return `${pad}for (unsigned ${v} = ${from}, ${v}_to = ${to}; ${v} < ${v}_to; ${v}++) ${body}`;
   return `${pad}{ const unsigned ${v}_from = ${from}, ${v}_to = ${v}_from + ((${to} - ${v}_from) & ~7u);
@@ -391,14 +328,14 @@ ${pad}for (unsigned ${v} = ${v}_from; ${v} < ${v}_to; ${v}++) ${body} }`;
 }
 
 const C_TYPE = { f: 'float', i: 'unsigned', b: '_Bool', d: 'double' };
-const W_TYPE = { f: 'f32', i: 'u32', b: 'bool', d: 'f32' };
 
 function write(ast, o) {
-  const C = o.target === 'c', index = o.index ?? ((n, k) => `${n}[${k}]`), ref = o.ref ?? ((n) => `@${n}`);
+  const index = o.index ?? ((n, k) => `${n}[${k}]`), ref = o.ref ?? ((n) => `@${n}`);
   let depth = 0;
   const num = (e) => {
-    if (e.type !== 'i') { const v = /[.eE]/.test(e.v) ? e.v : `${e.v}.0`; return C && e.type === 'f' ? `${v}f` : v; }
-    return C ? `${e.v}u` : `${e.v}u`;
+    if (e.type === 'i') return `${e.v}u`;
+    const v = /[.eE]/.test(e.v) ? e.v : `${e.v}.0`;
+    return e.type === 'f' ? `${v}f` : v;
   };
   const ex = (e) => {
     switch (e.k) {
@@ -412,8 +349,8 @@ function write(ast, o) {
       case 'bin': return `${ex(e.l)} ${e.o} ${ex(e.r)}`;
       case 'call': {
         const fn = FNS[e.fn], a = e.args.map(ex);
-        if (C && CAST[e.fn]) return `((${CAST[e.fn]})(${a[0]}))`;
-        return `${!C ? fn.w : e.type === 'd' ? fn.cd : e.type === 'i' ? fn.ci : fn.c}(${a.join(', ')})`;
+        if (CAST[e.fn]) return `((${CAST[e.fn]})(${a[0]}))`;
+        return `${e.type === 'd' ? fn.cd : e.type === 'i' ? fn.ci : fn.c}(${a.join(', ')})`;
       }
     }
     throw new Error(e.k);
@@ -422,10 +359,10 @@ function write(ast, o) {
     const pad = '  '.repeat(ind);
     switch (s.k) {
       case 'block': return s.top ? s.body.map((x) => st(x, ind)).join('\n') : `${pad}{\n${s.body.map((x) => st(x, ind + 1)).join('\n')}\n${pad}}`;
-      case 'decl': return C ? `${pad}${s.mut ? '' : 'const '}${C_TYPE[s.type]} ${s.name} = ${ex(s.e)};` : `${pad}${s.mut ? 'var' : 'let'} ${s.name}: ${W_TYPE[s.type]} = ${ex(s.e)};`;
+      case 'decl': return `${pad}${s.mut ? '' : 'const '}${C_TYPE[s.type]} ${s.name} = ${ex(s.e)};`;
       case 'assign': {
         const lv = s.lv.k === 'mode' ? ref(s.lv.name) : s.lv.k === 'index' ? index(s.lv.name, ex(s.lv.i)) : s.lv.name;
-        return !C && s.once ? `${pad}if (li == 0u) { ${lv} ${s.op} ${ex(s.e)}; }` : `${pad}${lv} ${s.op} ${ex(s.e)};`;
+        return `${pad}${lv} ${s.op} ${ex(s.e)};`;
       }
       case 'if': {
         const other = !s.other ? '' : s.other.body.length === 1 && s.other.body[0].k === 'if' ? ` else ${st(s.other.body[0], ind).trimStart()}` : ` else ${st(s.other, ind).trimStart()}`;
@@ -433,40 +370,15 @@ function write(ast, o) {
       }
       case 'repeat': {
         const v = `it${depth++}_`, n = /^\d+$/.test(s.n) ? `${s.n}u` : s.n;
-        const out = `${pad}for (${C ? `unsigned ${v} = 0u` : `var ${v} = 0u`}; ${v} < ${n}; ${v}++) ${st(s.body, ind).trimStart()}`;
+        const out = `${pad}for (unsigned ${v} = 0u; ${v} < ${n}; ${v}++) ${st(s.body, ind).trimStart()}`;
         depth--; return out;
       }
-      case 'for': {
-        const v = s.name, body = st(s.body, ind).trimStart();
-        return C ? cLoop(pad, s, ex(s.from), ex(s.to), body)
-          : `${pad}for (var ${v} = ${ex(s.from)}; ${v} < ${ex(s.to)}; ${v}++) ${body}`;
-      }
-      case 'over': {
-        const v = s.name;
-        if (C) return cLoop(pad, s, ex(s.from), ex(s.to), st(s.body, ind).trimStart());
-        // the threads take turns one after another, and go on from there in the next over: at_ counts them all
-        const W = `${o.workers}u`;
-        return `${pad}{ let ${v}_a = ${ex(s.from)}; let ${v}_b = max(${v}_a, ${ex(s.to)});\n${pad}for (var ${v} = ${v}_a + (li + ${W} - at_ % ${W}) % ${W}; ${v} < ${v}_b; ${v} += ${W}) ${st(s.body, ind).trimStart()}\n${pad}at_ += ${v}_b - ${v}_a; }`;
-      }
-      case 'array': case 'sum': {
-        if (!s.size) return `${pad}${C ? C_TYPE[s.type] : 'var'} ${s.name}${C ? '' : `: ${W_TYPE[s.type]}`} = ${ex(s.e)};`;
+      case 'for': case 'over': return cLoop(pad, s, ex(s.from), ex(s.to), st(s.body, ind).trimStart());
+      case 'array': {
         const v = `it${depth}_`, zero = s.e.k === 'num' ? +s.e.v === 0 : s.e.k === 'call' && s.e.args[0].k === 'num' && +s.e.args[0].v === 0;
-        const head = C ? `${pad}${C_TYPE[s.type]} ${s.name}[${s.size}]${zero ? ' = {0}' : ''};` : `${pad}var ${s.name}: array<${W_TYPE[s.type]}, ${s.size}>;`;
-        // (WGSL: in a loop a var starts at zero again each time round)
-        return zero ? head : `${head} for (${C ? 'unsigned' : 'var'} ${v} = 0u; ${v} < ${s.size}u; ${v}++) { ${s.name}[${v}] = ${ex(s.e)}; }`;
+        const head = `${pad}${C_TYPE[s.type]} ${s.name}[${s.size}]${zero ? ' = {0}' : ''};`;
+        return zero ? head : `${head} for (unsigned ${v} = 0u; ${v} < ${s.size}u; ${v}++) { ${s.name}[${v}] = ${ex(s.e)}; }`;
       }
-      case 'gather': {
-        if (C) return '';
-        const all = s.list.flatMap(({ name, x }) => (x.size ? Array.from({ length: x.size }, (_, k) => `${name}[${k}]`) : [name]));
-        if (!all.length) return `${pad}workgroupBarrier(); storageBarrier();`;
-        const out = [`${pad}storageBarrier();`];
-        for (let k = 0; k < all.length; k += 8) {
-          const g = all.slice(k, k + 8), v = (q) => `vec4f(${[0, 1, 2, 3].map((j) => g[q + j] ?? '0.0').join(', ')})`;
-          out.push(`${pad}{ let S_ = sum8(${v(0)}, ${v(4)}, li, sgi, sgs); ${g.map((n, j) => `${n} = S_[${j >> 2}][${j & 3}];`).join(' ')} }`);
-        }
-        return out.join('\n');
-      }
-      case 'once': return C ? st(s.body, ind) : `${pad}if (li == 0u) ${st(s.body, ind).trimStart()}`;
       case 'break': return `${pad}break;`;
     }
     throw new Error(s.k);
@@ -474,7 +386,7 @@ function write(ast, o) {
   return st(ast, 0);
 }
 
-export function compile(src, opts) {
+export function compile(src, opts = {}) {
   if (!src || !src.trim()) return '';
   return write(parse(src, opts), opts);
 }

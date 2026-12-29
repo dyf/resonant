@@ -99,7 +99,7 @@ src/
   lang/lang.js          the instrument language: tokenizer, parser + checker, WGSL/C emitters
   lang/neutral.js       the assemblies' neutral language (src/parts): parsed, its names and types checked
                         (an error says which assembly, phase and line), written as C; and whole steps
-                        (src/parts/program.js), with loops whose turns run side by side, as C or WGSL
+                        (src/parts/program.js), with loops whose turns run side by side
   instruments/          one file per instrument, plus shapes.js, controls.js and index.js
   engine/
     grid.js             masks, per-cell fields, inside-cell lists, draw mask

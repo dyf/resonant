@@ -47,8 +47,8 @@ export const PIANO = program({
     array Y2[9] = d(0.0);     // the nodes' last move
   `,
   step: `
-    sum pull[9] = d(0.0);     // on the nodes, by what swings
-    sum F[9] = d(0.0);        // and what pushes them
+    array pull[9] = d(0.0);   // on the nodes, by what swings
+    array F[9] = d(0.0);      // and what pushes them
     var go = 0.0;
     if (t > 0) { go = 1.0; }
 
@@ -56,7 +56,7 @@ export const PIANO = program({
     for (k : 0 .. K) {
       let a = NODE[k]; let x = SHARE[k]; let act = ACT[k];
       let y = f(x*Y2[a] + (1.0 - x)*Y2[a + 1]);
-      sum got = 0.0;
+      var got = 0.0;
       for (l : 0 .. LINES[k]) {
         let at = AT[k] + l*LEN[k];
         over (i : at .. at + act by 8) {
@@ -70,7 +70,6 @@ export const PIANO = program({
       pull[a] += x*got; pull[a + 1] += (1.0 - x)*got;
     }
     if (H > 0) { over (i : 0 .. Q by 8) { PUSH[i] = 0.0; } }
-    gather;
 
     // the hammers: how far each string's felt is squeezed now, and would be next without a push
     over (m : 0 .. H) {
@@ -128,7 +127,6 @@ export const PIANO = program({
         if (HV[m] < 0.0 && most < -2e-3) { HON[m] = 0.0; }
       } else { for (a : 0 .. 3) { HF[3*m + a] = 0.0; } }
     }
-    gather;
     for (m : 0 .. H) {
       let a = HNODE[m]; let x = HSHARE[m];
       var all = d(0.0);
@@ -151,12 +149,11 @@ export const PIANO = program({
     // lengthwise: twice the slopes' products
     for (s : 0 .. S) {
       let a = LNODE[s]; let x = LSHARE[s]; let at = LAT[s]; let to = 104*s;
-      sum all = 0.0;
+      var all = 0.0;
       over (i : 0 .. LM[s] by 8) { let b = KN_[at + i]*U[at + i]; SLOPE[to + i] = b; all += b*b; }
       let g = lever*LEA[s]*0.25*LN2[s];
       F[a] += x*g*all; F[a + 1] += (1.0 - x)*g*all;
     }
-    gather;
     over (s : 0 .. S) {
       let at = 104*s; let a = LNODE[s]; let x = LSHARE[s]; let m = LM[s]; let n2 = LN2[s]; let k0 = LK0[s];
       var all = d(0.0);
@@ -174,13 +171,12 @@ export const PIANO = program({
     }
 
     // the board alone
-    sum ys[9] = 0.0;
+    array ys[9] = 0.0;
     over (i : 0 .. Q by 8) {
       let g = PUSH[i] - BK1[i]*BQ[i] - BK2[i]*BR[i];
       BR[i] += g;
       for (a : 0 .. 9) { ys[a] += PH[a*Q + i]*g; }
     }
-    gather pull, F, ys;
 
     // the nodes, with all that hangs on them: Y2 = Y - Phi (pull + W Y2)/h^2, solved
     array R[9] = d(0.0); array fs[9] = 0.0;
@@ -199,14 +195,13 @@ export const PIANO = program({
       fs[a] = f(F[a] - z/h2);
     }
     // what that leaves the board, and the mics hear: Mb on its speed, Ma on its speed's change
-    sum hm = 0.0; sum hs = 0.0; sum cm = 0.0; sum cs = 0.0;
+    var hm = 0.0; var hs = 0.0; var cm = 0.0; var cs = 0.0;
     over (i : 0 .. Q by 8) {
       var r = BR[i];
       for (a : 0 .. 9) { r += PG[a*Q + i]*fs[a]; }
       BR[i] = r; BQ[i] += r;
       hm += MB[i]*r; hs += SB[i]*r; cm += MA[i]*r; cs += SA[i]*r;
     }
-    gather hm, hs, cm, cs;
     out_mid = f((d(hm) + d(cm) - wasM)/h2);
     out_side = f((d(hs) + d(cs) - wasS)/h2);
     wasM = d(cm); wasS = d(cs);

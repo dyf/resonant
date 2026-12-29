@@ -111,7 +111,7 @@ function context(a) {
   return { names, refs: [...Object.keys(a.perMode), 'F', 'ul', 'un'] };
 }
 /** Neutral code at the step's top level: its declarations stay for what follows. */
-const scalar = (X, code, where) => compile(code, { target: 'c', names: X.names, keep: true, where });
+const scalar = (X, code, where) => compile(code, { names: X.names, keep: true, where });
 
 /* --------------------------- C --------------------------- */
 
@@ -148,14 +148,14 @@ export function emitC(a) {
   const loops = (body, where, names = X.names) => a.parts.map((part, pi) => {
     const code = body(part);
     if (!code.trim()) return '';
-    const c = compile(code, { target: 'c', names: { ...names, i: { type: 'i', mut: false } }, refs: X.refs, ref, where: `${a.id} ${where} (${part})` });
+    const c = compile(code, { names: { ...names, i: { type: 'i', mut: false } }, refs: X.refs, ref, where: `${a.id} ${where} (${part})` });
     return `for (unsigned i = ${pi ? `e${pi - 1}` : '0'}; i < e${pi}; i++) {\n${c}\n}`;
   }).join('\n');
   const accs = (names) => names.map((n) => `float ${n} = 0;`).join(' ');
   // an event's code, in its own scope: its arguments, what its s declares (for its loop and s2)
   const evCode = (e, acc) => {
     const names = { ...X.names, ...Object.fromEntries(e.args.map((x) => [x, { type: 'f', mut: false }])) }, w = `${a.id} event ${e.name}`;
-    const one = (code, where) => compile(code, { target: 'c', names, keep: true, where });
+    const one = (code, where) => compile(code, { names, keep: true, where });
     return [one(e.list.map((x) => x.s ?? '').join('\n'), w), accs(acc), loops((part) => e.list.map((x) => partCode(x.mode, part)).filter(Boolean).join('\n'), `event ${e.name}`, names),
       one(e.list.map((x) => x.s2 ?? '').join('\n'), w)].join('\n');
   };
