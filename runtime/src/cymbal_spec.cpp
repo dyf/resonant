@@ -39,22 +39,29 @@ struct Params { double mu2, s0, s1, s2, vk, rk, hd, hr, stm, stk, stv, eh, er, e
 
 constexpr double RATIO = 27.5 / 64;   // its radius in cells over the grid's side: some room round it for the free rim's ring
 constexpr GridTune TUNE = {RATIO, 36, 4, {1.1133, 1.0964, 1.0815, 1.0638, 1.0439, 1.0373, 1.0266, 1}};
+/** With the bending corrected, which leaves a grid less to make up for. (By grid_tune.js too; the grid it was fitted on goes without.) */
+constexpr GridTune CORRECTED = {RATIO, 36, 4, {1.0586, 1.0514, 1.0479, 1.0436, 1.0283, 1.0067, 0.9987, 1}};
+constexpr double FINE = 64 * RATIO;
 constexpr double GRAMS = 62.53;       // the stick
 constexpr double UNITS = 140;         // of displacement a metre
 constexpr double TURN = 6.28318530717959;
 
 /** The stiffness a step at 48 kHz. The metal is 0.5 * 4^tension mm thick; tones go as thickness over diameter squared. */
-double muOf(const Controls &c, const Values &v, double R) {
-  return 2.0 * pm::pow(14.0 / c.size, 2.0) * 0.5 * pm::pow(4.0, c.tension) * v.stiff * pm::pow(R / R_UNIT, 2.0) * TUNE.at(R);
+double muOf(const Controls &c, const Values &v, double R, const GridTune &tune = TUNE) {
+  return 2.0 * pm::pow(14.0 / c.size, 2.0) * 0.5 * pm::pow(4.0, c.tension) * v.stiff * pm::pow(R / R_UNIT, 2.0) * tune.at(R);
 }
+double correctedMu(const Controls &c, const Values &v, double R) { return R < FINE ? muOf(c, v, R, CORRECTED) : 0; }
 double steps(const double *in, double fs, double R) {
   return plateSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), fs);
+}
+double longSteps(const double *in, double fs, double R) {
+  return correctedSteps(correctedMu(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), 1.0, fs);
 }
 void params(const double *in, double fs, double K, double R, double *out) {
   const auto c = readAs<Controls>(in);
   const auto v = readAs<Values>(in + COUNT<Controls>);
   const double r = K * fs / 48000.0, h2 = pm::pow(R / R_UNIT, 2.0), dt = 1.0 / (fs * K);
-  const double mu = muOf(c, v, R) / r, heat = TURN * v.heatHz;
+  const double mu = muEither(muOf(c, v, R) / r, correctedMu(c, v, R) / r), heat = TURN * v.heatHz;
   const Bending bending = bendingOf(v, c.wash, c.damp, r, h2, mu, heat);
   const double T60 = v.ring * pm::pow(1.0 - c.damp, 4.5) + 0.5 * c.damp;
   const double radius = c.size * 0.0127;   // m
@@ -96,7 +103,7 @@ Spec cymbalSpec() {
       .coupling = CouplingKind::stretch,
       .hit = {0.0206, 0.03, 0.25, 0.0, 1.0},   // (a stick: how long it rings on; its speed)
       .kernels = cymbalKernels,
-      .control = {{{"size", 18.0}, {"tension", 0.4}, {"wash", 0.5}, {"damp", 0.0}, {"hard", 1.0}}, steps, params},
+      .control = {{{"size", 18.0}, {"tension", 0.4}, {"wash", 0.5}, {"damp", 0.0}, {"hard", 1.0}}, steps, params, longSteps},
       .stick = true,
       .shell = true,
       .physics = physics(),

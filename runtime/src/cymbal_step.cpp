@@ -49,6 +49,8 @@ unsigned cymbalRun(CymbalState &S, const Part &part) {
     if (part.first()) restretch(S);
     part.wait();
   }
+  correctAgain(S, part);
+  const unsigned curved = curveEvery(in);
   // every part follows these alike; the first keeps them for the next batch
   StretchState stretch = S.stretch[0];
   Sticks sticks = S.sticks[0];
@@ -66,7 +68,7 @@ unsigned cymbalRun(CymbalState &S, const Part &part) {
     if (finger) pushes.finger = fingerForce(in, s);
     if (stretches) stretchPull(S, u, s, &stretch, part);
     if (s % in.K == 0) {   // a sample
-      if (in.sh > 0) followCurve(S, u, float(in.K), in.kr, smooth, part);
+      if (in.sh > 0 && (at + made) % curved == 0) followCurve(S, u, float(in.K * curved), in.kr, smooth, part);
       speeds(S, u, next, 1.0f / (HEARD_RATE * in.dt), part);
       part.wait();
       sendOff(S, S.earStart, delays, S.onWay, at + made);

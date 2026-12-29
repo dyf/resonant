@@ -295,8 +295,7 @@ unsigned hihatRun(HihatState &S, const Part &part) {
   const Strokes strokes(S, in, HAND);
   const Delays delays = shareOf(S.earStart, part), pairDelays = shareOf(S.earPair, part);
   const unsigned windSteps = airSteps(in);
-  // (the smooth part changes slowly: with one long step to a sample, once in four samples keeps up)
-  const unsigned curveEvery = isCorrected(in) ? 4 : 1;
+  const unsigned curved = curveEvery(in);
   const bool finger = fingerTouches(in), stretches = in.vk > 0;
   if (finger) placeFinger(S, in, from, to);
   if (stretches && S.stretch[0].strength != in.vk) {
@@ -304,11 +303,7 @@ unsigned hihatRun(HihatState &S, const Part &part) {
     if (part.first()) restretch(S);
     part.wait();
   }
-  if (isCorrected(in) && S.correctFor != in.mu2) {
-    part.wait();
-    if (part.first()) correct(S);
-    part.wait();
-  }
+  correctAgain(S, part);
   // every part follows these alike; the first keeps them for the next batch
   StretchState stretch[2] = {S.stretch[0], S.stretch[1]};
   Sticks sticks = S.sticks[0];
@@ -328,7 +323,7 @@ unsigned hihatRun(HihatState &S, const Part &part) {
     if (finger) pushes.finger = fingerForce(in, s);
     if (stretches) stretchPull(S, u, s, stretch, part);
     if (s % in.K == 0) {   // a sample
-      if (in.sh > 0 && (at + made) % curveEvery == 0) followCurve(S, u, float(in.K * curveEvery), 0.0f, smooth, part);
+      if (in.sh > 0 && (at + made) % curved == 0) followCurve(S, u, float(in.K * curved), 0.0f, smooth, part);
       speeds(S, rod.speed, u, next, 1.0f / (HEARD_RATE * in.dt), part);
       part.wait();
       sendOff(S, S.earStart, delays, S.onWay, at + made);

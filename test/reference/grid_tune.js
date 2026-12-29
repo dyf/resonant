@@ -9,7 +9,10 @@
  * the stiffness per step (mu) that puts them where the tuned grid has them: the median, over the lowest N, of the
  * tuned grid's tone over this grid's. The controls read the factor by R (runtime/src/plate_spec.hpp).
  *
+ * CORRECTED, beside each TUNE, is the same for the corrected bending (runtime/src/plate_step.hpp), at one step a 48 kHz sample.
+ *
  *   node test/reference/grid_tune.js        (about 3 minutes; it prints the factors to put there. The tuned grids' own is 1)
+ *   node test/reference/grid_tune.js corrected [hihat|cymbal]
  */
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
@@ -18,10 +21,10 @@ import { GRIDS, buildGrid, cppCore, Excitation } from '../grids.js';
 
 export const N_TONES = 16;
 export const SIZES = { hihat: [72, 80, 88, 96, 104, 112, 120, 128], cymbal: [36, 40, 44, 48, 52, 56, 60, 64] };
-// the stiffness alone (the others 0, but those something is divided by)
-const B_PROBE = { cymbal: { params: { mu2: 1, stm: 1 }, sign: -1 }, hihat: { params: { mu2: 1, stm: 1, ax: 1, al: 1 }, sign: -1 } };
-const STENCIL_RADIUS = 2;                 // how far a cell's step reaches (resonant/grid.hpp)
-const SPACING = 2 * STENCIL_RADIUS + 1;   // impulses this far apart never see each other's responses
+// the stiffness alone (the others 0, but those something is divided by), so little of it that the CPU's bending is the plain one
+const LITTLE = 1 / 1024;
+const B_PROBE = { cymbal: { params: { mu2: LITTLE, stm: 1 }, sign: -1 }, hihat: { params: { mu2: LITTLE, stm: 1, ax: 1, al: 1 }, sign: -1 } };
+const STENCIL_RADIUS = 2, CORRECTED_RADIUS = 4;   // how far a cell's step reaches (resonant/grid.hpp; with the bending corrected)
 
 /**
  * One explicit step from (u = probe, u_prev = 0) with the given parameters gives
@@ -29,8 +32,8 @@ const SPACING = 2 * STENCIL_RADIUS + 1;   // impulses this far apart never see e
  * so each probe pattern reveals one column of Op per impulse.
  * op: { params, sign }: the parameters (those not named are 0) that leave only the operator wanted.
  */
-export function probeOperator(core, spec, grid, op) {
-  const { G, NN, ix } = grid, NI = ix.length;
+export function probeOperator(core, spec, grid, op, radius = STENCIL_RADIUS) {
+  const { G, NN, ix } = grid, NI = ix.length, SPACING = 2 * radius + 1;   // impulses this far apart never see each other's responses
   const at = new Int32Array(NN).fill(-1);
   ix.forEach((k, n) => { at[k] = n; });
   core.setup(grid);
@@ -46,7 +49,7 @@ export function probeOperator(core, spec, grid, op) {
     const r = core.state().u;
     for (const k of ix) {
       const i = k % G, j = (k / G) | 0;
-      const si = i + nearestOffset(i, a), sj = j + nearestOffset(j, b), src = sj * G + si;
+      const si = i + nearestOffset(i, a, radius), sj = j + nearestOffset(j, b, radius), src = sj * G + si;
       if (si < 0 || sj < 0 || si >= G || sj >= G || at[src] < 0) continue;
       const v = op.sign * (r[k] - (k === src ? 2 : 0));
       if (v !== 0) cols[at[src]].push(at[k], v);
@@ -57,10 +60,11 @@ export function probeOperator(core, spec, grid, op) {
   return toCSR(cols, NI);
 }
 
-/** Offset in [-R, R] from coordinate i to the nearest coordinate congruent to a (mod SPACING). */
-function nearestOffset(i, a) {
-  let d = (((a - i) % SPACING) + SPACING) % SPACING;
-  if (d > STENCIL_RADIUS) d -= SPACING;
+/** Offset in [-R, R] from coordinate i to the nearest coordinate congruent to a (mod the spacing). */
+function nearestOffset(i, a, radius) {
+  const spacing = 2 * radius + 1;
+  let d = (((a - i) % spacing) + spacing) % spacing;
+  if (d > radius) d -= spacing;
   return d;
 }
 
@@ -88,11 +92,13 @@ function toCSR(cols, n) {
   return { n, ptr: P, col: Int32Array.from(C), val: Float64Array.from(V) };
 }
 
-/** The lowest n tones of an instrument's plate on a G² grid, as sqrt(lambda) (R / R_tuned)^2: proportional to Hz. */
-export function tones(spec, G, n = N_TONES) {
+/** The lowest n tones of an instrument's plate on a G² grid, as sqrt(lambda) (R / R_tuned)^2: proportional to Hz. mu: with the bending
+ * corrected, for a step so long. */
+export function tones(spec, G, n = N_TONES, mu = 0) {
   const ref = spec.grid.gpu, R = (G * ref.R) / ref.G, grid = buildGrid(spec, G, R, defaultsFor(INSTRUMENTS[spec.id]));
   const probe = cppCore(spec);
-  const op = probeOperator(probe, spec, grid, B_PROBE[spec.id]);
+  const { params, sign } = B_PROBE[spec.id];
+  const op = mu ? probeOperator(probe, spec, grid, { params: { ...params, mu2: mu * mu }, sign }, CORRECTED_RADIUS) : probeOperator(probe, spec, grid, { params, sign });
   probe.close();
   // the felts give: a plate is taken free, without its three lowest tones (moving and tilting as a whole: none at all).
   // Of the hi-hat's two cymbals, the top one alone
@@ -105,7 +111,23 @@ export function tones(spec, G, n = N_TONES) {
   }
   for (let v = 0; v < A.length; v++) if (!Number.isFinite(A[v])) throw new Error(`${spec.id} ${G}: the probe gave ${A[v]}`);
   const { values } = eigh(A, m);
-  return Array.from(values.slice(loose, loose + n), (l) => Math.sqrt(Math.max(l, 0)) * (R / ref.R) ** 2);
+  // (a long step hears a tone of w a step at 2 asin(w / 2): the correction makes up for that too)
+  const tone = (l) => (mu ? 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(l, 0)) / 2)) / mu : Math.sqrt(Math.max(l, 0) / LITTLE));
+  return Array.from(values.slice(loose, loose + n), (l) => tone(l) * (R / ref.R) ** 2);
+}
+const median = (r) => { r.sort((a, b) => a - b); return 0.5 * (r[(r.length - 1) >> 1] + r[r.length >> 1]); };
+
+/** The factor on mu for each size with the bending corrected, at one step a sample (where that is short enough). */
+export function correctedFactors(spec, sizes = SIZES[spec.id]) {
+  const T = spec.grid.fine, ref = spec.grid.gpu, Rt = (T * ref.R) / ref.G, ui = defaultsFor(INSTRUMENTS[spec.id]), K = spec.steps(ui, 48000, Rt);
+  const whole = Math.sqrt(spec.setParams(ui, 48000, K, Rt).mu2) * K, want = tones(spec, T);
+  return sizes.filter((G) => G < T).map((G) => {
+    const plain = whole * (G / T) ** 2, k = Math.ceil((plain * 1.05) / 0.65);
+    let f = 1.05;
+    for (let n = 0; n < 3; n++) f *= median(tones(spec, G, N_TONES, (plain * f) / k).map((x, i) => want[i] / (x * f)));
+    console.log(`${spec.id} ${G}, ${k} a sample: ${f.toFixed(4)}`);
+    return Number(f.toFixed(4));
+  });
 }
 
 /** The factor on mu for each size: { G: factor }. */
@@ -113,13 +135,14 @@ export function factors(spec, sizes = SIZES[spec.id]) {
   const T = spec.grid.fine, want = tones(spec, T), out = {};
   for (const G of sizes) {
     const f = G === T ? want : tones(spec, G);
-    const r = f.map((x, i) => want[i] / x).sort((a, b) => a - b);
-    out[G] = Number((0.5 * (r[(r.length - 1) >> 1] + r[r.length >> 1])).toFixed(4));
+    out[G] = Number(median(f.map((x, i) => want[i] / x)).toFixed(4));
     console.log(`${spec.id} ${G}: ${out[G]}`);
   }
   return out;
 }
 
 if (process.argv[1]?.endsWith('grid_tune.js')) {
-  for (const id of Object.keys(SIZES)) console.log(`${id}: {${Object.values(factors(GRIDS[id])).join(', ')}}`);
+  const [what, only] = process.argv.slice(2);
+  if (what === 'corrected') for (const id of only ? [only] : Object.keys(SIZES)) console.log(`${id}: {${correctedFactors(GRIDS[id]).join(', ')}, 1}`);
+  else for (const id of Object.keys(SIZES)) console.log(`${id}: {${Object.values(factors(GRIDS[id])).join(', ')}}`);
 }

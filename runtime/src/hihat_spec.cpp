@@ -102,9 +102,9 @@ struct Params { double mu2, s0, s1, s2, vk, rk, hd, hr, stm, stk, stv, eh, er, e
 
 constexpr double RATIO = 31.0 / 64;
 constexpr GridTune TUNE = {RATIO, 72, 8, {1.1139, 1.1053, 1.0885, 1.0759, 1.0457, 1.0427, 1.036, 1}};
-/** With the bending corrected (plate_step.hpp), which leaves a grid less to make up for. */
-constexpr GridTune CORRECTED = {RATIO, 72, 8, {1.063, 1.066, 1.06, 1.055, 1.05, 1.045, 1.04, 1.035}};
-constexpr double FINE = 128 * RATIO;   // the grid it was fitted on, with the plain bending
+/** With the bending corrected, which leaves a grid less to make up for. (By grid_tune.js too; the grid it was fitted on goes without.) */
+constexpr GridTune CORRECTED = {RATIO, 72, 8, {1.0678, 1.0689, 1.0628, 1.0581, 1.0124, 1.014, 1.0108, 1}};
+constexpr double FINE = 128 * RATIO;
 
 /** How much thicker than the fitted hat's (1 at tension 0.4): 0.75 to 1.8 mm, 630 to 1530 g a cymbal. */
 double thicker(const Controls &c) { return pm::pow(2.43, c.tension - 0.4); }
@@ -112,6 +112,7 @@ double thicker(const Controls &c) { return pm::pow(2.43, c.tension - 0.4); }
 double muOf(const Controls &c, const Values &v, double R, const GridTune &tune = TUNE) {
   return v.stiff * thicker(c) * pm::pow(R / (R_UNIT / DISC), 2.0) * tune.at(R);
 }
+double correctedMu(const Controls &c, const Values &v, double R) { return R < FINE ? muOf(c, v, R, CORRECTED) : 0; }
 
 double steps(const double *in, double fs, double R) {   // (short enough for the stiffer of the two)
   const auto v = readAs<Values>(in + COUNT<Controls>);
@@ -119,14 +120,14 @@ double steps(const double *in, double fs, double R) {   // (short enough for the
 }
 double longSteps(const double *in, double fs, double R) {
   const auto v = readAs<Values>(in + COUNT<Controls>);
-  return R < FINE ? correctedSteps(muOf(readAs<Controls>(in), v, R, CORRECTED), std::fmax(1.0, v.bottom), fs) : 0;
+  return correctedSteps(correctedMu(readAs<Controls>(in), v, R), std::fmax(1.0, v.bottom), fs);
 }
 void params(const double *in, double fs, double K, double R, double *out) {
   const auto c = readAs<Controls>(in);
   const auto v = readAs<Values>(in + COUNT<Controls>);
   const double r = K * fs / 48000.0, dt = 1.0 / (fs * K);
   const double cells = R * DISC, h2 = pm::pow(cells / R_UNIT, 2.0), cell = RADIUS / cells;   // a cymbal's radius in cells; a cell's side, m
-  const double corrected = muOf(c, v, R, CORRECTED) / r, mu = R < FINE && corrected > PLAIN_MOST ? corrected : muOf(c, v, R) / r, th = thicker(c), heat = TURN * v.heatHz;
+  const double mu = muEither(muOf(c, v, R) / r, correctedMu(c, v, R) / r), th = thicker(c), heat = TURN * v.heatHz;
   const Bending bending = bendingOf(v, c.wash, c.damp, r, h2, mu, heat);
   const double T60 = v.ring * pm::pow(1.0 - c.damp, 4.5) + 0.4 * c.damp;
   // the clutch's felts: a spring, and beside it one that lets go within the time sound takes to cross them, for their loss factor

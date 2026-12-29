@@ -104,23 +104,35 @@ inline constexpr float WEIGHTS[2][33] = {
 /** p, but the compiler cannot tell from where: or it carries a row's cells from one turn of a loop to the next, two deep, and then
  * cannot take the loop in vectors. */
 [[gnu::always_inline]] inline const float *apart(const float *p) { __asm__("" : "+r"(p)); return p; }
+/** mu2 at its most in the batch: it glides as the plate is made thicker or thinner. */
+template <class In> float stiffest(const In &in) { return in.mu2 + most(0.0f, in.mu2_step * float(in.steps)); }
 /** Whether the step is too long for the plain bending (the steps a sample are chosen by plate_spec.hpp). */
-inline bool isCorrected(const PlateIn &in) { return in.mu2 > float(PLAIN_MOST * PLAIN_MOST); }
+template <class In> bool isCorrected(const In &in) { return stiffest(in) > float(PLAIN_MOST * PLAIN_MOST); }
 /** Each cell's weights: by the stiffest of the cells round it. */
 template <class State> void correct(State &S) {
   const Cell G = S.G, NN = G * G;
-  S.correctFor = S.in.mu2;
+  const float mu2 = S.correctFor = stiffest(S.in);
   for (Cell k = 0; k < NN; k++) {
     float D = 0;
     if (k > G && k + G + 1 < NN)
       for (Cell r = k - G; r <= k + G; r += G) D = most(D, most(S.dk[r], most(S.dk[r - 1], S.dk[r + 1])));
-    const float at = least(__builtin_sqrtf(S.in.mu2 * D) / WEIGHT_STEP, 31.999f);
+    const float at = least(__builtin_sqrtf(mu2 * D) / WEIGHT_STEP, 31.999f);
     const Cell i = Cell(at);
     const float part = at - float(int(i));
     S.byEdge[k] = WEIGHTS[0][i] + part * (WEIGHTS[0][i + 1] - WEIGHTS[0][i]);
     S.byCorner[k] = WEIGHTS[1][i] + part * (WEIGHTS[1][i + 1] - WEIGHTS[1][i]);
   }
 }
+/** Before a batch: the weights, if they were another's. */
+template <class State> void correctAgain(State &S, const Part &part) {
+  if (!isCorrected(S.in) || S.correctFor == stiffest(S.in)) return;
+  part.wait();
+  if (part.first()) correct(S);
+  part.wait();
+}
+/** The smooth part of the bending is worked out again every so many samples: it changes slowly, and with one long step to a sample
+ * once in four keeps up. */
+template <class In> unsigned curveEvery(const In &in) { return isCorrected(in) ? 4 : 1; }
 /** Which cells of each row the corrected bending needs, by how far it has got. */
 template <class State> void reaches(State &S) {
   const Cell G = S.G;
@@ -146,7 +158,8 @@ class Corrected {
   [[gnu::noinline]] void work(const PlateState &S, const float *u, Cell j) {
     const Cell G = S.G;
     curve(S, u, j + 1);
-    {   // through the stencil
+    if (!inGrid(S, j)) clear(j, v_, lap_);
+    else {   // through the stencil
       const Cell row = j * G;
       const float *up = xx_[(j - 1) % 4], *is = xx_[j % 4], *down = xx_[(j + 1) % 4], *c = u + row, *above = c - G, *below = c + G;
       const float *e = S.byEdge + row, *d = S.byCorner + row;
@@ -159,7 +172,8 @@ class Corrected {
         v[i] = c[i] - e[i] * l + d[i] * ((up[i] - x) + (down[i] - x));
       }
     }
-    {   // the moments of the row before
+    if (!inGrid(S, j - 1)) clear(j - 1, across_, down_, twist_);
+    else {   // the moments of the row before
       const Cell row = (j - 1) * G;
       const float *up = v_[(j - 2) % 4], *is = v_[(j - 1) % 4], *down = v_[j % 4], *left = apart(is - 1), *right = apart(is + 1), *next = apart(down + 1);
       const float *D = S.dk + row, *twisty = S.corner + row;
@@ -173,7 +187,8 @@ class Corrected {
         twist[i] = twisty[i] * ((next[i] - t) - r);
       }
     }
-    {   // the bending of the one before that, by the weights
+    if (!inGrid(S, j - 2)) clear(j - 2, bend_, edge_, corner_);
+    else {   // the bending of the one before that, by the weights
       const Cell row = (j - 2) * G, a = (j - 3) % 4, b = (j - 2) % 4, c = (j - 1) % 4;
       const float *across = across_[b], *left = apart(across - 1), *right = apart(across + 1);
       const float *above = down_[a], *is = down_[b], *below = down_[c], *twist = twist_[b], *twistLeft = apart(twist - 1);
@@ -194,7 +209,7 @@ class Corrected {
   void begin(const PlateState &S, const float *u, Cell first) {
     curve(S, u, first - 4);
     curve(S, u, first - 3);
-    for (Cell j = first - 3; j < first + 3; j++) work(S, u, j);
+    for (Cell n = 0; n < 6; n++) work(S, u, first - 3 + n);   // (first - 3 may be before 0)
   }
   /** Row j's, once row j + 3 is in: back through the stencil. */
   struct Row {
@@ -210,11 +225,16 @@ class Corrected {
   }
 
  private:
+  /** A plate's first and last rows ask for some that are beside the grid, or its outermost: nothing is there. */
+  static bool inGrid(const PlateState &S, Cell j) { return j - 1 < Cell(S.G) - 2; }
+  struct Rows;
+  template <class... R> static void clear(Cell j, R &...rows) { (__builtin_memset(rows.at[j % 4], 0, sizeof rows.at[0]), ...); }
   static Span span(const PlateState &S, Cell j, Cell more) {
     const Cell a = S.reachLo[more * GRID_MOST + j], z = S.reachHi[more * GRID_MOST + j];
     return {a, a + (z - a + LANES - 1) / LANES * LANES};
   }
   [[gnu::noinline]] void curve(const PlateState &S, const float *u, Cell j) {
+    if (!inGrid(S, j)) return clear(j, xx_);
     const float *c = u + j * S.G, *left = apart(c - 1), *right = apart(c + 1);
     float *xx = xx_[j % 4];
     const Span at = span(S, j, 4);
