@@ -104,7 +104,7 @@ constexpr double RATIO = 31.0 / 64;
 constexpr GridTune TUNE = {RATIO, 72, 8, {1.1139, 1.1053, 1.0885, 1.0759, 1.0457, 1.0427, 1.036, 1}};
 /** With the bending corrected, which leaves a grid less to make up for. (By grid_tune.js too; the grid it was fitted on goes without.) */
 constexpr GridTune CORRECTED = {RATIO, 72, 8, {1.0678, 1.0689, 1.0628, 1.0581, 1.0124, 1.014, 1.0108, 1}};
-constexpr double FINE = 128 * RATIO;
+constexpr double COARSER = 127.5 * RATIO;   // (than that grid, however its radius is rounded)
 
 /** How much thicker than the fitted hat's (1 at tension 0.4): 0.75 to 1.8 mm, 630 to 1530 g a cymbal. */
 double thicker(const Controls &c) { return pm::pow(2.43, c.tension - 0.4); }
@@ -112,7 +112,7 @@ double thicker(const Controls &c) { return pm::pow(2.43, c.tension - 0.4); }
 double muOf(const Controls &c, const Values &v, double R, const GridTune &tune = TUNE) {
   return v.stiff * thicker(c) * pm::pow(R / (R_UNIT / DISC), 2.0) * tune.at(R);
 }
-double correctedMu(const Controls &c, const Values &v, double R) { return R < FINE ? muOf(c, v, R, CORRECTED) : 0; }
+double correctedMu(const Controls &c, const Values &v, double R) { return R < COARSER ? muOf(c, v, R, CORRECTED) : 0; }
 
 double steps(const double *in, double fs, double R) {   // (short enough for the stiffer of the two)
   const auto v = readAs<Values>(in + COUNT<Controls>);

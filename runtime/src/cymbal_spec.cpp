@@ -41,7 +41,7 @@ constexpr double RATIO = 27.5 / 64;   // its radius in cells over the grid's sid
 constexpr GridTune TUNE = {RATIO, 36, 4, {1.1133, 1.0964, 1.0815, 1.0638, 1.0439, 1.0373, 1.0266, 1}};
 /** With the bending corrected, which leaves a grid less to make up for. (By grid_tune.js too; the grid it was fitted on goes without.) */
 constexpr GridTune CORRECTED = {RATIO, 36, 4, {1.0586, 1.0514, 1.0479, 1.0436, 1.0283, 1.0067, 0.9987, 1}};
-constexpr double FINE = 64 * RATIO;
+constexpr double COARSER = 63.5 * RATIO;   // (than that grid, however its radius is rounded)
 constexpr double GRAMS = 62.53;       // the stick
 constexpr double UNITS = 140;         // of displacement a metre
 constexpr double TURN = 6.28318530717959;
@@ -50,7 +50,7 @@ constexpr double TURN = 6.28318530717959;
 double muOf(const Controls &c, const Values &v, double R, const GridTune &tune = TUNE) {
   return 2.0 * pm::pow(14.0 / c.size, 2.0) * 0.5 * pm::pow(4.0, c.tension) * v.stiff * pm::pow(R / R_UNIT, 2.0) * tune.at(R);
 }
-double correctedMu(const Controls &c, const Values &v, double R) { return R < FINE ? muOf(c, v, R, CORRECTED) : 0; }
+double correctedMu(const Controls &c, const Values &v, double R) { return R < COARSER ? muOf(c, v, R, CORRECTED) : 0; }
 double steps(const double *in, double fs, double R) {
   return plateSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), fs);
 }
