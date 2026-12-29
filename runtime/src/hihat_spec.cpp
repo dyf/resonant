@@ -12,12 +12,12 @@ namespace resonant {
 namespace {
 
 struct Values : Metal {   // (stiff at a thickness of 1.07 mm, 900 g a cymbal)
-  double bottom, clamp, late, hard, sticky, rub, grip, shut, tilt, slit, grams;
+  double bottom, clamp, late, hard, sticky, rub, shut, tilt, slit, grams;
 };
-const Values HAT = {{.stiff = 1.856, .stretch = 479.4, .bell = 0.4469, .shoulder = 0.6468, .rim = 0.147, .uneven = 0.3, .spot = 0.147,
-                     .ring = 33.66, .metal = 1.857e-8, .air = 1.345e-5, .lift = 0.05442, .seat = 2391, .heat = 17.73, .heatHz = 2439,
-                     .speed = 14.07, .touch = 0.188, .high = 3.859, .strike = 0.78},
-                    0.873, 0.1116, 0.1404, 270.3, 0.03511, 0.000626, 1000, 1.462, 4.51, 0.003535, 52};
+const Values HAT = {{.stiff = 2.094, .stretch = 347.8, .bell = 0.4807, .shoulder = 0.3109, .rim = 0.1562, .uneven = 0.4777, .spot = 0.2597,
+                     .ring = 53.09, .metal = 1.871e-07, .air = 1.803e-05, .lift = 0.05898, .seat = 2689, .heat = 13.96, .heatHz = 2439,
+                     .speed = 15.83, .touch = 0.1881, .high = 4.229, .strike = 0.9084},
+                    1.009, 0.1106, 0.1583, 1733, 0.003539, 0.001392, 0.7773, 4.567, 0.003187, 52};
 std::vector<PhysicsValue> physics() {
   auto rows = metalRows<Values>();
   rows.insert(rows.end(), {
@@ -27,7 +27,6 @@ std::vector<PhysicsValue> physics() {
       {"hard", "", 1, 1e5, "how stiff the cymbals are where they touch", &Values::hard},
       {"sticky", "", 0, 10, "what a touch loses as they close", &Values::sticky},
       {"rub", "share", 0, 0.5, "what rubbing takes of the motion where they touch, a 48 kHz sample", &Values::rub},
-      {"grip", "", 0, 1000, "dry friction: the most rubbing can hold them back, of what presses them together", &Values::grip},
       {"shut", "s", 0.005, 100, "pressed together, how soon the pair stops, 60 dB down", &Values::shut},
       {"tilt", "mm", 0, 12, "how much further apart the tilt of the bottom one puts the near rims than the far, each radius", &Values::tilt},
       {"slit", "m", 1e-4, 0.1, "the way out for the air at the rim", &Values::slit},
@@ -99,10 +98,10 @@ double gap(double x, double y, const double *own) {
 // ---- its controls ----
 
 struct Controls { double tension, damp, wash, hard; };
-struct Params { double mu2, s0, s1, s2, vk, rk, hd, hr, stm, stk, stv, eh, er, es, sh, fk, fr, sc, ck, cv, cf, cg, ax, al, af, ab; };
+struct Params { double mu2, s0, s1, s2, vk, rk, hd, hr, stm, stk, stv, eh, er, es, sh, fk, fr, sc, ck, cv, cf, ax, al, af, ab; };
 
 constexpr double RATIO = 31.0 / 64;
-constexpr GridTune TUNE = {RATIO, 72, 8, {1.1139, 1.1053, 1.0885, 1.0759, 1.0457, 1.0427, 1.036, 1}};
+constexpr GridTune TUNE = {RATIO, 72, 8, {1.1217, 1.119, 1.1017, 1.083, 1.049, 1.0443, 1.0327, 1}};
 constexpr double COARSER = 127.5 * RATIO;   // than the grid it was fitted on, which keeps to its steps
 
 /** How much thicker than the fitted hat's (1 at tension 0.4): 0.75 to 1.8 mm, 630 to 1530 g a cymbal. */
@@ -138,7 +137,7 @@ void params(const double *in, double fs, double K, double R, double *out) {
                       .sh = pm::pow(2 * BRONZE * v.lift / RADIUS * dt, 2.0),
                       .fk = rk * (2.0 * v.late * (v.late + std::sqrt(1.0 + v.late * v.late))), .fr = pm::exp(-(TURN * v.seat * v.clamp) * dt),
                       .sc = 6.9 * dt / v.shut,
-                      .ck = v.hard / (r * r * th), .cv = v.sticky / (r * th), .cf = 1.0 - pm::pow(1.0 - v.rub, 1.0 / r), .cg = v.grip,
+                      .ck = v.hard / (r * r * th), .cv = v.sticky / (r * th), .cf = 1.0 - pm::pow(1.0 - v.rub, 1.0 / r),
                       // the air: a cell's side and the rim's slit (m), a pascal's push, and what leaves at the rim as the cymbal's motion
                       .ax = cell, .al = v.slit, .af = dt * dt * (1000 * MM * AREA / (GRAMS / 1000)) / th, .ab = cell * dt * (1000 * MM / AREA)});
 }
@@ -149,7 +148,7 @@ Spec hihatSpec() {
   return {
       .id = "hihat",
       .params = {"mu2", "s0", "s1", "s2", "vk", "rk", "hd", "hr", "stm", "stk", "stv", "eh", "er", "es", "sh",
-                 "fk", "fr", "sc", "ck", "cv", "cf", "cg", "ax", "al", "af", "ab"},
+                 "fk", "fr", "sc", "ck", "cv", "cf", "ax", "al", "af", "ab"},
       .ramps = {"mu2"},
       .fingerDamp = 0.012,
       .fingerPush = 0.0018,   // (as on the cymbal)

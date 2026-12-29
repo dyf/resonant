@@ -172,8 +172,6 @@ void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bo
   return hard * d0 * __builtin_sqrtf(d0) + sticky * (d0 - d) > 0.0f ? most((d0 - x) / moves, 0.0f) : 0.0f;
 }
 
-[[gnu::always_inline]] inline float clamped(float x, float by) { return most(-by, least(x, by)); }
-
 /** The facing cells of this part's bands that meet in the step, pressed apart and rubbed. A pair is in one row, just swept. */
 void touch(HihatState &S, float rod, const float *u, float *next, const Part &part) {
   const Cell H = S.G / 2;
@@ -205,9 +203,7 @@ void touch(HihatState &S, float rod, const float *u, float *next, const Part &pa
         const float overlap = -(gap[q] + a[q] - b[q]), overlapNow = -(gap[q] + aNow[q] - bNow[q]);
         const float force = touchForce(overlap, overlapNow, 2.0f * yields, in.ck, in.cv), rub = force > 0 ? in.cf : 0.0f;
         const float aFree = a[q] + yields * force, bFree = b[q] - yields * force;
-        // (dry friction: a small motion is held back by its share, a large one by no more than what presses them together allows)
-        const float grip = in.cg * yields * force;
-        const float aTo = aFree - clamped(rub * (aFree - aNow[q]), grip), bTo = bFree - clamped(rub * (bFree - bNow[q]), grip);
+        const float aTo = aFree - rub * (aFree - aNow[q]), bTo = bFree - rub * (bFree - bNow[q]);
         top += aPull[q] * (aTo - a[q]);
         low += bPull[q] * (bTo - b[q]);
         a[q] = aTo;

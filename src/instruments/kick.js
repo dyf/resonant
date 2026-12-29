@@ -10,9 +10,9 @@ export const kick = {
   id: 'kick',
   name: 'Kick',
   controls: [
-    slider('tension', 'Batter tuning', ['slack, low', 'tight, high'], 0.45,
-      { about: 'The struck head\'s tension. The foot leaves the beater on the head, as most drummers do, so the beater\'s weight sets the thump as much as the head: it moves only from about 35 to 38 Hz.' }),
-    slider('reso', 'Front head', ['lower than the batter', 'higher'], 0.67,
+    slider('tension', 'Batter tuning', ['slack, low', 'tight, high'], 0.58,
+      { about: 'The struck head\'s tension. The foot leaves the beater on the head, as most drummers do, so its weight holds the note down: the thump starts near 55 Hz and settles at 34 Hz slack, 40 Hz tight.' }),
+    slider('reso', 'Front head', ['lower than the batter', 'higher'], 0.24,
       { min: -1, about: 'The front head\'s tuning against the batter, up to an octave and a half lower (-1) or higher (1). The two heads and the air between them make the note.' }),
     choice('port', 'Port in the front head', [[0, 'None'], [4, '4″'], [6.7, '6.7″']], 6.7,
       { about: 'A hole in the front head, its diameter in inches: it lets the air inside out. On a muffled drum it changes little.' }),

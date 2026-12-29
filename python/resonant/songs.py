@@ -719,7 +719,7 @@ def song(seed: int = 1, number: int = 0, style: str | None = None, seconds: tupl
             drums_of(bs, lent[name])
         settings['hihat'] = dict(all_songs[drums].settings.get('hihat', {}))
 
-    band, shut = _parts(c), float(settings.get('hihat', {}).get('pedal', 0.58))
+    band, shut = _parts(c), float(settings.get('hihat', {}).get('pedal', 0.6))
     shut = shut if shut >= 0.4 else 0.8   # (one whose foot plays throughout)
     quicker, wander = 2 ** c.between(-0.25, 0.25), c.pick((0, 0, 0.004, 0.01))
     lines = {'drums': DRUMS, 'bass': ('bass',), 'guitar': ('guitar',)}

@@ -68,28 +68,28 @@ DrumParams snareParams(const Settings &ui) {
   DrumParams P;
   const double damp = ui.num("damp", NAN);
   const bool on = ui.num("snares", 1) > 0;
-  const double a = 0.1681;
+  const double a = 0.1686;
   P.a = a;
-  P.L = 0.1004;
-  P.sigB = 0.6;
-  P.sigR = 0.09369;
-  P.HB = 0.0002423;
-  P.HR = 0.00007311;
+  P.L = 0.09558;
+  P.sigB = 0.5576;
+  P.sigR = 0.07696;
+  P.HB = 0.0002166;
+  P.HR = 5.671e-05;
   P.whole = 1;
-  P.lugSpread = 0.25;
-  P.lugTurn = 3.563;
-  P.mount = {0.2822, 36.46, 0.129};
+  P.lugSpread = 0.2666;
+  P.lugTurn = 5.13;
+  P.mount = {0.4917, 40, 0.797};
   P.airMass = 1;
-  P.fB = 255.3 * pm::pow(1.889, ui.num("tension", NAN) - 0.55);
-  P.fR = P.fB * 1.513 * pm::pow(1.5, ui.num("reso", 0.5) - 0.5);
-  P.t60 = 3.418 * pm::pow(0.04, damp);
-  P.hfDb = 290.9 * pm::pow(10, damp);
-  P.hfLevel = 2885;
-  P.friction = 0.0007958;
+  P.fB = 262.7 * pm::pow(1.889, ui.num("tension", NAN) - 0.55);
+  P.fR = P.fB * 1.391 * pm::pow(1.5, ui.num("reso", 0.5) - 0.5);
+  P.t60 = 6.835 * pm::pow(0.04, damp);
+  P.hfDb = 345.4 * pm::pow(10, damp);
+  P.hfLevel = 4269;
+  P.friction = 7.878e-05;
   P.portR = 0;
   P.beatX = a * 0.264;
-  P.beatRad = 0.00557;
-  P.beaterMass = 0.01266;
+  P.beatRad = 0.008937;
+  P.beaterMass = 0.01374;
   P.strikeAt = {0.05, 0.3, 0.55, 0.8, 0.92};
   P.fmaxB = 14000;
   P.fmaxR = on ? 17000 : 4000;
@@ -98,23 +98,25 @@ DrumParams snareParams(const Settings &ui) {
   P.mic = {a / 3, 0, 0.1};
   P.frontDist = 1;
   if (ui.word("kmic", "over") == "top") P.topMic = std::array<double, 3>{0.75, 0.06, 2.2};
-  else P.topMic = std::array<double, 3>{1.824, 0.958, 0.911};   // over the kit
-  P.floor = {0.594, 0.9292};
-  if (on) P.wires = {0.02866, 28.9 * pm::pow(4, ui.num("wires", 0.5) - 0.5), 0.00002973, 23400, 4.076e-7, 0.5, 0.0003199, 0.5304, 0.2419};
+  else P.topMic = std::array<double, 3>{2.777, 0.8429, 0};   // over the kit
+  P.floor = {0.5622, 0.6523};
+  if (on) P.wires = {0.0268, 31.71 * pm::pow(4, ui.num("wires", 0.5) - 0.5), 2.476e-05, 1.828e+04, 1.172e-06, 1.769, 0.0006023, 0.4356, 0.2778};
   return P;
 }
 /**
  * The toms' heads, fitted to recorded toms (Virtuosity Drums, a high and a low one, each struck hard and softly; the stick,
  * its speed and the mic too): the heads (kg/m2, m), the plastic's loss (dB/s, levelling off at Hz) and friction (s), what
- * the mount takes (1/s), how the drum is turned (rad).
+ * the mount takes (1/s), how the drum is turned (rad) and
+ * how unlike its lugs are, and how long the plastic alone would ring at the bottom (s), and how the
+ * bottom head was tuned, against what its control says.
  */
 struct TomHeads {
   double sigB, sigR, HB, HR, hfDb, hfLevel, friction;
   std::array<double, 3> mount;
-  double lugTurn;
+  double lugTurn, lugSpread, t60, bottom;
 };
-constexpr TomHeads HIGH{0.6, 0.419, 0.000268, 0.000261, 191.0, 2223.0, 0.000182, {0.061, 1.86, 0.502}, 1.04};
-constexpr TomHeads LOW{0.597, 0.374, 0.00026, 0.000167, 154.0, 1670.0, 0.0022, {0.0, 3.63, 3.15}, 0.913};
+constexpr TomHeads HIGH{0.5973, 0.3316, 0.0002488, 0.0002188, 393.7, 3787, 0.0001853, {0.1808, 3.453, 0.6793}, 0.8689, 0.245, 8.347, 0.9726};
+constexpr TomHeads LOW{0.597, 0.374, 0.00026, 0.000167, 154.0, 1670.0, 0.0022, {0.0, 3.63, 3.15}, 0.913, 0.25, 6.0, 1.0};
 struct TomSize {
   double d, L, f0, f1;   // diameter, depth (inches); batter fundamental range in vacuo (Hz)
   TomHeads heads;
@@ -123,7 +125,7 @@ struct TomSize {
 constexpr std::array<double, 3> OVER_HIGH{0.458, 0.417, 0.05}, OVER_LOW{0.281, 0.379, 0.737};
 const TomSize &tomSize(double size) {
   static const std::map<double, TomSize> SIZES = {
-      {10, {10, 8, 105, 260, HIGH, OVER_HIGH}}, {12, {12, 7.3, 84, 210, HIGH, OVER_HIGH}}, {14, {14, 12.3, 70, 170, LOW, OVER_LOW}}, {16, {16, 16, 52, 135, LOW, OVER_LOW}}};
+      {10, {10, 8, 108.3, 268.3, HIGH, OVER_HIGH}}, {12, {12, 7.417, 86.67, 216.7, HIGH, OVER_HIGH}}, {14, {14, 12.3, 70, 170, LOW, OVER_LOW}}, {16, {16, 16, 52, 135, LOW, OVER_LOW}}};
   const auto it = SIZES.find(size);
   if (it == SIZES.end()) throw std::invalid_argument("no tom of size " + std::to_string(size));
   return it->second;
@@ -138,42 +140,41 @@ DrumParams drumParams(std::string_view inst, const Settings &ui) {
     // the drum, its pillow and its pedal were fitted to a recorded kick heard from inside and out (Naked Drums, Wilkinson
     // Audio, CC-BY 4.0: two hard strokes), one set of values for both strokes and mics; its muffling was 0.45
     const double port = ui.num("port", 6.7), pillow = pm::pow(damp / 0.45, 2);   // how much the pillow takes, by the area it covers
-    P.a = 0.252;
-    P.L = 0.3389;
-    P.sigB = 0.3;
-    P.sigR = 0.2653;
-    P.HB = 0.0005;
-    P.HR = 0.0003025;
+    P.a = 0.2547;
+    P.L = 0.3767;
+    P.sigB = 0.3023;
+    P.sigR = 0.3114;
+    P.HB = 0.0004037;
+    P.HR = 0.00035;
     P.whole = 1;
-    P.lugSpread = 0.25;
-    P.lugTurn = 1.828;
-    P.mount = {3.071, 0.3875, 0.08128};
+    P.lugSpread = 0.2846;
+    P.lugTurn = 3.01;
+    P.mount = {65.7, 0.8374, 0.2177};
     P.airMass = 1;
     P.fB = 95.166 * pm::pow(2, tension);   // batter in vacuo 95-190 Hz; the air on it lowers it
-    P.fR = P.fB * pm::pow(2, 1.5 * ui.num("reso", 0.67));   // the front head up to an octave and a half either way
+    P.fR = P.fB * pm::pow(2, 1.5 * ui.num("reso", 0.24));   // the front head up to an octave and a half either way
     // the pillow lies on the heads, so they lose more to it the more of it there is, and it stops the air moving
-    P.t60 = 6.9 / (6 + 24.55 * pillow);
-    P.t60R = 1.883;
-    P.pillow = {32.52 * pillow, 0.5 * pillow, 80.37};
-    P.airLoss = {10 + 1354 * pillow, 3000 * pillow};
-    P.hfDb = 39.37;   // the plastic's own losses
-    P.hfLevel = 210.5;
-    P.friction = 0.002347;
+    P.t60 = 6.9 / (6 + 46.87 * pillow);
+    P.t60R = 3.473;
+    P.pillow = {26.35 * pillow, 4.924 * pillow, 176.5};
+    P.airLoss = {10 + 1064 * pillow, 1747 * pillow};
+    P.hfDb = 45.92;   // the plastic's own losses
+    P.hfLevel = 817.6;
+    P.friction = 0.0001494;
     P.portR = port == 4 ? 0.0508 : port == 6.7 ? 0.085 : 0;   // the hole's diameter in inches -> its radius in m
     P.portX = 0.137;
-    P.portLoss = 7.714;
-    P.beaterMass = 0.3;
-    P.beatX = 0.00504;
-    P.beatRad = 0.0204;
+    P.portLoss = 89.1;
+    P.beaterMass = 0.2345;
+    P.beatX = 0.005093;
+    P.beatRad = 0.02436;
     P.strikeAt = {0.02, 0.35, 0.65};   // the beater may be set anywhere from the centre out
     // the foot stays on the pedal: it catches the beater as it comes back, and leans it on the head
-    P.foot = 8.729;
-    P.leg = 0.3;
-    P.back = 0.00952;
+    P.foot = 39.87;
+    P.leg = 1.311;
+    P.back = 0.02599;
     P.direct = 1;   // the mic inside, 17 cm off the batter
-    P.mic = {-0.01506, 0, 0.1691};
-    P.topMic = std::array<double, 3>{0.05977, 0.1691, std::numbers::pi};
-    P.micCut = 37.43;
+    P.topMic = std::array<double, 3>{0.09701, 0.1725, 3.163};
+    P.micCut = 42.12;
     P.fmaxB = 14000;
     P.fmaxR = 2500;
     P.fmaxCav = 1500;
@@ -195,10 +196,10 @@ DrumParams drumParams(std::string_view inst, const Settings &ui) {
   P.mount = H.mount;
   P.lugTurn = H.lugTurn;
   P.whole = 1;
-  P.lugSpread = 0.25;
+  P.lugSpread = H.lugSpread;
   P.fB = s.f0 * pm::pow(s.f1 / s.f0, tension);
-  P.fR = P.fB * pm::pow(2, 0.5 * ui.num("reso", 0));
-  P.t60 = 6.0 * pm::pow(0.04, damp);
+  P.fR = P.fB * H.bottom * pm::pow(2, 0.5 * ui.num("reso", 0));
+  P.t60 = H.t60 * pm::pow(0.04, damp);
   P.hfDb = H.hfDb * pm::pow(10, damp);
   P.portR = 0;
   P.beatX = a * 0.239;
@@ -220,12 +221,12 @@ DrumParams drumParams(std::string_view inst, const Settings &ui) {
 // the kick's beater, felt (soft, gradual) to plastic (stiff)
 Beater drumBeater(std::string_view inst, double hard) {
   if (isSnare(inst))
-    return {pm::exp((1 - hard / 0.8) * pm::log(2e7) + (hard / 0.8) * pm::log(1767000000.0)), 2.3 - std::min(hard, 0.8), 0.265 - 0.114375 * hard};
+    return {pm::exp((1 - hard / 0.8) * pm::log(2e7) + (hard / 0.8) * pm::log(5.836e+09)), 2.3 - 0.9081 * std::min(hard, 0.8), 0.265 - 0.2669 * std::min(hard, 0.8)};
   if (isTom(inst))
     return {pm::exp((1 - hard) * pm::log(2e7) + hard * pm::log(1740000000.0)), 2.352 - 0.43 * hard, 0.265 - 0.16 * hard};
-  return {pm::exp((1 - hard) * pm::log(1e8) + hard * pm::log(2919000000.0)), 2.3 - 1.1429 * hard, 0.1 - 0.0977 * hard};
+  return {pm::exp((1 - hard) * pm::log(1e8) + hard * pm::log(1.24e+10)), 2.3 - 0.8933 * hard, 0.1 * pm::pow(0.1216, hard)};
 }
-double drumSpeed(std::string_view inst, double vel) { return (isSnare(inst) ? 12.0 : isTom(inst) ? 10.0 : 9.0) * vel; }
+double drumSpeed(std::string_view inst, double vel) { return (isSnare(inst) ? 8.611 : isTom(inst) ? 10.0 : 8.577) * vel; }
 double drumHold(std::string_view inst) { return isTom(inst) || isSnare(inst) ? 15 : 40; }
 // Pa -> output units: about the drum's level for a full stroke
 double drumOutGain(std::string_view inst, std::string_view mic) {

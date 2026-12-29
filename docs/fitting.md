@@ -12,7 +12,13 @@ uv run python -m fit run low-tom                    # fit it, and write fits/low
 ```
 
 A run has a number of tries (`--tries`) and a seed (`--seed`), never a time limit, so the same command finds the same
-values again, on any number of processes (`--workers`). NumPy is all it needs.
+values again, on any number of processes (`--workers`). NumPy is all it needs. `--only fB,mount` searches for those values and
+leaves the rest as they are: what puts an instrument in tune without touching a brightness that was right.
+The crash's and the ride's strokes are played on two of the page's live grids as well (`live`, `coarse`): a ride fitted on the fine grid alone was the
+better for it offline, and rang as bare tones live. The loss hardly heard that, so a cymbal's now counts how much less noisy
+it rings on than the recording (`wash`). `--start
+fits/snare/values.json` goes on from another run's, and `--full` searches on the fine grid that is heard (the hi-hat's
+2200 tries take about 40 minutes).
 
 There is a fit for every instrument in the kit: `kick`, `low-tom`, `high-tom`, `snare` (and `snare-off`, with its wires
 off), `bass`, `guitar`, `crash`, `ride`, `hihat` and `piano`. The values that ship were found by earlier scripts, with the same
@@ -81,12 +87,19 @@ stroke's name after it, it is that stroke's alone: `velocity:soft`, `handAt:E-f`
 
 ## The loss
 
-`fit/loss.py` says how far a sound is from a recording in one number, from eight parts: the whole spectrogram, the
+`fit/loss.py` says how far a sound is from a recording in one number, from ten parts: the whole spectrogram, the
 balance of third octaves over time, how far tones stand out, how the level wavers, whether tones stay in place, where
-the body's tones lie, lone tones that shouldn't be there, and, for strings, how fast the note fades, at first and
+the body's tones lie, lone tones that shouldn't be there, how strong the sound is at each quarter tone (so that a tone at the
+wrong pitch counts twice: where it is and where it should be), and, for strings, how fast the note fades, at first and
 then on. (A tone more than 25 dB over what is round it counts as alone: how much more
 depends on the recorder's noise.) Each stroke's loudness is left out of these; how much
-louder a hard stroke is than a soft one is compared separately.
+louder a hard stroke is than a soft one is compared separately, and so is the note, where a fit names one: two points a
+semitone (at half a point, the snare's hard stroke stayed 40 cents flat to better the rest).
+
+A recording doesn't end in silence: there is the room, and the rest of the kit ringing along. So what it holds once its
+stroke is over is laid under ours too before they are compared; without it, fits made drums ring on to fill the noise. And the notes
+of the kit's other drums (a fit's `others`) are cut out of both: what looked like the snare's second tone, 181 Hz, is the high tom.
+For the drums the balance of the thirds counts double, or a kick is fitted by giving up its click.
 
 It was tested on a listener's judgements of 48 pairs of clips (`uv run python -m fit verdicts`; the clips are not in the
 repository). It agrees with 45:
@@ -98,8 +111,8 @@ repository). It agrees with 45:
 | ride | 1 of 2 |
 | high tom | 2 of 3 |
 | low tom | 4 of 4 |
-| snare, hard and soft | 15 of 16 |
-| kick | 1 of 1 |
+| snare, hard and soft | 16 of 16 |
+| kick | 0 of 1 |
 
 It also puts the bass's clips in the order the listener did, and its largest error on the string they said was wrong. Its
 weights were chosen on those same judgements, so this shows it can agree with a listener, not that it will on a new

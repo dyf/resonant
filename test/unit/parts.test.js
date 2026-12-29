@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { skip, DrumEngine, drum as twoHeads } from '../engine.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
 import { kick } from '../../src/instruments/kick.js';
+import { tom } from '../../src/instruments/tom.js';
 import { maxAbs } from './helpers.js';
 
-/** The kick in the engine, its beater and both mics set. */
-function drum() {
-  const its = twoHeads('kick'), ui = defaultsFor(kick), m = its.model(ui), e = new DrumEngine();
+/** The kick (or a tom) in the engine, its beater and both mics set. */
+function drum(inst = kick) {
+  const its = twoHeads(inst.id), ui = defaultsFor(inst), m = its.model(ui), e = new DrumEngine();
   e.setModel(m); e.setBeater(its.beater(ui.hard)); e.setOutside({ front: 1, top: 1 });
   return { m, e };
 }
@@ -28,7 +29,7 @@ test('a stroke lands where the beater is, and rings the same wherever the runs a
 });
 
 test('a held stroke and its release: the beater stays in, then comes back', { skip }, () => {
-  const { e } = drum();
+  const { e } = drum(tom);   // (the kick's foot would lean it on the head again)
   e.stroke(1.5, 40);
   assert.ok(e.holding);
   e.run(4800);

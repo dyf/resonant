@@ -6,7 +6,7 @@ struct $In {   // HihatIn
   hit: array<Hit, 4>, time: array<Time, 4>, steps: u32, K: u32, mic: u32, seed: u32, fx: f32, fy: f32, fdamp: f32, frad: f32,
   press0: f32, press1: f32, rub0: f32, rub1: f32, glowKept: f32, rod: f32, rodSpeed: f32, rodTo: f32, rodRate: f32, dt: f32,
   mu2: f32, s0: f32, s1: f32, s2: f32, vk: f32, rk: f32, hd: f32, hr: f32, stm: f32, stk: f32, stv: f32, eh: f32, er: f32, es: f32, sh: f32,
-  fk: f32, fr: f32, sc: f32, ck: f32, cv: f32, cf: f32, cg: f32, ax: f32, al: f32, af: f32, ab: f32, mu2_step: f32,
+  fk: f32, fr: f32, sc: f32, ck: f32, cv: f32, cf: f32, ax: f32, al: f32, af: f32, ab: f32, mu2_step: f32,
 }
 const $HAND = 0.04;                // s: how soon the hand stops the stick's ring: held firmly
 const $MM = 0.14;                  // displacement a millimetre
@@ -170,9 +170,8 @@ fn $movePair(top: ptr<function, $Cell>, low: ptr<function, $Cell>, sees: $Pairs,
     let force = $touchForce(-(gap + (*top).to - (*low).to), -(gap + a - b), 2.0 * yields);
     if (force > 0.0) {   // pressed apart, and rubbed
       let to = (*top).to + yields * force; let lowTo = (*low).to - yields * force;
-      let grip = $Q.cg * yields * force;   // (dry friction: no more than what presses them together allows)
-      (*top).to = to - clamp($Q.cf * (to - a), -grip, grip);
-      (*low).to = lowTo - clamp($Q.cf * (lowTo - b), -grip, grip);
+      (*top).to = to - $Q.cf * (to - a);
+      (*low).to = lowTo - $Q.cf * (lowTo - b);
     }
   }
   let sums = mat2x3f(vec3f((*top).pull * ((*top).to - (*top).before), ofTop.yz), vec3f((*low).pull * ((*low).to - (*low).before), ofLow.yz));

@@ -19,9 +19,9 @@ for p in (PY, R.ROOT):
 
 from fit import fits, flac, recordings   # noqa: E402
 from fit.all import FITS   # noqa: E402
-from fit.loss import CYMBAL, NAMES, RING, Target   # noqa: E402
+from fit.loss import CYMBAL, DRUM, NAMES, RING, Target   # noqa: E402
 from fit.search import Param, cma   # noqa: E402
-from fit.sounds import FS, cut   # noqa: E402
+from fit.sounds import FS, background, cut   # noqa: E402
 
 
 # ---- the search ----
@@ -110,14 +110,14 @@ def test_known_values_are_found_again():
 
 
 def test_the_note_counts():
-    """a drum out of tune is worse by its note alone, half a point a semitone"""
+    """a drum out of tune is worse by its note alone, two points a semitone"""
     fit, truth, takes = known()
     j, plain = fits.Judge(fit, takes), fits.Judge(dataclasses.replace(fit, note=None), takes)
     off = {**truth, 'fB': truth['fB'] * 2**(2 / 12)}
     x = fit.play(fit.strokes[0], off)
     semitones = 12 * np.log2(fits.pitch(x, fit.note) / fits.pitch(takes['hard'][0], fit.note))
     assert 1 < semitones < 2.5
-    assert j.stroke(0, off)[0] - plain.stroke(0, off)[0] == pytest.approx(.5 * semitones, rel=.05)
+    assert j.stroke(0, off)[0] - plain.stroke(0, off)[0] == pytest.approx(fits.PITCH * semitones, rel=.05) and fits.PITCH == 2
 
 
 def test_a_stroke_with_settings_of_its_own():
@@ -267,6 +267,64 @@ def test_loss_hears_how_a_string_rings():
         x = tone(wrong)
         assert ring(x) > plain(x) + .5
         assert ring(x) == pytest.approx(plain(x) + RING * ring.terms(x)['fade'])
+
+
+def test_loss_hears_a_tone_out_of_place():
+    """one overtone of a drum two semitones off, the rest as recorded"""
+    t = np.arange(FS) / FS
+    drum = lambda f: np.r_[np.zeros(500), sum(a * np.sin(2 * np.pi * h * t + h) * np.exp(-6 * t) for a, h in ((1, 230.), (.6, f), (.3, 880.)))]
+    have = Target([drum(400.)], low=100, lone=DRUM)
+    right, off = (have.terms(drum(f))['placed'] for f in (400., 449.))
+    assert right < .02 and off > 1, (right, off)
+
+
+def test_loss_hears_a_wash_turn_to_tones():
+    """a cymbal that rings on as bare tones is worse for it; one as noisy as the recording is not, nor is a drum judged so"""
+    t = np.arange(2 * FS) / FS
+    rng = np.random.default_rng(8)
+    fall = np.exp(-1.5 * t)
+    wash, again = (np.r_[np.zeros(500), rng.normal(size=len(t)) * fall] for _ in range(2))
+    tones = np.r_[np.zeros(500), sum(np.sin(2 * np.pi * f * t) for f in (1300., 2100., 3400., 5100.)) * fall]
+    real = Target([wash])
+    assert real.terms(again)['wash'] < .1 and real.terms(tones)['wash'] > 3
+    assert Target([wash], lone=DRUM).terms(tones)['wash'] == 0
+
+
+def test_silence_is_not_judged_against_a_recordings_noise():
+    """a recording never dies away further than its room: ours does, and is no worse for it; one that rings on is"""
+    t = np.arange(2 * FS) / FS
+    rng = np.random.default_rng(5)
+    clean = lambda k: np.r_[np.zeros(500), rng.normal(size=len(t)) * np.exp(-k * t)]
+    room = lambda: rng.normal(size=len(t) + 500) * .004
+    takes = [clean(14) + room() for _ in range(2)]
+    b = background(takes[0])
+    assert np.sqrt(np.mean(b**2)) == pytest.approx(.004 / np.sqrt(np.mean(takes[0][500:500 + int(.3 * FS)]**2)), rel=.2)
+    plain, told = Target(takes, low=100), Target(takes, low=100, background=b)
+    assert told(clean(14)) < .75 * plain(clean(14)) and told(clean(14)) < .6 * told(clean(6))
+    assert background(np.r_[1., np.zeros(2 * FS)]) is None and background(clean(.5)) is None   # an empty end; a stroke not over
+
+
+def test_other_drums_are_left_out():
+    """a tom ringing along with a recorded snare is cut out of both, and what is between the toms' notes is not"""
+    t = np.arange(FS) / FS
+    tone = lambda f: np.sin(2 * np.pi * f * t)
+    inside = slice(FS // 10, -FS // 10)
+    rms = lambda x: np.sqrt(np.mean(x[inside]**2))
+    assert rms(fits.without(tone(180.), (180.,))) < .02 and rms(fits.without(tone(230.), (180., 286.))) > .69
+    assert fits.without(t, ()) is t
+
+
+def test_some_values_alone(capsys, monkeypatch, tmp_path):
+    """`--only` searches for those named and leaves the rest; `--start` begins at another run's"""
+    from fit import report
+    from fit.__main__ import main
+    seen = {}
+    monkeypatch.setattr(fits, 'run', lambda fit, *a, start=None, **k: seen.update(ids=[p.id for p in fit.params], start=start))
+    monkeypatch.setattr(report, 'write', lambda *a: '')
+    (tmp_path / 'values.json').write_text('{"values": {"fB": 222.0}}')
+    assert main(['run', 'high-tom', '--only', 'fB,mount', '--start', str(tmp_path / 'values.json')]) == 0
+    assert seen['ids'] == ['fB', 'mount.0', 'mount.1', 'mount.2'] and seen['start']['fB'] == 222 and seen['start']['mount.0'] > 0
+    assert main(['run', 'high-tom', '--only', 'fB,nothing']) == 2 and 'nothing' in capsys.readouterr().err
 
 
 def test_loss_is_finite_for_odd_sounds(target):

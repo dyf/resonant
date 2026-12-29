@@ -87,6 +87,17 @@ def test_changed_as_it_rings():
     assert np.abs(b[23500:]).max() < 1.5 * np.abs(a[20000:]).max()   # no click
 
 
+def test_the_kick_has_one_microphone():
+    """the one inside hears the air where it hears the head: `topMic` moves it for both, `mic` for the air alone"""
+    def play(**physics):
+        s = resonant.Session(rate=48000, seed=1, threads=1).add('kick', physics=physics).strike('kick', 1., at=.01)
+        return np.asarray(rendered(s, .2, stems=True).stems['kick'], float)
+    a = resonant.physics('kick')['a']['value']
+    x = play(topMic=[.3, .2, 0])
+    assert np.allclose(x, play(topMic=[.3, .2, 0], mic=[.3 * a, 0, .2]), atol=1e-6 * np.abs(x).max())
+    assert np.abs(x - play(topMic=[.3, .2, 0], mic=[0, 0, .02])).max() > .02 * np.abs(x).max()
+
+
 @pytest.mark.parametrize('piece, bad, why', [
     ('crash', {'fB': 200}, 'has no'), ('crash', {'stiff': 99}, 'stiff'), ('bass', {'tension': [100, 100]}, 'list of 4'),
     ('guitar', {'tension': [100] * 6, 'give': 1}, 'give'), ('bass', {'give': 1e-6}, 'has no')])
