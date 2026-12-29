@@ -105,7 +105,6 @@ def test_long_batches_sound_as_short_ones():
 # crash), envelope 0.68 (the shaped drum). A stroke moved or lost is 20 dB or more; the hi-hat on the CPU's own
 # coarser grid, 8.
 WINDOW_DB, SPECTRUM_DB, ENVELOPE_DB = 6.0, 2.0, 1.5
-HIHAT_ENVELOPE_DB = 2.5   # (a CPU's bending is corrected for its one long step a sample, the GPU's plain: 2.1 in the groove)
 
 
 def render(score, backend):
@@ -138,8 +137,8 @@ SPEC_OF = {'drum': 'drum', 'hihat': 'hihat', 'crash': 'cymbal', 'ride': 'cymbal'
 
 def on_gpu_grids(score):
     """The score with each grid piece on the CPU at its GPU grid size: a finer grid sounds different (the hi-hat's
-    88 cells against the CPU's 32 ring 8 dB louder, on either backend), and this compares the backends."""
-    G = {'drum': 64, 'cymbal': 48, 'hihat': 72}   # (runtime/src/*_spec.cpp)
+    88 cells against 32 ring 8 dB louder, on either backend), and this compares the backends."""
+    G = {'drum': 64, 'cymbal': 52, 'hihat': 72}   # (runtime/src/*_spec.cpp)
     kit = {p: {**k, 'gridSize': {**k.get('gridSize', {}), 'cpu': G[SPEC_OF[p]]}} if p in SPEC_OF else k
            for p, k in score.get('kit', {}).items()}
     return {**score, 'kit': kit}
@@ -163,7 +162,7 @@ def test_render_matches_the_cpu(name):
         report.append(f"{p} {abs(wb - wa)[worst]:.1f} dB at {worst * 0.125:.3f} s, {e['spectrum']:.2f}/{e['envelope']:.2f}")
         assert abs(wb[worst] - wa[worst]) <= WINDOW_DB, \
             f'{name}: {p} at {worst * 0.125:.3f} s peaks at {wb[worst]:.1f} dB on the GPU, {wa[worst]:.1f} on the CPU'
-        assert e['spectrum'] <= SPECTRUM_DB and e['envelope'] <= (HIHAT_ENVELOPE_DB if p == 'hihat' else ENVELOPE_DB), f'{name}: {p} {e}'
+        assert e['spectrum'] <= SPECTRUM_DB and e['envelope'] <= ENVELOPE_DB, f'{name}: {p} {e}'
     print(f'{name}: ' + '; '.join(report))
 
 
@@ -221,15 +220,14 @@ def test_gpu_references():
 def test_one_grid_size_one_plate(G):
     """A grid size given to both backends is the same plate on both: the ride without wash (linear: no
     chaos) sounds the same, on 64 cells window by window. With the cymbal's two R / G apart the mic and the strokes sat elsewhere on
-    the plate, the GPU 14-19% louder at these sizes. On 64 they step alike, and it is
-    within 0.1%; on fewer a CPU takes one long step a sample, its bending corrected for that, so the tones are a little
-    elsewhere and beat at other times: there it is as loud over the second."""
+    the plate, the GPU 14-19% louder at these sizes. On 64 the
+    bending is plain, on fewer it is corrected for one long step a sample, on both."""
     hits = [{'t': 0.01, 'piece': 'ride', 'gesture': 'strike', 'vel': 1}, {'t': 0.3, 'piece': 'ride', 'gesture': 'strike', 'vel': 0.6}]
     score = {'rate': 48000, 'seconds': 1, 'seed': 2, 'kit': {'ride': {'wash': 0, 'gridSize': {'cpu': G, 'gpu': G}}}, 'events': hits}
     gpu, _ = render(score, 'gpu')
     cpu, _ = render(score, 'cpu')
     a, b = cpu['ride'].astype(np.float64), gpu['ride'].astype(np.float64)
-    n, most = (9600, 0.01) if G == 64 else (len(a), 0.05)
+    n, most = 9600, 0.01 if G == 64 else 0.03   # (measured: 0.0024; 0.016)
     for i in range(0, len(a), n):
         r = np.sqrt(np.mean(b[i:i + n] ** 2) / np.mean(a[i:i + n] ** 2))
         print(f'G {G} at {i / 48000:.1f} s: {r:.4f}')
@@ -244,3 +242,24 @@ def test_an_odd_grid_size_is_the_one_below(piece, G, even):
     sound = lambda g: render({'seconds': .3, 'seed': 2, 'kit': {piece: {'gridSize': {'gpu': g}}}, 'events': [R.hit(0, piece)]}, 'gpu')[0][piece]
     a, b = sound(even), sound(G)
     assert np.abs(a).max() > .05 and np.abs(a - b).max() < .01 * np.abs(a).max()
+
+
+@pytest.mark.skipif(not R.EXE.exists(), reason='needs the native runtime: npm run runtime')
+@pytest.mark.parametrize('piece', ['ride', 'hihat'])
+@pytest.mark.parametrize('to', [0.45, 0.9, 0.0])
+def test_a_ringing_plate_made_thicker_or_thinner(piece, to):
+    """A new thickness is a new correction of the bending, or (0.9) shorter steps with none, taken up by metal that is
+    moving: on the GPU as on the CPU, with no click and nothing won. (Without wash: no chaos.)"""
+    score = {'rate': 48000, 'seconds': 1, 'seed': 2, 'kit': {piece: {'wash': 0, 'gridSize': {'cpu': 48 if piece == 'ride' else 72}}},
+             'events': [R.hit(0.01, piece), {'t': 0.4, 'piece': piece, 'set': {'tension': to}}]}
+    a, b = (render(score, backend)[0][piece].astype(np.float64) for backend in ('cpu', 'gpu'))
+    assert np.isfinite(b).all()
+    level = lambda x: 10 * np.log10(np.mean(x ** 2))
+    # (the tones glide in the backends' own batches, so then they beat at slightly other times: measured 1.3 dB in a tenth of a second)
+    for i in range(0, 48000, 4800):
+        off = level(b[i:i + 4800]) - level(a[i:i + 4800])
+        print(f'{piece} to {to} at {i / 48000:.1f} s: {off:+.2f} dB')
+        assert abs(off) < 2.5, f'{piece} to {to}: at {i / 48000:.1f} s the GPU is {off:+.2f} dB off'
+    off = level(b[19200:]) - level(a[19200:])
+    print(f'{piece} to {to} from then on: {off:+.2f} dB')
+    assert abs(off) < 1, f'{piece} to {to}: the GPU is {off:+.2f} dB off from then on'
