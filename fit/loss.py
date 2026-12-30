@@ -471,6 +471,13 @@ class Target:
         c = _chord(x, self.heard)
         return np.maximum(self.alike - np.max([_agree(c, t) for t in self.chords], 0), 0)
 
+    def off(self, x) -> float:
+        """how many semitones a stroke's loudest tones lie from the nearest take's, past what two takes differ by"""
+        if not self.pitched:
+            return 0.
+        ours = _pitched(x, self.heard)
+        return max(min(_semitones(ours, p) for p in self.pitched) - self.wander, 0.)
+
     def raw(self, sound) -> np.ndarray:
         """the terms, not yet in units"""
         x = cut(sound, SECONDS)
@@ -488,9 +495,7 @@ class Target:
             t, (slow, fast) = _tops(x, self.heard), self.tops
             shimmer = float(np.mean(np.maximum(np.maximum(slow - t, t - fast), 0)))   # between the takes is as good as either
             chord = float(np.mean(self.astray(x)))
-            if self.pitched:
-                ours = _pitched(x, self.heard)
-                pitch = max(min(_semitones(ours, p) for p in self.pitched) - self.wander, 0.)
+            pitch = self.off(x)
         return np.r_[self._five(x), min(_moved(body, b) for b in self.bodies), lone, placed, wash, shimmer, chord, pitch, fade]
 
     def terms(self, sound) -> dict[str, float]:

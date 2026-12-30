@@ -261,12 +261,13 @@ def tuning(fit: Fit, values: dict[str, float]) -> Fit:
 
 
 class NoteJudge(Judge):
-    """only where a tap's notes lie: 10 for not at all at the recording's, 0 for as near as another take's"""
+    """only where a tap's notes lie, 10 for not at all at the recording's, and its pitch, 3 a semitone; 0 for as near as another take's"""
 
     def stroke(self, i, values):
         s = self.fit.strokes[i]
         try:
-            return 10 * float(np.average(self.targets[s.name].astray(cut(self.fit.play(s, values))), weights=(1, 1, .5))), 0.0
+            x, t = cut(self.fit.play(s, values)), self.targets[s.name]
+            return 10 * float(np.average(t.astray(x), weights=(1, 1, .5))) + 3 * t.off(x), 0.0
         except (ValueError, FloatingPointError):
             return FAILED, 0.0
 
