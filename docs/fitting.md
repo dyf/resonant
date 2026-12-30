@@ -136,7 +136,8 @@ A cymbal is the other exception, for its top (`shimmer`: 1.5 to 6, 12 and 18 kHz
 twice too fast through fit after fit, because the loss put one that rang on as the real one's does further off (3.6 against
 3.4). With it counted, and where the tones lie counted for more, those two change places and the verdicts agree as before.
 Its loudest tones from 700 Hz to 2 kHz, where the ear finds its pitch, have to lie where the recording's do (`pitch`, in
-semitones). Two open hi-hats that `chord` told apart were heard at one pitch, too high in both. Its tones are compared with the recording's pitch by pitch too (`chord`): one whose tones lay 1.6 semitones high from 800 Hz to
+semitones). Two open hi-hats that `chord` told apart were heard at one pitch, too high in both.
+How loud its single tones ring on counts as well (`ring`): the next fit had the pitch, and rang over its own shimmer. Its tones are compared with the recording's pitch by pitch too (`chord`): one whose tones lay 1.6 semitones high from 800 Hz to
 2 kHz passed for in tune, as `main` takes them on average.
 
 A better score than before is not yet a good sound. So a cymbal's report begins with whether each stroke's shimmer, tones and

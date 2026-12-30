@@ -306,7 +306,8 @@ def test_loss_hears_the_shimmer_die():
     assert have.terms(again)['shimmer'] < .15 and .5 < have.terms(dull)['shimmer'] < .8   # (two of the three parts, an octave each)
     assert have(dull) > have(again) + 1.2
     assert Target([real], lone=DRUM).terms(dull)['shimmer'] == 0
-    assert [x.split()[0] for x in faults(have.terms(dull))] == ['shimmer'] and not faults(have.terms(again))
+    # (what is left of a dull one is over its shimmer too)
+    assert [x.split()[0] for x in faults(have.terms(dull))] == ['shimmer', 'ring'] and not faults(have.terms(again))
 
 
 def test_loss_hears_a_cymbal_out_of_tune():
@@ -326,6 +327,21 @@ def test_loss_hears_a_cymbal_out_of_tune():
     assert any(f.startswith('pitch') for f in faults(have.terms(ring(-150, 3))))
     drum = Target([ring(0, 1), ring(0, 2)], lone=DRUM).terms(ring(150, 3))
     assert drum['chord'] == drum['pitch'] == 0
+
+
+def test_loss_hears_a_cymbal_ring_over_its_shimmer():
+    """a wash with quiet tones in it: the louder those ring, low or one high whistle, the worse; a drum is not judged so"""
+    t = np.arange(2 * FS) / FS
+
+    def splash(low, whistle, seed):
+        noise = np.random.default_rng(seed).normal(size=len(t))
+        tones = low * sum(np.sin(2 * np.pi * f * t + f) for f in (430., 570., 970., 1370.)) + whistle * np.sin(2 * np.pi * 8360 * t)
+        return np.r_[np.zeros(500), (noise + tones) * np.exp(-2 * t)]
+    have = Target([splash(.1, 0, 1), splash(.1, 0, 2)])
+    right, louder, loud, whistle = (have.terms(splash(*c, 3))['ring'] for c in ((.1, 0), (.15, 0), (.4, 0), (.1, .7)))
+    assert right < .3 < louder < loud and loud > 1.5 and whistle > 1, (right, louder, loud, whistle)
+    assert any(f.startswith('ring') for f in faults(have.terms(splash(.4, 0, 3))))
+    assert Target([splash(.1, 0, 1), splash(.1, 0, 2)], lone=DRUM).terms(splash(.4, 0, 3))['ring'] == 0
 
 
 def test_silence_is_not_judged_against_a_recordings_noise():
