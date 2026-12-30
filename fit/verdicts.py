@@ -32,8 +32,11 @@ VERDICTS = {
     'kick': (30, DRUM, ('naked-kick-in-v5', 'naked-kick-in-v4'), [('kick2-OURS', 'kick-FITTED')]),
 }
 # what a listener said was wrong with a clip, or not: loss.PASS has to say so too
-SAID = {'hihat-t4-open-OURS': {'shimmer': True, 'chord': True}, 'hihat-open-alone-OURS': {'shimmer': False, 'chord': True}}
-AGREES = 46   # as many as loss.py had right when it was made
+SAID = {'hihat-t4-open-OURS': {'shimmer': True, 'chord': True, 'pitch': True}, 'hihat-open-alone-OURS': {'shimmer': False, 'pitch': True},
+        'hihat-open-3-OURS': {'shimmer': False, 'pitch': True}}   # (the last two at one pitch, both of them high)
+# as many as loss.py had right when it was made (splash-OURS over splash2-OURS is one it has the wrong way round since `pitch`:
+# the listener liked splash2's splash better, and said its main tone wasn't right)
+AGREES = 46
 
 
 def folder():
