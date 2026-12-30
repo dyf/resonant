@@ -53,9 +53,11 @@ class Fit:
     others: tuple[float, ...] = ()   # Hz: tones of the kit's other drums, ringing along in the recordings: cut out of both before they are compared
     note: tuple[float, float] | None = None   # Hz: where its note is; compared on its own, or a fit trades it for the rest
     recorded: dict = field(default_factory=dict)   # physical values of how it was recorded, for the sound as it is now too (a guitar without its amp)
+    notes: tuple[str, ...] = ()      # the values that tune a cymbal: its shape, its metal, and which of its notes are struck and heard (`tuning`)
+    tap: dict = field(default_factory=dict)        # settings for the tap it is tuned by
     quick: dict = field(default_factory=dict)      # settings for the search alone: a coarser grid
     land: tuple[float, float] | None = None   # a cymbal's middle and radius where strokes land: `strike` radii from it
-    judge: str = 'strokes'           # or 'keys': a piano's notes, by more than the loss (keys.py)
+    judge: str = 'strokes'           # or 'keys': a piano's notes, by more than the loss (keys.py); 'notes': a tapped cymbal's alone
     quiet: tuple[str, ...] = ()      # for 'keys': recordings whose ends have only the recorder's noise
 
     def lowest(self, stroke: Stroke) -> float:
@@ -241,7 +243,33 @@ class Judge:
         return t + LOUDNESS * float(np.mean(np.abs(off)))
 
 
+def tuning(fit: Fit, values: dict[str, float]) -> Fit:
+    """The fit of a cymbal's notes alone, by a tap that rings clean. A full stroke's metal stretches, and its notes move and
+    spread by that: a change of 2 % in the metal makes how well they match jump about, and a search finds nothing. The first
+    stroke's recordings are what it is tuned to; what else it plays with is as `values`."""
+    s = fit.strokes[0]
+    held = {k: v for k, v in fit.physics(values, s).items() if k not in fit.notes}
+    return replace(fit, judge='notes', strokes=(replace(s, velocity=.3, settings={**s.settings, **fit.tap}),), quick={}, held=held,
+                   params=tuple(p for p in fit.params if p.id.partition('.')[0] in fit.notes))
+
+
+class NoteJudge(Judge):
+    """only where a tap's notes lie: 10 for not at all at the recording's, 0 for as near as another take's"""
+
+    def stroke(self, i, values):
+        s = self.fit.strokes[i]
+        try:
+            return 10 * float(np.average(self.targets[s.name].astray(cut(self.fit.play(s, values))), weights=(1, 1, .5))), 0.0
+        except (ValueError, FloatingPointError):
+            return FAILED, 0.0
+
+    def total(self, parts):
+        return parts[0][0]
+
+
 def judge(fit: Fit, takes: dict[str, list[np.ndarray]] | None = None) -> Judge:
+    if fit.judge == 'notes':
+        return NoteJudge(fit, takes)
     if fit.judge == 'keys':
         from .keys import KeyJudge
         return KeyJudge(fit, takes)

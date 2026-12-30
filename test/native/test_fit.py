@@ -19,7 +19,7 @@ for p in (PY, R.ROOT):
 
 from fit import fits, flac, recordings   # noqa: E402
 from fit.all import FITS   # noqa: E402
-from fit.loss import CYMBAL, DRUM, NAMES, RING, Target, faults   # noqa: E402
+from fit.loss import CYMBAL, DRUM, NAMES, RING, Target, faults, notes   # noqa: E402
 from fit.search import Param, cma   # noqa: E402
 from fit.sounds import FS, background, cut   # noqa: E402
 
@@ -320,7 +320,7 @@ def test_loss_hears_a_cymbal_out_of_tune():
     have = Target([ring(0, 1), ring(0, 2)])
     right, near, off = (have.terms(ring(c, 3))['chord'] for c in (0, 40, 150))
     assert right < .1 < near < off and off > .5, (right, near, off)
-    assert any(f.startswith('chord') for f in faults(have.terms(ring(150, 3))))
+    assert any(f.startswith('single notes') for f in faults(have.terms(ring(150, 3))))
     assert Target([ring(0, 1)], lone=DRUM).terms(ring(150, 3))['chord'] == 0
 
 
@@ -372,6 +372,26 @@ def test_some_strokes_alone(capsys):
     assert main(['run', 'hihat', '--strokes', 'open,shut']) == 2 and 'no stroke shut' in capsys.readouterr().err
 
 
+def test_notes_are_told_apart():
+    """a report says which way, and by how much, a cymbal's notes lie off the recording's"""
+    t = np.arange(2 * FS) / FS
+    ring = lambda cents: np.r_[np.zeros(500), sum(np.sin(2 * np.pi * f * 2**(cents / 1200) * t + f) for f in (430., 570., 970., 1370., 1700., 2600., 3300.)) * np.exp(-2 * t)]
+    real, ours, near = notes(ring(160), ring(0), count=4)
+    assert all(any(abs(f / g - 1) < .01 for g in (430., 570., 970., 1370., 1700., 2600., 3300.)) for f in real)
+    assert [abs(m + 160) <= 20 and c > .9 for _, _, m, c in near] == [True] * 3, near
+
+
+def test_a_cymbal_is_tuned_by_a_tap():
+    """its shape and metal alone are searched for, the rest held where it was; a tap rings the same whatever the stretch"""
+    hat = FITS['hihat']
+    start = hat.start()
+    t = fits.tuning(hat, start)
+    ids = {p.id for p in t.params}
+    assert {'stiff', 'rim', 'mic.0'} <= ids and not ids & {'heat', 'speed', 'pedal:open'} and t.held['heat'] == start['heat']
+    j = fits.judge(t)
+    assert isinstance(j, fits.NoteJudge) and [s.velocity for s in t.strokes] == [.3]
+
+
 def test_a_stroke_plays_on_the_grid_it_names():
     """a live stroke keeps its own grid in a search on a coarser one, and `on` plays any stroke on another"""
     hat = FITS['hihat']
@@ -397,7 +417,8 @@ def test_loss_agrees_with_a_listener():
     if verdicts.missing():
         pytest.skip('the judged clips are not here')
     ok, _, by = verdicts.agreement()
-    assert by['open hi-hat'][:2] == (19, 19) and ok >= verdicts.AGREES, by
+    assert by['open hi-hat'][:2] == (20, 20) and ok >= verdicts.AGREES, by
+    assert verdicts.said() == verdicts.SAID
 
 
 # ---- reading files ----

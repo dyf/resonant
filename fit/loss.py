@@ -19,7 +19,7 @@ The parts, each in units of how far two real strokes of one open hi-hat are apar
     chord     how much less its tones from 250 Hz to 5 kHz lie at the recording's own pitches than another take's do
     fade      how many times faster or slower the whole of it dies away, in doublings, at first and then on
 
-It is tested on what a listener said of 48 pairs of clips (verdicts.py): a change that seems plausible can undo that.
+It is tested on what a listener said of 49 pairs of clips (verdicts.py): a change that seems plausible can undo that.
 What those showed:
   - The units are the same for every instrument. Units from each instrument's own two takes make a term that two takes
     happen to agree on swamp the rest: the snare's verdicts then come out nearly all wrong.
@@ -68,9 +68,12 @@ RING = 2.0                  # how much `fade` counts for a string
 PASS = {'shimmer': 0.3, 'main': 1.0, 'wash': 0.5, 'chord': 0.5}
 
 
+PLAIN = {'main': 'overall pitch', 'chord': 'single notes', 'lone': 'bare tones', 'tones': 'tonal'}   # as a report calls them
+
+
 def faults(terms: dict[str, float]) -> list[str]:
     """what of a cymbal's stroke is past PASS"""
-    return [f'{k} {terms[k]:.2f}, over {v}' for k, v in PASS.items() if terms[k] > v]
+    return [f'{PLAIN.get(k, k)} {terms[k]:.2f}, over {v}' for k, v in PASS.items() if terms[k] > v]
 
 
 def weights(balance: float = 1.0) -> np.ndarray:
@@ -331,6 +334,22 @@ def _chord(x, heard):
     return np.array(out)
 
 
+def notes(x, take, heard=HEARD, count=8) -> tuple[list[float], list[float], list[tuple[float, float, int, float]]]:
+    """A cymbal's notes beside a recording's, as cut: (the recording's clearest up to 5 kHz, ours, and for each of CHORDS (from,
+    to, the cents ours would move to fit best, up to 300, how alike they'd then be))."""
+    p, q = _chord(take, heard), _chord(x, heard)
+    fine = [v[::2].mean(0) for v in (p, q)]
+
+    def clear(v):
+        tops = [i for i in np.argsort(-v) if v[i] > 0 and v[i] == v[max(i - 7, 0):i + 8].max()]
+        return sorted(float(_AT[i]) for i in tops[:count])
+    move, near = range(-300 // CENTS, 300 // CENTS + 1), []
+    for k, (a, b) in enumerate(CHORDS):
+        fit = [_agree(p, np.roll(q, m, 1))[k] for m in move]
+        near.append((a, b, move[int(np.argmax(fit))] * CENTS, float(max(fit))))
+    return clear(fine[0]), clear(fine[1]), near
+
+
 def _agree(p, q):
     """how alike two chords are in each of CHORDS (1: the same)"""
     m = [(_AT >= a) & (_AT < b) for a, b in CHORDS]
@@ -417,6 +436,11 @@ class Target:
         steady = np.mean((_steady(x, self.octaves, self.heard) - self.steadiness)**2)
         return np.array([picture / len(WINDOWS), _balance(_spans(x, self.thirds, self.heard), self.spans), tones / tones_w, motion, steady])
 
+    def astray(self, x) -> np.ndarray:
+        """in each of CHORDS, how much less a stroke's notes lie at the recording's than another take's do"""
+        c = _chord(x, self.heard)
+        return np.maximum(self.alike - np.max([_agree(c, t) for t in self.chords], 0), 0)
+
     def raw(self, sound) -> np.ndarray:
         """the terms, not yet in units"""
         x = cut(sound, SECONDS)
@@ -434,8 +458,7 @@ class Target:
             t, (slow, fast) = _tops(x, self.heard), self.tops
             shimmer = float(np.mean(np.maximum(np.maximum(slow - t, t - fast), 0)))   # between the takes is as good as either
         if self.weights[-2]:
-            c = _chord(x, self.heard)
-            chord = float(np.mean(np.maximum(self.alike - np.max([_agree(c, t) for t in self.chords], 0), 0)))
+            chord = float(np.mean(self.astray(x)))
         return np.r_[self._five(x), min(_moved(body, b) for b in self.bodies), lone, placed, wash, shimmer, chord, fade]
 
     def terms(self, sound) -> dict[str, float]:

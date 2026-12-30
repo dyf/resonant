@@ -1,4 +1,4 @@
-"""python -m fit fetch | list | run <name> [--tries N] [--seed N] [--workers N] [--out folder] | grids <name> | verdicts   (docs/fitting.md)"""
+"""python -m fit fetch | list | run <name> [--tries N] [--seed N] [--workers N] [--out folder] | grids <name> | vary <name> | verdicts   (docs/fitting.md)"""
 import argparse
 import json
 import os
@@ -25,6 +25,7 @@ def main(argv=None) -> int:
     r.add_argument('--only', help='the values to search for, by name and commas (fB,mount.1 or mount): the rest stay as they are')
     r.add_argument('--start', type=Path, help='begin at another run\'s values.json, not at how it plays now')
     r.add_argument('--strokes', help='fit these alone, by name and commas (open): whether it can play them at all')
+    r.add_argument('--notes', action='store_true', help='tune a cymbal: its shape and metal, by where the notes of a clean tap lie')
     r.add_argument('--full', action='store_true', help='search on the grid that is heard, not the coarser one (slow)')
     r.add_argument('--out', type=Path)
     g = sub.add_parser('grids', help='how near the recordings it is on other grids and engines, and clips of it')
@@ -34,6 +35,13 @@ def main(argv=None) -> int:
     g.add_argument('--strokes', help='these alone, by name and commas')
     g.add_argument('--seconds', type=float, help='how long the clips are, over what is compared')
     g.add_argument('--out', type=Path)
+    w = sub.add_parser('vary', help='what each value does on its own')
+    w.add_argument('name')
+    w.add_argument('--values', type=Path, help='a run\'s values.json, in place of how it plays now')
+    w.add_argument('--strokes', help='these alone, by name and commas')
+    w.add_argument('--only', help='these values, by name and commas')
+    w.add_argument('--by', type=float, default=.1, help='how far, as a share of each range')
+    w.add_argument('--workers', type=int)
     sub.add_parser('verdicts', help='test the loss on what a listener said of earlier clips')
     a = ap.parse_args(argv)
     from . import recordings
@@ -68,6 +76,16 @@ def main(argv=None) -> int:
         print(report.grids(fit, a.name, {'now': None, **{p.parent.name: json.loads(p.read_text(encoding='utf-8'))['values'] for p in a.values}}, on, out, a.seconds))
         print(f'written to {out}')
         return 0
+    if getattr(a, 'only', None):
+        names = a.only.split(',')
+        if lost := [n for n in names if not any(p.id == n or p.id.startswith((n + '.', n + ':')) for p in fit.params)]:
+            print(f"{a.name} has no {', '.join(lost)}", file=sys.stderr)
+            return 2
+    if a.what == 'vary':
+        base = json.loads(a.values.read_text(encoding='utf-8'))['values'] if a.values else None
+        some = [p.id for p in fit.params if not a.only or any(p.id == n or p.id.startswith((n + '.', n + ':')) for n in names)]
+        print(report.vary(fit, base, some, a.by, a.workers or max(1, (os.cpu_count() or 2) - 4)))
+        return 0
     t, last = time.time(), [0.0]
 
     def say(made, loss):
@@ -77,12 +95,16 @@ def main(argv=None) -> int:
     if a.only:
         names = a.only.split(',')
         fit = replace(fit, params=tuple(p for p in fit.params if any(p.id == n or p.id.startswith((n + '.', n + ':')) for n in names)))
-        if lost := [n for n in names if not any(p.id == n or p.id.startswith((n + '.', n + ':')) for p in fit.params)]:
-            print(f"{a.name} has no {', '.join(lost)}", file=sys.stderr)
-            return 2
     if a.full:
         fit = replace(fit, quick={})
     start = {**fit.start(), **{k: v for k, v in json.loads(a.start.read_text(encoding='utf-8'))['values'].items() if a.only or k in {p.id for p in fit.params}}} if a.start else None
+    if a.notes:
+        if not fit.notes:
+            print(f'{a.name} has no notes to tune', file=sys.stderr)
+            return 2
+        begin = start or fit.start()
+        fit = fits.tuning(fit, begin)
+        start = {p.id: begin[p.id] for p in fit.params}
     result = fits.run(fit, a.tries, a.seed, a.workers, a.sigma, start=start, say=say)
     out = a.out or recordings.ROOT / 'fits' / a.name
     print(report.write(fit, a.name, result, out))

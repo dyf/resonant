@@ -68,6 +68,7 @@ CYMBALS = {
     # over another kit, where a drum rings along at 320 Hz, so that is compared from over it
     'hihat': Fit(
         piece='hihat', settings={'mic': [-0.3946, 0.2115], 'pedal': 0.58}, quick={'gridSize': {'cpu': 96}}, low=200, lone=CYMBAL, land=(_X, _R),
+        notes=('stiff', 'shoulder', 'rim', 'uneven', 'spot', 'bell', 'lift', 'seat', 'clamp', 'bottom', 'strike', 'high', 'mic'), tap={'wash': 0, 'pedal': 0.3},
         strokes=(Stroke('open', ('naked-hat-open-oh-v3', 'naked-hat-open-oh-v2'), 1.0, weight=1.4, mic='over'),
                  Stroke('half', ('naked-hat-half-v3', 'naked-hat-half-v2'), 0.9, settings={'pedal': 0.61}, mic='near'),
                  Stroke('closed', ('naked-hat-closed-oh-v3', 'naked-hat-closed-oh-v2'), 0.9, 0.7, settings={'pedal': 0.72}, mic='over'),

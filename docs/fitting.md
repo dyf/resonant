@@ -25,6 +25,13 @@ fits/snare/values.json` goes on from another run's, and `--full` searches on the
 as it is now and with those values, and writes the loss's parts, clips and pictures beside the recording's. Clips to
 listen to are made so: a script of their own has once played the open hi-hat with its pedal in another place than the recorded one's.
 
+`python -m fit vary hihat --strokes open` moves each value on its own, down and up by a tenth of its range (`--by`), and
+says what that does to each part of the loss: which of them the shimmer hangs on, or the pitch.
+
+`--notes` tunes a cymbal by its shape and metal alone, on a tap that rings clean, before the rest is fitted. Under a full
+stroke the metal stretches and its notes move and spread, so that a change of 2 % in its stiffness makes how well they match
+jump about: 2800 tries found nothing.
+
 There is a fit for every instrument in the kit: `kick`, `low-tom`, `high-tom`, `snare` (and `snare-off`, with its wires
 off), `bass`, `guitar`, `crash`, `ride`, `hihat` and `piano`. The values that ship were found by earlier scripts, with the same
 recordings, and judged by ear; these fits repeat that in the open.
@@ -106,12 +113,12 @@ stroke is over is laid under ours too before they are compared; without it, fits
 of the kit's other drums (a fit's `others`) are cut out of both: what looked like the snare's second tone, 181 Hz, is the high tom.
 For the drums the balance of the thirds counts double, or a kick is fitted by giving up its click.
 
-It was tested on a listener's judgements of 48 pairs of clips (`uv run python -m fit verdicts`; the clips are not in the
-repository). It agrees with 45:
+It was tested on a listener's judgements of 49 pairs of clips (`uv run python -m fit verdicts`; the clips are not in the
+repository). It agrees with 46:
 
 | | agrees |
 | --- | --- |
-| open hi-hat | 19 of 19 |
+| open hi-hat | 20 of 20 |
 | crash | 3 of 3 |
 | ride | 1 of 2 |
 | high tom | 2 of 3 |
