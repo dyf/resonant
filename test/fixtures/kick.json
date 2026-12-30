@@ -1,237 +1,237 @@
 {
  "kick, 4\" port, slack: air": {
-  "sha": "e7d0edc12fabf7518330671a363fd480"
+  "sha": "427842d03c0e8402920baddda7ea50a0"
  },
  "kick, 4\" port, slack: cav": {
-  "sha": "30ba57509d96492a062cc0682b17c1cd"
+  "sha": "8cf0f7cd9a8bf9dc13e9f9a146c79273"
  },
  "kick, 4\" port, slack: coupling": {
-  "sha": "71b1ec85856cb9676ded3c2acebe9339"
+  "sha": "bc70d681e03560e04c4d6f68d311faf1"
  },
  "kick, 4\" port, slack: drawn": {
-  "sha": "e9257163f2c7886e814865a71a65ff41"
+  "sha": "37acd025244ec704c09f272621077414"
  },
  "kick, 4\" port, slack: ids": {
-  "sha": "e920f2775f14eeb7a33935c0d5201da4"
+  "sha": "5eae2c05e4f3dc61f43cb2a731faf0f3"
  },
  "kick, 4\" port, slack: kept": {
-  "sha": "5fccd9697fc2f44df0682cf044ab6da1"
+  "sha": "47c204d61f4b126a4935fc53f359c26c"
  },
  "kick, 4\" port, slack: mics": {
-  "sha": "36a673f6585d3e0a4e14ae6913783a6b"
+  "sha": "08d32b2021f9772e40117d6a189f4375"
  },
  "kick, 4\" port, slack: modes": {
-  "sha": "5666820ace0ee5f5dcc372a50e3f141a"
+  "sha": "9a2cc02ea1791853e9d570d5e9ebf7d2"
  },
  "kick, 4\" port, slack: scalars": {
-  "sha": "7f8cd80d5afa51506a603ff7a8e38ed3"
+  "sha": "06c5cd27feb7e6c742a3c06c40f23e1d"
  },
  "kick, 4\" port, slack: sizes": {
-  "sha": "5462cb4ba679f175a279ace6d791c461"
+  "sha": "ba3249d87d44f4dcf3734f778af2f5d0"
  },
  "kick, 4\" port, slack: strokes": {
-  "sha": "7cb6679dd3ac388409ea3f5f07f345e1"
+  "sha": "9931a5bc925f736ae60a97b436e0005f"
  },
  "kick, 4\" port, slack: the close mic": {
-  "sha": "71a8f96e705789cd7e7a6bddea7a2d69"
+  "sha": "6a42cfd1eaddd322541f6f28bb82ce90"
  },
  "kick, 4\" port, slack: wires": {
   "sha": "496675cf122f8de52bf2eb1bfd2a7194"
  },
  "kick, 6.7\" port, tight, muffled: air": {
-  "sha": "f28b82f4b292382e798287314b0d2bf5"
+  "sha": "f2b820352240a6bc533f66d014f4722d"
  },
  "kick, 6.7\" port, tight, muffled: cav": {
-  "sha": "30ba57509d96492a062cc0682b17c1cd"
+  "sha": "8cf0f7cd9a8bf9dc13e9f9a146c79273"
  },
  "kick, 6.7\" port, tight, muffled: coupling": {
-  "sha": "70d0877675b1b1b1757278a5b18c6a92"
+  "sha": "8fb16ff4015b2156d3c3dedd8f3ce91e"
  },
  "kick, 6.7\" port, tight, muffled: drawn": {
-  "sha": "7c0dd3d9c74fbc8a6d7eb9b77ad23316"
+  "sha": "83a8b1b031332f04b62f49e4397648da"
  },
  "kick, 6.7\" port, tight, muffled: ids": {
-  "sha": "947e4b84bf8d9d66ddb028503accd6a0"
+  "sha": "a432340dfa503d35a75809a09053c7f6"
  },
  "kick, 6.7\" port, tight, muffled: kept": {
-  "sha": "b22cb4fbe71ea092bb917933608aa7ae"
+  "sha": "46f9537a164e6028ea8f3557449f38c0"
  },
  "kick, 6.7\" port, tight, muffled: mics": {
-  "sha": "ca2aba6e068a3a47d43ee2428a7c3b45"
+  "sha": "3cb6eee899d56783b234e64f8953db3f"
  },
  "kick, 6.7\" port, tight, muffled: modes": {
-  "sha": "fe50664df1833931648150f49e145b00"
+  "sha": "a187a5ce793df9e29e7d39ebe7a5b5f2"
  },
  "kick, 6.7\" port, tight, muffled: scalars": {
-  "sha": "54adb406112565670cc1dea23173feea"
+  "sha": "e24fddc5ca782788c49fe78e35c0a05f"
  },
  "kick, 6.7\" port, tight, muffled: sizes": {
-  "sha": "7f460d2ea77d737bd77cc8c3297f6749"
+  "sha": "7c6397e144eed838f2afdbaf7ef9f971"
  },
  "kick, 6.7\" port, tight, muffled: strokes": {
-  "sha": "254bcdebf5eb243ab4a63323c8f73d71"
+  "sha": "dbab14eec7ea54980355fb8d6eff92e5"
  },
  "kick, 6.7\" port, tight, muffled: the close mic": {
-  "sha": "3f08455e3fa975d0b330e085da58482e"
+  "sha": "572e8b1266760c6d3f82b9029cfbb36f"
  },
  "kick, 6.7\" port, tight, muffled: wires": {
   "sha": "496675cf122f8de52bf2eb1bfd2a7194"
  },
  "kick: air": {
-  "sha": "1c22477c61074294f880e25d6f5c9346"
+  "sha": "74114fa1b9188c0cdcfdb5b670145aec"
  },
  "kick: cav": {
-  "sha": "30ba57509d96492a062cc0682b17c1cd"
+  "sha": "8cf0f7cd9a8bf9dc13e9f9a146c79273"
  },
  "kick: coupling": {
-  "sha": "67aaa29b7e7b442911e8274ab8c9ac48"
+  "sha": "4a1dc5f643d3c4ca9d00f2d5738ca1b3"
  },
  "kick: drawn": {
-  "sha": "4c269c5890eaf46bf8ba9b4b9cddabdd"
+  "sha": "1b63528cde358f0a97669ac5133192cf"
  },
  "kick: ids": {
-  "sha": "d33482150aab7e0538ac8a82d77b5d79"
+  "sha": "20988e6d230523cd04c031a2b6285af2"
  },
  "kick: kept": {
-  "sha": "08b026581ad1599e108cf757028ba242"
+  "sha": "1bec6416fcba66381a12783e95fb8fa6"
  },
  "kick: mics": {
-  "sha": "ffaba10a92daa4a99d2d1d4b342e2273"
+  "sha": "196cd67fa21942f87389e211d699354d"
  },
  "kick: modes": {
-  "sha": "42886f4300c19b15b7518cca974d3e1e"
+  "sha": "ad8262630f3337c4a59314d4109591f3"
  },
  "kick: scalars": {
-  "sha": "7f8cd80d5afa51506a603ff7a8e38ed3"
+  "sha": "06c5cd27feb7e6c742a3c06c40f23e1d"
  },
  "kick: sizes": {
-  "sha": "fc0830df6d0320c6eddeef07087fd4fb"
+  "sha": "7601a71cb72fca13ab3038fb93ef0fb8"
  },
  "kick: strokes": {
-  "sha": "f07f097ecee42a497e4eebbbbb884c5b"
+  "sha": "1cf9cc34f34ab87acbb6b21895663759"
  },
  "kick: the close mic": {
-  "sha": "87f0edcc822605235560f1b1206ff68c"
+  "sha": "c30fdeba28fe92d196dc14d22ba684aa"
  },
  "kick: wires": {
   "sha": "496675cf122f8de52bf2eb1bfd2a7194"
  },
  "snare, as the page plays it, loose wires: air": {
-  "sha": "ee6edb87340ce24a16b29448e1ba7139"
+  "sha": "dca996b9b9ff2c3cd5cfb337df884b95"
  },
  "snare, as the page plays it, loose wires: cav": {
-  "sha": "416547556fcf72dcdbfa2eb37c3080a6"
+  "sha": "fb5f49ef7de2915177c8830bf8dc4f84"
  },
  "snare, as the page plays it, loose wires: coupling": {
-  "sha": "25b3a70468db1474c473d6ae6f398823"
+  "sha": "5b889dd3e1c790e2661faad9d90e8688"
  },
  "snare, as the page plays it, loose wires: drawn": {
-  "sha": "1f3406ba6e6f5405a4f528247689359e"
+  "sha": "777186ad9c32d406402fbb93cd9199a9"
  },
  "snare, as the page plays it, loose wires: ids": {
-  "sha": "9e99ca69ff62a93ffe9963568c570cd5"
+  "sha": "62babe14262545ce6416c86251123f0a"
  },
  "snare, as the page plays it, loose wires: kept": {
-  "sha": "c21feb94a0849bb65c98a223c2fef767"
+  "sha": "f773e4ad542a758fd837046494ae5f2e"
  },
  "snare, as the page plays it, loose wires: mics": {
-  "sha": "8b25487111e9016c64e784309aad47cf"
+  "sha": "f7e23ae1259548b4f66d71b30fd14801"
  },
  "snare, as the page plays it, loose wires: modes": {
-  "sha": "22ef321707bf2af2422c2683a0e96016"
+  "sha": "5d19eac6a0d4924f478758aa32f72163"
  },
  "snare, as the page plays it, loose wires: scalars": {
-  "sha": "0899c5101560901503f9af078211773c"
+  "sha": "f23791943ff9ef67fdf56d5c50d228e1"
  },
  "snare, as the page plays it, loose wires: sizes": {
-  "sha": "180f285fb3f30ec7262a876f6e39eedd"
+  "sha": "5cbf312fa8be1061cb3d91cbef3e05d5"
  },
  "snare, as the page plays it, loose wires: strokes": {
-  "sha": "6d70395588f2c3e783b7eaab496faa83"
+  "sha": "4f9543d1f865a668d5a680a104a272dc"
  },
  "snare, as the page plays it, loose wires: the close mic": {
-  "sha": "e233faf9b94516bc76d46a51b1df2f40"
+  "sha": "6cebb040f02fa6906a858420801c4560"
  },
  "snare, as the page plays it, loose wires: wires": {
-  "sha": "ca1e3620e0c58440c0f95e92c3a43434"
+  "sha": "2dc956a7da120b152f0e0c24c0c666a6"
  },
  "snare, thrown off, tight: air": {
-  "sha": "66e35aa4068ec8fc23deb6ad94accf4f"
+  "sha": "05775d22a5ac4b809f91e51e6110f1da"
  },
  "snare, thrown off, tight: cav": {
-  "sha": "416547556fcf72dcdbfa2eb37c3080a6"
+  "sha": "fb5f49ef7de2915177c8830bf8dc4f84"
  },
  "snare, thrown off, tight: coupling": {
-  "sha": "fd7e00ff76831cd9c2d293b25f130449"
+  "sha": "e8b5405205d031ea9d1d14cd793309d5"
  },
  "snare, thrown off, tight: drawn": {
-  "sha": "399dc4b1a8b10514db833a7d8dbaa2bc"
+  "sha": "9017691363d333836d7f7020450aa773"
  },
  "snare, thrown off, tight: ids": {
-  "sha": "a40e4886989ae3e0f8d50c0ecc757be4"
+  "sha": "71a01c88ae28f4fcbcfef7ee03086b21"
  },
  "snare, thrown off, tight: kept": {
-  "sha": "d131b93ef79b6fd2d0b36fd2cc5bcc62"
+  "sha": "0556c16e8c864991ae1cebf03cb38191"
  },
  "snare, thrown off, tight: mics": {
-  "sha": "6209fcd7eff74807fc431b2c0e4f3e3d"
+  "sha": "3587eed9d92cc1270b04c7986e6c3ab2"
  },
  "snare, thrown off, tight: modes": {
-  "sha": "d5b5c1f6a7d90d212738ae6d6b892388"
+  "sha": "c3473211cdc5b7990b074ad8a77bfdc6"
  },
  "snare, thrown off, tight: scalars": {
-  "sha": "9b69aedccf7f21889b1018d13e41dc3c"
+  "sha": "84ab7ef017c0e042191a85ca3e9a76e0"
  },
  "snare, thrown off, tight: sizes": {
-  "sha": "87f63020ad68a32a573e70e5ed2b7f28"
+  "sha": "c59e9d19c829ef36986e4c560150e7a6"
  },
  "snare, thrown off, tight: strokes": {
-  "sha": "143df1d2d60d0a7b2b2a1496c7c8c2a2"
+  "sha": "1e037ab00fa3a680c2c68d668fd2087f"
  },
  "snare, thrown off, tight: the close mic": {
-  "sha": "7815bba873080fd385561d67ab2a5dc6"
+  "sha": "4153f7c65b53deedc9ff92e2e46879cd"
  },
  "snare, thrown off, tight: wires": {
   "sha": "496675cf122f8de52bf2eb1bfd2a7194"
  },
  "snare: air": {
-  "sha": "8fa7b9197da0ad2dc2a42c9ebed9ef96"
+  "sha": "58b4c843d8c1f95d3f7499b9f74343e1"
  },
  "snare: cav": {
-  "sha": "416547556fcf72dcdbfa2eb37c3080a6"
+  "sha": "fb5f49ef7de2915177c8830bf8dc4f84"
  },
  "snare: coupling": {
-  "sha": "ab0758963dc9645d2349d08d9c04564a"
+  "sha": "7ef244dc6118b9c106b77b2026557117"
  },
  "snare: drawn": {
-  "sha": "1f3406ba6e6f5405a4f528247689359e"
+  "sha": "777186ad9c32d406402fbb93cd9199a9"
  },
  "snare: ids": {
-  "sha": "da89498ff1008f45ba18862bc8d29b53"
+  "sha": "99c81b6490f64d7167c047d8742af89e"
  },
  "snare: kept": {
-  "sha": "5687652cb8e684dac0851bf52aca1cf5"
+  "sha": "ddec427197ad014f6e04f3bf8dee170d"
  },
  "snare: mics": {
-  "sha": "b2d6f82a5fd8b4d5f5ee89e7bc235064"
+  "sha": "a443dff3fcd8d66410986e82b7f7d83e"
  },
  "snare: modes": {
-  "sha": "59e53c9d1d0c3be63949d0322d878c32"
+  "sha": "adf3b6807f63c8b6e2648ef9c0dbc470"
  },
  "snare: scalars": {
-  "sha": "9b69aedccf7f21889b1018d13e41dc3c"
+  "sha": "84ab7ef017c0e042191a85ca3e9a76e0"
  },
  "snare: sizes": {
-  "sha": "5b932885f548c1d433a99babff3d8368"
+  "sha": "90230701ef48f50dac165c7f0ea96bb0"
  },
  "snare: strokes": {
-  "sha": "807e3da39345c5773e82620d3d150d30"
+  "sha": "53f5171786c54b442aababa962d7605d"
  },
  "snare: the close mic": {
-  "sha": "1084bae34f49426996947496cc20be18"
+  "sha": "2cb3b8bdae19feb4cf309efd44494986"
  },
  "snare: wires": {
-  "sha": "9a566318201a7b428bd707e18c3516ad"
+  "sha": "efb05b6ff272bbb095080b83c1b65d24"
  },
  "the plain drum, a port and a close mic: air": {
   "sha": "baf0adc1516bc4b17ee1ee835fa6dab5"
@@ -312,79 +312,79 @@
   "sha": "496675cf122f8de52bf2eb1bfd2a7194"
  },
  "tom 10\": air": {
-  "sha": "1c4f547af132c4ab191658e368cb9cd5"
+  "sha": "8e0fedc2ac91c3422ace8c7fed2554dc"
  },
  "tom 10\": cav": {
   "sha": "757cf59b1fefce97f7a3394e91ac694e"
  },
  "tom 10\": coupling": {
-  "sha": "86e06583b256501dbc260b3fc207cd0a"
+  "sha": "1e5baa696af0adee5eea31a49f7c7e91"
  },
  "tom 10\": drawn": {
-  "sha": "c85e0e7aed7401a90990643e9d02408a"
+  "sha": "d5e202c6b812939a4eea9e110ad4ff5b"
  },
  "tom 10\": ids": {
-  "sha": "e8e424808b6564adf1bb7681b61848ad"
+  "sha": "50c4dbbb8b775a58a5c0be34f66e9da8"
  },
  "tom 10\": kept": {
-  "sha": "794680dbfbf0d6fd6a1dcced5df603c4"
+  "sha": "a5508eed7fa34110259dd50dce687754"
  },
  "tom 10\": mics": {
-  "sha": "6751a7da249f28f037338842e0b4e0c1"
+  "sha": "bc3c015cd95fd672fc59bb95cd4cd845"
  },
  "tom 10\": modes": {
-  "sha": "c26ad966283c580b23f345681ff862f7"
+  "sha": "bbb69e69f7ccbda5723ec6ba71d1f7e5"
  },
  "tom 10\": scalars": {
-  "sha": "cce1f7f19991b57658b55e22bd084dd4"
+  "sha": "38a8d607264ce0247122b9bdf923e1c1"
  },
  "tom 10\": sizes": {
-  "sha": "01a795c393a59d0e805ca88c6843a90a"
+  "sha": "99f0a1b9e7ffda3605f79b422c4a0be6"
  },
  "tom 10\": strokes": {
-  "sha": "6b7611da40d15908aeaaa4b75249cb63"
+  "sha": "4544bd7883fd0a3dc1b6976e9e98c379"
  },
  "tom 10\": the close mic": {
-  "sha": "bf1d61f4f96575aeae776663999fc826"
+  "sha": "24ed5f9df202ebecd02de9d02ff71aa1"
  },
  "tom 10\": wires": {
   "sha": "496675cf122f8de52bf2eb1bfd2a7194"
  },
  "tom 12\", its physics changed: air": {
-  "sha": "829f94a1c29109f917535ef6b4e69613"
+  "sha": "6667bd6df655d4bb6d7b1195f81dc682"
  },
  "tom 12\", its physics changed: cav": {
-  "sha": "533cd7db262927b1b8630d1ac9170a53"
+  "sha": "3cfd94f1c1c97948b282fe82047c543f"
  },
  "tom 12\", its physics changed: coupling": {
-  "sha": "7221d16f729e3761d2b27a6b08ad1fab"
+  "sha": "48be2420726f266e4b7baaf3d404cd2d"
  },
  "tom 12\", its physics changed: drawn": {
-  "sha": "4d04dfc6f75be863ffc5606b3ee25ce4"
+  "sha": "702837a19f05cff766f3a62dcdb600fc"
  },
  "tom 12\", its physics changed: ids": {
-  "sha": "22d4535f193c78d197133bd86e50267e"
+  "sha": "7b4b516d5dcf6f8277e1c232887cb7a1"
  },
  "tom 12\", its physics changed: kept": {
-  "sha": "21bfdc78c9c1b80af0c673932eaf81e7"
+  "sha": "c02ef69d136918f459176540a7d593b0"
  },
  "tom 12\", its physics changed: mics": {
-  "sha": "5c9571479852c61db26070b2e8532a75"
+  "sha": "caf08bf2dc9d16dc61e6dcb78dc99bee"
  },
  "tom 12\", its physics changed: modes": {
-  "sha": "68bbbb6403e4d2bdddb8b01374cfc3e6"
+  "sha": "6b5b302253ae2e1d9002413efd4617a6"
  },
  "tom 12\", its physics changed: scalars": {
-  "sha": "eac5725c39a4e7b28c16edcd67ffd79c"
+  "sha": "bc5c65cacb1cd989a09723c9cb535067"
  },
  "tom 12\", its physics changed: sizes": {
-  "sha": "29ebb5d91bde4d51e6b9680a64e85f82"
+  "sha": "d2507fb3fb88c1b01c47fb0ebc8d8cc7"
  },
  "tom 12\", its physics changed: strokes": {
-  "sha": "0fa7851d6c1f4d8f102c5b476c8d48f4"
+  "sha": "0287de426ab1968c5113e9f3c16b6f37"
  },
  "tom 12\", its physics changed: the close mic": {
-  "sha": "46f39d48303c4d6581711f4691a81da1"
+  "sha": "6b9d12a00fd8f5f9fede68966e87fd1a"
  },
  "tom 12\", its physics changed: wires": {
   "sha": "496675cf122f8de52bf2eb1bfd2a7194"

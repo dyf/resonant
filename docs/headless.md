@@ -294,11 +294,11 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Toms' highs, 60 dB down at 4 kHz (from over the kit) | 0.4–0.46 s | 0.18–0.32 s |
 | Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.26–0.44, 2.0, 2.2 s (4.4 with the foot right up) |
 | Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 58 dB |
-| Crash at 1, 4, 8 kHz | 3.4–8.9, 2.5–6.3, 1.7–3.9 s | 10.3, 5.4, 3.0 s |
-| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 5.0, 2.5, 1.6 s |
-| Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 12, 26, 46 |
-| Crash at 125 Hz, from 0.1 to 0.3, 0.3 to 1 s, under its first 0.3 s | 31–43, 33–50 dB | 26, 30 dB |
-| Ride at 125 Hz, the same | 37–46, 40–47 dB | 25, 34 dB |
+| Crash at 1, 4, 8 kHz | 3.4–8.9, 2.5–6.3, 1.7–3.9 s | 10.7, 7.5, 7.5 s |
+| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 6.2, 3.2, 2.0 s |
+| Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 12, 24, 43 |
+| Crash at 125 Hz, from 0.1 to 0.3, 0.3 to 1 s, under its first 0.3 s | 31–43, 33–50 dB | 18, 28 dB |
+| Ride at 125 Hz, the same | 37–46, 40–47 dB | 28, 38 dB |
 | Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 3.7, 0.9 s |
 | Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
 | Guitar's notes, the six strings' average | fall 8.9 dB in the first second, 11.2 in the next two | 8.5, 12.1 |
@@ -350,10 +350,12 @@ Still short of the real ones:
   it is 10 to 30 dB short above 1 kHz. Its lowest octave has 5 to 10 dB too much at 250 Hz, and over 1 kHz.
 - Several of the piano's values ended at the end of what a real one's can be: its dampers' strength at the top, length, place
   and how slowly they settle, the soundboard's thickness and the bass bridge's place. They sound right with the rest, but say little about that piano.
-- The crash's lows ring too long: about 10 s at 500 Hz against 5–7, and 10.3 s at 1 kHz.
+- The crash rings too long: about 10 s at 500 Hz against 5–7, and 7.5 s at 8 kHz against 2–4. Its 125 Hz octave is 9 dB over the loudest
+  real crash's, and a hard stroke starts about 3 semitones high.
+- On 36² cells, the coarsest a CPU falls back to, the crash and the ride ring more as separate tones than as a wash.
 - The ride's stroke has 8 to 14 dB too much from 14 to 18 kHz in its first 10 ms. A fit held to that was nearer in numbers,
-  and to the ear worse. It rings two thirds as long as the recorded ride at 1 and 4 kHz, its 125 Hz octave is up to 10 dB over the loudest real
-  ride's just after the stroke, and a soft stroke sounds about 6 semitones high.
+  and to the ear worse. Its 125 Hz octave is up to 11 dB over the loudest real
+  ride's just after the stroke.
 
 `examples/song.txt` plays every piece, exactly on the beat: `resonant render examples/song.txt --spectrogram song.png`.
 `examples/funk.txt` does too, swung and played loosely.

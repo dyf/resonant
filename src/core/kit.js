@@ -44,7 +44,7 @@ export const PIECES = {
   },
   crash: {
     inst: 'cymbal', name: 'Crash', preset: { shape: 'crash', size: 17, tension: 0.2742 },   // 0.73 mm of bronze
-    mic: [0.442, 0.769], gain: 0.4, pan: -0.25, key: 'Semicolon', at: [-0.970, 0],   // struck and heard as the recorded one
+    mic: [0.442, 0.769], gain: 0.46, pan: -0.25, key: 'Semicolon', at: [-0.970, 0],   // struck and heard as the recorded one
     gm: { 49: [null, 1], 57: [null, 1], 52: [null, 1], 55: [[0.7, 0.1], 0.8] },   // crash 1 and 2, china, splash
   },
   ride: {

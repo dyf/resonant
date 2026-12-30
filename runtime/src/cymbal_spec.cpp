@@ -10,11 +10,11 @@ namespace {
 struct Values : Metal {
   double felt;
 };
-const Values CRASH = {{.stiff = 1.571, .stretch = 156.9, .bell = 0.2227, .shoulder = 0.2153, .rim = 0.2407, .uneven = 0.1405, .spot = 0.1394,
-                       .ring = 46.8, .metal = 1.625e-06, .air = 0.000123, .lift = 0.01668, .seat = 92.24, .heat = 2.615, .heatHz = 2439,
-                       .speed = 16.0, .touch = 0.4436, .high = 2.763, .strike = 0.97}, 0.0006671};
-const Values RIDE = {{.stiff = 1.353, .stretch = 1109, .bell = 0.1231, .shoulder = 0.1674, .rim = 0.5533, .uneven = 0.2216, .spot = 0.2012,
-                      .ring = 35.64, .metal = 2.118e-06, .air = 8.227e-05, .lift = 0.012, .seat = 25.08, .heat = 19.76, .heatHz = 2439,
+const Values CRASH = {{.stiff = 1.617, .stretch = 81.05, .bell = 0.2044, .shoulder = 0.2107, .rim = 0.296, .uneven = 0.1336, .spot = 0.0647,
+                       .ring = 42.09, .metal = 1.387e-06, .air = 5.99e-05, .lift = 0.02295, .seat = 82.1, .heat = 2.342, .heatHz = 2439,
+                       .speed = 16.0, .touch = 0.4436, .high = 2.763, .strike = 0.97}, 0.0008775};
+const Values RIDE = {{.stiff = 1.565, .stretch = 1307, .bell = 0.1205, .shoulder = 0.1122, .rim = 0.3103, .uneven = 0.2185, .spot = 0.08154,
+                      .ring = 16.94, .metal = 1.229e-06, .air = 0.0002075, .lift = 0.012, .seat = 25.08, .heat = 6.926, .heatHz = 2439,
                       .speed = 11.12, .touch = 0.1499, .high = 6.866, .strike = 0.4807}, 0.0007071};
 std::vector<PhysicsValue> physics() {
   auto rows = metalRows<Values>();
@@ -38,7 +38,7 @@ struct Controls { double size, tension, wash, damp, hard; };
 struct Params { double mu2, s0, s1, s2, vk, rk, hd, hr, stm, stk, stv, eh, er, es, sh, sf, kr; };
 
 constexpr double RATIO = 27.5 / 64;   // its radius in cells over the grid's side: some room round it for the free rim's ring
-constexpr GridTune TUNE = {RATIO, 36, 4, {1.1133, 1.0964, 1.0815, 1.0638, 1.0439, 1.0373, 1.0266, 1}};
+constexpr GridTune TUNE = {RATIO, 36, 4, {1.1119, 1.1073, 1.0833, 1.0732, 1.0471, 1.0392, 1.0306, 1}};
 constexpr double COARSER = 63.5 * RATIO;   // than the grid it was fitted on, which keeps to its steps
 constexpr double GRAMS = 62.53;       // the stick
 constexpr double UNITS = 140;         // of displacement a metre

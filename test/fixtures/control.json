@@ -1,51 +1,51 @@
 {
  "cymbal to 1000: parameters": {
-  "sha": "31e735c09ba9e4629d7551e56627d58b"
+  "sha": "ad511a35d4d35aaf7dc57b72fbfe425e"
  },
  "cymbal to 1000: steps": {
-  "sha": "597fee42f9957d42f3876d7cdc5e3a7e"
+  "sha": "283fe57a12f15fb231038f490516a83e"
  },
  "cymbal to 1500: parameters": {
-  "sha": "b6c8df281695f4ee871be0850654073d"
+  "sha": "ee9a0326ea47a00b0d48cee5cdd89206"
  },
  "cymbal to 1500: steps": {
-  "sha": "a3a5639582cdfb70074a25621ba88778"
+  "sha": "d1ad74e61b6e8e0b23eabedd3e78279e"
  },
  "cymbal to 2000: parameters": {
-  "sha": "f5531ba5a755075f366d376af5c063ca"
+  "sha": "fa2e7e1b1cc34371c9fe6553c88244e6"
  },
  "cymbal to 2000: steps": {
-  "sha": "0fb35272563f26e4f7d6ce9daecfaf6d"
+  "sha": "9699db2a9d90637ab32b3d50b7f886e4"
  },
  "cymbal to 2500: parameters": {
-  "sha": "edd531e5f9017867e9108d28fb18683c"
+  "sha": "8d45bcb6366040cebb3ac58af1019c8f"
  },
  "cymbal to 2500: steps": {
-  "sha": "58a8a387d93c3274c7b62bdcdc9e03c1"
+  "sha": "a7b49f35609e94a561d4fc30af0ab491"
  },
  "cymbal to 3000: parameters": {
-  "sha": "b4d6abca37adf852b1c4a30785e3072f"
+  "sha": "729a85d8b70f83c2b4f1a76b9ecc22d2"
  },
  "cymbal to 3000: steps": {
-  "sha": "dce0cd7c7a6a7b61fae0d6971d94e377"
+  "sha": "80d6738dc7980fa99972377d1114150e"
  },
  "cymbal to 3500: parameters": {
-  "sha": "760e6ca2f0353be8e23767b0c8f53f23"
+  "sha": "7de60fc3462d3ba989b029879a95bdd7"
  },
  "cymbal to 3500: steps": {
-  "sha": "827093b9db5095be5e7a2dc7140fb390"
+  "sha": "f5ab90ba1e4ce5662ca585283f68aa02"
  },
  "cymbal to 4000: parameters": {
-  "sha": "53cb5374572de6299f5c5a3cc9d22589"
+  "sha": "1f0c9014f56711603616eb35f0dc914c"
  },
  "cymbal to 4000: steps": {
-  "sha": "b5ed4a21be42668e50d43702b4609fbf"
+  "sha": "c461f2437c982a2c0f2052e7e45f2660"
  },
  "cymbal to 500: parameters": {
-  "sha": "aa5b989e52f39bc8ffbf180d8f838fcd"
+  "sha": "f056d51ef9e1ca39afc3f6aecdbcd680"
  },
  "cymbal to 500: steps": {
-  "sha": "12f2580185389d03835ceb8c0136076a"
+  "sha": "179c04d36962e9bd2bff5d72d90b11b6"
  },
  "drum to 1000: parameters": {
   "sha": "3b9df20d0d7d8758ef92a62927028efc"
@@ -96,52 +96,52 @@
   "sha": "097af3a4baf72877ea7c300983a18dde"
  },
  "hihat to 1000: parameters": {
-  "sha": "c1fdfd1fda60541ea17bf5edca333dae"
+  "sha": "eaf5db6a6f81cf31a383f7923edc24f5"
  },
  "hihat to 1000: steps": {
-  "sha": "9001bf21be25066bbc81e14726c12a0f"
+  "sha": "1595b9327fd6a159378014d40a20281a"
  },
  "hihat to 1500: parameters": {
-  "sha": "90523b61e113302a5f54ddf685bcd8cd"
+  "sha": "ff228028f2bc97941ec596814bdfdc3b"
  },
  "hihat to 1500: steps": {
-  "sha": "982f9104912123b25955145629674c3e"
+  "sha": "ae58a343f41895873d9c12272c3bfa4f"
  },
  "hihat to 2000: parameters": {
-  "sha": "861ce17d718437cc13c37813d64ccf98"
+  "sha": "b7c8def3f8000ea5472fd80343f72162"
  },
  "hihat to 2000: steps": {
-  "sha": "1c23d03bee3fb23d2d66f4deb6730e61"
+  "sha": "0e7f4b4e5247d439f69fdbd594b248e1"
  },
  "hihat to 2500: parameters": {
-  "sha": "8f91b160777eac6192711bcabcfb4007"
+  "sha": "f34642916136cbc7ae4cf76124542f4f"
  },
  "hihat to 2500: steps": {
-  "sha": "adda24f92e1ecb6c8a1f09fda146407c"
+  "sha": "86fb93dfd936fa469f1d0c17d8fac623"
  },
  "hihat to 3000: parameters": {
-  "sha": "669622bb59064d18b36c0d812b60a8cf"
+  "sha": "87d222ded744f83622d127acdaffc101"
  },
  "hihat to 3000: steps": {
-  "sha": "5e19cf792528b73373dc8fe8e942c53b"
+  "sha": "0967a4746a3dfc18ddf1da25e7d4cd05"
  },
  "hihat to 3500: parameters": {
-  "sha": "59a013948521011228c4f865867a80a9"
+  "sha": "e9867f4df26b7b5871a818551dec1591"
  },
  "hihat to 3500: steps": {
-  "sha": "ba982f812939826dcd5eb78bd0197ee6"
+  "sha": "21a30c21770d94bc0ff1179e4a5f50d0"
  },
  "hihat to 4000: parameters": {
-  "sha": "c8b6147bf23ad6dc1d556cedd0b7241e"
+  "sha": "b8bc15b865e26008d31732880bb18555"
  },
  "hihat to 4000: steps": {
-  "sha": "d0700a139784500320b8dc86b5893fcc"
+  "sha": "9541c10afc47f63e37d6c4c4666cff8e"
  },
  "hihat to 500: parameters": {
-  "sha": "fc0a3ea89cdfdef802a90650683337c4"
+  "sha": "054381fff8d41dfc6bfed2e8c5e5d4e4"
  },
  "hihat to 500: steps": {
-  "sha": "7e89587cf086f2c09884deeba8b471ac"
+  "sha": "e4117d190e215aade375476ff0b1d9b5"
  },
  "pow": {
   "sha": "e395f5c2e235373632f7056d20689b73"
