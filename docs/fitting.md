@@ -92,7 +92,7 @@ stroke's name after it, it is that stroke's alone: `velocity:soft`, `handAt:E-f`
 
 ## The loss
 
-`fit/loss.py` says how far a sound is from a recording in one number, from eleven parts: the whole spectrogram, the
+`fit/loss.py` says how far a sound is from a recording in one number, from twelve parts: the whole spectrogram, the
 balance of third octaves over time, how far tones stand out, how the level wavers, whether tones stay in place, where
 the body's tones lie, lone tones that shouldn't be there, how strong the sound is at each quarter tone (so that a tone at the
 wrong pitch counts twice: where it is and where it should be), and, for strings, how fast the note fades, at first and
@@ -128,8 +128,10 @@ fits without it died away nearly twice too fast.
 A cymbal is the other exception, for its top (`shimmer`: 1.5 to 6, 12 and 18 kHz, from 0.3 s on). The open hi-hat's top died
 twice too fast through fit after fit, because the loss put one that rang on as the real one's does further off (3.6 against
 3.4). With it counted, and where the tones lie counted for more, those two change places and the verdicts agree as before.
+Its tones are compared with the recording's pitch by pitch too (`chord`): one whose tones lay 1.6 semitones high from 800 Hz to
+2 kHz passed for in tune, as `main` takes them on average.
 
-A better score than before is not yet a good sound. So a cymbal's report begins with whether each stroke's shimmer, tone and
+A better score than before is not yet a good sound. So a cymbal's report begins with whether each stroke's shimmer, tones and
 wash are near enough the recording's (`PASS` in `fit/loss.py`), and says it is not ready to be heard where one is not.
 
 A piano has a score of its own (`fit/keys.py`): the loss, and with it what a listener heard wrong while the loss was content.

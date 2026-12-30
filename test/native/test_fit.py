@@ -309,6 +309,21 @@ def test_loss_hears_the_shimmer_die():
     assert [x.split()[0] for x in faults(have.terms(dull))] == ['shimmer'] and not faults(have.terms(again))
 
 
+def test_loss_hears_a_cymbal_out_of_tune():
+    """the same tones a semitone and a half up: the further off the worse, and past what may be heard; a drum is not judged so"""
+    t = np.arange(2 * FS) / FS
+    tones = (430., 570., 970., 1370., 1700., 2600., 3300., 3900., 4460.)
+
+    def ring(cents, seed):
+        noise = np.random.default_rng(seed).normal(size=len(t)) * .5
+        return np.r_[np.zeros(500), (noise + sum(np.sin(2 * np.pi * f * 2**(cents / 1200) * t + f) for f in tones)) * np.exp(-2 * t)]
+    have = Target([ring(0, 1), ring(0, 2)])
+    right, near, off = (have.terms(ring(c, 3))['chord'] for c in (0, 40, 150))
+    assert right < .1 < near < off and off > .5, (right, near, off)
+    assert any(f.startswith('chord') for f in faults(have.terms(ring(150, 3))))
+    assert Target([ring(0, 1)], lone=DRUM).terms(ring(150, 3))['chord'] == 0
+
+
 def test_silence_is_not_judged_against_a_recordings_noise():
     """a recording never dies away further than its room: ours does, and is no worse for it; one that rings on is"""
     t = np.arange(2 * FS) / FS
