@@ -86,12 +86,14 @@ double stiffness(double x, double y, const double *own) {
 }
 double isTop(double x, double, const double *) { return x < 0.0; }
 double clamp(double x, double y, const double *own) { return placeOf(x, y).r < readAs<Values>(own).clamp; }
-/** How far the top one is from the one it faces, where the rims first meet. They bow towards each other, 14 mm further apart at the
- * middle than at the rim; the tilt has the edges meet first on the side away from the player (x > 0 on the disc). */
+/** How far the top one is from the one it faces, where the rims first meet. Each is dished by `lift`, a shallow cap, so they are
+ * further apart towards the middle by the two caps' height; the tilt has the edges meet first on the side away from the player
+ * (x > 0 on the disc). */
 double gap(double x, double y, const double *own) {
   const Place p = placeOf(x, y);
   if (!p.top) return 1e9;
-  const double bow = 14.0 * std::pow(std::fmax(0.0, 1.0 - p.r), 1.5), tilt = readAs<Values>(own).tilt * (1.0 - p.x);
+  const auto v = readAs<Values>(own);
+  const double bow = 2.0 * v.lift * (1000.0 * RADIUS) * std::fmax(0.0, 1.0 - p.r * p.r), tilt = v.tilt * (1.0 - p.x);
   return MM * std::fmax(0.0, bow + tilt + wavy(x, y) * std::pow(std::fmin(p.r, 1.0), 4.0));
 }
 
