@@ -170,6 +170,18 @@ def test_a_wide_search_goes_on_from_the_best_of_many():
     assert all(p.low <= x['values'][p.id] <= p.high for x in f for p in fit.params)
 
 
+def test_a_try_is_judged_on_several_hits():
+    fit = dataclasses.replace(fits.only(FITS['hihat'], ['open']), quick={'gridSize': {'cpu': 72}})
+    s, v = fit.strokes[0], fit.start()
+    one = fit.play(s, v, .1, quick=True)
+    assert np.array_equal(one, fit.play(s, v, .1, quick=True, hit=(1., 1.))) and not np.array_equal(one, fit.play(s, v, .1, quick=True, hit=(.97, 1.01)))
+    assert np.allclose(fit.play(s, {**v, 'speed': v['speed'] * .97, 'strike': v['strike'] * 1.01}, .1, quick=True), fit.play(s, v, .1, quick=True, hit=(.97, 1.01)))
+    takes = {'open': [fit.play(s, v, 1.4, quick=True), fit.play(s, v, 1.4, quick=True, hit=(.9, 1.))]}
+    each = [fits.judge(dataclasses.replace(fit, hits=(h,)), takes).stroke(0, v) for h in fits.HITS]
+    assert fits.judge(fit, takes).stroke(0, v) == pytest.approx(tuple(np.mean(each, 0)))
+    assert each[0][0] < min(e[0] for e in each[1:])   # (the very stroke it is compared with)
+
+
 def test_a_pianos_own_score():
     """what the loss alone doesn't tell of a piano: played by itself it is 0, and each fault is told by its own part"""
     from fit.keys import SECONDS

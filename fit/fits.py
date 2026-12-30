@@ -13,6 +13,10 @@ from .sounds import FS, background, cut, ear
 
 FAILED = 1e3          # a try that blew up or made no sound
 PITCH = 2.0           # a semitone of error in the note: at 0.5 a snare stayed 40 cents flat
+# no two strokes land alike: how hard (of the fitted speed) and how far out (of the fitted `strike`) the ones a fit is judged on
+# not by its one stroke are, and others that it is then tested on
+HITS = ((1., 1.), (.97, 1.01), (.94, .99), (.98, .985))
+OTHERS = ((.95, 1.015), (.92, 1.), (.99, 1.008), (.96, .992), (.93, 1.005), (1., .988))
 LOUDNESS = 0.1        # a dB of error in how much louder one stroke is than another, against the loss's own terms
 
 
@@ -58,6 +62,7 @@ class Fit:
     quick: dict = field(default_factory=dict)      # settings for the search alone: a coarser grid
     rough: dict = field(default_factory=dict)      # settings for a wide search's first stage (`wide`): coarser still
     land: tuple[float, float] | None = None   # a cymbal's middle and radius where strokes land: `strike` radii from it
+    hits: tuple[tuple[float, float], ...] = ((1., 1.),)   # the strokes a try is judged on, for one that a single lucky stroke fools: HITS
     judge: str = 'strokes'           # or 'keys': a piano's notes, by more than the loss (keys.py); 'notes': a tapped cymbal's alone
     quiet: tuple[str, ...] = ()      # for 'keys': recordings whose ends have only the recorder's noise
 
@@ -120,12 +125,12 @@ class Fit:
     def physics(self, values: dict[str, float], stroke: Stroke | None = None) -> dict:
         return self.split(values, stroke)[0]
 
-    def play(self, stroke: Stroke, values: dict[str, float] | None = None, seconds: float | None = None, quick: bool = False, on: tuple[str, int] | None = None) -> np.ndarray:
+    def play(self, stroke: Stroke, values: dict[str, float] | None = None, seconds: float | None = None, quick: bool = False, on: tuple[str, int] | None = None, hit: tuple[float, float] = (1., 1.)) -> np.ndarray:
         """a stroke on the engine: with these values, or (None) as it plays now. quick: as the search plays it. on: ('gpu', 72),
-        another engine and grid than its own"""
+        another engine and grid than its own. hit: how hard and how far out, of what is fitted (HITS)"""
         if stroke.gesture == 'release':
             return self.let_go(stroke, values, seconds or stroke.heard)[0]
-        return self._render(stroke, values, seconds or stroke.heard, quick, on)
+        return self._render(stroke, values, seconds or stroke.heard, quick, on, hit)
 
     def let_go(self, stroke: Stroke, values: dict[str, float] | None = None, seconds: float | None = None) -> tuple[np.ndarray, np.ndarray]:
         """a key held for half a second: (what is heard once its damper has settled, the note)"""
@@ -134,9 +139,12 @@ class Fit:
         x = self._render(stroke, values, .5 + land + (seconds or stroke.heard), False)
         return x[int((.52 + land) * FS):], x[:int(.52 * FS)]
 
-    def _render(self, stroke, values, seconds, quick, on=None) -> np.ndarray:
+    def _render(self, stroke, values, seconds, quick, on=None, hit=(1., 1.)) -> np.ndarray:
         import resonant
         physics, controls = (self.recorded, {}) if values is None else self.split(values, stroke)
+        if hit != (1., 1.) and self.land and stroke.gesture == 'strike':
+            have = resonant.physics(self.piece, **_controls(self.settings))
+            physics = {**physics, **{k: physics.get(k, have[k]['value']) * z for k, z in zip(('speed', 'strike'), hit)}}
         s = resonant.Session(rate=FS, backend=on[0] if on else 'cpu', seed=1, threads=1)
         s.add(self.piece, **{**self.settings, **(self.quick if quick else {}), **stroke.settings, **controls, **({'gridSize': {on[0]: on[1]}} if on else {})}, **({'physics': physics} if physics else {}))
         velocity = self.of(values or {}, stroke).get('velocity', stroke.velocity)
@@ -221,8 +229,17 @@ class Judge:
     def stroke(self, i: int, values: dict[str, float] | None) -> tuple[float, float]:
         """(the loss, the level) of one stroke"""
         s = self.fit.strokes[i]
+        return tuple(np.mean([self._hit(s, values, h) for h in (self.fit.hits if s.gesture == 'strike' else ((1., 1.),))], 0))
+
+    def over(self, s: Stroke, values: dict[str, float] | None, hits=OTHERS, on: tuple[str, int] | None = None) -> dict[str, float]:
+        """a stroke's terms, on average over these hits"""
+        with ThreadPoolExecutor(len(hits)) as ex:
+            T = list(ex.map(lambda h: self.targets[s.name].terms(self.compared(self.fit.play(s, values, on=on, hit=h), s)), hits))
+        return {k: float(np.mean([t[k] for t in T])) for k in T[0]}
+
+    def _hit(self, s, values, hit) -> tuple[float, float]:
         try:
-            x = self.compared(self.fit.play(s, values, quick=True), s)
+            x = self.compared(self.fit.play(s, values, quick=True, hit=hit), s)
             off = abs(12 * np.log2(pitch(x, self.fit.between(s)) / self.notes[s.name])) if s.name in self.notes else 0.0
             out = self.targets[s.name](x) + PITCH * off, level(x, min(s.heard, .4))
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
@@ -342,8 +359,8 @@ def wide(fit: Fit, searches: int, evaluations: int, polish: int, keep: int = 3, 
          start: dict[str, float] | None = None, say=None) -> dict:
     """A search from many places, for a fit that one search gets stuck in. First `searches` of them on the `rough` grid,
     `evaluations` tries each: the first from `start`, each other from the best of 60 places anywhere in the ranges. Then the best few
-    places of each are played as they are heard, and the best `keep` of all searched on from, `polish` tries each. What `run`
-    returns, and `finalists`: [{values, loss, search}], best first. The same seed gives the same values."""
+    places of each, and `start`, are played as they are heard, and the best `keep` of all searched on from, `polish` tries each. What `run`
+    returns, and `finalists`: [{values, loss, search}], best first (search 0: `start`). The same seed gives the same values."""
     workers = workers or max(1, (os.cpu_count() or 2) - 4)
     first = start or fit.start()
     os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
@@ -377,6 +394,7 @@ def wide(fit: Fit, searches: int, evaluations: int, polish: int, keep: int = 3, 
         with ProcessPoolExecutor(workers, initializer=_begin, initargs=(full, takes)) as ex:
             cost = _costs(ex, full, total)
             was, *heard = cost(np.array([at, *(x for _, x in found)]))
+            found, heard = [(-1, at), *found], [was, *heard]   # (where it began may be the best of them yet)
             chosen = []
             for i in np.argsort(heard, kind='stable'):   # (one of each search: two of one are much the same cymbal)
                 if found[i][0] not in [found[k][0] for k in chosen]:
@@ -387,4 +405,4 @@ def wide(fit: Fit, searches: int, evaluations: int, polish: int, keep: int = 3, 
     named = lambda x: {p.id: p.value(u) for p, u in zip(fit.params, x)}
     finalists = sorted(({'values': named(x), 'loss': loss, 'search': found[i][0] + 1, 'chosen at': heard[i]} for i, (x, loss, _) in zip(chosen, ends)), key=lambda r: r['loss'])
     return {**{k: finalists[0][k] for k in ('values', 'loss')}, 'start': {'values': first, 'loss': was},
-            'evaluations': sum(made) + 1 + len(found) + sum(e[2] for e in ends), 'seed': seed, 'finalists': finalists}
+            'evaluations': sum(made) + len(found) + sum(e[2] for e in ends), 'seed': seed, 'finalists': finalists}

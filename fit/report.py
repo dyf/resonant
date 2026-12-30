@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .fits import Fit, judge as judge_of, level, pitch, without
+from .fits import OTHERS, Fit, judge as judge_of, level, pitch, without
 from .flac import write_wav
 from .loss import CYMBAL, NAMES, PLAIN, faults, notes
 from .recordings import RECORDINGS, ROOT, SOURCES
@@ -94,11 +94,15 @@ def grids(fit: Fit, name: str, values: dict[str, dict | None], on: list[tuple[st
     judge, L = judge_of(fit), []
     for s in fit.strokes:
         n = seconds or s.heard
-        play = {f'{k}-{e}{g}': fit.play(s, v, n, on=(e, g)) for k, v in values.items() for e, g in on}
+        sets = {f'{k}-{e}{g}': (v, (e, g)) for k, v in values.items() for e, g in on}
+        play = {k: fit.play(s, v, n, on=o) for k, (v, o) in sets.items()}
         L += [f'## {s.name}', '', f'| | {HEADS} | loss | wrong |', '|---|' + '---|' * (len(NAMES) + 2)]
         for k, x in play.items():
             t = judge.targets[s.name].terms(y := judge.compared(x, s))
             L.append(f"| {k} | {' | '.join(f'{t[m]:.2f}' for m in NAMES)} | {judge.targets[s.name](y):.2f} | {', '.join(faults(t)) if fit.lone == CYMBAL else ''} |")
+            if len(fit.hits) > 1 and s.gesture == 'strike':
+                t = judge.over(s, sets[k][0], on=sets[k][1])
+                L.append(f"| {k}, {len(OTHERS)} other hits | {' | '.join(f'{t[m]:.2f}' for m in NAMES)} | {np.array(list(t.values())) @ judge.targets[s.name].weights:.2f} | {', '.join(faults(t))} |")
         L += ['', *(tuned({k: judge.compared(x, s) for k, x in play.items()}, judge.real[s.name][0], s.heard) if fit.lone == CYMBAL and s.heard >= 1 else []), '']
         long = int(n * FS)
         heard = {k: np.r_[y, np.zeros(max(0, long - len(y)))] / 10**(level(y, .3) / 20) for k, x in {'REAL': judge.takes[s.name][0], **play}.items() for y in [judge._end(x, n)]}
@@ -158,7 +162,9 @@ def write(fit: Fit, name: str, result: dict, out: Path) -> str:
         (out / f'{name}-{s.name}.png').write_bytes(picture([ours[k] for k in ('REAL', 'NOW', 'OURS')]))
         L += ['', f'![real, now, fitted]({name}-{s.name}.png)', '', f'30 Hz to 16 kHz, {s.heard} s: the recording, ours now, ours fitted.']
     if fit.lone == CYMBAL and fit.judge != 'notes':   # (a tap is not heard) a better score than before is not a good sound
-        wrong = [f'{s.name}: {", ".join(f)}' for s in fit.strokes if (f := faults(judge.targets[s.name].terms(without(judge._end(fit.play(s, values), s.heard), fit.others))))]
+        # (by strokes that differ a little from the fitted ones, where it was judged on several: one alone may be luck)
+        hits = OTHERS if len(fit.hits) > 1 else ((1., 1.),)
+        wrong = [f'{s.name}: {", ".join(f)}' for s in fit.strokes if (f := faults(judge.over(s, values, hits if s.gesture == 'strike' else ((1., 1.),))))]
         L[2:2] = [f'**Not ready to be heard. {"; ".join(wrong)}.**' if wrong else 'Its shimmer, tone and wash are near enough the recordings\' to be heard.', '']
     credit = dict.fromkeys(r['source'] for r in used.values())
     L += ['', '## Recordings', ''] + [f"- {', '.join(k for k, r in used.items() if r['source'] == c)}: {SOURCES[c]['title']}, {SOURCES[c]['by']} ({SOURCES[c]['licence']}, https://github.com/{SOURCES[c]['repo']})" for c in credit]
