@@ -1,4 +1,4 @@
-"""The loss against a listener: 49 pairs of clips, each with the one that was said to sound more like the recording. Run it
+"""The loss against a listener: 51 pairs of clips, each with the one that was said to sound more like the recording. Run it
 (`python -m fit verdicts`) on any change to loss.py.
 
 The clips are renders by earlier versions of the instruments, kept out of the repository as the recordings are
@@ -22,7 +22,8 @@ VERDICTS = {
         ('splash2-OURS', 'splash-OURS'), ('metal-OURS', 'splash-OURS'), ('splash-OURS', 'fade-OURS'), ('splash-OURS', 'steady-OURS'),
         ('splash-OURS', 'physics-OURS'), ('metal-OURS', 'fade-OURS'), ('metal-OURS', 'physics-OURS'), ('metal-OURS', 'P1'),
         ('metal-OURS', 'J2'), ('metal-OURS', 'hat8-open-OURS'), ('refit-open-OURS', 'hat8-open-OURS'), ('L2', 'L4'), ('L2', 'J2'),
-        ('refit-open-OURS', 'physics-OURS'), ('refit-open-OURS', 'fade-OURS'), ('hihat-open-alone-OURS', 'hihat-t4-open-OURS')]),
+        ('refit-open-OURS', 'physics-OURS'), ('refit-open-OURS', 'fade-OURS'), ('hihat-open-alone-OURS', 'hihat-t4-open-OURS'),
+        ('hihat-dish-OURS', 'hihat-pitch-c-OURS'), ('hihat-dish-OURS', 'hihat-t4-open-OURS')]),
     'crash': (200, CYMBAL, ('crash-2', 'crash-1'), [('CRASH-OURS-14', 'CRASH-OURS-13'), ('crash2-OURS', 'crash-FITTED'), ('crash3-OURS', 'crash-FITTED')]),
     'ride': (200, CYMBAL, ('ride-2', 'ride-3'), [('ride6-OURS', 'ride4-OURS'), ('RIDE-OURS-APPROVED-15', 'RIDE-OURS-NEW-ENGINE')]),
     'high tom': (50, DRUM, ('high-tom-16', 'high-tom-15'), [('hightom2-OURS', 'hightom-OURS'), ('hightom8-OURS', 'hightom-OURS'), ('hightom8-OURS', 'hightom2-OURS')]),
@@ -34,10 +35,11 @@ VERDICTS = {
 # what a listener said was wrong with a clip, or not: loss.PASS has to say so too
 SAID = {'hihat-t4-open-OURS': {'shimmer': True, 'chord': True, 'pitch': True}, 'hihat-open-alone-OURS': {'shimmer': False, 'pitch': True, 'ring': False},
         'hihat-open-3-OURS': {'shimmer': False, 'pitch': True},   # (these two at one pitch, both of them high)
-        'hihat-pitch-c-OURS': {'ring': True}}
+        'hihat-pitch-c-OURS': {'ring': True},
+        'hihat-dish-OURS': {'shimmer': False, 'pitch': False, 'ring': False}}   # (the one that sounded good)
 # as many as loss.py had right when it was made (splash-OURS over splash2-OURS is one it has the wrong way round since `pitch`:
 # the listener liked splash2's splash better, and said its main tone wasn't right)
-AGREES = 46
+AGREES = 48
 
 
 def folder():

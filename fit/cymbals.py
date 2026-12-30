@@ -86,6 +86,7 @@ CYMBALS = {
                 Param('strike', 0.6, 0.97, 'on the bow, to the edge'), Param('strike:closed', 0.55, 0.95, 'another place'), Param('strike:half', 0.55, 0.95, 'another place'),
                 *over((2.0, 9.0), (_X - _R, _X + _R), (-_R, _R)),
                 Param('high:half', 0.4, 3.0, 'the microphone beside it: 7 to 50 cm'), Param('high:foot', 2.0, 9.0, OVER + 'the other kit\'s'),
+                *(Param(f'mic.{i}:{s}', *r, 'another microphone, in its own place', log=False) for s in ('half', 'foot') for i, r in enumerate(((_X - _R, _X + _R), (-_R, _R)))),
                 Param('pedal:open', 0.2, 0.6, '3.5 mm to a hair apart'), Param('pedal:half', 0.58, 0.68, 'touching here and there'),
                 Param('pedal:closed', 0.66, 0.98, 'pressed 0.3 to 1.5 mm past where they touch'), Param('pedal:foot', 0.1, 0.58, 'open, before the foot comes down'),
                 Param('velocity:half', 0.4, 1.0, 'much the same stroke'), Param('velocity:closed', 0.4, 1.0, 'much the same stroke'))),
