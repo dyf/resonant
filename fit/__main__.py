@@ -22,7 +22,7 @@ def main(argv=None) -> int:
     r.add_argument('--seed', type=int, default=1)
     r.add_argument('--sigma', type=float, default=0.12, help='how far round where it is now it looks first, as a share of each range')
     r.add_argument('--workers', type=int)
-    r.add_argument('--only', help='the values to search for, by name and commas (fB,mount.1 or mount): the rest stay as they are')
+    r.add_argument('--only', help='the values to search for, by name and commas (fB,mount.1 or mount): the rest stay as they are, or as --start has them')
     r.add_argument('--start', type=Path, help='begin at another run\'s values.json, not at how it plays now')
     r.add_argument('--strokes', help='fit these alone, by name and commas (open): whether it can play them at all')
     r.add_argument('--notes', action='store_true', help='tune a cymbal: its shape and metal, by where the notes of a clean tap lie')
@@ -92,12 +92,14 @@ def main(argv=None) -> int:
         if time.time() - last[0] > 15:
             last[0] = time.time()
             print(f'{time.time() - t:5.0f} s  {made:6d} tries  loss {loss:.3f}', flush=True)
-    if a.only:
-        names = a.only.split(',')
-        fit = replace(fit, params=tuple(p for p in fit.params if any(p.id == n or p.id.startswith((n + '.', n + ':')) for n in names)))
     if a.full:
         fit = replace(fit, quick={})
-    start = {**fit.start(), **{k: v for k, v in json.loads(a.start.read_text(encoding='utf-8'))['values'].items() if a.only or k in {p.id for p in fit.params}}} if a.start else None
+    start = {**fit.start(), **{k: v for k, v in json.loads(a.start.read_text(encoding='utf-8'))['values'].items() if k in {p.id for p in fit.params}}} if a.start else None
+    if a.only:
+        some = [p.id for p in fit.params if any(p.id == n or p.id.startswith((n + '.', n + ':')) for n in names)]
+        begin = start or fit.start()
+        fit = fits.holding(fit, some, begin)
+        start = {k: begin[k] for k in some}
     if a.notes:
         if not fit.notes:
             print(f'{a.name} has no notes to tune', file=sys.stderr)

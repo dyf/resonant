@@ -157,7 +157,7 @@ def write(fit: Fit, name: str, result: dict, out: Path) -> str:
                 write_wav(out / f'{name}-{s.name}-{k}.wav', clip(x.copy(), top))
         (out / f'{name}-{s.name}.png').write_bytes(picture([ours[k] for k in ('REAL', 'NOW', 'OURS')]))
         L += ['', f'![real, now, fitted]({name}-{s.name}.png)', '', f'30 Hz to 16 kHz, {s.heard} s: the recording, ours now, ours fitted.']
-    if fit.lone == CYMBAL:   # a better score than before is not a good sound
+    if fit.lone == CYMBAL and fit.judge != 'notes':   # (a tap is not heard) a better score than before is not a good sound
         wrong = [f'{s.name}: {", ".join(f)}' for s in fit.strokes if (f := faults(judge.targets[s.name].terms(without(judge._end(fit.play(s, values), s.heard), fit.others))))]
         L[2:2] = [f'**Not ready to be heard. {"; ".join(wrong)}.**' if wrong else 'Its shimmer, tone and wash are near enough the recordings\' to be heard.', '']
     credit = dict.fromkeys(r['source'] for r in used.values())

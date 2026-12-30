@@ -243,6 +243,13 @@ class Judge:
         return t + LOUDNESS * float(np.mean(np.abs(off)))
 
 
+def holding(fit: Fit, some: list[str], values: dict[str, float]) -> Fit:
+    """the fit of these values alone, every other one that is every stroke's held at `values`, not at how it plays now"""
+    rest = {k: v for k, v in values.items() if k not in some and ':' not in k}
+    physics, controls = fit.split(rest)
+    return replace(fit, settings={**fit.settings, **controls}, params=tuple(p for p in fit.params if p.id in some), held={**fit.held, **physics})
+
+
 def tuning(fit: Fit, values: dict[str, float]) -> Fit:
     """The fit of a cymbal's notes alone, by a tap that rings clean. A full stroke's metal stretches, and its notes move and
     spread by that: a change of 2 % in the metal makes how well they match jump about, and a search finds nothing. The first

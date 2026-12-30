@@ -381,6 +381,16 @@ def test_notes_are_told_apart():
     assert [abs(m + 160) <= 20 and c > .9 for _, _, m, c in near] == [True] * 3, near
 
 
+def test_the_values_not_searched_for_are_held():
+    """`--only` with `--start`: a shape found by a run before stays as that run had it, a cymbal's pedal too"""
+    hat = FITS['hihat']
+    values = {**hat.start(), 'stiff': 1.7, 'mic.0': -.4}
+    h = fits.holding(hat, ['heat', 'pedal:open'], values)
+    assert [p.id for p in h.params] == ['heat', 'pedal:open']
+    physics, controls = h.split({'heat': 3., 'pedal:open': .5}, h.strokes[0])
+    assert physics['stiff'] == 1.7 and physics['heat'] == 3 and controls['pedal'] == .5 and h.settings['mic'][0] == -.4
+
+
 def test_a_cymbal_is_tuned_by_a_tap():
     """its shape and metal alone are searched for, the rest held where it was; a tap rings the same whatever the stretch"""
     hat = FITS['hihat']
