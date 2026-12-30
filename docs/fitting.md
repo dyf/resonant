@@ -118,9 +118,9 @@ repository). It agrees with 46:
 
 | | agrees |
 | --- | --- |
-| open hi-hat | 20 of 20 |
+| open hi-hat | 19 of 20 |
 | crash | 3 of 3 |
-| ride | 1 of 2 |
+| ride | 2 of 2 |
 | high tom | 2 of 3 |
 | low tom | 4 of 4 |
 | snare, hard and soft | 16 of 16 |
