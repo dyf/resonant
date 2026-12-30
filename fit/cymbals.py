@@ -53,6 +53,7 @@ STAND = (
     Param('seat', 20.0, 250.0, 'resting on felts, loose under the wing nut'),
     Param('felt', 1e-5, 1e-2, 'felts that hardly touch, to ones that grip'),
 )
+LIVE = {'gridSize': {'cpu': 72}}
 _X, _R = -0.52, 0.44   # the hi-hat's top cymbal on its grid: its middle, its radius
 
 CYMBALS = {
@@ -70,7 +71,10 @@ CYMBALS = {
         strokes=(Stroke('open', ('naked-hat-open-oh-v3', 'naked-hat-open-oh-v2'), 1.0, weight=1.4, mic='over'),
                  Stroke('half', ('naked-hat-half-v3', 'naked-hat-half-v2'), 0.9, settings={'pedal': 0.61}, mic='near'),
                  Stroke('closed', ('naked-hat-closed-oh-v3', 'naked-hat-closed-oh-v2'), 0.9, 0.7, settings={'pedal': 0.72}, mic='over'),
-                 Stroke('foot', ('hat-pedal-1', 'hat-pedal-2'), 1.0, 0.6, 0.8, settings={'pedal': 0.5}, mic='kit', gesture='foot', low=500)),
+                 Stroke('foot', ('hat-pedal-1', 'hat-pedal-2'), 1.0, 0.6, 0.8, settings={'pedal': 0.5}, mic='kit', gesture='foot', low=500),
+                 # and as the page plays it live: fitted on the fine grid alone, it was dull there
+                 Stroke('live', ('naked-hat-open-oh-v3', 'naked-hat-open-oh-v2'), 1.0, weight=.7, mic='over', settings=LIVE, like='open'),
+                 Stroke('live-closed', ('naked-hat-closed-oh-v3', 'naked-hat-closed-oh-v2'), 0.9, 0.7, 0.5, mic='over', settings={'pedal': 0.72, **LIVE}, like='closed')),
         params=(*metal((1.0, 4.3), (200, 1500)), *stick(),
                 Param('bell', 0.2, 0.5, 'a cup of 3 to 7 inches on 14'), Param('lift', 0.03, 0.17, 'dished by 0.6 to 3 cm'),
                 Param('seat', 100.0, 3000.0, 'the clutch\'s felts, screwed down on it'), Param('clamp', 0.08, 0.14, 'felts of 3 to 5 cm'),

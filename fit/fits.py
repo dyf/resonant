@@ -2,7 +2,7 @@
 engine. The fits themselves are in drums.py, strings.py, cymbals.py and piano.py (all.py has them all)."""
 import os
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -117,11 +117,12 @@ class Fit:
     def physics(self, values: dict[str, float], stroke: Stroke | None = None) -> dict:
         return self.split(values, stroke)[0]
 
-    def play(self, stroke: Stroke, values: dict[str, float] | None = None, seconds: float | None = None, quick: bool = False) -> np.ndarray:
-        """a stroke on the engine: with these values, or (None) as it plays now. quick: as the search plays it"""
+    def play(self, stroke: Stroke, values: dict[str, float] | None = None, seconds: float | None = None, quick: bool = False, on: tuple[str, int] | None = None) -> np.ndarray:
+        """a stroke on the engine: with these values, or (None) as it plays now. quick: as the search plays it. on: ('gpu', 72),
+        another engine and grid than its own"""
         if stroke.gesture == 'release':
             return self.let_go(stroke, values, seconds or stroke.heard)[0]
-        return self._render(stroke, values, seconds or stroke.heard, quick)
+        return self._render(stroke, values, seconds or stroke.heard, quick, on)
 
     def let_go(self, stroke: Stroke, values: dict[str, float] | None = None, seconds: float | None = None) -> tuple[np.ndarray, np.ndarray]:
         """a key held for half a second: (what is heard once its damper has settled, the note)"""
@@ -130,11 +131,11 @@ class Fit:
         x = self._render(stroke, values, .5 + land + (seconds or stroke.heard), False)
         return x[int((.52 + land) * FS):], x[:int(.52 * FS)]
 
-    def _render(self, stroke, values, seconds, quick) -> np.ndarray:
+    def _render(self, stroke, values, seconds, quick, on=None) -> np.ndarray:
         import resonant
         physics, controls = (self.recorded, {}) if values is None else self.split(values, stroke)
-        s = resonant.Session(rate=FS, backend='cpu', seed=1, threads=1)
-        s.add(self.piece, **{**self.settings, **stroke.settings, **controls, **(self.quick if quick else {})}, **({'physics': physics} if physics else {}))
+        s = resonant.Session(rate=FS, backend=on[0] if on else 'cpu', seed=1, threads=1)
+        s.add(self.piece, **{**self.settings, **(self.quick if quick else {}), **stroke.settings, **controls, **({'gridSize': {on[0]: on[1]}} if on else {})}, **({'physics': physics} if physics else {}))
         velocity = self.of(values or {}, stroke).get('velocity', stroke.velocity)
         if stroke.gesture == 'foot':
             s.gesture(self.piece, 'foot', at=.02, down=True)
@@ -180,6 +181,13 @@ def without(x: np.ndarray, tones: tuple[float, ...]) -> np.ndarray:
     for t in tones:
         keep *= np.clip(np.abs(np.log2(f / t)) * 20 - .5, 0, 1)   # (sloped from 90 cents to 30)
     return np.fft.irfft(np.fft.rfft(x, n) * keep, n)[:len(x)]
+
+
+def only(fit: Fit, strokes: list[str]) -> Fit:
+    """the fit of some of its strokes: can the instrument play these at all, or is it the others that hold it back?"""
+    keep = tuple(s for s in fit.strokes if s.name in strokes)
+    names = {n for s in keep for n in (s.name, s.like)}
+    return replace(fit, strokes=keep, params=tuple(p for p in fit.params if ':' not in p.id or p.id.partition(':')[2] in names))
 
 
 class Judge:

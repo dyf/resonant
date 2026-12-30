@@ -1,4 +1,4 @@
-"""python -m fit fetch | list | run <name> [--tries N] [--seed N] [--workers N] [--out folder] | verdicts   (docs/fitting.md)"""
+"""python -m fit fetch | list | run <name> [--tries N] [--seed N] [--workers N] [--out folder] | grids <name> | verdicts   (docs/fitting.md)"""
 import argparse
 import json
 import os
@@ -24,8 +24,16 @@ def main(argv=None) -> int:
     r.add_argument('--workers', type=int)
     r.add_argument('--only', help='the values to search for, by name and commas (fB,mount.1 or mount): the rest stay as they are')
     r.add_argument('--start', type=Path, help='begin at another run\'s values.json, not at how it plays now')
+    r.add_argument('--strokes', help='fit these alone, by name and commas (open): whether it can play them at all')
     r.add_argument('--full', action='store_true', help='search on the grid that is heard, not the coarser one (slow)')
     r.add_argument('--out', type=Path)
+    g = sub.add_parser('grids', help='how near the recordings it is on other grids and engines, and clips of it')
+    g.add_argument('name')
+    g.add_argument('--values', type=Path, action='append', default=[], help='a run\'s values.json, beside how it plays now (more than one: again)')
+    g.add_argument('--on', default='cpu:128,gpu:72', help='engines and grids: cpu:128,gpu:72')
+    g.add_argument('--strokes', help='these alone, by name and commas')
+    g.add_argument('--seconds', type=float, help='how long the clips are, over what is compared')
+    g.add_argument('--out', type=Path)
     sub.add_parser('verdicts', help='test the loss on what a listener said of earlier clips')
     a = ap.parse_args(argv)
     from . import recordings
@@ -47,13 +55,25 @@ def main(argv=None) -> int:
         print(f"{len(got)} downloaded to {recordings.folder()}")
         return 0
     from . import fits, report
+    fit = FITS[a.name]
+    if a.strokes:
+        names = a.strokes.split(',')
+        if lost := [n for n in names if n not in [s.name for s in fit.strokes]]:
+            print(f"{a.name} has no stroke {', '.join(lost)}: there are {', '.join(s.name for s in fit.strokes)}", file=sys.stderr)
+            return 2
+        fit = fits.only(fit, names)
+    if a.what == 'grids':
+        out = a.out or recordings.ROOT / 'fits' / f'{a.name}-grids'
+        on = [(e, int(n)) for e, _, n in (x.partition(':') for x in a.on.split(','))]
+        print(report.grids(fit, a.name, {'now': None, **{p.parent.name: json.loads(p.read_text(encoding='utf-8'))['values'] for p in a.values}}, on, out, a.seconds))
+        print(f'written to {out}')
+        return 0
     t, last = time.time(), [0.0]
 
     def say(made, loss):
         if time.time() - last[0] > 15:
             last[0] = time.time()
             print(f'{time.time() - t:5.0f} s  {made:6d} tries  loss {loss:.3f}', flush=True)
-    fit = FITS[a.name]
     if a.only:
         names = a.only.split(',')
         fit = replace(fit, params=tuple(p for p in fit.params if any(p.id == n or p.id.startswith((n + '.', n + ':')) for n in names)))
@@ -62,7 +82,7 @@ def main(argv=None) -> int:
             return 2
     if a.full:
         fit = replace(fit, quick={})
-    start = {**fit.start(), **json.loads(a.start.read_text(encoding='utf-8'))['values']} if a.start else None
+    start = {**fit.start(), **{k: v for k, v in json.loads(a.start.read_text(encoding='utf-8'))['values'].items() if a.only or k in {p.id for p in fit.params}}} if a.start else None
     result = fits.run(fit, a.tries, a.seed, a.workers, a.sigma, start=start, say=say)
     out = a.out or recordings.ROOT / 'fits' / a.name
     print(report.write(fit, a.name, result, out))

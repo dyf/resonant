@@ -19,7 +19,7 @@ for p in (PY, R.ROOT):
 
 from fit import fits, flac, recordings   # noqa: E402
 from fit.all import FITS   # noqa: E402
-from fit.loss import CYMBAL, DRUM, NAMES, RING, Target   # noqa: E402
+from fit.loss import CYMBAL, DRUM, NAMES, RING, Target, faults   # noqa: E402
 from fit.search import Param, cma   # noqa: E402
 from fit.sounds import FS, background, cut   # noqa: E402
 
@@ -290,6 +290,25 @@ def test_loss_hears_a_wash_turn_to_tones():
     assert Target([wash], lone=DRUM).terms(tones)['wash'] == 0
 
 
+def test_loss_hears_the_shimmer_die():
+    """a cymbal whose top dies twice as fast as the rest is worse for it, by more than its other terms make of that; a drum is not"""
+    n = 2 * FS
+    f = np.fft.rfftfreq(2 * n, 1 / FS)
+    t = np.arange(n) / FS
+
+    def ring(seed, top):
+        x = np.random.default_rng(seed).normal(size=n)
+        X = np.fft.rfft(x, 2 * n)
+        low, high = (np.fft.irfft(np.where(m, X, 0))[:n] for m in (f < 6000, f >= 6000))
+        return np.r_[np.zeros(500), low * np.exp(-2 * t) + high * np.exp(-top * t)]
+    real, again, dull = ring(1, 2), ring(2, 2), ring(2, 4)
+    have = Target([real])
+    assert have.terms(again)['shimmer'] < .15 and .5 < have.terms(dull)['shimmer'] < .8   # (two of the three parts, an octave each)
+    assert have(dull) > have(again) + 1.2
+    assert Target([real], lone=DRUM).terms(dull)['shimmer'] == 0
+    assert [x.split()[0] for x in faults(have.terms(dull))] == ['shimmer'] and not faults(have.terms(again))
+
+
 def test_silence_is_not_judged_against_a_recordings_noise():
     """a recording never dies away further than its room: ours does, and is no worse for it; one that rings on is"""
     t = np.arange(2 * FS) / FS
@@ -325,6 +344,27 @@ def test_some_values_alone(capsys, monkeypatch, tmp_path):
     assert main(['run', 'high-tom', '--only', 'fB,mount', '--start', str(tmp_path / 'values.json')]) == 0
     assert seen['ids'] == ['fB', 'mount.0', 'mount.1', 'mount.2'] and seen['start']['fB'] == 222 and seen['start']['mount.0'] > 0
     assert main(['run', 'high-tom', '--only', 'fB,nothing']) == 2 and 'nothing' in capsys.readouterr().err
+
+
+def test_some_strokes_alone(capsys):
+    """`--strokes` keeps those strokes, every stroke's values and their own"""
+    from fit.__main__ import main
+    hat = FITS['hihat']
+    open_ = fits.only(hat, ['open'])
+    assert [s.name for s in open_.strokes] == ['open']
+    assert 'pedal:open' in (ids := [p.id for p in open_.params]) and 'stiff' in ids and not any(i.endswith((':closed', ':half', ':foot')) for i in ids)
+    assert 'pedal:closed' in [p.id for p in fits.only(hat, ['live-closed']).params]   # what it shares with the one it is like
+    assert main(['run', 'hihat', '--strokes', 'open,shut']) == 2 and 'no stroke shut' in capsys.readouterr().err
+
+
+def test_a_stroke_plays_on_the_grid_it_names():
+    """a live stroke keeps its own grid in a search on a coarser one, and `on` plays any stroke on another"""
+    hat = FITS['hihat']
+    by = {s.name: s for s in hat.strokes}
+    live, open_ = by['live'], by['open']
+    assert np.array_equal(hat.play(live, seconds=.1, quick=True), hat.play(live, seconds=.1))
+    assert np.array_equal(hat.play(open_, seconds=.1, on=('cpu', 72)), hat.play(live, seconds=.1))
+    assert not np.array_equal(hat.play(open_, seconds=.1), hat.play(live, seconds=.1))
 
 
 def test_loss_is_finite_for_odd_sounds(target):

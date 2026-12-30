@@ -8,7 +8,7 @@ import numpy as np
 
 from .fits import Fit, judge as judge_of, level, pitch, without
 from .flac import write_wav
-from .loss import NAMES
+from .loss import CYMBAL, NAMES, faults
 from .recordings import RECORDINGS, ROOT, SOURCES
 from .sounds import FS
 
@@ -55,6 +55,30 @@ def clip(x: np.ndarray, peak: float) -> np.ndarray:
     return np.r_[x, np.zeros(FS // 4), x]
 
 
+def grids(fit: Fit, name: str, values: dict[str, dict | None], on: list[tuple[str, int]], out: Path, seconds: float | None = None) -> str:
+    """Each set of values (None: as it plays now) on each engine and grid: its terms, what is wrong with it, a clip and a picture
+    beside the recording's. A stroke is played as the fit has it: its pedal, its microphone, where the stick lands."""
+    out.mkdir(parents=True, exist_ok=True)
+    judge, L = judge_of(fit), []
+    for s in fit.strokes:
+        n = seconds or s.heard
+        play = {f'{k}-{e}{g}': fit.play(s, v, n, on=(e, g)) for k, v in values.items() for e, g in on}
+        L += [f'## {s.name}', '', '| | ' + ' | '.join(NAMES) + ' | loss | wrong |', '|---|' + '---|' * (len(NAMES) + 2)]
+        for k, x in play.items():
+            t = judge.targets[s.name].terms(y := judge.compared(x, s))
+            L.append(f"| {k} | {' | '.join(f'{t[m]:.2f}' for m in NAMES)} | {judge.targets[s.name](y):.2f} | {', '.join(faults(t)) if fit.lone == CYMBAL else ''} |")
+        L.append('')
+        long = int(n * FS)
+        heard = {k: np.r_[y, np.zeros(max(0, long - len(y)))] / 10**(level(y, .3) / 20) for k, x in {'REAL': judge.takes[s.name][0], **play}.items() for y in [judge._end(x, n)]}
+        top = .9 / max(np.abs(x).max() for x in heard.values())
+        for k, x in heard.items():
+            write_wav(out / f'{name}-{s.name}-{k}.wav', clip(x.copy(), top))
+        (out / f'{name}-{s.name}.png').write_bytes(picture(list(heard.values())))
+    text = '\n'.join(L)
+    (out / 'grids.md').write_text(text, encoding='utf-8', newline='\n')
+    return text
+
+
 def write(fit: Fit, name: str, result: dict, out: Path) -> str:
     """The report into `out`; its text."""
     out.mkdir(parents=True, exist_ok=True)
@@ -99,6 +123,9 @@ def write(fit: Fit, name: str, result: dict, out: Path) -> str:
                 write_wav(out / f'{name}-{s.name}-{k}.wav', clip(x.copy(), top))
         (out / f'{name}-{s.name}.png').write_bytes(picture([ours[k] for k in ('REAL', 'NOW', 'OURS')]))
         L += ['', f'![real, now, fitted]({name}-{s.name}.png)', '', f'30 Hz to 16 kHz, {s.heard} s: the recording, ours now, ours fitted.']
+    if fit.lone == CYMBAL:   # a better score than before is not a good sound
+        wrong = [f'{s.name}: {", ".join(f)}' for s in fit.strokes if (f := faults(judge.targets[s.name].terms(without(judge._end(fit.play(s, values), s.heard), fit.others))))]
+        L[2:2] = [f'**Not ready to be heard. {"; ".join(wrong)}.**' if wrong else 'Its shimmer, tone and wash are near enough the recordings\' to be heard.', '']
     credit = dict.fromkeys(r['source'] for r in used.values())
     L += ['', '## Recordings', ''] + [f"- {', '.join(k for k, r in used.items() if r['source'] == c)}: {SOURCES[c]['title']}, {SOURCES[c]['by']} ({SOURCES[c]['licence']}, https://github.com/{SOURCES[c]['repo']})" for c in credit]
     text = '\n'.join(L) + '\n'

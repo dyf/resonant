@@ -15,6 +15,7 @@ The parts, each in units of how far two real strokes of one open hi-hat are apar
     lone      the strongest tones out of place, by loudness: a hum, a whine, a ping the others average away
     placed    how loud each quarter tone is, at four times: a tone at the wrong pitch, or one that rings on
     wash      how much less noisy than either take it rings on from 1 to 6 kHz, in doublings: a few bare tones, not a splash
+    shimmer   how many times faster or slower each part of the top (1.5 to 6, 12 and 18 kHz) rings away than in either take, in doublings
     fade      how many times faster or slower the whole of it dies away, in doublings, at first and then on
 
 It is tested on what a listener said of 48 pairs of clips (verdicts.py): a change that seems plausible can undo that.
@@ -25,6 +26,8 @@ What those showed:
   - `fade` counts for strings alone (RING). They drop quickly, then ring on, and without it a fit made of that one fade
     twice too fast. The more it counts for a snare, over in a tenth of a second, the fewer verdicts agree.
   - `wash` counts for cymbals alone (WASH). Without it a ride that rang as bare tones on the page's live grid scored no worse.
+  - `shimmer` counts for cymbals alone (SHIMMER), and `main` for more (MAIN). Without them an open hi-hat whose top died twice
+    too fast scored better than one whose top rang on as the real one's does: fit after fit came out dull.
   - `placed` counts for drums and cymbals (PLACED). `main` is where the tones lie on average, up to 3 kHz: a hi-hat whose
     tones were half an octave low, and a snare whose note died at once, did well by it. Strings and the piano are judged
     without it, as they were fitted.
@@ -42,15 +45,27 @@ STRETCHES = ((.03, .25), (.25, .7), (.7, 1.4))
 RATES = ((3, 10), (10, 30), (30, 80), (80, 200))
 SPANS = ((0, .01, .3), (.01, .05, 1.), (.05, .15, 1.), (.15, .3, 1.), (.3, .6, 1.), (.6, 1., .6))   # from, to, weight
 WINDOWS = (256, 1024, 4096, 16384)
-NAMES = ('picture', 'balance', 'tones', 'motion', 'steady', 'main', 'lone', 'placed', 'wash', 'fade')
+NAMES = ('picture', 'balance', 'tones', 'motion', 'steady', 'main', 'lone', 'placed', 'wash', 'shimmer', 'fade')
 WEIGHTS = np.array([1, 2, 1, 1, 1, 2]) / 8
 BALANCE = 2.0   # how much more `balance` counts for a drum: a kick fitted without lost its click for the rest
 CLEAR = 25.0   # dB: a tone this far over the rest of its third octave is on its own; past it only the rest's quiet counts, a recorder's noise
-UNITS = np.array([5.3, 10.72, 1.83, 0.17, 0.0165, 0.17, 0.33, 0.29, 1.0, 1.0])   # the six, `lone`, `placed`, `wash` and `fade`
+UNITS = np.array([5.3, 10.72, 1.83, 0.17, 0.0165, 0.17, 0.33, 0.29, 1.0, 1.0, 1.0])   # the six, `lone`, `placed`, `wash`, `shimmer` and `fade`
 CYMBAL, DRUM = 0.3, 1.0     # how much `lone` counts
 PLACED = 1.0                # how much `placed` counts for a drum or a cymbal
 WASH = 0.5                  # how much `wash` counts for a cymbal
+SHIMMER = 3.0               # how much `shimmer` counts for a cymbal
+MAIN = 0.5                  # how much more `main` counts for a cymbal
 RING = 2.0                  # how much `fade` counts for a string
+
+
+# a cymbal past these is heard as wrong, whatever its score: its top dies too soon or rings too long, its tone is off, it rings
+# as bare tones. (The physical hi-hat a listener called close enough has a shimmer of 0.04 and a main of 0.77.)
+PASS = {'shimmer': 0.3, 'main': 1.0, 'wash': 0.5}
+
+
+def faults(terms: dict[str, float]) -> list[str]:
+    """what of a cymbal's stroke is past PASS"""
+    return [f'{k} {terms[k]:.2f}, over {v}' for k, v in PASS.items() if terms[k] > v]
 
 
 def weights(balance: float = 1.0) -> np.ndarray:
@@ -273,6 +288,21 @@ def _wash(x, heard):
     return float(np.median(np.log2(np.exp(np.log(p).mean(1)) / p.mean(1))))
 
 
+TOP = ((1500, 6000), (6000, 12000), (12000, 18000))
+
+
+def _tops(x, heard):
+    """dB a second, in doublings, that each part of the top loses from 0.3 s on"""
+    x, m = x[:int((heard - .06) * FS)], FS // 40   # (its last 50 ms are faded out)
+    X, f = np.fft.rfft(x, 2 * len(x)), np.fft.rfftfreq(2 * len(x), 1 / FS)
+    out = []
+    for a, b in TOP:
+        y = np.fft.irfft(np.where((f >= a) & (f < b), X, 0))[int(.3 * FS):len(x)]
+        v = 10 * np.log10(np.mean(y[:len(y) // m * m].reshape(-1, m)**2, 1) + 1e-20)
+        out.append(np.log2(max(-np.polyfit(np.arange(len(v)) / 40, v, 1)[0], 4.0)))
+    return np.array(out)
+
+
 def _apart(p, q):
     m = lambda z: np.mean(np.mean(np.abs(z)**4, 1)**.25)
     return float(m(p - q) / max(m(q), 1e-9))
@@ -291,7 +321,10 @@ class Target:
             raise ValueError(f'heard is {heard}: from 0.3 to {HEARD} s')
         self.heard, self.h = float(heard), int(heard * FS)
         self.background = background
-        self.low, self.weights = float(low), np.r_[np.asarray(weights, float), lone, placed, WASH if lone == CYMBAL and heard >= 1 else 0, fade]
+        rings = lone == CYMBAL and heard >= 1
+        weights = np.array(weights, float)
+        weights[NAMES.index('main')] += MAIN if lone == CYMBAL else 0
+        self.low, self.weights = float(low), np.r_[weights, lone, placed, WASH if rings else 0, SHIMMER if rings else 0, fade]
         self.bands = _Bands(self.low, self.heard)
         self.thirds = self.low * 2**(np.arange(int(round(3 * np.log2(20159 / self.low))) + 1) / 3)
         self.pitches = np.geomspace(self.low * 1.25, 3000, int(round(48 * np.log2(3000 / (self.low * 1.25)))) + 1)
@@ -302,7 +335,9 @@ class Target:
         self.bodies = [_body(x, self.pitches, self.heard) for x in level]   # either take will do: they bring out different tones
         self.lones = [_lone(x, self.heard) for x in cuts]
         self.places = [_placed(x, self.low, self.heard) for x in cuts]
-        self.washes = [_wash(x, self.heard) for x in level] if self.weights[-2] else [0.]
+        self.washes = [_wash(x, self.heard) for x in level] if self.weights[-3] else [0.]
+        tops = [_tops(x, self.heard) for x in level] if self.weights[-2] else [np.zeros(len(TOP))]
+        self.tops = np.min(tops, 0), np.max(tops, 0)
         self.fades = _fades(level[0], self.heard)
 
     def _prepare(self, a):
@@ -355,8 +390,12 @@ class Target:
         x = _level(_floored(x, 7, self.h), self.h)
         body = _body(x, self.pitches, self.heard)
         fade = np.mean(np.abs(_fades(x, self.heard) - self.fades))
-        wash = max(min(self.washes) - _wash(x, self.heard), 0.) if self.weights[-2] else 0.
-        return np.r_[self._five(x), min(_moved(body, b) for b in self.bodies), lone, placed, wash, fade]
+        wash = max(min(self.washes) - _wash(x, self.heard), 0.) if self.weights[-3] else 0.
+        shimmer = 0.
+        if self.weights[-2]:
+            t, (slow, fast) = _tops(x, self.heard), self.tops
+            shimmer = float(np.mean(np.maximum(np.maximum(slow - t, t - fast), 0)))   # between the takes is as good as either
+        return np.r_[self._five(x), min(_moved(body, b) for b in self.bodies), lone, placed, wash, shimmer, fade]
 
     def terms(self, sound) -> dict[str, float]:
         return dict(zip(NAMES, map(float, self.raw(sound) / UNITS)))
