@@ -27,6 +27,8 @@ def main(argv=None) -> int:
     r.add_argument('--strokes', help='fit these alone, by name and commas (open): whether it can play them at all')
     r.add_argument('--notes', action='store_true', help='tune a cymbal: its shape and metal, by where the notes of a clean tap lie')
     r.add_argument('--full', action='store_true', help='search on the grid that is heard, not the coarser one (slow)')
+    r.add_argument('--wide', type=int, metavar='N', help='N searches from all over the ranges on a rough grid, --tries each; the best three searched on in full')
+    r.add_argument('--polish', type=int, default=600, help='with --wide: how many tries each of the best three gets')
     r.add_argument('--out', type=Path)
     g = sub.add_parser('grids', help='how near the recordings it is on other grids and engines, and clips of it')
     g.add_argument('name')
@@ -88,10 +90,10 @@ def main(argv=None) -> int:
         return 0
     t, last = time.time(), [0.0]
 
-    def say(made, loss):
+    def say(made, loss, which=''):
         if time.time() - last[0] > 15:
             last[0] = time.time()
-            print(f'{time.time() - t:5.0f} s  {made:6d} tries  loss {loss:.3f}', flush=True)
+            print(f'{time.time() - t:5.0f} s  {made:6d} tries  loss {loss:.3f}  {which}'.rstrip(), flush=True)
     if a.full:
         fit = replace(fit, quick={})
     start = {**fit.start(), **{k: v for k, v in json.loads(a.start.read_text(encoding='utf-8'))['values'].items() if k in {p.id for p in fit.params}}} if a.start else None
@@ -107,8 +109,17 @@ def main(argv=None) -> int:
         begin = start or fit.start()
         fit = fits.tuning(fit, begin)
         start = {p.id: begin[p.id] for p in fit.params}
-    result = fits.run(fit, a.tries, a.seed, a.workers, a.sigma, start=start, say=say)
     out = a.out or recordings.ROOT / 'fits' / a.name
+    if a.wide:
+        result = fits.wide(fit, a.wide, a.tries, a.polish, seed=a.seed, workers=a.workers, start=start, say=say)
+        for i, f in enumerate(result.pop('finalists')):   # (each as `grids --values` takes it)
+            to = out / f'finalist-{i + 1}'
+            to.mkdir(parents=True, exist_ok=True)
+            (to / 'values.json').write_text(json.dumps(f, indent=1), encoding='utf-8')
+            print(f"finalist {i + 1}: loss {f['loss']:.3f}, from search {f['search']}")
+        fit = replace(fit, quick={})
+    else:
+        result = fits.run(fit, a.tries, a.seed, a.workers, a.sigma, start=start, say=say)
     print(report.write(fit, a.name, result, out))
     print(f'{time.time() - t:.0f} s; written to {out}')
     return 0

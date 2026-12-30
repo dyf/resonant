@@ -159,6 +159,17 @@ def test_same_seed_same_values():
     assert a == b
 
 
+def test_a_wide_search_goes_on_from_the_best_of_many():
+    fit, _, takes = known()
+    a, b = (fits.wide(fit, 3, 90, 30, keep=2, seed=5, workers=w, takes=takes) for w in (2, 4))
+    assert a == b   # (however many processes)
+    f = a['finalists']
+    assert len(f) == 2 and f[0]['search'] != f[1]['search'] and f[0]['loss'] <= f[1]['loss']
+    assert (a['loss'], a['values']) == (f[0]['loss'], f[0]['values']) and a['loss'] < a['start']['loss']
+    assert all(x['loss'] <= x['chosen at'] for x in f)
+    assert all(p.low <= x['values'][p.id] <= p.high for x in f for p in fit.params)
+
+
 def test_a_pianos_own_score():
     """what the loss alone doesn't tell of a piano: played by itself it is 0, and each fault is told by its own part"""
     from fit.keys import SECONDS

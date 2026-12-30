@@ -28,6 +28,12 @@ listen to are made so: a script of their own has once played the open hi-hat wit
 `python -m fit vary hihat --strokes open` moves each value on its own, down and up by a tenth of its range (`--by`), and
 says what that does to each part of the loss: which of them the shimmer hangs on, or the pitch.
 
+`--wide 12` is for a fit that one search gets stuck in: 12 searches (`--tries` each) from all over the ranges, on a rough grid
+(the hi-hat's is its live one, 72 cells), then the best few places of each played in full, and the best three of all searched
+on from there (`--polish` tries each). They are written as `finalist-1` to `3`, for `grids --values` to play. Of 44 cymbals
+made at random, the rough grid put the full strokes in much the same order as the fine one (a rank correlation of 0.90) in a
+seventh of the time. A tap was no cheaper, and said next to nothing of the full stroke's pitch.
+
 `--notes` tunes a cymbal by its shape and metal alone, on a tap that rings clean, before the rest is fitted. Under a full
 stroke the metal stretches and its notes move and spread, so that a change of 2 % in its stiffness makes how well they match
 jump about: 2800 tries found nothing.

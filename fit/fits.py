@@ -1,7 +1,7 @@
 """A fit: an instrument's physical values, searched for against recorded strokes of the real thing on the project's own
 engine. The fits themselves are in drums.py, strings.py, cymbals.py and piano.py (all.py has them all)."""
 import os
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -56,6 +56,7 @@ class Fit:
     notes: tuple[str, ...] = ()      # the values that tune a cymbal: its shape, its metal, and which of its notes are struck and heard (`tuning`)
     tap: dict = field(default_factory=dict)        # settings for the tap it is tuned by
     quick: dict = field(default_factory=dict)      # settings for the search alone: a coarser grid
+    rough: dict = field(default_factory=dict)      # settings for a wide search's first stage (`wide`): coarser still
     land: tuple[float, float] | None = None   # a cymbal's middle and radius where strokes land: `strike` radii from it
     judge: str = 'strokes'           # or 'keys': a piano's notes, by more than the loss (keys.py); 'notes': a tapped cymbal's alone
     quiet: tuple[str, ...] = ()      # for 'keys': recordings whose ends have only the recorder's noise
@@ -305,11 +306,85 @@ def run(fit: Fit, evaluations: int, seed: int = 1, workers: int | None = None, s
     total = judge(fit, takes).total
     k = len(fit.strokes)
     with ProcessPoolExecutor(workers, initializer=_begin, initargs=(fit, takes)) as ex:
-        def cost(X):
-            tries = [{p.id: p.value(u) for p, u in zip(fit.params, x)} for x in X]
-            r = list(ex.map(_one, [(i, v) for v in tries for i in range(k)]))
-            return [total(r[k * j:k * j + k]) for j in range(len(X))]
         was = total(list(ex.map(_one, [(i, first) for i in range(k)])))
-        best, loss, made = cma(cost, np.array([p.place(first[p.id]) for p in fit.params]), evaluations, sigma,
-                               size=max(12, 4 + int(3 * np.log(len(fit.params))) * 2), seed=seed, say=say)
+        best, loss, made = cma(_costs(ex, fit, total), np.array([p.place(first[p.id]) for p in fit.params]), evaluations, sigma,
+                               size=_size(fit), seed=seed, say=say)
     return {'values': {p.id: p.value(u) for p, u in zip(fit.params, best)}, 'loss': loss, 'start': {'values': first, 'loss': was}, 'evaluations': made, 'seed': seed}
+
+
+def _size(fit: Fit) -> int:
+    return max(12, 4 + int(3 * np.log(len(fit.params))) * 2)
+
+
+def _costs(ex, fit: Fit, total):
+    """places in the ranges, a row each -> their losses, worked out by a pool's processes (from any thread)"""
+    k = len(fit.strokes)
+
+    def cost(X):
+        tries = [{p.id: p.value(u) for p, u in zip(fit.params, x)} for x in X]
+        r = list(ex.map(_one, [(i, v) for v in tries for i in range(k)]))
+        return [total(r[k * j:k * j + k]) for j in range(len(X))]
+    return cost
+
+
+def _spread(tried: list[tuple[float, np.ndarray]], count: int, apart: float = .1) -> list[np.ndarray]:
+    """the best few places that aren't all one: each at least `apart` from the better ones (root mean square, of the ranges)"""
+    out = []
+    for _, x in sorted(tried, key=lambda t: t[0]):
+        if all(np.sqrt(np.mean((x - y)**2)) >= apart for y in out):
+            out.append(x)
+            if len(out) == count:
+                break
+    return out
+
+
+def wide(fit: Fit, searches: int, evaluations: int, polish: int, keep: int = 3, seed: int = 1, workers: int | None = None, takes=None,
+         start: dict[str, float] | None = None, say=None) -> dict:
+    """A search from many places, for a fit that one search gets stuck in. First `searches` of them on the `rough` grid,
+    `evaluations` tries each: the first from `start`, each other from the best of 60 places anywhere in the ranges. Then the best few
+    places of each are played as they are heard, and the best `keep` of all searched on from, `polish` tries each. What `run`
+    returns, and `finalists`: [{values, loss, search}], best first. The same seed gives the same values."""
+    workers = workers or max(1, (os.cpu_count() or 2) - 4)
+    first = start or fit.start()
+    os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
+    at = np.array([p.place(first[p.id]) for p in fit.params])
+    d, tell = len(at), say or (lambda *_: None)
+    rough, full = replace(fit, quick=fit.rough or fit.quick), replace(fit, quick={})
+    total = judge(fit, takes).total
+    made = [0] * searches
+
+    def search(cost, j):
+        rng = np.random.default_rng((seed, j))
+        tried = []
+
+        def kept(X):
+            f = cost(X)
+            tried.extend((v, x.copy()) for v, x in zip(f, X))
+            made[j] += len(X)
+            return f
+        x = at
+        if j:
+            U = rng.uniform(size=(60, d))
+            x = U[int(np.argmin(kept(U)))]
+        cma(kept, x, evaluations - made[j], .12 if j == 0 else .2, size=_size(fit), seed=seed * 1000 + j,
+            say=lambda _, low: tell(sum(made), low, f'search {j + 1}'))
+        return _spread(tried, 5)
+
+    with ThreadPoolExecutor(searches) as lots:   # (a search only waits for the processes: they all share those)
+        with ProcessPoolExecutor(workers, initializer=_begin, initargs=(rough, takes)) as ex:
+            cost = _costs(ex, rough, total)
+            found = [(j, x) for j, xs in enumerate(lots.map(lambda j: search(cost, j), range(searches))) for x in xs]
+        with ProcessPoolExecutor(workers, initializer=_begin, initargs=(full, takes)) as ex:
+            cost = _costs(ex, full, total)
+            was, *heard = cost(np.array([at, *(x for _, x in found)]))
+            chosen = []
+            for i in np.argsort(heard, kind='stable'):   # (one of each search: two of one are much the same cymbal)
+                if found[i][0] not in [found[k][0] for k in chosen]:
+                    chosen.append(int(i))
+            chosen = chosen[:keep]
+            ends = list(lots.map(lambda n: cma(cost, found[chosen[n]][1], polish, .05, size=_size(fit), seed=seed * 1000 + 500 + n,
+                                               say=lambda m, low: tell(m, low, f'finalist {n + 1}')), range(len(chosen))))
+    named = lambda x: {p.id: p.value(u) for p, u in zip(fit.params, x)}
+    finalists = sorted(({'values': named(x), 'loss': loss, 'search': found[i][0] + 1, 'chosen at': heard[i]} for i, (x, loss, _) in zip(chosen, ends)), key=lambda r: r['loss'])
+    return {**{k: finalists[0][k] for k in ('values', 'loss')}, 'start': {'values': first, 'loss': was},
+            'evaluations': sum(made) + 1 + len(found) + sum(e[2] for e in ends), 'seed': seed, 'finalists': finalists}
