@@ -230,7 +230,8 @@ is filtered and no tone is set: where the cymbals sit is all that differs betwee
   kit together 9.4), 80² 12 ms.
 - **On a CPU** 72², 36 cells a cymbal, is the least, as the crash's, at one long step a sample as a cymbal takes; the air
   between them takes two or more to each. On a Ryzen 9 9900X one native thread plays it at 2.1 times real time (80² 1.8, 88² 1.5) and four
-  at 3.8; a thread of the page's WebAssembly at 1.12, and 1.35 at 40 kHz. Offline renders take 128².
+  at 3.8; a thread of the page's WebAssembly at 1.15, and 1.36 at 40 kHz. Offline renders take 128². The air is a quarter of a step, the
+  bending a fifth: a cell's three quotients come out of one division, and only the cells at the rim do the rim's arithmetic.
 - **Pressed, it hisses:** single floats round each cell's place, the coarser the further it is from 0, so a pair held bent
   1.5 mm against each other never quite stops: 53 dB under a stroke on 128², 63 on 72². So with the rod below where they
   touch, that much counts as silence (`silenceAt` in `runtime/include/resonant/sim.hpp`), and the voice goes to sleep.
@@ -408,9 +409,11 @@ does their pickup and rate conversion, so the page does no per-sample work.
   the least CPU, while there is room; overloaded for three seconds (the busiest thread above 90%, or all of them
   above 85%; the GPU busy for more than 95% of the time, by its own clock where the browser tells it), it steps the busiest piece's grid down, moves it
   (a grid) to the GPU, or lowers the simulation rate, and keeps it so until the engine choice changes. A piece no setting lets a CPU thread play in time is left as it is, and the page says so: on
-  a slower computer, the hi-hat without a GPU. On its smallest grid (72×72) one browser thread of a Ryzen 9 9900X plays it at 1.12 times
-  real time at 48 kHz and 1.35 at 40 kHz. With the whole band ringing at once the threads slow each other, and it manages 0.90 at
-  48 kHz. More threads would do it, as natively, but they need shared memory, which a browser gives only to pages served with two
+  a slower computer, the hi-hat without a GPU. On its smallest grid (72×72) one browser thread of a Ryzen 9 9900X plays it at 1.15 times
+  real time at 48 kHz and 1.36 at 40 kHz. With the whole band ringing at once it manages 0.70 at 48 kHz, and that is not for want of
+  cores or memory: eleven hi-hats with a core each run at about 1.1. But Windows (on its balanced power plan) puts even two busy
+  threads on the two halves of one core, where each gets 0.66, and a page can't choose its cores, as the native engine does. More
+  threads for the hi-hat would do it, as natively, but they need shared memory, which a browser gives only to pages served with two
   headers (cross-origin isolation), never to a file opened from disk.
 - **MIDI:** Connect asks for Web MIDI and plays the kit from an electronic drum kit, by the General MIDI drum
   map: kick, snare and side stick and rim shot, the six tom notes (two to each tom), hi-hat closed, open and
@@ -494,7 +497,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
   the heads are perfectly flexible.
 - The whole kit is about at real time on either engine when everything rings at once (crash, ride, hi-hat,
   snare, toms and kick together): on the GPU the kit's kernel is as slow as its slowest instrument (the
-  cymbals and hi-hat); on the CPU a thread each still contends for memory. Sleeping voices make ordinary
+  cymbals and hi-hat); on the CPU a page's threads share cores (above, Auto). Sleeping voices make ordinary
   playing much cheaper.
 - The snare's wires move up and down only, and lie on the head's own motion: they neither slide along it nor weigh it down between
   strokes. Their buzz changes with how high the bottom head goes, so the page's live snare is darker than an offline render.

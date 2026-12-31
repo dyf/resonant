@@ -34,12 +34,17 @@ add_library(steps OBJECT src/drum_step.cpp src/drum_wires_step.cpp src/string_st
   src/membrane_step.cpp src/cymbal_step.cpp src/hihat_step.cpp src/dsp_blocks.c)
 target_include_directories(steps PRIVATE include)
 if(EMSCRIPTEN)   # (-fno-exceptions for engine.cpp's: every object of a module by the same way)
+  # -fno-finite-math-only: the larger of two numbers by pmax, one machine instruction. Told that no number is ever a NaN, clang takes
+  # WebAssembly's f32x4.max, which browsers build from some eight, to get NaNs right (a tenth of the hi-hat's time, more of the snare's)
   target_compile_options(steps PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math -fno-finite-math-only $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
 else()
   set(KIT_ARCH "x86-64-v3" CACHE STRING "the steps' -march")
   # -mrecip=none: divide exactly. -ffast-math would take the CPU's approximate reciprocal and refine it once, and that
   # differs between CPU models by a last digit or two: 2.5% each of the hi-hat's damping a step (1 / (1 + 1.2e-6))
   target_compile_options(steps PRIVATE -O3 -march=${KIT_ARCH} -ffast-math -mrecip=none)
+endif()
+if(EMSCRIPTEN)   # (the shaped drum has no such choices to make, and its sums are the ones that rounded best)
+  set_source_files_properties(src/membrane_step.cpp PROPERTIES COMPILE_OPTIONS -ffinite-math-only)
 endif()
 target_compile_options(steps PRIVATE -Wall -Wextra -Werror)
 if(SANITIZE)   # (their checks keep clang from vectorizing the loops that ask for it: no matter there)
