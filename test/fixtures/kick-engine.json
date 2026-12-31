@@ -1,1675 +1,1675 @@
 {
  "kick batch 0 (128): front": {
-  "sha": "254c92adf683610f4b0e05c10da781a8",
+  "sha": "1b6e4d26d97b943cad6879fa99dad3f8",
   "n": 128,
-  "peak": 29.228487014770508
+  "peak": 14.09354305267334
  },
  "kick batch 0 (128): holding, beater": {
-  "sha": "e0bc117e1029fa42af24017d74d99fca"
+  "sha": "1038f130466ef012754953d612467239"
  },
  "kick batch 0 (128): inside": {
-  "sha": "9ee4a09206e71dc1c7fb42e674d22596",
+  "sha": "d054b0f2b601dd79d0718e218f016e19",
   "n": 128,
-  "peak": 641.5209350585938
+  "peak": 649.3624267578125
  },
  "kick batch 1 (37): front": {
-  "sha": "be863f58492e8241ea4db7ed5e336974",
+  "sha": "6fb7e4ab3a9b83f28410eac81ab33b85",
   "n": 37,
-  "peak": 28.622177124023438
+  "peak": 20.33965301513672
  },
  "kick batch 1 (37): holding, beater": {
-  "sha": "e90352157e25af30c0a4b9f372acf307"
+  "sha": "409179ad459ce9631375b3f45dc26809"
  },
  "kick batch 1 (37): inside": {
-  "sha": "c69d8078e9c86ec8ffe666173385bbb5",
+  "sha": "d5d9f50f03914e4f14a29312ef44dd08",
   "n": 37,
-  "peak": 771.5716552734375
+  "peak": 735.6541748046875
  },
  "kick batch 10 (512): front": {
-  "sha": "35b76d03bbb6c25fb0dbe8b349734ddd",
+  "sha": "d50a9cd6266c1ae725db1e63178b2445",
   "n": 512,
-  "peak": 0.48746106028556824
+  "peak": 0.20577435195446014
  },
  "kick batch 10 (512): holding, beater": {
-  "sha": "a2719f96d0e0138e5f5ff3a359df1188"
+  "sha": "1151d3d167a10a31fbbb81ad959ed812"
  },
  "kick batch 10 (512): inside": {
-  "sha": "79c4e7480c2404d4120f8538c25f15a1",
+  "sha": "499c081ca87a19a45a0993294ac29c2f",
   "n": 512,
-  "peak": 7.938096523284912
+  "peak": 6.287364482879639
  },
  "kick batch 11 (512): front": {
-  "sha": "b92fd9d270f1b0b2757532dad97eef9e",
+  "sha": "d6285525c43bd1d300ed31fcbc91cc2b",
   "n": 512,
-  "peak": 0.5195549130439758
+  "peak": 0.0602542944252491
  },
  "kick batch 11 (512): holding, beater": {
-  "sha": "79dffa3f9c3d7f2b7b144dff874e81e8"
+  "sha": "ad9cd84868cd5d3ac830be8e1e5e6a8d"
  },
  "kick batch 11 (512): inside": {
-  "sha": "6d143a5c9a6f87cb5ae97fd5d16e0146",
+  "sha": "09055325ddad4e127bc360d2feb9f6a4",
   "n": 512,
-  "peak": 6.276005744934082
+  "peak": 1.5712445974349976
  },
  "kick batch 11 (512): state": {
-  "sha": "d21b13ab6128d5bc767aaad752af8044",
-  "n": 6151,
-  "peak": 318.6981506347656
+  "sha": "99df39acec475d3bcbaedb970e45c18b",
+  "n": 6171,
+  "peak": 325.0405578613281
  },
  "kick batch 12 (512): front": {
-  "sha": "997d54c1a5d96157e2b3420929f5f27c",
+  "sha": "7b6e5a389a5335daa0b2d0e210e6a6f4",
   "n": 512,
-  "peak": 0.260306715965271
+  "peak": 0.05086288973689079
  },
  "kick batch 12 (512): holding, beater": {
-  "sha": "943369f51106b357b4ba275566f59718"
+  "sha": "4f458decb4e027f1dc6f917270eb2915"
  },
  "kick batch 12 (512): inside": {
-  "sha": "2f9f30587afb91215a01fa2dcb8b02c2",
+  "sha": "a0747957c1190ad103f07bfefba9ef9b",
   "n": 512,
-  "peak": 1.760687232017517
+  "peak": 0.38426530361175537
  },
  "kick batch 13 (512): front": {
-  "sha": "630e537e82f41f0838fbbd96c6c79b88",
+  "sha": "1a60fefde7e05ce6659b0b144bff3e7f",
   "n": 512,
-  "peak": 0.15408854186534882
+  "peak": 0.014536541886627674
  },
  "kick batch 13 (512): holding, beater": {
-  "sha": "3f61f73e88e1fd1ca11cc330e1b4c7c4"
+  "sha": "0c1a5af29e67b19a239c93d7cb631677"
  },
  "kick batch 13 (512): inside": {
-  "sha": "2741ffed2c5b50361513a6e22a84cf43",
+  "sha": "c62bd142b628aa567f276bdc64e82ae1",
   "n": 512,
-  "peak": 0.543919026851654
+  "peak": 0.2546123266220093
  },
  "kick batch 14 (700): front": {
-  "sha": "d1032a9d04f2b2db815415428c62e364",
+  "sha": "ee2188168191631a422982bbbfee4139",
   "n": 700,
-  "peak": 0.31846508383750916
+  "peak": 0.09845944494009018
  },
  "kick batch 14 (700): holding, beater": {
-  "sha": "afcca5f2d3d3235b7115e23d8f9b41b4"
+  "sha": "8060383f73090fdb6654f5b57daa91b2"
  },
  "kick batch 14 (700): inside": {
-  "sha": "7009b3bbfbdccb0d279958e1cb777874",
+  "sha": "c44b9062689b91503f219caf335a9f45",
   "n": 700,
-  "peak": 15.448668479919434
+  "peak": 20.723051071166992
  },
  "kick batch 15 (700): front": {
-  "sha": "5677a4229a5daba8154ace811f052b2c",
+  "sha": "264295a5601340fc85f075510fa165f2",
   "n": 700,
-  "peak": 0.1618153303861618
+  "peak": 0.09133752435445786
  },
  "kick batch 15 (700): holding, beater": {
-  "sha": "66fb9f1548c3b978cc24c1b072b6be1b"
+  "sha": "6f31c87c8043d1a132884b473ca390e2"
  },
  "kick batch 15 (700): inside": {
-  "sha": "23e3aa2e834b51636df5a48eb9cbf599",
+  "sha": "a19f2a83f2eef32320a413948c8eed77",
   "n": 700,
-  "peak": 14.682341575622559
+  "peak": 25.48676872253418
  },
  "kick batch 15 (700): state": {
-  "sha": "b19cd17cfb3a7ee47d6a8c2a25b648de",
-  "n": 6151,
-  "peak": 318.6981506347656
+  "sha": "29b61ce72728595b30216f0801ad0d45",
+  "n": 6171,
+  "peak": 325.0405578613281
  },
  "kick batch 16 (700): front": {
-  "sha": "14acbeeb4b11b4613fc5817d5818bcde",
+  "sha": "416c73f192019114f77cdc2b0c3c9136",
   "n": 700,
-  "peak": 0.0933578759431839
+  "peak": 0.08898121863603592
  },
  "kick batch 16 (700): holding, beater": {
-  "sha": "b82efecc5a70d92e97b8dbc488607a64"
+  "sha": "07fb755b60ff93ce7aea2e09e2393552"
  },
  "kick batch 16 (700): inside": {
-  "sha": "d3a146cc66ed674fd413942698788a7c",
+  "sha": "f9e4202da39ef4c83cb95bf71539ead4",
   "n": 700,
-  "peak": 2.0862605571746826
+  "peak": 26.50933265686035
  },
  "kick batch 17 (700): front": {
-  "sha": "eb44136cf8eda35e64b3c24e1fa4e117",
+  "sha": "7d7d42f8c0bdd91456adf49facff6fb2",
   "n": 700,
-  "peak": 0.266086608171463
+  "peak": 0.06074142828583717
  },
  "kick batch 17 (700): holding, beater": {
-  "sha": "9dda85b0eb8ffecd68c3967dcfb4ba8d"
+  "sha": "91ea56d4d60770c402a0118c19df0a35"
  },
  "kick batch 17 (700): inside": {
-  "sha": "f2f8a4c136f259fc14d82ffdbb9673ec",
+  "sha": "05806e1c626dbb06a8e188c232eb478e",
   "n": 700,
-  "peak": 17.242618560791016
+  "peak": 18.547927856445312
  },
  "kick batch 18 (333): front": {
-  "sha": "9e7ac3d209ec4aa6184e7a5cb791656f",
+  "sha": "acfc0571c4ec81feef8bdb479515e082",
   "n": 333,
-  "peak": 492.99676513671875
+  "peak": 467.7274169921875
  },
  "kick batch 18 (333): holding, beater": {
-  "sha": "3dae47066639b785079e4c052ed12161"
+  "sha": "0cd927fa938312473548b5b5264d5745"
  },
  "kick batch 18 (333): inside": {
-  "sha": "85581578e14d27e2c056e9bc55c1737b",
+  "sha": "f4a453a66a30dc27f7982ff59e07ce2d",
   "n": 333,
-  "peak": 702.2872314453125
+  "peak": 541.7367553710938
  },
  "kick batch 19 (333): front": {
-  "sha": "140b259b434e6e9d76953b90ed43251d",
+  "sha": "83fecae2e7704086755ce3caebf6370b",
   "n": 333,
-  "peak": 254.16786193847656
+  "peak": 80.8835220336914
  },
  "kick batch 19 (333): holding, beater": {
-  "sha": "f958c5e699c155e31e80983acdd7ae08"
+  "sha": "1e47775e170c6bb153e7439026a348f9"
  },
  "kick batch 19 (333): inside": {
-  "sha": "9c2781a2cdbf00cc3e79be7c7d065950",
+  "sha": "c853374a07833685d708271ecf870c16",
   "n": 333,
-  "peak": 295.7362976074219
+  "peak": 134.04856872558594
  },
  "kick batch 19 (333): state": {
-  "sha": "b9eae8b5cc890036b2fadf3fcfe266a6",
-  "n": 6148,
-  "peak": 455.0315856933594
+  "sha": "add5916b63394ed96b50f0c0a9ab54bb",
+  "n": 6166,
+  "peak": 415.9577331542969
  },
  "kick batch 2 (4096): front": {
-  "sha": "95dec61c2ac75cb02e4face047aa4cfa",
+  "sha": "487e6383bec2cb02f99702e7bd6297a3",
   "n": 4096,
-  "peak": 16.714675903320312
+  "peak": 15.228019714355469
  },
  "kick batch 2 (4096): holding, beater": {
-  "sha": "9678f30af33f4e91ca07dfc8aad6aff3"
+  "sha": "2965233ae5dc2183b3e73e5dc2514f16"
  },
  "kick batch 2 (4096): inside": {
-  "sha": "b9a5e5a673275ff32fa706aac126b6f8",
+  "sha": "3bc714a3986fa2a59aba95467170326c",
   "n": 4096,
-  "peak": 741.5240478515625
+  "peak": 769.4168090820312
  },
  "kick batch 20 (333): front": {
-  "sha": "dfed86078a2656d91f0190371cd81b3f",
+  "sha": "328efcb6e5d5b058959cf6f8c74ddb36",
   "n": 333,
-  "peak": 116.82880401611328
+  "peak": 14.296795845031738
  },
  "kick batch 20 (333): holding, beater": {
-  "sha": "be527df5c94c6d7daea5540c011ba460"
+  "sha": "dd4850e6d486a5801f2869387dbbb1e7"
  },
  "kick batch 20 (333): inside": {
-  "sha": "6a95f6969b516a82541d2dc31156c603",
+  "sha": "9ca5e304dc92876848b0b4879eb533ff",
   "n": 333,
-  "peak": 122.0387954711914
+  "peak": 46.6154899597168
  },
  "kick batch 21 (333): front": {
-  "sha": "ea99b3df148f54a40324987bf1c576aa",
+  "sha": "d5c5761fc984151a2efcf976af4c1a5e",
   "n": 333,
-  "peak": 47.84999465942383
+  "peak": 2.745204448699951
  },
  "kick batch 21 (333): holding, beater": {
-  "sha": "b05ad488ed5d5d5433b2536ed77096fa"
+  "sha": "d4b5ecb18b6f25e2886eefc768ca3b28"
  },
  "kick batch 21 (333): inside": {
-  "sha": "25c57f7cb7a59e135cfcda27a42de221",
+  "sha": "129276ed1c09cb0846e25d8afe263ded",
   "n": 333,
-  "peak": 50.79486083984375
+  "peak": 49.97931671142578
  },
  "kick batch 22 (333): front": {
-  "sha": "ce90679210c575bb6266fe26d4d20e5b",
+  "sha": "68bd9ed016988ad7a793f6516560a6b8",
   "n": 333,
-  "peak": 22.82854652404785
+  "peak": 0.8101840019226074
  },
  "kick batch 22 (333): holding, beater": {
-  "sha": "7fba1a77ee16a3ca9eb65544fa8ef733"
+  "sha": "091c8b533c2f8adcb54a77ed174fbd4a"
  },
  "kick batch 22 (333): inside": {
-  "sha": "e5330ee4a2671c506481e065d5182b9b",
+  "sha": "446afd50377d936b58253d841d64f99b",
   "n": 333,
-  "peak": 22.49829864501953
+  "peak": 32.33559036254883
  },
  "kick batch 23 (333): front": {
-  "sha": "e1e96d08dd593189ab39f8bffb510060",
+  "sha": "06c14968530d186e254a86c5129d0059",
   "n": 333,
-  "peak": 7.341372966766357
+  "peak": 0.4192642867565155
  },
  "kick batch 23 (333): holding, beater": {
-  "sha": "7a5d2a40a28ada14da9c36a69bf8cbba"
+  "sha": "5d46472a552d6736d8f48075a564cf07"
  },
  "kick batch 23 (333): inside": {
-  "sha": "5f0b0d0a7b4cf4d8877481810f66019b",
+  "sha": "b25064a91d6ee0be44d157ea429443fd",
   "n": 333,
-  "peak": 6.515291690826416
+  "peak": 31.43431282043457
  },
  "kick batch 23 (333): state": {
-  "sha": "5a24846e971cec42f3efd66f340b0426",
-  "n": 6148,
-  "peak": 455.0315856933594
+  "sha": "a9139bc391ee36c840804c0b6abdce5c",
+  "n": 6166,
+  "peak": 415.9577331542969
  },
  "kick batch 24 (128): front": {
-  "sha": "62009df82db0911028830cd827e2a4c2",
+  "sha": "8817187f431b96248be7b773b1b1cab9",
   "n": 128,
-  "peak": 10.402750968933105
+  "peak": 7.360494613647461
  },
  "kick batch 24 (128): holding, beater": {
-  "sha": "985415aef5c0255f96723e9bedcd9619"
+  "sha": "2f041adbd6307b2de4e816d3449febdb"
  },
  "kick batch 24 (128): inside": {
-  "sha": "b0f106eab5379ca86e520cc2ff751be8",
+  "sha": "3ed2c077907d893fbb6501bce1f5e1bb",
   "n": 128,
-  "peak": 92.76000213623047
+  "peak": 162.77992248535156
  },
  "kick batch 25 (128): front": {
-  "sha": "f5183de4d65e5e4b06edfdb57ead428d",
+  "sha": "f52b0fefcea0a0219e034a12f1f98a07",
   "n": 128,
-  "peak": 9.705565452575684
+  "peak": 5.788769245147705
  },
  "kick batch 25 (128): holding, beater": {
-  "sha": "c8c6e3d2715c6d4c5bb50a84bd206c80"
+  "sha": "e1869ff4d088e5974637e4244944eb38"
  },
  "kick batch 25 (128): inside": {
-  "sha": "53b0ead98adebcb96dd4e33a6374f078",
+  "sha": "d34b0c4dba08258954671d8794265ea4",
   "n": 128,
-  "peak": 197.4832763671875
+  "peak": 147.3254852294922
  },
  "kick batch 26 (128): front": {
-  "sha": "95ee890d9cac02be6737ef8970ba07ff",
+  "sha": "89eddddd268c2627da462e3f5da10746",
   "n": 128,
-  "peak": 3.407283067703247
+  "peak": 2.0653743743896484
  },
  "kick batch 26 (128): holding, beater": {
-  "sha": "c0f1dc10806b3fb686e174f58935eaf0"
+  "sha": "694c51bb86d23e3d920c0953995c760a"
  },
  "kick batch 26 (128): inside": {
-  "sha": "d7e8641fe459f7b51222a106542f42ad",
+  "sha": "a68c40aac0d85dd2780ad1bfa786e083",
   "n": 128,
-  "peak": 188.39488220214844
+  "peak": 232.30189514160156
  },
  "kick batch 27 (128): front": {
-  "sha": "53124a3faaa5793db71c57cc643919ca",
+  "sha": "cdd7a64d029c4d3f68bb0a88b3148b58",
   "n": 128,
-  "peak": 4.989504814147949
+  "peak": 1.3721352815628052
  },
  "kick batch 27 (128): holding, beater": {
-  "sha": "e2b0173da67137420bd2b7b4d32a63cd"
+  "sha": "03f32451f5975aab33561d084a7b344e"
  },
  "kick batch 27 (128): inside": {
-  "sha": "140c976870e43196d4967e07c40cfd4d",
+  "sha": "23377c21ac37ab3d609703d8d158f252",
   "n": 128,
-  "peak": 103.92377471923828
+  "peak": 235.319580078125
  },
  "kick batch 27 (128): state": {
-  "sha": "887a668675a7709902e82637f7fed13c",
-  "n": 6148,
-  "peak": 455.0315856933594
+  "sha": "8920d5efbdf32bf8b3fe67bac88049de",
+  "n": 6166,
+  "peak": 415.9577331542969
  },
  "kick batch 28 (1024): front": {
-  "sha": "fffae5f9ee56a199826dfb1baf7935d2",
+  "sha": "ca0dc9991073dc6d9feef529e9b6e2ae",
   "n": 1024,
-  "peak": 39.287906646728516
+  "peak": 25.78217124938965
  },
  "kick batch 28 (1024): holding, beater": {
-  "sha": "ddcf01994ee79ab83cb62c5d8e66dbfd"
+  "sha": "7ea2b855ab3226ef24826154d42f19ed"
  },
  "kick batch 28 (1024): inside": {
-  "sha": "1722c906e32b0bbf44e95028fba61114",
+  "sha": "1d94dac40f2f9f161a6d71bfb15730ac",
   "n": 1024,
-  "peak": 609.7802124023438
+  "peak": 729.6577758789062
  },
  "kick batch 29 (1024): front": {
-  "sha": "efc997539da282b98c242280ae2dfe3f",
+  "sha": "7cc611d163b842406960707e75c75008",
   "n": 1024,
-  "peak": 3.783132314682007
+  "peak": 8.590478897094727
  },
  "kick batch 29 (1024): holding, beater": {
-  "sha": "bffbf244cf917cf09bb0791e8577023d"
+  "sha": "6bc0c19f4c9cbbe15dc84ddc95bd28d9"
  },
  "kick batch 29 (1024): inside": {
-  "sha": "61717223949d581c0d3f6344f34313bd",
+  "sha": "86c953a777815f108a412769c3e91601",
   "n": 1024,
-  "peak": 75.22576904296875
+  "peak": 288.4208984375
  },
  "kick batch 3 (5000): front": {
-  "sha": "50a4b516a51887b7b55bfbc292e3890b",
+  "sha": "e40e6f036a440a01fc6d7edeff667753",
   "n": 5000,
-  "peak": 0.5361379981040955
+  "peak": 1.0951921939849854
  },
  "kick batch 3 (5000): holding, beater": {
-  "sha": "398aa89f032f363e68fd4dc9dccdd953"
+  "sha": "3319f5a805612f3971e8f890c20b4868"
  },
  "kick batch 3 (5000): inside": {
-  "sha": "dcbb83dd1cab2cda5787f6275409e172",
+  "sha": "9d4bba95c642422566321da876bf9bbb",
   "n": 5000,
-  "peak": 31.650680541992188
+  "peak": 96.20645904541016
  },
  "kick batch 3 (5000): state": {
-  "sha": "1725356353615f750c9cae80ca21a878",
-  "n": 6151,
-  "peak": 318.6981506347656
+  "sha": "2622c4cc981710b53819eaef2d66eed1",
+  "n": 6171,
+  "peak": 328.0585021972656
  },
  "kick batch 30 (1024): front": {
-  "sha": "d2e16d0c72f2df3b313dd16bd546357c",
+  "sha": "55e2b1b166d960475923714e7b095f0c",
   "n": 1024,
-  "peak": 0.8798992037773132
+  "peak": 1.4189064502716064
  },
  "kick batch 30 (1024): holding, beater": {
-  "sha": "b669bc326f9a301eb52516f210a95f5a"
+  "sha": "fe3ad06b72298538a6a9791e07e658be"
  },
  "kick batch 30 (1024): inside": {
-  "sha": "efe794d846de406059c4fd14f4e4aa5b",
+  "sha": "47d7dd7d161f9e0f46dfa04f9524b953",
   "n": 1024,
-  "peak": 59.41265869140625
+  "peak": 228.71282958984375
  },
  "kick batch 4 (1): front": {
-  "sha": "807121a20c822f182f24ea5872bce3bc",
+  "sha": "a40e2bb95120ad8a8269f41219e2303e",
   "n": 1,
-  "peak": 0.011346282437443733
+  "peak": 0.03693288564682007
  },
  "kick batch 4 (1): holding, beater": {
-  "sha": "b3e63e45f5fd467a04f4fd23f40beabd"
+  "sha": "5451d1e663be743c07263cb78b490937"
  },
  "kick batch 4 (1): inside": {
-  "sha": "74743df1a7403ab7c622df1f154541ef",
+  "sha": "c1e19343f25741dd0f92d9a6660f2827",
   "n": 1,
-  "peak": 4.721859455108643
+  "peak": 4.785743713378906
  },
  "kick batch 5 (256): front": {
-  "sha": "f5f056d0afce0e043afcade8acf7b74a",
+  "sha": "37c0aaca13f67acf308407ebcf62a9fa",
   "n": 256,
-  "peak": 0.1886865198612213
+  "peak": 0.09456422179937363
  },
  "kick batch 5 (256): holding, beater": {
-  "sha": "8f1f8c18b941da927640b9b69077532f"
+  "sha": "52d38fdfc57b7d287205e60e9f1775d0"
  },
  "kick batch 5 (256): inside": {
-  "sha": "8ae276d0a6662d89411a589d5450b836",
+  "sha": "e1ca691cd783ec2cba4e4fbd1ff88c55",
   "n": 256,
-  "peak": 14.150070190429688
+  "peak": 17.28172492980957
  },
  "kick batch 6 (256): front": {
-  "sha": "f53986aafe8a307ee707064bf943fa15",
+  "sha": "f562bb9772e4f691f038e78c0a6f9258",
   "n": 256,
-  "peak": 0.05372927337884903
+  "peak": 0.0920068621635437
  },
  "kick batch 6 (256): holding, beater": {
-  "sha": "6c414b66e0a29dafc0bb37c12cfc44f0"
+  "sha": "f475e29f6480120f79bfb127a8c735ac"
  },
  "kick batch 6 (256): inside": {
-  "sha": "66af4ba004b3f06480a49fa8031eed5b",
+  "sha": "b52344bbeb5ffa1a12698c9e3ec7eac1",
   "n": 256,
-  "peak": 13.967144012451172
+  "peak": 19.885528564453125
  },
  "kick batch 7 (256): front": {
-  "sha": "bbbb17bbc3d65a623ffbac14ed052804",
+  "sha": "cc1fce4983c75702dc65126afb45bb97",
   "n": 256,
-  "peak": 0.06685614585876465
+  "peak": 0.05411157384514809
  },
  "kick batch 7 (256): holding, beater": {
-  "sha": "c93e44832d2388e5d465b8460fbb10c8"
+  "sha": "706b5ce67612f7e30f9e8c460b3c0a3f"
  },
  "kick batch 7 (256): inside": {
-  "sha": "68df718e39e93f8c0923f63c69aa3f65",
+  "sha": "b271520d0cb7953026b5e66b5d68d6d5",
   "n": 256,
-  "peak": 7.168403625488281
+  "peak": 15.121753692626953
  },
  "kick batch 7 (256): state": {
-  "sha": "56402612dd17c11c5646d71044b600d0",
-  "n": 6151,
-  "peak": 318.6981506347656
+  "sha": "42fb839194ec200c8482e9be04c59ddc",
+  "n": 6171,
+  "peak": 328.0585021972656
  },
  "kick batch 8 (512): front": {
-  "sha": "5215c58da9a41481a22c197cff6553c5",
+  "sha": "2b701a3729c12faa071c1a0b93e44528",
   "n": 512,
-  "peak": 5.067983150482178
+  "peak": 3.7103371620178223
  },
  "kick batch 8 (512): holding, beater": {
-  "sha": "61377d3ef73a93fc078f6bd948592b01"
+  "sha": "56a7bc80eeb75ad9238823508789bb48"
  },
  "kick batch 8 (512): inside": {
-  "sha": "23a9459d57e0695dd4ccde831efcc765",
+  "sha": "1acce359e5e4a03058926fdbe6a227f8",
   "n": 512,
-  "peak": 62.28624725341797
+  "peak": 134.7311248779297
  },
  "kick batch 9 (512): front": {
-  "sha": "9ac239b9a01c48b2c26855fdc2b2469b",
+  "sha": "6810e645977f1f4ab41833815b9c7882",
   "n": 512,
-  "peak": 1.2247682809829712
+  "peak": 0.8185806274414062
  },
  "kick batch 9 (512): holding, beater": {
-  "sha": "7809c6ff375ca4fc62bd85d97b29c133"
+  "sha": "37f083467ea1997404e21ebb201f5d23"
  },
  "kick batch 9 (512): inside": {
-  "sha": "01f54becb44698531d92c95d25860fb1",
+  "sha": "76a29830f9497cbbce73511c71620c0e",
   "n": 512,
-  "peak": 45.72199249267578
+  "peak": 15.10877799987793
  },
  "kick: field": {
-  "sha": "89aefa3a2690c90b15345d6582e7b109",
+  "sha": "d4c9f05c073eb0479ea02d3139572689",
   "n": 2472,
-  "peak": 0.004142133053392172
+  "peak": 0.0023267341312021017
  },
  "kick: loaded": {
-  "sha": "76d8033a433a8d253bcf9d374b6a9b32",
-  "n": 6151,
-  "peak": 318.6981506347656
+  "sha": "3818c241aa7f807a55ac403b570d3595",
+  "n": 6171,
+  "peak": 328.0585021972656
  },
  "kick: reset": {
-  "sha": "79b23dc2aadc21d87377b50f43ebea9d",
-  "n": 6148,
-  "peak": 455.0315856933594
+  "sha": "9b2a74e929bbaae172a5cb9c5bae3ed0",
+  "n": 6166,
+  "peak": 415.9577331542969
  },
  "kick: retuned": {
-  "sha": "94b94955bd215914119589e3edb07765",
-  "n": 6148,
-  "peak": 455.0315856933594
+  "sha": "109f96c78f78914ae39a92cad9fad786",
+  "n": 6166,
+  "peak": 415.9577331542969
  },
  "snare batch 0 (128): front": {
-  "sha": "c8b664642853e56db223d515fcf8f246",
+  "sha": "149b7fce8ce820bdf24bbff019c2f835",
   "n": 128,
-  "peak": 9.863349914550781
+  "peak": 7.384729862213135
  },
  "snare batch 0 (128): holding, beater": {
-  "sha": "07eeb43b629c5590391b680bc886dc93"
+  "sha": "1c13ce6f1c5429a86b7b52e20d4f4b2f"
  },
  "snare batch 0 (128): inside": {
-  "sha": "cb3d29ef5ae99b3e8b40da025991e931",
+  "sha": "4fac5e297dc77da33e98a55e09f49eb8",
   "n": 128,
-  "peak": 1125.12109375
+  "peak": 843.9991455078125
  },
  "snare batch 1 (37): front": {
-  "sha": "b789296ab521e20911a76fe2c6baaebe",
+  "sha": "fa2a5d0b6920f5b7013fe8ad5564d697",
   "n": 37,
-  "peak": 9.785400390625
+  "peak": 3.096234083175659
  },
  "snare batch 1 (37): holding, beater": {
-  "sha": "61f4a535628168bc8494b71a1bba4e5e"
+  "sha": "958a4f464cc571c11d7352f062e043a0"
  },
  "snare batch 1 (37): inside": {
-  "sha": "ebc2b9f2be9ef30d5e7a50837c27fd0b",
+  "sha": "fcb176cf16a6ba096e5b8de7fc525c7b",
   "n": 37,
-  "peak": 482.62091064453125
+  "peak": 358.1228942871094
  },
  "snare batch 10 (512): front": {
-  "sha": "6e61cbd87bfa77b28c84ab120ce4088f",
+  "sha": "a1118d68bee183cb463246ec22bd6476",
   "n": 512,
-  "peak": 0.3855314254760742
+  "peak": 0.1545998752117157
  },
  "snare batch 10 (512): holding, beater": {
-  "sha": "5d8f693eafce34b6fd2a5a8e00ed11b7"
+  "sha": "de6649325bfe1a3cd0ca8c321badf0e7"
  },
  "snare batch 10 (512): inside": {
-  "sha": "eb89a7edd5188e10099a2001ff512bb0",
+  "sha": "70a02133a1eee4ef9acbd269f961f11e",
   "n": 512,
-  "peak": 55.57429504394531
+  "peak": 40.53002166748047
  },
  "snare batch 11 (512): front": {
-  "sha": "fbba3b56ca1d6be6fdffc42c634afaad",
+  "sha": "f0ec05909830183cd95d005fc4e1ce6c",
   "n": 512,
-  "peak": 0.5087063908576965
+  "peak": 0.1494091898202896
  },
  "snare batch 11 (512): holding, beater": {
-  "sha": "7c07f4da30563bcdbe306bc578ee40b3"
+  "sha": "f1b05c1b7a097559c4465f9c0ed62348"
  },
  "snare batch 11 (512): inside": {
-  "sha": "3f059a6e887d5c9330f4e6ce21bd94e8",
+  "sha": "ac60da963622198df492a40e76e9f4a4",
   "n": 512,
-  "peak": 53.37800216674805
+  "peak": 43.2344856262207
  },
  "snare batch 11 (512): state": {
-  "sha": "73c890dbcbc09ec2bb291d2fd2232dfa",
-  "n": 18495,
-  "peak": 89.41422271728516
+  "sha": "93b117edd7f66802c9c2897e07849bb8",
+  "n": 19091,
+  "peak": 117
  },
  "snare batch 12 (512): front": {
-  "sha": "35fe219af9aa70ae2a61161047e07c1c",
+  "sha": "02fb107a792ac3967dece64a03210941",
   "n": 512,
-  "peak": 0.3031141459941864
+  "peak": 0.12363541126251221
  },
  "snare batch 12 (512): holding, beater": {
-  "sha": "b3e8f60790e0eb21d29630956a3a2501"
+  "sha": "79849f3728e2cf7972611c626e4777e6"
  },
  "snare batch 12 (512): inside": {
-  "sha": "81c3274d820e87d1c03a05f5b73496cc",
+  "sha": "dc40a6c17d6830e3edea5c293018c0fe",
   "n": 512,
-  "peak": 56.52384948730469
+  "peak": 43.19974136352539
  },
  "snare batch 13 (512): front": {
-  "sha": "96b4cf022f8fa81cf4411abdedb58b3d",
+  "sha": "0aebf119143ef0db9b6a27aee5e6d7a9",
   "n": 512,
-  "peak": 0.2732556164264679
+  "peak": 0.10457827150821686
  },
  "snare batch 13 (512): holding, beater": {
-  "sha": "f164728df28f60c3d7a23150dd2956c1"
+  "sha": "9a7c8b9056fea3cd56e07e32fa992600"
  },
  "snare batch 13 (512): inside": {
-  "sha": "c85df241feeb25e87b7de2c473330aed",
+  "sha": "aa910ea5b6757bd3785035ab69e205b5",
   "n": 512,
-  "peak": 55.76764678955078
+  "peak": 42.38501739501953
  },
  "snare batch 14 (700): front": {
-  "sha": "ce729fa786de41be6d3182f699aa2be1",
+  "sha": "3d9ade1160af12753ab027704d2ed16c",
   "n": 700,
-  "peak": 1.010014533996582
+  "peak": 1.1856491565704346
  },
  "snare batch 14 (700): holding, beater": {
-  "sha": "a1f862311ace6708e9d103c8fcce91e6"
+  "sha": "db26ea90d8b3d4f34b5c59f245d33b18"
  },
  "snare batch 14 (700): inside": {
-  "sha": "5ddcf07e23a28273a0fd7eb0348b42f3",
+  "sha": "93a45372b81498be7eb0fc301682b56e",
   "n": 700,
-  "peak": 55.54191970825195
+  "peak": 40.593929290771484
  },
  "snare batch 15 (700): front": {
-  "sha": "0506acde67754ac6899ab471e39151c9",
+  "sha": "2bd7f9013c76c241612f16f33be72a96",
   "n": 700,
-  "peak": 0.5453066229820251
+  "peak": 0.6264294385910034
  },
  "snare batch 15 (700): holding, beater": {
-  "sha": "a1f862311ace6708e9d103c8fcce91e6"
+  "sha": "db26ea90d8b3d4f34b5c59f245d33b18"
  },
  "snare batch 15 (700): inside": {
-  "sha": "a18869260f85d781b6173a3496a0a451",
+  "sha": "eced8d122e388a170cc440c3779311e3",
   "n": 700,
-  "peak": 29.601673126220703
+  "peak": 17.902729034423828
  },
  "snare batch 15 (700): state": {
-  "sha": "7ba56b1d0bf0d48013ff24c0f31afe15",
-  "n": 18495,
-  "peak": 102
+  "sha": "4df85b199069b819ad1736dff7a9e71a",
+  "n": 19091,
+  "peak": 147
  },
  "snare batch 16 (700): front": {
-  "sha": "93e78b14d8ceb172b4359bfe08948130",
+  "sha": "2326c5c4543934b88fa920834e3f6535",
   "n": 700,
-  "peak": 0.4987404942512512
+  "peak": 0.575630784034729
  },
  "snare batch 16 (700): holding, beater": {
-  "sha": "a1f862311ace6708e9d103c8fcce91e6"
+  "sha": "db26ea90d8b3d4f34b5c59f245d33b18"
  },
  "snare batch 16 (700): inside": {
-  "sha": "77e5bee7914e8f2e85a1d36f4ce3b62c",
+  "sha": "ecea6a34dd0233af213dd3ec0f1d342c",
   "n": 700,
-  "peak": 22.766944885253906
+  "peak": 18.55799674987793
  },
  "snare batch 17 (700): front": {
-  "sha": "4950c2be1a42aa54fbb64a936d5138c9",
+  "sha": "508d7b6e845ac53857ee248af563faa3",
   "n": 700,
-  "peak": 0.39512959122657776
+  "peak": 0.37031492590904236
  },
  "snare batch 17 (700): holding, beater": {
-  "sha": "a1f862311ace6708e9d103c8fcce91e6"
+  "sha": "db26ea90d8b3d4f34b5c59f245d33b18"
  },
  "snare batch 17 (700): inside": {
-  "sha": "6c73f995ff641ea6a02259e9a20da975",
+  "sha": "3ee23d149c5cc51b8b0378db0654c6a3",
   "n": 700,
-  "peak": 16.644115447998047
+  "peak": 10.551301956176758
  },
  "snare batch 18 (333): front": {
-  "sha": "6465e01da34bfd7ac0e7b42fff188e1d",
+  "sha": "f944a6a469a77b78a6538fc3ef85eb56",
   "n": 333,
-  "peak": 0.8529151082038879
+  "peak": 0.6405202746391296
  },
  "snare batch 18 (333): holding, beater": {
-  "sha": "a1f862311ace6708e9d103c8fcce91e6"
+  "sha": "db26ea90d8b3d4f34b5c59f245d33b18"
  },
  "snare batch 18 (333): inside": {
-  "sha": "6f6694a9d9d43a7f5c60545a238be648",
+  "sha": "79bd99d2e676df23f653bcf3f27dc9ed",
   "n": 333,
-  "peak": 11.2601318359375
+  "peak": 4.819936752319336
  },
  "snare batch 19 (333): front": {
-  "sha": "1545a041c2761ef0e2b838e2e7a198e9",
+  "sha": "b14baff8197d2825b07b63f9bc3b061f",
   "n": 333,
-  "peak": 0.6774245500564575
+  "peak": 0.5119295716285706
  },
  "snare batch 19 (333): holding, beater": {
-  "sha": "a1f862311ace6708e9d103c8fcce91e6"
+  "sha": "db26ea90d8b3d4f34b5c59f245d33b18"
  },
  "snare batch 19 (333): inside": {
-  "sha": "f2a90f5cfd64c3463e34fb1dc17e649f",
+  "sha": "8a0a49dcc2ffac93e23b5f4248867600",
   "n": 333,
-  "peak": 8.655098915100098
+  "peak": 4.754214763641357
  },
  "snare batch 19 (333): state": {
-  "sha": "495333463a944d6cc6de8760d516cad0",
-  "n": 11025,
-  "peak": 353.5880432128906
+  "sha": "38a332497d03d24ccaaabd346ba38a90",
+  "n": 11136,
+  "peak": 360.9073486328125
  },
  "snare batch 2 (4096): front": {
-  "sha": "9c46f8db6c91cefea70925c6863c4aa2",
+  "sha": "633d07ce18f800682074912946eda5c6",
   "n": 4096,
-  "peak": 22.87342071533203
+  "peak": 18.402515411376953
  },
  "snare batch 2 (4096): holding, beater": {
-  "sha": "5e905f20c6a9ff292e0d1054d574492b"
+  "sha": "5433f76f67163e4b717ddc7672879a37"
  },
  "snare batch 2 (4096): inside": {
-  "sha": "3e57f811db72ea6f73c24e34b4e1d54c",
+  "sha": "3d5e2795d93e849f0283960c90b9a968",
   "n": 4096,
-  "peak": 563.7682495117188
+  "peak": 423.64990234375
  },
  "snare batch 20 (333): front": {
-  "sha": "44eadd6ac4517c0778ab15f29a084256",
+  "sha": "96f5cca6eba9d11ea136e029364bb054",
   "n": 333,
-  "peak": 0.6210533976554871
+  "peak": 0.4505719542503357
  },
  "snare batch 20 (333): holding, beater": {
-  "sha": "a1f862311ace6708e9d103c8fcce91e6"
+  "sha": "db26ea90d8b3d4f34b5c59f245d33b18"
  },
  "snare batch 20 (333): inside": {
-  "sha": "68deaf5e0f95123de6c3359856d0e07c",
+  "sha": "4a2f076416518b1c60cdfbe2e7002fd6",
   "n": 333,
-  "peak": 8.785146713256836
+  "peak": 3.7883834838867188
  },
  "snare batch 21 (333): front": {
-  "sha": "b0f97e164f22faa6eb0e9fa58b30426f",
+  "sha": "b9e5c140d129f38d9c347e98b08bf4e0",
   "n": 333,
-  "peak": 0.5353972315788269
+  "peak": 0.39864426851272583
  },
  "snare batch 21 (333): holding, beater": {
-  "sha": "a1f862311ace6708e9d103c8fcce91e6"
+  "sha": "db26ea90d8b3d4f34b5c59f245d33b18"
  },
  "snare batch 21 (333): inside": {
-  "sha": "c193f4e14db1d3d1113afde3d62b7a21",
+  "sha": "91f0f92b22f07dca3079c80e742f8ded",
   "n": 333,
-  "peak": 6.5554351806640625
+  "peak": 2.8843095302581787
  },
  "snare batch 22 (333): front": {
-  "sha": "e1a05036dce7c2c6ccd4952662adc6e4",
+  "sha": "e17ea701b21d3463181b5e9a812178e4",
   "n": 333,
-  "peak": 0.32963722944259644
+  "peak": 0.33564940094947815
  },
  "snare batch 22 (333): holding, beater": {
-  "sha": "a1f862311ace6708e9d103c8fcce91e6"
+  "sha": "db26ea90d8b3d4f34b5c59f245d33b18"
  },
  "snare batch 22 (333): inside": {
-  "sha": "8d2c55561b3591ad0f5acc6949c81222",
+  "sha": "fe7515aa864ed84d40eba93f2bc98986",
   "n": 333,
-  "peak": 4.226494789123535
+  "peak": 4.745426654815674
  },
  "snare batch 23 (333): front": {
-  "sha": "f20ad4ec057d24bfc4bc4c5e78a46c88",
+  "sha": "168ba5ec31138e7f2d1f66f4cb966934",
   "n": 333,
-  "peak": 0.2954413890838623
+  "peak": 0.40363067388534546
  },
  "snare batch 23 (333): holding, beater": {
-  "sha": "a1f862311ace6708e9d103c8fcce91e6"
+  "sha": "db26ea90d8b3d4f34b5c59f245d33b18"
  },
  "snare batch 23 (333): inside": {
-  "sha": "8d27af716604f2e6764bbd88ec7a45c7",
+  "sha": "66dcb846d1f02d7fdbadbf97863a9fe8",
   "n": 333,
-  "peak": 5.616028308868408
+  "peak": 3.824467420578003
  },
  "snare batch 23 (333): state": {
-  "sha": "3ded8f86076c2d553065ff1bcd1a701c",
-  "n": 11025,
-  "peak": 353.5880432128906
+  "sha": "8a40fc05ab6ddf3ccab47820d3fb812b",
+  "n": 11136,
+  "peak": 360.9073486328125
  },
  "snare batch 24 (128): front": {
-  "sha": "44260b9d93ed2a1a3a40a3f57db8db90",
+  "sha": "a2a1cf5bdd6504335f260e6b3dd6e22a",
   "n": 128,
-  "peak": 35.84502410888672
+  "peak": 28.439550399780273
  },
  "snare batch 24 (128): holding, beater": {
-  "sha": "2bb666194b707db558f92f6decb49c2d"
+  "sha": "21c34d3a63a03ce5126219faef56542e"
  },
  "snare batch 24 (128): inside": {
-  "sha": "ca81cd85d469efa928fe6c5aca359cdd",
+  "sha": "328db40a3a35b5f6f9fe593abdce1e15",
   "n": 128,
-  "peak": 296.0555419921875
+  "peak": 211.96908569335938
  },
  "snare batch 25 (128): front": {
-  "sha": "c97b9dcee1f7f3046e19516282ba673a",
+  "sha": "5849929a2bec61e70631def9d6584f58",
   "n": 128,
-  "peak": 37.90150451660156
+  "peak": 30.206829071044922
  },
  "snare batch 25 (128): holding, beater": {
-  "sha": "9d06e5e02db2c149ebec14c7abb94062"
+  "sha": "34e2bd4a7ba2e631a0876c60a8dd9444"
  },
  "snare batch 25 (128): inside": {
-  "sha": "896899976d8f1e04bfad71d9c75842ae",
+  "sha": "766793d317e5c372a94a37eb30f79ce3",
   "n": 128,
-  "peak": 134.23309326171875
+  "peak": 189.31314086914062
  },
  "snare batch 26 (128): front": {
-  "sha": "753ed4d5871b0dbb362424f31a7756d6",
+  "sha": "e6acb922970a4398c4ff1aa7180fe1af",
   "n": 128,
-  "peak": 22.493362426757812
+  "peak": 21.653602600097656
  },
  "snare batch 26 (128): holding, beater": {
-  "sha": "f15d8767ca554f8388e4d001f3b4aa4a"
+  "sha": "6779708edf0ff7b40eee78166365f48d"
  },
  "snare batch 26 (128): inside": {
-  "sha": "22360839f4a4e5fd3b80fbdbdc998b09",
+  "sha": "0b78dee85603377cd01a27b014a9338a",
   "n": 128,
-  "peak": 92.77044677734375
+  "peak": 195.14865112304688
  },
  "snare batch 27 (128): front": {
-  "sha": "f2f8ea9179308b2c18289d7dc443a83b",
+  "sha": "882172b52c422edc5d56135147b1fa79",
   "n": 128,
-  "peak": 29.106597900390625
+  "peak": 23.559236526489258
  },
  "snare batch 27 (128): holding, beater": {
-  "sha": "f15d8767ca554f8388e4d001f3b4aa4a"
+  "sha": "39757704703d94dbf01fce9933de5f27"
  },
  "snare batch 27 (128): inside": {
-  "sha": "45cb6f8868613fe6cf67465644980ada",
+  "sha": "ddd4bc585501a6917b29f27a61dcecb9",
   "n": 128,
-  "peak": 90.69413757324219
+  "peak": 70.6396713256836
  },
  "snare batch 27 (128): state": {
-  "sha": "1285e7956af5d0d17a2999174c9a7fd8",
-  "n": 11025,
-  "peak": 353.5880432128906
+  "sha": "22ae62b25d2f356f274c41d38890aec0",
+  "n": 11136,
+  "peak": 360.9073486328125
  },
  "snare batch 28 (1024): front": {
-  "sha": "fe15d5eee2d5f36160743cc0896c74b5",
+  "sha": "33703783d359707de9325d723c42d3f5",
   "n": 1024,
-  "peak": 99.18144989013672
+  "peak": 79.99063110351562
  },
  "snare batch 28 (1024): holding, beater": {
-  "sha": "9f3a2b57cb577c358bb82281d3fc2d5e"
+  "sha": "079dc421125c6adf272b140fc31337c5"
  },
  "snare batch 28 (1024): inside": {
-  "sha": "86bde88c85e9b46beab99913c7791171",
+  "sha": "1c9e6c5c41d6d7fbd7cf93addee83673",
   "n": 1024,
-  "peak": 870.6911010742188
+  "peak": 608.3192749023438
  },
  "snare batch 29 (1024): front": {
-  "sha": "ad1de78b2eef23d66a409783b3679587",
+  "sha": "1f382ba49ef6badef01fa53e39189f81",
   "n": 1024,
-  "peak": 45.265769958496094
+  "peak": 36.520912170410156
  },
  "snare batch 29 (1024): holding, beater": {
-  "sha": "9f3a2b57cb577c358bb82281d3fc2d5e"
+  "sha": "079dc421125c6adf272b140fc31337c5"
  },
  "snare batch 29 (1024): inside": {
-  "sha": "8de665fb2348f4ee92926b54f6390cb1",
+  "sha": "f369726289b75daaa2516d1fb31782f8",
   "n": 1024,
-  "peak": 276.9073181152344
+  "peak": 263.4467468261719
  },
  "snare batch 3 (5000): front": {
-  "sha": "11b1eeca82ef662aded8439b620eaee3",
+  "sha": "af1d0c7220a3e6c9c019f46e90681657",
   "n": 5000,
-  "peak": 3.221965789794922
+  "peak": 2.7891929149627686
  },
  "snare batch 3 (5000): holding, beater": {
-  "sha": "5e905f20c6a9ff292e0d1054d574492b"
+  "sha": "5433f76f67163e4b717ddc7672879a37"
  },
  "snare batch 3 (5000): inside": {
-  "sha": "89b49bc07b4be010a791ee556588e71c",
+  "sha": "2d64c50c89429eb038bbb0bc9ab32e31",
   "n": 5000,
-  "peak": 119.48356628417969
+  "peak": 113.06414031982422
  },
  "snare batch 3 (5000): state": {
-  "sha": "b39646c82e28d220121033445076dcc1",
-  "n": 18495,
-  "peak": 89.41422271728516
+  "sha": "503aca09e3f80c80c371abed3ffd40cd",
+  "n": 19091,
+  "peak": 65.34022521972656
  },
  "snare batch 30 (1024): front": {
-  "sha": "47d0ab5732d0de046c9059b16edee46d",
+  "sha": "6da9388a29ec54b6c24573c82aadf707",
   "n": 1024,
-  "peak": 15.331289291381836
+  "peak": 10.019071578979492
  },
  "snare batch 30 (1024): holding, beater": {
-  "sha": "9f3a2b57cb577c358bb82281d3fc2d5e"
+  "sha": "079dc421125c6adf272b140fc31337c5"
  },
  "snare batch 30 (1024): inside": {
-  "sha": "3967ac5d0855517abcf993ef634d617f",
+  "sha": "739276521aa3d7225213fe541e89ba3c",
   "n": 1024,
-  "peak": 191.3263702392578
+  "peak": 170.05027770996094
  },
  "snare batch 4 (1): front": {
-  "sha": "8440636e228d5686e200c50e6634a339",
+  "sha": "5b9deacad6a5e2e285cbc26a0cbca2c6",
   "n": 1,
-  "peak": 0.16438306868076324
+  "peak": 0.09659329056739807
  },
  "snare batch 4 (1): holding, beater": {
-  "sha": "5e905f20c6a9ff292e0d1054d574492b"
+  "sha": "5433f76f67163e4b717ddc7672879a37"
  },
  "snare batch 4 (1): inside": {
-  "sha": "b86ae77378efd3f1a22bc864ffc8384e",
+  "sha": "2d0831603142c168b0880a2a1cf4f118",
   "n": 1,
-  "peak": 6.970202922821045
+  "peak": 3.036893844604492
  },
  "snare batch 5 (256): front": {
-  "sha": "d27e5fc2e2b47a04546be7c64836de7d",
+  "sha": "36ad87fcbc4308932c797dae1c445ff7",
   "n": 256,
-  "peak": 0.49545979499816895
+  "peak": 0.37051233649253845
  },
  "snare batch 5 (256): holding, beater": {
-  "sha": "5e905f20c6a9ff292e0d1054d574492b"
+  "sha": "5433f76f67163e4b717ddc7672879a37"
  },
  "snare batch 5 (256): inside": {
-  "sha": "a5428e56bd77be5707594465ab558377",
+  "sha": "a2aa02087f192f3d644db938531b98d0",
   "n": 256,
-  "peak": 15.590841293334961
+  "peak": 12.378849029541016
  },
  "snare batch 6 (256): front": {
-  "sha": "d0338f8e8f0a85bc6e29ad163bcdc65b",
+  "sha": "4cb9fbd2cc19daef2837cdbac6ef49f0",
   "n": 256,
-  "peak": 0.4657110273838043
+  "peak": 0.293655663728714
  },
  "snare batch 6 (256): holding, beater": {
-  "sha": "5e905f20c6a9ff292e0d1054d574492b"
+  "sha": "5433f76f67163e4b717ddc7672879a37"
  },
  "snare batch 6 (256): inside": {
-  "sha": "3976975be7679056eb7915b14a378bea",
+  "sha": "3d6b5158d3d0862671f44e3882186938",
   "n": 256,
-  "peak": 15.939153671264648
+  "peak": 11.514551162719727
  },
  "snare batch 7 (256): front": {
-  "sha": "c9b56f210a71dee3f9f22eaef88b9ecd",
+  "sha": "6188d7ddc83d81a59b34b4345acd8524",
   "n": 256,
-  "peak": 0.5898391604423523
+  "peak": 0.23111094534397125
  },
  "snare batch 7 (256): holding, beater": {
-  "sha": "5e905f20c6a9ff292e0d1054d574492b"
+  "sha": "5433f76f67163e4b717ddc7672879a37"
  },
  "snare batch 7 (256): inside": {
-  "sha": "664d964fbb4a22d142f311d988cdde6f",
+  "sha": "d8902e0e772334c8994cce2c421a0f83",
   "n": 256,
-  "peak": 19.081645965576172
+  "peak": 5.888744831085205
  },
  "snare batch 7 (256): state": {
-  "sha": "7543cefa93bbfd663f413989642d8d70",
-  "n": 18495,
-  "peak": 130
+  "sha": "8e78131d42b6c2acfd72fd04b4e6504c",
+  "n": 19091,
+  "peak": 121
  },
  "snare batch 8 (512): front": {
-  "sha": "c9afc0262649330fff1290703a8524ba",
+  "sha": "e5323bc0fd54188ce0868d806e90e0d3",
   "n": 512,
-  "peak": 0.8011430501937866
+  "peak": 0.22107023000717163
  },
  "snare batch 8 (512): holding, beater": {
-  "sha": "97ae6b41cbe8ba8b4041331be2fb327a"
+  "sha": "c7783f84a35048f67bd5dbb1dfdda75b"
  },
  "snare batch 8 (512): inside": {
-  "sha": "d17f5a4ce15be41d07ffaba2e9d3625e",
+  "sha": "61b34d7329afa2b9e43b9dd1976fcba7",
   "n": 512,
-  "peak": 26.90972900390625
+  "peak": 19.317768096923828
  },
  "snare batch 9 (512): front": {
-  "sha": "bb609a9295e6c3cf4a14a0c6ba930302",
+  "sha": "9ed916858f19c413dec7a9404f305704",
   "n": 512,
-  "peak": 0.5566696524620056
+  "peak": 0.20726175606250763
  },
  "snare batch 9 (512): holding, beater": {
-  "sha": "f5951617faf6831cd46eea31529f5dfb"
+  "sha": "fc28bf390ff285f9cb1fa3ef163c7727"
  },
  "snare batch 9 (512): inside": {
-  "sha": "d0443997dd5fc7410b87341ab6c64049",
+  "sha": "4ec9bba4277e7478304c1edacd269b0b",
   "n": 512,
-  "peak": 44.66573715209961
+  "peak": 36.52959442138672
  },
  "snare, its wires then thrown off batch 0 (128): front": {
-  "sha": "047cf6c405fa3c8e8cb69c0b81cbdcc4",
+  "sha": "f663b4b64066a425ae592a04f1127230",
   "n": 128,
-  "peak": 9.047124862670898
+  "peak": 7.4873127937316895
  },
  "snare, its wires then thrown off batch 0 (128): holding, beater": {
-  "sha": "e3639870f4bc74f3981f728f1200d526"
+  "sha": "89fb1b310fc53831c11d5174f0308f3a"
  },
  "snare, its wires then thrown off batch 0 (128): inside": {
-  "sha": "fc5d1b6f82c93330f6a891312c190a8c",
+  "sha": "abc30de9ed71c7335d2185d79a2051df",
   "n": 128,
-  "peak": 1052.16162109375
+  "peak": 760.5511474609375
  },
  "snare, its wires then thrown off batch 1 (37): front": {
-  "sha": "8ad8a1e968cab94655cb3cbf5538e655",
+  "sha": "faf41d4ea92b73410dafeea34fe4a798",
   "n": 37,
-  "peak": 4.5429253578186035
+  "peak": 3.9290621280670166
  },
  "snare, its wires then thrown off batch 1 (37): holding, beater": {
-  "sha": "c25928af720814c7f18035c1b7730a2c"
+  "sha": "5e470eaa8d925daa86cfd60fa483c994"
  },
  "snare, its wires then thrown off batch 1 (37): inside": {
-  "sha": "7bdc3b1d50c649e8c91e58fc2a22fe47",
+  "sha": "dd0f5992190a416cb60485daff4c386c",
   "n": 37,
-  "peak": 354.6672058105469
+  "peak": 491.61151123046875
  },
  "snare, its wires then thrown off batch 10 (512): front": {
-  "sha": "733eb7b8e3b415e7b79c5162d30c3a72",
+  "sha": "ffee227887c0da2e538bd08c6055a1d0",
   "n": 512,
-  "peak": 0.2935442328453064
+  "peak": 0.2808333933353424
  },
  "snare, its wires then thrown off batch 10 (512): holding, beater": {
-  "sha": "1eb94e48064abefd8fc6de5966b44b12"
+  "sha": "419937bf9772b8d849bb5d2b042cac9c"
  },
  "snare, its wires then thrown off batch 10 (512): inside": {
-  "sha": "dabfaee8246e79dc24455f8675dc110d",
+  "sha": "f9da8cdd5ae6e358e360021dd9120f92",
   "n": 512,
-  "peak": 41.71431350708008
+  "peak": 36.10823440551758
  },
  "snare, its wires then thrown off batch 11 (512): front": {
-  "sha": "7fcafa94ba0829f5c20383ce25860a50",
+  "sha": "c632948fa8abe973997f549200cf470e",
   "n": 512,
-  "peak": 0.30819863080978394
+  "peak": 0.15533986687660217
  },
  "snare, its wires then thrown off batch 11 (512): holding, beater": {
-  "sha": "2b27041accdc1701d9f71244599bdbba"
+  "sha": "5417c6f8eb3ab43d5501b5ebcdb8ce58"
  },
  "snare, its wires then thrown off batch 11 (512): inside": {
-  "sha": "15e8e24ad919ee4150db284a20f727c7",
+  "sha": "18c59ea5ae3584c110e144d61418a92c",
   "n": 512,
-  "peak": 48.027469635009766
+  "peak": 39.66647720336914
  },
  "snare, its wires then thrown off batch 11 (512): state": {
-  "sha": "3659cedd00bf8619f0c46f9c5b538c53",
-  "n": 11025,
-  "peak": 353.5880432128906
+  "sha": "feca30ad68567551cebb1c7e2698e166",
+  "n": 11136,
+  "peak": 360.9073486328125
  },
  "snare, its wires then thrown off batch 12 (512): front": {
-  "sha": "458dab442c41c96c5b12559a52a3be85",
+  "sha": "86022062ba8d8565282884006624f021",
   "n": 512,
-  "peak": 0.20906852185726166
+  "peak": 0.177174910902977
  },
  "snare, its wires then thrown off batch 12 (512): holding, beater": {
-  "sha": "522d725b2ed3f56b6a51eb578fb19495"
+  "sha": "0b37d072032615f90296691fcbb598d8"
  },
  "snare, its wires then thrown off batch 12 (512): inside": {
-  "sha": "6a32ca8a98cb8551a6df03a3db403ed9",
+  "sha": "5096f85038a5122b1dd32577ca0bea6c",
   "n": 512,
-  "peak": 43.574947357177734
+  "peak": 37.96410369873047
  },
  "snare, its wires then thrown off batch 13 (512): front": {
-  "sha": "e44776bd177543bfac1f7a212be97849",
+  "sha": "6df653e92f94c48be50dd9907ec8609e",
   "n": 512,
-  "peak": 0.4596807062625885
+  "peak": 0.11650680005550385
  },
  "snare, its wires then thrown off batch 13 (512): holding, beater": {
-  "sha": "8779fd4f5ff69b03f4db16a823bdbf68"
+  "sha": "540c72a6d19a1220828fca706073e483"
  },
  "snare, its wires then thrown off batch 13 (512): inside": {
-  "sha": "45bd0a278aa7df85fc8dea8f20f1f187",
+  "sha": "56568a42091b1130eddf32a8f332c60f",
   "n": 512,
-  "peak": 53.5904426574707
+  "peak": 37.39741516113281
  },
  "snare, its wires then thrown off batch 14 (700): front": {
-  "sha": "6b70b7bac38aa64a8429e2f7aa218814",
+  "sha": "5858a2ebcf63f34e93263df293fde02e",
   "n": 700,
-  "peak": 7.332826614379883
+  "peak": 7.659780502319336
  },
  "snare, its wires then thrown off batch 14 (700): holding, beater": {
-  "sha": "4b6f1d953ffbb76c42aa259afe849989"
+  "sha": "a56a12038cf34fd1c5c2d8508619afae"
  },
  "snare, its wires then thrown off batch 14 (700): inside": {
-  "sha": "bf62265bcf680af7b0c8745444d0bc9c",
+  "sha": "aee0fc3c132038ca5e1408a9968e77e4",
   "n": 700,
-  "peak": 39.548927307128906
+  "peak": 32.71284866333008
  },
  "snare, its wires then thrown off batch 15 (700): front": {
-  "sha": "968cf097152b1cef146a83b3d581b8e9",
+  "sha": "12f9ad8dc1d7f6c1f4314a84d6834595",
   "n": 700,
-  "peak": 3.163625478744507
+  "peak": 4.596157550811768
  },
  "snare, its wires then thrown off batch 15 (700): holding, beater": {
-  "sha": "4b6f1d953ffbb76c42aa259afe849989"
+  "sha": "a56a12038cf34fd1c5c2d8508619afae"
  },
  "snare, its wires then thrown off batch 15 (700): inside": {
-  "sha": "0a68ae7a2faa72958043f2151d28dbce",
+  "sha": "0d428179170cec7daafbe7eee432e487",
   "n": 700,
-  "peak": 21.047344207763672
+  "peak": 25.636672973632812
  },
  "snare, its wires then thrown off batch 15 (700): state": {
-  "sha": "68215934e14455b21d4125f211582ed2",
-  "n": 11025,
-  "peak": 353.5880432128906
+  "sha": "55ec2a52b75db8c54ba713903086277d",
+  "n": 11136,
+  "peak": 360.9073486328125
  },
  "snare, its wires then thrown off batch 16 (700): front": {
-  "sha": "d4b6fcdcacb346ba07a9563cc782ae67",
+  "sha": "008ba045f2ff263d80ac7e039c88cf52",
   "n": 700,
-  "peak": 1.5515234470367432
+  "peak": 1.9010899066925049
  },
  "snare, its wires then thrown off batch 16 (700): holding, beater": {
-  "sha": "4b6f1d953ffbb76c42aa259afe849989"
+  "sha": "a56a12038cf34fd1c5c2d8508619afae"
  },
  "snare, its wires then thrown off batch 16 (700): inside": {
-  "sha": "125ba65bb8a2560d1359376a52b7daea",
+  "sha": "305450719426bde9c706ec6f748be3a6",
   "n": 700,
-  "peak": 18.650943756103516
+  "peak": 17.40130615234375
  },
  "snare, its wires then thrown off batch 17 (700): front": {
-  "sha": "f2980005f5a3743e906e1c549e0e14f7",
+  "sha": "fe9673210bc1b093dc946044f12e7acd",
   "n": 700,
-  "peak": 1.3508741855621338
+  "peak": 1.0670024156570435
  },
  "snare, its wires then thrown off batch 17 (700): holding, beater": {
-  "sha": "4b6f1d953ffbb76c42aa259afe849989"
+  "sha": "a56a12038cf34fd1c5c2d8508619afae"
  },
  "snare, its wires then thrown off batch 17 (700): inside": {
-  "sha": "565de54ef07479a8cce27b86ed9c00f8",
+  "sha": "3bd22aceb8e6cc733f05be6f9ec9b5b4",
   "n": 700,
-  "peak": 15.11720085144043
+  "peak": 13.632732391357422
  },
  "snare, its wires then thrown off batch 18 (333): front": {
-  "sha": "80db04587deecfe8f9f56ca8ea8cfe8f",
+  "sha": "736a61812f6d9d6dba7361ffa56b61c3",
   "n": 333,
-  "peak": 0.3398219347000122
+  "peak": 0.28832894563674927
  },
  "snare, its wires then thrown off batch 18 (333): holding, beater": {
-  "sha": "4b6f1d953ffbb76c42aa259afe849989"
+  "sha": "a56a12038cf34fd1c5c2d8508619afae"
  },
  "snare, its wires then thrown off batch 18 (333): inside": {
-  "sha": "fd1d7f0d433efabb0cbe1e7f89459a62",
+  "sha": "a54d4258ea47fadaf7873e6350c5808e",
   "n": 333,
-  "peak": 6.672044277191162
+  "peak": 11.755892753601074
  },
  "snare, its wires then thrown off batch 19 (333): front": {
-  "sha": "b83584302859950b5e920915a997dd2a",
+  "sha": "d607007cef49fdb8b12b1630f88ecf77",
   "n": 333,
-  "peak": 0.13489438593387604
+  "peak": 0.10964353382587433
  },
  "snare, its wires then thrown off batch 19 (333): holding, beater": {
-  "sha": "4b6f1d953ffbb76c42aa259afe849989"
+  "sha": "a56a12038cf34fd1c5c2d8508619afae"
  },
  "snare, its wires then thrown off batch 19 (333): inside": {
-  "sha": "26055d45a8a391c33a0bd4a80b722710",
+  "sha": "0c9cfd293a7c8e67cafa0565f22ba3c8",
   "n": 333,
-  "peak": 9.435295104980469
+  "peak": 10.751453399658203
  },
  "snare, its wires then thrown off batch 19 (333): state": {
-  "sha": "474af081409cd477967498166a7482ba",
-  "n": 5220,
-  "peak": 126
+  "sha": "08569f40bd924585328396276909ab89",
+  "n": 4981,
+  "peak": 153
  },
  "snare, its wires then thrown off batch 2 (4096): front": {
-  "sha": "a31e5178774abf00b198c08aa9da9dae",
+  "sha": "8f45f9eaf001fca4dcdefd63b5f1c5e5",
   "n": 4096,
-  "peak": 24.57569694519043
+  "peak": 21.12940788269043
  },
  "snare, its wires then thrown off batch 2 (4096): holding, beater": {
-  "sha": "8e6e300e118a085ce39a203501b2b17e"
+  "sha": "20402d271157e1988f5e649500175f17"
  },
  "snare, its wires then thrown off batch 2 (4096): inside": {
-  "sha": "ce9bfb56bec9378289e1c170d99edca4",
+  "sha": "3729c8d9cdfef200cc66b2976f1aace1",
   "n": 4096,
-  "peak": 388.8511657714844
+  "peak": 609.6515502929688
  },
  "snare, its wires then thrown off batch 20 (333): front": {
-  "sha": "06ae961f00c106e95d85738801dbcb35",
+  "sha": "501ea2804ce6ddf97c6c1e84566086c8",
   "n": 333,
-  "peak": 0.07200030237436295
+  "peak": 0.0845247134566307
  },
  "snare, its wires then thrown off batch 20 (333): holding, beater": {
-  "sha": "4b6f1d953ffbb76c42aa259afe849989"
+  "sha": "a56a12038cf34fd1c5c2d8508619afae"
  },
  "snare, its wires then thrown off batch 20 (333): inside": {
-  "sha": "32f12c6a27d101b21e459a5eab348f2e",
+  "sha": "95c960bc553c2c1fe9b390d5c6385c04",
   "n": 333,
-  "peak": 3.8367104530334473
+  "peak": 7.808228015899658
  },
  "snare, its wires then thrown off batch 21 (333): front": {
-  "sha": "f4a77e0f3df7ec3096351c50b9f4eada",
+  "sha": "d337219a39d4c2134f8f1cd2e12a4556",
   "n": 333,
-  "peak": 0.030972309410572052
+  "peak": 0.050555452704429626
  },
  "snare, its wires then thrown off batch 21 (333): holding, beater": {
-  "sha": "4b6f1d953ffbb76c42aa259afe849989"
+  "sha": "a56a12038cf34fd1c5c2d8508619afae"
  },
  "snare, its wires then thrown off batch 21 (333): inside": {
-  "sha": "4a24b91472edba1a0da3274ad6b518b4",
+  "sha": "6b41b555d0aceaed0d85a3872fa75535",
   "n": 333,
-  "peak": 2.5931499004364014
+  "peak": 4.480559349060059
  },
  "snare, its wires then thrown off batch 22 (333): front": {
-  "sha": "2c1ec069b8f1532bc4ae9e2950180c0e",
+  "sha": "b9dfa3b4fd1644c2a6a252b241fd26ac",
   "n": 333,
-  "peak": 0.01807582378387451
+  "peak": 0.04395091533660889
  },
  "snare, its wires then thrown off batch 22 (333): holding, beater": {
-  "sha": "4b6f1d953ffbb76c42aa259afe849989"
+  "sha": "a56a12038cf34fd1c5c2d8508619afae"
  },
  "snare, its wires then thrown off batch 22 (333): inside": {
-  "sha": "ac83c5ee7e3fee67139353bdb02dde04",
+  "sha": "5cbb1466be6bb4d3cab9a14f95afee94",
   "n": 333,
-  "peak": 2.1092190742492676
+  "peak": 4.736432075500488
  },
  "snare, its wires then thrown off batch 23 (333): front": {
-  "sha": "592cdbcd1ff428f82232747783900451",
+  "sha": "5d1c1c6581d83a97fed57a39082d07ef",
   "n": 333,
-  "peak": 0.009597194381058216
+  "peak": 0.026721058413386345
  },
  "snare, its wires then thrown off batch 23 (333): holding, beater": {
-  "sha": "4b6f1d953ffbb76c42aa259afe849989"
+  "sha": "a56a12038cf34fd1c5c2d8508619afae"
  },
  "snare, its wires then thrown off batch 23 (333): inside": {
-  "sha": "c86e8462ea99550ca52cdd8e2e186f1e",
+  "sha": "2c196282f85edc6464d5209f402b046e",
   "n": 333,
-  "peak": 1.4448120594024658
+  "peak": 3.5470998287200928
  },
  "snare, its wires then thrown off batch 23 (333): state": {
-  "sha": "580326a6ce5a814a650f6579dc25927d",
-  "n": 5220,
-  "peak": 115.58699798583984
+  "sha": "f0363e680230ddedfc1c741aaedb3664",
+  "n": 4981,
+  "peak": 117
  },
  "snare, its wires then thrown off batch 24 (128): front": {
-  "sha": "81bb965e08bf5dcb83608d13ca41d0d1",
+  "sha": "3c7b63e877a4fecff9a9e1ef747e3269",
   "n": 128,
-  "peak": 7.718997001647949
+  "peak": 7.354735374450684
  },
  "snare, its wires then thrown off batch 24 (128): holding, beater": {
-  "sha": "c81d76c9e8464c9213ac4d2596dff118"
+  "sha": "3cb705cdab13cd21ebb94b93d141c5b2"
  },
  "snare, its wires then thrown off batch 24 (128): inside": {
-  "sha": "15d73288ef061d659508b17e03d96247",
+  "sha": "100b2a433e93856cea84a99c7093425e",
   "n": 128,
-  "peak": 290.3900451660156
+  "peak": 201.5773468017578
  },
  "snare, its wires then thrown off batch 25 (128): front": {
-  "sha": "abd3154e6e4767b8c6db37da1acd4afa",
+  "sha": "7132038036ee9ebebffec76318745b22",
   "n": 128,
-  "peak": 10.395294189453125
+  "peak": 9.321722030639648
  },
  "snare, its wires then thrown off batch 25 (128): holding, beater": {
-  "sha": "203b53cb1f9ad79fa0374e4ddb066c0d"
+  "sha": "2a484ff12668003c13b495529649e4f8"
  },
  "snare, its wires then thrown off batch 25 (128): inside": {
-  "sha": "1517c93e24c94a9174cb9bfd90439cbf",
+  "sha": "231eb71dae1bb51d2329bccd4dcdf88a",
   "n": 128,
-  "peak": 215.9398193359375
+  "peak": 141.34376525878906
  },
  "snare, its wires then thrown off batch 26 (128): front": {
-  "sha": "cdda350a586e7cd53f07be5f11162540",
+  "sha": "7c2fa5a2a3838a591b1e69b483fa4932",
   "n": 128,
-  "peak": 9.473194122314453
+  "peak": 9.523640632629395
  },
  "snare, its wires then thrown off batch 26 (128): holding, beater": {
-  "sha": "3a0f82c193360e0253910773ab0b7320"
+  "sha": "09c97882bee8c752158dca0fc0e1620b"
  },
  "snare, its wires then thrown off batch 26 (128): inside": {
-  "sha": "5964f577d94833bfca92ec68ca8266b4",
+  "sha": "5fa3069b4b0c226f3fe38a044c1e7ae0",
   "n": 128,
-  "peak": 205.40061950683594
+  "peak": 108.98717498779297
  },
  "snare, its wires then thrown off batch 27 (128): front": {
-  "sha": "61af948809f158a43950e853758774cc",
+  "sha": "89774d9a9a394790d5c4f7e449616753",
   "n": 128,
-  "peak": 7.0719475746154785
+  "peak": 5.730907440185547
  },
  "snare, its wires then thrown off batch 27 (128): holding, beater": {
-  "sha": "3a0f82c193360e0253910773ab0b7320"
+  "sha": "7a12637c526fd050dca205be9a61a75d"
  },
  "snare, its wires then thrown off batch 27 (128): inside": {
-  "sha": "1e5e88bf9546c1fdc8d8c4b055eed664",
+  "sha": "c2446c7994051a11fbc3667c40e88bf4",
   "n": 128,
-  "peak": 126.64324188232422
+  "peak": 72.34673309326172
  },
  "snare, its wires then thrown off batch 27 (128): state": {
-  "sha": "719aea3b0865ecd7a0fc9644107cd0f8",
-  "n": 5220,
-  "peak": 170
+  "sha": "d705fcd6626a7bab6f8fa3eb5e21f420",
+  "n": 4981,
+  "peak": 116
  },
  "snare, its wires then thrown off batch 28 (1024): front": {
-  "sha": "8a9d3d86477243bcd9ca2221c92d7f7e",
+  "sha": "f922997af0eb391689a83d736fd86a89",
   "n": 1024,
-  "peak": 28.220703125
+  "peak": 25.438926696777344
  },
  "snare, its wires then thrown off batch 28 (1024): holding, beater": {
-  "sha": "c5bd494428091de3a0526caddfc3e2fc"
+  "sha": "357950412f8c0d8320b4c754a9cd345a"
  },
  "snare, its wires then thrown off batch 28 (1024): inside": {
-  "sha": "00ac320d105f1cfb020ebb7bee3199a2",
+  "sha": "a9633027f1ae86550ed3b7f0ea21b709",
   "n": 1024,
-  "peak": 789.0558471679688
+  "peak": 549.7236938476562
  },
  "snare, its wires then thrown off batch 29 (1024): front": {
-  "sha": "e7786466b095defc23ef489db6b5c2ce",
+  "sha": "f2152e9055d1e59c21bf7f1867023f33",
   "n": 1024,
-  "peak": 6.200822353363037
+  "peak": 4.1215596199035645
  },
  "snare, its wires then thrown off batch 29 (1024): holding, beater": {
-  "sha": "c5bd494428091de3a0526caddfc3e2fc"
+  "sha": "357950412f8c0d8320b4c754a9cd345a"
  },
  "snare, its wires then thrown off batch 29 (1024): inside": {
-  "sha": "6c8633cea6536b9efad7440f5f8cd712",
+  "sha": "cba69936f63b9fc3bed3bbd55e4eba60",
   "n": 1024,
-  "peak": 139.3251953125
+  "peak": 145.1070556640625
  },
  "snare, its wires then thrown off batch 3 (5000): front": {
-  "sha": "c9ce25ab934c331af21a17f9d64d85d8",
+  "sha": "b514f41eb03a8168991ad4b263f856b0",
   "n": 5000,
-  "peak": 2.6077983379364014
+  "peak": 2.618319272994995
  },
  "snare, its wires then thrown off batch 3 (5000): holding, beater": {
-  "sha": "8e6e300e118a085ce39a203501b2b17e"
+  "sha": "20402d271157e1988f5e649500175f17"
  },
  "snare, its wires then thrown off batch 3 (5000): inside": {
-  "sha": "37525603b46062ab80dd5a1f4a06bbc1",
+  "sha": "4d9531a3398520805d22beac048ff275",
   "n": 5000,
-  "peak": 94.53387451171875
+  "peak": 82.20299530029297
  },
  "snare, its wires then thrown off batch 3 (5000): state": {
-  "sha": "cc46e905f806fdbe1c25233d6d92b7ef",
-  "n": 11025,
-  "peak": 353.5880432128906
+  "sha": "37db5a6004904801446a191d63051c78",
+  "n": 11136,
+  "peak": 360.9073486328125
  },
  "snare, its wires then thrown off batch 30 (1024): front": {
-  "sha": "80e25747af707cf82ba0c9aad043940e",
+  "sha": "3f544605fb9f19735e8f58a413505ae3",
   "n": 1024,
-  "peak": 1.0311520099639893
+  "peak": 1.0734505653381348
  },
  "snare, its wires then thrown off batch 30 (1024): holding, beater": {
-  "sha": "c5bd494428091de3a0526caddfc3e2fc"
+  "sha": "357950412f8c0d8320b4c754a9cd345a"
  },
  "snare, its wires then thrown off batch 30 (1024): inside": {
-  "sha": "2a6b8aaa0ad68ad152229ff32784a33d",
+  "sha": "d75ba0bdda0e9ded578d84c07a42086d",
   "n": 1024,
-  "peak": 33.61498260498047
+  "peak": 37.08286666870117
  },
  "snare, its wires then thrown off batch 4 (1): front": {
-  "sha": "2b69a41c4c9ac0836ee78d010ccce26b",
+  "sha": "2b8a40c92deafb65d20c69d87c7ea18e",
   "n": 1,
-  "peak": 0.006833956111222506
+  "peak": 0.05039164423942566
  },
  "snare, its wires then thrown off batch 4 (1): holding, beater": {
-  "sha": "8e6e300e118a085ce39a203501b2b17e"
+  "sha": "20402d271157e1988f5e649500175f17"
  },
  "snare, its wires then thrown off batch 4 (1): inside": {
-  "sha": "3f77ed6e24532a3d65ca4835a1fe483e",
+  "sha": "51ff20a5841610c73595282726686db2",
   "n": 1,
-  "peak": 4.871333599090576
+  "peak": 3.3907668590545654
  },
  "snare, its wires then thrown off batch 5 (256): front": {
-  "sha": "ae316ee402654e1195e730ef80ceb84b",
+  "sha": "55aeaeba7b8428ac84443a52d67023a4",
   "n": 256,
-  "peak": 0.6031419038772583
+  "peak": 0.2902621924877167
  },
  "snare, its wires then thrown off batch 5 (256): holding, beater": {
-  "sha": "8e6e300e118a085ce39a203501b2b17e"
+  "sha": "20402d271157e1988f5e649500175f17"
  },
  "snare, its wires then thrown off batch 5 (256): inside": {
-  "sha": "4c14ec927dcf8d0efb7ef417ce0125da",
+  "sha": "8e2abd778ac661a1b89a26d760466e8e",
   "n": 256,
-  "peak": 28.32265281677246
+  "peak": 12.606562614440918
  },
  "snare, its wires then thrown off batch 6 (256): front": {
-  "sha": "ac900b1055b318791d42281a7375aecb",
+  "sha": "dde3f232f981f059914ffeb61c7ed882",
   "n": 256,
-  "peak": 1.2042161226272583
+  "peak": 0.3584103286266327
  },
  "snare, its wires then thrown off batch 6 (256): holding, beater": {
-  "sha": "8e6e300e118a085ce39a203501b2b17e"
+  "sha": "20402d271157e1988f5e649500175f17"
  },
  "snare, its wires then thrown off batch 6 (256): inside": {
-  "sha": "b99ee0217e1808f584cfc5db07f12039",
+  "sha": "8857affb848b6f8a519a19c3851caa44",
   "n": 256,
-  "peak": 41.46931076049805
+  "peak": 17.04277229309082
  },
  "snare, its wires then thrown off batch 7 (256): front": {
-  "sha": "98d342e13efd66dfc380b244cf85da88",
+  "sha": "1226d32e87cb157f33f3c4afa979e053",
   "n": 256,
-  "peak": 0.6969108581542969
+  "peak": 0.4358065128326416
  },
  "snare, its wires then thrown off batch 7 (256): holding, beater": {
-  "sha": "8e6e300e118a085ce39a203501b2b17e"
+  "sha": "20402d271157e1988f5e649500175f17"
  },
  "snare, its wires then thrown off batch 7 (256): inside": {
-  "sha": "7d9fed37d3b9f8dda7abaeb50dad8210",
+  "sha": "262c0f41f0cb0d0be02972856b8411c4",
   "n": 256,
-  "peak": 47.106319427490234
+  "peak": 16.68950843811035
  },
  "snare, its wires then thrown off batch 7 (256): state": {
-  "sha": "027efcf050317f1d7513084ac82c77b8",
-  "n": 11025,
-  "peak": 353.5880432128906
+  "sha": "af20e9519c219f7c53a3ad3a0fd4ce53",
+  "n": 11136,
+  "peak": 360.9073486328125
  },
  "snare, its wires then thrown off batch 8 (512): front": {
-  "sha": "39413cdab3e16bb9ab1085f40b9fe702",
+  "sha": "e80805fd60ccf91344a7958a84b8f898",
   "n": 512,
-  "peak": 0.6412861943244934
+  "peak": 0.4724460244178772
  },
  "snare, its wires then thrown off batch 8 (512): holding, beater": {
-  "sha": "fbedd5e307884f7eb2c249ebde7659bb"
+  "sha": "c3c802ab76773f325cf4953be51b4b7d"
  },
  "snare, its wires then thrown off batch 8 (512): inside": {
-  "sha": "761f516ec26c535a92ba4506e9521baa",
+  "sha": "5143f2f24d3b14fc85082dc29921dc78",
   "n": 512,
-  "peak": 27.06393051147461
+  "peak": 18.49948501586914
  },
  "snare, its wires then thrown off batch 9 (512): front": {
-  "sha": "cfe0dbedba61745f34296f27eae94ae2",
+  "sha": "82fd77e0e6cfc03d71055a78fb9f4c56",
   "n": 512,
-  "peak": 0.4061644375324249
+  "peak": 0.3046114444732666
  },
  "snare, its wires then thrown off batch 9 (512): holding, beater": {
-  "sha": "025ab7be8dc43934f917863eb5499378"
+  "sha": "3000bcb08b083b826536a55ad72ea002"
  },
  "snare, its wires then thrown off batch 9 (512): inside": {
-  "sha": "33506f74bf7465f976f06f7424483064",
+  "sha": "9f692111b3d2f8a137baf519d0a8268b",
   "n": 512,
-  "peak": 41.69871520996094
+  "peak": 35.119449615478516
  },
  "snare, its wires then thrown off: field": {
-  "sha": "f5d89996064616c728b772f4125ddd53",
+  "sha": "5faa3f6414bc3ace79fa498b45c9ac45",
   "n": 2472,
-  "peak": 0.0003676805645227432
+  "peak": 0.00027523442986421287
  },
  "snare, its wires then thrown off: loaded": {
-  "sha": "68fef3ea3cd377ed167d9d22aa3a5558",
-  "n": 11025,
-  "peak": 353.5880432128906
+  "sha": "712c805c34d99778efd585b5aafbccb4",
+  "n": 11136,
+  "peak": 360.9073486328125
  },
  "snare, its wires then thrown off: reset": {
-  "sha": "1a85e7f9409ee8ea3c3318734c53ae00",
-  "n": 5220,
-  "peak": 115.58699798583984
+  "sha": "b1f95976b8725aca146559ded5ab4e19",
+  "n": 4981,
+  "peak": 83.68914794921875
  },
  "snare, its wires then thrown off: retuned": {
-  "sha": "c3cd71a366fac6a12d50461312320598",
-  "n": 5220,
-  "peak": 115.58699798583984
+  "sha": "31fa312d73a2491efc71589a91dfc4d9",
+  "n": 4981,
+  "peak": 83.68914794921875
  },
  "snare: field": {
-  "sha": "c615e5c393445bbb77e32247e6f66c6a",
+  "sha": "c0707390d9b207ec75a7f8d80655d74c",
   "n": 2472,
-  "peak": 0.0007433923310600221
+  "peak": 0.0005649939412251115
  },
  "snare: loaded": {
-  "sha": "3bb87bb0719d38eb93b73d57123fd602",
-  "n": 18495,
-  "peak": 89.41422271728516
+  "sha": "b581c6d49e2a12f6c4b300827f3d4b7e",
+  "n": 19091,
+  "peak": 65.34022521972656
  },
  "snare: reset": {
-  "sha": "960b4624181c74f7aeb67a35f76e962d",
-  "n": 11025,
-  "peak": 353.5880432128906
+  "sha": "339a8f2e7bcb05fb7c4ec3e8721f4ee1",
+  "n": 11136,
+  "peak": 360.9073486328125
  },
  "snare: retuned": {
-  "sha": "c305c49f7d313b1018384271a7dfb0f1",
-  "n": 11025,
-  "peak": 353.5880432128906
+  "sha": "c32c96398a70bcdb78134ba095187c88",
+  "n": 11136,
+  "peak": 360.9073486328125
  },
  "tom batch 0 (128): front": {
-  "sha": "3a5f2d88ed311e911bbfc546d40a6f5a",
+  "sha": "dc0fc045a0e3caf6e15290f8fc9d2612",
   "n": 128,
-  "peak": 5.707481861114502
+  "peak": 5.269250869750977
  },
  "tom batch 0 (128): holding, beater": {
-  "sha": "2b5cbf338afe52c8ecc7ef68fca11f21"
+  "sha": "d7c529c0052c9a8731a35e1dcecb5758"
  },
  "tom batch 0 (128): inside": {
-  "sha": "f21f392578212dd53315d18a8d297c02",
+  "sha": "cdc6927007d407a900687bfbe7eed4a6",
   "n": 128,
-  "peak": 1207.5262451171875
+  "peak": 1139.3323974609375
  },
  "tom batch 1 (37): front": {
-  "sha": "b517b80586425f34260491984e9e8ed7",
+  "sha": "6a44563545b632075dbb93f9ca5269b3",
   "n": 37,
-  "peak": 6.84327507019043
+  "peak": 5.481341361999512
  },
  "tom batch 1 (37): holding, beater": {
-  "sha": "9b18816ca980a6ec8f9de7e6e0b31775"
+  "sha": "560720b728d0b6a0a09575628b7b86a8"
  },
  "tom batch 1 (37): inside": {
-  "sha": "cd0c21dec9da6992adcd1e4d924efedd",
+  "sha": "cd836e3a2f49e2807ddcbf3961e85ff1",
   "n": 37,
-  "peak": 850.3270263671875
+  "peak": 777.0306396484375
  },
  "tom batch 10 (512): front": {
-  "sha": "4a7197384bd13c17da801c2658591d3b",
+  "sha": "3c12b0db274301f7ab66530034bbbf5c",
   "n": 512,
-  "peak": 1.8561577796936035
+  "peak": 2.0023553371429443
  },
  "tom batch 10 (512): holding, beater": {
-  "sha": "941f5a3b105672141947282a00006aeb"
+  "sha": "4d9b979c91f432b9e0ce2071c5ce636d"
  },
  "tom batch 10 (512): inside": {
-  "sha": "b6560e393fec3cc90bfd6b20e79d376d",
+  "sha": "15b244d443d6406f7266bf9c302b2ba8",
   "n": 512,
-  "peak": 104.01713562011719
+  "peak": 115.30191802978516
  },
  "tom batch 11 (512): front": {
-  "sha": "c396a0ca3106e02ab5114eaf63adb90d",
+  "sha": "34fedd0b411d9efdcbf52ce363de3740",
   "n": 512,
-  "peak": 1.7659096717834473
+  "peak": 1.9017318487167358
  },
  "tom batch 11 (512): holding, beater": {
-  "sha": "bb24c0b509c36272c4a2b6526b430e1c"
+  "sha": "50a558357d1ef5950fd2842e0a38b069"
  },
  "tom batch 11 (512): inside": {
-  "sha": "230fb66ea1a1931df85ad76202ba4f45",
+  "sha": "f10253e913a42ef4c4e1bb92201d72db",
   "n": 512,
-  "peak": 105.36852264404297
+  "peak": 108.8419418334961
  },
  "tom batch 11 (512): state": {
-  "sha": "78746275e6ffc3efdb47156e7c05d0ea",
+  "sha": "382e5feb5f7c1363a33ebfb9c682d20a",
   "n": 6089,
-  "peak": 98.93900299072266
+  "peak": 66.15434265136719
  },
  "tom batch 12 (512): front": {
-  "sha": "0606c01039ff8ead0db5fd50edc0d9fd",
+  "sha": "b0c7a9940056bc94a1b67ff6b94fcf1d",
   "n": 512,
-  "peak": 1.7560672760009766
+  "peak": 1.661576509475708
  },
  "tom batch 12 (512): holding, beater": {
-  "sha": "5dda97398b7ed987eed0ee68a137c018"
+  "sha": "325859dc1f6d39a60ab936d052deae4b"
  },
  "tom batch 12 (512): inside": {
-  "sha": "953c8fff236a0cf66303f3693c5a8206",
+  "sha": "d1d188947e0cd79186528e4e62a13b16",
   "n": 512,
-  "peak": 121.99148559570312
+  "peak": 129.16883850097656
  },
  "tom batch 13 (512): front": {
-  "sha": "32fb2adee8fc41e1e5f359c85d784c22",
+  "sha": "2ecf309d97ff6fa2cdf765278ad5fb09",
   "n": 512,
-  "peak": 1.6551687717437744
+  "peak": 1.6065871715545654
  },
  "tom batch 13 (512): holding, beater": {
-  "sha": "671e0868e7f6dfd87282ab9fc2730d52"
+  "sha": "6128921d8fff444dbd363d063cc2c9f1"
  },
  "tom batch 13 (512): inside": {
-  "sha": "ade78b56cda6da920e25dd054376642e",
+  "sha": "3b69270f17a6051fb50b5fe7b5e58986",
   "n": 512,
-  "peak": 129.05186462402344
+  "peak": 141.1147918701172
  },
  "tom batch 14 (700): front": {
-  "sha": "b3635349c2c0375a0a77c363083557e8",
+  "sha": "3ca909980b593c317abea8a4f88242bc",
   "n": 700,
-  "peak": 2.435731887817383
+  "peak": 2.694535970687866
  },
  "tom batch 14 (700): holding, beater": {
-  "sha": "36ccfea90757a150930e326fbf87462d"
+  "sha": "709a0b2fd7a9172f8ccd88d928b56e3f"
  },
  "tom batch 14 (700): inside": {
-  "sha": "27f51a88e146c24db5943428a52e6846",
+  "sha": "f40f3bc9615d4a67c5741e3e2e65adac",
   "n": 700,
-  "peak": 126.6086196899414
+  "peak": 103.86205291748047
  },
  "tom batch 15 (700): front": {
-  "sha": "47dfef36bae7d90e275439c49398a32e",
+  "sha": "dbf2544ee6511612fac181f30eb35e01",
   "n": 700,
-  "peak": 2.4274954795837402
+  "peak": 2.6575019359588623
  },
  "tom batch 15 (700): holding, beater": {
-  "sha": "36ccfea90757a150930e326fbf87462d"
+  "sha": "709a0b2fd7a9172f8ccd88d928b56e3f"
  },
  "tom batch 15 (700): inside": {
-  "sha": "6f8fed4560b6a55d2c701ee9db2bbec8",
+  "sha": "2de43424f8c1f6b3bb47107afa23f5a1",
   "n": 700,
-  "peak": 75.43021392822266
+  "peak": 50.0861930847168
  },
  "tom batch 15 (700): state": {
-  "sha": "7947ed7e69c54dc804a3854aaf01f775",
+  "sha": "18a4ae542c43adc84eaa03e70107deac",
   "n": 6089,
-  "peak": 38.41742706298828
+  "peak": 41.524295806884766
  },
  "tom batch 16 (700): front": {
-  "sha": "10db57f7ced7cd0366594c64c20b0877",
+  "sha": "436020c374649a95102893fd35d820b5",
   "n": 700,
-  "peak": 2.2075843811035156
+  "peak": 2.419696569442749
  },
  "tom batch 16 (700): holding, beater": {
-  "sha": "36ccfea90757a150930e326fbf87462d"
+  "sha": "709a0b2fd7a9172f8ccd88d928b56e3f"
  },
  "tom batch 16 (700): inside": {
-  "sha": "040e148942b2b12c2c0a2af5f6532f1e",
+  "sha": "9139183e097a4496c85788cc0fddfe32",
   "n": 700,
-  "peak": 68.43717956542969
+  "peak": 47.616416931152344
  },
  "tom batch 17 (700): front": {
-  "sha": "1695c8b130fcd80c81faf737dad42a84",
+  "sha": "dc7220ad61b1696d44b95d21b40442ff",
   "n": 700,
-  "peak": 2.119809627532959
+  "peak": 2.2985634803771973
  },
  "tom batch 17 (700): holding, beater": {
-  "sha": "36ccfea90757a150930e326fbf87462d"
+  "sha": "709a0b2fd7a9172f8ccd88d928b56e3f"
  },
  "tom batch 17 (700): inside": {
-  "sha": "4ea624ef802862700ada9244f8c6b54a",
+  "sha": "8466025c4958eb95db6152f89e782388",
   "n": 700,
-  "peak": 73.31531524658203
+  "peak": 39.42977523803711
  },
  "tom batch 18 (333): front": {
-  "sha": "8ee1a114a7febec8d691142d03a1af8a",
+  "sha": "2d461b6663235c7a979f28f2b4c06d1c",
   "n": 333,
-  "peak": 32.36576843261719
+  "peak": 38.42645263671875
  },
  "tom batch 18 (333): holding, beater": {
-  "sha": "36ccfea90757a150930e326fbf87462d"
+  "sha": "709a0b2fd7a9172f8ccd88d928b56e3f"
  },
  "tom batch 18 (333): inside": {
-  "sha": "ba7341a8e77ffda36b2ff42908e78723",
+  "sha": "af50b64ecd6d8c86f1127d054d894cd3",
   "n": 333,
-  "peak": 668.5074462890625
+  "peak": 819.7489624023438
  },
  "tom batch 19 (333): front": {
-  "sha": "0320530f9eb84c248b80564b98c1ad5b",
+  "sha": "f3d73ebcc73f3bccecea11c2363d4976",
   "n": 333,
-  "peak": 17.962383270263672
+  "peak": 22.0927791595459
  },
  "tom batch 19 (333): holding, beater": {
-  "sha": "36ccfea90757a150930e326fbf87462d"
+  "sha": "709a0b2fd7a9172f8ccd88d928b56e3f"
  },
  "tom batch 19 (333): inside": {
-  "sha": "7979462bb2a88ccf8902d1693848ee76",
+  "sha": "2d910c82f8b69d9350deef04572ca847",
   "n": 333,
-  "peak": 514.5335083007812
+  "peak": 610.2314453125
  },
  "tom batch 19 (333): state": {
-  "sha": "13cf413c3fcb3637c8d20cedd443ff91",
+  "sha": "dd53fa10f4224b1fca4684c2110c9547",
   "n": 6211,
-  "peak": 66.96514129638672
+  "peak": 85.40328979492188
  },
  "tom batch 2 (4096): front": {
-  "sha": "1a4ede7f188fe0b7a93248d7e00ef6ae",
+  "sha": "737985deb41dfbc56be3f7818601a03e",
   "n": 4096,
-  "peak": 14.651045799255371
+  "peak": 16.045631408691406
  },
  "tom batch 2 (4096): holding, beater": {
-  "sha": "c00a81c149023d4adea58ec90419b436"
+  "sha": "05765c1c37068516870ba7afd557238c"
  },
  "tom batch 2 (4096): inside": {
-  "sha": "edbd1aac24e61fd4ff6f46c469a323a4",
+  "sha": "366d732aa4db66c3c49d87ee0c9bf01c",
   "n": 4096,
-  "peak": 819.9109497070312
+  "peak": 708.3743286132812
  },
  "tom batch 20 (333): front": {
-  "sha": "1e268e8e39e2d9a33102982e6d1759e5",
+  "sha": "bf8e9d0c712dcbdf26c7ecb0197ab65e",
   "n": 333,
-  "peak": 11.241058349609375
+  "peak": 13.138351440429688
  },
  "tom batch 20 (333): holding, beater": {
-  "sha": "36ccfea90757a150930e326fbf87462d"
+  "sha": "709a0b2fd7a9172f8ccd88d928b56e3f"
  },
  "tom batch 20 (333): inside": {
-  "sha": "52d1a3480a4356b6efbcd665172bebce",
+  "sha": "66deabbbd112ac052c1ebbb23098fb26",
   "n": 333,
-  "peak": 395.6205139160156
+  "peak": 473.5896301269531
  },
  "tom batch 21 (333): front": {
-  "sha": "a1fa1ef5d9fc6393a55b550f602f3311",
+  "sha": "08e7360424d06635aa0bec709463df34",
   "n": 333,
-  "peak": 9.331307411193848
+  "peak": 11.6193208694458
  },
  "tom batch 21 (333): holding, beater": {
-  "sha": "36ccfea90757a150930e326fbf87462d"
+  "sha": "709a0b2fd7a9172f8ccd88d928b56e3f"
  },
  "tom batch 21 (333): inside": {
-  "sha": "caa1859cd984a63c458954b5db7685c2",
+  "sha": "8f5b799fe59251755bcd662d4b42f989",
   "n": 333,
-  "peak": 373.6124572753906
+  "peak": 456.58929443359375
  },
  "tom batch 22 (333): front": {
-  "sha": "3964598c84238ea4af605c2b383d753a",
+  "sha": "d7b2cf2cf7b52c82152144452d04a8ab",
   "n": 333,
-  "peak": 8.35507583618164
+  "peak": 9.383061408996582
  },
  "tom batch 22 (333): holding, beater": {
-  "sha": "36ccfea90757a150930e326fbf87462d"
+  "sha": "709a0b2fd7a9172f8ccd88d928b56e3f"
  },
  "tom batch 22 (333): inside": {
-  "sha": "6782b185efe5b27be674aecc42363944",
+  "sha": "1b5639a1281deb5b9b3a40d86c75d786",
   "n": 333,
-  "peak": 352.6990661621094
+  "peak": 424.55499267578125
  },
  "tom batch 23 (333): front": {
-  "sha": "e6e675f3ebe12051bc937ab4e604626b",
+  "sha": "d5e6141628b89a396b783ede40a60892",
   "n": 333,
-  "peak": 7.183638572692871
+  "peak": 9.01505184173584
  },
  "tom batch 23 (333): holding, beater": {
-  "sha": "36ccfea90757a150930e326fbf87462d"
+  "sha": "709a0b2fd7a9172f8ccd88d928b56e3f"
  },
  "tom batch 23 (333): inside": {
-  "sha": "2f349fab2ae7073e0a196fc2636b59f0",
+  "sha": "8c84c646f59ca8990cb788f07ee4af26",
   "n": 333,
-  "peak": 337.0710754394531
+  "peak": 413.1116027832031
  },
  "tom batch 23 (333): state": {
-  "sha": "6c21c27aaf70e09a35260a29c489b632",
+  "sha": "40f3019eb48efa4b2a6dc16c7fd6041b",
   "n": 6211,
-  "peak": 122.2027359008789
+  "peak": 144.6201629638672
  },
  "tom batch 24 (128): front": {
-  "sha": "f071074037542d0290c8fe8a8d8ae99f",
+  "sha": "b475e8a1204d81b5c007167135e8a5e4",
   "n": 128,
-  "peak": 7.291606426239014
+  "peak": 8.72509765625
  },
  "tom batch 24 (128): holding, beater": {
-  "sha": "a5fc5547919afc9618df043e673d5c9b"
+  "sha": "cbcc269aa5ba63fc6266bac5b2222994"
  },
  "tom batch 24 (128): inside": {
-  "sha": "c1949734db955ea240254ae94bbd4567",
+  "sha": "59e9637be973764b106a3b7e44aa780e",
   "n": 128,
-  "peak": 318.2769775390625
+  "peak": 371.1197814941406
  },
  "tom batch 25 (128): front": {
-  "sha": "9e0cefa67f0e0670e534679a4d440fcd",
+  "sha": "9ec72f85dd5d7e186e85bfd36dd4d24c",
   "n": 128,
-  "peak": 6.458236217498779
+  "peak": 7.230213165283203
  },
  "tom batch 25 (128): holding, beater": {
-  "sha": "b857c4f3b08f693af334c8b35f8eb341"
+  "sha": "059b5f98bb7dfb4fd800d2ed8cd5d37d"
  },
  "tom batch 25 (128): inside": {
-  "sha": "ac3c14ac9adfb4ac7d1f9ad077b51a59",
+  "sha": "afe7f87528553df32f758f13e09db890",
   "n": 128,
-  "peak": 362.35113525390625
+  "peak": 410.1262512207031
  },
  "tom batch 26 (128): front": {
-  "sha": "2b80156033ee07caaace3cf3a6c2c947",
+  "sha": "b230ee7c909ea6555dcdc5406b9048cc",
   "n": 128,
-  "peak": 6.406060218811035
+  "peak": 7.4019036293029785
  },
  "tom batch 26 (128): holding, beater": {
-  "sha": "14ed7218108be2863e295dee3b34725a"
+  "sha": "e6b4f53f5645ba241f889ec57b7fe2c4"
  },
  "tom batch 26 (128): inside": {
-  "sha": "8f5e8dab271edbaeb39d031c1c439605",
+  "sha": "768437844cf77dc49d2b1ef82eabc8aa",
   "n": 128,
-  "peak": 310.9764709472656
+  "peak": 334.16632080078125
  },
  "tom batch 27 (128): front": {
-  "sha": "41a0fa6e4ff0568078807702f46dd214",
+  "sha": "d8fee2c7a5802b184f88b3bfa1d2ca5e",
   "n": 128,
-  "peak": 7.791304588317871
+  "peak": 9.066810607910156
  },
  "tom batch 27 (128): holding, beater": {
-  "sha": "a04dff80ef6ccc1c354b2b39dc09f989"
+  "sha": "b39906d3bcfe630878a261eb32a325ca"
  },
  "tom batch 27 (128): inside": {
-  "sha": "9860ffca527ea2b3a0dd6dc61ed360d9",
+  "sha": "c2ff5400659908e6af0015888ba47a08",
   "n": 128,
-  "peak": 372.5662841796875
+  "peak": 445.1618957519531
  },
  "tom batch 27 (128): state": {
-  "sha": "b154bdb9a858dfd7077e75636e9fa88b",
+  "sha": "bd92ebe48a3ed621613c69f176aea603",
   "n": 6211,
-  "peak": 67.28621673583984
+  "peak": 65.59244537353516
  },
  "tom batch 28 (1024): front": {
   "sha": "57bde3197929f7166100216936ca4649",
@@ -1698,22 +1698,22 @@
   "peak": 163.49473571777344
  },
  "tom batch 3 (5000): front": {
-  "sha": "a3e7f8d3400bc954d78426cb3896b3c1",
+  "sha": "249903ef224087fe53f4dfd776c80634",
   "n": 5000,
-  "peak": 3.1694321632385254
+  "peak": 3.2296249866485596
  },
  "tom batch 3 (5000): holding, beater": {
-  "sha": "c00a81c149023d4adea58ec90419b436"
+  "sha": "05765c1c37068516870ba7afd557238c"
  },
  "tom batch 3 (5000): inside": {
-  "sha": "46a52439efd19b9459a9b4b54ba23b92",
+  "sha": "e05114c85853ec4d334a70dd895854d4",
   "n": 5000,
-  "peak": 144.65309143066406
+  "peak": 108.40911865234375
  },
  "tom batch 3 (5000): state": {
-  "sha": "676951b5efab7578cfa56b58cf260871",
+  "sha": "97a15d3c3936ba7af904b80e17040f52",
   "n": 6089,
-  "peak": 38.557064056396484
+  "peak": 41.524295806884766
  },
  "tom batch 30 (1024): front": {
   "sha": "37733b32a1d760416bdbe3c07a4f6aaa",
@@ -1729,97 +1729,97 @@
   "peak": 113.98957824707031
  },
  "tom batch 4 (1): front": {
-  "sha": "54e2364654258777646ffd56960675cf",
+  "sha": "2948957518049b996f2391c7da944a5f",
   "n": 1,
-  "peak": 1.5378972291946411
+  "peak": 1.6890640258789062
  },
  "tom batch 4 (1): holding, beater": {
-  "sha": "c00a81c149023d4adea58ec90419b436"
+  "sha": "05765c1c37068516870ba7afd557238c"
  },
  "tom batch 4 (1): inside": {
-  "sha": "8ca277aee976c58914362ea900cfd3bc",
+  "sha": "a65517fe70d3e98bb1c9d62a800f9b65",
   "n": 1,
-  "peak": 24.286056518554688
+  "peak": 10.349772453308105
  },
  "tom batch 5 (256): front": {
-  "sha": "b7ab26580602501d8dfd459b411b6465",
+  "sha": "dcb610fc3bfc8eedb3f4fef6867a0625",
   "n": 256,
-  "peak": 1.8481284379959106
+  "peak": 1.841538667678833
  },
  "tom batch 5 (256): holding, beater": {
-  "sha": "c00a81c149023d4adea58ec90419b436"
+  "sha": "05765c1c37068516870ba7afd557238c"
  },
  "tom batch 5 (256): inside": {
-  "sha": "315897795e02756919215907635e03ed",
+  "sha": "da3f029ba4ba110fdba4c54db0c1ea78",
   "n": 256,
-  "peak": 80.1068344116211
+  "peak": 53.50891876220703
  },
  "tom batch 6 (256): front": {
-  "sha": "0c49c3ede8ee80850ae4e0a9c1e3719f",
+  "sha": "5a87204a3e8470adac65866a91d7f07c",
   "n": 256,
-  "peak": 1.5629994869232178
+  "peak": 1.7328656911849976
  },
  "tom batch 6 (256): holding, beater": {
-  "sha": "c00a81c149023d4adea58ec90419b436"
+  "sha": "05765c1c37068516870ba7afd557238c"
  },
  "tom batch 6 (256): inside": {
-  "sha": "d2421b6fa20a15c7503dcfef8fe8542d",
+  "sha": "b50ce427df3b008fb63bb91a4b68aca6",
   "n": 256,
-  "peak": 78.02037048339844
+  "peak": 51.64999771118164
  },
  "tom batch 7 (256): front": {
-  "sha": "69c8b640051f07a48103cad9dd604931",
+  "sha": "89e64d0f5d835596ddfffaf9bb8b1cec",
   "n": 256,
-  "peak": 1.6691713333129883
+  "peak": 1.7654894590377808
  },
  "tom batch 7 (256): holding, beater": {
-  "sha": "c00a81c149023d4adea58ec90419b436"
+  "sha": "05765c1c37068516870ba7afd557238c"
  },
  "tom batch 7 (256): inside": {
-  "sha": "df9afca87fbe1c3e01be56faeac0a44e",
+  "sha": "930e1f44883b36a940964a1df0f10dda",
   "n": 256,
-  "peak": 71.4972152709961
+  "peak": 44.142024993896484
  },
  "tom batch 7 (256): state": {
-  "sha": "aca3fcb4e48cf2882de00698bd97d6bb",
+  "sha": "cca3ebe5881921d28581b9d994e76fa3",
   "n": 6089,
-  "peak": 68.20720672607422
+  "peak": 41.524295806884766
  },
  "tom batch 8 (512): front": {
-  "sha": "c537422b0174bc20051ec3ef6c8d376f",
+  "sha": "b325c3473d2e999bbbfc57bde6953af1",
   "n": 512,
-  "peak": 1.6160560846328735
+  "peak": 1.8628729581832886
  },
  "tom batch 8 (512): holding, beater": {
-  "sha": "1cdf630afa89776b54d74e8e9b4ce3d4"
+  "sha": "2b3602521ac1de60fcc909d7c31295a4"
  },
  "tom batch 8 (512): inside": {
-  "sha": "23690e72c1850088393862ad5e626480",
+  "sha": "55961ca6b7aac3e3d9927eda4e512cc7",
   "n": 512,
-  "peak": 69.83647155761719
+  "peak": 55.05876159667969
  },
  "tom batch 9 (512): front": {
-  "sha": "d72da8427ced97e84848497ecd1c7928",
+  "sha": "9340735fc36752d85c75c7d9eb7de7c2",
   "n": 512,
-  "peak": 1.9828168153762817
+  "peak": 1.7778217792510986
  },
  "tom batch 9 (512): holding, beater": {
-  "sha": "25ad3b5b26de9db78d89e6c3b8969d62"
+  "sha": "ad6f74bd164c98a2eb8cef8a6336f833"
  },
  "tom batch 9 (512): inside": {
-  "sha": "2ba500e19ed3386060811e806cf10deb",
+  "sha": "9254aafec0bf3383136709ad44c22c7d",
   "n": 512,
-  "peak": 101.48626708984375
+  "peak": 86.20479583740234
  },
  "tom: field": {
-  "sha": "50a92dd4b2c6a57f0829b5a6817c4789",
+  "sha": "14eedce939cf6faaa2510a3cd6d0ebca",
   "n": 2472,
-  "peak": 0.0007164156413637102
+  "peak": 0.0007038257317617536
  },
  "tom: loaded": {
-  "sha": "381bbf54cf027363de67e623c5df6e3f",
+  "sha": "bf6deb12c44edc8c3f035519435d343c",
   "n": 6089,
-  "peak": 38.557064056396484
+  "peak": 41.524295806884766
  },
  "tom: reset": {
   "sha": "b7bf1a5f533e7e4effef5d2c7d9d0d1f",
@@ -1827,7 +1827,7 @@
   "peak": 64.10540008544922
  },
  "tom: retuned": {
-  "sha": "7f102e9f2a1a42b485427f9937305cd8",
+  "sha": "c3e30a1383fe63dc5fb9c803c34e111f",
   "n": 6211,
   "peak": 64.10540008544922
  }

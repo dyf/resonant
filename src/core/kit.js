@@ -18,7 +18,7 @@ export const PIECES = {
     gm: { 35: [null, 1], 36: [null, 1] },
   },
   snare: {
-    inst: 'snare', name: 'Snare', mic: [0.35, 0.5], gain: 1.4, pan: -0.1, key: 'KeyK', at: [0.2112, 0.1584],
+    inst: 'snare', name: 'Snare', mic: [0.35, 0.5], gain: 1.62, pan: -0.1, key: 'KeyK', at: [0.2112, 0.1584],
     spots: { side: [0.88, 0.2], rim: [0.6, 0.3] },             // a side stick's, a rim shot's
     gm: {
       37: [[0.88, 0.2], 0.4],                                // side stick: a light hit near the rim
@@ -26,7 +26,7 @@ export const PIECES = {
     },
   },
   hihat: {
-    inst: 'hihat', name: 'Hi-hat', mic: [-0.3946, 0.2115], gain: 0.39, pan: -0.45, key: 'KeyL', at: [-0.862, 0],   // struck and heard as the recorded one
+    inst: 'hihat', name: 'Hi-hat', mic: [-0.2939, -0.2152], gain: 1.0, pan: -0.45, key: 'KeyL', at: [-0.830, 0],   // struck and heard as the recorded one
     gm: { 42: [null, 1], 46: [null, 1], 22: [null, 1], 26: [null, 1], 44: [null, 1, 'foot'] },   // closed, open, Roland's edge notes; the pedal
     cc: { 4: 'pedal' },                                    // the foot controller: the pedal's position
   },
@@ -44,13 +44,13 @@ export const PIECES = {
   },
   crash: {
     inst: 'cymbal', name: 'Crash', preset: { shape: 'crash', size: 17, tension: 0.2742 },   // 0.73 mm of bronze
-    mic: [0.442, 0.769], gain: 0.4, pan: -0.25, key: 'Semicolon', at: [-0.970, 0],   // struck and heard as the recorded one
+    mic: [0.442, 0.769], gain: 0.46, pan: -0.25, key: 'Semicolon', at: [-0.970, 0],   // struck and heard as the recorded one
     gm: { 49: [null, 1], 57: [null, 1], 52: [null, 1], 55: [[0.7, 0.1], 0.8] },   // crash 1 and 2, china, splash
   },
   ride: {
     inst: 'cymbal', name: 'Ride', preset: { shape: 'ride', size: 21, tension: 0.856 },   // 1.64 mm
     // (its gain: heard well under the snare. Its click is far taller than the rest of it, so it sounds louder than its energy says)
-    mic: [0.112, 0.195], gain: 0.5, pan: 0.5, key: 'Quote', at: [-0.481, 0], spots: { bell: [0.12, 0.05] },
+    mic: [0.112, 0.195], gain: 0.61, pan: 0.5, key: 'Quote', at: [-0.481, 0], spots: { bell: [0.12, 0.05] },
     gm: { 51: [null, 0.85], 59: [null, 0.85], 53: [[0.12, 0.05], 0.9] },   // ride, ride 2, bell
   },
   drum: {   // the shaped drum: no key, no notes: for playing with on its own

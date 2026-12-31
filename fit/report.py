@@ -6,9 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-from .fits import Fit, judge as judge_of, level, pitch
+from .fits import OTHERS, Fit, judge as judge_of, level, pitch, without
 from .flac import write_wav
-from .loss import NAMES
+from .loss import CYMBAL, NAMES, PLAIN, faults, notes
 from .recordings import RECORDINGS, ROOT, SOURCES
 from .sounds import FS
 
@@ -55,6 +55,66 @@ def clip(x: np.ndarray, peak: float) -> np.ndarray:
     return np.r_[x, np.zeros(FS // 4), x]
 
 
+HEADS = ' | '.join(PLAIN.get(n, n) for n in NAMES)
+
+
+def tuned(ours: dict[str, np.ndarray], real: np.ndarray, heard: float) -> list[str]:
+    """a cymbal's notes beside the recording's, in lines"""
+    out = []
+    for k, x in ours.items():
+        r, o, near = notes(x, real, heard)
+        out = out or [f"- REAL, its clearest notes, Hz: {' '.join(f'{f:.0f}' for f in r)}"]
+        off = ', '.join(f"{a} to {b} Hz {f'{abs(m)} cents ' + ('high' if m < 0 else 'low') if m else 'in tune'}" if c > .5 else f'{a} to {b} Hz other notes' for a, b, m, c in near)
+        out.append(f"- {k}: {' '.join(f'{f:.0f}' for f in o)} ({off})")
+    return out
+
+
+def vary(fit: Fit, values: dict[str, float] | None, some: list[str], by: float, workers: int) -> str:
+    """What each value does on its own: its terms with that one moved down and up by a share of its range, all else as it is."""
+    from concurrent.futures import ThreadPoolExecutor
+    judge, base = judge_of(fit), {**fit.start(), **(values or {})}
+    base = {p.id: base[p.id] for p in fit.params}
+    jobs = [('as it is', base)] + [(f'{p.id} {base[p.id]:.4g} to {v:.4g}', {**base, p.id: v}) for p in fit.params if p.id in some for d in (-by, by)
+                                 if (v := p.value(min(max(p.place(base[p.id]) + d, 0), 1))) != base[p.id]]
+    L = []
+    with ThreadPoolExecutor(workers) as ex:
+        for s in fit.strokes:
+            L += [f'## {s.name}', '', f'| | {HEADS} | loss |', '|---|' + '---|' * (len(NAMES) + 1)]
+            for (k, _), x in zip(jobs, ex.map(lambda j: judge.compared(fit.play(s, j[1]), s), jobs)):
+                t = judge.targets[s.name].terms(x)
+                L.append(f"| {k} | {' | '.join(f'{t[n]:.2f}' for n in NAMES)} | {judge.targets[s.name](x):.2f} |")
+            L.append('')
+    return '\n'.join(L)
+
+
+def grids(fit: Fit, name: str, values: dict[str, dict | None], on: list[tuple[str, int]], out: Path, seconds: float | None = None) -> str:
+    """Each set of values (None: as it plays now) on each engine and grid: its terms, what is wrong with it, a clip and a picture
+    beside the recording's. A stroke is played as the fit has it: its pedal, its microphone, where the stick lands."""
+    out.mkdir(parents=True, exist_ok=True)
+    judge, L = judge_of(fit), []
+    for s in fit.strokes:
+        n = seconds or s.heard
+        sets = {f'{k}-{e}{g}': (v, (e, g)) for k, v in values.items() for e, g in on}
+        play = {k: fit.play(s, v, n, on=o) for k, (v, o) in sets.items()}
+        L += [f'## {s.name}', '', f'| | {HEADS} | loss | wrong |', '|---|' + '---|' * (len(NAMES) + 2)]
+        for k, x in play.items():
+            t = judge.targets[s.name].terms(y := judge.compared(x, s))
+            L.append(f"| {k} | {' | '.join(f'{t[m]:.2f}' for m in NAMES)} | {judge.targets[s.name](y):.2f} | {', '.join(faults(t)) if fit.lone == CYMBAL else ''} |")
+            if len(fit.hits) > 1 and s.gesture == 'strike':
+                t = judge.over(s, sets[k][0], on=sets[k][1])
+                L.append(f"| {k}, {len(OTHERS)} other hits | {' | '.join(f'{t[m]:.2f}' for m in NAMES)} | {np.array(list(t.values())) @ judge.targets[s.name].weights:.2f} | {', '.join(faults(t))} |")
+        L += ['', *(tuned({k: judge.compared(x, s) for k, x in play.items()}, judge.real[s.name][0], s.heard) if fit.lone == CYMBAL and s.heard >= 1 else []), '']
+        long = int(n * FS)
+        heard = {k: np.r_[y, np.zeros(max(0, long - len(y)))] / 10**(level(y, .3) / 20) for k, x in {'REAL': judge.takes[s.name][0], **play}.items() for y in [judge._end(x, n)]}
+        top = .9 / max(np.abs(x).max() for x in heard.values())
+        for k, x in heard.items():
+            write_wav(out / f'{name}-{s.name}-{k}.wav', clip(x.copy(), top))
+        (out / f'{name}-{s.name}.png').write_bytes(picture(list(heard.values())))
+    text = '\n'.join(L)
+    (out / 'grids.md').write_text(text, encoding='utf-8', newline='\n')
+    return text
+
+
 def write(fit: Fit, name: str, result: dict, out: Path) -> str:
     """The report into `out`; its text."""
     out.mkdir(parents=True, exist_ok=True)
@@ -80,13 +140,17 @@ def write(fit: Fit, name: str, result: dict, out: Path) -> str:
         pad = lambda x: np.r_[x, np.zeros(max(0, int(s.heard * FS) - len(x)))]
         ours = {'REAL': pad(real[0]), 'ANOTHER-TAKE': pad(real[1]) if len(real) > 1 else None, 'NOW': pad(judge._end(fit.play(s), s.heard)), 'OURS': pad(judge._end(fit.play(s, values), s.heard))}
         ours = {k: x for k, x in ours.items() if x is not None}
-        L += ['', f'## {s.name}', '', '| | ' + ' | '.join(NAMES) + ' | loss | note, Hz |', '|---|' + '---|' * (len(NAMES) + 2)]
+        L += ['', f'## {s.name}', '', f'| | {HEADS} | loss | note, Hz |', '|---|' + '---|' * (len(NAMES) + 2)]
         for k, x in ours.items():
-            t = judge.targets[s.name].terms(x)
+            bare, judge.targets[s.name].background = judge.targets[s.name].background, judge.targets[s.name].background if k in ('NOW', 'OURS') else None
+            t = judge.targets[s.name].terms(x := without(x, fit.others) if k in ('NOW', 'OURS') else x)
             L.append(f"| {k} | {row([(t[n], 2) for n in NAMES])} | {judge.targets[s.name](x):.2f} | {pitch(x, fit.between(s) or (fit.lowest(s), 2000)):.0f} |")
+            judge.targets[s.name].background = bare
         if more := {k: e for k, v in (('NOW', None), ('OURS', values)) if (e := judge.extra(s, v))}:
             L += ['', '| against the recording | ' + ' | '.join(f"{n}, {'cents' if n == 'cents' else 'dB'}" for n in more['OURS']) + ' |', '|---|' + '---|' * len(more['OURS'])]
             L += [f"| {k} | {row([(v, 1) for v in e.values()])} |" for k, e in more.items()]
+        if fit.lone == CYMBAL and s.heard >= 1:
+            L += ['', *tuned({k: x for k, x in ours.items() if k != 'REAL'}, real[0], s.heard)]
         L += ['', '| octave, Hz | ' + ' | '.join(map(str, OCTAVES)) + ' |', '|---|' + '---|' * len(OCTAVES)]
         L += [f'| {k}, level dB | {row([(v, 0) for v in bands(x)])} |' for k, x in ours.items()]
         L += [f'| {k}, 60 dB down, s | {row([(v, 2) for v in fades(x)])} |' for k, x in ours.items()]
@@ -97,6 +161,11 @@ def write(fit: Fit, name: str, result: dict, out: Path) -> str:
                 write_wav(out / f'{name}-{s.name}-{k}.wav', clip(x.copy(), top))
         (out / f'{name}-{s.name}.png').write_bytes(picture([ours[k] for k in ('REAL', 'NOW', 'OURS')]))
         L += ['', f'![real, now, fitted]({name}-{s.name}.png)', '', f'30 Hz to 16 kHz, {s.heard} s: the recording, ours now, ours fitted.']
+    if fit.lone == CYMBAL and fit.judge != 'notes':   # (a tap is not heard) a better score than before is not a good sound
+        # (by strokes that differ a little from the fitted ones, where it was judged on several: one alone may be luck)
+        hits = OTHERS if len(fit.hits) > 1 else ((1., 1.),)
+        wrong = [f'{s.name}: {", ".join(f)}' for s in fit.strokes if (f := faults(judge.over(s, values, hits if s.gesture == 'strike' else ((1., 1.),))))]
+        L[2:2] = [f'**Not ready to be heard. {"; ".join(wrong)}.**' if wrong else 'Its shimmer, tone and wash are near enough the recordings\' to be heard.', '']
     credit = dict.fromkeys(r['source'] for r in used.values())
     L += ['', '## Recordings', ''] + [f"- {', '.join(k for k, r in used.items() if r['source'] == c)}: {SOURCES[c]['title']}, {SOURCES[c]['by']} ({SOURCES[c]['licence']}, https://github.com/{SOURCES[c]['repo']})" for c in credit]
     text = '\n'.join(L) + '\n'

@@ -12,7 +12,36 @@ uv run python -m fit run low-tom                    # fit it, and write fits/low
 ```
 
 A run has a number of tries (`--tries`) and a seed (`--seed`), never a time limit, so the same command finds the same
-values again, on any number of processes (`--workers`). NumPy is all it needs.
+values again, on any number of processes (`--workers`). NumPy is all it needs. `--only fB,mount` searches for those values and
+leaves the rest as they are: what puts an instrument in tune without touching a brightness that was right.
+The crash's and the ride's strokes are played on two of the page's live grids as well (`live`, `coarse`): a ride fitted on the fine grid alone was the
+better for it offline, and rang as bare tones live. The loss hardly heard that, so a cymbal's now counts how much less noisy
+it rings on than the recording (`wash`). The hi-hat's are played on its live grid too (`live`, `live-closed`). `--start
+fits/snare/values.json` goes on from another run's, and `--full` searches on the fine grid that is heard (the hi-hat's
+2200 tries take about 40 minutes).
+
+`--strokes open` fits those strokes alone: whether the instrument can play them at all, or the others hold it back. And
+`python -m fit grids hihat --values fits/hihat/values.json --on cpu:128,gpu:72` plays each stroke on those engines and grids,
+as it is now and with those values, and writes the loss's parts, clips and pictures beside the recording's. Clips to
+listen to are made so: a script of their own has once played the open hi-hat with its pedal in another place than the recorded one's.
+
+`python -m fit vary hihat --strokes open` moves each value on its own, down and up by a tenth of its range (`--by`), and
+says what that does to each part of the loss: which of them the shimmer hangs on, or the pitch.
+
+`--wide 12` is for a fit that one search gets stuck in: 12 searches (`--tries` each) from all over the ranges, on a rough grid
+(the hi-hat's is its live one, 72 cells), then the best few places of each played in full, and the best three of all searched
+on from there (`--polish` tries each). They are written as `finalist-1` to `3`, for `grids --values` to play. Of 44 cymbals
+made at random, the rough grid put the full strokes in much the same order as the fine one (a rank correlation of 0.90) in a
+seventh of the time. A tap was no cheaper, and said next to nothing of the full stroke's pitch.
+
+The hi-hat's tries are judged on six strokes that differ by a few hundredths in how hard and how far out they land (`HITS`), and
+its report on ten others (`OTHERS`). Judged on one, every fit was the better for that very stroke: a pitch 0.15 semitones off
+was 0.70 off on the others, and a listener heard it as high. In a search, a cymbal's term past what `PASS` allows
+costs more than its share of the loss (`FAULT`), or a hi-hat's pitch was given up for a little more of all the rest.
+
+`--notes` tunes a cymbal by its shape and metal alone, on a tap that rings clean, before the rest is fitted. Under a full
+stroke the metal stretches and its notes move and spread, so that a change of 2 % in its stiffness makes how well they match
+jump about: 2800 tries found nothing.
 
 There is a fit for every instrument in the kit: `kick`, `low-tom`, `high-tom`, `snare` (and `snare-off`, with its wires
 off), `bass`, `guitar`, `crash`, `ride`, `hihat` and `piano`. The values that ship were found by earlier scripts, with the same
@@ -81,31 +110,49 @@ stroke's name after it, it is that stroke's alone: `velocity:soft`, `handAt:E-f`
 
 ## The loss
 
-`fit/loss.py` says how far a sound is from a recording in one number, from eight parts: the whole spectrogram, the
+`fit/loss.py` says how far a sound is from a recording in one number, from twelve parts: the whole spectrogram, the
 balance of third octaves over time, how far tones stand out, how the level wavers, whether tones stay in place, where
-the body's tones lie, lone tones that shouldn't be there, and, for strings, how fast the note fades, at first and
+the body's tones lie, lone tones that shouldn't be there, how strong the sound is at each quarter tone (so that a tone at the
+wrong pitch counts twice: where it is and where it should be), and, for strings, how fast the note fades, at first and
 then on. (A tone more than 25 dB over what is round it counts as alone: how much more
 depends on the recorder's noise.) Each stroke's loudness is left out of these; how much
-louder a hard stroke is than a soft one is compared separately.
+louder a hard stroke is than a soft one is compared separately, and so is the note, where a fit names one: two points a
+semitone (at half a point, the snare's hard stroke stayed 40 cents flat to better the rest).
 
-It was tested on a listener's judgements of 48 pairs of clips (`uv run python -m fit verdicts`; the clips are not in the
-repository). It agrees with 45:
+A recording doesn't end in silence: there is the room, and the rest of the kit ringing along. So what it holds once its
+stroke is over is laid under ours too before they are compared; without it, fits made drums ring on to fill the noise. And the notes
+of the kit's other drums (a fit's `others`) are cut out of both: what looked like the snare's second tone, 181 Hz, is the high tom.
+For the drums the balance of the thirds counts double, or a kick is fitted by giving up its click.
+
+It was tested on a listener's judgements of 53 pairs of clips (`uv run python -m fit verdicts`; the clips are not in the
+repository). It agrees with 46:
 
 | | agrees |
 | --- | --- |
-| open hi-hat | 19 of 19 |
+| open hi-hat | 23 of 24 |
 | crash | 3 of 3 |
-| ride | 1 of 2 |
+| ride | 2 of 2 |
 | high tom | 2 of 3 |
 | low tom | 4 of 4 |
-| snare, hard and soft | 15 of 16 |
-| kick | 1 of 1 |
+| snare, hard and soft | 16 of 16 |
+| kick | 0 of 1 |
 
 It also puts the bass's clips in the order the listener did, and its largest error on the string they said was wrong. Its
 weights were chosen on those same judgements, so this shows it can agree with a listener, not that it will on a new
 sound. Run it after any change to the loss: several that seemed plain improvements agreed with fewer. How fast a sound
 fades was one of those: counted for the drums it agreed with as few as 32, so it counts for strings alone, whose first
 fits without it died away nearly twice too fast.
+
+A cymbal is the other exception, for its top (`shimmer`: 1.5 to 6, 12 and 18 kHz, from 0.3 s on). The open hi-hat's top died
+twice too fast through fit after fit, because the loss put one that rang on as the real one's does further off (3.6 against
+3.4). With it counted, and where the tones lie counted for more, those two change places and the verdicts agree as before.
+Its loudest tones from 700 Hz to 2 kHz, where the ear finds its pitch, have to lie where the recording's do (`pitch`, in
+semitones). Two open hi-hats that `chord` told apart were heard at one pitch, too high in both.
+How loud its single tones ring on counts as well (`ring`): the next fit had the pitch, and rang over its own shimmer. Its tones are compared with the recording's pitch by pitch too (`chord`): one whose tones lay 1.6 semitones high from 800 Hz to
+2 kHz passed for in tune, as `main` takes them on average.
+
+A better score than before is not yet a good sound. So a cymbal's report begins with whether each stroke's shimmer, tones and
+wash are near enough the recording's (`PASS` in `fit/loss.py`), and says it is not ready to be heard where one is not.
 
 A piano has a score of its own (`fit/keys.py`): the loss, and with it what a listener heard wrong while the loss was content.
 These are the wash between a note's tones, each overtone's level and pitch, how loud the notes are against one another as

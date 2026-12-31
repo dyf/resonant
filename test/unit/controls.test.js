@@ -33,8 +33,8 @@ test('every instrument declares well-formed controls', () => {
 test('the defaults are the settings the instruments were tuned with', () => {
   assert.deepEqual(defaultsFor(INSTRUMENTS.drum), { shape: 'round', tension: 0.4, damp: 0.3, hard: 0.55 });
   assert.deepEqual(defaultsFor(INSTRUMENTS.cymbal), { shape: 'crash', size: 18, tension: 0.4, wash: 0.5, damp: 0, hard: 1 });
-  assert.deepEqual(defaultsFor(INSTRUMENTS.hihat), { shape: 'round', tension: 0.4, wash: 0.5, pedal: 0.58, damp: 0, hard: 1 });
-  assert.deepEqual(defaultsFor(kick), { shape: 'round', tension: 0.45, reso: 0.67, port: 6.7, kmic: 'inside', damp: 0.45, hard: 0.7 });
+  assert.deepEqual(defaultsFor(INSTRUMENTS.hihat), { shape: 'round', tension: 0.4, wash: 0.5, pedal: 0.6, damp: 0, hard: 1 });
+  assert.deepEqual(defaultsFor(kick), { shape: 'round', tension: 0.58, reso: 0.24, port: 6.7, kmic: 'inside', damp: 0.45, hard: 0.7 });
   assert.deepEqual(defaultsFor(snare), { shape: 'round', tension: 0.55, reso: 0.5, snares: 1, wires: 0.5, damp: 0, hard: 0.8, kmic: 'over' });
 });
 
@@ -95,7 +95,7 @@ test('a larger cymbal is lower: the ride rings below the crash', { skip }, () =>
 test('every grid plays the same plate: a coarser one is as stiff per cell as its bigger cells make it', { skip }, () => {
   // the plate's tones go as mu / R^2 (mu per step, R in cells), so mu goes as R^2 for the same tones, times the
   // grid's own factor (runtime/src/plate_spec.hpp GridTune: what its outline and fields falling on the cells cost its lowest tones)
-  const { cymbal, hihat } = GRIDS, own = { cymbal: 1.1133, hihat: 1.1139 }, ui = { tension: 0.4, damp: 0.3, wash: 0.5, size: 18 }, K = 4;
+  const { cymbal, hihat } = GRIDS, own = { cymbal: 1.1119, hihat: 1.1257 }, ui = { tension: 0.4, damp: 0.3, wash: 0.5, size: 18 }, K = 4;
   for (const s of [cymbal, hihat]) {
     const T = s.grid.fine;   // the grid it was tuned on
     const fine = (T * s.grid.gpu.R) / s.grid.gpu.G, coarse = (s.grid.min * s.grid.gpu.R) / s.grid.gpu.G, a = s.setParams(ui, 48000, K, fine), b = s.setParams(ui, 48000, K, coarse);

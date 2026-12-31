@@ -45,37 +45,37 @@
   "sha": "30e49d40385c369ede16ae00a95f7062"
  },
  "kick: HB": {
-  "sha": "6766e044f9b0e4f3c81f0732e681bfab"
+  "sha": "fc6064caad34f0e57039a5030562c7f1"
  },
  "kick: HR": {
-  "sha": "8d04cef5b7ff79aabcb1ed6be6ec2ea1"
+  "sha": "e12bf214610e404e65ef75c9b40bebf6"
  },
  "kick: L": {
-  "sha": "3d43e247bde8264f6ac8bd1491252a7a"
+  "sha": "b9c46cc012b538a7c1e39e9f6f361f11"
  },
  "kick: a": {
-  "sha": "7aad821d30a88db1c371ebad0e395e7f"
+  "sha": "f57273003708e42794969d6849dae415"
  },
  "kick: airLoss": {
-  "sha": "98f31e01f2e3143b4a77372845c8a507"
+  "sha": "c5f1b5880c6922980098bb4e13366405"
  },
  "kick: airMass": {
   "sha": "436a5e77012825c99e7c4606b208a677"
  },
  "kick: back": {
-  "sha": "52e291e7804b39d21863eb223f9f8d0f"
+  "sha": "a065be704e7ccd29bcb2de7a8dbce282"
  },
  "kick: beatRad": {
-  "sha": "4bf1f345e0d2508a4adea4eb5a791f41"
+  "sha": "674218bae1de2123b8bc336ba7b90114"
  },
  "kick: beatX": {
-  "sha": "8594a61c77d44e8cb78bb289ab284de0"
+  "sha": "40d965d758b39445c7e75707524a0711"
  },
  "kick: beater": {
-  "sha": "104e2b1b581287e1b8f7be7b4db9ce43"
+  "sha": "e7b5b5a356d7b1927e4f76d2fdd23e32"
  },
  "kick: beaterMass": {
-  "sha": "283a2e903bd7662cf02b3278ea8b61bb"
+  "sha": "f6ca3142148cb7322ef9c2c95285f40f"
  },
  "kick: cavQ": {
   "sha": "9c9fd17809d39d5bd210c1d62aa6eefd"
@@ -87,7 +87,7 @@
   "sha": "2d566c9db37db008f913ced90651bdd8"
  },
  "kick: fR": {
-  "sha": "1bf5b28a7ea52e8ad886458cad590b92"
+  "sha": "586106a96dc98702a9efcd0d91e9e440"
  },
  "kick: floor": {
   "sha": "166adca0d9c27c5f84375724d087ad91"
@@ -102,10 +102,10 @@
   "sha": "708f7b737a5b10de3264bddc324b44b7"
  },
  "kick: foot": {
-  "sha": "5ee78bcfcbdea596f035ec8995db78a7"
+  "sha": "91396648fbd4454b59d3e4a3821d4abe"
  },
  "kick: friction": {
-  "sha": "5c94c4cb5a90fa8c04977234a70c64b0"
+  "sha": "e1ddaef43bad520975d83d8b306b926e"
  },
  "kick: front gain": {
   "sha": "812fad53e2c3c7c00e7df3bbaac6e6ad"
@@ -114,10 +114,10 @@
   "sha": "436a5e77012825c99e7c4606b208a677"
  },
  "kick: hfDb": {
-  "sha": "1f5456572fa183d6b976d3ce1543408b"
+  "sha": "98e936d606a52eca27b3f488d6e1ba62"
  },
  "kick: hfLevel": {
-  "sha": "148f69ae1cda27839a59e76c70b3a2c3"
+  "sha": "c8a9213f7b09cd3b266917952c9c860c"
  },
  "kick: hold": {
   "sha": "eedb8486a2563359f93b5f614e93f613"
@@ -129,34 +129,34 @@
   "sha": "327025e61d565ec4d58607a1694edee8"
  },
  "kick: leg": {
-  "sha": "283a2e903bd7662cf02b3278ea8b61bb"
+  "sha": "1a047a86d1562da266f436a075f0c7de"
  },
  "kick: lugSpread": {
-  "sha": "931b548522e97464845c721086acd5fc"
+  "sha": "7a40a317765f23493785f2f878405c7e"
  },
  "kick: lugTurn": {
-  "sha": "0b74fb7e10f4acfe9e3aed7d07a8315a"
+  "sha": "0d25ffd30846d9760ffab6657cc93e7e"
  },
  "kick: maxModes": {
   "sha": "e4fbc8ed4eab7898976e5228a564c476"
  },
  "kick: mic": {
-  "sha": "30f56cf3e009e3330243da3d9a29f5b8"
+  "sha": "a95906ea729a59a404430de6ebdd1dd1"
  },
  "kick: micCut": {
-  "sha": "22d9fe744335406ef494f168672f5730"
+  "sha": "100efbc9f2bf9ad4dfe44aeaac9aced5"
  },
  "kick: mount": {
-  "sha": "30345cb2ae09fea302317eaccaacb03a"
+  "sha": "fb2c9dccf0eefce9dd4427f594b176a7"
  },
  "kick: nu": {
   "sha": "283a2e903bd7662cf02b3278ea8b61bb"
  },
  "kick: pillow": {
-  "sha": "029714404a1e064abe4db9d2e3e332a4"
+  "sha": "8ad1356abfe44db56c7b58355f986c0b"
  },
  "kick: portLoss": {
-  "sha": "a48cbbd2b2cf93fd09269c0684cb7a14"
+  "sha": "d2bb5c737976899b30d3be86e733bf07"
  },
  "kick: portQ": {
   "sha": "9d9a1d3e4fd9d98c03e2c8b54d47f9fe"
@@ -171,25 +171,25 @@
   "sha": "281075b90692b58c8361cdb00186c19a"
  },
  "kick: sigB": {
-  "sha": "283a2e903bd7662cf02b3278ea8b61bb"
+  "sha": "552d6ef7353cd28d761fd27ce07117fc"
  },
  "kick: sigR": {
-  "sha": "a1d710d436068ddf456bf9e6cfdecb1f"
+  "sha": "46d8302ef328490243117fa6f38f0a5f"
  },
  "kick: speed": {
-  "sha": "e8a87a5eb99de66efafb30255b11375c"
+  "sha": "3d3ce2038cace822a3c0e8d6f822e2b2"
  },
  "kick: strikeAt": {
   "sha": "845b8e1b19ccfa08301f296ebf8676bb"
  },
  "kick: t60": {
-  "sha": "fdd4abf3c91ff177bc6614fd0b61dde1"
+  "sha": "3813354af8086d6287ad9b5e14349c37"
  },
  "kick: t60R": {
-  "sha": "499d9f14a8b12a850953281d8d64c15d"
+  "sha": "b4397050864e68e8dc3dfc97cb1b3a57"
  },
  "kick: topMic": {
-  "sha": "f386dc8bd771e8efea119dc296373ae9"
+  "sha": "f6256ebe61da1318973afd5c2ed8716a"
  },
  "kick: whole": {
   "sha": "436a5e77012825c99e7c4606b208a677"
@@ -201,16 +201,16 @@
   "sha": "30e49d40385c369ede16ae00a95f7062"
  },
  "snare: HB": {
-  "sha": "34e9b4336699e78539c8f84637ba1a41"
+  "sha": "7c5047a4fdd33daf677c80028e876be6"
  },
  "snare: HR": {
-  "sha": "08e1225fb96355290e2be36634bba1c3"
+  "sha": "b45819f7608c0b918117d31801256568"
  },
  "snare: L": {
-  "sha": "eb32f37cf37f95932b7c78115383a36c"
+  "sha": "493242f4f603facd18d66863547039e7"
  },
  "snare: a": {
-  "sha": "417e7afe8546f855136fe80b3d4db842"
+  "sha": "455eec47441bafcff63feb1afaf74dea"
  },
  "snare: airLoss": {
   "sha": "166adca0d9c27c5f84375724d087ad91"
@@ -222,16 +222,16 @@
   "sha": "1e00c76bf6a10e06251b55fcb911c499"
  },
  "snare: beatRad": {
-  "sha": "a742f7a62ce91762626a6de84c237eb0"
+  "sha": "9db128bf8899db630dabbafb9bd1893c"
  },
  "snare: beatX": {
-  "sha": "d3a3b0888d7cbbfe968a66823698165a"
+  "sha": "5f33429a2f5d1d6df4c7bc9ac2831d7f"
  },
  "snare: beater": {
-  "sha": "490cf1c1bd49233f2c0f3ed69e1af313"
+  "sha": "617369e7d42f089f8e26f2bd031e5f4a"
  },
  "snare: beaterMass": {
-  "sha": "e734c2e17351e7d30ce98947bee1728e"
+  "sha": "a53428e5ef7476861c505f1dc735bb27"
  },
  "snare: cavQ": {
   "sha": "9c9fd17809d39d5bd210c1d62aa6eefd"
@@ -240,13 +240,13 @@
   "sha": "fc3bbdbc1bd29196c7261e83984f8825"
  },
  "snare: fB": {
-  "sha": "c3d7db5005dd5b0ea76aec24bc992a1d"
+  "sha": "b62b03733796f27170d26d915db1ed63"
  },
  "snare: fR": {
-  "sha": "ac16a61de12f6781256d6949404eccb2"
+  "sha": "0505e54cc4278bcbd25ad47ec0355507"
  },
  "snare: floor": {
-  "sha": "5133f2f0f4cc70880a3153d2d19deca3"
+  "sha": "eb53c047e528f9cc810fb2c2d50d85a3"
  },
  "snare: fmaxB": {
   "sha": "5e09d17e4630f63384082b7641d9bf2f"
@@ -261,7 +261,7 @@
   "sha": "fc3bbdbc1bd29196c7261e83984f8825"
  },
  "snare: friction": {
-  "sha": "473063a29cd0c8e27ddead0d71d7f24e"
+  "sha": "be12362c938ae9f955fbe30b0bfd14a0"
  },
  "snare: front gain": {
   "sha": "5559a797881e3b0be1a674e0953066b1"
@@ -270,10 +270,10 @@
   "sha": "436a5e77012825c99e7c4606b208a677"
  },
  "snare: hfDb": {
-  "sha": "6d3fee112d3e0a7ac0fc071e406ed8ab"
+  "sha": "1018eacc444998982b7af7d0af30359f"
  },
  "snare: hfLevel": {
-  "sha": "fb8e79876dcec11d642dd437cfa717b5"
+  "sha": "2a838728c6799ff65ae193f682d265ae"
  },
  "snare: hold": {
   "sha": "7b6be1b411a7ebe7836fd5fec84b3487"
@@ -288,22 +288,22 @@
   "sha": "fc3bbdbc1bd29196c7261e83984f8825"
  },
  "snare: lugSpread": {
-  "sha": "931b548522e97464845c721086acd5fc"
+  "sha": "f9c41458a0f2abe9ef2cc960cb0b4eb3"
  },
  "snare: lugTurn": {
-  "sha": "e0af1a6b02343f55ef149bf88e715447"
+  "sha": "67f76c31ec5f26b7aa03031897e529f9"
  },
  "snare: maxModes": {
   "sha": "14f6833194c03b46b72f64f0f800b350"
  },
  "snare: mic": {
-  "sha": "b0d6aff4dc9aea4a8a1d86766eff86d3"
+  "sha": "5871cc3af42a385d363c93427684032f"
  },
  "snare: micCut": {
   "sha": "fc3bbdbc1bd29196c7261e83984f8825"
  },
  "snare: mount": {
-  "sha": "7877cfbd6c103706e4b60d9f3d6f3a02"
+  "sha": "0932b9c25884dc321933073bc4c04458"
  },
  "snare: nu": {
   "sha": "283a2e903bd7662cf02b3278ea8b61bb"
@@ -330,19 +330,19 @@
   "sha": "281075b90692b58c8361cdb00186c19a"
  },
  "snare: sigB": {
-  "sha": "0d19d0dae8d508e381a3110278354376"
+  "sha": "e5609f1fe1d6a3bd245ee6d402788429"
  },
  "snare: sigR": {
-  "sha": "16d4ec4759d909ff9a094a010b141a6f"
+  "sha": "d10c4242153ed76fda64c5883a3023f6"
  },
  "snare: speed": {
-  "sha": "6ba0035a8dcd64238ef258246c210d3e"
+  "sha": "3f967cb9f542d3d1ba79ff0cd95f0adc"
  },
  "snare: strikeAt": {
   "sha": "fa1bf2f3ad9a4625f52aa0fa16d5da0b"
  },
  "snare: t60": {
-  "sha": "02a86e376097f4e3a91c58a05c6264a9"
+  "sha": "083724ef8480d94f360249cd486c432d"
  },
  "snare: t60R": {
   "sha": "fc3bbdbc1bd29196c7261e83984f8825"
@@ -351,25 +351,25 @@
   "sha": "1911abbceb91a57caa6da1941bd7628f"
  },
  "snare: topMic": {
-  "sha": "0784a4ccc040aedf967edca1c4cfc7c1"
+  "sha": "b3e89d0ffc39553901623e465737d2f0"
  },
  "snare: whole": {
   "sha": "436a5e77012825c99e7c4606b208a677"
  },
  "snare: wires": {
-  "sha": "7f55f1bfbc58a08688f2955a6316b286"
+  "sha": "1d4285af45ad502840a9e79afbe76b33"
  },
  "tom: E": {
   "sha": "30e49d40385c369ede16ae00a95f7062"
  },
  "tom: HB": {
-  "sha": "e74ccc0b34d3710283f7c5e7c269fe77"
+  "sha": "41a7640ba3592509461d4196dc4cd44c"
  },
  "tom: HR": {
-  "sha": "252b3579484ec667a95cd46f53db84de"
+  "sha": "caffb81835c30d0fb0e44ea04f450f3d"
  },
  "tom: L": {
-  "sha": "fa9b853982e4424badb7f2c88cbfe47e"
+  "sha": "29314d7f1edefa23802fb99ae32d84cf"
  },
  "tom: a": {
   "sha": "8eb9d4ab5216823c9a5e2ad69a8fe621"
@@ -402,10 +402,10 @@
   "sha": "fc3bbdbc1bd29196c7261e83984f8825"
  },
  "tom: fB": {
-  "sha": "86684a9f3d56c39d70a87b80ab4cc625"
+  "sha": "fb402686d89d2caac7cfa1bda286a61b"
  },
  "tom: fR": {
-  "sha": "3860961f664673bf741dbe26b3397433"
+  "sha": "7b6102c6dc2db0cddd4f98d73cc355fc"
  },
  "tom: floor": {
   "sha": "166adca0d9c27c5f84375724d087ad91"
@@ -423,7 +423,7 @@
   "sha": "fc3bbdbc1bd29196c7261e83984f8825"
  },
  "tom: friction": {
-  "sha": "862820fee49949e3f8c06b2552e6aab8"
+  "sha": "cccf142aad7f4519d32da8bf1e98913c"
  },
  "tom: front gain": {
   "sha": "5559a797881e3b0be1a674e0953066b1"
@@ -432,10 +432,10 @@
   "sha": "436a5e77012825c99e7c4606b208a677"
  },
  "tom: hfDb": {
-  "sha": "c23139234fd89b3ce7b1bac0c8a808c2"
+  "sha": "ba2373c753c23641b892b4ca92e8ccde"
  },
  "tom: hfLevel": {
-  "sha": "abcf4ecfc466438350bec2e978fbedb4"
+  "sha": "b356d4e26f39444a96dad32937e15609"
  },
  "tom: hold": {
   "sha": "7b6be1b411a7ebe7836fd5fec84b3487"
@@ -450,10 +450,10 @@
   "sha": "fc3bbdbc1bd29196c7261e83984f8825"
  },
  "tom: lugSpread": {
-  "sha": "931b548522e97464845c721086acd5fc"
+  "sha": "3efd7ddf3759dbf7f9f796c3f2d1c3fb"
  },
  "tom: lugTurn": {
-  "sha": "b780adc2b642a7c2a6b422dfd0b279eb"
+  "sha": "b74ae84e970f2b468d4ec4030d4da982"
  },
  "tom: maxModes": {
   "sha": "e4fbc8ed4eab7898976e5228a564c476"
@@ -465,7 +465,7 @@
   "sha": "fc3bbdbc1bd29196c7261e83984f8825"
  },
  "tom: mount": {
-  "sha": "497f18ef9ebc568a95f8e9caca7b517c"
+  "sha": "b73990013af5e080f87fac6625dcbaca"
  },
  "tom: nu": {
   "sha": "283a2e903bd7662cf02b3278ea8b61bb"
@@ -492,10 +492,10 @@
   "sha": "281075b90692b58c8361cdb00186c19a"
  },
  "tom: sigB": {
-  "sha": "f934855b75272f1d85921045d4e8f522"
+  "sha": "34706569a43250737fba8f0141a5e5ac"
  },
  "tom: sigR": {
-  "sha": "66cc3e9d52cf23572dfb6a17f05871d6"
+  "sha": "242d0d8b905b17c66b8d3dffc414d0b7"
  },
  "tom: speed": {
   "sha": "86136e386f26a79a4cc9857d54bbc335"
@@ -504,7 +504,7 @@
   "sha": "fa1bf2f3ad9a4625f52aa0fa16d5da0b"
  },
  "tom: t60": {
-  "sha": "da87615e5fa3d13c3bc24b2f6a99c63c"
+  "sha": "f5cde14541c809b9c62d66b9965840ef"
  },
  "tom: t60R": {
   "sha": "fc3bbdbc1bd29196c7261e83984f8825"

@@ -164,7 +164,7 @@ resonant pieces [--controls | --json]
 
 `resonant pieces --controls` lists every piece with its gestures and its controls: each control's range and what its
 two ends sound like (or a choice's options), the value the piece starts at, and a sentence on what it does, with real
-units where there are any (the kick's tuning moves its thump from 35 to 38 Hz; its port is a hole in inches). `--json`
+units where there are any (the kick's tuning moves its thump by a few hertz; its port is a hole in inches). `--json`
 gives the same as data: each control's `label`, `ends`, `options` and `option_labels`, `default` (the instrument's),
 `value` (the piece's) and `about`; from Python, `resonant.instruments()` and `resonant.pieces()`. The page shows the
 same sentence when the pointer rests on a control. Each one is the control's `about` in `src/instruments`.
@@ -279,27 +279,27 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 
 | | real | here |
 | --- | --- | --- |
-| Kick, its loudest tone in the first 0.2 s (the one it was fitted to; Virtuosity's 83–85 Hz) | 30–39 Hz | 35 Hz (35–38 over the tuning) |
-| Kick, 60 dB down at 63 Hz | 0.9–2.5 s | 1.7 s |
-| Snare, its two lowest tones (from over the kit, as all of its rows) | 181, 227–233 Hz | 228 Hz (169–304 over the tuning) |
-| Snare, 60 dB down at 250, 500 Hz, 1, 4 kHz | 0.4, 0.3–0.8, 0.4–0.9, 0.4–0.5 s | 0.1, 0.4, 0.3, 0.5 s |
-| Snare's buzz at 4, 8 kHz, from 0.1 to 0.2 s, under its first 0.3 s | 27–30, 32–34 dB | 28, 34 dB |
-| Snare's buzz at 4, 8 kHz, from 0.2 to 0.3 s, the same | 39–41, 44–46 dB | 41, 47 dB |
-| Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 137, 110, 57 Hz |
-| Toms, 60 dB down at the note | 1.5–5 s | 2.2, 2.6, 4.4 s |
-| Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 26, 27 dB (24, 23 at full force) |
-| Kick's click at 2, 4, 8 kHz, from 10 to 30 ms, under its first 0.3 s | 31–43, 25–58, 30–77 dB | 31, 29, 35 dB |
-| Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 25 |
-| Toms' stick at 4, 8 kHz, under the note (from over the kit) | 20–34, 32–44 dB | 20–26, 25–32 dB |
-| Toms' highs, 60 dB down at 4 kHz (from over the kit) | 0.4–0.46 s | 0.18–0.36 s |
-| Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.33–0.45, 1.7, 2.3 s (5.7 with the foot right up) |
-| Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 61–66 dB |
-| Crash at 1, 4, 8 kHz | 3.4–8.9, 2.5–6.3, 1.7–3.9 s | 10.3, 5.4, 3.0 s |
-| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 7.4, 3.6, 1.9 s |
-| Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 10, 21, 44 |
-| Crash at 125 Hz, from 0.1 to 0.3, 0.3 to 1 s, under its first 0.3 s | 31–43, 33–50 dB | 26, 30 dB |
-| Ride at 125 Hz, the same | 37–46, 40–47 dB | 31, 35 dB |
-| Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 4.6, 1.3 s |
+| Kick, its loudest tone in the first 0.2 s (the one it was fitted to; Virtuosity's 83–85 Hz) | 29–39 Hz | 30 Hz (30–31 over the tuning) |
+| Kick, 60 dB down at 63 Hz | 0.6–2.5 s | 0.2 s (0.6 softer, 0.5 at full force) |
+| Snare, its note (from over the kit, as all of its rows) | 227–233 Hz | 228 Hz (166–315 over the tuning) |
+| Snare, 60 dB down at 250, 500 Hz, 1, 4 kHz | 0.4, 0.3–0.8, 0.4–0.9, 0.4–0.5 s | 0.2, 0.3, 0.4, 0.4 s |
+| Snare's buzz at 4, 8 kHz, from 0.1 to 0.2 s, under its first 0.3 s | 27–30, 32–34 dB | 32, 40 dB |
+| Snare's buzz at 4, 8 kHz, from 0.2 to 0.3 s, the same | 39–41, 44–46 dB | 48, 55 dB |
+| Toms 10″, 12″, 16″ | 128, 101, 49 Hz | 140, 112, 58 Hz |
+| Toms, 60 dB down at the note | 1.5–5 s | 2.3, 2.6, 4.5 s |
+| Kick's click at 4, 8 kHz, under its note | 15–17, 17–20 dB | 26, 31 dB (26, 25 at full force) |
+| Kick's click at 2, 4, 8 kHz, from 10 to 30 ms, under its first 0.3 s | 31–43, 25–58, 30–77 dB | 37, 30, 32 dB |
+| Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 11 (18 at full force) |
+| Toms' stick at 4, 8 kHz, under the note (from over the kit) | 20–34, 32–44 dB | 20–26, 25–33 dB |
+| Toms' highs, 60 dB down at 4 kHz (from over the kit) | 0.4–0.46 s | 0.18–0.32 s |
+| Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.30, 1.6, 5.5 s |
+| Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 58 dB |
+| Crash at 1, 4, 8 kHz | 3.4–8.9, 2.5–6.3, 1.7–3.9 s | 10.7, 7.5, 7.5 s |
+| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 6.2, 3.2, 2.0 s |
+| Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 12, 24, 43 |
+| Crash at 125 Hz, from 0.1 to 0.3, 0.3 to 1 s, under its first 0.3 s | 31–43, 33–50 dB | 18, 28 dB |
+| Ride at 125 Hz, the same | 37–46, 40–47 dB | 28, 38 dB |
+| Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 3.7, 0.9 s |
 | Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
 | Guitar's notes, the six strings' average | fall 8.9 dB in the first second, 11.2 in the next two | 8.5, 12.1 |
 
@@ -314,9 +314,11 @@ offline render, the mean of three strokes at 0.7):
 
 | | Karoryfer's The Hat With The Phat (CC0, a 20″ pair) | here |
 | --- | --- | --- |
-| Closed (pedal 0.85, 1 here) | 0.65, 0.73, 0.60 s | 0.48, 0.45, 0.38; 0.29, 0.33, 0.31 s |
-| Loose (pedal 0.61) | 1.8, 1.3, 1.1 s | 1.6, 1.7, 1.4 s |
-| Open (pedal 0.58) | 2.8–7.9, 2.2–3.1, 1.7–1.8 s | 4.7, 2.3, 1.5 s |
+| Closed (pedal 0.85, 1 here) | 0.65, 0.73, 0.60 s | 0.33, 0.30, 0.34; 0.28, 0.32, 0.33 s |
+| Loose (pedal 0.62) | 1.8, 1.3, 1.1 s | 1.1, 1.6, 1.3 s |
+| Open (pedal 0.6, the default) | 2.8–7.9, 2.2–3.1, 1.7–1.8 s | 2.5, 5.5, 3.8 s |
+
+The recorded hat it is fitted to rings 4.2, 3.6 and 3.0 s open, 1.9, 1.8 and 1.7 half-open, and 0.34, 0.34 and 0.33 closed.
 
 The piano is fitted to a Yamaha C5, the Salamander Grand Piano by Alexander Holm (CC BY 3.0), which had two microphones
 12 cm over its strings: nine notes from A0 to F♯7, soft and hard, and keys let go (`fit/piano.py`, [fitting.md](fitting.md)).
@@ -329,31 +331,32 @@ The piano is fitted to a Yamaha C5, the Salamander Grand Piano by Alexander Holm
 | A key let go, over 0.7 s | falls within 3 dB of it at C4 and D♯6, 6 at D♯3 |
 
 Still short of the real ones:
-- The kick's beater bounces on the head 100, 150 and 200 ms after the blow, where the recording has one long thump, and
-  after 0.2 s it is too quiet. From 1.4 to 2.8 kHz a hard stroke is about 10 dB short of the recording.
+- The kick's thump falls about 5 dB too fast in its first tenth of a second and ends too soon after 0.2 s. A hard stroke is 10 dB short
+  or more from 0.5 to 2.8 kHz, and its click about 8 dB short at 4 and 8.
 - The kick's tuning hardly moves its note, since the beater rests on the head and outweighs it; and unmuffled (`damp` 0) it
   has no recording to compare with: the recorded ones all have something in them.
 - From in front, the kick's middle (above 200 Hz) is stronger than the recorded outside mic's by 10 to 20 dB. That mic was a
   "sub" mic, very likely a loudspeaker's cone, which hears little up there; the kit's is an ideal one.
-- The snare's low note fades too fast: from 0.1 to 0.2 s its 250 Hz octave is 9 dB short, and round 1 kHz it is 13 dB short from 0.3 to 0.5 s.
-  The recorded drum also has a second tone at 181 Hz that ours lacks. With the snares off its top falls 5 dB further by 0.2 s, 15 by 0.3.
+- The snare's note fades in 0.24 s against 0.4, and its buzz dies too fast, 4 to 9 dB short from 0.1 to 0.3 s. It is 3 to 5 dB
+  dull from 4 kHz up. (The recording's tone at 181 Hz is the high tom, ringing along.)
 - Live, the page's snare has less of its highs: its bottom head goes to 6 kHz to begin with (8 to 14 where there is room), 17 offline. At 6 it
   is 7 dB short from 8 kHz up.
 - The guitar's low strings lose their highest overtones a little early.
-- The open hi-hat's highs fade too early: 9 to 12 dB too quiet above 5.6 kHz from 0.6 to 1.1 s.
-- The closed hi-hat, the weakest of its four, has too much below 5 kHz: over its first 0.3 s its spectrum centres on 5.3 kHz,
-  a real one's on 9.6, with a strong tone at 580 Hz.
-- The hi-hat's foot thumps at 100 Hz, about 17 dB louder than a real one from 0.2 to 0.4 s after it shuts.
-- The hi-hat's loudest single tones are not the recorded one's (590 and 1120 Hz open, where that has 1370 and 4460).
+- The hi-hat's pitch is still a little off to the ear, open most of all: its loudest single tone there is near 500 Hz, the recorded one's at 1370.
+- The open hi-hat's 500 Hz to 1 kHz fades too fast (2.3 to 2.5 s against 4.3), and its 4 kHz too slowly (4.4 against 3.6).
+- The hi-hat's foot is weak in its low thump, and a faint hiss stays after it until the pair is quite still.
 - On the 72² grid the page plays it on, the hi-hat is duller above about 8 kHz than offline.
 - On the 48² grid the page plays it on without a GPU, the crash is about 4 dB short from 4 kHz up, and 5 at 14 kHz.
 - The piano's wash, what sounds between a note's tones, is about right as the hammer lands, then dies away too soon: from 0.3 to 0.8 s
   it is 10 to 30 dB short above 1 kHz. Its lowest octave has 5 to 10 dB too much at 250 Hz, and over 1 kHz.
 - Several of the piano's values ended at the end of what a real one's can be: its dampers' strength at the top, length, place
   and how slowly they settle, the soundboard's thickness and the bass bridge's place. They sound right with the rest, but say little about that piano.
-- The crash's lows ring too long: about 10 s at 500 Hz against 5–7, and 10.3 s at 1 kHz.
+- The crash rings too long: about 10 s at 500 Hz against 5–7, and 7.5 s at 8 kHz against 2–4. Its 125 Hz octave is 9 dB over the loudest
+  real crash's, and a hard stroke starts about 3 semitones high.
+- On 36² cells, the coarsest a CPU falls back to, the crash and the ride ring more as separate tones than as a wash.
 - The ride's stroke has 8 to 14 dB too much from 14 to 18 kHz in its first 10 ms. A fit held to that was nearer in numbers,
-  and to the ear worse. Its 125 Hz octave is 6 dB over the loudest real ride's just after the stroke.
+  and to the ear worse. Its 125 Hz octave is up to 11 dB over the loudest real
+  ride's just after the stroke.
 
 `examples/song.txt` plays every piece, exactly on the beat: `resonant render examples/song.txt --spectrogram song.png`.
 `examples/funk.txt` does too, swung and played loosely.

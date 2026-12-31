@@ -151,6 +151,7 @@ struct HihatState : PlateState {
   // the air between them, at the top cymbal's cells: its pressure, its speed through each cell's right and lower face, the same times
   // the gap there, its push on both cymbals' cells, what leaves at the rim; the gap (m)
   Field press, right, down, flowRight, flowDown, push, blown, wide;
+  Field lateRight, lateDown;                     // the air's speed as the walls' layers follow it, late
   // where the air takes several steps to one of the cymbals': through each face, what of the flow is kept in one, what a pascal adds;
   // and how wide it is
   Field keepRight, keepDown, driveRight, driveDown, wideRight, wideDown;

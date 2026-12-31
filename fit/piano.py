@@ -33,7 +33,7 @@ def places(name: str, *ranges: tuple[float, float]) -> tuple[Param, ...]:
 
 
 PIANO = {'piano': Fit(
-    piece='piano', fade=RING, judge='keys',
+    piece='piano', fade=RING, placed=0, judge='keys',
     strokes=(*(struck(n, how) for n in NOTES for how in ('soft', 'hard')), *(released(n) for n in ('D#3', 'C4', 'D#6'))),
     quiet=('piano-F#7-v16', 'piano-C7-v16', 'piano-C7-v4', 'piano-F#7-v4'),
     params=(

@@ -43,11 +43,11 @@ corrected for it ("One long step", under The crash and the ride). There a lower 
 ## The snare
 
 The kick's two-head model (below) at a 14" snare's size (`instruments/snare.js`): a struck head, a bottom head of thin
-film (0.07 mm), the air between them, and 20 steel wires lying across the bottom one. Its values were fitted to one recorded snare
+film (0.06 mm), the air between them, and 20 steel wires lying across the bottom one. Its values were fitted to one recorded snare
 (Virtuosity Drums), struck hard and softly with its wires on and thrown off: one drum for all four strokes.
 
-- **Wires** (`runtime/src/drum_wires_step.cpp`, `wireModel` in `runtime/src/drum_wires.cpp`). Each is a string of its own, 24 cm long with 28
-  points along it, tuned to about 29 Hz and a little unlike its neighbours, its ends held 0.03 mm past the head by the strainer, so that it
+- **Wires** (`runtime/src/drum_wires_step.cpp`, `wireModel` in `runtime/src/drum_wires.cpp`). Each is a string of its own, 28 cm long with 28
+  points along it, tuned to about 32 Hz and unlike its neighbours, its ends held 0.025 mm past the head by the strainer, so that it
   presses on the head. A point can push the head but never pull it. The head throws the wires off and they slap back, all along their
   length and never quite together: the buzz, louder and longer the harder the stroke. Nothing adds noise: it is all contact.
 - **The bottom head** is what the wires play, so its shapes run to 17 kHz (the toms' stop at 4). Offline it has them all; live the
@@ -56,14 +56,14 @@ film (0.07 mm), the air between them, and 20 steel wires lying across the bottom
 - **The contact** is solved at each step's end for all 560 points together, since a push at one moves the head under the rest: five
   passes, in a quarter of the points at a time by symmetry, on six combinations of the wires' rows that say all 20 of them.
 - **Snares off** lifts the wires away: a high, ringing tom, for about a tenth of the work.
-- **The mic** hangs over the kit, a metre above the head and off to one side, and hears the bottom head's sound (the wires' buzz) off the
+- **The mic** hangs over the kit, 0.8 m above the head and off to one side, and hears the bottom head's sound (the wires' buzz) off the
   floor, 3.8 ms later (`floorMic`). Close, 6 cm over the head, or a metre in front are the other two.
 - **On the CPU only.** The wires' tables, three quarters of a megabyte read every sample, are more than a GPU's workgroup holds, so the snare stays on a
   CPU thread wherever the rest of the kit runs. Offline at full detail it takes about as long as it sounds, on one thread.
 
 ## The kick drum
 
-A kick about 20 inches across and 13 deep: two Mylar heads, the air in the shell, a pillow, an optional port in
+A kick about 20 inches across and 15 deep: two Mylar heads, the air in the shell, a pillow, an optional port in
 the front head, the room, and a beater on a pedal (`runtime/src/drum_model.cpp`, `instruments/kick.js`). Its values were fitted to a
 recorded kick, struck hard twice and heard from inside and out: Naked Drums by Wilkinson Audio
 (https://github.com/sfzinstruments), licensed CC-BY 4.0. One drum's values serve both strokes and both mics; the size is
@@ -79,12 +79,11 @@ what the fit settled on, not a measurement. The recordings themselves are not in
   through closed-form overlap integrals in a symmetric form.
 - **Port**: the air plug in the hole is a piston with the plug's inertance and loss.
 - **The pillow** (Muffling) lies against both heads and in the air. It is soft, a dashpot behind a spring: it drags on
-  motion slower than its own rate (80 Hz) and only gives with what is faster, so the highs ring on. In the air its loss
+  motion slower than its own rate (180 Hz) and only gives with what is faster, so the highs ring on. In the air its loss
   grows as the frequency's square.
 - **The foot** stays on the pedal: it catches the beater about a centimetre off the head as it comes back, and leans it on the
-  head again. So the beater's 0.3 kg rides on the head, and its weight sets the thump (about 35 Hz) as much as the
-  tension does: over its whole range the tuning moves it only from 35 to 38 Hz. Before it settles the beater
-  bounces, some 100, 150 and 200 ms after the blow.
+  head again. So the beater's 0.23 kg rides on the head, and its weight sets the thump (it starts near 55 Hz and
+  settles at 35) as much as the tension does: over its whole range the tuning moves where it settles only from 34 to 40 Hz.
 - **Beater**: a nonlinear felt or plastic contact (Hunt–Crossley), solved implicitly each step. A new stroke starts from
   the head's surface wherever its ringing has it. It lands in the same place every time, as a beater on its pedal does.
   The finger buries the beater: the foot pushes it into the head and the leg soaks up the motion.
@@ -93,7 +92,7 @@ what the fit settled on, not a measurement. The recordings themselves are not in
 - **The mic inside**, 17 cm off the batter, hears the pressure in the shell from the air's own modes, and above 1.5 kHz the
   batter itself (Rayleigh's integral, with the time sound takes from each point of the head). It is a real mic, not a
   perfect one: its diaphragm stands on a spring and the air leaks round behind it, so it loses the lowest tones, two
-  first-order high-passes at 37 Hz (`runtime/src/drum_step.cpp`, `micCut`). That is a fitted property of the microphone, not of
+  first-order high-passes at 42 Hz (`runtime/src/drum_step.cpp`, `micCut`). That is a fitted property of the microphone, not of
   the drum: the drum itself pushes more air at 10 to 30 Hz than the recording holds.
 - **The mic in front** is the far field of both heads 1 m away, the batter delayed by the shell and, as it faces the other way,
   heard only as far as its sound bends round the rim: less by 1/ka.
@@ -124,7 +123,7 @@ softly with one drum's values for both strokes; the 10 inch takes the high tom's
   shape's radiation from its open side (Rayleigh's integral in the far field; the room's networks take the m = 0 shapes'
   part); and the shell giving on its mount, bouncing (m = 0) and rocking two ways (m = 1).
 - **Friction as the head stretches** (Kelvin and Voigt): the tension a stroke adds is that of stretch + s d(stretch)/dt, with
-  s of 0.2 ms in the high tom and 2 ms in the low one. It is solved with the step (`tensionModulation`), so it can only take energy out.
+  s of 0.19 ms in the high tom and 2 ms in the low one. It is solved with the step (`tensionModulation`), so it can only take energy out.
 - **Where the stick lands** (the kick's beater too): the page works out, for each stroke, how hard that spot
   pushes each batter mode (the mode's mean over the stick's tip, `strikeWeights` in `runtime/src/drum_model.cpp`), and the
   engine takes them at that stroke's sample. A centre stroke sets mostly the rings going (the m = 0 modes), one off the
@@ -207,12 +206,16 @@ is filtered and no tone is set: where the cymbals sit is all that differs betwee
 - **They meet** (`hihat_step.cpp`). The top cymbal's cell (i, j) faces the bottom one's at (i + G/2, j).
   After each step's update, a facing pair whose cells would overlap is pushed apart by a Hertz-like force (overlap^1.5, and
   a little viscous part), solved implicitly per pair: Newton on the overlap, which comes down onto the root without
-  overshooting (the equation is convex), a fixed 4 steps on every backend. Where they touch they also rub. The rims are a
+  overshooting (the equation is convex), a fixed 4 steps on every backend. Where they touch they also rub, and
+  pressed together the pair soon loses what it has (`shut`): that chokes the closed hat and ends the foot's chick. The rims are a
   few tenths of a millimetre uneven (`wavy`), so they meet in scattered places: half-open they chatter there, which
   is the sizzle.
 - **The air between them** (`hihat_step.cpp`) is a layer millimetres thin and as wide as the cymbals. Each cell has a pressure
-  and the air's speed through its four faces; the walls drag on it (12 viscosity / gap²), and at the rim it leaves
-  through a slit, losing the speed it had. It pushes the cymbals apart as they shut, damps whatever pumps it, and is heard
+  and the air's speed through its four faces; the walls drag on it (12 viscosity / gap² of a slow flow, and of a sound
+  what the thin layers at the walls take: more the higher it is, or the highs ring on in there however well the cymbals are held),
+  and at the rim it leaves through a slit, losing the speed it had. Between a narrow cell and a wide one it has their mean gap,
+  but no wider than its step can follow for the narrow one (`widest`): pressed rims beside a dished cymbal's wider gap fed themselves
+  sound without end on the live grid. It pushes the cymbals apart as they shut, damps whatever pumps it, and is heard
   as it is blown out.
 - **The pedal.** The top cymbal sits on the clutch's felts, a stiff spring that gives a little late, and the clutch on the
   rod. The rod is an actuator in the parameter block (critically damped towards the pedal's target, evaluated per step in
@@ -231,8 +234,8 @@ is filtered and no tone is set: where the cymbals sit is all that differs betwee
 - **Pressed, it hisses:** single floats round each cell's place, the coarser the further it is from 0, so a pair held bent
   1.5 mm against each other never quite stops: 53 dB under a stroke on 128², 63 on 72². So with the rod below where they
   touch, that much counts as silence (`silenceAt` in `runtime/include/resonant/sim.hpp`), and the voice goes to sleep.
-- **Controls:** Pedal (0 the foot up, 6 mm apart; 0.58, the default, a fifth of a millimetre, open as it is mostly played;
-  0.61 half-open; closed from about 0.7; 1 pressed 1.5 mm together), the Foot (button or hold F) for a fast close, the
+- **Controls:** Pedal (0 the foot up, 6 mm apart; 0.6, the default, a hair, open as it is mostly played;
+  0.62 half-open; closed from about 0.7; 1 pressed 1.5 mm together), the Foot (button or hold F) for a fast close, the
   chick. Thickness, Wash, Damping and Mallet as for the cymbal.
 - **Units:** displacement 0.14 per mm.
 

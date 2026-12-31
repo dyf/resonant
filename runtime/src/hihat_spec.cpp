@@ -14,10 +14,10 @@ namespace {
 struct Values : Metal {   // (stiff at a thickness of 1.07 mm, 900 g a cymbal)
   double bottom, clamp, late, hard, sticky, rub, shut, tilt, slit, grams;
 };
-const Values HAT = {{.stiff = 1.856, .stretch = 479.4, .bell = 0.4469, .shoulder = 0.6468, .rim = 0.147, .uneven = 0.3, .spot = 0.147,
-                     .ring = 33.66, .metal = 1.857e-8, .air = 1.345e-5, .lift = 0.05442, .seat = 2391, .heat = 17.73, .heatHz = 2439,
-                     .speed = 14.07, .touch = 0.188, .high = 3.859, .strike = 0.78},
-                    0.873, 0.1116, 0.1404, 270.3, 0.03511, 0.000626, 1.462, 4.51, 0.003535, 52};
+const Values HAT = {{.stiff = 2.111, .stretch = 423.5, .bell = 0.4412, .shoulder = 0.3574, .rim = 0.1546, .uneven = 0.5, .spot = 0.1837,
+                     .ring = 20.03, .metal = 9.554e-08, .air = 1.119e-06, .lift = 0.05705, .seat = 3000, .heat = 0.6968, .heatHz = 2439,
+                     .speed = 12.03, .touch = 0.2385, .high = 3.77, .strike = 0.7049},
+                    0.7746, 0.1039, 0.1039, 4386, 0.04151, 0.0004732, 0.4618, 4.648, 0.003, 52};
 std::vector<PhysicsValue> physics() {
   auto rows = metalRows<Values>();
   rows.insert(rows.end(), {
@@ -86,12 +86,14 @@ double stiffness(double x, double y, const double *own) {
 }
 double isTop(double x, double, const double *) { return x < 0.0; }
 double clamp(double x, double y, const double *own) { return placeOf(x, y).r < readAs<Values>(own).clamp; }
-/** How far the top one is from the one it faces, where the rims first meet. They bow towards each other, 14 mm further apart at the
- * middle than at the rim; the tilt has the edges meet first on the side away from the player (x > 0 on the disc). */
+/** How far the top one is from the one it faces, where the rims first meet. Each is dished by `lift`, a shallow cap, so they are
+ * further apart towards the middle by the two caps' height; the tilt has the edges meet first on the side away from the player
+ * (x > 0 on the disc). */
 double gap(double x, double y, const double *own) {
   const Place p = placeOf(x, y);
   if (!p.top) return 1e9;
-  const double bow = 14.0 * std::pow(std::fmax(0.0, 1.0 - p.r), 1.5), tilt = readAs<Values>(own).tilt * (1.0 - p.x);
+  const auto v = readAs<Values>(own);
+  const double bow = 2.0 * v.lift * (1000.0 * RADIUS) * std::fmax(0.0, 1.0 - p.r * p.r), tilt = v.tilt * (1.0 - p.x);
   return MM * std::fmax(0.0, bow + tilt + wavy(x, y) * std::pow(std::fmin(p.r, 1.0), 4.0));
 }
 
@@ -101,7 +103,7 @@ struct Controls { double tension, damp, wash, hard; };
 struct Params { double mu2, s0, s1, s2, vk, rk, hd, hr, stm, stk, stv, eh, er, es, sh, fk, fr, sc, ck, cv, cf, ax, al, af, ab; };
 
 constexpr double RATIO = 31.0 / 64;
-constexpr GridTune TUNE = {RATIO, 72, 8, {1.1139, 1.1053, 1.0885, 1.0759, 1.0457, 1.0427, 1.036, 1}};
+constexpr GridTune TUNE = {RATIO, 72, 8, {1.1257, 1.0985, 1.0909, 1.0833, 1.0478, 1.0405, 1.0325, 1}};
 constexpr double COARSER = 127.5 * RATIO;   // than the grid it was fitted on, which keeps to its steps
 
 /** How much thicker than the fitted hat's (1 at tension 0.4): 0.75 to 1.8 mm, 630 to 1530 g a cymbal. */

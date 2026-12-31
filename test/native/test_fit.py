@@ -19,9 +19,9 @@ for p in (PY, R.ROOT):
 
 from fit import fits, flac, recordings   # noqa: E402
 from fit.all import FITS   # noqa: E402
-from fit.loss import CYMBAL, NAMES, RING, Target   # noqa: E402
+from fit.loss import CYMBAL, DRUM, NAMES, PASS, RING, Target, faults, notes   # noqa: E402
 from fit.search import Param, cma   # noqa: E402
-from fit.sounds import FS, cut   # noqa: E402
+from fit.sounds import FS, background, cut   # noqa: E402
 
 
 # ---- the search ----
@@ -110,14 +110,14 @@ def test_known_values_are_found_again():
 
 
 def test_the_note_counts():
-    """a drum out of tune is worse by its note alone, half a point a semitone"""
+    """a drum out of tune is worse by its note alone, two points a semitone"""
     fit, truth, takes = known()
     j, plain = fits.Judge(fit, takes), fits.Judge(dataclasses.replace(fit, note=None), takes)
     off = {**truth, 'fB': truth['fB'] * 2**(2 / 12)}
     x = fit.play(fit.strokes[0], off)
     semitones = 12 * np.log2(fits.pitch(x, fit.note) / fits.pitch(takes['hard'][0], fit.note))
     assert 1 < semitones < 2.5
-    assert j.stroke(0, off)[0] - plain.stroke(0, off)[0] == pytest.approx(.5 * semitones, rel=.05)
+    assert j.stroke(0, off)[0] - plain.stroke(0, off)[0] == pytest.approx(fits.PITCH * semitones, rel=.05) and fits.PITCH == 2
 
 
 def test_a_stroke_with_settings_of_its_own():
@@ -157,6 +157,50 @@ def test_same_seed_same_values():
     fit, _, takes = known()
     a, b = (fits.run(fit, 37, seed=5, workers=w, takes=takes) for w in (1, 3))
     assert a == b
+
+
+def test_a_wide_search_goes_on_from_the_best_of_many():
+    fit, _, takes = known()
+    a, b = (fits.wide(fit, 3, 90, 30, keep=2, seed=5, workers=w, takes=takes) for w in (2, 4))
+    assert a == b   # (however many processes)
+    f = a['finalists']
+    assert len(f) == 2 and f[0]['search'] != f[1]['search'] and f[0]['loss'] <= f[1]['loss']
+    assert (a['loss'], a['values']) == (f[0]['loss'], f[0]['values']) and a['loss'] < a['start']['loss']
+    assert all(x['loss'] <= x['chosen at'] for x in f)
+    assert all(p.low <= x['values'][p.id] <= p.high for x in f for p in fit.params)
+
+
+def test_the_values_not_searched_for_stay():
+    """a stroke's own too: an open hi-hat fitted by its microphone alone went back to the pedal it had been shipped with"""
+    fit = fits.only(FITS['hihat'], ['open', 'closed'])
+    v = {**fit.start(), 'stiff': 1.5, 'high': 3., 'pedal:open': .4, 'strike:closed': .6, 'velocity:closed': .5}
+    some = fits.holding(fit, ['high', 'pedal:closed'], v)
+    few = {k: v[k] for k in ('high', 'pedal:closed')}
+    for s in fit.strokes:
+        (whole, controls), (physics, also) = fit.split(v, s), some.split(few, s)
+        assert {**some.held, **physics} == pytest.approx(whole) and {**some.settings, **also}['pedal'] == controls['pedal']
+        assert some.of(few, s).get('velocity') == (.5 if s.name == 'closed' else None)
+        assert np.array_equal(fit.play(s, v, .05), some.play(s, few, .05))
+
+
+def test_a_try_is_judged_on_several_hits(monkeypatch):
+    fit = fits.only(FITS['hihat'], ['open'])
+    fit = dataclasses.replace(fit, quick={}, settings={**fit.settings, 'gridSize': {'cpu': 72}})
+    s, v = fit.strokes[0], fit.start()
+    one = fit.play(s, v, .1, quick=True)
+    assert np.array_equal(one, fit.play(s, v, .1, quick=True, hit=(1., 1.))) and not np.array_equal(one, fit.play(s, v, .1, quick=True, hit=(.97, 1.01)))
+    assert np.allclose(fit.play(s, {**v, 'speed': v['speed'] * .97, 'strike': v['strike'] * 1.01}, .1, quick=True), fit.play(s, v, .1, quick=True, hit=(.97, 1.01)))
+    takes = {'open': [fit.play(s, v, 1.4, quick=True), fit.play(s, v, 1.4, quick=True, hit=(.9, 1.))]}
+    judge = fits.judge(fit, takes)
+    whole, high = judge.stroke(0, v)[0], {**v, 'stiff': v['stiff'] * 1.5}
+    t = judge.over(fit.strokes[0], high, fits.HITS)
+    faulty = judge.stroke(0, high)[0]
+    monkeypatch.setattr(fits, 'FAULT', 0.)
+    each = [fits.judge(dataclasses.replace(fit, hits=(h,)), takes).stroke(0, v) for h in fits.HITS]
+    assert judge.stroke(0, v) == pytest.approx(tuple(np.mean(each, 0))) and whole >= judge.stroke(0, v)[0]
+    # what a listener would call wrong counts over its share of the loss: by the hits' average
+    assert faulty - judge.stroke(0, high)[0] == pytest.approx(3 * sum(max(t[k] / most - 1, 0) for k, most in PASS.items())) and max(t[k] / most for k, most in PASS.items()) > 1
+    assert each[0][0] < min(e[0] for e in each[1:])   # (the very stroke it is compared with)
 
 
 def test_a_pianos_own_score():
@@ -269,6 +313,169 @@ def test_loss_hears_how_a_string_rings():
         assert ring(x) == pytest.approx(plain(x) + RING * ring.terms(x)['fade'])
 
 
+def test_loss_hears_a_tone_out_of_place():
+    """one overtone of a drum two semitones off, the rest as recorded"""
+    t = np.arange(FS) / FS
+    drum = lambda f: np.r_[np.zeros(500), sum(a * np.sin(2 * np.pi * h * t + h) * np.exp(-6 * t) for a, h in ((1, 230.), (.6, f), (.3, 880.)))]
+    have = Target([drum(400.)], low=100, lone=DRUM)
+    right, off = (have.terms(drum(f))['placed'] for f in (400., 449.))
+    assert right < .02 and off > 1, (right, off)
+
+
+def test_loss_hears_a_wash_turn_to_tones():
+    """a cymbal that rings on as bare tones is worse for it; one as noisy as the recording is not, nor is a drum judged so"""
+    t = np.arange(2 * FS) / FS
+    rng = np.random.default_rng(8)
+    fall = np.exp(-1.5 * t)
+    wash, again = (np.r_[np.zeros(500), rng.normal(size=len(t)) * fall] for _ in range(2))
+    tones = np.r_[np.zeros(500), sum(np.sin(2 * np.pi * f * t) for f in (1300., 2100., 3400., 5100.)) * fall]
+    real = Target([wash])
+    assert real.terms(again)['wash'] < .1 and real.terms(tones)['wash'] > 3
+    assert Target([wash], lone=DRUM).terms(tones)['wash'] == 0
+
+
+def test_loss_hears_the_shimmer_die():
+    """a cymbal whose top dies twice as fast as the rest is worse for it, by more than its other terms make of that; a drum is not"""
+    n = 2 * FS
+    f = np.fft.rfftfreq(2 * n, 1 / FS)
+    t = np.arange(n) / FS
+
+    def ring(seed, top):
+        x = np.random.default_rng(seed).normal(size=n)
+        X = np.fft.rfft(x, 2 * n)
+        low, high = (np.fft.irfft(np.where(m, X, 0))[:n] for m in (f < 6000, f >= 6000))
+        return np.r_[np.zeros(500), low * np.exp(-2 * t) + high * np.exp(-top * t)]
+    real, again, dull = ring(1, 2), ring(2, 2), ring(2, 4)
+    have = Target([real])
+    assert have.terms(again)['shimmer'] < .15 and .5 < have.terms(dull)['shimmer'] < .8   # (two of the three parts, an octave each)
+    assert have(dull) > have(again) + 1.2
+    assert Target([real], lone=DRUM).terms(dull)['shimmer'] == 0
+    # (what is left of a dull one is over its shimmer too)
+    assert [x.split()[0] for x in faults(have.terms(dull))] == ['shimmer', 'ring'] and not faults(have.terms(again))
+
+
+def test_loss_hears_a_cymbal_out_of_tune():
+    """the same tones a semitone and a half up: the further off the worse, and past what may be heard; a drum is not judged so"""
+    t = np.arange(2 * FS) / FS
+    tones = (430., 570., 970., 1370., 1700., 2600., 3300., 3900., 4460.)
+
+    def ring(cents, seed):
+        noise = np.random.default_rng(seed).normal(size=len(t)) * .5
+        return np.r_[np.zeros(500), (noise + sum(np.sin(2 * np.pi * f * 2**(cents / 1200) * t + f) for f in tones)) * np.exp(-2 * t)]
+    have = Target([ring(0, 1), ring(0, 2)])
+    right, near, off = (have.terms(ring(c, 3))['chord'] for c in (0, 40, 150))
+    assert right < .1 < near < off and off > .5, (right, near, off)
+    assert any(f.startswith('single notes') for f in faults(have.terms(ring(150, 3))))
+    right, near, off = (have.terms(ring(c, 3))['pitch'] for c in (0, 60, 150))
+    assert right < .1 and .4 < near < .8 and 1.3 < off < 1.7, (right, near, off)   # (semitones)
+    assert any(f.startswith('pitch') for f in faults(have.terms(ring(-150, 3))))
+    drum = Target([ring(0, 1), ring(0, 2)], lone=DRUM).terms(ring(150, 3))
+    assert drum['chord'] == drum['pitch'] == 0
+
+
+def test_loss_hears_a_cymbal_ring_over_its_shimmer():
+    """a wash with quiet tones in it: the louder those ring, low or one high whistle, the worse; a drum is not judged so"""
+    t = np.arange(2 * FS) / FS
+
+    def splash(low, whistle, seed):
+        noise = np.random.default_rng(seed).normal(size=len(t))
+        tones = low * sum(np.sin(2 * np.pi * f * t + f) for f in (430., 570., 970., 1370.)) + whistle * np.sin(2 * np.pi * 8360 * t)
+        return np.r_[np.zeros(500), (noise + tones) * np.exp(-2 * t)]
+    have = Target([splash(.1, 0, 1), splash(.1, 0, 2)])
+    right, louder, loud, whistle = (have.terms(splash(*c, 3))['ring'] for c in ((.1, 0), (.15, 0), (.4, 0), (.1, .7)))
+    assert right < .3 < louder < loud and loud > 1.5 and whistle > 1, (right, louder, loud, whistle)
+    assert any(f.startswith('ring') for f in faults(have.terms(splash(.4, 0, 3))))
+    assert Target([splash(.1, 0, 1), splash(.1, 0, 2)], lone=DRUM).terms(splash(.4, 0, 3))['ring'] == 0
+
+
+def test_silence_is_not_judged_against_a_recordings_noise():
+    """a recording never dies away further than its room: ours does, and is no worse for it; one that rings on is"""
+    t = np.arange(2 * FS) / FS
+    rng = np.random.default_rng(5)
+    clean = lambda k: np.r_[np.zeros(500), rng.normal(size=len(t)) * np.exp(-k * t)]
+    room = lambda: rng.normal(size=len(t) + 500) * .004
+    takes = [clean(14) + room() for _ in range(2)]
+    b = background(takes[0])
+    assert np.sqrt(np.mean(b**2)) == pytest.approx(.004 / np.sqrt(np.mean(takes[0][500:500 + int(.3 * FS)]**2)), rel=.2)
+    plain, told = Target(takes, low=100), Target(takes, low=100, background=b)
+    assert told(clean(14)) < .75 * plain(clean(14)) and told(clean(14)) < .6 * told(clean(6))
+    assert background(np.r_[1., np.zeros(2 * FS)]) is None and background(clean(.5)) is None   # an empty end; a stroke not over
+
+
+def test_other_drums_are_left_out():
+    """a tom ringing along with a recorded snare is cut out of both, and what is between the toms' notes is not"""
+    t = np.arange(FS) / FS
+    tone = lambda f: np.sin(2 * np.pi * f * t)
+    inside = slice(FS // 10, -FS // 10)
+    rms = lambda x: np.sqrt(np.mean(x[inside]**2))
+    assert rms(fits.without(tone(180.), (180.,))) < .02 and rms(fits.without(tone(230.), (180., 286.))) > .69
+    assert fits.without(t, ()) is t
+
+
+def test_some_values_alone(capsys, monkeypatch, tmp_path):
+    """`--only` searches for those named and leaves the rest; `--start` begins at another run's"""
+    from fit import report
+    from fit.__main__ import main
+    seen = {}
+    monkeypatch.setattr(fits, 'run', lambda fit, *a, start=None, **k: seen.update(ids=[p.id for p in fit.params], start=start))
+    monkeypatch.setattr(report, 'write', lambda *a: '')
+    (tmp_path / 'values.json').write_text('{"values": {"fB": 222.0}}')
+    assert main(['run', 'high-tom', '--only', 'fB,mount', '--start', str(tmp_path / 'values.json')]) == 0
+    assert seen['ids'] == ['fB', 'mount.0', 'mount.1', 'mount.2'] and seen['start']['fB'] == 222 and seen['start']['mount.0'] > 0
+    assert main(['run', 'high-tom', '--only', 'fB,nothing']) == 2 and 'nothing' in capsys.readouterr().err
+
+
+def test_some_strokes_alone(capsys):
+    """`--strokes` keeps those strokes, every stroke's values and their own"""
+    from fit.__main__ import main
+    hat = FITS['hihat']
+    open_ = fits.only(hat, ['open'])
+    assert [s.name for s in open_.strokes] == ['open']
+    assert 'pedal:open' in (ids := [p.id for p in open_.params]) and 'stiff' in ids and not any(i.endswith((':closed', ':half', ':foot')) for i in ids)
+    assert 'pedal:closed' in [p.id for p in fits.only(hat, ['live-closed']).params]   # what it shares with the one it is like
+    assert main(['run', 'hihat', '--strokes', 'open,shut']) == 2 and 'no stroke shut' in capsys.readouterr().err
+
+
+def test_notes_are_told_apart():
+    """a report says which way, and by how much, a cymbal's notes lie off the recording's"""
+    t = np.arange(2 * FS) / FS
+    ring = lambda cents: np.r_[np.zeros(500), sum(np.sin(2 * np.pi * f * 2**(cents / 1200) * t + f) for f in (430., 570., 970., 1370., 1700., 2600., 3300.)) * np.exp(-2 * t)]
+    real, ours, near = notes(ring(160), ring(0), count=4)
+    assert all(any(abs(f / g - 1) < .01 for g in (430., 570., 970., 1370., 1700., 2600., 3300.)) for f in real)
+    assert [abs(m + 160) <= 20 and c > .9 for _, _, m, c in near] == [True] * 3, near
+
+
+def test_the_values_not_searched_for_are_held():
+    """`--only` with `--start`: a shape found by a run before stays as that run had it, a cymbal's pedal too"""
+    hat = FITS['hihat']
+    values = {**hat.start(), 'stiff': 1.7, 'mic.0': -.4}
+    h = fits.holding(hat, ['heat', 'pedal:open'], values)
+    assert [p.id for p in h.params] == ['heat', 'pedal:open']
+    physics, controls = h.split({'heat': 3., 'pedal:open': .5}, h.strokes[0])
+    assert physics['stiff'] == 1.7 and physics['heat'] == 3 and controls['pedal'] == .5 and h.settings['mic'][0] == -.4
+
+
+def test_a_cymbal_is_tuned_by_a_tap():
+    """its shape and metal alone are searched for, the rest held where it was; a tap rings the same whatever the stretch"""
+    hat = FITS['hihat']
+    start = hat.start()
+    t = fits.tuning(hat, start)
+    ids = {p.id for p in t.params}
+    assert {'stiff', 'rim', 'mic.0'} <= ids and not ids & {'heat', 'speed', 'pedal:open'} and t.held['heat'] == start['heat']
+    j = fits.judge(t, {s.name: [t.play(s, start, 1.4, quick=True)] for s in t.strokes})
+    assert isinstance(j, fits.NoteJudge) and [s.velocity for s in t.strokes] == [.3]
+
+
+def test_a_stroke_plays_on_the_grid_it_names():
+    """a live stroke keeps its own grid in a search on a coarser one, and `on` plays any stroke on another"""
+    hat = FITS['hihat']
+    by = {s.name: s for s in hat.strokes}
+    live, open_ = by['live'], by['open']
+    assert np.array_equal(hat.play(live, seconds=.1, quick=True), hat.play(live, seconds=.1))
+    assert np.array_equal(hat.play(open_, seconds=.1, on=('cpu', 72)), hat.play(live, seconds=.1))
+    assert not np.array_equal(hat.play(open_, seconds=.1), hat.play(live, seconds=.1))
+
+
 def test_loss_is_finite_for_odd_sounds(target):
     for x in (np.r_[1.0, np.zeros(FS)], np.sin(np.arange(FS) * .1), stroke(1)[:3000]):
         assert np.isfinite(target(x)) and set(target.terms(x)) == set(NAMES)
@@ -284,7 +491,8 @@ def test_loss_agrees_with_a_listener():
     if verdicts.missing():
         pytest.skip('the judged clips are not here')
     ok, _, by = verdicts.agreement()
-    assert by['open hi-hat'][:2] == (19, 19) and ok >= verdicts.AGREES, by
+    assert by['open hi-hat'][:2] == (19, 20) and ok >= verdicts.AGREES, by
+    assert verdicts.said() == verdicts.SAID
 
 
 # ---- reading files ----

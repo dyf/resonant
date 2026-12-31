@@ -7,6 +7,7 @@
 #include <string>
 
 #include "resonant/json.hpp"
+#include "resonant/pmath.hpp"
 #include "resonant/spec.hpp"
 
 namespace resonant {
@@ -228,6 +229,11 @@ DrumPhysics drumPhysics(std::string_view inst, const Settings &ui) {
     const S at = f.at(d);
     for (std::size_t i = 0; i < at.size(); i++)
       if (const auto v = ui.num(physicsKey({f.id, {}, 0, 0, {}, f.count}, i))) at[i] = *v;
+  }
+  // the kick's one microphone, inside, hears the air where it hears the head: wherever `topMic` puts it, unless `mic` says otherwise
+  if (DrumParams &P = d.P; P.direct != 0 && P.topMic && !ui.num("physics.mic.0") && !ui.num("physics.mic.1") && !ui.num("physics.mic.2")) {
+    const auto [r, up, angle] = *P.topMic;
+    P.mic = {P.a * r * pm::cos(angle), P.a * r * pm::sin(angle), up};
   }
   return d;
 }
