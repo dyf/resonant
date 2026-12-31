@@ -149,13 +149,17 @@ struct HihatState : PlateState {
   Field top, clamp, gap;                         // 1: the top cymbal's; 1 where each is held; how far apart they are at rest
   Field fe;                                      // what the felts still push back with
   // the air between them, at the top cymbal's cells: its pressure, its speed through each cell's right and lower face, the same times
-  // the gap there, its push on both cymbals' cells, what leaves at the rim; the gap (m)
-  Field press, right, down, flowRight, flowDown, push, blown, wide;
+  // the gap there, how fast the gap closes, what leaves at the rim; how stiff the air is in the gap
+  Field press, right, down, flowRight, flowDown, shuts, blown, spring;
   Field lateRight, lateDown;                     // the air's speed as the walls' layers follow it, late
-  // where the air takes several steps to one of the cymbals': through each face, what of the flow is kept in one, what a pascal adds;
-  // and how wide it is
-  Field keepRight, keepDown, driveRight, driveDown, wideRight, wideDown;
+  // where the air takes several steps to one of the cymbals': through each face, what of the speed is kept in one, what the walls'
+  // layers give it, what a pascal adds; and how wide it is
+  Field keepRight, keepDown, lagRight, lagDown, driveRight, driveDown, wideRight, wideDown;
   Lined<std::uint32_t, GRID_MOST> faceLo, faceHi;   // a row's cells that have a face
+  Lined<std::uint32_t, GRID_MOST> innerLo, innerHi;   // those of them whose faces both have the cymbal on either side
+  // the top cymbal's cells at its rim, and each band's
+  Lined<std::uint32_t, 4 * GRID_MOST> rims;
+  Lined<std::uint32_t, BANDS + 1> rimBand;
   // the top cymbal's cells that can touch the bottom one, and each band's: [pairBand[b], pairBand[b + 1])
   Lined<std::uint32_t, CELLS_MOST / 2 + APART> pairs;
   Lined<std::uint32_t, BANDS + 1> pairBand;
