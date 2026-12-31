@@ -75,8 +75,9 @@ fn $airSteps() -> u32 {
 /** A cell's four faces through a step, right, left, up and down: the gap at each, and what share of the air's speed the walls and the
  * slit leave there in a step of the air's; how much a step's flow in raises the pressure. */
 struct $Wind { wide: vec4f, keep: vec4f, stiff: f32 }
-/** What the air's laws are the same in for every cell: a step of its own, the narrowest gap, how much the walls' layers follow it in a step. */
-struct $AirLaw { dt: f32, narrowest: f32, follows: f32 }
+/** What the air's laws are the same in for every cell: a step of its own, the narrowest gap, how much wider
+ * than a cell's gap a face of it may be, how much the walls' layers follow the air in a step. */
+struct $AirLaw { dt: f32, narrowest: f32, widest: f32, follows: f32 }
 /** Which of the four cells beside are in the cymbal. */
 fn $beyond(edges: u32) -> vec4f { return vec4f($edge(edges, 5u), $edge(edges, 6u), $edge(edges, 7u), $edge(edges, 8u)); }
 /** One of the air's steps: the pressure's slope drives it through the faces, against their drag; what flows in, and how fast the gap
@@ -97,7 +98,7 @@ fn $blow(air: ptr<function, $Air>, at: u32, edges: u32, top: $Near, low: $Near, 
   let gap = max((unpack2x16float(pack2x16float(vec2f(min((*air).gap, 1e4), 0.0))).x + rod + (top.c - low.c)) * $METRES, law.narrowest);
   let rest = vec4f(unpack2x16float((*air).beside.x), unpack2x16float((*air).beside.y));
   let next = max((rest + rod + vec4f(top.r - low.r, top.l - low.l, top.t - low.t, top.d - low.d)) * $METRES, vec4f(law.narrowest));
-  let beyond = $beyond(edges); let wide = select(vec4f(gap), 0.5 * (gap + next), beyond > vec4f(0.0)); let square = wide * wide;
+  let beyond = $beyond(edges); let wide = select(vec4f(gap), min(0.5 * (gap + next), law.widest * min(vec4f(gap), next)), beyond > vec4f(0.0)); let square = wide * wide;
   let jet = (1.0 - beyond) * (0.5 * law.dt / (0.5 * $Q.ax + $Q.al)) * abs((*air).speed);
   let wind = $Wind(wide, square / (square * (1.0 + jet) + law.dt * (12.0 * $VISCOSITY / $DENSITY) + law.dt * ($LAYER + $LAYER_FAST) * wide), law.dt * $AIR_STIFF / gap);
   $squeeze(air, wind, at, beyond, opens, law.dt, idle);
@@ -230,7 +231,8 @@ fn $run(id: Thread) {
     workgroupBarrier();
   }
   let start = $firstSample(); let curved = $curveEvery(correctFor); let since = f32($Q.K * curved);
-  let airSteps = $airSteps(); let law = $AirLaw($Q.dt / f32(airSteps), $narrowest(), 1.0 - expo(-$LATE * $Q.dt));
+  let airSteps = $airSteps(); let airStep = $Q.dt / f32(airSteps);
+  let law = $AirLaw(airStep, $narrowest(), 0.45 * $Q.ax * $Q.ax * $DENSITY / ($AIR_STIFF * airStep * airStep), 1.0 - expo(-$LATE * $Q.dt));
   var made = 0u;
   for (var s = 0u; s < $Q.steps; s++) {
     let hits = $strokes(li, s);

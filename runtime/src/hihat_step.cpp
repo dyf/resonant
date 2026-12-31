@@ -48,10 +48,12 @@ struct AirLaw {
   float jet, drag, stiff;                    // what the slit and the walls take of the speed; what a step's squeezing adds
   float layer, fast, follows;                // what the layers at the walls take, the part of it that follows, how much it does in a step
   float cells, closing;                      // cells a metre; metres a second for a step's closing
+  float widest;                              // how much wider than a cell's gap a face of it may be: more, and a step could not follow its air
   AirLaw(const HihatIn &in, float dt)
       : inside(dt / (DENSITY * in.ax)), rim(dt / (DENSITY * (0.5f * in.ax + in.al))), jet(0.5f * dt / (0.5f * in.ax + in.al)),
         drag(dt * (12.0f * VISCOSITY / DENSITY)), stiff(dt * AIR_STIFF), layer(dt * (LAYER + LAYER_FAST)), fast(dt * LAYER_FAST),
-        follows(1.0f - expo(-LATE * in.dt)), cells(1.0f / in.ax), closing(METRES / in.dt) {}
+        follows(1.0f - expo(-LATE * in.dt)), cells(1.0f / in.ax), closing(METRES / in.dt),
+        widest(0.45f * in.ax * in.ax * DENSITY / (AIR_STIFF * dt * dt)) {}
 };
 
 struct Kept { float share, gives, width; };
@@ -59,7 +61,7 @@ struct Kept { float share, gives, width; };
  * step, how much speed a pascal across it gives, how wide it is. */
 [[gnu::always_inline]] inline Kept faceOf(const AirLaw &air, float here, float beyond, float gap, float gapNext, float speed) {
   const float both = here * beyond;
-  const float width = both > 0.0f ? 0.5f * (gap + gapNext) : here > 0.0f ? gap : gapNext, square = width * width;
+  const float width = both > 0.0f ? least(0.5f * (gap + gapNext), air.widest * least(gap, gapNext)) : here > 0.0f ? gap : gapNext, square = width * width;
   return {most(here, beyond) * square / (square * (1.0f + (1.0f - both) * air.jet * size(speed)) + air.drag + air.layer * width),
           both > 0.0f ? air.inside : air.rim, width};
 }

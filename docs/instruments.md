@@ -213,7 +213,9 @@ is filtered and no tone is set: where the cymbals sit is all that differs betwee
 - **The air between them** (`hihat_step.cpp`) is a layer millimetres thin and as wide as the cymbals. Each cell has a pressure
   and the air's speed through its four faces; the walls drag on it (12 viscosity / gap² of a slow flow, and of a sound
   what the thin layers at the walls take: more the higher it is, or the highs ring on in there however well the cymbals are held),
-  and at the rim it leaves through a slit, losing the speed it had. It pushes the cymbals apart as they shut, damps whatever pumps it, and is heard
+  and at the rim it leaves through a slit, losing the speed it had. Between a narrow cell and a wide one it has their mean gap,
+  but no wider than its step can follow for the narrow one (`widest`): pressed rims beside a dished cymbal's wider gap fed themselves
+  sound without end on the live grid. It pushes the cymbals apart as they shut, damps whatever pumps it, and is heard
   as it is blown out.
 - **The pedal.** The top cymbal sits on the clutch's felts, a stiff spring that gives a little late, and the clutch on the
   rod. The rod is an actuator in the parameter block (critically damped towards the pedal's target, evaluated per step in
@@ -233,7 +235,7 @@ is filtered and no tone is set: where the cymbals sit is all that differs betwee
   1.5 mm against each other never quite stops: 53 dB under a stroke on 128², 63 on 72². So with the rod below where they
   touch, that much counts as silence (`silenceAt` in `runtime/include/resonant/sim.hpp`), and the voice goes to sleep.
 - **Controls:** Pedal (0 the foot up, 6 mm apart; 0.6, the default, a hair, open as it is mostly played;
-  0.61 half-open; closed from about 0.7; 1 pressed 1.5 mm together), the Foot (button or hold F) for a fast close, the
+  0.62 half-open; closed from about 0.7; 1 pressed 1.5 mm together), the Foot (button or hold F) for a fast close, the
   chick. Thickness, Wash, Damping and Mallet as for the cymbal.
 - **Units:** displacement 0.14 per mm.
 

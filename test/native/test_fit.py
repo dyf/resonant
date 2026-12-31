@@ -462,7 +462,7 @@ def test_a_cymbal_is_tuned_by_a_tap():
     t = fits.tuning(hat, start)
     ids = {p.id for p in t.params}
     assert {'stiff', 'rim', 'mic.0'} <= ids and not ids & {'heat', 'speed', 'pedal:open'} and t.held['heat'] == start['heat']
-    j = fits.judge(t)
+    j = fits.judge(t, {s.name: [t.play(s, start, 1.4, quick=True)] for s in t.strokes})
     assert isinstance(j, fits.NoteJudge) and [s.velocity for s in t.strokes] == [.3]
 
 

@@ -14,10 +14,10 @@ namespace {
 struct Values : Metal {   // (stiff at a thickness of 1.07 mm, 900 g a cymbal)
   double bottom, clamp, late, hard, sticky, rub, shut, tilt, slit, grams;
 };
-const Values HAT = {{.stiff = 2.094, .stretch = 347.8, .bell = 0.4807, .shoulder = 0.3109, .rim = 0.1562, .uneven = 0.4777, .spot = 0.2597,
-                     .ring = 53.09, .metal = 1.871e-07, .air = 1.803e-05, .lift = 0.05898, .seat = 2689, .heat = 13.96, .heatHz = 2439,
-                     .speed = 15.83, .touch = 0.1881, .high = 4.229, .strike = 0.9084},
-                    1.009, 0.1106, 0.1583, 1733, 0.003539, 0.001392, 0.7773, 4.567, 0.003187, 52};
+const Values HAT = {{.stiff = 2.111, .stretch = 423.5, .bell = 0.4412, .shoulder = 0.3574, .rim = 0.1546, .uneven = 0.5, .spot = 0.1837,
+                     .ring = 20.03, .metal = 9.554e-08, .air = 1.119e-06, .lift = 0.05705, .seat = 3000, .heat = 0.6968, .heatHz = 2439,
+                     .speed = 12.03, .touch = 0.2385, .high = 3.77, .strike = 0.7049},
+                    0.7746, 0.1039, 0.1039, 4386, 0.04151, 0.0004732, 0.4618, 4.648, 0.003, 52};
 std::vector<PhysicsValue> physics() {
   auto rows = metalRows<Values>();
   rows.insert(rows.end(), {
@@ -103,7 +103,7 @@ struct Controls { double tension, damp, wash, hard; };
 struct Params { double mu2, s0, s1, s2, vk, rk, hd, hr, stm, stk, stv, eh, er, es, sh, fk, fr, sc, ck, cv, cf, ax, al, af, ab; };
 
 constexpr double RATIO = 31.0 / 64;
-constexpr GridTune TUNE = {RATIO, 72, 8, {1.1217, 1.119, 1.1017, 1.083, 1.049, 1.0443, 1.0327, 1}};
+constexpr GridTune TUNE = {RATIO, 72, 8, {1.1257, 1.0985, 1.0909, 1.0833, 1.0478, 1.0405, 1.0325, 1}};
 constexpr double COARSER = 127.5 * RATIO;   // than the grid it was fitted on, which keeps to its steps
 
 /** How much thicker than the fitted hat's (1 at tension 0.4): 0.75 to 1.8 mm, 630 to 1530 g a cymbal. */

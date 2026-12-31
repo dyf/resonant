@@ -292,7 +292,7 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Kick's click at 8 kHz, from its first 30 ms to the next 70 | falls 15–30 dB | 11 (18 at full force) |
 | Toms' stick at 4, 8 kHz, under the note (from over the kit) | 20–34, 32–44 dB | 20–26, 25–33 dB |
 | Toms' highs, 60 dB down at 4 kHz (from over the kit) | 0.4–0.46 s | 0.18–0.32 s |
-| Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.26–0.44, 2.0, 2.2 s (4.4 with the foot right up) |
+| Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.30, 1.6, 5.5 s |
 | Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 58 dB |
 | Crash at 1, 4, 8 kHz | 3.4–8.9, 2.5–6.3, 1.7–3.9 s | 10.7, 7.5, 7.5 s |
 | Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 6.2, 3.2, 2.0 s |
@@ -314,9 +314,11 @@ offline render, the mean of three strokes at 0.7):
 
 | | Karoryfer's The Hat With The Phat (CC0, a 20″ pair) | here |
 | --- | --- | --- |
-| Closed (pedal 0.85, 1 here) | 0.65, 0.73, 0.60 s | 0.21, 0.35, 0.32; 0.30, 0.26, 0.30 s |
-| Loose (pedal 0.61) | 1.8, 1.3, 1.1 s | 1.2, 2.0, 1.5 s |
-| Open (pedal 0.58; 0.6 is the default) | 2.8–7.9, 2.2–3.1, 1.7–1.8 s | 3.8, 2.5, 1.8 s |
+| Closed (pedal 0.85, 1 here) | 0.65, 0.73, 0.60 s | 0.33, 0.30, 0.34; 0.28, 0.32, 0.33 s |
+| Loose (pedal 0.62) | 1.8, 1.3, 1.1 s | 1.1, 1.6, 1.3 s |
+| Open (pedal 0.6, the default) | 2.8–7.9, 2.2–3.1, 1.7–1.8 s | 2.5, 5.5, 3.8 s |
+
+The recorded hat it is fitted to rings 4.2, 3.6 and 3.0 s open, 1.9, 1.8 and 1.7 half-open, and 0.34, 0.34 and 0.33 closed.
 
 The piano is fitted to a Yamaha C5, the Salamander Grand Piano by Alexander Holm (CC BY 3.0), which had two microphones
 12 cm over its strings: nine notes from A0 to F♯7, soft and hard, and keys let go (`fit/piano.py`, [fitting.md](fitting.md)).
@@ -340,10 +342,9 @@ Still short of the real ones:
 - Live, the page's snare has less of its highs: its bottom head goes to 6 kHz to begin with (8 to 14 where there is room), 17 offline. At 6 it
   is 7 dB short from 8 kHz up.
 - The guitar's low strings lose their highest overtones a little early.
-- The open hi-hat's highs fade too early: 9 to 12 dB too quiet above 5.6 kHz from 0.6 to 1.1 s.
-- The closed hi-hat, the weakest of its four, has a strong low tone at 590 Hz that the real one lacks.
-- The hi-hat's foot is weak round 250 Hz.
-- The hi-hat's loudest single tones are not the recorded one's (590 and 1120 Hz open, where that has 1370 and 4460).
+- The hi-hat's pitch is still a little off to the ear, open most of all: its loudest single tone there is near 500 Hz, the recorded one's at 1370.
+- The open hi-hat's 500 Hz to 1 kHz fades too fast (2.3 to 2.5 s against 4.3), and its 4 kHz too slowly (4.4 against 3.6).
+- The hi-hat's foot is weak in its low thump, and a faint hiss stays after it until the pair is quite still.
 - On the 72² grid the page plays it on, the hi-hat is duller above about 8 kHz than offline.
 - On the 48² grid the page plays it on without a GPU, the crash is about 4 dB short from 4 kHz up, and 5 at 14 kHz.
 - The piano's wash, what sounds between a note's tones, is about right as the hammer lands, then dies away too soon: from 0.3 to 0.8 s

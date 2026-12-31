@@ -23,7 +23,7 @@ The parts, each in units of how far two real strokes of one open hi-hat are apar
               shimmer, and the loudest one, a whistle
     fade      how many times faster or slower the whole of it dies away, in doublings, at first and then on
 
-It is tested on what a listener said of 49 pairs of clips (verdicts.py): a change that seems plausible can undo that.
+It is tested on what a listener said of 53 pairs of clips (verdicts.py): a change that seems plausible can undo that.
 What those showed:
   - The units are the same for every instrument. Units from each instrument's own two takes make a term that two takes
     happen to agree on swamp the rest: the snare's verdicts then come out nearly all wrong.

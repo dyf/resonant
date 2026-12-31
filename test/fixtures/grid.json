@@ -612,105 +612,105 @@
   "sha": "2f0d13d4a2616294b7e8a8d484c86e2d"
  },
  "hihat default 100": {
-  "sha": "dbd80d345d4e920d45b34604a697f398"
+  "sha": "7528e42926523fe4062900193dee7876"
  },
  "hihat default 104": {
-  "sha": "e6b7ac51920218e1a9fae4e20032b9dc"
+  "sha": "acb92fc1180dd7c02924befb92549c03"
  },
  "hihat default 108": {
-  "sha": "c0d056b2f6c4ebe307a1822166dd87e4"
+  "sha": "049fa84fa7d94d6ea8975b0826789a27"
  },
  "hihat default 112": {
-  "sha": "33a495b8f9136d058331ef0c686648c4"
+  "sha": "6e360ba94ac01cddf59cc3950ec20c3f"
  },
  "hihat default 116": {
-  "sha": "8dad6aa4a62d6d8395d929c2d98de0c3"
+  "sha": "4dbcc2630c4200a344838a19bc3a0b18"
  },
  "hihat default 120": {
-  "sha": "ba9ad79e66db09ff26b8076064ce83a7"
+  "sha": "851c96926dcde500ca6d20cce2882cfe"
  },
  "hihat default 124": {
-  "sha": "1726291a816806f1adc5fc3c0482886a"
+  "sha": "57c7f61fa386d7592dc7c1efd68600cf"
  },
  "hihat default 127": {
-  "sha": "bdb7e76555ca5395d70c5b06592318e0"
+  "sha": "4f111477f3c904c00c6ed69d7dc785eb"
  },
  "hihat default 128": {
-  "sha": "c4390222a8a35ab8fd768c63b8eb9496"
+  "sha": "d2ae62218fd6ff4658ebaf520123565d"
  },
  "hihat default 16": {
-  "sha": "f7b7d909884a2a1487119a0aa34793e9"
+  "sha": "96b5791cac6f64c2e289db4ca20088dc"
  },
  "hihat default 17": {
-  "sha": "6638c4d5ed583dacdf8b9c98ad34c084"
+  "sha": "b6893c2859646fc14d382536b5074800"
  },
  "hihat default 20": {
-  "sha": "adacf77e365e858b98f0cf7058e008ce"
+  "sha": "c31e0a820b9b1946e1ae8471b510bff9"
  },
  "hihat default 24": {
-  "sha": "ce38051bd16943afa466a669de6a4c86"
+  "sha": "358ed900914b8a2364dbdfa5a25086eb"
  },
  "hihat default 28": {
-  "sha": "38f703f30fc69d716635acb538c4c206"
+  "sha": "ea0d117cef3df2ccb6253fcf3ba760ac"
  },
  "hihat default 32": {
-  "sha": "93d77607a034de85d98d962778f7474f"
+  "sha": "8c1572df5ce6bbe45ffc2e6bffd0e8eb"
  },
  "hihat default 33": {
-  "sha": "4b2227548570f82a1f57bfda4f219456"
+  "sha": "4dcc6ee1155b2832d921370a82742787"
  },
  "hihat default 36": {
-  "sha": "1ff372757ee3584071e3a8cae58ca42e"
+  "sha": "858d72a21aab95d35e9cf5ac79335554"
  },
  "hihat default 40": {
-  "sha": "0b4010e704edb0b0dd91b41b063f9935"
+  "sha": "a196358a2b02c2c495080afb5366a56a"
  },
  "hihat default 44": {
-  "sha": "f71297df63a400798a89d006f3dd9618"
+  "sha": "2e1f42bd1cc916c5b8d9187ae6f06669"
  },
  "hihat default 47": {
-  "sha": "1c1801a3b51135e17cd62335982ea697"
+  "sha": "733ca4cb16a22cbd9fb5817b1992eec5"
  },
  "hihat default 48": {
-  "sha": "3d6ca05e5aa75e3d16112f9ddd53d0be"
+  "sha": "166dc830e35afd4664a4a051ee23fbb5"
  },
  "hihat default 52": {
-  "sha": "157915fd3536ddee555c75a441ebe8de"
+  "sha": "d194c350e1b9d3f503994fe7a250a8ec"
  },
  "hihat default 56": {
-  "sha": "998617aeed1553beadaedc9c23012e47"
+  "sha": "586857bf6ce26ad3268439eced6fc40b"
  },
  "hihat default 60": {
-  "sha": "1ddc0f590b17d76dd8d02755208764ba"
+  "sha": "62c733842eac7553ec3a3b5165fb6714"
  },
  "hihat default 64": {
-  "sha": "1b8afda0b7ba0454e75a21aa6c357447"
+  "sha": "9a7df670738200cc49c7b4c7a3d040a8"
  },
  "hihat default 68": {
-  "sha": "c0631e161683a78af1afe20362694b9c"
+  "sha": "8ec3031b1d84c48207775f9dfbd73d4d"
  },
  "hihat default 72": {
-  "sha": "fb58411a53685f8c8c060f939922f9eb"
+  "sha": "3a7289f48ad18b8f22d47dcef333e00c"
  },
  "hihat default 76": {
-  "sha": "43ce32a016e7a4bef02e89130ebdfa03"
+  "sha": "29f9af01195a6c20a09a5d09c24cb991"
  },
  "hihat default 80": {
-  "sha": "43157d54bdce4d5c3031b81fb3e6851e"
+  "sha": "e216465b41b141f3e682d1b45aec1d84"
  },
  "hihat default 81": {
-  "sha": "13544944e40ac329d152f65bdd0aa6bc"
+  "sha": "5fb5015af862ff0cdbba686b5b916703"
  },
  "hihat default 84": {
-  "sha": "2454d8d7cfb98ff53a6ee6fa0e1e4163"
+  "sha": "269b9ed1638655bd2473cd7b2f5cc51d"
  },
  "hihat default 88": {
-  "sha": "8b9f88af7255071f0fb59175b44eb4f6"
+  "sha": "10e2229c668910145d6b1ea7b1d9337b"
  },
  "hihat default 92": {
-  "sha": "727cce319334b8ed3353b0d2f026ff7b"
+  "sha": "64ff50d6f7abaae18185edca42c3986a"
  },
  "hihat default 96": {
-  "sha": "19496bf62b2769abfd69c58c2b9d22d8"
+  "sha": "2ab898fa13b19f73c0c961f8eb60ea6a"
  }
 }

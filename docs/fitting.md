@@ -124,12 +124,12 @@ stroke is over is laid under ours too before they are compared; without it, fits
 of the kit's other drums (a fit's `others`) are cut out of both: what looked like the snare's second tone, 181 Hz, is the high tom.
 For the drums the balance of the thirds counts double, or a kick is fitted by giving up its click.
 
-It was tested on a listener's judgements of 49 pairs of clips (`uv run python -m fit verdicts`; the clips are not in the
+It was tested on a listener's judgements of 53 pairs of clips (`uv run python -m fit verdicts`; the clips are not in the
 repository). It agrees with 46:
 
 | | agrees |
 | --- | --- |
-| open hi-hat | 19 of 20 |
+| open hi-hat | 23 of 24 |
 | crash | 3 of 3 |
 | ride | 2 of 2 |
 | high tom | 2 of 3 |
