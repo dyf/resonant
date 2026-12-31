@@ -156,6 +156,10 @@ struct HihatState : PlateState {
   // layers give it, what a pascal adds; and how wide it is
   Field keepRight, keepDown, lagRight, lagDown, driveRight, driveDown, wideRight, wideDown;
   Lined<std::uint32_t, GRID_MOST> faceLo, faceHi;   // a row's cells that have a face
+  Lined<std::uint32_t, GRID_MOST> innerLo, innerHi;   // those of them whose faces both have the cymbal on either side
+  // the top cymbal's cells at its rim, and each band's
+  Lined<std::uint32_t, 4 * GRID_MOST> rims;
+  Lined<std::uint32_t, BANDS + 1> rimBand;
   // the top cymbal's cells that can touch the bottom one, and each band's: [pairBand[b], pairBand[b + 1])
   Lined<std::uint32_t, CELLS_MOST / 2 + APART> pairs;
   Lined<std::uint32_t, BANDS + 1> pairBand;

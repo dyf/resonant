@@ -58,12 +58,16 @@ struct AirLaw {
 
 struct Face { float open, square, loses, gives, width; };
 /** The face between a cell (here: 1 in the cymbal) and the next one: whether it is there (open), how much speed a pascal across it gives,
- * how wide it is. Of the air's speed the walls and the slit leave it square / loses in a step. */
-[[gnu::always_inline]] inline Face faceOf(const AirLaw &air, float here, float beyond, float gap, float gapNext, float speed) {
+ * how wide it is. Of the air's speed the walls and the slit leave it square / loses in a step. INNER: both are known to be in it. */
+template <bool INNER> [[gnu::always_inline]] inline Face faceOf(const AirLaw &air, float here, float beyond, float gap, float gapNext, float speed) {
+  if constexpr (INNER) {
+    const float width = least(0.5f * (gap + gapNext), air.widest * least(gap, gapNext)), square = width * width;
+    return {1.0f, square, square + air.drag + air.layer * width, air.inside, width};
+  }
   const float both = here * beyond;
   const float width = both > 0.0f ? least(0.5f * (gap + gapNext), air.widest * least(gap, gapNext)) : here > 0.0f ? gap : gapNext, square = width * width;
   return {most(here, beyond), square, square * (1.0f + (1.0f - both) * air.jet * size(speed)) + air.drag + air.layer * width,
-          both > 0.0f ? air.inside : air.rim, width};
+          air.rim + both * (air.inside - air.rim), width};   // (a choice between the two would be looked up, a cell at a time)
 }
 
 /** How many steps the air takes to one of the cymbals'. Sound may cross only so much of a cell in each: 8 (c dt / cell)^2 is under 2 (at
@@ -93,15 +97,15 @@ void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bo
     for (Cell i = 0; i < H + LANES; i++) gap[i] = most((rest[i] + place + (top[i] - low[i])) * METRES, narrowest);
   };
   // the air's speed through the right and lower faces of row j's cells: the first step's
-  const auto drive = [&](Cell j) {
-    const Span row = wholeVectors(S.faceLo[j], S.faceHi[j], H);
+  const auto driveSpan = [&](auto inner, Cell j, Span row) {
+    constexpr bool INNER = decltype(inner)::value;
     const float *gap = gaps[j % 2], *under = gaps[(j + 1) % 2];
     ALONG_ROW
     for (Cell i = row.from; i < row.to; i++) {
       const Cell k = j * G + i;
-      const float here = S.mask[k], p = S.press[k];
-      const Face right = faceOf(air, here, S.mask[k + 1], gap[i], gap[i + 1], S.right[k]);
-      const Face down = faceOf(air, here, S.mask[k + G], gap[i], under[i], S.down[k]);
+      const float here = INNER ? 1.0f : S.mask[k], p = S.press[k];
+      const Face right = faceOf<INNER>(air, here, INNER ? 1.0f : S.mask[k + 1], gap[i], gap[i + 1], S.right[k]);
+      const Face down = faceOf<INNER>(air, here, INNER ? 1.0f : S.mask[k + G], gap[i], under[i], S.down[k]);
       // three quotients out of one division: they are what the air costs most
       const float over = 1.0f / (right.loses * down.loses * gap[i]);
       const float byRight = right.open * over * (down.loses * gap[i]), byDown = down.open * over * (right.loses * gap[i]);
@@ -129,13 +133,22 @@ void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bo
       }
     }
   };
+  const auto drive = [&](Cell j) {
+    const Span row = wholeVectors(S.faceLo[j], S.faceHi[j], H);
+    // whole vectors of cells with metal on either side of both faces: most of them, and they need nothing of the rim
+    const Cell a = row.from + (most(Cell(S.innerLo[j]), row.from) - row.from + LANES - 1) / LANES * LANES;
+    const Cell z = S.innerHi[j] > a ? a + (S.innerHi[j] - a) / LANES * LANES : a;
+    if (z == a) return driveSpan(std::false_type(), j, row);
+    driveSpan(std::false_type(), j, {row.from, a});
+    driveSpan(std::true_type(), j, {a, z});
+    driveSpan(std::false_type(), j, {z, row.to});
+  };
   // a later step's
   const auto driveOn = [&](Cell j, bool last) {
     const Span row = wholeVectors(S.faceLo[j], S.faceHi[j], H);
-    const Cell a = j * G + row.from, z = j * G + row.to;
     const float follows = last ? air.follows : 0.0f;
     ALONG_ROW
-    for (Cell k = a; k < z; k++) {
+    for (Cell k = j * G + row.from; k < j * G + row.to; k++) {
       const float p = S.press[k];
       const float toRight = S.keepRight[k] * S.right[k] + S.lagRight[k] - S.driveRight[k] * (S.press[k + 1] - p);
       const float toDown = S.keepDown[k] * S.down[k] + S.lagDown[k] - S.driveDown[k] * (S.press[k + G] - p);
@@ -170,10 +183,12 @@ void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bo
     if (from < to) squeeze(from, n == 0);
   }
   if (!sampleEnds) return;
-  eachCellOf(S, 0, from, to, CELL(Cell k) {   // (through the faces that have no cell beyond)
-    S.blown[k] = in.ab * S.mask[k] * ((1.0f - S.mask[k + 1]) * S.flowRight[k] - (1.0f - S.mask[k - 1]) * S.flowRight[k - 1] +
+  // (through the faces that have no cell beyond: only cells at the rim have any)
+  for (Cell n = S.rimBand[part.from(BANDS)]; n < S.rimBand[part.to(BANDS)]; n++) {
+    const Cell k = S.rims[n];
+    S.blown[k] = in.ab * ((1.0f - S.mask[k + 1]) * S.flowRight[k] - (1.0f - S.mask[k - 1]) * S.flowRight[k - 1] +
                                       (1.0f - S.mask[k + G]) * S.flowDown[k] - (1.0f - S.mask[k - G]) * S.flowDown[k - G]);
-  });
+  }
 }
 
 // ---- touching ----
@@ -302,8 +317,24 @@ void hihatReset(HihatState &S) {
       }
     S.faceLo[j] = hi ? lo - 1 : 0;
     S.faceHi[j] = hi;
+    // the longest run of cells with both faces inside
+    const auto inner = [&](Cell i) { return j + 1 < G && i + 1 < H && S.mask[j * G + i] * S.mask[j * G + i + 1] * S.mask[(j + 1) * G + i] != 0; };
+    S.innerLo[j] = S.innerHi[j] = 0;
+    for (Cell i = 0; i < H; i++) {
+      Cell e = i;
+      while (inner(e)) e++;
+      if (e - i > S.innerHi[j] - S.innerLo[j]) { S.innerLo[j] = std::uint32_t(i); S.innerHi[j] = std::uint32_t(e); }
+      i = e;
+    }
   }
   std::uint32_t n = 0;
+  for (unsigned b = 0; b < BANDS; b++) {
+    S.rimBand[b] = n;
+    for (Cell k = S.band[b] * G; k < S.band[b + 1] * G; k++)
+      if (k % G < H && S.mask[k] != 0 && S.mask[k + 1] * S.mask[k - 1] * S.mask[k + G] * S.mask[k - G] == 0) S.rims[n++] = std::uint32_t(k);
+  }
+  S.rimBand[BANDS] = n;
+  n = 0;
   for (unsigned b = 0; b < BANDS; b++) {
     S.pairBand[b] = n;
     for (Cell j = S.band[b]; j < S.band[b + 1]; j++)
