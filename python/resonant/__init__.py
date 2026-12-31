@@ -29,7 +29,7 @@ from . import compare as _compare
 from . import songs
 from .compare import Comparison, Sound
 
-__version__ = '0.1.0'   # (python/pyproject.toml reads it from here)
+__version__ = '0.1.1'   # (python/pyproject.toml reads it from here)
 
 __all__ = ['Session', 'Running', 'Render', 'Observation', 'Inspection', 'pieces', 'instruments', 'physics', 'midi_score', 'notation_score', 'standard_notation',
            'write_notation',
