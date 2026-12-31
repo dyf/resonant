@@ -37,7 +37,7 @@ default thickness whatever the rate, and whole steps per sample only round that
 up. The drum takes
 one step per sample, so for it a lower rate is proportionally cheaper.
 
-A CPU does better on the cymbals' and hi-hat's coarser grids, those it plays live: one step a sample, with the bending
+The cymbals' and hi-hat's coarser grids, those they are played on live, do better: one step a sample, with the bending
 corrected for it ("One long step", under The crash and the ride). There a lower rate is cheaper too, until a cymbal takes two.
 
 ## The snare
@@ -152,14 +152,16 @@ one update. The Kind control picks which.
   sound in bronze, 3600 m/s). The free shapes up to n = 10 are found once a sample and carried on in a straight line
   between.
 - **One long step** (`Corrected` in `plate_step.hpp`). On a coarse grid a wave a few cells long bends too little for its length, and
-  one too quick for the step makes the scheme blow up, so the stiff bell would set the step for the whole plate. A CPU puts
-  both right at once. The displacement goes through a small stencil before the bending, and what comes out through the same
+  one too quick for the step makes the scheme blow up, so the stiff bell would set the step for the whole plate. Both are
+  put right at once. The displacement goes through a small stencil before the bending, and what comes out through the same
   stencil after it, so the bending stays symmetric and nothing is won or lost. Each cell's two weights go by how far a wave gets there
   in a step (`test/reference/bending_weights.py`): they put its tones nearest the true plate's and hold the shortest waves to what the
   step can follow. So one step a 48 kHz sample does for what took two or three, and though each is more work the crash on 48² went from 1.9 to 3.4 times real time on a thread. The stick takes four shorter
   steps to each of the plate's, and the smooth part of the curve is found every fourth sample. When the weights change while it rings (another
   rate, a turn of Thickness), the plate is moved to where its bend is the same, or it would hiss. The fitted grids (64², the
-  hi-hat's 128²) and the GPU keep the plain bending and its shorter steps.
+  hi-hat's 128²) keep the plain bending and its shorter steps. On the GPU (`plate.wgsl`) a cell takes three turns for it, as its
+  neighbours have their part in each; a hi-hat finer than 72² has no room for that in a workgroup's memory, and steps plainly. For
+  10.7 ms of sound an RTX 5070 Ti went from 7.6 to 5.1 ms on the hi-hat, and from 5.5 to 2.6 on the crash on 48².
 - **What it loses:** a little at every frequency, to the metal and the air more as the frequency rises, and to heat
   flowing between the face that is squeezed and the one that is stretched, which levels off once a bend is too quick
   for the heat to cross.
@@ -473,8 +475,8 @@ does their pickup and rate conversion, so the page does no per-sample work.
   unevenly: dished as deep as they are, ours would gather its tones at one pitch, so the fits chose plates only 3 to 4
   mm deep. The bell bends the plate's stiffness, not its shape in the air. One native thread
   (Ryzen 9 9900X) plays the crash at 5.0, 3.4, 1.7 and 1.0 times real time on 36², 48², 56² and 64², the ride at 5.1, 3.4, 1.7 and 0.9;
-  the GPU (an RTX 5070 Ti) takes about 14 ms for 10.7 ms of a 64² cymbal, so live the page plays them on 48², where the
-  whole kit takes 7.2.
+  the GPU (an RTX 5070 Ti) takes about 14 ms for 10.7 ms of a 64² cymbal, so live the page plays them on 52², at one step
+  a sample.
 - A native render whose grid is split across threads slows badly when other programs hold some of the
   cores: the threads wait for each other by spinning, and a descheduled one stalls the rest every step. With a
   game running, a 4 s score took minutes at the default thread count and 8.5 s on one thread

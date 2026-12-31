@@ -34,7 +34,7 @@ API unsigned rs_steps_for(int s, const char *names, const double *v, int n, doub
     for (int i = 0; i < n; i++) if (ns[std::size_t(i)] == k && v[i] == v[i]) return v[i];
     return std::nullopt;
   };
-  return (cpu ? cpuStepsFor : stepsFor)(specs()[std::size_t(s)], ui, fs, R);
+  return (cpu ? longStepsFor : stepsFor)(specs()[std::size_t(s)], ui, fs, R);
 }
 API unsigned rs_params_for(int s, const char *names, const double *v, int n, double fs, unsigned K, double R, double *out) {
   std::vector<std::string> ns; std::string cur;

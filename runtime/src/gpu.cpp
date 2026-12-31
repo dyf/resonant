@@ -218,6 +218,13 @@ unsigned GpuEngine::maxGrid(const Spec &spec) const {
   return G;
 }
 
+bool GpuEngine::corrects(const Spec &spec, unsigned G) const {
+  return spec.control.longSteps && wgsl::workgroupFloats(wgsl::kindOf(spec), G, kitWG(), true) * 4 <= workgroupBytes;
+}
+unsigned GpuEngine::stepsFor(const Spec &spec, const Setting &ui, double fs, const Grid &grid) const {
+  return corrects(spec, grid.G) ? longStepsFor(spec, ui, fs, grid.R) : resonant::stepsFor(spec, ui, fs, grid.R);
+}
+
 /* ------------------------------ the kit ------------------------------ */
 
 GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
@@ -226,7 +233,7 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   k->G = grid.G;
   k->NN = unsigned(grid.NN);
   k->NI = unsigned(grid.ix.size());
-  k->voice = {wgsl::kindOf(spec), k->G, k->NI, {}};
+  k->voice = {wgsl::kindOf(spec), k->G, k->NI, {}, corrects(spec, k->G)};
   k->split = k->voice.kind == wgsl::Kind::hihat;
   k->order = wgsl::cellOrder(grid, k->voice.kind);
   if (spec.stick) k->grid = spec.plate > 0 ? plateGrid(grid, spec.plate) : grid;   // what the microphone's tables are for
@@ -241,7 +248,7 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   k->words[CR] = unsigned(spec.carries.size() + (k->split ? AIR_KEPT : 0)) * NI;
   const unsigned EN = unsigned(k->grid.NN), ears = spec.stick ? earEntries(spec) * EN : 0;
   k->words[CP] = spec.stick ? GPU_RING * (EN + EN / 4 + (k->split ? 2 * EN : 0)) + LOW_RING / 4 * EAR_SHAPES + STICK_CAPACITY + STICK_ROWS * STICK_SHAPES : coupled ? 3 * NN : 0;
-  k->words[FLD] = unsigned(spec.fields.size()) * NN;
+  k->words[FLD] = unsigned(spec.fields.size() + (spec.stick ? 1 : 0)) * NN;
   k->words[PSI] = coupled ? NN : 0;
   if (ears) k->words[PSI] += ears + EAR_SHAPES * EN / 4 + EAR_LATE * EAR_SHAPES + STICK_TAPS * STICK_SHAPES + SHELL_SHAPES * SHELL_SHAPES;
   k->words[IX] = NI + (ears ? 4 + ears : 0);
@@ -253,8 +260,11 @@ GpuKernel *GpuEngine::addVoice(const Spec &spec, const Grid &grid) {
   dirty_ = true;   // placed at the next frame (its writes wait till then)
   // its constant data: fields, the inside cells in the kernel's order, and as a mask for the coupling
   if (!spec.fields.empty()) {
-    std::vector<float> f(spec.fields.size() * NN);
+    std::vector<float> f(raw->words[FLD]);
     for (std::size_t i = 0; i < spec.fields.size(); i++) std::copy(grid.fields[i].begin(), grid.fields[i].end(), f.begin() + i * NN);
+    if (spec.stick)   // and how stiff a plate is to twist, at the corner between each cell and the one a row and a column on (plate_step.hpp restPlates)
+      for (std::size_t i = 0, G = raw->G, to = spec.fields.size() * NN; i + G + 1 < NN; i++)
+        f[to + i] = 1.4f * 0.25f * (f[i] + f[i + 1] + f[i + G] + f[i + G + 1]);
     put(raw, FLD, 0, f.data(), f.size() * 4);
   }
   put(raw, IX, 0, raw->order.data(), raw->order.size() * 4);
@@ -468,7 +478,7 @@ void GpuEngine::put(GpuKernel *k, int region, std::size_t off, const void *data,
 }
 
 void GpuEngine::restCoupling(GpuKernel *k) {
-  const float v[4] = {float(std::sqrt(2 * VK_EPS)), 1, -1, 0};   // r, (nothing), the strength r is for (-1: none yet), sum q^2
+  const float v[4] = {float(std::sqrt(2 * VK_EPS)), -1, -1, 0};   // r, what the bending was corrected for (-1: at rest), the strength r is for (-1: none yet), sum q^2
   for (unsigned p = 0; p < (k->split ? 2u : 1u); p++) put(k, wgsl::ST, std::size_t(k->NN) * 12 + 16 * p, v, sizeof v);
 }
 

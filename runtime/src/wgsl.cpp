@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "plate_steps.hpp"
 #include "resonant/ears.hpp"
 #include "resonant/shell.hpp"
 
@@ -31,7 +32,7 @@ Window windowOf(Kind kind, unsigned G) {
 }
 
 /** What a kernel keeps in the workgroup's memory: name and floats, in order. (plate.wgsl and the others say what each is.) */
-std::vector<std::pair<std::string_view, unsigned>> memory(Kind kind, unsigned G, unsigned WG) {
+std::vector<std::pair<std::string_view, unsigned>> memory(Kind kind, unsigned G, unsigned WG, bool corrects) {
   const Window w = windowOf(kind, G);
   if (kind == Kind::drum) return {{"moved", 2 * w.cells()}};
   const unsigned bits = ceilDiv(w.cells(), 32), shapes = w.plates * SHELL_SHAPES;
@@ -39,7 +40,8 @@ std::vector<std::pair<std::string_view, unsigned>> memory(Kind kind, unsigned G,
   const unsigned shapeSums = shapes * MOST_GROUPS, sums = std::max(3 * w.plates * MOST_GROUPS, WG);
   return {{"moved", w.plates * w.cells()}, {"inside", bits}, {"metal", bits},
           {"sum", kind == Kind::cymbal ? std::max(sums, shapeSums) : sums}, {"air", kind == Kind::hihat ? std::max(w.air(), shapeSums) : 0},
-          {"shape", shapes}, {"stick", 114}, {"wood", 3 * STICK_SHAPES}, {"foot", 16}, {"weight", 4 * 34}, {"press", 4}, {"flag", 1}, {"known", 1}};
+          {"shape", shapes}, {"stick", 114}, {"wood", 3 * STICK_SHAPES}, {"foot", 16}, {"weight", 4 * 34}, {"press", 4}, {"flag", 1}, {"known", 1},
+          {"through", corrects ? w.plates * w.cells() : 0}, {"gives", corrects ? 4 : 0}, {"was", corrects ? 4 : 0}};
 }
 
 Numbers numbersOf(const KitVoice &v, unsigned WG) {
@@ -49,7 +51,7 @@ Numbers numbersOf(const KitVoice &v, unsigned WG) {
   for (std::size_t r = 0; r < REGIONS.size(); r++) n[std::string(REGIONS[r])] = v.bases[r];
   if (v.kind == Kind::drum) return n;
   n.insert({{"ROW", w.row}, {"TOP", w.top}, {"WIN", w.cells()}, {"E", E}, {"N", v.NI / w.plates}, {"SUMS", 3 * w.plates}, {"GROUPS", MOST_GROUPS},
-            {"ROOM", (w.plates == 2 ? 8 : 5) * plate}, {"HEARD", plate + plate / 4 + (w.plates == 2 ? 2 * plate : 0)}});
+            {"CELLS", WG ? ceilDiv(v.NI, WG) : 1}, {"CORRECTS", v.corrects}, {"FIELDS", v.kind == Kind::hihat ? 4 : 3}, {"ROOM", (w.plates == 2 ? 8 : 5) * plate}, {"HEARD", plate + plate / 4 + (w.plates == 2 ? 2 * plate : 0)}});
   if (v.kind == Kind::hihat) n.insert({{"PAD", w.pad}, {"CROP", w.crop}, {"AIR_ROW", w.airRow()}, {"AIR", w.air()}});
   return n;
 }
@@ -91,9 +93,9 @@ std::string fill(std::string_view text, const Numbers &numbers, std::string_view
   return out;
 }
 
-unsigned workgroupFloats(Kind kind, unsigned G, unsigned WG) {
+unsigned workgroupFloats(Kind kind, unsigned G, unsigned WG, bool corrects) {
   unsigned all = 0;
-  for (const auto &[name, floats] : memory(kind, G, WG)) all += floats;
+  for (const auto &[name, floats] : memory(kind, G, WG, corrects)) all += floats;
   return all;
 }
 
@@ -120,7 +122,7 @@ std::string kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgr
     const std::string id = std::to_string(i), suffix = "_" + id, side = std::to_string(v.G);
     Numbers n = numbersOf(v, WG);
     unsigned at = 0;
-    for (const auto &[name, floats] : memory(v.kind, v.G, WG)) { n[std::string(name)] = at; at += floats; }
+    for (const auto &[name, floats] : memory(v.kind, v.G, WG, v.corrects)) { n[std::string(name)] = at; at += floats; }
     if (v.kind != Kind::drum) n["shapeSums"] = n[v.kind == Kind::hihat ? "air" : "sum"];
     most = std::max(most, at);
     const unsigned cells = ceilDiv(v.kind == Kind::hihat ? v.NI / 2 : v.NI, WG);
@@ -145,7 +147,12 @@ std::string kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgr
   c += "/** The workgroup's memory: each voice's kernel lays it out for itself. */\nvar<workgroup> W: array<f32, " + std::to_string(most) + ">;\n";
   c += "/** Which thread of the workgroup this is, and which of its subgroup, of how many. */\nstruct Thread { li: u32, sgi: u32, sgs: u32 }\n";
   c += MATH_WGSL;
-  if (plates) c += STICK_WGSL;
+  if (plates) {
+    c += STICK_WGSL;
+    c += "const PLAIN_MOST = " + std::to_string(PLAIN_MOST) + "; const WEIGHT_STEP = " + std::to_string(WEIGHT_STEP) + ";\nconst WEIGHTS = array<vec2f, 33>(";
+    for (unsigned i = 0; i < 33; i++) c += (i ? ", vec2f(" : "vec2f(") + std::to_string(WEIGHTS[0][i]) + ", " + std::to_string(WEIGHTS[1][i]) + ")";
+    c += ");\n";
+  }
   c += code;
   c += "\n@compute @workgroup_size(" + std::to_string(WG) + ")\nfn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) voice: vec3u";
   c += subgroups ? ", @builtin(subgroup_invocation_id) sgi: u32, @builtin(subgroup_size) sgs: u32) {\n  let id = Thread(li, sgi, sgs);\n"

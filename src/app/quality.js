@@ -35,12 +35,17 @@ export const QUALITY = {
    {
     "backend": "gpu",
     "G": 36,
-    "err": 6.41
+    "err": 5.83
    },
    {
     "backend": "gpu",
     "G": 48,
-    "err": 2.13,
+    "err": 3.77
+   },
+   {
+    "backend": "gpu",
+    "G": 52,
+    "err": 2.34,
     "def": true
    }
   ],
@@ -73,12 +78,17 @@ export const QUALITY = {
    {
     "backend": "gpu",
     "G": 36,
-    "err": 4.47
+    "err": 3.68
    },
    {
     "backend": "gpu",
     "G": 48,
-    "err": 2.02,
+    "err": 3.19
+   },
+   {
+    "backend": "gpu",
+    "G": 52,
+    "err": 1.37,
     "def": true
    }
   ],
@@ -105,7 +115,7 @@ export const QUALITY = {
    {
     "backend": "gpu",
     "G": 72,
-    "err": 2.8,
+    "err": 3.21,
     "def": true
    }
   ],

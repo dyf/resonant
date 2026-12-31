@@ -26,8 +26,8 @@ std::string fill(std::string_view text, const Numbers &numbers, std::string_view
 
 /** The most subgroups a workgroup may have (gpu.hpp kitWG sees to it). */
 inline constexpr unsigned MOST_GROUPS = 32;
-/** Floats of the workgroup's memory a kernel takes. */
-unsigned workgroupFloats(Kind kind, unsigned G, unsigned WG);
+/** Floats of the workgroup's memory a kernel takes. corrects: with room for the corrected bending (plate.wgsl). */
+unsigned workgroupFloats(Kind kind, unsigned G, unsigned WG, bool corrects = false);
 
 /** The inside cells in the kernel's order: of two plates side by side the left one's first. */
 std::vector<std::uint32_t> cellOrder(const Grid &grid, Kind kind);
@@ -39,11 +39,12 @@ enum Region { ST, TAPE, CR, CP, FLD, PSI, IX };
 inline constexpr std::array<int, REGIONS.size()> ARENA_OF = {0, 0, 0, 0, 1, 1, 2};
 using Bases = std::array<std::uint32_t, REGIONS.size()>;
 
-/** A voice of the kit: its kernel, cells across, cells inside, regions. */
+/** A voice of the kit: its kernel, cells across, cells inside, regions; whether it can correct its bending for a long step. */
 struct KitVoice {
   Kind kind = Kind::drum;
   unsigned G = 0, NI = 0;
   Bases bases{};
+  bool corrects = false;
 };
 /** The kit's program for its voices, a workgroup each, in order. */
 std::string kitWGSL(const std::vector<KitVoice> &voices, unsigned WG, bool subgroups);

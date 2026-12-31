@@ -92,9 +92,8 @@ Spec cymbalSpec() {
       .outlines = {{"crash", inside, {stiffness, clamp, felt}, true}, {"ride", inside, {stiffness, clamp, felt}, true}},
       // live on a CPU thread, at one step a sample (plate_step.hpp, Corrected): in the page twice as fast as it plays
       .cpu = {48, 48 * RATIO},
-      // live, the GPU plays it on 48 cells (the whole kit in 7.2 ms for 10.7 ms of sound on an RTX 5070 Ti; 9.7 on 56, 13.8 on 64);
-      // offline renders take the 64 it was fitted on
-      .gpu = {48, 48 * RATIO},
+      // live, the GPU plays it on 52 cells, the most that one step a sample will do for; offline renders take the 64 it was fitted on
+      .gpu = {52, 52 * RATIO},
       .coarsest = 36,   // on fewer the ring round the free rim would not fit, and the rim would be held where it is cut
       .fine = 64,
       .carries = {"lp", "bp", "hb", "wh", "dw"},

@@ -220,7 +220,7 @@ stems (with `stems=True`), the observations and inspections asked for, the rate,
 (`docs/fitting.md`); a `set` event may name the
 master's `vol` and `room` too. On the CPU an offline render gives the cymbals finer grids than the
 page plays live (`.fine` in `runtime/src/*_spec.cpp`, else the GPU's grid: hi-hat 128, crash and ride 64; the page plays the
-hi-hat on 72 live and the cymbals on 48, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
+hi-hat on 72 live and the cymbals on 48, on a GPU 52, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
 `gridSize={"cpu": 44}` chooses another (the GPU takes an even one, the hi-hat a multiple of 4: the next below). The snare has no grid: its size is how high its bottom head goes, in kHz (17 offline, 6 live to
 begin with; `gridSize={"cpu": 8}`: 8). Only the grid instruments (the cymbals, hi-hat and shaped drum) have a GPU engine: the others play on the CPU even with `backend="gpu"`. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
@@ -346,7 +346,7 @@ Still short of the real ones:
 - The hi-hat's foot thumps at 100 Hz, about 17 dB louder than a real one from 0.2 to 0.4 s after it shuts.
 - The hi-hat's loudest single tones are not the recorded one's (590 and 1120 Hz open, where that has 1370 and 4460).
 - On the 72² grid the page plays it on, the hi-hat is duller above about 8 kHz than offline.
-- On the 48² grid the page plays them on, the crash is about 4 dB short from 4 kHz up, and 5 at 14 kHz without a GPU.
+- On the 48² grid the page plays it on without a GPU, the crash is about 4 dB short from 4 kHz up, and 5 at 14 kHz.
 - The piano's wash, what sounds between a note's tones, is about right as the hammer lands, then dies away too soon: from 0.3 to 0.8 s
   it is 10 to 30 dB short above 1 kHz. Its lowest octave has 5 to 10 dB too much at 250 Hz, and over 1 kHz.
 - Several of the piano's values ended at the end of what a real one's can be: its dampers' strength at the top, length, place

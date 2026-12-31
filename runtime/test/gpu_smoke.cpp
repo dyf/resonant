@@ -49,11 +49,11 @@ int main(int argc, char **argv) {   // the instruments to run (none: all of them
     auto v = std::make_unique<Voice>(Voice{&s, buildGrid(s, G, R), nullptr, layout(s), {}, {}, 0});
     v->k = gpu->addVoice(s, v->grid);
     const Setting none = [](std::string_view) { return std::optional<double>(); };
-    v->K = setting("SMOKE_K", stepsFor(s, none, fs, R));
+    v->K = setting("SMOKE_K", gpu->stepsFor(s, none, fs, v->grid));
     v->P = paramsFor(s, none, fs, v->K, R);
     v->ex.mk = v->grid.ix[v->grid.ix.size() / 2];
     v->ex.frad = 0.05 * R;
-    addHit(v->ex, {G / (s.plate > 0 ? 4.0 : 2.0) + 1.3, G / 2.0 - 2.1, 0.06 * R, 1.0, 24, 3});
+    addHit(v->ex, {G / (s.plate > 0 ? 4.0 : 2.0) + 1.3, G / 2.0 - 2.1, 0.06 * R, 1.0, s.stick ? 12000.0 : 24.0, 3});   // (a stick rings on for a quarter of a second)
     voices.push_back(std::move(v));
   }
 
