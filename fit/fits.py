@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from . import recordings
-from .loss import DRUM, HEARD, PLACED, Target, weights
+from .loss import CYMBAL, DRUM, HEARD, NAMES, PASS, PLACED, Target, weights
 from .search import Param, cma
 from .sounds import FS, background, cut, ear
 
@@ -17,6 +17,7 @@ PITCH = 2.0           # a semitone of error in the note: at 0.5 a snare stayed 4
 # not by its one stroke are, and others that it is then tested on (on six, a hi-hat whose pitch wandered passed by luck)
 HITS = ((1., 1.), (.97, 1.01), (.94, .99), (.98, .985), (.92, 1.007), (.955, .997))
 OTHERS = ((.95, 1.015), (.92, 1.), (.99, 1.008), (.96, .992), (.93, 1.005), (1., .988), (.975, 1.004), (.91, .994), (1.01, .997), (.945, 1.011))
+FAULT = 3.0           # a cymbal's term twice as far as loss.PASS lets it be: without, a search gave up a hi-hat's pitch for a little more of the rest
 LOUDNESS = 0.1        # a dB of error in how much louder one stroke is than another, against the loss's own terms
 
 
@@ -49,6 +50,7 @@ class Fit:
     params: tuple[Param, ...]
     settings: dict = field(default_factory=dict)   # the piece's controls, as fitted
     held: dict = field(default_factory=dict)       # physical values known, not searched for
+    kept: dict = field(default_factory=dict)       # strokes' own values (`pedal:open`), not searched for either
     low: float = 50.0                # the lowest pitch compared (Hz): under the instrument's lowest note
     lone: float = DRUM
     fade: float = 0.0                # how much its dying away counts on its own: loss.RING for a string
@@ -101,7 +103,7 @@ class Fit:
         out = self._own(None, values)
         for n in (stroke.like, stroke.name) if stroke else ():
             if n:
-                out |= self._own(n, values)
+                out |= self._own(n, {**self.kept, **values})
         return out
 
     def split(self, values: dict[str, float], stroke: Stroke | None = None) -> tuple[dict, dict]:
@@ -229,7 +231,10 @@ class Judge:
     def stroke(self, i: int, values: dict[str, float] | None) -> tuple[float, float]:
         """(the loss, the level) of one stroke"""
         s = self.fit.strokes[i]
-        return tuple(np.mean([self._hit(s, values, h) for h in (self.fit.hits if s.gesture == 'strike' else ((1., 1.),))], 0))
+        loss, loud, *terms = np.mean([self._hit(s, values, h) for h in (self.fit.hits if s.gesture == 'strike' else ((1., 1.),))], 0)
+        if self.fit.lone == CYMBAL and loss < FAILED:   # (by what the strokes come to together, as a report judges them)
+            loss += FAULT * sum(max(terms[NAMES.index(k)] / most - 1, 0.) for k, most in PASS.items())
+        return float(loss), float(loud)
 
     def over(self, s: Stroke, values: dict[str, float] | None, hits=OTHERS, on: tuple[str, int] | None = None) -> dict[str, float]:
         """a stroke's terms, on average over these hits"""
@@ -237,14 +242,16 @@ class Judge:
             T = list(ex.map(lambda h: self.targets[s.name].terms(self.compared(self.fit.play(s, values, on=on, hit=h), s)), hits))
         return {k: float(np.mean([t[k] for t in T])) for k in T[0]}
 
-    def _hit(self, s, values, hit) -> tuple[float, float]:
+    def _hit(self, s, values, hit) -> tuple[float, ...]:
+        """(the loss, the level, and the loss's terms) of one hit"""
         try:
             x = self.compared(self.fit.play(s, values, quick=True, hit=hit), s)
             off = abs(12 * np.log2(pitch(x, self.fit.between(s)) / self.notes[s.name])) if s.name in self.notes else 0.0
-            out = self.targets[s.name](x) + PITCH * off, level(x, min(s.heard, .4))
+            terms = np.array(list(self.targets[s.name].terms(x).values()))
+            out = float(terms @ self.targets[s.name].weights) + PITCH * off, level(x, min(s.heard, .4)), *terms
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
-            return FAILED, 0.0
-        return out if np.isfinite(out).all() else (FAILED, 0.0)
+            return FAILED, 0.0, *np.zeros(len(NAMES))
+        return out if np.isfinite(out).all() else (FAILED, 0.0, *np.zeros(len(NAMES)))
 
     def extra(self, s: Stroke, values: dict[str, float] | None) -> dict[str, float]:
         """what is compared besides, for the report"""
@@ -262,10 +269,11 @@ class Judge:
 
 
 def holding(fit: Fit, some: list[str], values: dict[str, float]) -> Fit:
-    """the fit of these values alone, every other one that is every stroke's held at `values`, not at how it plays now"""
+    """the fit of these values alone, every other one held at `values`, not at how it plays now"""
     rest = {k: v for k, v in values.items() if k not in some and ':' not in k}
     physics, controls = fit.split(rest)
-    return replace(fit, settings={**fit.settings, **controls}, params=tuple(p for p in fit.params if p.id in some), held={**fit.held, **physics})
+    return replace(fit, settings={**fit.settings, **controls}, params=tuple(p for p in fit.params if p.id in some), held={**fit.held, **physics},
+                   kept={**fit.kept, **{k: v for k, v in values.items() if ':' in k and k not in some}})
 
 
 def tuning(fit: Fit, values: dict[str, float]) -> Fit:

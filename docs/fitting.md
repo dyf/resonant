@@ -36,7 +36,8 @@ seventh of the time. A tap was no cheaper, and said next to nothing of the full 
 
 The hi-hat's tries are judged on six strokes that differ by a few hundredths in how hard and how far out they land (`HITS`), and
 its report on ten others (`OTHERS`). Judged on one, every fit was the better for that very stroke: a pitch 0.15 semitones off
-was 0.70 off on the others, and a listener heard it as high.
+was 0.70 off on the others, and a listener heard it as high. In a search, a cymbal's term past what `PASS` allows
+costs more than its share of the loss (`FAULT`), or a hi-hat's pitch was given up for a little more of all the rest.
 
 `--notes` tunes a cymbal by its shape and metal alone, on a tap that rings clean, before the rest is fitted. Under a full
 stroke the metal stretches and its notes move and spread, so that a change of 2 % in its stiffness makes how well they match

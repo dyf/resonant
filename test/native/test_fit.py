@@ -19,7 +19,7 @@ for p in (PY, R.ROOT):
 
 from fit import fits, flac, recordings   # noqa: E402
 from fit.all import FITS   # noqa: E402
-from fit.loss import CYMBAL, DRUM, NAMES, RING, Target, faults, notes   # noqa: E402
+from fit.loss import CYMBAL, DRUM, NAMES, PASS, RING, Target, faults, notes   # noqa: E402
 from fit.search import Param, cma   # noqa: E402
 from fit.sounds import FS, background, cut   # noqa: E402
 
@@ -170,15 +170,36 @@ def test_a_wide_search_goes_on_from_the_best_of_many():
     assert all(p.low <= x['values'][p.id] <= p.high for x in f for p in fit.params)
 
 
-def test_a_try_is_judged_on_several_hits():
-    fit = dataclasses.replace(fits.only(FITS['hihat'], ['open']), quick={'gridSize': {'cpu': 72}})
+def test_the_values_not_searched_for_stay():
+    """a stroke's own too: an open hi-hat fitted by its microphone alone went back to the pedal it had been shipped with"""
+    fit = fits.only(FITS['hihat'], ['open', 'closed'])
+    v = {**fit.start(), 'stiff': 1.5, 'high': 3., 'pedal:open': .4, 'strike:closed': .6, 'velocity:closed': .5}
+    some = fits.holding(fit, ['high', 'pedal:closed'], v)
+    few = {k: v[k] for k in ('high', 'pedal:closed')}
+    for s in fit.strokes:
+        (whole, controls), (physics, also) = fit.split(v, s), some.split(few, s)
+        assert {**some.held, **physics} == pytest.approx(whole) and {**some.settings, **also}['pedal'] == controls['pedal']
+        assert some.of(few, s).get('velocity') == (.5 if s.name == 'closed' else None)
+        assert np.array_equal(fit.play(s, v, .05), some.play(s, few, .05))
+
+
+def test_a_try_is_judged_on_several_hits(monkeypatch):
+    fit = fits.only(FITS['hihat'], ['open'])
+    fit = dataclasses.replace(fit, quick={}, settings={**fit.settings, 'gridSize': {'cpu': 72}})
     s, v = fit.strokes[0], fit.start()
     one = fit.play(s, v, .1, quick=True)
     assert np.array_equal(one, fit.play(s, v, .1, quick=True, hit=(1., 1.))) and not np.array_equal(one, fit.play(s, v, .1, quick=True, hit=(.97, 1.01)))
     assert np.allclose(fit.play(s, {**v, 'speed': v['speed'] * .97, 'strike': v['strike'] * 1.01}, .1, quick=True), fit.play(s, v, .1, quick=True, hit=(.97, 1.01)))
     takes = {'open': [fit.play(s, v, 1.4, quick=True), fit.play(s, v, 1.4, quick=True, hit=(.9, 1.))]}
+    judge = fits.judge(fit, takes)
+    whole, high = judge.stroke(0, v)[0], {**v, 'stiff': v['stiff'] * 1.5}
+    t = judge.over(fit.strokes[0], high, fits.HITS)
+    faulty = judge.stroke(0, high)[0]
+    monkeypatch.setattr(fits, 'FAULT', 0.)
     each = [fits.judge(dataclasses.replace(fit, hits=(h,)), takes).stroke(0, v) for h in fits.HITS]
-    assert fits.judge(fit, takes).stroke(0, v) == pytest.approx(tuple(np.mean(each, 0)))
+    assert judge.stroke(0, v) == pytest.approx(tuple(np.mean(each, 0))) and whole >= judge.stroke(0, v)[0]
+    # what a listener would call wrong counts over its share of the loss: by the hits' average
+    assert faulty - judge.stroke(0, high)[0] == pytest.approx(3 * sum(max(t[k] / most - 1, 0) for k, most in PASS.items())) and max(t[k] / most for k, most in PASS.items()) > 1
     assert each[0][0] < min(e[0] for e in each[1:])   # (the very stroke it is compared with)
 
 
