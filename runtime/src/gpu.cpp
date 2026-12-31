@@ -18,7 +18,7 @@ constexpr double VK_EPS = 1e-12;   // (plate_step.hpp's and plate.wgsl's)
 // an instrument with a stick: where its words are among the state's, and its rings of sound (runtime/gpu/stick.wgsl, plate.wgsl and ear.wgsl have the same numbers)
 constexpr unsigned STICK_AT = 8, SHELL_WAS = 4 * 24 + STICK_SHAPES + 6, STICK_STATE = SHELL_WAS + 1, EAR_MOST = 384, GPU_RING = 2048, LOW_RING = 4096, STICK_ROWS = 2048;
 static_assert(STICK_CAPACITY == GPU_RING - EAR_MOST);
-constexpr unsigned AIR_KEPT = 6;   // what a cell of two facing plates keeps of the air (hihat.wgsl)
+constexpr unsigned AIR_KEPT = 10;   // what a cell of two facing plates keeps of the air (hihat.wgsl)
 /** The most entries earTable makes a cell: two, and a block's from every direction; of two plates, two more for each of pairTable's. */
 unsigned earEntries(const Spec &s) { return s.plate > 0 ? 8 : 5; }
 /** A line of the microphone's table (ear.wgsl's Ear). */

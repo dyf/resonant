@@ -34,8 +34,8 @@ on from there (`--polish` tries each). They are written as `finalist-1` to `3`, 
 made at random, the rough grid put the full strokes in much the same order as the fine one (a rank correlation of 0.90) in a
 seventh of the time. A tap was no cheaper, and said next to nothing of the full stroke's pitch.
 
-The hi-hat's tries are judged on four strokes that differ by a few hundredths in how hard and how far out they land (`HITS`), and
-its report on six others (`OTHERS`). Judged on one, every fit was the better for that very stroke: a pitch 0.15 semitones off
+The hi-hat's tries are judged on six strokes that differ by a few hundredths in how hard and how far out they land (`HITS`), and
+its report on ten others (`OTHERS`). Judged on one, every fit was the better for that very stroke: a pitch 0.15 semitones off
 was 0.70 off on the others, and a listener heard it as high.
 
 `--notes` tunes a cymbal by its shape and metal alone, on a tap that rings clean, before the rest is fitted. Under a full

@@ -36,14 +36,22 @@ constexpr float AIR_STIFF = 1.42e5f;         // Pa: the density times the speed 
 constexpr float NARROWEST = 2e-5f;           // m: no gap is taken narrower
 constexpr float VACUUM = -9e4f;              // Pa: nor the pressure lower
 
+// What the walls take of the air: 12 viscosity / gap^2 of a slow flow. A sound shakes only a thin layer of it at each wall, which takes
+// more the faster it goes back and forth, 1.5 sqrt(2 w viscosity / density) / gap a second (the heat it loses there with it). That is
+// LAYER, and LAYER_FAST of how far the air is from a speed that follows its own LATE: within a third of it from 500 Hz to 16 kHz.
+constexpr float LAYER = 0.35f, LAYER_FAST = 1.9f;   // m/s
+constexpr float LATE = 25133.0f;                    // 1/s: 4 kHz
+
 /** What of the air's laws stays the same through a batch. */
 struct AirLaw {
   float inside, rim;                         // the speed a pascal across a face gives in a step: between cells, out through the slit
   float jet, drag, stiff;                    // what the slit and the walls take of the speed; what a step's squeezing adds
+  float layer, fast, follows;                // what the layers at the walls take, the part of it that follows, how much it does in a step
   float cells, closing;                      // cells a metre; metres a second for a step's closing
   AirLaw(const HihatIn &in, float dt)
       : inside(dt / (DENSITY * in.ax)), rim(dt / (DENSITY * (0.5f * in.ax + in.al))), jet(0.5f * dt / (0.5f * in.ax + in.al)),
-        drag(dt * (12.0f * VISCOSITY / DENSITY)), stiff(dt * AIR_STIFF), cells(1.0f / in.ax), closing(METRES / in.dt) {}
+        drag(dt * (12.0f * VISCOSITY / DENSITY)), stiff(dt * AIR_STIFF), layer(dt * (LAYER + LAYER_FAST)), fast(dt * LAYER_FAST),
+        follows(1.0f - expo(-LATE * in.dt)), cells(1.0f / in.ax), closing(METRES / in.dt) {}
 };
 
 struct Kept { float share, gives, width; };
@@ -52,7 +60,7 @@ struct Kept { float share, gives, width; };
 [[gnu::always_inline]] inline Kept faceOf(const AirLaw &air, float here, float beyond, float gap, float gapNext, float speed) {
   const float both = here * beyond;
   const float width = both > 0.0f ? 0.5f * (gap + gapNext) : here > 0.0f ? gap : gapNext, square = width * width;
-  return {most(here, beyond) * square / (square * (1.0f + (1.0f - both) * air.jet * size(speed)) + air.drag),
+  return {most(here, beyond) * square / (square * (1.0f + (1.0f - both) * air.jet * size(speed)) + air.drag + air.layer * width),
           both > 0.0f ? air.inside : air.rim, width};
 }
 
@@ -113,13 +121,15 @@ void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bo
       const float here = S.mask[k], p = S.press[k];
       const Kept right = faceOf(air, here, S.mask[k + 1], gap[i], gap[i + 1], S.right[k]);
       const Kept down = faceOf(air, here, S.mask[k + G], gap[i], under[i], S.down[k]);
-      const float toRight = right.share * (S.right[k] - (S.press[k + 1] - p) * right.gives);
-      const float toDown = down.share * (S.down[k] - (S.press[k + G] - p) * down.gives);
+      const float toRight = right.share * (S.right[k] + air.fast / right.width * S.lateRight[k] - (S.press[k + 1] - p) * right.gives);
+      const float toDown = down.share * (S.down[k] + air.fast / down.width * S.lateDown[k] - (S.press[k + G] - p) * down.gives);
       S.flowRight[k] = toRight * right.width;
       S.flowDown[k] = toDown * down.width;
       if constexpr (STEPS == 1) {
         S.right[k] = toRight;
         S.down[k] = toDown;
+        S.lateRight[k] += air.follows * (toRight - S.lateRight[k]);
+        S.lateDown[k] += air.follows * (toDown - S.lateDown[k]);
       } else {
         S.keepRight[k] = right.share;
         S.keepDown[k] = down.share;
@@ -136,14 +146,16 @@ void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bo
       part.wait();   // (the pressure in the next part's cells)
       eachFace(CELL(Cell k) {
         const float p = S.press[k];
-        S.flowRight[k] = S.keepRight[k] * S.flowRight[k] - S.driveRight[k] * (S.press[k + 1] - p);
-        S.flowDown[k] = S.keepDown[k] * S.flowDown[k] - S.driveDown[k] * (S.press[k + G] - p);
+        S.flowRight[k] = S.keepRight[k] * (S.flowRight[k] + air.fast * S.lateRight[k]) - S.driveRight[k] * (S.press[k + 1] - p);
+        S.flowDown[k] = S.keepDown[k] * (S.flowDown[k] + air.fast * S.lateDown[k]) - S.driveDown[k] * (S.press[k + G] - p);
       });
       squeeze();
     }
     eachFace(CELL(Cell k) {
       S.right[k] = S.flowRight[k] / S.wideRight[k];
       S.down[k] = S.flowDown[k] / S.wideDown[k];
+      S.lateRight[k] += air.follows * (S.right[k] - S.lateRight[k]);
+      S.lateDown[k] += air.follows * (S.down[k] - S.lateDown[k]);
     });
   }
   if (!sampleEnds) return;
@@ -266,7 +278,7 @@ void hihatReset(HihatState &S) {
   restPlates(S);
   reaches(S);
   const Cell G = S.G, H = G / 2;
-  for (Cell i = 0; i < G * G; i++) S.fe[i] = S.press[i] = S.right[i] = S.down[i] = S.flowRight[i] = S.flowDown[i] = S.push[i] = S.blown[i] = S.wide[i] = 0;
+  for (Cell i = 0; i < G * G; i++) S.fe[i] = S.press[i] = S.right[i] = S.down[i] = S.flowRight[i] = S.flowDown[i] = S.push[i] = S.blown[i] = S.wide[i] = S.lateRight[i] = S.lateDown[i] = 0;
   for (Cell i = 0; i < G * G; i++) S.keepRight[i] = S.keepDown[i] = S.driveRight[i] = S.driveDown[i] = 0, S.wideRight[i] = S.wideDown[i] = 1;
   for (Cell j = 0; j < G; j++) {   // a face belongs to the cell on its left, or above it
     std::uint32_t lo = std::uint32_t(G), hi = 0;

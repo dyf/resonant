@@ -211,8 +211,9 @@ is filtered and no tone is set: where the cymbals sit is all that differs betwee
   few tenths of a millimetre uneven (`wavy`), so they meet in scattered places: half-open they chatter there, which
   is the sizzle.
 - **The air between them** (`hihat_step.cpp`) is a layer millimetres thin and as wide as the cymbals. Each cell has a pressure
-  and the air's speed through its four faces; the walls drag on it (12 viscosity / gap²), and at the rim it leaves
-  through a slit, losing the speed it had. It pushes the cymbals apart as they shut, damps whatever pumps it, and is heard
+  and the air's speed through its four faces; the walls drag on it (12 viscosity / gap² of a slow flow, and of a sound
+  what the thin layers at the walls take: more the higher it is, or the highs ring on in there however well the cymbals are held),
+  and at the rim it leaves through a slit, losing the speed it had. It pushes the cymbals apart as they shut, damps whatever pumps it, and is heard
   as it is blown out.
 - **The pedal.** The top cymbal sits on the clutch's felts, a stiff spring that gives a little late, and the clutch on the
   rod. The rod is an actuator in the parameter block (critically damped towards the pedal's target, evaluated per step in

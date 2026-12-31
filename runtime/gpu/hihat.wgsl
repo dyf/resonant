@@ -38,24 +38,29 @@ const $DENSITY = 1.2;              // kg / m^3
 const $AIR_STIFF = 1.42e5;         // Pa: the density times the speed of sound squared
 const $NARROWEST = 2e-5;           // m: no gap is taken narrower
 const $VACUUM = -9e4;              // Pa: nor the pressure lower
+const $LAYER = 0.35;               // m/s: what the thin layers at the walls take, and what of it follows the air's speed late (hihat_step.cpp)
+const $LAYER_FAST = 1.9;
+const $LATE = 25133.0;             // 1/s
 
 /** The air at a pair of cells: the gap at rest; those beside it, right, left, up and down, two numbers of 16 bits in each; the pressure;
- * its speed through the four faces; what leaves at the rim. */
-struct $Air { gap: f32, beside: vec2u, press: f32, speed: vec4f, blown: f32 }
+ * its speed through the four faces; what leaves at the rim; that speed as the walls' layers follow it, late. */
+struct $Air { gap: f32, beside: vec2u, press: f32, speed: vec4f, blown: f32, late: vec4f }
 /** Where the pressure at cell k is in the workgroup's memory. It is kept for the middle of the window alone: $CROP cells less all
  * round, $AIR_ROW a row. */
 fn $airOf(k: u32) -> u32 { return $air + (k / $ROW - $CROP) * $AIR_ROW + (k % $ROW - $CROP); }
 fn $loadAir(n: u32, k: u32) -> $Air {
-  if (n >= $N) { return $Air(1e4, vec2u(pack2x16float(vec2f(1e4))), 0.0, vec4f(0.0), 0.0); }
+  if (n >= $N) { return $Air(1e4, vec2u(pack2x16float(vec2f(1e4))), 0.0, vec4f(0.0), 0.0, vec4f(0.0)); }
   let gap = $fld + 3u * $NN + $placeOf(k); let c = $cr + n;
   let beside = min(vec4f(ro[gap + 1u], ro[gap - 1u], ro[gap + $G], ro[gap - $G]), vec4f(1e4));   // (outside it is 1e9: more than 16 bits hold)
   return $Air(ro[gap], vec2u(pack2x16float(beside.xy), pack2x16float(beside.zw)), rw[c + 6u * $NI],
-              vec4f(rw[c + 8u * $NI], rw[c + 7u * $NI], rw[c + 10u * $NI], rw[c + 9u * $NI]), rw[c + 11u * $NI]);
+              vec4f(rw[c + 8u * $NI], rw[c + 7u * $NI], rw[c + 10u * $NI], rw[c + 9u * $NI]), rw[c + 11u * $NI],
+              vec4f(rw[c + 12u * $NI], rw[c + 13u * $NI], rw[c + 14u * $NI], rw[c + 15u * $NI]));
 }
 fn $saveAir(air: $Air, n: u32) {
   let c = $cr + n;
   rw[c + 6u * $NI] = air.press; rw[c + 7u * $NI] = air.speed.y; rw[c + 8u * $NI] = air.speed.x; rw[c + 9u * $NI] = air.speed.w;
   rw[c + 10u * $NI] = air.speed.z; rw[c + 11u * $NI] = air.blown;
+  rw[c + 12u * $NI] = air.late.x; rw[c + 13u * $NI] = air.late.y; rw[c + 14u * $NI] = air.late.z; rw[c + 15u * $NI] = air.late.w;
 }
 
 /** The narrowest a gap is taken: one closed on air is a spring as stiff as the gap is narrow, and at a longer step it would run away. */
@@ -70,8 +75,8 @@ fn $airSteps() -> u32 {
 /** A cell's four faces through a step, right, left, up and down: the gap at each, and what share of the air's speed the walls and the
  * slit leave there in a step of the air's; how much a step's flow in raises the pressure. */
 struct $Wind { wide: vec4f, keep: vec4f, stiff: f32 }
-/** What the air's laws are the same in for every cell: a step of its own, and the narrowest gap. */
-struct $AirLaw { dt: f32, narrowest: f32 }
+/** What the air's laws are the same in for every cell: a step of its own, the narrowest gap, how much the walls' layers follow it in a step. */
+struct $AirLaw { dt: f32, narrowest: f32, follows: f32 }
 /** Which of the four cells beside are in the cymbal. */
 fn $beyond(edges: u32) -> vec4f { return vec4f($edge(edges, 5u), $edge(edges, 6u), $edge(edges, 7u), $edge(edges, 8u)); }
 /** One of the air's steps: the pressure's slope drives it through the faces, against their drag; what flows in, and how fast the gap
@@ -81,7 +86,7 @@ fn $squeeze(air: ptr<function, $Air>, wind: $Wind, at: u32, beyond: vec4f, opens
   // (past the kept part's edge an index comes round to the other rim: what is outside counts as 0)
   let beside = beyond * vec4f(W[at + 1u], W[at - 1u], W[at + $AIR_ROW], W[at - $AIR_ROW]);
   let gives = select(vec4f(dt / ($DENSITY * (0.5 * $Q.ax + $Q.al))), vec4f(dt / ($DENSITY * $Q.ax)), beyond > vec4f(0.0));   // the speed a pascal gives
-  let speed = wind.keep * ((*air).speed - vec4f(beside.x - p, p - beside.y, beside.z - p, p - beside.w) * gives);
+  let speed = wind.keep * ((*air).speed + dt * $LAYER_FAST / wind.wide * (*air).late - vec4f(beside.x - p, p - beside.y, beside.z - p, p - beside.w) * gives);
   let flow = speed * wind.wide; let leaves = (flow.x - flow.y + flow.z - flow.w) * (1.0 / $Q.ax);
   (*air).speed = speed;
   (*air).press = select(max(p - wind.stiff * (leaves + opens * ($METRES / $Q.dt)), $VACUUM), 0.0, idle);
@@ -94,7 +99,7 @@ fn $blow(air: ptr<function, $Air>, at: u32, edges: u32, top: $Near, low: $Near, 
   let next = max((rest + rod + vec4f(top.r - low.r, top.l - low.l, top.t - low.t, top.d - low.d)) * $METRES, vec4f(law.narrowest));
   let beyond = $beyond(edges); let wide = select(vec4f(gap), 0.5 * (gap + next), beyond > vec4f(0.0)); let square = wide * wide;
   let jet = (1.0 - beyond) * (0.5 * law.dt / (0.5 * $Q.ax + $Q.al)) * abs((*air).speed);
-  let wind = $Wind(wide, square / (square * (1.0 + jet) + law.dt * (12.0 * $VISCOSITY / $DENSITY)), law.dt * $AIR_STIFF / gap);
+  let wind = $Wind(wide, square / (square * (1.0 + jet) + law.dt * (12.0 * $VISCOSITY / $DENSITY) + law.dt * ($LAYER + $LAYER_FAST) * wide), law.dt * $AIR_STIFF / gap);
   $squeeze(air, wind, at, beyond, opens, law.dt, idle);
   return wind;
 }
@@ -225,7 +230,7 @@ fn $run(id: Thread) {
     workgroupBarrier();
   }
   let start = $firstSample(); let curved = $curveEvery(correctFor); let since = f32($Q.K * curved);
-  let airSteps = $airSteps(); let law = $AirLaw($Q.dt / f32(airSteps), $narrowest());
+  let airSteps = $airSteps(); let law = $AirLaw($Q.dt / f32(airSteps), $narrowest(), 1.0 - expo(-$LATE * $Q.dt));
   var made = 0u;
   for (var s = 0u; s < $Q.steps; s++) {
     let hits = $strokes(li, s);
@@ -274,6 +279,7 @@ fn $run(id: Thread) {
       workgroupBarrier();
       $each sees$m.top.bend = $takeForces(top$m, sees$m.top.bend); sees$m.low.bend = $takeForces(low$m, sees$m.low.bend);
     }
+    $each air$m.late += law.follows * (air$m.speed - air$m.late);
     var all = mat2x3f();
     $each all += $movePair(&top$m, &low$m, sees$m, &air$m, &felt$m, edges$m, step);
     var backTop = 0.0; var backLow = 0.0;

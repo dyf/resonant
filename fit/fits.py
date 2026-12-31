@@ -14,9 +14,9 @@ from .sounds import FS, background, cut, ear
 FAILED = 1e3          # a try that blew up or made no sound
 PITCH = 2.0           # a semitone of error in the note: at 0.5 a snare stayed 40 cents flat
 # no two strokes land alike: how hard (of the fitted speed) and how far out (of the fitted `strike`) the ones a fit is judged on
-# not by its one stroke are, and others that it is then tested on
-HITS = ((1., 1.), (.97, 1.01), (.94, .99), (.98, .985))
-OTHERS = ((.95, 1.015), (.92, 1.), (.99, 1.008), (.96, .992), (.93, 1.005), (1., .988))
+# not by its one stroke are, and others that it is then tested on (on six, a hi-hat whose pitch wandered passed by luck)
+HITS = ((1., 1.), (.97, 1.01), (.94, .99), (.98, .985), (.92, 1.007), (.955, .997))
+OTHERS = ((.95, 1.015), (.92, 1.), (.99, 1.008), (.96, .992), (.93, 1.005), (1., .988), (.975, 1.004), (.91, .994), (1.01, .997), (.945, 1.011))
 LOUDNESS = 0.1        # a dB of error in how much louder one stroke is than another, against the loss's own terms
 
 
