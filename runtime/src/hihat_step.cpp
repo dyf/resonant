@@ -56,13 +56,13 @@ struct AirLaw {
         widest(0.45f * in.ax * in.ax * DENSITY / (AIR_STIFF * dt * dt)) {}
 };
 
-struct Kept { float share, gives, width; };
-/** The face between a cell (here: 1 in the cymbal) and the next one: what share of the air's speed the walls and the slit leave it in a
- * step, how much speed a pascal across it gives, how wide it is. */
-[[gnu::always_inline]] inline Kept faceOf(const AirLaw &air, float here, float beyond, float gap, float gapNext, float speed) {
+struct Face { float open, square, loses, gives, width; };
+/** The face between a cell (here: 1 in the cymbal) and the next one: whether it is there (open), how much speed a pascal across it gives,
+ * how wide it is. Of the air's speed the walls and the slit leave it square / loses in a step. */
+[[gnu::always_inline]] inline Face faceOf(const AirLaw &air, float here, float beyond, float gap, float gapNext, float speed) {
   const float both = here * beyond;
   const float width = both > 0.0f ? least(0.5f * (gap + gapNext), air.widest * least(gap, gapNext)) : here > 0.0f ? gap : gapNext, square = width * width;
-  return {most(here, beyond) * square / (square * (1.0f + (1.0f - both) * air.jet * size(speed)) + air.drag + air.layer * width),
+  return {most(here, beyond), square, square * (1.0f + (1.0f - both) * air.jet * size(speed)) + air.drag + air.layer * width,
           both > 0.0f ? air.inside : air.rim, width};
 }
 
@@ -75,7 +75,7 @@ unsigned airSteps(const HihatIn &in) {
   return n;
 }
 
-/** A step of the cymbals' for the air, in STEPS of its own (2: or more, `steps`), and its push on them at the end of it (S.push).
+/** A step of the cymbals' for the air, in STEPS of its own (2: or more, `steps`): S.press at the end of it is what pushes them.
  * sampleEnds: what leaves at the rim is wanted (S.blown). The later steps take the gaps and the drag as the first found them. */
 template <unsigned STEPS>
 void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bool sampleEnds, unsigned steps, const Part &part) {
@@ -84,81 +84,90 @@ void blow(HihatState &S, const Rod &rod, const float *u, const float *before, bo
   const AirLaw air(in, in.dt / float(steps));
   // (a gap closed on air is a spring as stiff as the gap is narrow: at a longer step, none is taken so narrow that it would run away)
   const float place = rod.place, speed = rod.speed, narrowest = NARROWEST * (isCorrected(in) ? most(1.0f, in.dt * 96000.0f) : 1.0f);
-  const auto gapAt = CELL(Cell k) { return most((S.gap[k] + place + (u[k] - u[k + H])) * METRES, narrowest); };
-  // each gap is worked out once: these rows' into S.wide, the next part's first into `last` (and a vector more, for the last cell's face)
-  float last[GRID_MOST];
+  // two rows of gaps, this one's and the next one's: each is worked out once (and a vector more, for the last cell's face)
+  alignas(64) float gaps[2][GRID_MOST];
   const auto measure = [&](Cell j) {
-    float *gap = j < to ? S.wide + j * G : last;
+    float *gap = gaps[j % 2];
+    const float *rest = S.gap + j * G, *top = u + j * G, *low = top + H;
     ALONG_ROW
-    for (Cell i = 0; i < H + LANES; i++) gap[i] = gapAt(j * G + i);
+    for (Cell i = 0; i < H + LANES; i++) gap[i] = most((rest[i] + place + (top[i] - low[i])) * METRES, narrowest);
   };
-  const auto eachFace = [&](auto &&f) __attribute__((always_inline)) {
-    for (Cell j = from; j < to; j++) {
-      const Span row = wholeVectors(S.faceLo[j], S.faceHi[j], H);
-      const Cell a = j * G + row.from, z = j * G + row.to;
-      ALONG_ROW
-      for (Cell k = a; k < z; k++) f(k);
-    }
-  };
-  // what flows in, and how fast the gap closes, squeeze each cell's air
-  const auto squeeze = [&] {
-    part.wait();
-    eachCellOf(S, 0, from, to, CELL(Cell k) {
-      const float shuts = ((u[k] - before[k]) - (u[k + H] - before[k + H]) + speed) * air.closing;
-      const float leaves = (S.flowRight[k] - S.flowRight[k - 1] + S.flowDown[k] - S.flowDown[k - G]) * air.cells;
-      const float p = S.mask[k] * most(S.press[k] - air.stiff / S.wide[k] * (leaves + shuts), VACUUM);
-      S.press[k] = p;
-      S.push[k] = in.af * p;
-      S.push[k + H] = -in.af * p;
-    });
-  };
-  if (from < to) measure(from);
-  for (Cell j = from; j < to; j++) {
-    measure(j + 1);
+  // the air's speed through the right and lower faces of row j's cells: the first step's
+  const auto drive = [&](Cell j) {
     const Span row = wholeVectors(S.faceLo[j], S.faceHi[j], H);
-    const float *gap = S.wide + j * G, *under = j + 1 < to ? gap + G : last;
+    const float *gap = gaps[j % 2], *under = gaps[(j + 1) % 2];
     ALONG_ROW
     for (Cell i = row.from; i < row.to; i++) {
       const Cell k = j * G + i;
       const float here = S.mask[k], p = S.press[k];
-      const Kept right = faceOf(air, here, S.mask[k + 1], gap[i], gap[i + 1], S.right[k]);
-      const Kept down = faceOf(air, here, S.mask[k + G], gap[i], under[i], S.down[k]);
-      const float toRight = right.share * (S.right[k] + air.fast / right.width * S.lateRight[k] - (S.press[k + 1] - p) * right.gives);
-      const float toDown = down.share * (S.down[k] + air.fast / down.width * S.lateDown[k] - (S.press[k + G] - p) * down.gives);
+      const Face right = faceOf(air, here, S.mask[k + 1], gap[i], gap[i + 1], S.right[k]);
+      const Face down = faceOf(air, here, S.mask[k + G], gap[i], under[i], S.down[k]);
+      // three quotients out of one division: they are what the air costs most
+      const float over = 1.0f / (right.loses * down.loses * gap[i]);
+      const float byRight = right.open * over * (down.loses * gap[i]), byDown = down.open * over * (right.loses * gap[i]);
+      const float keepRight = byRight * right.square, keepDown = byDown * down.square;
+      const float lagRight = byRight * right.width * air.fast * S.lateRight[k], lagDown = byDown * down.width * air.fast * S.lateDown[k];
+      const float toRight = keepRight * S.right[k] + lagRight - keepRight * right.gives * (S.press[k + 1] - p);
+      const float toDown = keepDown * S.down[k] + lagDown - keepDown * down.gives * (S.press[k + G] - p);
+      S.right[k] = toRight;
+      S.down[k] = toDown;
       S.flowRight[k] = toRight * right.width;
       S.flowDown[k] = toDown * down.width;
+      S.spring[k] = air.stiff * over * (right.loses * down.loses);
       if constexpr (STEPS == 1) {
-        S.right[k] = toRight;
-        S.down[k] = toDown;
         S.lateRight[k] += air.follows * (toRight - S.lateRight[k]);
         S.lateDown[k] += air.follows * (toDown - S.lateDown[k]);
       } else {
-        S.keepRight[k] = right.share;
-        S.keepDown[k] = down.share;
-        S.driveRight[k] = right.share * right.gives * right.width;
-        S.driveDown[k] = down.share * down.gives * down.width;
+        S.keepRight[k] = keepRight;
+        S.keepDown[k] = keepDown;
+        S.lagRight[k] = lagRight;
+        S.lagDown[k] = lagDown;
+        S.driveRight[k] = keepRight * right.gives;
+        S.driveDown[k] = keepDown * down.gives;
         S.wideRight[k] = right.width;
         S.wideDown[k] = down.width;
       }
     }
-  }
-  squeeze();
-  if constexpr (STEPS > 1) {
-    for (unsigned n = 1; n < steps; n++) {
-      part.wait();   // (the pressure in the next part's cells)
-      eachFace(CELL(Cell k) {
-        const float p = S.press[k];
-        S.flowRight[k] = S.keepRight[k] * (S.flowRight[k] + air.fast * S.lateRight[k]) - S.driveRight[k] * (S.press[k + 1] - p);
-        S.flowDown[k] = S.keepDown[k] * (S.flowDown[k] + air.fast * S.lateDown[k]) - S.driveDown[k] * (S.press[k + G] - p);
-      });
-      squeeze();
+  };
+  // a later step's
+  const auto driveOn = [&](Cell j, bool last) {
+    const Span row = wholeVectors(S.faceLo[j], S.faceHi[j], H);
+    const Cell a = j * G + row.from, z = j * G + row.to;
+    const float follows = last ? air.follows : 0.0f;
+    ALONG_ROW
+    for (Cell k = a; k < z; k++) {
+      const float p = S.press[k];
+      const float toRight = S.keepRight[k] * S.right[k] + S.lagRight[k] - S.driveRight[k] * (S.press[k + 1] - p);
+      const float toDown = S.keepDown[k] * S.down[k] + S.lagDown[k] - S.driveDown[k] * (S.press[k + G] - p);
+      S.right[k] = toRight;
+      S.down[k] = toDown;
+      S.flowRight[k] = toRight * S.wideRight[k];
+      S.flowDown[k] = toDown * S.wideDown[k];
+      S.lateRight[k] += follows * (toRight - S.lateRight[k]);
+      S.lateDown[k] += follows * (toDown - S.lateDown[k]);
     }
-    eachFace(CELL(Cell k) {
-      S.right[k] = S.flowRight[k] / S.wideRight[k];
-      S.down[k] = S.flowDown[k] / S.wideDown[k];
-      S.lateRight[k] += air.follows * (S.right[k] - S.lateRight[k]);
-      S.lateDown[k] += air.follows * (S.down[k] - S.lateDown[k]);
+  };
+  // what flows in, and how fast the gap closes, squeeze the air in row j's cells
+  const auto squeeze = [&](Cell j, bool first) {
+    if (first)
+      eachCellOf(S, 0, j, j + 1, CELL(Cell k) { S.shuts[k] = ((u[k] - before[k]) - (u[k + H] - before[k + H]) + speed) * air.closing; });
+    eachCellOf(S, 0, j, j + 1, CELL(Cell k) {
+      const float leaves = (S.flowRight[k] - S.flowRight[k - 1] + S.flowDown[k] - S.flowDown[k - G]) * air.cells;
+      S.press[k] = S.mask[k] * most(S.press[k] - S.spring[k] * (leaves + S.shuts[k]), VACUUM);
     });
+  };
+  for (unsigned n = 0; n < steps; n++) {
+    if (n > 0) part.wait();   // (the pressure in the next part's cells)
+    if (n == 0 && from < to) measure(from);
+    // a row is squeezed as soon as its faces are done: none of the later ones looks at it. But the first one's push on the part
+    // before, and what comes from there, wait for each other
+    for (Cell j = from; j < to; j++) {
+      if (n == 0) { measure(j + 1); drive(j); }
+      else driveOn(j, n + 1 == steps);
+      if (j > from) squeeze(j, n == 0);
+    }
+    part.wait();
+    if (from < to) squeeze(from, n == 0);
   }
   if (!sampleEnds) return;
   eachCellOf(S, 0, from, to, CELL(Cell k) {   // (through the faces that have no cell beyond)
@@ -192,15 +201,15 @@ void touch(HihatState &S, float rod, const float *u, float *next, const Part &pa
   const HihatIn in = S.in;
   const float yields = 1.0f / (1.0f + in.s0);   // how far a push moves a cell (its finger's damping left out)
   for (unsigned band = part.from(BANDS); band < part.to(BANDS); band++) {
-    float top = 0, low = 0, nearest = 1e9f;
-    eachCellOf(S, 0, S.band[band], S.band[band + 1], CELL(Cell k) { nearest = least(nearest, S.gap[k] + rod + next[k] - next[k + H]); });
+    float top = 0, low = 0, over = 0;   // (how far the cells overlap, all together: 0, none do)
+    eachCellOf(S, 0, S.band[band], S.band[band + 1], CELL(Cell k) { over += most(0.0f, next[k + H] - next[k] - (S.gap[k] + rod)); });
     // a lot at a time, gathered into short arrays, so that the solve runs in whole vectors; then put back
     constexpr Cell LOT = 64;
-    for (Cell n = S.pairBand[band]; nearest < 0 && n < S.pairBand[band + 1]; n += LOT) {
+    for (Cell n = S.pairBand[band]; over > 0 && n < S.pairBand[band + 1]; n += LOT) {
       const Cell m = least(LOT, S.pairBand[band + 1] - n), whole = (m + LANES - 1) / LANES * LANES;
       const std::uint32_t *pair = S.pairs + n;
       alignas(64) float gap[LOT], a[LOT], b[LOT], aNow[LOT], bNow[LOT], aPull[LOT], bPull[LOT];
-      float closest = 1e9f;
+      float overlaps = 0;
       for (Cell q = 0; q < m; q++) {
         const Cell k = pair[q];
         gap[q] = S.gap[k] + rod;
@@ -210,8 +219,8 @@ void touch(HihatState &S, float rod, const float *u, float *next, const Part &pa
       }
       for (Cell q = m; q < whole; q++) { gap[q] = 1e9f; a[q] = b[q] = aNow[q] = bNow[q] = aPull[q] = bPull[q] = 0; }   // (never meet)
       ALONG_ROW
-      for (Cell q = 0; q < whole; q++) closest = least(closest, gap[q] + a[q] - b[q]);
-      if (closest >= 0) continue;
+      for (Cell q = 0; q < whole; q++) overlaps += most(0.0f, b[q] - a[q] - gap[q]);
+      if (!(overlaps > 0)) continue;
       ALONG_ROW
       for (Cell q = 0; q < whole; q++) {
         const float overlap = -(gap[q] + a[q] - b[q]), overlapNow = -(gap[q] + aNow[q] - bNow[q]);
@@ -235,13 +244,15 @@ void touch(HihatState &S, float rod, const float *u, float *next, const Part &pa
 template <Touch TOUCH>
 void sweep(HihatState &S, Corrected &bends, const Pushes &pushes, float mu2, const Rod &rod, const float *u, float *next, const Part &part) {
   const HihatIn in = S.in;
+  const Cell H = S.G / 2;
   const float press = pushes.finger, acceleration = rod.acceleration;
   // pressed together, the pair stops sooner: not until the rod is down to where the rims meet, fully from half a millimetre below
   const float pressed = in.sc * least(1.0f, most(0.0f, -rod.place / (0.5f * MM)));
   sweepCells(S, bends, u, next, part.from(BANDS), part.to(BANDS), CELL(auto plate, Cell i, Cell j, Cell k, const Bent &bent, float &give) {
     const float c = u[k], finger = TOUCH == Touch::none ? 0.0f : S.finger[k];
     const float loss = in.s0 + in.fdamp * finger + pressed, yields = 1.0f / (1.0f + loss), moved = c - next[k];
-    float moves = (1.0f - loss) * moved + metal(S, in, mu2, u, k, bent), pushed = S.push[k] - press * finger;
+    float moves = (1.0f - loss) * moved + metal(S, in, mu2, u, k, bent);
+    float pushed = (plate == 0 ? in.af * S.press[k] : -in.af * S.press[k - H]) - press * finger;
     if constexpr (TOUCH == Touch::hits) pushed -= struckBy(in, pushes, i, j);
     if constexpr (plate == 0) {   // the top one's middle is on the clutch's felts, which spring back at once and, some of it, a little late
       const float held = S.clamp[k];
@@ -280,8 +291,8 @@ void hihatReset(HihatState &S) {
   restPlates(S);
   reaches(S);
   const Cell G = S.G, H = G / 2;
-  for (Cell i = 0; i < G * G; i++) S.fe[i] = S.press[i] = S.right[i] = S.down[i] = S.flowRight[i] = S.flowDown[i] = S.push[i] = S.blown[i] = S.wide[i] = S.lateRight[i] = S.lateDown[i] = 0;
-  for (Cell i = 0; i < G * G; i++) S.keepRight[i] = S.keepDown[i] = S.driveRight[i] = S.driveDown[i] = 0, S.wideRight[i] = S.wideDown[i] = 1;
+  for (Cell i = 0; i < G * G; i++) S.fe[i] = S.press[i] = S.right[i] = S.down[i] = S.flowRight[i] = S.flowDown[i] = S.shuts[i] = S.blown[i] = S.spring[i] = S.lateRight[i] = S.lateDown[i] = 0;
+  for (Cell i = 0; i < G * G; i++) S.keepRight[i] = S.keepDown[i] = S.lagRight[i] = S.lagDown[i] = S.driveRight[i] = S.driveDown[i] = 0, S.wideRight[i] = S.wideDown[i] = 1;
   for (Cell j = 0; j < G; j++) {   // a face belongs to the cell on its left, or above it
     std::uint32_t lo = std::uint32_t(G), hi = 0;
     for (Cell r = j; r < least(j + 2, G); r++)

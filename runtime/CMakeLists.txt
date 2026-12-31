@@ -34,7 +34,7 @@ add_library(steps OBJECT src/drum_step.cpp src/drum_wires_step.cpp src/string_st
   src/membrane_step.cpp src/cymbal_step.cpp src/hihat_step.cpp src/dsp_blocks.c)
 target_include_directories(steps PRIVATE include)
 if(EMSCRIPTEN)   # (-fno-exceptions for engine.cpp's: every object of a module by the same way)
-  target_compile_options(steps PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
+  target_compile_options(steps PRIVATE -O3 -msimd128 -mbulk-memory -ffast-math -fno-finite-math-only $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
 else()
   set(KIT_ARCH "x86-64-v3" CACHE STRING "the steps' -march")
   # -mrecip=none: divide exactly. -ffast-math would take the CPU's approximate reciprocal and refine it once, and that
