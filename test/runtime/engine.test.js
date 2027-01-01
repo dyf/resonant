@@ -86,10 +86,12 @@ test('engine: a kick and a tom built again play their stroke and ring on: before
   }));
 });
 
-/** The stroke at 0.2 s, once, as loud as it should be while it rings: as one of `wants` is (a rate alone changes these by up to 1.7 dB). */
+/** The stroke at 0.2 s, once, as loud as it should be while it rings: as one of `wants` is, or between them (one
+ * built again at another rate as it rings goes from the one's level towards the other's: a rate alone changes the ride's first 0.1 s by up to 5 dB). */
 function near(got, wants, what) {
   for (const i of [2, 3, 4]) {
-    const dB = wants.map((want) => 20 * Math.log10(got[i] / want[i])).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+    const over = wants.map((want) => 20 * Math.log10(got[i] / want[i])), most = Math.max(...over), least = Math.min(...over);
+    const dB = most > 0 && least < 0 ? 0 : Math.abs(most) < Math.abs(least) ? most : least;
     assert.ok(Math.abs(dB) < 1.5, `${what}: ${dB.toFixed(1)} dB at ${i / 10} s`);
   }
 }

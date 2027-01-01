@@ -50,7 +50,7 @@ export const PIECES = {
   ride: {
     inst: 'cymbal', name: 'Ride', preset: { shape: 'ride', size: 21, tension: 0.856 },   // 1.64 mm
     // (its gain: heard well under the snare. Its click is far taller than the rest of it, so it sounds louder than its energy says)
-    mic: [0.112, 0.195], gain: 0.61, pan: 0.5, key: 'Quote', at: [-0.481, 0], spots: { bell: [0.12, 0.05] },
+    mic: [0.6706, 0.9996], gain: 0.45, pan: 0.5, key: 'Quote', at: [-0.481, 0], spots: { bell: [0.12, 0.05] },
     gm: { 51: [null, 0.85], 59: [null, 0.85], 53: [[0.12, 0.05], 0.9] },   // ride, ride 2, bell
   },
   drum: {   // the shaped drum: no key, no notes: for playing with on its own

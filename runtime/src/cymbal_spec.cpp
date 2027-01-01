@@ -13,9 +13,9 @@ struct Values : Metal {
 const Values CRASH = {{.stiff = 1.617, .stretch = 81.05, .bell = 0.2044, .shoulder = 0.2107, .rim = 0.296, .uneven = 0.1336, .spot = 0.0647,
                        .ring = 42.09, .metal = 1.387e-06, .air = 5.99e-05, .lift = 0.02295, .seat = 82.1, .heat = 2.342, .heatHz = 2439,
                        .speed = 16.0, .touch = 0.4436, .high = 2.763, .strike = 0.97}, 0.0008775};
-const Values RIDE = {{.stiff = 1.565, .stretch = 1307, .bell = 0.1205, .shoulder = 0.1122, .rim = 0.3103, .uneven = 0.2185, .spot = 0.08154,
-                      .ring = 16.94, .metal = 1.229e-06, .air = 0.0002075, .lift = 0.012, .seat = 25.08, .heat = 6.926, .heatHz = 2439,
-                      .speed = 11.12, .touch = 0.1499, .high = 6.866, .strike = 0.4807}, 0.0007071};
+const Values RIDE = {{.stiff = 1.2723, .stretch = 231.9, .bell = 0.186, .shoulder = 0.1158, .rim = 0.16, .uneven = 0.1276, .spot = 0.05633,
+                      .ring = 44.69, .metal = 1.7025e-06, .air = 0.00020077, .lift = 0.020168, .seat = 25.0, .heat = 3.374, .heatHz = 2439,
+                      .speed = 16.0, .touch = 0.1, .high = 2.571, .strike = 0.5206}, 0.001369};
 std::vector<PhysicsValue> physics() {
   auto rows = metalRows<Values>();
   rows.push_back({"felt", "", 0, 0.1, "what the felts of the stand take where they rub", &Values::felt});
@@ -51,18 +51,8 @@ double muOf(const Controls &c, const Values &v, double R) {
 double steps(const double *in, double fs, double R) {
   return plateSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), fs);
 }
-/**
- * The longest step on the grids a CPU plays live: the ride's on 48 cells, at one a sample. In so long a step the bell's waves round
- * 4 kHz lag (the stencil that holds its shortest ones to what the step can follow slows those too), so they stay in the bell, and the
- * felts there would take 2.9 times as much of them as on the fine grid, 1.1 to 1.3 times as much of the octaves beside
- * (test/reference/felt_share.js). So past the usual step the felts rub less: by half at the ride's, which brings its octaves nearest
- * the fine grid's.
- */
-constexpr double LONGEST = 0.77, RIDE_STEP = 0.756;
-double feltShare(double mu) { return std::fmin(1.0, 1.0 - 0.5 * (mu - CORRECTED_MOST) / (RIDE_STEP - CORRECTED_MOST)); }
 double longSteps(const double *in, double fs, double R) {
-  const double longest = R < 48.5 * RATIO ? LONGEST : CORRECTED_MOST;
-  return R < COARSER ? correctedSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), 1.0, fs, longest) : 0;
+  return R < COARSER ? correctedSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), 1.0, fs) : 0;
 }
 void params(const double *in, double fs, double K, double R, double *out) {
   const auto c = readAs<Controls>(in);
@@ -81,7 +71,7 @@ void params(const double *in, double fs, double K, double R, double *out) {
                       .rk = pm::pow(TURN * v.seat / (fs * K), 2.0), .hd = bending.hd, .hr = 1.0 - pm::exp(-heat / (fs * K)),
                       .stm = stm, .stk = tipSpring(v, stm, stv, c.hard, dt), .stv = stv,
                       .eh = v.high, .er = radius / 343.0 * fs, .es = v.strike,
-                      .sh = sh, .sf = v.felt * feltShare(mu) / r,
+                      .sh = sh, .sf = v.felt / r,
                       // the felts and the wing nut hold it from bobbing and rocking, at 3 Hz (a loose one slower; neither is heard)
                       .kr = std::fmin(1.0, pm::pow(18.84955592153876 * dt, 2.0) / sh)});
 }

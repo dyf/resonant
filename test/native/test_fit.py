@@ -149,7 +149,7 @@ def test_it_starts_as_it_plays_now():
     its player does; how each string's note was plucked is not the piece's)"""
     f = FITS['ride']
     assert np.array_equal(f.play(f.strokes[0], f.start(), .1), f.play(dataclasses.replace(f, land=None).strokes[0], f.start(), .1))
-    assert f.start()['strike'] == pytest.approx(.4808, abs=1e-3)
+    assert f.start()['strike'] == pytest.approx(.5206, abs=1e-3)
 
 
 def test_same_seed_same_values():

@@ -110,7 +110,7 @@ stroke's name after it, it is that stroke's alone: `velocity:soft`, `handAt:E-f`
 
 ## The loss
 
-`fit/loss.py` says how far a sound is from a recording in one number, from twelve parts: the whole spectrogram, the
+`fit/loss.py` says how far a sound is from a recording in one number, from seventeen parts: the whole spectrogram, the
 balance of third octaves over time, how far tones stand out, how the level wavers, whether tones stay in place, where
 the body's tones lie, lone tones that shouldn't be there, how strong the sound is at each quarter tone (so that a tone at the
 wrong pitch counts twice: where it is and where it should be), and, for strings, how fast the note fades, at first and
@@ -125,7 +125,7 @@ of the kit's other drums (a fit's `others`) are cut out of both: what looked lik
 For the drums the balance of the thirds counts double, or a kick is fitted by giving up its click.
 
 It was tested on a listener's judgements of 53 pairs of clips (`uv run python -m fit verdicts`; the clips are not in the
-repository). It agrees with 46:
+repository). It agrees with 50:
 
 | | agrees |
 | --- | --- |
@@ -150,6 +150,15 @@ Its loudest tones from 700 Hz to 2 kHz, where the ear finds its pitch, have to l
 semitones). Two open hi-hats that `chord` told apart were heard at one pitch, too high in both.
 How loud its single tones ring on counts as well (`ring`): the next fit had the pitch, and rang over its own shimmer. Its tones are compared with the recording's pitch by pitch too (`chord`): one whose tones lay 1.6 semitones high from 800 Hz to
 2 kHz passed for in tune, as `main` takes them on average.
+
+Three more came of the ride, each from a clip a listener turned down while the loss was content:
+
+- `centre`, where the middle of its ring lies up to 5 kHz: the tone under its shimmer was too low, and `pitch` stops at 2 kHz.
+- `tuned`, how many semitones all its notes lie off together: the next had louder high tones, which met `centre`, and notes still 2 semitones flat.
+- `top`, how loud its shimmer is against the rest: the next was in tune, its shimmer 5 to 8 dB too loud. `shimmer` hears only how fast it dies.
+
+They count for little in the sum, or they would lose older verdicts. But in a search, whatever is past what passes (below) costs
+extra, so a fit can't buy a better sum with it.
 
 A better score than before is not yet a good sound. So a cymbal's report begins with whether each stroke's shimmer, tones and
 wash are near enough the recording's (`PASS` in `fit/loss.py`), and says it is not ready to be heard where one is not.

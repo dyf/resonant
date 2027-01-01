@@ -66,16 +66,16 @@
   "sha": "d612a74fb261ae3993ed68d1b1f87386"
  },
  "hihat 0: open (60 blocks)": {
-  "sha": "434ceb72131478a1fd9385ca2dc94b59"
+  "sha": "1df0f4b5464abb32e053f2930d7b648a"
  },
  "hihat 1: closing (80 blocks)": {
-  "sha": "25090bfd25788d2cc3a41500d56ca00b"
+  "sha": "10bc6b6a2f921477c666cbeaf33c91f6"
  },
  "hihat 2: closed (80 blocks)": {
-  "sha": "0db4a9207aba9269219bf88114350fee"
+  "sha": "4111b3a76eb881ba1c1c3e33b0bce37c"
  },
  "hihat 3: settling (263 blocks)": {
-  "sha": "836ad9181d598a0dd0db3b817d1ba9d8"
+  "sha": "0d80226eb639505d625c8e0ea9a070a4"
  },
  "hihat 3: settling (285 blocks)": {
   "sha": "260be040a5a273d0219efb562d73796c"

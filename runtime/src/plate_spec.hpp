@@ -107,9 +107,9 @@ constexpr double RIGID = 5.2078;      // the stick's weight over what its tip fe
 /** The fewest steps a sample that keep the scheme stable. mu: the stiffness a step at 48 kHz (PLAIN_MOST). */
 inline double plateSteps(double mu, double fs) { return std::fmax(2.0, std::ceil(mu * 48000.0 / fs / PLAIN_MOST - 1e-9)); }
 /** The same with the bending corrected for the grid and the step (plate_step.hpp, Corrected), over: how much stiffer than
- * mu the stiffest plate is; longest: the longest step to take. 0: the plain one's few will do. */
-inline double correctedSteps(double mu, double over, double fs, double longest = CORRECTED_MOST) {
-  const double each = mu * 48000.0 / fs, steps = std::ceil(each * over / longest - 1e-9);
+ * mu the stiffest plate is. 0: the plain one's few will do. */
+inline double correctedSteps(double mu, double over, double fs) {
+  const double each = mu * 48000.0 / fs, steps = std::ceil(each * over / CORRECTED_MOST - 1e-9);
   return each / steps > PLAIN_MOST ? steps : 0.0;
 }
 

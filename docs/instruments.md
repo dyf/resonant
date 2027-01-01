@@ -155,8 +155,9 @@ one update. The Kind control picks which.
   put right at once. The displacement goes through a small stencil before the bending, and what comes out through the same
   stencil after it, so the bending stays symmetric and nothing is won or lost. Each cell's two weights go by how far a wave gets there
   in a step (`test/reference/bending_weights.py`): they put its tones nearest the true plate's and hold the shortest waves to what the
-  step can follow. So one step a 48 kHz sample does for what took two or three, and though each is more work the crash on 48² went from 1.9 to 3.4 times real time on a thread. The stick takes four shorter
-  steps to each of the plate's, and the smooth part of the curve is found every fourth sample. When the weights change while it rings (another
+  step can follow. So one step a 48 kHz sample does for what took two or three, and though each is more work the crash on 48² went from 1.9 to 3.4 times real time on a thread. The stick takes
+  shorter steps than the plate (`stickSteps`): four to each of the plate's at one a sample, two at two. The ride's tip is off the plate again in
+  a tenth of a millisecond, and followed in fewer it left with more than it brought: at 32 kHz the ride rang 20 dB too loud. And the smooth part of the curve is found every fourth sample. When the weights change while it rings (another
   rate, a turn of Thickness), the plate is moved to where its bend is the same, or it would hiss. The fitted grids (64², the
   hi-hat's 128²) keep the plain bending and its shorter steps. On the GPU (`plate.wgsl`) a cell takes three turns for it, as its
   neighbours have their part in each; a hi-hat finer than 72² has no room for that in a workgroup's memory, and steps plainly. For
@@ -480,9 +481,10 @@ does their pickup and rate conversion, so the page does no per-sample work.
   and their dish is a cap curved the same all over, which holds all its stiff motion by one spring. Real ones curve
   unevenly: dished as deep as they are, ours would gather its tones at one pitch, so the fits chose plates only 3 to 4
   mm deep. The bell bends the plate's stiffness, not its shape in the air. One native thread
-  (Ryzen 9 9900X) plays the crash at 5.0, 3.4, 1.7 and 1.0 times real time on 36², 48², 56² and 64², the ride at 5.1, 3.4, 1.7 and 0.9;
-  the GPU (an RTX 5070 Ti) takes about 14 ms for 10.7 ms of a 64² cymbal, so live the page plays them on 52², at one step
-  a sample.
+  (Ryzen 9 9900X) plays the crash at 5.5, 3.6, 1.8 and 1.0 times real time on 36², 48², 56² and 64², the ride at 5.4, 3.6, 1.7 and 0.9;
+  the GPU (an RTX 5070 Ti) takes about 14 ms for 10.7 ms of a 64² cymbal, so live the page plays the crash on 52², at one step
+  a sample, and the ride on 48², as on a CPU. (Its tap is so quick that from 50² to 60², at two steps a sample, it is
+  some 6 dB too bright at 8 kHz; on 48² it is within 3 while it is struck.)
 - A native render whose grid is split across threads slows badly when other programs hold some of the
   cores: the threads wait for each other by spinning, and a descheduled one stalls the rest every step. With a
   game running, a 4 s score took minutes at the default thread count and 8.5 s on one thread
