@@ -81,8 +81,9 @@ RING = 2.0                  # how much `fade` counts for a string
 # a cymbal past these is heard as wrong, whatever its score: its top dies too soon or rings too long, its tone is off, it rings
 # as bare tones. (The physical hi-hat a listener called close enough has a shimmer of 0.08, a main of 0.77 and a chord of 0.44; one
 # with a chord of 0.56 was heard as a little high, and so was one of 0.40: their pitch is 1.2 and 1.0. The first was
-# said to sound good and has a ring of 0.75; one of 1.95 was heard to ring too loud.)
-PASS = {'shimmer': 0.3, 'main': 1.0, 'wash': 0.5, 'chord': 0.5, 'pitch': 0.5, 'centre': 1.0, 'ring': 0.8}
+# said to sound good and has a ring of 0.75; one of 1.95 was heard to ring too loud. Its tones were 5.7 too bare; those that were
+# approved are under 3.5. A ride's search had its ring in the right place on average, by one bare tone on every soft stroke.)
+PASS = {'tones': 4.0, 'shimmer': 0.3, 'main': 1.0, 'wash': 0.5, 'chord': 0.5, 'pitch': 0.5, 'centre': 1.0, 'ring': 0.8}
 
 
 PLAIN = {'main': 'overall pitch', 'chord': 'single notes', 'lone': 'bare tones', 'tones': 'tonal', 'centre': "the ring's pitch"}   # as a report calls them
