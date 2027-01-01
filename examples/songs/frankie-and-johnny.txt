@@ -1,0 +1,160 @@
+resonant 1
+# Frankie and Johnny (traditional, American; in print from 1904). A blues ballad, for guitar, bass and drums.
+# The guitar has the tune as Carl Sandburg printed it in The American Songbag (New York: Harcourt, Brace, 1927), page 78, its first version,
+# as high as it is written. The chords struck in its rests, the bass and the drums are ours, and so are the two times through.
+seed 5
+set master volume=0.5 room=0.15
+set kick level=-5
+set snare level=-5
+set bass level=-5
+set guitar drive=0 level=1
+set hihat pedal=0.9
+
+bar 4/4 126 "first time"
+kick 6 | . | 5 | .
+snare . | 5@side | . | 5@side
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass D2:8 | - . | D2:8 | - .
+guitar D4:8 - F#4:7 | - A4:7 - | D5:8 | B4:7 D5:7 -
+bar
+kick 6 | . | 5 | .
+snare . | 5@side | . | 5@side
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass D2:8 | - . | A1:8 | - .
+guitar B4:8 A4:7 | - | - | (x-x-0-2-3-2):5 .
+bar
+kick 6 | . | 5 | .
+snare . | 5@side | . | 5@side
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass D2:8 | - . | D2:8 | - .
+guitar D4:8 - F#4:7 | - A4:7 - | D5:8 - G4:7 | - B4:7 -
+bar
+kick 6 | . | 5 | .
+snare . | 5@side | . | 5@side
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass D2:8 | - . | C2:8 | - .
+guitar A4:8 | - | - | (x-x-0-2-1-2):5 .
+bar
+kick 6 | . | 5 | .
+snare . | 5@side | . | 5@side
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass G1:8 | - . | D2:8 | - .
+guitar D5:8 | - - D5:7 D5:7 | D5:8 | - - D5:7 D5:7
+bar
+kick 6 | . | 5 | .
+snare . | 5@side | . | 5@side
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass G1:8 | - . | D2:8 | - .
+guitar D5:8 D5:7 | - | - | -
+bar
+kick 6 | . | 5 | .
+snare . | 5@side | . | 5@side
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass G1:8 | - . | B1:8 | - .
+guitar D5:8 E5:7 | - D5:7 | D5:8 | - B4:7
+bar
+kick 6 | . | 5 | .
+snare . | 5@side | . | 5@side
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass D2:8 | - . | A1:8 | - .
+guitar A4:8 | - F#4:7 | F#4:8 | F#4:7
+bar
+kick 6 | . | 5 | .
+snare . | 5@side | . | 5@side
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass A1:8 | - . | E2:8 | - .
+guitar A4:8 | - | - | -
+bar
+kick 6 | . | 5 | .
+snare . | 5@side | . | 5@side
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass A1:8 | - . | C#2:8 | - .
+guitar (x-0-2-0-2-0):5 . | E4:7 G4:7 | F#4:8 F#4:7 | -
+bar
+kick 6 | . | 5 | .
+snare . | 5@side | . | 5@side
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass D2:8 | - . | A1:8 | - .
+guitar F#4:8 D4:7 | - | - | E4:7
+bar
+kick 6 | . | 5 | .
+snare . | 5@side | . 4 . | 5 5 6
+hihat 5 | 5 . 3 | 5 | 5 . 3
+bass D2:8 | - . | A1:8 | - .
+guitar D4:8 | - | - | -
+
+bar "second time"
+kick 7 | . . 4 | 6 | .
+snare . . 2 | 7 | . . 2 | 7
+ride 6 | 7 . 4 | 6 | 7 . 4
+bass D2:8 | F#2:7 | A2:8 | F#2:7
+guitar D4:8 - F#4:7 | - A4:7 - | D5:8 | B4:7 D5:7 -
+bar
+kick 7 | . . 4 | 6 | .
+snare . . 2 | 7 | . . 2 | 7
+ride 6 | 7 . 4 | 6 | 7 . 4
+bass D2:8 | B1:7 | A1:8 | C#2:7
+guitar B4:8 A4:7 | - | - | (x-x-0-2-3-2):5 .
+bar
+kick 7 | . . 4 | 6 | .
+snare . . 2 | 7 | . . 2 | 7
+ride 6 | 7 . 4 | 6 | 7 . 4
+bass D2:8 | F#2:7 | A2:8 | F#2:7
+guitar D4:8 - F#4:7 | - A4:7 - | D5:8 - G4:7 | - B4:7 -
+bar
+kick 7 | . . 4 | 6 | .
+snare . . 2 | 7 | . 4 5 | 7 . 5
+ride 6 | 7 . 4 | 6 | 7 . 4
+bass D2:8 | C2:7 | B1:8 | A1:7
+guitar A4:8 | - | - | (x-x-0-2-1-2):5 .
+bar
+kick 7 | . . 4 | 6 | .
+snare . . 2 | 7 | . . 2 | 7
+ride 6 | 7 . 4 | 6 | 7 . 4
+bass G1:8 | B1:7 | D2:8 | E2:7
+guitar D5:8 | - - D5:7 D5:7 | D5:8 | - - D5:7 D5:7
+bar
+kick 7 | . . 4 | 6 | .
+snare . . 2 | 7 | . . 2 | 7
+ride 6 | 7 . 4 | 6 | 7 . 4
+bass F2:8 | E2:7 | D2:8 | B1:7
+guitar D5:8 D5:7 | - | - | -
+bar
+kick 7 | . . 4 | 6 | .
+snare . . 2 | 7 | . . 2 | 7
+ride 6 | 7 . 4 | 6 | 7 . 4
+bass G1:8 | B1:7 | D2:8 | C#2:7
+guitar D5:8 E5:7 | - D5:7 | D5:8 | - B4:7
+bar
+kick 7 | . . 4 | 6 | .
+snare . . 2 | 7 | . 4 5 | 7 . 5
+ride 6 | 7 . 4 | 6 | 7 . 4
+bass D2:8 | C#2:7 | B1:8 | A1:7
+guitar A4:8 | - F#4:7 | F#4:8 | F#4:7
+bar
+kick 7 | . . 4 | 6 | .
+snare . . 2 | 7 | . . 2 | 7
+ride 6 | 7 . 4 | 6 | 7 . 4
+bass A1:8 | C#2:7 | E2:8 | F#2:7
+guitar A4:8 | - | - | -
+bar
+kick 7 | . . 4 | 6 | .
+snare . . 2 | 7 | . . 2 | 7
+ride 6 | 7 . 4 | 6 | 7 . 4
+bass G2:8 | E2:7 | C#2:8 | A1:7
+guitar (x-0-2-0-2-0):5 . | E4:7 G4:7 | F#4:8 F#4:7 | -
+bar 120
+kick 7 | . . 4 | 6 | .
+snare . . 2 | 7 | . . 2 | 7
+ride 6 | 7 . 4 | 6 | 7 . 4
+bass D2:8 | A1:7 | A1:8 | C#2:7
+guitar F#4:8 D4:7 | - | - | E4:7
+bar 104
+kick 7 | . | . | 8 . .
+snare . | 3 4 5 | 5 6 7 | 8 . .
+crash . | . | . | 7 . .
+bass D2:8 | - | - | -
+guitar D4:8 | - | - | -
+bar
+bass - | - | - | .
+guitar - | - | - | .

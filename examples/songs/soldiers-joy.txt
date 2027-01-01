@@ -1,0 +1,208 @@
+resonant 1
+# Soldier's Joy (traditional; in print since the 1700s). An old-time fiddle tune, for guitar and bass.
+# The guitar has the tune from Francis O'Neill's The Dance Music of Ireland (Chicago, 1907), number 868, an octave down, as guitars read it.
+# Read from Frank Nordberg's copy in ABC (John Chambers's tune collection, trillian.mit.edu). O'Neill beats it in two; here each beat is a
+# quarter. The bass is ours, and so is playing it all twice.
+seed 6
+set master volume=0.68 room=0.15
+set bass level=-5
+set guitar drive=0
+
+bar 1/4 200 "pickup"
+guitar F#3:7 G3:7
+
+bar 4/4 "first part"
+bass D2:8 | - | A1:7 | -
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar A3:8 | D4:7 | D4:8 | C#4:7 B3:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar G3:8 | E3:7 | E3:8 | F#3:7 G3:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar A3:8 | D4:7 | D4:8 | D4:7 E4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar F#4:8 A4:7 | F#4:7 D4:7 | E4:8 F#4:7 G4:7 | E4:7 C#4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar D4:8 | D4:7 | D4:8 | F#3:7 G3:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar A3:8 | D4:7 | D4:8 | C#4:7 B3:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar G3:8 | E3:7 | E3:8 | F#3:7 G3:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar A3:8 | D4:7 | D4:8 | D4:7 E4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar F#4:8 A4:7 | F#4:7 D4:7 | E4:8 F#4:7 G4:7 | E4:7 C#4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar D4:8 | D4:7 | D4:8 | D4:7 E4:7
+
+bar "second part"
+bass D2:8 | - | A1:7 | -
+guitar F#4:8 D4:7 | F#4:7 D4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar E4:8 D4:7 | C#4:7 D4:7 | E4:8 F#4:7 | G4:7 E4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar F#4:8 D4:7 | F#4:7 D4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar E4:8 D4:7 | C#4:7 B3:7 | A3:8 | D4:7 E4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar F#4:8 E4:7 | D4:7 E4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar E4:8 C#4:7 | A3:7 C#4:7 | E4:8 F#4:7 | G4:7 E4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar F#4:8 A4:7 | F#4:7 D4:7 | E4:8 F#4:7 G4:7 | E4:7 C#4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar D4:8 | D4:7 | D4:8 | D4:7 E4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar F#4:8 D4:7 | F#4:7 D4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar E4:8 D4:7 | C#4:7 D4:7 | E4:8 F#4:7 | G4:7 E4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar F#4:8 D4:7 | F#4:7 D4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar E4:8 D4:7 | C#4:7 B3:7 | A3:8 | D4:7 E4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar F#4:8 E4:7 | D4:7 E4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar E4:8 C#4:7 | A3:7 C#4:7 | E4:8 F#4:7 | G4:7 E4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar F#4:8 A4:7 | F#4:7 D4:7 | E4:8 F#4:7 G4:7 | E4:7 C#4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar D4:8 | D4:7 | D4:8 | F#3:7 G3:7
+
+bar "first part again"
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar A3:8 | D4:7 | D4:8 | C#4:7 B3:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar G3:8 | E3:7 | E3:8 | F#3:7 G3:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar A3:8 | D4:7 | D4:8 | D4:7 E4:7
+bar
+bass D2:8 | F#2:7 | A1:7 | C#2:7
+guitar F#4:8 A4:7 | F#4:7 D4:7 | E4:8 F#4:7 G4:7 | E4:7 C#4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar D4:8 | D4:7 | D4:8 | F#3:7 G3:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar A3:8 | D4:7 | D4:8 | C#4:7 B3:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar G3:8 | E3:7 | E3:8 | F#3:7 G3:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar A3:8 F#3:7 | D3:7 F#3:7 | A3:8 F#3:7 | D3:7 F#3:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar A3:8 | D4:7 | D4:8 | D4:7 E4:7
+bar
+bass D2:8 | F#2:7 | A1:7 | C#2:7
+guitar F#4:8 A4:7 | F#4:7 D4:7 | E4:8 F#4:7 G4:7 | E4:7 C#4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar D4:8 | D4:7 | D4:8 | D4:7 E4:7
+
+bar "second part again"
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar F#4:8 D4:7 | F#4:7 D4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | C#2:7 | E2:7 | C#2:7
+guitar E4:8 D4:7 | C#4:7 D4:7 | E4:8 F#4:7 | G4:7 E4:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar F#4:8 D4:7 | F#4:7 D4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar E4:8 D4:7 | C#4:7 B3:7 | A3:8 | D4:7 E4:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar F#4:8 E4:7 | D4:7 E4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | C#2:7 | E2:7 | C#2:7
+guitar E4:8 C#4:7 | A3:7 C#4:7 | E4:8 F#4:7 | G4:7 E4:7
+bar
+bass D2:8 | F#2:7 | A1:7 | C#2:7
+guitar F#4:8 A4:7 | F#4:7 D4:7 | E4:8 F#4:7 G4:7 | E4:7 C#4:7
+bar
+bass D2:8 | - | A1:7 | -
+guitar D4:8 | D4:7 | D4:8 | D4:7 E4:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar F#4:8 D4:7 | F#4:7 D4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | C#2:7 | E2:7 | C#2:7
+guitar E4:8 D4:7 | C#4:7 D4:7 | E4:8 F#4:7 | G4:7 E4:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar F#4:8 D4:7 | F#4:7 D4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | - | E2:7 | -
+guitar E4:8 D4:7 | C#4:7 B3:7 | A3:8 | D4:7 E4:7
+bar
+bass D2:8 | F#2:7 | A2:7 | F#2:7
+guitar F#4:8 E4:7 | D4:7 E4:7 | F#4:8 A4:7 | G4:7 F#4:7
+bar
+bass A1:8 | C#2:7 | E2:7 | C#2:7
+guitar E4:8 C#4:7 | A3:7 C#4:7 | E4:8 F#4:7 | G4:7 E4:7
+bar 190
+bass D2:8 | F#2:7 | A1:7 | C#2:7
+guitar F#4:8 A4:7 | F#4:7 D4:7 | E4:8 F#4:7 G4:7 | E4:7 C#4:7
+bar 160
+bass D2:8 | A1:7 | D2:7 | .
+guitar D4:8 | D4:7 | D4:8 | .

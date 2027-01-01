@@ -1,0 +1,255 @@
+resonant 1
+# Maple Leaf Rag. Scott Joplin, 1899. For piano.
+# From the Mutopia Project's edition by Chris Sawer (JoplinS/maple), made from a reproduction of the original edition of 1899 and given to
+# the public domain. All four strains and the first one again, each written once with its second ending: the notation has no sign for a
+# repeat. The notes are all Joplin's. His marks are kept (f, p, mf); the strokes' own strengths are ours.
+seed 3
+set master volume=0.65 room=0.15
+
+bar 1/8 184 "pickup"
+piano {Eb2:5 Eb3:5}
+
+bar 2/4 92 "first strain"
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Eb3:6 Ab3:6 C4:6} {A2:5 A3:5}
+piano . Ab4:7 {Eb4:6 Eb5:8} Ab4:7 | C5:8 {Eb4:6 Eb5:7} - G4:7
+bar
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Eb3:6 G3:6 Db4:6} {Eb2:5 Eb3:5}
+piano {Eb4:6 Eb5:8} G4:7 Bb4:8 {Eb4:6 Eb5:7} | -
+bar
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Eb3:6 Ab3:6 C4:6} {A2:5 A3:5}
+piano . Ab4:7 {Eb4:6 Eb5:8} Ab4:7 | C5:8 {Eb4:6 Eb5:7} - G4:7
+bar
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Eb3:6 G3:6 Db4:6} {Eb2:5 Eb3:5}
+piano {Eb4:6 Eb5:8} G4:7 Bb4:8 {Eb4:6 Eb5:7} | - - . {Eb4:6 Eb5:7}
+bar
+piano {E2:6 E3:6} | {Eb2:6 Eb3:6} {Eb2:5 Eb3:5}
+piano . Ab4:7 B4:8 {E4:6 E5:7} | . {Eb4:6 Eb5:7} . {Eb4:6 Eb5:7}
+bar
+piano {E2:6 E3:6} | {Eb2:6 Eb3:6} .
+piano . Ab4:7 B4:8 {E4:6 E5:7} | . {Eb4:6 Eb5:7} . .
+bar
+piano Ab1:4 . | Ab2:4 .
+piano . Ab2:5 B2:6 Ab3:5 | . Ab3:5 B3:6 Ab4:5
+bar
+piano Ab3:4 . | Ab4:4 .
+piano . Ab4:5 B4:6 Ab5:5 | . Ab5:5 B5:6 Ab6:5
+bar
+piano {D4:6 F4:6 Ab4:6 B4:6} {D4:5 F4:5 Ab4:5 B4:5} | {D4:6 F4:6 Ab4:6 B4:6} {D4:5 F4:5 Ab4:5 B4:5}
+piano {Ab5:6 Ab6:8} {Ab5:6 Ab6:8} | {Ab5:6 Ab6:8} - {Ab5:6 Ab6:8} {Ab5:6 Ab6:7}
+bar
+piano {Eb4:6 Ab4:6 C5:6} {Eb4:5 Ab4:5 C5:5} | {Eb4:6 Ab4:6 C5:6} {Eb4:5 Ab4:5 C5:5}
+piano - Eb6:7 F6:8 C6:7 | Eb6:8 {Ab5:6 F6:7} - {E5:6 Ab5:7}
+bar
+piano {E4:6 Ab4:6 B4:6} {E4:5 Ab4:5 B4:5} | {Eb4:6 Ab4:6 C5:6} {Eb4:5 Ab4:5 C5:5}
+piano - Bb5:7 {E5:6 B5:8} Ab5:7 | Bb5:8 {Eb5:6 C6:7} - Ab5:7
+bar
+piano {Eb4:6 Ab4:6 C5:6} {Eb4:5 G4:5 Db5:5} | {Ab4:6 C5:6} .
+piano {Eb5:6 C6:8} Ab5:7 {Eb5:6 Bb5:8} - | {Eb5:6 Ab5:8} - . {Ab4:6 Ab5:7}
+bar
+piano {D3:6 F3:6 Ab3:6 B3:6} {D3:5 F3:5 Ab3:5 B3:5} | {D3:6 F3:6 Ab3:6 B3:6} {D3:5 F3:5 Ab3:5 B3:5}
+piano - {Ab4:6 Ab5:8} | {Ab4:6 Ab5:8} - {Ab4:6 Ab5:8} {Ab4:6 Ab5:7}
+bar
+piano {Eb3:6 Ab3:6 C4:6} {Eb3:5 Ab3:5 C4:5} | {Eb3:6 Ab3:6 C4:6} {Eb3:5 Ab3:5 C4:5}
+piano - Eb5:7 {Ab4:6 F5:8} C5:7 | Eb5:8 {Ab4:6 F5:7} - {E4:6 Ab4:7}
+bar
+piano {E3:6 Ab3:6 B3:6} {E3:5 Ab3:5 B3:5} | {Eb3:6 Ab3:6 C4:6} {Eb3:5 Ab3:5 C4:5}
+piano - Bb4:7 {E4:6 B4:8} Ab4:7 | Bb4:8 {Eb4:6 C5:7} - Ab4:7
+bar
+piano {Eb3:6 Ab3:6 C4:6} {Eb3:5 G3:5 Db4:5} | {Ab3:6 C4:6} {A2:5 A3:5}
+piano {Eb4:6 C5:8} Ab4:7 {Eb4:6 Bb4:8} - | {Eb4:6 Ab4:8} .
+
+bar "second strain"
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Eb2:6 Eb3:6} {Eb3:5 G3:5 Db4:5}
+piano . G5:7 {Eb5:6 Eb6:8} G5:7 | Bb5:8 {D5:6 D6:7} - G5:7
+bar
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Eb2:6 Eb3:6} {G2:5 G3:5}
+piano {Db5:6 Db6:8} G5:7 Bb5:8 {C5:6 C6:7} | - Eb5:7 {Bb4:6 Bb5:8} Eb5:7
+bar
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Eb2:6 Eb3:6} {Eb3:5 Ab3:5 C4:5}
+piano . C5:7 {Ab4:6 Ab5:8} C5:7 | Eb5:8 {F4:6 F5:7} - C5:7
+bar
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Ab2:6 Ab3:6} {A2:5 A3:5}
+piano {Ab4:6 Ab5:8} C5:7 Eb5:8 {F4:6 F5:7} | - C5:7 {F4:6 F5:8} -
+bar
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Eb2:6 Eb3:6} {Eb3:5 G3:5 Db4:5}
+piano . Eb5:7 {G4:6 G5:8} Bb4:7 | Db5:8 {F4:6 F5:7} - Eb5:7
+bar
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Bb2:6 Bb3:6} {B2:5 B3:5}
+piano {G4:6 G5:8} Bb4:7 Db5:8 {F4:6 F5:7} | - Db5:7 {F4:6 F5:8} -
+bar
+piano {C3:6 C4:6} {Eb3:5 Ab3:5 C4:5} | {Eb2:6 Eb3:6} {Eb3:5 Ab3:5 C4:5}
+piano . C5:7 {Ab4:6 Ab5:8} C5:7 | Eb5:8 {F4:6 F5:7} - C5:7
+bar
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Ab2:6 Ab3:6} {A2:5 A3:5}
+piano {Ab4:6 Ab5:8} C5:7 Eb5:8 {F4:6 F5:7} | - C5:7 {F4:6 F5:8} -
+bar
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Eb2:6 Eb3:6} {Eb3:5 G3:5 Db4:5}
+piano . G5:7 {Eb5:6 Eb6:8} G5:7 | Bb5:8 {D5:6 D6:7} - G5:7
+bar
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Eb2:6 Eb3:6} {G2:5 G3:5}
+piano {Db5:6 Db6:8} G5:7 Bb5:8 {C5:6 C6:7} | - Eb5:7 {Bb4:6 Bb5:8} Eb5:7
+bar
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Eb2:6 Eb3:6} {Eb3:5 Ab3:5 C4:5}
+piano . C5:7 {Ab4:6 Ab5:8} C5:7 | Eb5:8 {F4:6 F5:7} - C5:7
+bar
+piano {Ab2:6 Ab3:6} {Ab2:5 Ab3:5} | {G2:6 G3:6} {Gb2:5 Gb3:5}
+piano {Ab4:6 Ab5:8} {Ab4:6 Ab5:8} | {G4:6 G5:8} {Gb4:6 Gb5:8}
+bar
+piano {F2:6 F3:6} {F2:5 F3:5} | {A2:6 A3:6} {A2:5 A3:5}
+piano . F4:7 A4:8 C5:7 | F5:8 C5:7 A4:8 F4:7
+bar
+piano {Bb2:6 Bb3:6} {F3:5 Bb3:5 Db4:5} | {F3:6 Bb3:6 Db4:6} {F3:5 Bb3:5 Db4:5}
+piano . F4:7 Bb4:8 Db5:7 | {F4:6 F5:8} {F4:6 Bb4:6 Db5:8}
+bar
+piano {Bb2:6 F3:6 Bb3:6} {Bb2:5 F3:5 Bb3:5} | {Eb2:6 Eb3:6} {G2:5 G3:5}
+piano {D4:6 F4:6 Ab4:6 C5:8} - . {D4:6 F4:6 Ab4:6 C5:7} | . {Db4:6 Bb4:7} - Eb4:7
+bar
+piano {Ab2:6 Ab3:6} {Ab3:5 C4:5 Eb4:5} | {Ab3:6 C4:6 Eb4:6} {Eb2:5 Eb3:5}
+piano . Ab4:7 C5:8 Eb5:7 | {Ab4:6 Ab5:8} .
+
+bar "first strain again"
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Eb3:6 Ab3:6 C4:6} {A2:5 A3:5}
+piano . Ab4:7 {Eb4:6 Eb5:8} Ab4:7 | C5:8 {Eb4:6 Eb5:7} - G4:7
+bar
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Eb3:6 G3:6 Db4:6} {Eb2:5 Eb3:5}
+piano {Eb4:6 Eb5:8} G4:7 Bb4:8 {Eb4:6 Eb5:7} | -
+bar
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Eb3:6 Ab3:6 C4:6} {A2:5 A3:5}
+piano . Ab4:7 {Eb4:6 Eb5:8} Ab4:7 | C5:8 {Eb4:6 Eb5:7} - G4:7
+bar
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Eb3:6 G3:6 Db4:6} {Eb2:5 Eb3:5}
+piano {Eb4:6 Eb5:8} G4:7 Bb4:8 {Eb4:6 Eb5:7} | - - . {Eb4:6 Eb5:7}
+bar
+piano {E2:6 E3:6} | {Eb2:6 Eb3:6} {Eb2:5 Eb3:5}
+piano . Ab4:7 B4:8 {E4:6 E5:7} | . {Eb4:6 Eb5:7} . {Eb4:6 Eb5:7}
+bar
+piano {E2:6 E3:6} | {Eb2:6 Eb3:6} .
+piano . Ab4:7 B4:8 {E4:6 E5:7} | . {Eb4:6 Eb5:7} . .
+bar
+piano Ab1:4 . | Ab2:4 .
+piano . Ab2:5 B2:6 Ab3:5 | . Ab3:5 B3:6 Ab4:5
+bar
+piano Ab3:4 . | Ab4:4 .
+piano . Ab4:5 B4:6 Ab5:5 | . Ab5:5 B5:6 Ab6:5
+bar
+piano {D4:6 F4:6 Ab4:6 B4:6} {D4:5 F4:5 Ab4:5 B4:5} | {D4:6 F4:6 Ab4:6 B4:6} {D4:5 F4:5 Ab4:5 B4:5}
+piano {Ab5:6 Ab6:8} {Ab5:6 Ab6:8} | {Ab5:6 Ab6:8} - {Ab5:6 Ab6:8} {Ab5:6 Ab6:7}
+bar
+piano {Eb4:6 Ab4:6 C5:6} {Eb4:5 Ab4:5 C5:5} | {Eb4:6 Ab4:6 C5:6} {Eb4:5 Ab4:5 C5:5}
+piano - Eb6:7 F6:8 C6:7 | Eb6:8 {Ab5:6 F6:7} - {E5:6 Ab5:7}
+bar
+piano {E4:6 Ab4:6 B4:6} {E4:5 Ab4:5 B4:5} | {Eb4:6 Ab4:6 C5:6} {Eb4:5 Ab4:5 C5:5}
+piano - Bb5:7 {E5:6 B5:8} Ab5:7 | Bb5:8 {Eb5:6 C6:7} - Ab5:7
+bar
+piano {Eb4:6 Ab4:6 C5:6} {Eb4:5 G4:5 Db5:5} | {Ab4:6 C5:6} .
+piano {Eb5:6 C6:8} Ab5:7 {Eb5:6 Bb5:8} - | {Eb5:6 Ab5:8} - . {Ab4:6 Ab5:7}
+bar
+piano {D3:6 F3:6 Ab3:6 B3:6} {D3:5 F3:5 Ab3:5 B3:5} | {D3:6 F3:6 Ab3:6 B3:6} {D3:5 F3:5 Ab3:5 B3:5}
+piano - {Ab4:6 Ab5:8} | {Ab4:6 Ab5:8} - {Ab4:6 Ab5:8} {Ab4:6 Ab5:7}
+bar
+piano {Eb3:6 Ab3:6 C4:6} {Eb3:5 Ab3:5 C4:5} | {Eb3:6 Ab3:6 C4:6} {Eb3:5 Ab3:5 C4:5}
+piano - Eb5:7 {Ab4:6 F5:8} C5:7 | Eb5:8 {Ab4:6 F5:7} - {E4:6 Ab4:7}
+bar
+piano {E3:6 Ab3:6 B3:6} {E3:5 Ab3:5 B3:5} | {Eb3:6 Ab3:6 C4:6} {Eb3:5 Ab3:5 C4:5}
+piano - Bb4:7 {E4:6 B4:8} Ab4:7 | Bb4:8 {Eb4:6 C5:7} - Ab4:7
+bar
+piano {Eb3:6 Ab3:6 C4:6} {Eb3:5 G3:5 Db4:5} | {Ab3:6 C4:6} .
+piano {Eb4:6 C5:8} Ab4:7 {Eb4:6 Bb4:8} - | {Eb4:6 Ab4:8} {Ab4:6 Ab5:8}
+
+bar "trio"
+piano {Eb2:5 Eb3:5} {Ab3:4 C4:4 Gb4:4} | {Gb2:5 Gb3:5} {Ab3:4 C4:4 Gb4:4}
+piano {Ab4:5 C5:5 Eb5:5 Ab5:7} - - {Bb4:5 C5:5 Eb5:5 Ab5:6} | - {C5:5 Eb5:6} Bb4:7 -
+bar
+piano {F2:5 F3:5} {Ab3:4 C4:4 Gb4:4} | {Eb2:5 Eb3:5} {C2:4 C3:4}
+piano {Ab4:5 C5:5 Eb5:5 Ab5:7} - - {Bb4:5 C5:5 Eb5:5 Ab5:6} | - {C5:5 Eb5:6} Bb4:7 {C5:5 Eb5:6}
+bar
+piano {Db2:5 Db3:5} {Ab3:4 Db4:4 F4:4} | {Ab2:5 Ab3:5} {Ab3:4 Db4:4 F4:4}
+piano Ab4:7 Db5:6 Bb4:7 Db5:6 | F5:7 Ab4:6 Db5:7 F5:6
+bar
+piano {F2:5 F3:5} {Ab3:4 Db4:4 F4:4} | {Db2:5 Db3:5} {D2:4 D3:4}
+piano Bb4:7 Db5:6 F5:7 Ab4:6 | - F5:6 Bb4:7 F5:6
+bar
+piano {Eb2:5 Eb3:5} {Ab3:4 C4:4 Gb4:4} | {Gb2:5 Gb3:5} {Ab3:4 C4:4 Gb4:4}
+piano {Ab4:5 C5:5 Eb5:5 Ab5:7} - - {Bb4:5 C5:5 Eb5:5 Ab5:6} | - {C5:5 Eb5:6} Bb4:7 -
+bar
+piano {F2:5 F3:5} {Ab3:4 C4:4 Gb4:4} | {Eb2:5 Eb3:5} {C2:4 C3:4}
+piano {Ab4:5 C5:5 Eb5:5 Ab5:7} - - {Bb4:5 C5:5 Eb5:5 Ab5:6} | - {C5:5 Eb5:6} Bb4:7 {C5:5 Eb5:6}
+bar
+piano {Db2:5 Db3:5} {Ab3:4 Db4:4 F4:4} | {Ab2:5 Ab3:5} {Ab3:4 Db4:4 F4:4}
+piano Ab4:7 Db5:6 Bb4:7 Db5:6 | F5:7 Ab4:6 Db5:7 F5:6
+bar
+piano {F2:5 F3:5} {Ab3:4 Db4:4 F4:4} | {Db2:5 Db3:5} {C2:4 C3:4}
+piano Bb4:7 Db5:6 F5:7 Ab4:6 | - F5:6 A4:7 {Eb5:5 F5:6}
+bar
+piano {Bb1:5 Bb2:5} {Bb3:4 D4:4 Ab4:4} | {D2:5 D3:5} {Bb3:4 D4:4 Ab4:4}
+piano {Bb4:5 D5:5 F5:5 Bb5:7} - - {C5:5 D5:5 F5:5 Bb5:6} | - {D5:5 F5:6} C5:7 -
+bar
+piano {F2:5 F3:5} {Bb3:4 D4:4 Ab4:4} | {Bb2:5 Bb3:5} {Bb3:4 D4:4 Ab4:4}
+piano {Bb4:5 D5:5 F5:5 Bb5:7} - - {C5:5 D5:5 F5:5 Bb5:6} | - {D5:5 F5:6} C5:7 {D5:5 F5:6}
+bar
+piano {Eb2:5 Eb3:5} {Bb3:4 Eb4:4 Gb4:4} | {Gb2:5 Gb3:5} {Bb3:4 Eb4:4 Gb4:4}
+piano . Eb5:6 {Bb4:5 Bb5:7} Eb5:6 | Gb5:7 {C5:5 C6:6} - Eb5:6
+bar
+piano {Eb2:5 Eb3:5} {Bb3:4 Eb4:4 Gb4:4} | {Gb2:5 Gb3:5} {Bb3:4 Eb4:4 Gb4:4}
+piano {Bb4:5 Bb5:7} Eb5:6 Gb5:7 {C5:5 C6:6} | - Eb5:6 {Bb4:5 Bb5:7} -
+bar
+piano G3:5 Bb3:4 - Db4:4 | E4:5 Db4:4 Bb3:4 G3:4
+piano {Db5:5 E5:5 Db6:7} {Db5:5 E5:5 Db6:7} | {C5:5 E5:5 C6:7} {Bb4:5 E5:5 Bb5:7}
+bar
+piano {Ab2:5 Ab3:5} {Ab3:4 Db4:4 F4:4} | Bb2:5 {Ab3:4 Bb3:4 D4:4}
+piano {Ab4:5 F5:7} Db5:6 Eb5:7 {Bb4:5 Gb5:6} | - Bb4:6 {Ab4:5 F5:7} -
+bar
+piano {Eb3:5 Bb3:5 Db4:5} {Eb3:4 Bb3:4 Db4:4} | {Ab3:5 C4:5} {Ab3:4 C4:4}
+piano {G4:5 F5:7} Db5:6 Eb5:7 {Gb4:5 F5:6} | - C5:6 {Gb4:5 Eb5:7} {F4:5 Db5:6}
+bar
+piano {Db3:5 Db4:5} {Ab2:4 Ab3:4} | {Db2:5 Db3:5} {C3:4 C4:4}
+piano - Db5:6 F5:7 Ab5:6 | {Db5:5 Db6:7} .
+
+bar "last strain"
+piano {Db3:6 Db4:6} {Ab3:5 Db4:5 F4:5} | {Ab3:6 Db4:6 F4:6} {C3:5 C4:5}
+piano {Ab4:6 Ab5:8} {Ab4:6 F5:8} | {Ab4:6 Ab5:8} {Ab4:6 F5:8}
+bar
+piano {Db3:6 Db4:6} {Ab3:5 Db4:5 F4:5} | {Bb2:6 Bb3:6} {B2:5 B3:5}
+piano {F5:6 Ab5:8} - {F5:6 Bb5:8} {F5:6 C6:7} | - Bb5:7 Ab5:8 F5:7
+bar
+piano {C3:6 C4:6} {Ab3:5 C4:5 Eb4:5} | {Ab3:6 C4:6 Eb4:6} {Eb2:5 Eb3:5}
+piano Eb5:8 F5:7 - {Ab4:6 C5:7} | -
+bar
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Eb2:6 Eb3:6} {A2:5 A3:5}
+piano . Eb5:7 {Ab4:6 F5:8} C5:7 | Eb5:8 {Ab4:6 F5:7} - C5:7
+bar
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Eb2:6 Eb3:6} {A2:5 A3:5}
+piano {G4:6 Eb5:8} - F5:8 {G4:6 Bb4:7} | -
+bar
+piano {Bb2:6 Bb3:6} {Eb3:5 G3:5 Db4:5} | {Eb2:6 Eb3:6} {G2:5 G3:5}
+piano . Db5:7 {G4:6 F5:8} Bb4:7 | Db5:8 {G4:6 F5:7} - {Ab4:6 C5:7}
+bar
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Eb2:6 Eb3:6} {Eb3:5 Ab3:5 C4:5}
+piano - Eb5:7 {Ab4:6 F5:8} C5:7 | Eb5:8 {Ab4:6 F5:7} - {Ab4:6 C5:7}
+bar
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Bb2:6 Bb3:6} {C3:5 C4:5}
+piano - Eb5:7 {Ab4:6 F5:8} C5:7 | Eb5:8 {Ab4:6 F5:7} - Eb5:7
+bar
+piano {Db3:6 Db4:6} {Ab3:5 Db4:5 F4:5} | {Ab3:6 Db4:6 F4:6} {C3:5 C4:5}
+piano {Ab4:6 Ab5:8} {Ab4:6 F5:8} | {Ab4:6 Ab5:8} {Ab4:6 F5:8}
+bar
+piano {Db3:6 Db4:6} {Ab3:5 Db4:5 F4:5} | {Bb2:6 Bb3:6} {B2:5 B3:5}
+piano {F5:6 Ab5:8} - {F5:6 Bb5:8} {F5:6 C6:7} | - Bb5:7 Ab5:8 F5:7
+bar
+piano {C3:6 C4:6} {Ab3:5 C4:5 Eb4:5} | {Ab3:6 C4:6 Eb4:6} {Eb2:5 Eb3:5}
+piano Ab5:8 F5:8 | Eb5:8 Ab5:7 - {Ab4:6 C5:7}
+bar
+piano {Ab2:6 Ab3:6} {Eb3:5 Ab3:5 C4:5} | {Eb2:6 Eb3:6} {Eb3:5 Ab3:5 C4:5}
+piano - Eb5:7 {Ab4:6 F5:8} C5:7 | Eb5:8 {Ab4:6 F5:7} - {F4:6 Ab4:7}
+bar
+piano {Db2:6 Db3:6} {Db2:5 Db3:5} | {Bb1:6 Bb2:6} {D2:5 D3:5}
+piano - Bb4:7 {F4:6 Ab4:8} - | {E4:6 Ab4:8} - {E4:6 Bb4:8} {Eb4:6 Ab4:7}
+bar
+piano {Eb2:6 Eb3:6} {Eb3:5 Ab3:5 C4:5} | {Eb2:6 Eb3:6} {E2:5 E3:5}
+piano - Bb4:7 {Eb4:6 C5:8} Ab4:7 | Bb4:8 {Eb4:6 C5:7} - {D4:6 Ab4:7}
+bar 88
+piano {F2:6 F3:6} {F2:5 F3:5} | {G2:6 G3:6} {G2:5 G3:5}
+piano - Bb4:7 {D4:6 C5:8} Ab4:7 | . {Db4:6 Bb4:7} - Eb4:7
+bar 78
+piano {Ab2:6 Ab3:6} {Eb2:5 Eb3:5} | {Ab1:6 Ab2:6} .
+piano {C4:6 Ab4:8} {G4:6 Db5:6 Eb5:8} | {Ab4:6 C5:6 Eb5:6 Ab5:8} .

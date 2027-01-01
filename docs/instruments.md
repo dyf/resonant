@@ -378,7 +378,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
 
 - **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
   softer. They play their piece wherever it is (building it the first time), whatever control has focus.
-- **Songs** (`app/player.js`): the page plays a score live on the kit, four of `examples/` or one you open (its
+- **Songs** (`app/player.js`): the page plays a score live on the kit, those of `app/songs.js` (from `examples/`) or one you open (its
   format: [notation.md](notation.md), or JSON: [headless.md](headless.md)), and you can play along. The engine reads it as the native renderers do,
   mistakes included; each event goes to its voice about a tenth of a second early, with its time. What the song sets
   (the hi-hat's pedal, say) goes back when it is over.

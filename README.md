@@ -47,7 +47,7 @@ resonant render examples/piano.txt -o piano.wav
 resonant pieces --controls                      # every piece, its gestures, and what each control does
 ```
 
-The examples are in this repository. The wheels render on the CPU; to use the GPU (on Windows), build the package
+The examples are in this repository, with [ten public-domain songs](examples/songs/README.md) from Bach to a tango. The wheels render on the CPU; to use the GPU (on Windows), build the package
 from source ([docs/development.md](docs/development.md)). There is no build for Macs yet.
 
 Music is written as plain text: bars, beats, and what each piece plays on them

@@ -24,7 +24,7 @@ plays live, about four times as fast; the snare and the cymbals lose some of the
 ## How a song is made
 
 `python/resonant/library` has fourteen songs, written for this: rock, pop, funk, disco, blues, swing, bossa, reggae, a waltz, a 6/8 ballad,
-metal, one in 7/8, hip hop and country. They are original, and each has a form, with an intro, sections that come back, and an end. They
+metal, one in 7/8, hip hop and country. They are original (the public-domain songs in `examples/songs` are not among them), and each has a form, with an intro, sections that come back, and an end. They
 play on their own too: `resonant render python/resonant/library/blues.txt`.
 
 `python/resonant/songs.py` makes the others out of them. From the seed it chooses a song of the library, then changes:

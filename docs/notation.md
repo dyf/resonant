@@ -20,7 +20,8 @@ floor . | . | xxX | .
 
 It plays wherever a score does: `resonant render song.txt`, `resonant-render song.txt out.wav`, and Python's
 `Session().load_score('song.txt')`, which also takes the text itself. The page opens one too. `examples/song.txt` and
-`examples/funk.txt` play the whole kit, `examples/piano.txt` is a piece for the piano, and eleven passages in different styles are in `examples/passages`. A JSON score
+`examples/funk.txt` play the whole kit, `examples/piano.txt` is a piece for the piano, and eleven passages in different styles are in `examples/passages`.
+Ten whole songs, from Bach to a tango, are in `examples/songs`, each written from an old edition. A JSON score
 (`docs/headless.md`) has only times.
 
 ## Lines
@@ -171,3 +172,12 @@ Found by writing the passages. The first three need work in the engine too.
 - **A setting changed inside a bar.** It waits for the next.
 - **Velocities finer than tenths**, and times finer than a millisecond.
 - **Swing as a rule.** It is written as played, in triplets or milliseconds.
+
+And by writing the songs (`examples/songs`). All of these can be written, but only the long way:
+
+- **A section played again.** `x2` repeats one bar, so a strain that comes back is written out again. The songs play each strain once instead.
+- **A note held into the next bar stays at its place among its piece's lines.** A bar with fewer voices keeps an empty line (`piano . | .`)
+  to hold the place.
+- **Grace notes, turns and rolls.** A grace note is a short step of its own before the beat, a turn is a triplet, and a snare roll is its strokes.
+- **A note held for as long as the player likes, and slowing down.** Each is a new tempo on a bar.
+- **Other chord names.** There is no `G7` or `Gm`: write the frets.
