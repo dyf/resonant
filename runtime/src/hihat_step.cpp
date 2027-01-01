@@ -375,7 +375,7 @@ unsigned hihatRun(HihatState &S, const Part &part) {
     const bool sampleEnds = s % in.K == in.K - 1;
     const Rod rod = rodAt(in, s);
     Pushes pushes;
-    strokes.step(in, u, next, G, s, sticks, pushes);
+    strokes.step(in, u, next, G, s, sticks, pushes);   // (it may look at `next`: blow waits for every part before the sweep)
     if (finger) pushes.finger = fingerForce(in, s);
     if (stretches) stretchPull(S, u, s, stretch, part);
     if (s % in.K == 0) {   // a sample

@@ -80,6 +80,18 @@ def test_one_cymbal_split_the_same(piece):
             assert out == ref, f'the {piece} alone on {n} threads differs from one thread\'s on a grid of {G}'
 
 
+@pytest.mark.skipif(CORES < 5, reason='a core to each thread, or it takes long')
+def test_a_ride_struck_often_split_the_same():
+    """a stroke every 30 ms on a ride at two steps a sample: the stick looks at where the plate was a step ago, which the
+    other threads' cells are about to be written over (once they did not wait: one run in eight was different)"""
+    score = {'seconds': 0.6, 'seed': 5, 'kit': {'ride': {'gridSize': {'cpu': 52}}},
+             'events': [{'t': 0.01 + 0.03 * i, 'piece': 'ride', 'gesture': 'strike', 'vel': 0.8} for i in range(19)]}
+    ref = render_bytes(score, 1)[0]
+    for again in range(8):
+        for n in (2, 3, 5):
+            assert render_bytes(dict(score, seconds=0.6 - 0.001 * again), n)[0]['ride'][44:80000] == ref['ride'][44:80000], f'{n} threads'
+
+
 @pytest.mark.alone
 @pytest.mark.skipif((os.cpu_count() or 1) < 4, reason='needs 4 hardware threads')
 def test_one_voice_split_faster():
