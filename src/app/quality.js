@@ -53,42 +53,31 @@ export const QUALITY = {
    {
     "backend": "cpu",
     "G": 36,
-    "err": 5.85,
+    "err": 3.45,
     "cost": 0.66
    },
    {
     "backend": "cpu",
     "G": 44,
-    "err": 4.09,
+    "err": 2.7,
     "cost": 0.87
    },
    {
     "backend": "cpu",
     "G": 48,
-    "err": 2.49,
+    "err": 3.0,
     "def": true,
     "cost": 1.0
    },
    {
-    "backend": "cpu",
-    "G": 52,
-    "err": 1.94,
-    "cost": 1.14
-   },
-   {
     "backend": "gpu",
     "G": 36,
-    "err": 5.89
+    "err": 3.45
    },
    {
     "backend": "gpu",
     "G": 48,
-    "err": 2.47
-   },
-   {
-    "backend": "gpu",
-    "G": 52,
-    "err": 1.96,
+    "err": 2.97,
     "def": true
    }
   ],
@@ -96,7 +85,7 @@ export const QUALITY = {
    {
     "backend": "cpu",
     "G": 72,
-    "err": 4.07,
+    "err": 4.08,
     "def": true,
     "cost": 1.0
    },
@@ -215,8 +204,8 @@ export const QUALITY = {
    "32000": 0.25
   },
   "ride": {
-   "40000": 0.29,
-   "32000": 0.5
+   "40000": 0.23,
+   "32000": 0.48
   },
   "drum": {
    "40000": 0.05,

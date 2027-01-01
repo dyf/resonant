@@ -220,7 +220,7 @@ stems (with `stems=True`), the observations and inspections asked for, the rate,
 (`docs/fitting.md`); a `set` event may name the
 master's `vol` and `room` too. On the CPU an offline render gives the cymbals finer grids than the
 page plays live (`.fine` in `runtime/src/*_spec.cpp`, else the GPU's grid: hi-hat 128, crash and ride 64; the page plays the
-hi-hat on 72 live and the cymbals on 48, on a GPU 52, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
+hi-hat on 72 live and the cymbals on 48, the crash on a GPU on 52, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
 `gridSize={"cpu": 44}` chooses another (the GPU takes an even one, the hi-hat a multiple of 4: the next below). The snare has no grid: its size is how high its bottom head goes, in kHz (17 offline, 6 live to
 begin with; `gridSize={"cpu": 8}`: 8). Only the grid instruments (the cymbals, hi-hat and shaped drum) have a GPU engine: the others play on the CPU even with `backend="gpu"`. An observation is a piece's
 picture at a time, as the page draws it: its field `u` and glow `e` on the grid (G by G), its engine, its
@@ -295,10 +295,10 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.30, 1.6, 5.5 s |
 | Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 58 dB |
 | Crash at 1, 4, 8 kHz | 3.4–8.9, 2.5–6.3, 1.7–3.9 s | 10.7, 7.5, 7.5 s |
-| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 6.2, 3.2, 2.0 s |
-| Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 12, 24, 43 |
+| Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 9.8, 4.3, 1.9 s |
+| Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 11, 25, 42 |
 | Crash at 125 Hz, from 0.1 to 0.3, 0.3 to 1 s, under its first 0.3 s | 31–43, 33–50 dB | 18, 28 dB |
-| Ride at 125 Hz, the same | 37–46, 40–47 dB | 28, 38 dB |
+| Ride at 125 Hz, the same | 37–46, 40–47 dB | 28, 35 dB |
 | Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 3.7, 0.9 s |
 | Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
 | Guitar's notes, the six strings' average | fall 8.9 dB in the first second, 11.2 in the next two | 8.5, 12.1 |
@@ -354,9 +354,10 @@ Still short of the real ones:
 - The crash rings too long: about 10 s at 500 Hz against 5–7, and 7.5 s at 8 kHz against 2–4. Its 125 Hz octave is 9 dB over the loudest
   real crash's, and a hard stroke starts about 3 semitones high.
 - On 36² cells, the coarsest a CPU falls back to, the crash and the ride ring more as separate tones than as a wash.
-- The ride's stroke has 8 to 14 dB too much from 14 to 18 kHz in its first 10 ms. A fit held to that was nearer in numbers,
-  and to the ear worse. Its 125 Hz octave is up to 11 dB over the loudest real
-  ride's just after the stroke.
+- The ride's shimmer starts 3 to 4 dB too loud over 5 kHz, and a soft stroke is thin: a real one's octave at 250 Hz is 29 dB under the
+  whole when it is struck hard and 13 when soft, and ours hardly changes. Its 125 Hz octave is some 9 dB over the loudest real ride's.
+- On the 48² grid the page plays it on, the ride's ring lies some 2 semitones low, its tones stand out more, and its top is gone sooner.
+  At a simulation rate of 40 kHz, which the page falls back to when it can't keep up, its first tenth of a second is 4 to 5 dB louder.
 
 `examples/song.txt` plays every piece, exactly on the beat: `resonant render examples/song.txt --spectrogram song.png`.
 `examples/funk.txt` does too, swung and played loosely.

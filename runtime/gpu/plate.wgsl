@@ -285,9 +285,9 @@ fn $follow(cell: ptr<function, $Cell>, is: f32, grow: f32, steps: f32) {
 // The words kept, in the voice's state behind the cells: each stick's place, speed, shapes' bends and
 // their speeds; what the sticks picked up left ringing; the microphone's (ear.wgsl); 1 once the curve has been followed.
 
-/** The stick's steps to one of the plate's: a hard stroke's contact is so stiff that at one step a sample the few cells under the tip
- * would run away with it (plate_step.hpp Strokes). */
-fn $finer() -> u32 { return select(1u, 4u, $CORRECTS == 1u && $Q.dt > 1.0 / 60000.0); }
+/** The stick's steps to one of the plate's: a hard stroke's contact is so stiff that at one or two steps a sample the few cells under the
+ * tip would run away with it (plate_step.hpp stickSteps). */
+fn $finer() -> u32 { return select(select(1u, 2u, $Q.dt > 1.0 / 130000.0), 4u, $Q.dt > 1.0 / 60000.0); }
 /** From each hit's step on: how hard the sticks press the cells under them. */
 fn $landSticks() {
   let dt = $Q.dt / f32($finer());
@@ -318,7 +318,7 @@ fn $landSticks() {
       }
     }
     W[foot] = f32(from0.x); W[foot + 1u] = f32(from0.y); W[foot + 2u] = f32(n); W[foot + 3u] = sum;
-    if ($CORRECTS == 1u && sum > 0.0) { W[$gives + h] = square / (sum * sum); W[$was + h] = before / sum; }
+    if (sum > 0.0) { W[$gives + h] = square / (sum * sum); W[$was + h] = before / sum; }
   }
 }
 /** Where the plate is under tip h. */

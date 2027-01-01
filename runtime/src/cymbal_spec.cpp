@@ -13,9 +13,9 @@ struct Values : Metal {
 const Values CRASH = {{.stiff = 1.617, .stretch = 81.05, .bell = 0.2044, .shoulder = 0.2107, .rim = 0.296, .uneven = 0.1336, .spot = 0.0647,
                        .ring = 42.09, .metal = 1.387e-06, .air = 5.99e-05, .lift = 0.02295, .seat = 82.1, .heat = 2.342, .heatHz = 2439,
                        .speed = 16.0, .touch = 0.4436, .high = 2.763, .strike = 0.97}, 0.0008775};
-const Values RIDE = {{.stiff = 1.565, .stretch = 1307, .bell = 0.1205, .shoulder = 0.1122, .rim = 0.3103, .uneven = 0.2185, .spot = 0.08154,
-                      .ring = 16.94, .metal = 1.229e-06, .air = 0.0002075, .lift = 0.012, .seat = 25.08, .heat = 6.926, .heatHz = 2439,
-                      .speed = 11.12, .touch = 0.1499, .high = 6.866, .strike = 0.4807}, 0.0007071};
+const Values RIDE = {{.stiff = 1.2723, .stretch = 231.9, .bell = 0.186, .shoulder = 0.1158, .rim = 0.16, .uneven = 0.1276, .spot = 0.05633,
+                      .ring = 44.69, .metal = 1.7025e-06, .air = 0.00020077, .lift = 0.020168, .seat = 25.0, .heat = 3.374, .heatHz = 2439,
+                      .speed = 16.0, .touch = 0.1, .high = 2.571, .strike = 0.5206}, 0.001369};
 std::vector<PhysicsValue> physics() {
   auto rows = metalRows<Values>();
   rows.push_back({"felt", "", 0, 0.1, "what the felts of the stand take where they rub", &Values::felt});

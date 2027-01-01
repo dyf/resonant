@@ -39,18 +39,20 @@ FLOOR = 60   # dB under the reference's loudest octave as it is struck: quieter 
 TOP = {'snare': (16000,)}   # octaves counted besides BANDS: the snare's options differ most in its buzz's top
 # the options: grid sizes on each backend, coarsest first
 PLANS = {
-    # (one step a sample up to 52 cells, on both backends; from there on two or three)
+    # (one step a sample up to 52 cells for the crash and 48 for the ride, on both backends; from there on two or three)
     'crash': {'cpu': [36, 44, 48, 52], 'gpu': [36, 48, 52]},
-    'ride': {'cpu': [36, 44, 48, 52], 'gpu': [36, 48, 52]},
+    # (its tap is so quick that from 50 cells up, at two steps a sample, its shimmer is some 6 dB too loud over 5 kHz, which err, an
+    # average over the octaves, hardly says: not offered)
+    'ride': {'cpu': [36, 44, 48], 'gpu': [36, 48]},
     # (two cymbals of 36 cells each, as the crash's coarsest, and its grid's least; a finer one has no room on the GPU for one step a sample)
     'hihat': {'cpu': [72, 80, 88], 'gpu': [72]},
     # (kHz: how high its bottom head goes; offline to 17. No GPU engine)
     'snare': {'cpu': [4, 6, 8, 10, 12, 14], 'gpu': []},
     'drum': {'cpu': [48, 64], 'gpu': [48, 64]},
 }
-# each backend's default: the piece's own grid size there (its spec's grid)
+# each backend's default: the piece's own grid size there (its spec's grid, but the ride's on a GPU)
 DEFAULT = {'cpu': {'crash': 48, 'ride': 48, 'hihat': 72, 'snare': 6, 'drum': 64},
-           'gpu': {'crash': 52, 'ride': 52, 'hihat': 72, 'drum': 64}}
+           'gpu': {'crash': 52, 'ride': 48, 'hihat': 72, 'drum': 64}}
 # costs measured in the page's WebAssembly instead (on a 9900X, the kernel alone): 4 cells to a vector there, 8 natively
 PLATE = {36: 0.66, 44: 0.87, 48: 1.0, 52: 1.14}
 PAGE_COST = {'hihat': {80: 1.2, 88: 1.4}, 'crash': PLATE, 'ride': PLATE, 'snare': {4: 0.93, 6: 1.0, 8: 1.29, 10: 1.67, 12: 1.86, 14: 2.35}}

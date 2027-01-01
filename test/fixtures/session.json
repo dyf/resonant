@@ -23,12 +23,12 @@
   "sha": "68f9eee4a2007d756bc560f1fc2c56f1"
  },
  "all: left": {
-  "sha": "d810ff26a28cae576305d0ce64ee5135",
+  "sha": "2a0a0c6798c9ce688ae0ecb820c11c41",
   "n": 24000,
   "peak": 0.900407612323761
  },
  "all: right": {
-  "sha": "dac0e9afb9b3776f5c007b449046a956",
+  "sha": "e7a40f1d4cf79f5b59b4d6f76b2ef7b5",
   "n": 24000,
   "peak": 0.9006955027580261
  },
@@ -68,9 +68,9 @@
   "peak": 0.7736802697181702
  },
  "all: stem ride": {
-  "sha": "7075f30e17d4b71a272986c3c872445f",
+  "sha": "deb0e422a0584651b587863f13d6b4a4",
   "n": 24000,
-  "peak": 0.6793047785758972
+  "peak": 0.3259418308734894
  },
  "all: stem snare": {
   "sha": "d52e861ddf67943dd3c60bce618d0339",
@@ -86,12 +86,12 @@
   "sha": "f84cc431092c95af9feec201800ee3fb"
  },
  "drums: left": {
-  "sha": "be88399b0778df7584da63af93d07304",
+  "sha": "fda1b7ae15559dd879c678473176b422",
   "n": 76800,
-  "peak": 0.9241662621498108
+  "peak": 0.924100935459137
  },
  "drums: right": {
-  "sha": "723fb41aa56e72fe9096a472774a11c4",
+  "sha": "812fcb4086c6d211eff9efb49b45adfa",
   "n": 76800,
   "peak": 0.8806303143501282
  },
@@ -111,9 +111,9 @@
   "peak": 0.2970471978187561
  },
  "drums: stem ride": {
-  "sha": "36758ab7ad9390c0c50c7a562e338493",
+  "sha": "36025a5cee7491732b562c559e76a7bc",
   "n": 76800,
-  "peak": 0.04029344767332077
+  "peak": 0.07524964958429337
  },
  "drums: stem snare": {
   "sha": "8b0eb9d9389ecc25e6d1811d278494c4",
@@ -195,19 +195,19 @@
   "sha": "2339dedc95be41ea62c806d38ab7a75c"
  },
  "kinds: left": {
-  "sha": "1fe3de9294d298d2a3ab61dc4b55e024",
+  "sha": "d959fab9673353a6ebad0342f03b33f2",
   "n": 115200,
-  "peak": 0.961408257484436
+  "peak": 0.9573128819465637
  },
  "kinds: right": {
-  "sha": "8d0af3897c562566345282bb17414edb",
+  "sha": "becda45f47775fd249e404e262a85a2c",
   "n": 115200,
-  "peak": 0.8598336577415466
+  "peak": 0.8553279042243958
  },
  "kinds: stem crash": {
-  "sha": "c691627b02e48d9fe22b76190f123f11",
+  "sha": "2c557af1f92aa925a28c6addba92e293",
   "n": 115200,
-  "peak": 0.9442207217216492
+  "peak": 1.1421518325805664
  },
  "kinds: stem drum": {
   "sha": "4f1d97ebe17fb36918401a5491c91bff",
@@ -230,9 +230,9 @@
   "peak": 0.48127326369285583
  },
  "kinds: stem ride": {
-  "sha": "73e0c99bd05e994369b261b9e9423aab",
+  "sha": "b5074c58acd503209565513994eb316a",
   "n": 115200,
-  "peak": 0.3971403241157532
+  "peak": 0.14557339251041412
  },
  "kinds: stem snare": {
   "sha": "899684d6f2049de74f67da6c1b876cce",

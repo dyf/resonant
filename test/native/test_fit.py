@@ -149,7 +149,7 @@ def test_it_starts_as_it_plays_now():
     its player does; how each string's note was plucked is not the piece's)"""
     f = FITS['ride']
     assert np.array_equal(f.play(f.strokes[0], f.start(), .1), f.play(dataclasses.replace(f, land=None).strokes[0], f.start(), .1))
-    assert f.start()['strike'] == pytest.approx(.4808, abs=1e-3)
+    assert f.start()['strike'] == pytest.approx(.5206, abs=1e-3)
 
 
 def test_same_seed_same_values():
@@ -300,6 +300,35 @@ def test_loss_hears_a_missing_low_end():
     assert full(y) > 1.5 * full(y + note(1))
 
 
+def test_a_shimmer_too_loud_or_too_quiet_is_heard():
+    t, rng = np.arange(2 * FS) / FS, np.random.default_rng(3)
+    X, f = np.fft.rfft(rng.normal(size=2 * FS)), np.fft.rfftfreq(2 * FS, 1 / FS)
+
+    def splash(db):   # a noise that dies away, all of it over 5 kHz this much louder
+        return np.fft.irfft(X * np.where(f > 5000, 10**(db / 20), 1.)) * np.exp(-3 * t) * .1
+    target = Target([splash(0), splash(.5)], lone=CYMBAL)
+    for db, over in ((6, 5.5), (-6, -6)):
+        x = splash(db)
+        assert np.allclose(target.brightness(x), over, atol=.3)
+        assert any(w.startswith("the shimmer's loudness") for w in faults(target.terms(x)))
+        assert target.terms(x)['shimmer'] < .1   # (it dies away as it should)
+    assert target.terms(splash(.25))['top'] < .1
+
+
+def test_tuning_says_how_far_and_which_way():
+    """a cymbal's notes, all moved together, and its loudest tones made higher instead"""
+    t = np.arange(int(2 * FS)) / FS
+    f = 250 * (2400 / 250)**(np.sort(np.random.default_rng(5).random(40)))
+
+    def notes_at(move, tilt=0.):
+        tones = [(g / 800)**tilt * np.sin(2 * np.pi * g * 2**(move / 12) * t + i) * np.exp(-t) for i, g in enumerate(f)]
+        return np.sum(tones, 0) * 1e-3 + 1e-4 * np.random.default_rng(1).normal(size=len(t))
+    have = Target([notes_at(0), notes_at(0, .1)])
+    for move in (-2, 0, 1.5):
+        assert abs(have.tuning(cut(notes_at(move))) - move) < .35
+    flat = have.terms(notes_at(-2))
+    assert any(x.startswith('tuning') for x in faults(flat)) and have.terms(notes_at(0, .5))['tuned'] < .5
+
 def test_loss_hears_how_a_string_rings():
     """it drops, then rings on: one fade in place of the two is heard, and a string that rings half as long"""
     t = np.arange(int(1.5 * FS)) / FS
@@ -350,8 +379,8 @@ def test_loss_hears_the_shimmer_die():
     assert have.terms(again)['shimmer'] < .15 and .5 < have.terms(dull)['shimmer'] < .8   # (two of the three parts, an octave each)
     assert have(dull) > have(again) + 1.2
     assert Target([real], lone=DRUM).terms(dull)['shimmer'] == 0
-    # (what is left of a dull one is over its shimmer too)
-    assert [x.split()[0] for x in faults(have.terms(dull))] == ['shimmer', 'ring'] and not faults(have.terms(again))
+    # (what is left of a dull one is over its shimmer too, and that is too quiet)
+    assert [x.rsplit(' ', 3)[0] for x in faults(have.terms(dull))] == ['shimmer', 'ring', "the shimmer's loudness"] and not faults(have.terms(again))
 
 
 def test_loss_hears_a_cymbal_out_of_tune():
@@ -491,8 +520,8 @@ def test_loss_agrees_with_a_listener():
     if verdicts.missing():
         pytest.skip('the judged clips are not here')
     ok, _, by = verdicts.agreement()
-    assert by['open hi-hat'][:2] == (19, 20) and ok >= verdicts.AGREES, by
-    assert verdicts.said() == verdicts.SAID
+    assert by['open hi-hat'][:2] == (23, 24) and ok >= verdicts.AGREES, by
+    assert {w: verdicts.said(w) for w in verdicts.SAID} == verdicts.SAID
 
 
 # ---- reading files ----

@@ -618,12 +618,16 @@ inline constexpr float STICK_WOOD = 0.0513964558f;   // what the wood itself los
 inline constexpr float STICK_CONTACT = 0.02f;     // s after landing that it may touch
 inline constexpr float HEARD_RATE = 48000.0f;     // speeds go to the microphone per 48 kHz sample, however long a step is
 
+/** The stick's steps to one of the plate's, which is dt long: 130000 a second or more in all. A hard tip is off the plate again in a tenth of
+ * a millisecond, and in fewer steps than that it leaves with more than it brought (at 64000 a second a ride rang 20 dB too loud). */
+inline unsigned stickSteps(float dt) { return dt > 1.0f / 60000.0f ? 4 : dt > 1.0f / 130000.0f ? 2 : 1; }
+
 /** What a batch's strokes need: the shapes' springs, a step at a time, and each tip's weight on the cells round it. */
 class Strokes {
  public:
   /** hand: how soon the hand that holds it stops its bending (s, 60 dB down). */
   Strokes(const GridState &S, const PlateIn &in, float hand)
-      : steps_(STICK_CONTACT / in.dt), perSample_(1.0f / (HEARD_RATE * in.dt)), finer_(in.dt > 1.0f / 60000.0f ? 4 : 1) {
+      : steps_(STICK_CONTACT / in.dt), perSample_(1.0f / (HEARD_RATE * in.dt)), finer_(stickSteps(in.dt)) {
     const float dt = in.dt / float(finer_);
     for (unsigned m = 0; m < STICK_SHAPES; m++) {
       const float w = sine(3.14159265f * STICK_HZ[m] * dt), x = 2.0f * dt * (6.9f / hand + STICK_WOOD * STICK_HZ[m]);
@@ -653,7 +657,7 @@ class Strokes {
   }
 
   /** The sticks through step s, and how hard each presses the plate, u (before: where that was a step ago). A hard stroke's contact is
-   * so stiff that at one step a sample the few cells under the tip would run away with it. So there the stick takes shorter steps than
+   * so stiff that at one or two steps a sample the few cells under the tip would run away with it. So there the stick takes shorter steps than
    * the plate, which meanwhile moves on under it as it was going, and gives way to the push. */
   void step(const PlateIn &in, const float *u, const float *before, Cell G, unsigned s, Sticks &sticks, Pushes &pushes) const {
     for (int h = 0; h < 4; h++) {

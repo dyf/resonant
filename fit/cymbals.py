@@ -61,9 +61,10 @@ CYMBALS = {
         piece='crash', settings={'mic': [0.442, 0.769]}, low=90, lone=CYMBAL, strokes=struck('crash'), land=(0.0, 1.0),
         params=(*metal((0.6, 2.0), (30, 1000)), *STAND, *stick(), Param('strike', 0.55, 0.99, 'on the edge, or half way in'), *over((1.5, 8.0)), *SOFTER)),
     'ride': Fit(
-        piece='ride', settings={'mic': [0.112, 0.195]}, low=90,   # (compared from 200, a fit boomed at 125)
-        lone=CYMBAL, strokes=struck('ride'), land=(0.0, 1.0),
-        params=(*metal((1.2, 3.0), (150, 5000)), *STAND, *stick(), Param('strike', 0.4, 0.85, 'on the bow, between the bell and the edge'), *over((1.5, 8.0)), *SOFTER)),
+        piece='ride', settings={'mic': [0.6706, 0.9996]}, low=90,   # (compared from 200, a fit boomed at 125)
+        lone=CYMBAL, strokes=struck('ride'), land=(0.0, 1.0), hits=HITS[:3], rough={'gridSize': {'cpu': 48}},
+        # (stiffer than 1.34, the page's 48 cells would take two steps a sample, and half the speed)
+        params=(*metal((1.2, 1.34), (150, 5000)), *STAND, *stick(), Param('strike', 0.4, 0.85, 'on the bow, between the bell and the edge'), *over((1.5, 8.0)), *SOFTER)),
     # one hat, its pedal in three places and stamped. Half open is heard by the microphone beside it; the foot by the one
     # over another kit, where a drum rings along at 320 Hz, so that is compared from over it
     'hihat': Fit(
