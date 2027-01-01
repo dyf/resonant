@@ -34,11 +34,15 @@ VERDICTS = {
     'kick': (30, DRUM, ('naked-kick-in-v5', 'naked-kick-in-v4'), [('kick2-OURS', 'kick-FITTED')]),
 }
 # what a listener said was wrong with a clip, or not: loss.PASS has to say so too
-SAID = {'hihat-t4-open-OURS': {'shimmer': True, 'chord': True, 'pitch': True}, 'hihat-open-alone-OURS': {'shimmer': False, 'pitch': True, 'ring': False},
+SAID = {
+    'open hi-hat': {
+        'hihat-t4-open-OURS': {'shimmer': True, 'chord': True, 'pitch': True}, 'hihat-open-alone-OURS': {'shimmer': False, 'pitch': True, 'ring': False},
         'hihat-open-3-OURS': {'shimmer': False, 'pitch': True},   # (these two at one pitch, both of them high)
         'hihat-pitch-c-OURS': {'ring': True},
         'hihat-dish-OURS': {'shimmer': False, 'pitch': False, 'ring': False},   # (the one that sounded good)
-        'hihat-air-OURS': {'shimmer': False, 'pitch': True, 'ring': False}}   # (good enough, its pitch still off)
+        'hihat-air-OURS': {'shimmer': False, 'pitch': True, 'ring': False}},   # (good enough, its pitch still off)
+    # (the tone under the shimmer too low in the last two, offline and live; the first was called good)
+    'ride': {'RIDE-OURS-APPROVED-15': {'centre': False}, 'ride-low-offline-OURS': {'centre': True}, 'ride-low-live-OURS': {'centre': True}}}
 # as many as loss.py had right when it was made (splash-OURS over splash2-OURS is one it has the wrong way round since `pitch`:
 # the listener liked splash2's splash better, and said its main tone wasn't right)
 AGREES = 50
@@ -65,11 +69,11 @@ def first(name: str) -> np.ndarray:
     return x[:int(np.argmax(r)) - int(.2 * FS)] if r.max() > .98 else x
 
 
-def said(what: str = 'open hi-hat') -> dict[str, dict[str, bool]]:
+def said(what: str) -> dict[str, dict[str, bool]]:
     """of the clips in SAID, what PASS finds wrong with each"""
     low, lone, takes, _ = VERDICTS[what]
     t = Target([recordings.load(r) for r in takes], low=low, lone=lone, background=background(recordings.load(takes[0])))
-    return {c: {k: t.terms(first(c))[k] > PASS[k] for k in of} for c, of in SAID.items()}
+    return {c: {k: t.terms(first(c))[k] > PASS[k] for k in of} for c, of in SAID[what].items()}
 
 
 def _score(what: str) -> dict[str, float]:
@@ -82,7 +86,7 @@ def _score(what: str) -> dict[str, float]:
 
 
 def missing() -> list[str]:
-    return [c for w in VERDICTS for c in clips(w) if not (folder() / f'{c}.wav').exists()] + [t for v in VERDICTS.values() for t in v[2] if not recordings.path(t).exists()]
+    return [c for w in VERDICTS for c in (*clips(w), *SAID.get(w, ())) if not (folder() / f'{c}.wav').exists()] + [t for v in VERDICTS.values() for t in v[2] if not recordings.path(t).exists()]
 
 
 def agreement() -> tuple[int, int, dict[str, tuple[int, int, list[str]]]]:

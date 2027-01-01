@@ -491,8 +491,8 @@ def test_loss_agrees_with_a_listener():
     if verdicts.missing():
         pytest.skip('the judged clips are not here')
     ok, _, by = verdicts.agreement()
-    assert by['open hi-hat'][:2] == (19, 20) and ok >= verdicts.AGREES, by
-    assert verdicts.said() == verdicts.SAID
+    assert by['open hi-hat'][:2] == (23, 24) and ok >= verdicts.AGREES, by
+    assert {w: verdicts.said(w) for w in verdicts.SAID} == verdicts.SAID
 
 
 # ---- reading files ----
