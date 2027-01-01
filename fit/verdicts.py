@@ -36,13 +36,15 @@ VERDICTS = {
 # what a listener said was wrong with a clip, or not: loss.PASS has to say so too
 SAID = {
     'open hi-hat': {
-        'hihat-t4-open-OURS': {'shimmer': True, 'chord': True, 'pitch': True}, 'hihat-open-alone-OURS': {'shimmer': False, 'pitch': True, 'ring': False},
+        'hihat-t4-open-OURS': {'shimmer': True, 'chord': True, 'pitch': True, 'tuned': True}, 'hihat-open-alone-OURS': {'shimmer': False, 'pitch': True, 'ring': False, 'tuned': True},
         'hihat-open-3-OURS': {'shimmer': False, 'pitch': True},   # (these two at one pitch, both of them high)
         'hihat-pitch-c-OURS': {'ring': True, 'tones': True},
-        'hihat-dish-OURS': {'shimmer': False, 'pitch': False, 'ring': False, 'tones': False},   # (the one that sounded good)
+        'hihat-dish-OURS': {'shimmer': False, 'pitch': False, 'ring': False, 'tones': False, 'tuned': False},   # (the one that sounded good)
         'hihat-air-OURS': {'shimmer': False, 'pitch': True, 'ring': False}},   # (good enough, its pitch still off)
-    # (the tone under the shimmer too low in the last two, offline and live; the first was called good)
-    'ride': {'RIDE-OURS-APPROVED-15': {'centre': False, 'tones': False}, 'ride-low-offline-OURS': {'centre': True}, 'ride-low-live-OURS': {'centre': True}}}
+    # (the first was called good; the tone under the shimmer too low in the next two, offline and live, and the last two, a refit, still
+    # flat: the loudest of those two's tones had gone up and their notes down)
+    'ride': {'RIDE-OURS-APPROVED-15': {'centre': False, 'tones': False, 'tuned': False}, 'ride-low-offline-OURS': {'centre': True}, 'ride-low-live-OURS': {'centre': True},
+        'ride-flat-offline-OURS': {'tuned': True}, 'ride-flat-live-OURS': {'tuned': True}}}
 # as many as loss.py had right when it was made (splash-OURS over splash2-OURS is one it has the wrong way round since `pitch`:
 # the listener liked splash2's splash better, and said its main tone wasn't right)
 AGREES = 50

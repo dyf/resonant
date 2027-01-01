@@ -300,6 +300,20 @@ def test_loss_hears_a_missing_low_end():
     assert full(y) > 1.5 * full(y + note(1))
 
 
+def test_tuning_says_how_far_and_which_way():
+    """a cymbal's notes, all moved together, and its loudest tones made higher instead"""
+    t = np.arange(int(2 * FS)) / FS
+    f = 250 * (2400 / 250)**(np.sort(np.random.default_rng(5).random(40)))
+
+    def notes_at(move, tilt=0.):
+        tones = [(g / 800)**tilt * np.sin(2 * np.pi * g * 2**(move / 12) * t + i) * np.exp(-t) for i, g in enumerate(f)]
+        return np.sum(tones, 0) * 1e-3 + 1e-4 * np.random.default_rng(1).normal(size=len(t))
+    have = Target([notes_at(0), notes_at(0, .1)])
+    for move in (-2, 0, 1.5):
+        assert abs(have.tuning(cut(notes_at(move))) - move) < .35
+    flat = have.terms(notes_at(-2))
+    assert any(x.startswith('tuning') for x in faults(flat)) and have.terms(notes_at(0, .5))['tuned'] < .5
+
 def test_loss_hears_how_a_string_rings():
     """it drops, then rings on: one fade in place of the two is heard, and a string that rings half as long"""
     t = np.arange(int(1.5 * FS)) / FS
