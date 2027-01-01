@@ -23,6 +23,8 @@ The parts, each in units of how far two real strokes of one open hi-hat are apar
     tuned     how many semitones all its tones from 250 Hz to 2 kHz, moved together, would have to go to lie best on the recording's
     ring      how much louder single tones ring on than either take's, in 3 dB: the low ones against all of it and against the
               shimmer, and the loudest one, a whistle
+    top       how much louder or quieter all of it over 5 kHz is than in either take, against the rest from 250 Hz up, in 3 dB,
+              from 0.1 s on
     fade      how many times faster or slower the whole of it dies away, in doublings, at first and then on
 
 It is tested on what a listener said of 53 pairs of clips (verdicts.py): a change that seems plausible can undo that.
@@ -48,6 +50,9 @@ What those showed:
     well they match, not which way or how far they are off: once half a tone away, further costs nothing more.
   - `ring` counts for cymbals alone (RINGING). A fit put its tones at the right pitch by letting them ring 8 dB over what the
     recording's do, one at 8 kHz with them, and a listener heard a loud ring and little shimmer. `tones` says how bare the tones are, not how loud.
+  - `top` counts for cymbals alone (TOP_LOUD). `shimmer` says how fast the top dies away, not how loud it is: a ride with its notes in
+    tune at last had a shimmer 5 dB too loud, and a listener heard that. It is heard both ways: hi-hats that weren't shimmery
+    enough are 3 and 4 dB short of it.
   - `placed` counts for drums and cymbals (PLACED). `main` is where the tones lie on average, up to 3 kHz: a hi-hat whose
     tones were half an octave low, and a snare whose note died at once, did well by it. Strings and the piano are judged
     without it, as they were fitted.
@@ -65,11 +70,11 @@ STRETCHES = ((.03, .25), (.25, .7), (.7, 1.4))
 RATES = ((3, 10), (10, 30), (30, 80), (80, 200))
 SPANS = ((0, .01, .3), (.01, .05, 1.), (.05, .15, 1.), (.15, .3, 1.), (.3, .6, 1.), (.6, 1., .6))   # from, to, weight
 WINDOWS = (256, 1024, 4096, 16384)
-NAMES = ('picture', 'balance', 'tones', 'motion', 'steady', 'main', 'lone', 'placed', 'wash', 'shimmer', 'chord', 'pitch', 'centre', 'tuned', 'ring', 'fade')
+NAMES = ('picture', 'balance', 'tones', 'motion', 'steady', 'main', 'lone', 'placed', 'wash', 'shimmer', 'chord', 'pitch', 'centre', 'tuned', 'ring', 'top', 'fade')
 WEIGHTS = np.array([1, 2, 1, 1, 1, 2]) / 8
 BALANCE = 2.0   # how much more `balance` counts for a drum: a kick fitted without lost its click for the rest
 CLEAR = 25.0   # dB: a tone this far over the rest of its third octave is on its own; past it only the rest's quiet counts, a recorder's noise
-UNITS = np.array([5.3, 10.72, 1.83, 0.17, 0.0165, 0.17, 0.33, 0.29, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 3.0, 1.0])   # the six, `lone`, `placed`, `wash`, `shimmer`, `chord`, `pitch`, `centre`, `tuned`, `ring` and `fade`
+UNITS = np.array([5.3, 10.72, 1.83, 0.17, 0.0165, 0.17, 0.33, 0.29, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 3.0, 3.0, 1.0])   # the six, `lone`, `placed`, `wash`, `shimmer`, `chord`, `pitch`, `centre`, `tuned`, `ring`, `top` and `fade`
 CYMBAL, DRUM = 0.3, 1.0     # how much `lone` counts
 PLACED = 1.0                # how much `placed` counts for a drum or a cymbal
 WASH = 0.5                  # how much `wash` counts for a cymbal
@@ -79,6 +84,7 @@ PITCH = 2.0                 # how much `pitch` counts for a cymbal
 CENTRE = 0.2                # how much `centre` counts for a cymbal (at 0.3 a verdict on a hi-hat is lost); past PASS a search counts it besides
 TUNED = 0.5                 # how much `tuned` counts for a cymbal
 RINGING = 2.0               # how much `ring` counts for a cymbal
+TOP_LOUD = 0.3              # how much `top` counts for a cymbal (at 0.5 a verdict on a ride is lost); past PASS a search counts it besides
 MAIN = 0.5                  # how much more `main` counts for a cymbal
 RING = 2.0                  # how much `fade` counts for a string
 
@@ -88,11 +94,12 @@ RING = 2.0                  # how much `fade` counts for a string
 # with a chord of 0.56 was heard as a little high, and so was one of 0.40: their pitch is 1.2 and 1.0. The first was
 # said to sound good and has a ring of 0.75; one of 1.95 was heard to ring too loud. Its tones were 5.7 too bare; those that were
 # approved are under 3.5. A ride's search had its ring in the right place on average, by one bare tone on every soft stroke. The next had it there
-# with its notes 1.7 and 2.0 semitones flat, and was heard as flat; the ride called good is 1.0 off in `tuned`, the hi-hat 0.1.)
-PASS = {'tones': 4.0, 'shimmer': 0.3, 'main': 1.0, 'wash': 0.5, 'chord': 0.5, 'pitch': 0.5, 'centre': 1.0, 'tuned': 1.3, 'ring': 0.8}
+# with its notes 1.7 and 2.0 semitones flat, and was heard as flat; the ride called good is 1.0 off in `tuned`, the hi-hat 0.1.
+# The one after was in tune, its shimmer too loud: 1.7 to 2.2 in `top`; the ride and the hi-hat that were called good are 0.9 and 0.7.)
+PASS = {'tones': 4.0, 'shimmer': 0.3, 'main': 1.0, 'wash': 0.5, 'chord': 0.5, 'pitch': 0.5, 'centre': 1.0, 'tuned': 1.3, 'ring': 0.8, 'top': 1.2}
 
 
-PLAIN = {'main': 'overall pitch', 'chord': 'single notes', 'lone': 'bare tones', 'tones': 'tonal', 'centre': "the ring's pitch", 'tuned': 'tuning'}   # as a report calls them
+PLAIN = {'main': 'overall pitch', 'chord': 'single notes', 'lone': 'bare tones', 'tones': 'tonal', 'centre': "the ring's pitch", 'tuned': 'tuning', 'top': "the shimmer's loudness"}   # as a report calls them
 
 
 def faults(terms: dict[str, float]) -> list[str]:
@@ -456,6 +463,21 @@ def _rings(x, heard):
     return 10 * np.log10((np.array([tones, tones, loudest]) + faint) / np.array([every, top - whistle + faint, every]))
 
 
+LOUD_FROM, LOUD_OVER = 5000, 250
+
+
+def _top(x, heard):
+    """how loud all of it over LOUD_FROM is as the ear weighs it, against the rest over LOUD_OVER, dB, in three stretches of the sound"""
+    n, out = 1 << 17, []
+    f = np.fft.rfftfreq(n, 1 / FS)
+    w, (a, b, c) = ear(np.maximum(f, 1))**2, np.searchsorted(f, (LOUD_OVER, LOUD_FROM, 16000))
+    for s, e in _within(((.1, .4), (.4, .9), (.9, 1.35)), heard):
+        y = x[int(s * FS):int(e * FS)]
+        p = np.abs(np.fft.rfft(y * np.hanning(len(y)), n))**2 * w
+        out.append(10 * np.log10((p[b:c].sum() + 1e-12) / (p[a:b].sum() + 1e-12)))
+    return np.array(out)
+
+
 def _semitones(p, q):
     """how far the one's tones must move, on average, to lie as the other's do"""
     return float(np.sum(np.abs(p - q)) * CENTS / 100)
@@ -482,7 +504,7 @@ class Target:
         rings = lone == CYMBAL and heard >= 1
         weights = np.array(weights, float)
         weights[NAMES.index('main')] += MAIN if lone == CYMBAL else 0
-        self.low, self.weights = float(low), np.r_[weights, lone, placed, WASH if rings else 0, SHIMMER if rings else 0, CHORD if rings else 0, PITCH if rings else 0, CENTRE if rings else 0, TUNED if rings else 0, RINGING if rings else 0, fade]
+        self.low, self.weights = float(low), np.r_[weights, lone, placed, WASH if rings else 0, SHIMMER if rings else 0, CHORD if rings else 0, PITCH if rings else 0, CENTRE if rings else 0, TUNED if rings else 0, RINGING if rings else 0, TOP_LOUD if rings else 0, fade]
         self.rings = rings
         self.bands = _Bands(self.low, self.heard)
         self.thirds = self.low * 2**(np.arange(int(round(3 * np.log2(20159 / self.low))) + 1) / 3)
@@ -505,6 +527,8 @@ class Target:
         self.centre = _centre(level[0], self.heard) if rings else 0.   # (the recording's own: it is what ours is held against)
         self.tunes = [_tunes(x, self.heard) for x in level] if rings else []
         self.ringing = np.max([_rings(x, self.heard) for x in level], 0) if rings else np.zeros(3)
+        louds = [_top(x, self.heard) for x in level] if rings else [np.zeros(3)]
+        self.louds = np.min(louds, 0), np.max(louds, 0)
         self.fades = _fades(level[0], self.heard)
 
     def _prepare(self, a):
@@ -562,6 +586,11 @@ class Target:
         """how many semitones a stroke's notes lie over the recording's, or under them"""
         return _tuning(_tunes(x, self.heard), self.tunes)
 
+    def brightness(self, x) -> np.ndarray:
+        """by stretches, how many dB a stroke's top is louder than in either take, or quieter"""
+        v, (low, high) = _top(x, self.heard), self.louds
+        return np.maximum(v - high, 0) + np.minimum(v - low, 0)
+
     def raw(self, sound) -> np.ndarray:
         """the terms, not yet in units"""
         x = cut(sound, SECONDS)
@@ -574,7 +603,7 @@ class Target:
         body = _body(x, self.pitches, self.heard)
         fade = np.mean(np.abs(_fades(x, self.heard) - self.fades))
         wash = max(min(self.washes) - _wash(x, self.heard), 0.) if self.rings else 0.
-        shimmer = chord = pitch = centre = tuned = ring = 0.
+        shimmer = chord = pitch = centre = tuned = ring = top = 0.
         if self.rings:
             t, (slow, fast) = _tops(x, self.heard), self.tops
             shimmer = float(np.mean(np.maximum(np.maximum(slow - t, t - fast), 0)))   # between the takes is as good as either
@@ -583,7 +612,8 @@ class Target:
             centre = abs(_centre(x, self.heard) - self.centre)
             tuned = abs(self.tuning(x))
             ring = float(np.mean(np.maximum(_rings(x, self.heard) - self.ringing, 0)))
-        return np.r_[self._five(x), min(_moved(body, b) for b in self.bodies), lone, placed, wash, shimmer, chord, pitch, centre, tuned, ring, fade]
+            top = float(np.mean(np.abs(self.brightness(x))))
+        return np.r_[self._five(x), min(_moved(body, b) for b in self.bodies), lone, placed, wash, shimmer, chord, pitch, centre, tuned, ring, top, fade]
 
     def terms(self, sound) -> dict[str, float]:
         return dict(zip(NAMES, map(float, self.raw(sound) / UNITS)))
