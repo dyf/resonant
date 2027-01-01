@@ -51,8 +51,18 @@ double muOf(const Controls &c, const Values &v, double R) {
 double steps(const double *in, double fs, double R) {
   return plateSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), fs);
 }
+/**
+ * The longest step on the grids a CPU plays live: the ride's on 48 cells, at one a sample. In so long a step the bell's waves round
+ * 4 kHz lag (the stencil that holds its shortest ones to what the step can follow slows those too), so they stay in the bell, and the
+ * felts there would take 2.9 times as much of them as on the fine grid, 1.1 to 1.3 times as much of the octaves beside
+ * (test/reference/felt_share.js). So past the usual step the felts rub less: by half at the ride's, which brings its octaves nearest
+ * the fine grid's.
+ */
+constexpr double LONGEST = 0.77, RIDE_STEP = 0.756;
+double feltShare(double mu) { return std::fmin(1.0, 1.0 - 0.5 * (mu - CORRECTED_MOST) / (RIDE_STEP - CORRECTED_MOST)); }
 double longSteps(const double *in, double fs, double R) {
-  return R < COARSER ? correctedSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), 1.0, fs) : 0;
+  const double longest = R < 48.5 * RATIO ? LONGEST : CORRECTED_MOST;
+  return R < COARSER ? correctedSteps(muOf(readAs<Controls>(in), readAs<Values>(in + COUNT<Controls>), R), 1.0, fs, longest) : 0;
 }
 void params(const double *in, double fs, double K, double R, double *out) {
   const auto c = readAs<Controls>(in);
@@ -71,7 +81,7 @@ void params(const double *in, double fs, double K, double R, double *out) {
                       .rk = pm::pow(TURN * v.seat / (fs * K), 2.0), .hd = bending.hd, .hr = 1.0 - pm::exp(-heat / (fs * K)),
                       .stm = stm, .stk = tipSpring(v, stm, stv, c.hard, dt), .stv = stv,
                       .eh = v.high, .er = radius / 343.0 * fs, .es = v.strike,
-                      .sh = sh, .sf = v.felt / r,
+                      .sh = sh, .sf = v.felt * feltShare(mu) / r,
                       // the felts and the wing nut hold it from bobbing and rocking, at 3 Hz (a loose one slower; neither is heard)
                       .kr = std::fmin(1.0, pm::pow(18.84955592153876 * dt, 2.0) / sh)});
 }

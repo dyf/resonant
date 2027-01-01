@@ -232,7 +232,7 @@ def test_hihat_losses():
         assert off(r) > 0.07, (f, r)
 
 
-@pytest.mark.parametrize('piece,grids', [('hihat', (72, 80)), ('ride', (36, 44, 52)), ('crash', (36, 44, 52))])
+@pytest.mark.parametrize('piece,grids', [('hihat', (72, 80)), ('ride', (36, 44, 48, 52)), ('crash', (36, 44, 52))])
 def test_finer_cpu_grids_are_closer(piece, grids):
     """Every CPU grid plays the plate the offline renders' fine grid does, short only of the tones above its finest
     wave: within a few dB everywhere, the finest nearer than the coarsest. (Before the bending was corrected for the grid, 36 cells
@@ -458,7 +458,7 @@ def flatness(x, a=0.3, b=1.5, lo=1000, hi=6000, n=4096):
     return float(np.median(vals))
 
 
-@pytest.mark.parametrize('piece,grids', [('crash', (36, 44, 52)), ('ride', (36, 44, 52)), ('hihat', (72, 80))])
+@pytest.mark.parametrize('piece,grids', [('crash', (36, 44, 52)), ('ride', (36, 44, 48, 52)), ('hihat', (72, 80))])
 def test_cymbals_wash_on_cpu_grids(piece, grids):
     """the grids a CPU plays live (Auto's, from where it starts up) ring as a wash, about as noisy as the fine grid's,
     not as a few bare tones: each grid plays the same plate, its stiffness, losses and stretching per cell scaled to

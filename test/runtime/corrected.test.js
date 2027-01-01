@@ -7,13 +7,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
 import { defaultsFor } from '../../src/instruments/controls.js';
+import { PIECES } from '../../src/core/kit.js';
 import { eigh } from '../engine.js';
 import { GRIDS, buildGrid, cppCore, Excitation } from '../grids.js';
 import { tones, N_TONES } from '../reference/grid_tune.js';
 
 /** What one step adds to the cells of one plate for a unit in each: a matrix, a column a cell. */
-function operator(spec, G, mu2) {
-  const R = (G * spec.grid.gpu.R) / spec.grid.gpu.G, grid = buildGrid(spec, G, R, defaultsFor(INSTRUMENTS[spec.id])), core = cppCore(spec, grid);
+function operator(spec, G, mu2, ui) {
+  const R = (G * spec.grid.gpu.R) / spec.grid.gpu.G, grid = buildGrid(spec, G, R, ui), core = cppCore(spec, grid);
   const P = { ...Object.fromEntries(spec.params.map((p) => [p, 0])), mu2, stm: 1, ax: 1, al: 1 }, still = new Excitation();
   const ix = Array.from(grid.ix).filter((k) => !spec.plate || grid.fields.top[k] > 0.5), n = ix.length, A = new Float64Array(n * n);
   for (let c = 0; c < n; c++) {
@@ -27,10 +28,10 @@ function operator(spec, G, mu2) {
   return { A, n };
 }
 
-for (const [id, G] of [['cymbal', 36], ['cymbal', 48], ['hihat', 72]]) test(`${id} ${G}: the corrected bending is a spring, no quicker than the step`, () => {
-  const spec = GRIDS[id], ui = defaultsFor(INSTRUMENTS[id]), R = (G * spec.grid.gpu.R) / spec.grid.gpu.G;
+for (const [id, G, piece] of [['cymbal', 36], ['cymbal', 48], ['cymbal', 48, 'ride'], ['hihat', 72]]) test(`${piece ?? id} ${G}: the corrected bending is a spring, no quicker than the step`, () => {
+  const spec = GRIDS[id], ui = { ...defaultsFor(INSTRUMENTS[id]), ...PIECES[piece]?.preset }, R = (G * spec.grid.gpu.R) / spec.grid.gpu.G;
   assert.equal(spec.cpuSteps(ui, 48000, R), 1, 'one step a sample');
-  const { mu2 } = spec.setParams(ui, 48000, 1, R), { A, n } = operator(spec, G, mu2);
+  const { mu2 } = spec.setParams(ui, 48000, 1, R), { A, n } = operator(spec, G, mu2, ui);
   let lopsided = 0;
   for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) {
     lopsided = Math.max(lopsided, Math.abs(A[i * n + j] - A[j * n + i]));
