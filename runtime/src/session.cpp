@@ -140,7 +140,7 @@ Voice *Session::perform(const std::string &piece, Gesture e) {
   return v;
 }
 
-Voice *Session::play(const std::string &piece, double vel, std::optional<double> at, std::optional<std::array<double, 2>> where) {
+Voice *Session::play(const std::string &piece, double vel, std::optional<double> at, std::optional<std::array<double, 2>> where, bool buzz) {
   Voice *v = voiceFor(piece);
   if (!v) return nullptr;
   const auto [x, y] = where ? *where : resonant::piece(piece)->at.value_or(std::array<double, 2>{0.3, 0.1});
@@ -152,6 +152,7 @@ Voice *Session::play(const std::string &piece, double vel, std::optional<double>
       g.gesture = "strike";
       g.u = {ux, uy};
       g.vel = vel;
+      g.buzz = buzz;
       g.at = at;
       return perform(piece, g);
     }

@@ -127,6 +127,7 @@ Gesture gestureOf(const Json &e, std::optional<double> at) {
   g.at = at;
   if (const Json *u = e.get("u"); u && u->isArray()) g.u = {u->array().at(0).number(), u->array().at(1).number()};
   g.vel = e.num("vel");
+  g.buzz = e.truthy("buzz");
   g.on = e.truthy("on");   // as the JavaScript reads it: a note or press without `on` is an off
   g.rub = e.num("rub").value_or(0);
   g.value = e.num("value").value_or(NAN);
@@ -162,7 +163,7 @@ void Offline::apply(const Json &e) {
   if (e.str("gesture") == "strike" && !e.get("u")) {
     std::optional<std::array<double, 2>> where;
     if (const Json *w = e.get("where"); w && w->isArray()) where = std::array<double, 2>{w->array().at(0).number(), w->array().at(1).number()};
-    if (!session_.play(piece, e.num("vel").value_or(1), at, where) && where) off(*where);
+    if (!session_.play(piece, e.num("vel").value_or(1), at, where, e.truthy("buzz")) && where) off(*where);
     return;
   }
   Gesture g = gestureOf(e, at);

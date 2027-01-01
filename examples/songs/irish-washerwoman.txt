@@ -9,365 +9,365 @@ set kick level=-5
 set snare level=-4
 set floor level=-4
 set bass level=-5
-set guitar drive=0 level=2
+set guitar drive=0 pickup=0.3
 set hihat pedal=0.95
 
 bar 1/8 330 "pickup"
-guitar D4:6 C4:6
+guitar D4:4 C4:4
 
 bar 6/8 "first part"
 floor 5 | . | 2 | 4 | . | 2
 bass G1:8 | - | . | D2:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | D3:8 | G3:6 | G3:6
+guitar B3:6 | G3:4 | G3:4 | D3:5 | G3:4 | G3:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass G1:8 | - | . | B1:7 | - | .
-guitar B3:9 | G3:6 | B3:6 | D4:8 | C4:6 | B3:6
+guitar B3:6 | G3:4 | B3:4 | D4:5 | C4:4 | B3:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass D2:8 | - | . | A1:7 | - | .
-guitar C4:9 | A3:6 | A3:6 | F#3:8 | A3:6 | A3:6
+guitar C4:6 | A3:4 | A3:4 | F#3:5 | A3:4 | A3:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass D2:8 | - | . | F#1:7 | - | .
-guitar C4:9 | A3:6 | C4:6 | E4:8 | D4:6 | C4:6
+guitar C4:6 | A3:4 | C4:4 | E4:5 | D4:4 | C4:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass G1:8 | - | . | D2:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | D3:8 | G3:6 | G3:6
+guitar B3:6 | G3:4 | G3:4 | D3:5 | G3:4 | G3:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass G1:8 | - | . | B1:7 | - | .
-guitar B3:9 | G3:6 | B3:6 | D4:8 | C4:6 | B3:6
+guitar B3:6 | G3:4 | B3:4 | D4:5 | C4:4 | B3:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass D2:8 | - | . | D2:7 | - | .
-guitar C4:9 | B3:6 | C4:6 | A3:8 | D4:6 | C4:6
+guitar C4:6 | B3:4 | C4:4 | A3:5 | D4:4 | C4:4
 bar
 floor 5 | . | 2 | 4 | 3 | 4
 bass G1:8 | - | . | G1:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | G3:8 | - | D4:6 C4:6
+guitar B3:6 | G3:4 | G3:4 | G3:5 | - | D4:4 C4:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass G1:8 | - | . | D2:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | D3:8 | G3:6 | G3:6
+guitar B3:6 | G3:4 | G3:4 | D3:5 | G3:4 | G3:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass G1:8 | - | . | B1:7 | - | .
-guitar B3:9 | G3:6 | B3:6 | D4:8 | C4:6 | B3:6
+guitar B3:6 | G3:4 | B3:4 | D4:5 | C4:4 | B3:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass D2:8 | - | . | A1:7 | - | .
-guitar C4:9 | A3:6 | A3:6 | F#3:8 | A3:6 | A3:6
+guitar C4:6 | A3:4 | A3:4 | F#3:5 | A3:4 | A3:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass D2:8 | - | . | F#1:7 | - | .
-guitar C4:9 | A3:6 | C4:6 | E4:8 | D4:6 | C4:6
+guitar C4:6 | A3:4 | C4:4 | E4:5 | D4:4 | C4:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass G1:8 | - | . | D2:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | D3:8 | G3:6 | G3:6
+guitar B3:6 | G3:4 | G3:4 | D3:5 | G3:4 | G3:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass G1:8 | - | . | B1:7 | - | .
-guitar B3:9 | G3:6 | B3:6 | D4:8 | C4:6 | B3:6
+guitar B3:6 | G3:4 | B3:4 | D4:5 | C4:4 | B3:4
 bar
 floor 5 | . | 2 | 4 | . | 2
 bass D2:8 | - | . | D2:7 | - | .
-guitar C4:9 | B3:6 | C4:6 | A3:8 | D4:6 | C4:6
+guitar C4:6 | B3:4 | C4:4 | A3:5 | D4:4 | C4:4
 bar
 floor 5 | . | 2 | 4 | 3 | 4
 bass G1:8 | - | . | G1:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | G3:8 | - | G4:6
+guitar B3:6 | G3:4 | G3:4 | G3:5 | - | G4:4
 
 bar "second part"
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass G1:8 | - | . | D2:7 | - | .
-guitar G4:9 | D4:6 | G4:6 | G4:8 | D4:6 | G4:6
+guitar G4:6 | D4:4 | G4:4 | G4:5 | D4:4 | G4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass G1:8 | - | . | B1:7 | - | .
-guitar G4:9 | D4:6 | G4:6 | B4:8 | A4:6 | G4:6
+guitar G4:6 | D4:4 | G4:4 | B4:5 | A4:4 | G4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass D2:8 | - | . | A1:7 | - | .
-guitar F#4:9 | D4:6 | F#4:6 | F#4:8 | D4:6 | F#4:6
+guitar F#4:6 | D4:4 | F#4:4 | F#4:5 | D4:4 | F#4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass D2:8 | - | . | F#1:7 | - | .
-guitar F#4:9 | D4:6 | F#4:6 | A4:8 | G4:6 | F#4:6
+guitar F#4:6 | D4:4 | F#4:4 | A4:5 | G4:4 | F#4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass C2:8 | - | . | B1:7 | - | .
-guitar E4:9 | G4:6 | G4:6 | D4:8 | G4:6 | G4:6
+guitar E4:6 | G4:4 | G4:4 | D4:5 | G4:4 | G4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass A1:8 | - | . | G1:7 | - | .
-guitar C4:9 | G4:6 | G4:6 | B3:8 | G4:6 | G4:6
+guitar C4:6 | G4:4 | G4:4 | B3:5 | G4:4 | G4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass D2:8 | - | . | D2:7 | - | .
-guitar C4:9 | A3:6 | C4:6 | A3:8 | D4:6 | C4:6
+guitar C4:6 | A3:4 | C4:4 | A3:5 | D4:4 | C4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass G1:8 | - | . | G1:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | G3:8 | - | G4:6
+guitar B3:6 | G3:4 | G3:4 | G3:5 | - | G4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass G1:8 | - | . | D2:7 | - | .
-guitar G4:9 | D4:6 | G4:6 | G4:8 | D4:6 | G4:6
+guitar G4:6 | D4:4 | G4:4 | G4:5 | D4:4 | G4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass G1:8 | - | . | B1:7 | - | .
-guitar G4:9 | D4:6 | G4:6 | B4:8 | A4:6 | G4:6
+guitar G4:6 | D4:4 | G4:4 | B4:5 | A4:4 | G4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass D2:8 | - | . | A1:7 | - | .
-guitar F#4:9 | D4:6 | F#4:6 | F#4:8 | D4:6 | F#4:6
+guitar F#4:6 | D4:4 | F#4:4 | F#4:5 | D4:4 | F#4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass D2:8 | - | . | F#1:7 | - | .
-guitar F#4:9 | D4:6 | F#4:6 | A4:8 | G4:6 | F#4:6
+guitar F#4:6 | D4:4 | F#4:4 | A4:5 | G4:4 | F#4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass C2:8 | - | . | B1:7 | - | .
-guitar E4:9 | G4:6 | G4:6 | D4:8 | G4:6 | G4:6
+guitar E4:6 | G4:4 | G4:4 | D4:5 | G4:4 | G4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass A1:8 | - | . | G1:7 | - | .
-guitar C4:9 | G4:6 | G4:6 | B3:8 | G4:6 | G4:6
+guitar C4:6 | G4:4 | G4:4 | B3:5 | G4:4 | G4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass D2:8 | - | . | D2:7 | - | .
-guitar C4:9 | A3:6 | C4:6 | A3:8 | D4:6 | C4:6
+guitar C4:6 | A3:4 | C4:4 | A3:5 | D4:4 | C4:4
 bar
 kick 6 | . | . | 6 | . | .
 floor 4 | . | 2 | 3 | . | 2
 hihat . | . | 4 | . | . | 4
 bass G1:8 | - | . | G1:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | G3:8 | - | D4:6 C4:6
+guitar B3:6 | G3:4 | G3:4 | G3:5 | - | D4:4 C4:4
 
 bar "first part again"
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | D2:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | D3:8 | G3:6 | G3:6
+guitar B3:6 | G3:4 | G3:4 | D3:5 | G3:4 | G3:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | B1:7 | - | .
-guitar B3:9 | G3:6 | B3:6 | D4:8 | C4:6 | B3:6
+guitar B3:6 | G3:4 | B3:4 | D4:5 | C4:4 | B3:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | A1:7 | - | .
-guitar C4:9 | A3:6 | A3:6 | F#3:8 | A3:6 | A3:6
+guitar C4:6 | A3:4 | A3:4 | F#3:5 | A3:4 | A3:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | F#1:7 | - | .
-guitar C4:9 | A3:6 | C4:6 | E4:8 | D4:6 | C4:6
+guitar C4:6 | A3:4 | C4:4 | E4:5 | D4:4 | C4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | D2:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | D3:8 | G3:6 | G3:6
+guitar B3:6 | G3:4 | G3:4 | D3:5 | G3:4 | G3:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | B1:7 | - | .
-guitar B3:9 | G3:6 | B3:6 | D4:8 | C4:6 | B3:6
+guitar B3:6 | G3:4 | B3:4 | D4:5 | C4:4 | B3:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | D2:7 | - | .
-guitar C4:9 | B3:6 | C4:6 | A3:8 | D4:6 | C4:6
+guitar C4:6 | B3:4 | C4:4 | A3:5 | D4:4 | C4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | 4 | 5 | 6
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | G1:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | G3:8 | - | D4:6 C4:6
+guitar B3:6 | G3:4 | G3:4 | G3:5 | - | D4:4 C4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | D2:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | D3:8 | G3:6 | G3:6
+guitar B3:6 | G3:4 | G3:4 | D3:5 | G3:4 | G3:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | B1:7 | - | .
-guitar B3:9 | G3:6 | B3:6 | D4:8 | C4:6 | B3:6
+guitar B3:6 | G3:4 | B3:4 | D4:5 | C4:4 | B3:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | A1:7 | - | .
-guitar C4:9 | A3:6 | A3:6 | F#3:8 | A3:6 | A3:6
+guitar C4:6 | A3:4 | A3:4 | F#3:5 | A3:4 | A3:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | F#1:7 | - | .
-guitar C4:9 | A3:6 | C4:6 | E4:8 | D4:6 | C4:6
+guitar C4:6 | A3:4 | C4:4 | E4:5 | D4:4 | C4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | D2:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | D3:8 | G3:6 | G3:6
+guitar B3:6 | G3:4 | G3:4 | D3:5 | G3:4 | G3:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | B1:7 | - | .
-guitar B3:9 | G3:6 | B3:6 | D4:8 | C4:6 | B3:6
+guitar B3:6 | G3:4 | B3:4 | D4:5 | C4:4 | B3:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | D2:7 | - | .
-guitar C4:9 | B3:6 | C4:6 | A3:8 | D4:6 | C4:6
+guitar C4:6 | B3:4 | C4:4 | A3:5 | D4:4 | C4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | 4 | 5 | 6
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | G1:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | G3:8 | - | G4:6
+guitar B3:6 | G3:4 | G3:4 | G3:5 | - | G4:4
 
 bar "second part again"
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | D2:7 | - | .
-guitar G4:9 | D4:6 | G4:6 | G4:8 | D4:6 | G4:6
+guitar G4:6 | D4:4 | G4:4 | G4:5 | D4:4 | G4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | B1:7 | - | .
-guitar G4:9 | D4:6 | G4:6 | B4:8 | A4:6 | G4:6
+guitar G4:6 | D4:4 | G4:4 | B4:5 | A4:4 | G4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | A1:7 | - | .
-guitar F#4:9 | D4:6 | F#4:6 | F#4:8 | D4:6 | F#4:6
+guitar F#4:6 | D4:4 | F#4:4 | F#4:5 | D4:4 | F#4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | F#1:7 | - | .
-guitar F#4:9 | D4:6 | F#4:6 | A4:8 | G4:6 | F#4:6
+guitar F#4:6 | D4:4 | F#4:4 | A4:5 | G4:4 | F#4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass C2:8 | - | . | B1:7 | - | .
-guitar E4:9 | G4:6 | G4:6 | D4:8 | G4:6 | G4:6
+guitar E4:6 | G4:4 | G4:4 | D4:5 | G4:4 | G4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass A1:8 | - | . | G1:7 | - | .
-guitar C4:9 | G4:6 | G4:6 | B3:8 | G4:6 | G4:6
+guitar C4:6 | G4:4 | G4:4 | B3:5 | G4:4 | G4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | D2:7 | - | .
-guitar C4:9 | A3:6 | C4:6 | A3:8 | D4:6 | C4:6
+guitar C4:6 | A3:4 | C4:4 | A3:5 | D4:4 | C4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | 4 | 5 | 6
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | G1:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | G3:8 | - | G4:6
+guitar B3:6 | G3:4 | G3:4 | G3:5 | - | G4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | D2:7 | - | .
-guitar G4:9 | D4:6 | G4:6 | G4:8 | D4:6 | G4:6
+guitar G4:6 | D4:4 | G4:4 | G4:5 | D4:4 | G4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass G1:8 | - | . | B1:7 | - | .
-guitar G4:9 | D4:6 | G4:6 | B4:8 | A4:6 | G4:6
+guitar G4:6 | D4:4 | G4:4 | B4:5 | A4:4 | G4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | A1:7 | - | .
-guitar F#4:9 | D4:6 | F#4:6 | F#4:8 | D4:6 | F#4:6
+guitar F#4:6 | D4:4 | F#4:4 | F#4:5 | D4:4 | F#4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | F#1:7 | - | .
-guitar F#4:9 | D4:6 | F#4:6 | A4:8 | G4:6 | F#4:6
+guitar F#4:6 | D4:4 | F#4:4 | A4:5 | G4:4 | F#4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass C2:8 | - | . | B1:7 | - | .
-guitar E4:9 | G4:6 | G4:6 | D4:8 | G4:6 | G4:6
+guitar E4:6 | G4:4 | G4:4 | D4:5 | G4:4 | G4:4
 bar
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass A1:8 | - | . | G1:7 | - | .
-guitar C4:9 | G4:6 | G4:6 | B3:8 | G4:6 | G4:6
+guitar C4:6 | G4:4 | G4:4 | B3:5 | G4:4 | G4:4
 bar 315
 kick 7 | . | . | 7 | . | .
 snare . | . | 5 | . | 2 | 5
 hihat 5 | 3 | 4 | 5 | 3 | 4
 bass D2:8 | - | . | D2:7 | - | .
-guitar C4:9 | A3:6 | C4:6 | A3:8 | D4:6 | C4:6
+guitar C4:6 | A3:4 | C4:4 | A3:5 | D4:4 | C4:4
 bar 270
 kick 8 | . | . | 8 | . | .
-snare . | 4 | 5 | 7 | . | .
+snare . | 5z-5 3z-5 4z+4 3z-6 | 5z+2 5z-1 6z-1 5z+1 | 7 | . | .
 crash . | . | . | 6 | . | .
 bass G1:8 | - | . | G1:7 | - | .
-guitar B3:9 | G3:6 | G3:6 | G3:8 | - | .
+guitar B3:6 | G3:4 | G3:4 | G3:5 | - | .
 bar "ringing" x3

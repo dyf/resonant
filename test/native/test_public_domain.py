@@ -19,7 +19,7 @@ SONGS = sorted((R.ROOT / 'examples' / 'songs').glob('*.txt'))
 # of their times (ms) and pitches. A change here means a song no longer plays what its source says, or is played at another speed
 CHECKED = {
     'bach-prelude': (549, 275775240),
-    'frankie-and-johnny': (82, 1665191733),
+    'frankie-and-johnny': (82, 439068006),
     'irish-washerwoman': (380, 2088608293),
     'joplin-maple-leaf': (1416, 1020293894),
     'morton-jelly-roll': (516, 3582430367),

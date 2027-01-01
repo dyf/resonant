@@ -556,7 +556,7 @@ void DrumSim::rebuild(const DrumModelMsg &d) {
 void DrumSim::strike(const DrumStroke &s, DrumEngine &k) {
   if (s.kin) k.setKin(*s.kin);
   if (s.top) k.setTop(*s.top);
-  k.stroke(s.v, s.hold);
+  k.stroke(s.v, s.hold, s.buzz);
 }
 
 std::span<const float> DrumSim::produce(unsigned n) {

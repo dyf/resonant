@@ -18,6 +18,8 @@ namespace resonant {
 namespace {
 
 constexpr float EPS = 1e-12f;
+constexpr float SETTLED = 0.01f;   // s: a buzzing stick that lies on the head this long is done, and lifted off
+constexpr float GRAVITY = 9.81f;
 
 /** The heads' modes, as the loops want them: tables, motion, pushes. */
 struct Modes {
@@ -87,6 +89,40 @@ template <bool BATTER, bool MIC> inline Heard headEnd(const Modes &m, unsigned f
   return {w, x};
 }
 
+/** The force between a stick and the head a step on: d0 how deep it would be without any, give how that eases it, Fc and dprev
+ *  the force and the depth a step ago. */
+inline float touch(const DrumState &S, float h, float d0, float give, float Fc, float dprev) {
+  float P = 0;
+  if (d0 > 0) {
+    float lo = 0, hi = d0 / give;
+    P = Fc > 0 && Fc < hi ? Fc : 0.5f * hi;
+    for (unsigned turn = 0; turn < 30; turn++) {
+      const float d = d0 - give * P, rate = (d - dprev) / h, dp = power(most(d, 1e-30f), S.pb - 1.0f);
+      const float damp = most(0.0f, 1.0f + S.lb * rate), off = P - S.Kb * dp * d * damp;
+      (off > 0 ? hi : lo) = P;
+      float to = P - off / (1.0f + S.Kb * (S.pb * dp * damp + dp * d * S.lb / h) * give);
+      if (!(to > lo && to < hi)) to = 0.5f * (lo + hi);
+      const float by = size(to - P), near = 1e-6f * P + 1e-9f;
+      P = to;
+      if (by <= near) break;
+    }
+  }
+  return P;
+}
+
+/** What presses a buzzing stick (mb kg, at z) to the head: the fingers, which hold it there as a spring does, so that it bounces as
+ *  often low as high (its weight the hand bears); or, lifted (buzz -1), as much as its weight, the other way. */
+inline float pressed(const DrumParams &P, float buzz, float z, float mb) {
+  return buzz > 0 ? -float(P.buzz[1]) * z : -mb * GRAVITY;
+}
+
+/** A buzzing stick's hand: it lifts the stick once it only lies there, and has it back m off the head. */
+inline void bounced(float &zb, float &vb, float &buzz, float &rest, float P, float h, float back) {
+  rest = P > 0 ? rest + h : 0.0f;
+  if (rest > SETTLED) buzz = -1;
+  if (buzz < 0 && zb < -back) buzz = vb = 0;
+}
+
 /** A sample out of a delay line, and another in. */
 inline float through(std::vector<float> &line, unsigned &at, float in) {
   const float out = line[at];
@@ -96,7 +132,7 @@ inline float through(std::vector<float> &line, unsigned &at, float in) {
 }
 
 /** FLOOR: the bottom head is heard too, off the floor (and may have wires on it). */
-template <bool FLOOR> void steps(const DrumModel &K, DrumState &S, unsigned n, float *__restrict insides, float *__restrict fronts) {
+template <bool FLOOR, bool BUZZ> void steps(const DrumModel &K, DrumState &S, unsigned n, float *__restrict insides, float *__restrict fronts) {
   const Modes m{K.K1.data(), K.K2.data(), K.UD.data(), K.UDH.data(), K.VOL.data(), K.LAM.data(), S.KIN.data(), S.TOP.data(), S.TOS.data(),
                 S.u.data(), S.up.data(), S.F.data()};
   float *__restrict F = S.F.data(), *__restrict q = S.q.data(), *__restrict qp = S.qp.data(), *__restrict z = S.z.data();
@@ -107,7 +143,7 @@ template <bool FLOOR> void steps(const DrumModel &K, DrumState &S, unsigned n, f
   const unsigned Mb = K.Mb, M = K.M, NC = K.NC;
   const float h = float(K.h), stretch = float(K.stretch), beta[2] = {float(K.betaB * K.h * K.h), float(K.betaR * K.h * K.h)};
   const float Mm = float(K.room.Mm), Rm = float(K.room.Rm), Mf = float(K.room.Mf), Rf = float(K.room.Rf), Cf = float(K.room.Cf);
-  const float mb = float(K.beaterMass), leg = float(K.P.leg), back = float(K.P.back);
+  const float mb = float(K.beaterMass), leg = float(K.P.leg), back = float(K.P.back), hand = float(K.P.buzz[2]);
   const float micKeep = float(1 / (1 + 2 * std::numbers::pi * K.P.micCut * K.h)), shade = float(1 / (1 + K.P.a / C_AIR / K.h));
   const bool wired = K.wires.has_value();
   DrumState::Moving &o = S.now;
@@ -142,33 +178,67 @@ template <bool FLOOR> void steps(const DrumModel &K, DrumState &S, unsigned n, f
     // how hard each head's stretching pulls it back (below); the heads a step on without that or the beater
     const auto back2 = [&](unsigned a, float G) { return 4.0f * beta[a] * G / __builtin_sqrtf(2.0f * (beta[a] * G * G + EPS)); };
     const float c[2] = {back2(0, batter.G), back2(1, reso.G)};
-    const Alone A = headAlone<true>(m, 0, Mb, pr[0], c[0]), R = headAlone<false>(m, Mb, M, pr[1], c[1]);
+    Alone A = headAlone<true>(m, 0, Mb, pr[0], c[0]), R = headAlone<false>(m, Mb, M, pr[1], c[1]);
 
     // the beater: F = K d^p (1 + lam d'), d how far it is into the head, both at the step's end: d(F) = d0 - give F (Newton's steps,
     // kept between what is too little and what is too much), so a stiff face on a tight head cannot destabilise the step
-    const float on = o.hold + o.push, d0 = o.zb + h * o.vb + h * h * on / mb - A.hit, give = A.gives + h * h / mb;
-    float P = 0;
-    if (d0 > 0) {
-      float lo = 0, hi = d0 / give;
-      P = o.Fc > 0 && o.Fc < hi ? o.Fc : 0.5f * hi;
-      for (unsigned turn = 0; turn < 30; turn++) {
-        const float d = d0 - give * P, rate = (d - o.dprev) / h, dp = power(most(d, 1e-30f), S.pb - 1.0f);
-        const float damp = most(0.0f, 1.0f + S.lb * rate), off = P - S.Kb * dp * d * damp;
-        (off > 0 ? hi : lo) = P;
-        float to = P - off / (1.0f + S.Kb * (S.pb * dp * damp + dp * d * S.lb / h) * give);
-        if (!(to > lo && to < hi)) to = 0.5f * (lo + hi);
-        const float by = size(to - P), near = 1e-6f * P + 1e-9f;
-        P = to;
-        if (by <= near) break;
+    const float on = BUZZ && o.buzz != 0 ? pressed(K.P, o.buzz, o.zb, mb) : o.hold + o.push, d0 = o.zb + h * o.vb + h * h * on / mb - A.hit, give = A.gives + h * h / mb;
+    float P = 0, P2 = 0, across = 0;
+    if constexpr (BUZZ) P = touch(S, h, d0, give, o.Fc, o.dprev);
+    else {   // the same as touch: here the compiler rounds it as it always has
+      if (d0 > 0) {
+        float lo = 0, hi = d0 / give;
+        P = o.Fc > 0 && o.Fc < hi ? o.Fc : 0.5f * hi;
+        for (unsigned turn = 0; turn < 30; turn++) {
+          const float d = d0 - give * P, rate = (d - o.dprev) / h, dp = power(most(d, 1e-30f), S.pb - 1.0f);
+          const float damp = most(0.0f, 1.0f + S.lb * rate), off = P - S.Kb * dp * d * damp;
+          (off > 0 ? hi : lo) = P;
+          float to = P - off / (1.0f + S.Kb * (S.pb * dp * damp + dp * d * S.lb / h) * give);
+          if (!(to > lo && to < hi)) to = 0.5f * (lo + hi);
+          const float by = size(to - P), near = 1e-6f * P + 1e-9f;
+          P = to;
+          if (by <= near) break;
+        }
       }
     }
+    if constexpr (BUZZ) if (o.other.buzz != 0) {   // the other hand's stick still bounces: each is in the other's way, so they take turns until they agree
+      DrumState::Stick &x = o.other;
+      const float *__restrict OTHER = S.OTHER.data();
+      const float push = pressed(K.P, x.buzz, x.zb, mb);
+      float hit = 0, gives = 0, shared = 0;
+      SIDE_BY_SIDE
+      for (unsigned i = 0; i < Mb; i++) {
+        const float w = m.UDH[i] * OTHER[i];
+        hit += OTHER[i] * F[i];
+        gives += OTHER[i] * w;
+        across += m.KIN[i] * w;
+        shared += c[0] * m.LAM[i] * u[i] * w;
+      }
+      const float d2 = x.zb + h * x.vb + h * h * push / mb - hit, give2 = gives + h * h / mb;
+      for (unsigned turn = 0; turn < 12; turn++) {
+        const float was = P2;
+        P2 = touch(S, h, d2 - across * P, give2, x.Fc, x.dprev);
+        if (P2 == was) break;
+        P = touch(S, h, d0 - across * P2, give, o.Fc, o.dprev);
+      }
+      x.Fc = P2;
+      x.dprev = d2 - across * P - give2 * P2;
+      x.vb += (push - P2 - (x.buzz > 0 ? least(hand, mb / h) * x.vb : 0.0f)) / mb * h;
+      x.zb += x.vb * h;
+      bounced(x.zb, x.vb, x.buzz, x.rest, P2, h, back);
+      SIDE_BY_SIDE
+      for (unsigned i = 0; i < Mb; i++) F[i] += m.UDH[i] * OTHER[i] * P2;
+      A.pull += shared * P2;
+    }
     o.Fc = P;
-    o.dprev = d0 - give * P;
+    if constexpr (BUZZ) o.dprev = d0 - across * P2 - give * P;
+    else o.dprev = d0 - give * P;
     // the leg behind it takes no more in a step than the beater's motion (mb/h), and catches it back m off the head
-    const float drag = o.hold > 0 ? least(150.0f, mb / h) * o.vb : o.push > 0 ? least(leg, mb / h) * o.vb : 0.0f;
+    const float drag = o.hold > 0 ? least(150.0f, mb / h) * o.vb : BUZZ && o.buzz > 0 ? least(hand, mb / h) * o.vb : o.push > 0 ? least(leg, mb / h) * o.vb : 0.0f;
     o.vb += (on - P - drag) / mb * h;
     o.zb += o.vb * h;
-    if (o.hold == 0 && o.zb < -back && o.vb < 0) o.vb = 0;
+    if (BUZZ && o.buzz != 0) bounced(o.zb, o.vb, o.buzz, o.rest, P, h, back);
+    else if (o.hold == 0 && o.zb < -back && o.vb < 0) o.vb = 0;
 
     // each head's stretching: V = beta G^2, r ~ sqrt(2 V) carried as its own state, so its energy can only fall however hard it is
     // hit; the skin resists being stretched too (stretch = 1 + 2 s / h), solved with the step
@@ -225,15 +295,24 @@ template <bool FLOOR> void steps(const DrumModel &K, DrumState &S, unsigned n, f
 }  // namespace
 
 void drumSteps(const DrumModel &K, DrumState &S, unsigned n, float *inside, float *front) {
-  if (K.wires || K.floorDelay > 0) steps<true>(K, S, n, inside, front);
-  else steps<false>(K, S, n, inside, front);
+  const bool floor = K.wires || K.floorDelay > 0;   // (a plain stroke's step is its own, so that buzzing ones change nothing of it)
+  if (S.now.buzz != 0 || S.now.other.buzz != 0) floor ? steps<true, true>(K, S, n, inside, front) : steps<false, true>(K, S, n, inside, front);
+  else floor ? steps<true, false>(K, S, n, inside, front) : steps<false, false>(K, S, n, inside, front);
 }
 
-void drumStroke(const DrumModel &K, DrumState &S, float v, float hold) {
+void drumStroke(const DrumModel &K, DrumState &S, float v, float hold, bool buzz) {
   DrumState::Moving &o = S.now;
+  if (o.buzz != 0 && v > 0) {   // the other hand strikes: this stick bounces on, where it was (DrumEngine::setKin)
+    if (S.OTHER.size() != S.KIN.size()) S.OTHER = S.KIN;
+    o.other = {o.zb, o.vb, o.dprev, o.Fc, o.buzz, o.rest};
+    o.Fc = 0;
+    o.zb = -1;   // (from wherever the new one is: below)
+  }
   o.vb = v;
   o.hold = hold;
-  if (v > 0) o.push = float(K.P.foot);
+  if (v > 0) o.push = buzz ? 0.0f : float(K.P.foot);
+  o.buzz = buzz ? 1.0f : 0.0f;
+  o.rest = 0;
   float at = 0;
   const float *__restrict KIN = S.KIN.data(), *__restrict u = S.u.data();
   for (unsigned i = 0; i < K.Mb; i++) at += KIN[i] * u[i];

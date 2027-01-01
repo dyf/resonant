@@ -297,6 +297,7 @@ struct DrumStroke {
   double v, hold = 0;
   std::shared_ptr<const std::vector<float>> kin, top;
   std::optional<double> at;
+  bool buzz = false;   // pressed, and left to bounce
 };
 struct DrumRelease {};
 struct DrumBeater {

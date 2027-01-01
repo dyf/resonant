@@ -76,6 +76,8 @@ void DrumEngine::setModel(std::shared_ptr<const DrumModel> m) {
     s_->qp = old->qp;
   }
   s_->now = old->now;
+  if (was->KIN == model_->KIN) s_->OTHER = old->OTHER;
+  else s_->now.other = {};   // (its place on the new heads isn't known)
   if (was->wires && model_->wires) {   // the wires go on as they lie
     s_->w0 = old->w0;
     s_->w1 = old->w1;
@@ -162,7 +164,9 @@ void DrumEngine::setBeater(const Beater &b) {
 }
 
 void DrumEngine::setKin(std::span<const float> w) {
-  if (model_ && w.size() == model_->M) s_->KIN.assign(w.begin(), w.end());
+  if (!model_ || w.size() != model_->M) return;
+  if (s_->now.buzz != 0) s_->OTHER = s_->KIN;   // (a stick still bouncing stays where it is)
+  s_->KIN.assign(w.begin(), w.end());
 }
 
 void DrumEngine::setTop(std::span<const float> w) {
@@ -192,7 +196,7 @@ void DrumEngine::setOutside(const Outside &o) {
   if (model_) setBeater(*beater_);
 }
 
-void DrumEngine::stroke(double v, double hold) { touches_ = {{true, v, hold}}; }
+void DrumEngine::stroke(double v, double hold, bool buzz) { touches_ = {{true, v, hold, buzz}}; }
 void DrumEngine::release() { touches_.push_back({false}); }
 bool DrumEngine::holding() const {
   if (!model_) return false;
@@ -222,7 +226,7 @@ std::pair<std::span<const float>, std::span<const float>> DrumEngine::run(unsign
   inside_.resize(n);
   front_.resize(n);
   for (const Touch &t : touches_) {
-    if (t.stroke) drumStroke(*model_, *s_, float(t.v), float(t.hold));
+    if (t.stroke) drumStroke(*model_, *s_, float(t.v), float(t.hold), t.buzz);
     else s_->now.hold = 0;
   }
   touches_.clear();

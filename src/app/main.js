@@ -344,7 +344,7 @@ $('midi').addEventListener('click', async () => {
 const player = new Player({
   now: () => audio.now, delay: () => clock.delay, piano: (piece) => piece === PIANO,
   gesture: ({ t, piece, ...e }, at) => {
-    if (e.gesture === 'strike' && !e.u) return session.play(piece, e.vel ?? 1, at, e.where);
+    if (e.gesture === 'strike' && !e.u) return session.play(piece, e.vel ?? 1, at, e.where, e.buzz);
     if (e.gesture === 'strike') e.vel ??= 1;
     if (e.gesture === 'press') e.u ??= [0, 0];
     if (e.gesture === 'chord' && e.on) e.name ??= chordName(e.frets);

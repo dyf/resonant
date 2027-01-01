@@ -206,12 +206,12 @@ API int pg_perform(Page *p, const char *piece, const char *json) {
   });
   return r;
 }
-/** A piece struck where its player lands (where: hasWhere ? [x, y] : its own); at < 0: now. */
-API int pg_play(Page *p, const char *piece, double vel, double at, int hasWhere, double x, double y) {
+/** A piece struck where its player lands (where: hasWhere ? [x, y] : its own); at < 0: now; buzz: the stick left to bounce. */
+API int pg_play(Page *p, const char *piece, double vel, double at, int hasWhere, double x, double y, int buzz) {
   int r = -1;
   guard([&] {
     r = p->session.play(piece, vel, at < 0 ? std::nullopt : std::optional<double>(at),
-                        hasWhere ? std::optional<std::array<double, 2>>(std::array<double, 2>{x, y}) : std::nullopt)
+                        hasWhere ? std::optional<std::array<double, 2>>(std::array<double, 2>{x, y}) : std::nullopt, buzz != 0)
             ? 1
             : 0;
   });

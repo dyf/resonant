@@ -186,11 +186,11 @@ export class Band {
     return v;
   }
   /** A piece struck where its player lands (where: a place of the player's own), scattered a little. */
-  async play(piece, vel, at, where) {
+  async play(piece, vel, at, where, buzz = false) {
     const v = await this.voiceFor(piece);
     if (!v) return null;
     this.now();
-    const r = this.E.call('pg_play', this.p, piece, vel, at ?? -1, where ? 1 : 0, where?.[0] ?? 0, where?.[1] ?? 0);
+    const r = this.E.call('pg_play', this.p, piece, vel, at ?? -1, where ? 1 : 0, where?.[0] ?? 0, where?.[1] ?? 0, buzz ? 1 : 0);
     this.route();
     return r > 0 ? v : null;
   }

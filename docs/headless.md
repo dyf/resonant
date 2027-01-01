@@ -114,7 +114,7 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
 
 | gesture | played on | fields |
 |---|---|---|
-| `strike` | drums, cymbals | `vel` 0 to 1 (1 if not given); `where` [x, y]: near that spot, scattered; or `u` [x, y]: exactly there (the centre is [0, 0], the rim 1 from it) |
+| `strike` | drums, cymbals | `vel` 0 to 1 (1 if not given); `where` [x, y]: near that spot, scattered; or `u` [x, y]: exactly there (the centre is [0, 0], the rim 1 from it); `buzz` (the snare's): the stick is pressed into the head and left to bounce |
 | `press` | drums, cymbals | `on`: a finger rests at `u`, or lifts; `rub` 0 to 1: how fast it moves |
 | `pedal` | hi-hat | `value` 0 (open) to 1 (closed); `fast`, `follow`: how quickly the rod goes there |
 | `pedal` | piano | `value` 0 (up) to 1 (down): the right pedal goes part way too; `which`: `sustain` (if not given), `sostenuto` or `soft` |

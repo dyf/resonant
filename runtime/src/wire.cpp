@@ -134,7 +134,7 @@ template <class A> void io(A &a, DrumParams &x) {
   a(x.a, x.L, x.sigB, x.sigR, x.HB, x.HR, x.E, x.nu, x.fB, x.fR, x.portR, x.portX, x.fmaxB, x.fmaxR, x.fmaxCav, x.beatX,
     x.beatRad, x.t60, x.hfDb, x.cavQ, x.portQ, x.strikeAt, x.keep, x.maxModes, x.beaterMass, x.mic, x.radOff, x.topMic,
     x.frontDist, x.whole, x.lugSpread, x.lugTurn, x.mount, x.hfLevel, x.friction,
-    x.airMass, x.t60R, x.portLoss, x.direct, x.foot, x.leg, x.back, x.micCut, x.airLoss, x.pillow, x.floor, x.wires);
+    x.airMass, x.t60R, x.portLoss, x.direct, x.foot, x.leg, x.back, x.micCut, x.airLoss, x.pillow, x.floor, x.wires, x.buzz);
 }
 template <class A> void io(A &a, HeadMode &x) { a(x.head, x.m, x.j, x.w, x.norm, x.Jm1, x.kin, x.reach, x.lam, x.vol, x.sg); }
 template <class A> void io(A &a, AirMode &x) { a(x.m, x.s, x.p, x.w, x.Js, x.sk, x.sg); }
@@ -155,7 +155,7 @@ template <class A> void io(A &a, DrumShow &x) { a(x.display, x.ix, x.scale, x.NN
 template <class A> void io(A &a, Beater &x) { a(x.K, x.p, x.lam); }
 template <class A> void io(A &a, Outside &x) { a(x.front, x.top); }
 template <class A> void io(A &a, DrumModelMsg &x) { a(x.model, x.beater, x.gain, x.display, x.again); }
-template <class A> void io(A &a, DrumStroke &x) { a(x.v, x.hold, x.kin, x.top, x.at); }
+template <class A> void io(A &a, DrumStroke &x) { a(x.v, x.hold, x.kin, x.top, x.at, x.buzz); }
 template <class A> void io(A &, DrumRelease &) {}
 template <class A> void io(A &a, DrumBeater &x) { a(x.beater); }
 template <class A> void io(A &a, DrumMic &x) { a(x.mic, x.gain, x.outside); }

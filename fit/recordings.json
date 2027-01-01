@@ -109,6 +109,42 @@
    "blob": "df63fba7a1c444121b94a4d15371005eee250489",
    "about": "snare, the kit's layer 34, over the kit"
   },
+  "snare-buzz-4": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snare/oh_snare_buzz_vl4.flac",
+   "blob": "4c1f262ab70546ef8431bd86b6b5b71a4b9e1f25",
+   "about": "a buzz on the snare, the kit's layer 4 of 12, over the kit"
+  },
+  "snare-buzz-5": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snare/oh_snare_buzz_vl5.flac",
+   "blob": "446fa479579a2a02e1bc624eaceda1b2bac260c5",
+   "about": "a buzz on the snare, the kit's layer 5 of 12, over the kit"
+  },
+  "snare-buzz-8": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snare/oh_snare_buzz_vl8.flac",
+   "blob": "7edfd49ee9b70267eeddd225684088b8e9b84728",
+   "about": "a buzz on the snare, the kit's layer 8 of 12, over the kit"
+  },
+  "snare-buzz-9": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snare/oh_snare_buzz_vl9.flac",
+   "blob": "74556e3ca0b6157d16f04cfed2f6f01acc8a443c",
+   "about": "a buzz on the snare, the kit's layer 9 of 12, over the kit"
+  },
+  "snare-buzz-11": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snare/oh_snare_buzz_vl11.flac",
+   "blob": "a01374229cf37b956cc59b0f85ef4a920a4dab3f",
+   "about": "a buzz on the snare, the kit's layer 11 of 12, over the kit"
+  },
+  "snare-buzz-12": {
+   "source": "virtuosity",
+   "path": "Samples/oh/snare/oh_snare_buzz_vl12.flac",
+   "blob": "4b6eea539387e3624c9786a377876ca5f543da59",
+   "about": "a buzz on the snare, the kit's layer 12 of 12, over the kit"
+  },
   "snare-off-4": {
    "source": "virtuosity",
    "path": "Samples/oh/snareoff/oh_snareoff_center_vl4.flac",

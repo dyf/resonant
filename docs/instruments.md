@@ -55,6 +55,10 @@ film (0.06 mm), the air between them, and 20 steel wires lying across the bottom
   its top: at 8 kHz it is a little darker, at 4 clearly so.
 - **The contact** is solved at each step's end for all 560 points together, since a push at one moves the head under the rest: five
   passes, in a quarter of the points at a time by symmetry, on six combinations of the wires' rows that say all 20 of them.
+- **Buzzed strokes** (`5z` in the notation) press the stick into the head and leave it to bounce, which a closed roll is made of.
+  The fingers hold it to the head as a spring does, so that its bounces come as often when they are low as when they are high, and lift
+  it once it lies still. How stiffly they hold it and how they give come from the same drum's recorded buzzes (`physics`' `buzz`). One stick goes on bouncing as the other strikes, so a roll has no gaps;
+  a third stroke takes over the older of the two.
 - **Snares off** lifts the wires away: a high, ringing tom, for about a tenth of the work.
 - **The mic** hangs over the kit, 0.8 m above the head and off to one side, and hears the bottom head's sound (the wires' buzz) off the
   floor, 3.8 ms later (`floorMic`). Close, 6 cm over the head, or a metre in front are the other two.
