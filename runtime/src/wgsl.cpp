@@ -41,7 +41,7 @@ std::vector<std::pair<std::string_view, unsigned>> memory(Kind kind, unsigned G,
   return {{"moved", w.plates * w.cells()}, {"inside", bits}, {"metal", bits},
           {"sum", kind == Kind::cymbal ? std::max(sums, shapeSums) : sums}, {"air", kind == Kind::hihat ? std::max(w.air(), shapeSums) : 0},
           {"shape", shapes}, {"stick", 114}, {"wood", 3 * STICK_SHAPES}, {"foot", 16}, {"weight", 4 * 34}, {"press", 4}, {"flag", 1}, {"known", 1},
-          {"through", corrects ? w.plates * w.cells() : 0}, {"gives", corrects ? 4 : 0}, {"was", corrects ? 4 : 0}};
+          {"through", corrects ? w.plates * w.cells() : 0}, {"gives", 4}, {"was", 4}};
 }
 
 Numbers numbersOf(const KitVoice &v, unsigned WG) {
