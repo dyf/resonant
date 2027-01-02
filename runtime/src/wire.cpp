@@ -178,7 +178,7 @@ template <class A> void io(A &a, StringBendMsg &x) { a(x.s, x.semis, x.vib, x.at
 template <class A> void io(A &a, StringAmpMsg &x) { a(x.amp); }
 
 template <class A> void io(A &a, PianoParams &x) {
-  a(x.spread, x.s0, x.eta, x.Q, x.copper, x.split, x.lean, x.lever, x.longQ, x.behind, x.behindLoss, x.steel);
+  a(x.spread, x.s0, x.ends, x.eta, x.Q, x.copper, x.split, x.lean, x.lever, x.longQ, x.behind, x.behindLoss, x.steel);
   a(x.hammerKg, x.felt, x.feltP, x.at, x.feltLoss, x.width, x.tilt, x.speed, x.knock, x.knockTime, x.knockAt, x.frame);
   a(x.damper, x.land, x.damperAt, x.damperLong, x.board, x.thick, x.stiff, x.rho, x.crown, x.rim, x.boardLoss, x.boardLossHz);
   a(x.bridgeKg, x.bass, x.tenor, x.mic, x.gap);

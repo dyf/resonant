@@ -5,6 +5,7 @@
     overtones  each of the first ten's level against the note's own loudest four, and its pitch: at each microphone by itself,
                for the two together can cancel a tone that either hears well
     falls      how each octave of a note dies away over 3.5 s, against its own beginning
+    whine      how much louder than the recording's an overtone of 1 to 8 kHz still rings, half a second on and later
     loudness   of each stroke as it rings, against others of the same key only: the recordings' hardest stroke of every key was
                brought to the same peak, so they don't tell how loud one key is against another
     releases   how what is left dies away once a key is let go, and how loud it is against the note
@@ -16,15 +17,16 @@ import numpy as np
 from .fits import FAILED, Fit, Judge, Stroke
 from . import recordings
 from .recordings import load
-from .sounds import FS, onset
+from .sounds import FS, ear, onset
 
 SECONDS = 3.6                   # of a note, from its onset
-HAZE, OVERTONES, CENTS, FALLS, LOUD, RELEASE = 1 / 6, 1 / 5, 1 / 4, 1 / 4, 1 / 4, 1 / 5   # what a dB, or a cent, of each counts
+HAZE, OVERTONES, CENTS, FALLS, WHINE, LOUD, RELEASE = 1 / 6, 1 / 5, 1 / 4, 1 / 4, 1 / 4, 1 / 4, 1 / 5   # what a dB, or a cent, of each counts
 BANDS = ((40, 100), (100, 220), (300, 480), (570, 1000), (1000, 2000), (2000, 4000), (4000, 8000))
 TIMES = ((0, .1), (.1, .3), (.3, .8))
 AT = (0, .1, .3, .6, 1.0, 1.6, 2.4, 3.3)
 OCTAVES = tuple(62.5 * 2**i for i in range(9))   # the falls' edges (Hz), and when (s): the middles of fifths of a second
 FALLING = (.15, .4, .7, 1.1, 1.6, 2.3, 3.3)
+LATE = ((.5, .8), (1.0, 1.5))
 AFTER = (0, .05, .1, .2, .3, .5, .7)
 N = 1 << 15
 F = np.fft.rfftfreq(N, 1 / FS)
@@ -101,6 +103,18 @@ def tones(x, stroke: Stroke) -> tuple[np.ndarray, np.ndarray]:
     return hz, level
 
 
+def late(x, stroke: Stroke) -> np.ndarray:
+    """dB against the note's first 0.3 s, as heard: each overtone of 1 to 8 kHz at each of LATE"""
+    f = partials(stroke, 40)
+    out = []
+    for a, b in LATE:
+        z = x[int(a * FS):int(b * FS)]
+        p = (np.abs(np.fft.rfft(z * np.hanning(len(z))[:, None], N, axis=0))**2).mean(1) * ear(F)**2 / len(z)**2
+        out.append([10 * np.log10(p[(F > g * .98) & (F < g * 1.02)].max() + 1e-20) for g in f[(f > 1000) & (f < 8000)]])
+    z = x[:int(.3 * FS)]
+    return np.array(out) - 10 * np.log10((np.abs(np.fft.rfft(z, axis=0))**2 * ear(np.fft.rfftfreq(len(z), 1 / FS))[:, None]**2).sum(0).mean() / len(z)**2 + 1e-20)
+
+
 def _rms(d) -> float:
     return float(np.sqrt(np.nanmean(d**2)))
 
@@ -120,7 +134,7 @@ class KeyJudge(Judge):
             else:
                 two = note(heard[s.name])
                 x = two.mean(1)
-                self.known[s.name] = haze(x, s), floor - _db(x[:int(.3 * FS)]), tones(two, s), self.over_time(x), falls(two)
+                self.known[s.name] = haze(x, s), floor - _db(x[:int(.3 * FS)]), tones(two, s), self.over_time(x), falls(two), late(two, s)
 
     @staticmethod
     def over_time(x) -> np.ndarray:
@@ -135,7 +149,7 @@ class KeyJudge(Judge):
         """a note's parts, dB and cents"""
         two = note(x)
         x = two.mean(1)
-        real, floor, (hz, level), _, fell = self.known[s.name]
+        real, floor, (hz, level), _, fell, rang = self.known[s.name]
         ours = haze(x, s)
         wash = np.where(real > floor, ours - real, np.maximum(0, ours - floor))   # over nothing but the recorder's noise, only too much counts
         f, got = tones(two, s)
@@ -143,10 +157,11 @@ class KeyJudge(Judge):
         off = np.clip(a - np.maximum(b, -45), -30, 30)
         off[(b < -45) & (off < 0)] = 0   # one the real piano hardly has
         cents = np.clip(1200 * np.log2(f / hz), -40, 40)[b > b.max() - 30]
+        over = np.clip(late(two, s) - np.maximum(rang, -75), 0, 30)   # (under that none is heard)
         mine, hiss = falls(two), self.hiss - fell[0]
         mine, fell, loud = mine[1:] - mine[0], fell[1:] - fell[0], fell[0]
-        late = np.where(fell > hiss, mine - fell, np.maximum(0, mine - np.maximum(fell, hiss)))[:, (loud > loud.max() - 45) & (loud > self.hiss + 10)]
-        return {'haze': _rms(np.clip(wash, -25, 25)), 'overtones': _rms(off), 'cents': _rms(cents), 'falls': _rms(np.clip(late, -25, 25))}
+        dies = np.where(fell > hiss, mine - fell, np.maximum(0, mine - np.maximum(fell, hiss)))[:, (loud > loud.max() - 45) & (loud > self.hiss + 10)]
+        return {'haze': _rms(np.clip(wash, -25, 25)), 'overtones': _rms(off), 'cents': _rms(cents), 'falls': _rms(np.clip(dies, -25, 25)), 'whine': _rms(over) if over.size else 0.}
 
     def extra(self, s: Stroke, values: dict[str, float] | None) -> dict[str, float]:
         if s.gesture != 'release':
@@ -158,7 +173,7 @@ class KeyJudge(Judge):
     def hear(self, s: Stroke, two: np.ndarray) -> tuple[float, np.ndarray]:
         """(how far a note is, its loudness over time against the recording's); two: as each microphone hears it"""
         p, x = self.parts(s, two), two.mean(1)
-        return (self.targets[s.name](self._end(x, s.heard)) + HAZE * p['haze'] + OVERTONES * p['overtones'] + CENTS * p['cents'] + FALLS * p['falls'],
+        return (self.targets[s.name](self._end(x, s.heard)) + HAZE * p['haze'] + OVERTONES * p['overtones'] + CENTS * p['cents'] + FALLS * p['falls'] + WHINE * p['whine'],
                 self.over_time(note(x)) - self.known[s.name][3])
 
     def stroke(self, i: int, values: dict[str, float] | None) -> tuple[float, np.ndarray]:

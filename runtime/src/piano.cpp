@@ -206,7 +206,7 @@ void PianoEngine::setModel(const PianoParams &P, std::shared_ptr<const PianoBoar
       slack += lean * lean * mu * L / 3;
       for (unsigned m = 1; m <= n; m++) {
         const double k = m * PI / L, w = k * std::sqrt((T + EI * k * k) / mu);
-        const double dec = P.s0 + P.eta * w / 2 * EI * k * k / (T + EI * k * k) + w / (2 * P.Q) * (key <= WOUND ? P.copper : 1) + airTakes(w / 2 / PI, 2 * std::sqrt(mu / PI / STEEL), mu);
+        const double dec = P.s0 + P.ends * w / 2 * 2 * std::sqrt(EI / T) / L + P.eta * w / 2 * EI * k * k / (T + EI * k * k) + w / (2 * P.Q) * (key <= WOUND ? P.copper : 1) + airTakes(w / 2 / PI, 2 * std::sqrt(mu / PI / STEEL), mu);
         const double share = mu * norm * L * (m % 2 ? 1 : -1) / (m * PI);
         slack -= sq(share * lean);
         out.add(up ? w : w * (1 + P.split), dec, load * (1 - pm::cos(2 * k * x) * sinc(2 * k * half)), norm * pm::sin(k * at * L) * sinc(k * width / 2) * (up ? 1 : P.tilt), share * lean, k);

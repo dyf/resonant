@@ -1,4 +1,4 @@
-"""The grand piano's fit: nine notes across the keyboard, soft and hard, sixteen of middling strength, most on keys between those,
+"""The grand piano's fit: nine notes across the keyboard, soft and hard, two more hard, sixteen of middling strength, most on keys between those,
 and three keys let go; one piano for all of them.
 
 Its strings' pitches, lengths and weights are not searched for: piano_wires.py works them out from the recordings.
@@ -42,11 +42,12 @@ def places(name: str, *ranges: tuple[float, float]) -> tuple[Param, ...]:
 
 PIANO = {'piano': Fit(
     piece='piano', room=ROOM, fade=RING, placed=0, judge='keys',
-    strokes=(*(struck(n, how) for n in ENDS for how in ('soft', 'hard')), *(struck(n, 'mid') for n in (*BETWEEN, 'C2', 'C4', 'A4')), *(released(n) for n in ('D#3', 'C4', 'D#6'))),
+    strokes=(*(struck(n, how) for n in ENDS for how in ('soft', 'hard')), *(struck(n, 'hard') for n in ('A5', 'C6')), *(struck(n, 'mid') for n in (*BETWEEN, 'C2', 'C4', 'A4')), *(released(n) for n in ('D#3', 'C4', 'D#6'))),
     quiet=('piano-F#7-v16', 'piano-C7-v16', 'piano-C7-v4', 'piano-F#7-v4'),
     params=(
         Param('spread', 0.1, 2.0, 'what a tuner leaves between a key\'s strings'),
         Param('loss', 0.001, 0.15, 'the strings\' ends'),
+        Param('ends', 1e-4, 0.1, 'steel rubbing on its bridge pins and its bar'),
         Param('bendLoss', 1e-4, 4e-3, 'steel where it bends'),
         Param('stringQ', 3e3, 5e4, 'steel wire'),
         Param('copper', 1.0, 8.0, 'copper rubbing on steel'),

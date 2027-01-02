@@ -168,7 +168,8 @@ A better score than before is not yet a good sound. So a cymbal's report begins 
 wash are near enough the recording's (`PASS` in `fit/loss.py`), and says it is not ready to be heard where one is not.
 
 A piano has a score of its own (`fit/keys.py`): the loss, and with it what a listener heard wrong while the loss was content.
-These are the wash between a note's tones, each overtone's level and pitch, how each octave dies away over 3.5 s, how loud a
+These are the wash between a note's tones, each overtone's level and pitch, how each octave dies away over 3.5 s, whether an
+overtone rings on where the recording's doesn't (a whine), how loud a
 key's strokes are against one another, and how a key let go dies away. One key is not compared with another for loudness: the
 recordings' hardest stroke of each was brought to the same peak. On the seven sets of clips that were listened to as it was built, before it had the falls and the middling strokes, it fell from 25 to 11, then 8, as they
 were judged better. It didn't tell the last two apart (8.0 and 8.4, the one approved): they differ in their dampers, which those clips

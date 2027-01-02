@@ -146,6 +146,7 @@ const std::vector<PianoField> PIANO = {
     {"loss", "1/s", 0, 100, "what a string loses at every pitch", ONE(s0)},
     {"bendLoss", "", 0, 0.1, "the steel's loss where the string bends", ONE(eta)},
     {"stringQ", "", 50, 1e6, "the steel's loss everywhere, as a Q", ONE(Q)},
+    {"ends", "", 0, 1, "a string's loss factor in the last millimetres at each end, where it bends most", ONE(ends)},
     {"copper", "", 0.1, 30, "the wound strings' loss over a plain one's", ONE(copper)},
     {"steel", "", 0.01, 30, "how stiffly the strings bend over real piano wire: it stretches their overtones", ONE(steel)},
     {"split", "share", 0, 0.05, "how much higher a string is sideways than up and down", ONE(split)},

@@ -667,11 +667,23 @@
    "blob": "365aa2345745b36ce388c30e7cdad1815f953a9d",
    "about": "A5, loudness 10 of 16"
   },
+  "piano-A5-v16": {
+   "source": "salamander",
+   "path": "Samples/A5v16.flac",
+   "blob": "fce284749647ecde3c3ae7e62cb8c52b59482b2f",
+   "about": "A5, loudness 16 of 16"
+  },
   "piano-C6-v10": {
    "source": "salamander",
    "path": "Samples/C6v10.flac",
    "blob": "c15d8b70374cfdc51c261da5810c61c6a87b2171",
    "about": "C6, loudness 10 of 16"
+  },
+  "piano-C6-v16": {
+   "source": "salamander",
+   "path": "Samples/C6v16.flac",
+   "blob": "d9a3c6e69c421f7ee92869a3a4a0577a02c7cb82",
+   "about": "C6, loudness 16 of 16"
   },
   "piano-D#6-v4": {
    "source": "salamander",

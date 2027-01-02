@@ -30,6 +30,7 @@ struct PianoParams {
   // the strings (their pitches, lengths and weights: src/piano_wires.inc)
   double spread = 0.15262;                       // cents: how unalike a key's two or three strings are tuned (standard deviation)
   double s0 = 0.035762;                          // 1/s: what a string loses at every pitch
+  double ends = 0;                               // its loss factor in the last millimetres at each end, where a stiff string bends most
   double eta = 3.6177e-4, Q = 5523.6;            // the steel's loss where the string bends; everywhere
   double steel = 1;                              // how stiffly the strings bend over real piano wire: it stretches their overtones
   double copper = 1.0835;                        // the wound strings' loss over a plain one's
