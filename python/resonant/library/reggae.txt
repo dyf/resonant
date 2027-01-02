@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # One drop in A minor: the kick and side stick on three, the guitar chopping between the beats, a round bass melody.
 set guitar drive=0 tone=0.6
 set bass tone=0.1 pickup=0.1 age=0.8

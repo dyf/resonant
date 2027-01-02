@@ -1,10 +1,11 @@
-resonant 1
+resonant 2
 # Gymnopédie No. 1. Erik Satie, 1888. For piano.
 # From the Mutopia Project's edition by Evin Robertson (SatieE/gymnopedie_1), made from a reprint of the original and given to the public
 # domain. The piece is written once, with its second ending: it has one repeat, which the notation has no sign for. The notes are all
 # Satie's ("slow and sorrowful"); how loud each is, the pedal and the slowing down are ours, near his marks.
 seed 2
 set master volume=0.9
+set room length=9 width=7 height=4 distance=2 floor=carpet ceiling=plaster
 
 bar 3/4 72 "opening"
 sustain 100 | . | .

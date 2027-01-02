@@ -17,6 +17,7 @@
  "test_ui.py::test_midi_connect_reports": 6,
  "test_ui.py::test_page_plays_on_both_engines": 23,
  "test_ui.py::test_production_page_has_no_benchmark": 16,
+ "test_ui.py::test_room": 20,
  "test_ui.py::test_simulation_rate_and_step_count_changes": 14,
  "test_ui.py::test_snare_wires_throw_off": 6,
  "test_ui.py::test_songs": 8,

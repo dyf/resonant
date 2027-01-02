@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Fast metal in E: palm-muted sixteenths, double kick, a half-time breakdown.
 set guitar drive=0.9 palm=0.55 mid=0.25
 set bass hand=pick drive=0.6

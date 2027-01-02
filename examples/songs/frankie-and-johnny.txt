@@ -1,9 +1,10 @@
-resonant 1
+resonant 2
 # Frankie and Johnny (traditional, American; in print from 1904). A blues ballad, for guitar, bass and drums.
 # The guitar has the tune as Carl Sandburg printed it in The American Songbag (New York: Harcourt, Brace, 1927), page 78, its first version,
 # an octave down, as guitars read it. The chords struck in its rests, the bass and the drums are ours, and so are the two times through.
 seed 5
 set master volume=0.5
+set room length=10 width=7 height=3.2 distance=1 walls=brick floor=audience ceiling=wood
 set kick level=-5
 set snare level=-5
 set bass level=-5

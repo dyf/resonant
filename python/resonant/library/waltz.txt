@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # A folk waltz in D: a fingerpicked guitar, then a tune over held bass notes, soft drums, slowing to its end.
 set guitar hand=finger drive=0
 set bass tone=0.2

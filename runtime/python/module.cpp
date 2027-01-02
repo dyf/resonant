@@ -4,6 +4,7 @@
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
 #include <nanobind/stl/string.h>
+#include <nanobind/stl/pair.h>
 #include <nanobind/stl/vector.h>
 
 #include <algorithm>
@@ -359,9 +360,9 @@ NB_MODULE(_resonant, m) {
     return nb::make_tuple(score, leftOut, bars.dump());
   }, nb::arg("data"), "A MIDI file's bytes as (a score, JSON text, docs/headless.md, as the page plays live MIDI; how "
                       "many of its notes nothing in the kit plays; its bars, JSON text: [{t, beats, unit}] and a last {t}, or null).");
-  m.def("notation_score", [](const std::string &text) { return notationScore(text).dump(); }, nb::arg("text"),
+  m.def("notation_score", [](const std::string &text) { std::vector<std::string> notes; std::string score = notationScore(text, &notes).dump(); return std::pair(score, notes); }, nb::arg("text"),
         "A text in the music notation (docs/notation.md) as a score, JSON text.");
-  m.def("standard_notation", [](const std::string &text) { return standardNotation(text); }, nb::arg("text"), "The same music in the notation's one standard spelling.");
+  m.def("standard_notation", [](const std::string &text) { std::vector<std::string> notes; std::string same = standardNotation(text, &notes); return std::pair(same, notes); }, nb::arg("text"), "The same music in the notation's one standard spelling.");
   m.def("write_notation", [](const std::string &score, const std::string &bars) {
     const Written w = writeNotation(Json::parse(score), Json::parse(bars));
     nb::dict left;

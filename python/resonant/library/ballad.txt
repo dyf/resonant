@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # A slow ballad in G, six eighths to the bar: broken chords, a side stick, then the full kit and a sung guitar line.
 set guitar hand=finger drive=0.05
 set bass tone=0.2 where=0.5

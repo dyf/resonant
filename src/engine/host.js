@@ -83,12 +83,12 @@ export class Engine {
 }
 
 /* The head of a message to the mix (runtime/include/resonant/wire.hpp ToMix): its kind and voice, enough to route it. */
-export const MIX = { voice: 0, to: 1, mix: 2, drop: 3, master: 4 };
+export const MIX = { voice: 0, to: 1, mix: 2, drop: 3, master: 4, room: 5 };
 export const SETUP = { ring: 0, grid: 1, kick: 2, strings: 3 };
 /** { kind, id, setup? (MixVoice: which setup), inst? (a grid's or string's instrument) } of a ToMix message. */
 export function head(b) {
   const kind = b[0];
-  if (kind === MIX.master) return { kind };
+  if (kind === MIX.master || kind === MIX.room) return { kind };
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), n = dv.getUint32(1, true);
   const id = dec.decode(b.subarray(5, 5 + n)), h = { kind, id };
   if (kind === MIX.voice) {

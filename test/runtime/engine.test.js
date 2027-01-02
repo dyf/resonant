@@ -206,12 +206,12 @@ test('engine: a score read for the page: the notation as timed events, a mistake
     const s = JSON.parse(read(readFileSync(join(ROOT, 'examples', name), 'utf8')) || assert.fail(str(M._pg_error())));
     assert.ok(s.events.length > 10 && s.events.every((e) => e.t >= 0 && e.piece), name);
   }
-  const { events } = JSON.parse(read('resonant 1\nbar 1/4 60\nsnare . X . .\nbass E1 . . .'));
+  const { events } = JSON.parse(read('resonant 2\nbar 1/4 60\nsnare . X . .\nbass E1 . . .'));
   assert.deepEqual(events.map((e) => [e.t, e.piece, e.on]), [[0, 'bass', true], [0.25, 'snare', undefined], [0.25, 'bass', false]]);
   assert.equal(read({ events: [{ t: 1, piece: 'snare', gesture: 'strike', velocty: 1 }] }), '');
   assert.match(str(M._pg_error()), /event 1 \(at 1 s\): snare strike has no field 'velocty'/);
   assert.equal(read('{'), '');
-  assert.equal(read('resonant 1\nbar 4/4 60\nsnare X | X'), '');
+  assert.equal(read('resonant 2\nbar 4/4 60\nsnare X | X'), '');
   assert.match(str(M._pg_error()), /snare/);
 });
 

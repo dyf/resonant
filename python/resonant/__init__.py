@@ -95,14 +95,21 @@ def midi_score(data: bytes | str | PathLike) -> dict:
     return json.loads(_resonant.midi_score(bytes(data))[0])
 
 
+def _noted(made: tuple[str, list[str]]) -> str:
+    """what was made of a text, a warning for each thing an older version of the notation says that is left out"""
+    for note in made[1]:
+        warnings.warn(note, stacklevel=3)
+    return made[0]
+
+
 def notation_score(text: str) -> dict:
     """A text in the music notation (docs/notation.md) as the score it plays: its kit, its events, its seconds."""
-    return json.loads(_resonant.notation_score(text))
+    return json.loads(_noted(_resonant.notation_score(text)))
 
 
 def standard_notation(text: str) -> str:
     """The same music in the notation's one standard spelling: two texts that say the same come out the same."""
-    return _resonant.standard_notation(text)
+    return _noted(_resonant.standard_notation(text))
 
 
 def write_notation(score: str | PathLike | dict, tempo: float | None = None, metre: str | None = None) -> str:
@@ -140,7 +147,7 @@ def write_notation(score: str | PathLike | dict, tempo: float | None = None, met
         t += 60 * given['bars'][-1]['beats'] / given['bars'][-1]['tempo']
         end = t if t > last + 1e-6 else None
     given['bars'].append(dict(given['bars'][-1]))   # (one more: the last thing may be early for it)
-    whole = {'kit': s.kit, 'events': events, 'master': s.master_settings, **({'seed': s._score_meta['seed']} if 'seed' in s._score_meta else {})}
+    whole = {'kit': s.kit, 'events': events, 'master': s.master_settings, **({'room': s.room_settings} if s.room_settings is not None else {}), **({'seed': s._score_meta['seed']} if 'seed' in s._score_meta else {})}
     text, left_out, _, _ = _resonant.write_notation(json.dumps(whole), json.dumps({**given, 'end': end}))
     if s.left_out:
         left_out['notes nothing in the kit plays'] = s.left_out
@@ -272,6 +279,7 @@ class Session:
         self.kit: dict[str, dict] = {}        # {piece: its settings}
         self.events: list[dict] = []
         self.master_settings: dict[str, float] = {}   # the master's (volume)
+        self.room_settings: dict | None = None       # the room's (length, width, ...), or None: heard without one
         self.seconds: float | None = None
         self.tail: float | None = None
         self.left_out = 0        # the notes of a MIDI file loaded that nothing in the kit plays
@@ -281,10 +289,10 @@ class Session:
     # ---- the score ----
 
     def load_score(self, score: str | PathLike | dict) -> 'Session':
-        """A score: replaces the pieces, master and events. A path to a text in the notation (docs/notation.md), to
+        """A score: replaces the pieces, master, room and events. A path to a text in the notation (docs/notation.md), to
         JSON (docs/headless.md) or to a MIDI file; or the text itself; or a dict, as the JSON has it:
 
-            s.load_score('''resonant 1
+            s.load_score('''resonant 2
             bar 4/4 120 x4
             kick X | . | X | .
             snare . | X | . | X
@@ -308,10 +316,13 @@ class Session:
             kit = score.get('kit') or {}
             score = {**score, 'events': score.get('events') or [], 'master': score.get('master') or {},
                      'kit': {p: v or {} for p, v in kit.items()} if isinstance(kit, dict) else kit}
+            if score.get('room', 0) is None:
+                del score['room']
         _resonant.check_score(json.dumps(score))
         self.kit, self.events = copy.deepcopy(score['kit']), copy.deepcopy(score['events'])
         self.left_out = left_out
         self.master_settings = dict(score['master'])
+        self.room_settings = None if score.get('room') is None else dict(score['room'])
         self.seconds, self.tail = score.get('seconds'), score.get('tail')
         self._score_meta = {k: score[k] for k in ('rate', 'seed', 'backend') if k in score}
         return self
@@ -327,6 +338,14 @@ class Session:
         new = {'volume': volume}
         _resonant.check_score(json.dumps({'master': new}))
         self.master_settings.update(new)
+        return self
+
+    def room(self, **settings) -> 'Session':
+        """The room the band plays in, for the whole score: its length, width and height and the distance of the
+        listener (m), and what its walls, floor and ceiling are (docs/notation.md). What is not given is a small studio's."""
+        new = {**(self.room_settings or {}), **settings}
+        _resonant.check_score(json.dumps({'room': new}))
+        self.room_settings = new
         return self
 
     def _add(self, e: dict) -> 'Session':
@@ -363,6 +382,8 @@ class Session:
         s = {'kit': copy.deepcopy(self.kit), 'events': copy.deepcopy(self.events)}
         if self.master_settings:
             s['master'] = dict(self.master_settings)
+        if self.room_settings is not None:
+            s['room'] = dict(self.room_settings)
         seconds = seconds if seconds is not None else self.seconds
         if seconds is not None:
             s['seconds'] = seconds

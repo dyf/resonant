@@ -1,10 +1,11 @@
-resonant 1
+resonant 2
 # Maple Leaf Rag. Scott Joplin, 1899. For piano.
 # From the Mutopia Project's edition by Chris Sawer (JoplinS/maple), made from a reproduction of the original edition of 1899 and given to
 # the public domain. All four strains and the first one again, each written once with its second ending: the notation has no sign for a
 # repeat. The notes are all Joplin's. His marks are kept (f, p, mf); the strokes' own strengths are ours.
 seed 3
 set master volume=0.65
+set room length=10 width=7 height=3.5 distance=1.2 floor=audience ceiling=wood
 
 bar 1/8 184 "pickup"
 piano {Eb2:5 Eb3:5}

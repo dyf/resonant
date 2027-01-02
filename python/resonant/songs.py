@@ -95,7 +95,7 @@ def parse(text: str) -> Song:
     """a song in the notation, taken apart (a name on a bar begins a section)"""
     settings, sections = {}, []
     metre, tempo = (4, 4), 120.0
-    for line in _resonant.standard_notation(text).splitlines()[1:]:
+    for line in _resonant.standard_notation(text)[0].splitlines()[1:]:
         head, _, rest = line.partition(' ')
         if head == 'set':
             piece, *values = rest.split()
@@ -117,7 +117,7 @@ def parse(text: str) -> Song:
 
 def written(bars: list[Bar], settings: dict = {}, first: tuple[str, ...] = ()) -> str:
     """put together again"""
-    out = ['resonant 1', *first]
+    out = ['resonant 2', *first]
     out += [f'set {p} ' + ' '.join(f'{k}={v}' for k, v in s.items()) for p, s in settings.items() if s]
     now = (None, None)
     for b in bars:
@@ -761,7 +761,7 @@ def song(seed: int = 1, number: int = 0, style: str | None = None, seconds: tupl
     playing = {**played(bars, harder, triplets, c), 'swells': swells}
     pieces = {'hihat' if p == 'pedal' else p for b in bars for p in b.lines}
     start = f'{c.between(0.05, 0.6):.2f}'   # (nothing before 0: what is early in the first bar needs the room)
-    text = _resonant.standard_notation(written(bars, kit(settings, pieces, c), (f'start {start}', f'seed {c.whole(1, 9999)}')))
+    text = _resonant.standard_notation(written(bars, kit(settings, pieces, c), (f'start {start}', f'seed {c.whole(1, 9999)}')))[0]
     metres = sorted({f'{b.metre[0]}/{b.metre[1]}' for b in bars})
     return Made(text, {'style': style, 'drums': drums if 'drums' in band else None, 'key': key, 'form': [n for n, _ in sections], 'metres': metres,
                        'tempo': bars[0].tempo, 'bars': len(bars), 'seconds': round(float(start) + sum(60 * b.metre[0] / b.tempo for b in bars), 2),

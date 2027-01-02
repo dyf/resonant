@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # A twelve-bar shuffle's first four bars: triplets with the middle one left out, and a walking bass.
 set hihat pedal=0.8
 bar 4/4 108 "one" x3

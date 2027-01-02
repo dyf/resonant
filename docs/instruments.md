@@ -375,8 +375,8 @@ notes; the picker, the key hint and the MIDI map all come from it. The page's vi
 the piece under it and selects it) or one piece large (a click on its name, or `#view=piece` in the address). The
 selected piece's controls and readouts are in the panel; the others keep sounding and keep their own settings. The audio
 thread (`cpu/worklet.js`) mixes all voices, each at its level and pan as the drummer hears them, and the mix
-goes through a DC blocker, its gain and a look-ahead limiter, with no reverb or other effect
-(`dsp/`). Everything per sample after the simulations runs in WebAssembly: the CPU voices do their own pickup,
+goes through the room the band plays in, if there is one (below), a DC blocker, its gain and a look-ahead limiter, with no
+reverb or other effect. Everything per sample after the simulations runs in WebAssembly: the CPU voices do their own pickup,
 amp and rate conversion in their thread; the GPU voices send the page their raw samples and the audio thread
 does their pickup and rate conversion, so the page does no per-sample work.
 
@@ -467,6 +467,29 @@ does their pickup and rate conversion, so the page does no per-sample work.
   page that comes round less often gets its sound in two or three batches.
 - **Voices share a thread's WebAssembly:** each voice keeps its state in its own slot of the engine
   (`runtime/engine/engine.cpp`), so one instance per thread holds as many voices as the pool gives it.
+
+## The room
+
+The band can play in a room ([its settings](notation.md#the-room)): a box whose size, surfaces and distance to the
+listener are all that is set. How long it echoes and how loud follow from them (`runtime/src/room.cpp`).
+
+- **Straight:** each instrument as the mix has it, at its level and pan. That is how loud it is heard at `distance`.
+- **The first reflections**, one off each surface, each from the instrument's mirror image in it: later and softer by how
+  much farther that is, to each ear. The band stands three metres across (less in a narrow room), a piece by its pan.
+- **The later ones** are waves that run between the six surfaces. Each pair has a line each way, as long as the two are
+  apart, all of them scaled so that sound goes 4V/S between surfaces on average, as it does in a room. What meets at a
+  surface is scattered to the other five with nothing lost or gained, by their areas, less what the surface takes. (A
+  scattering delay network: De Sena, Hacıhabiboğlu, Cvetković and Smith, 2015.) The ears hear each wave from where on the
+  surface it lands, as loud as it is in a room full of sound.
+- **What a surface takes**, by octaves from 125 Hz to 8 kHz, is from published measurements; what the air takes, from ISO 9613-1.
+
+It is held against two sums (`test/runtime/room.test.js`): Eyring's formula, which has sound going every way at once, and
+every mirror image one by one, which has nothing scattered. Real rooms are between the two, and so, nearly everywhere, is
+this one: in eight rooms from 4 to 40 m, hard and soft. Its loudness is within about 5 dB of the formula's, mostly closer.
+One thread plays it at over 100 times real time, and a room gone quiet costs nothing.
+
+What it leaves out: a small room's own low resonances are only roughly in it, a small bare one rings more like metal than
+it should, there is no furniture, and the instruments sound alike in every direction.
 
 ## Known limits
 

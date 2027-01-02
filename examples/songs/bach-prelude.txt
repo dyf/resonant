@@ -1,9 +1,10 @@
-resonant 1
+resonant 2
 # Prelude in C major, BWV 846, from The Well-Tempered Clavier, book 1. Johann Sebastian Bach, 1722. For piano.
 # From the Mutopia Project's edition by Tobias Erbsland (BachJS/BWV846/wtk1-prelude1), which is in the public domain; it does not say
 # which print it was set from. The notes are all Bach's. How loud each is, the pedal and the tempo are ours: he marked none.
 seed 1
 set master volume=0.75
+set room length=7 width=5 height=3.2 distance=1.5 floor=carpet ceiling=plaster
 
 bar 4/4 66 "prelude"
 sustain 100 | . | . | .

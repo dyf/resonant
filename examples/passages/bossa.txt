@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Bossa nova: eighths on the closed hi-hat, a side stick's clave, and the thumb's bass under held chords.
 set hihat pedal=0.9
 set guitar hand=finger

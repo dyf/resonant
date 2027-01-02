@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Seven eighths to the bar, two and two and three, with a straight four-four chorus.
 set guitar drive=0.35
 set bass hand=pick drive=0.25

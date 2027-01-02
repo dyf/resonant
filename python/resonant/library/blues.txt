@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # A twelve-bar shuffle in A, played three times: walking bass, a guitar solo with bends in the middle, a turnaround.
 set guitar drive=0.4
 set hihat pedal=0.15

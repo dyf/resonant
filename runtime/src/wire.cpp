@@ -197,6 +197,8 @@ template <class A> void io(A &a, MixTo &x) { a(x.id, x.m); }
 template <class A> void io(A &a, MixLevel &x) { a(x.id, x.gain, x.pan); }
 template <class A> void io(A &a, MixDrop &x) { a(x.id); }
 template <class A> void io(A &a, MixMaster &x) { a(x.gain); }
+template <class A> void io(A &a, RoomSpec &x) { a(x.length, x.width, x.height, x.distance, x.walls, x.floor, x.ceiling); }
+template <class A> void io(A &a, MixRoom &x) { a(x.on, x.room); }
 
 template <class A> void io(A &a, Report::String &x) { a(x.fret, x.y); }
 template <class A> void io(A &a, Report &x) { a(x.asleep, x.load, x.engine, x.u, x.e, x.modes, x.beater, x.strings); }
@@ -256,6 +258,7 @@ void MixEnd::apply(Mixer &mixer, const ToMix &m) {
                  [&](const MixLevel &x) { mixer.mix(x.id, x.gain, x.pan); },
                  [&](const MixDrop &x) { mixer.drop(x.id); },
                  [&](const MixMaster &x) { mixer.master(x.gain); },
+                 [&](const MixRoom &x) { mixer.room(x.on ? std::optional(x.room) : std::nullopt); },
              },
              m);
 }

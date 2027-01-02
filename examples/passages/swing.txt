@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Jazz time: the ride a little ahead, the kick felt more than heard, the foot closing the hi-hat on two and four.
 bar 4/4 176 "head"
 ride  7-6 | 8-5 . 5-4 | 7-6 | 8-5 . 5-4

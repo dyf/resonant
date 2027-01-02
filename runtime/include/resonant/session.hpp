@@ -14,6 +14,7 @@
 #include <variant>
 #include <vector>
 
+#include "resonant/room.hpp"
 #include "resonant/dsp.hpp"
 #include "resonant/grid.hpp"
 #include "resonant/instruments.hpp"
@@ -70,14 +71,16 @@ class Audio {
   virtual void mix(const std::string &id, double gain, double pan) = 0;
   virtual void drop(const std::string &id) = 0;
   virtual void master(double gain) = 0;
+  /** The room the band plays in (none: heard without one). */
+  virtual void room(const std::optional<RoomSpec> &r) = 0;
   std::function<void(const std::string &id, const Report &r)> onReport;
   std::function<void(const std::string &id)> onUnder;
 };
 
 /**
  * The mix: the simulating voices, in the order they came (a voice replaced keeps its place),
- * each with a level and a constant-power pan, through the master bus (a DC blocker, the gain, the
- * limiter).
+ * each with a level and a constant-power pan, and what the room they play in adds (resonant/room.hpp), through the
+ * master bus (a DC blocker, the gain, the limiter).
  */
 class Mixer : public Audio {
  public:
@@ -90,6 +93,7 @@ class Mixer : public Audio {
   void to(const std::string &id, const VoiceMsg &m) override;
   void mix(const std::string &id, double gain, double pan) override { setMix(id, gain, pan); }
   void master(double gain) override { bus_.set(float(gain)); }
+  void room(const std::optional<RoomSpec> &r) override;
   void setMix(const std::string &id, double gain, double pan) { Level &l = levels_[id]; l.gain = gain; l.pan = pan; }
   /** Add (or replace, in its place) a voice's sim. */
   Source *add(const std::string &id, std::unique_ptr<Source> sim);
@@ -148,6 +152,7 @@ class Mixer : public Audio {
   // the block's work for the pool: (voice, 0) renders voice, (voice, h > 0) is its helper h
   std::map<std::string, Level> levels_;
   Bus bus_;
+  std::unique_ptr<Room> room_, before_;   // before_: the one it was, until the next block has faded it out
   std::vector<float> l_, r_;
 };
 
@@ -344,6 +349,8 @@ class Session {
   void setGpu(GpuHost *gpu) { gpu_ = gpu; }
   /** The master level to the mix. */
   void postMaster();
+  /** The room the band plays in (none: heard without one). */
+  void room(const std::optional<RoomSpec> &r) { audio_.room(r); }
   /** Advance the voices that simulate outside the mix by the clock: every GPU voice's batch in one submit. */
   void tick(const Clock &clock);
   void drop(const std::string &piece);
@@ -416,7 +423,7 @@ class Offline {
    */
   void observe(std::vector<double> times, std::vector<std::string> pieces = {});
   /**
-   * Render a score (docs/headless.md): { seconds?, tail?, backend?, master: { volume }, kit: { piece:
+   * Render a score (docs/headless.md): { seconds?, tail?, backend?, master: { volume }, room?, kit: { piece:
    * settings }, events: [{ t, piece, gesture, ... } | { t, piece, set }] }.
    */
   Result render(const Json &score, bool stems = false);

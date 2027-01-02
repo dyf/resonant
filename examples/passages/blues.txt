@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # A slow blues lick: a bend and its release, a hammer-on, a slide and a pull-off.
 set guitar drive=0.45
 bar 4/4 66 "answer"

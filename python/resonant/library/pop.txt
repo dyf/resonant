@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # A mid-tempo pop song in C: a side stick under the verse, strummed chords, a lift into the chorus.
 set guitar hand=pick drive=0.1 where=0.3
 set hihat pedal=0.8

@@ -9,6 +9,7 @@
 
 #include "resonant/instruments.hpp"
 #include "resonant/physics.hpp"
+#include "resonant/room.hpp"
 #include "resonant/session.hpp"
 
 namespace resonant {
@@ -227,6 +228,8 @@ void checkScore(const Json &score) {
         if (m != "volume") bad("the master has no setting " + inQuotes(m) + ": it has volume");
         number(x, "the master's " + m, 0, 1);
       }
+    } else if (k == "room") {
+      roomOf(v);
     } else if (k == "kit") {
       if (!v.isObject()) bad("kit must be an object ({\"snare\": {}, ...}), not " + v.dump());
       for (const auto &[p, settings] : v.object()) checkSettings(p, settings);
@@ -244,7 +247,7 @@ void checkScore(const Json &score) {
         }
       }
     } else {
-      bad("a score has no field " + inQuotes(k) + ": it takes rate, seconds, tail, backend, seed, master, kit and events");
+      bad("a score has no field " + inQuotes(k) + ": it takes rate, seconds, tail, backend, seed, master, room, kit and events");
     }
   }
 }

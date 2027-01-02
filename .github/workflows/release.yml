@@ -120,7 +120,8 @@ jobs:
         run: |
           uv venv --python ${{ matrix.python }} env
           uv pip install --python env --only-binary :all: numpy
-          uv pip install --python env --no-index --find-links wheels resonant
+          # (no cache: it can hold an earlier build of the same version, and that would be what is tested)
+          uv pip install --python env --no-cache --no-index --find-links wheels resonant
 
       - name: Use it
         run: uv run --no-project --python env python test/wheel.py

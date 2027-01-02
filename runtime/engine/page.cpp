@@ -150,6 +150,7 @@ struct Page {
   std::vector<Bytes> out;   // to the mix
   std::vector<float> lr;
   std::string text;
+  std::vector<std::string> notes;   // what the last score read left out
   // the GPU, once it opens
   int gpuState = 0;   // 0 opening (or not asked), 1 open, -1 none
   std::string gpuWhy;
@@ -221,7 +222,8 @@ API int pg_play(Page *p, const char *piece, double vel, double at, int hasWhere,
 API const char *pg_score(Page *p, const char *text) {
   p->text.clear();
   guard([&] {
-    const Json score = scoreFrom(text);
+    p->notes.clear();
+    const Json score = scoreFrom(text, &p->notes);
     checkScore(score);
     p->text = score.dump();
   });
@@ -229,6 +231,24 @@ API const char *pg_score(Page *p, const char *text) {
 }
 API void pg_master(Page *p) { guard([&] { p->session.postMaster(); }); }
 API void pg_drop(Page *p, const char *piece) { guard([&] { p->session.drop(piece); }); }
+
+/** What the last score read left out (an older version's), a line each; "" nothing. */
+API const char *pg_score_notes(Page *p) {
+  p->text.clear();
+  for (const std::string &n : p->notes) p->text += n + "\n";
+  return p->text.c_str();
+}
+/** The room the band plays in (JSON, as a score's), or none (""): how long its echoes last at 1 kHz (s), -1 what is wrong. */
+API double pg_room(Page *p, const char *json) {
+  double s = 0;
+  if (!guard([&] {
+        if (!*json) return p->session.room(std::nullopt);
+        const RoomSpec r = roomOf(Json::parse(json));
+        p->session.room(r);
+        s = echoTime(r, 3);
+      })) return -1;
+  return s;
+}
 
 /* what a voice draws: valid until the next call that may change it */
 API const char *pg_engine(Page *p, const char *piece) {

@@ -55,7 +55,8 @@ is a change to both. `test/runtime/gpu.test.js` plays the same strokes on the tw
    `core.cpp` for the grids, `drum_engine.cpp`, `strings.cpp`, `piano.cpp`. That runs the step, sample by sample.
 5. **A microphone, a pickup or an amp** makes a signal of the motion (`ears.cpp`, `dsp.cpp`, or the instrument's own model),
    and it is resampled to the output's rate.
-6. **The mixer** (`mixer.cpp`) adds the voices up at their levels and places, and the master bus finishes the mix.
+6. **The mixer** (`mixer.cpp`) adds the voices up at their levels and places, with the echoes of the room they play in
+   if there is one (`room.cpp`), and the master bus finishes the mix.
 
 A voice has these two halves because they may be far apart. In the page the session is in the page's thread, and the
 simulating voices are in others; the messages cross as bytes (`wire.cpp`). Natively they are function calls, and

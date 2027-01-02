@@ -54,7 +54,7 @@ Music is written as plain text: bars, beats, and what each piece plays on them
 ([docs/notation.md](docs/notation.md)):
 
 ```
-resonant 1
+resonant 2
 bar 4/4 100 x4
 kick X | . 7 | X | .
 snare . | X . . 3 | . 3 | X
@@ -68,7 +68,7 @@ From Python:
 ```python
 import resonant
 s = resonant.Session()
-s.load_score("""resonant 1
+s.load_score("""resonant 2
 bar 4/4 120 x2
 kick X | . | X | .
 snare . | X | . | X""")   # or a file's path

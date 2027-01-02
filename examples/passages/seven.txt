@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Seven eighths to the bar, felt as two, two and three.
 set hihat pedal=0.8
 bar 7/8 260 "two and two and three" x2

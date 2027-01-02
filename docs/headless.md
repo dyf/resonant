@@ -24,7 +24,8 @@ build both run it; Node runs the WebAssembly only for the tests.
                gpu.cpp, gpu_voices.cpp  the GPU host and its voices: kernels, batches, read-back (on WebGPU's
                                       C API: Dawn natively and in Node's tests, the browser's WebGPU in the page)
      |
-  band         mixer.cpp              the voices mixed: ring and port voices, levels, pans, the master bus
+  band         mixer.cpp              the voices mixed: ring and port voices, levels, pans, the room
+                                       (room.cpp), the master bus
                crew.cpp               natively, a slow grid's rows split across threads
                session.cpp            the kit: pieces, settings, voices, gestures, control changes
                instruments.cpp        the pieces of the kit and their defaults (from src/core/kit.js, built)
@@ -95,6 +96,7 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
 {
   "rate": 48000, "seconds": 4, "backend": "cpu", "seed": 1,
   "master": { "volume": 0.6 },
+  "room": { "length": 8, "width": 6, "walls": "brick" },
   "kit": { "kick": {}, "snare": { "tension": 0.7 }, "crash": { "backend": "gpu" } },
   "events": [
     { "t": 0.0, "piece": "kick", "gesture": "strike", "vel": 1 },
@@ -108,6 +110,8 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
 
 - `kit`: the pieces used (`src/core/kit.js`) and their settings over the piece's defaults (each instrument's
   controls, `spec.controls`); `backend` per piece overrides the score's.
+- `room`: the room the band plays in, for the whole score ([its settings](notation.md#the-room); `{}` is a small studio). Left
+  out, there is none. Stems (`--stems`) are each piece alone, without it.
 - `events`: gestures (`src/instruments/gestures.js`) at time `t`; a strike without `u` lands where the piece's
   player usually hits, scattered a little (seeded). `set` changes a piece's settings at `t`, as its control
   would.
@@ -204,6 +208,7 @@ The same renderer as a module. `npm run runtime` builds it into
 import resonant
 sim = resonant.Session(threads=8)                # rate, backend, seed: the score's unless given
 sim.load_score("examples/groove.json")           # or a song.txt, the text itself, or sim.add("snare", tension=0.8) and events:
+sim.room(length=12, width=8, walls="brick")       # the room they play in (none unless set)
 sim.set("snare", tension=0.85, at=2.5)           # set, strike, note, gesture (any of a score's)
 sim.strike("snare", velocity=0.9, at=3.0)
 r = sim.render(seconds=6, stems=True, observe=[3.0, 3.1])   # a Render: r.mix (2, n) float32, r.stems {piece: (n,)}

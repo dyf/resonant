@@ -1,7 +1,7 @@
 # Ten songs in the public domain
 
 Written in the notation ([docs/notation.md](../../docs/notation.md)) from old editions, never from a modern arrangement or a recording.
-Each file says at its top what it was written from, and which parts are ours. Play one with
+Each file says at its top what it was written from, and which parts are ours (the room it is played in always is). Play one with
 `resonant render examples/songs/joplin-maple-leaf.txt -o rag.wav`, or pick it in the page's Song menu.
 
 | File | Song | Kind | Written from |

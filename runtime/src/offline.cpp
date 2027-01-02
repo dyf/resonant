@@ -199,6 +199,8 @@ void Offline::start(const Json &scoreIn, bool stems) {
   if (auto b = score.str("backend")) s.shared().set("backend", *b);
   if (const Json *m = score.get("master"))
     if (auto v = m->num("volume")) s.shared().set("vol", *v);
+  const Json *room = score.get("room");
+  s.room(room && room->isObject() ? std::optional(roomOf(*room)) : std::nullopt);
   // events in time order (a stable sort: ties keep the score's order)
   std::vector<const Json *> events;
   if (const Json *ev = score.get("events"))

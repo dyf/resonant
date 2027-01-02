@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # a slow song for the piano alone: the left hand rolls the chords, the right sings, and the pedal changes with the harmony
 seed 7
 set master volume=0.6

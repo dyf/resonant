@@ -1,10 +1,11 @@
-resonant 1
+resonant 2
 # El Choclo ("the ear of corn"). Ángel Villoldo, first played 1903. A tango, for piano, guitar and bass.
 # The piano has both hands as printed in the edition of 1913 (New York: Jos. W. Stern & Co., arranged by Eugene Platzmann; on Wikimedia
 # Commons), without the four bars he put before it and the two small grace notes near the end. The page writes the middle part twice and so
 # does this. The guitar's chords and the bass, which doubles the left hand, are ours.
 seed 9
 set master volume=0.72
+set room length=12 width=8 height=4 distance=1.2 floor=audience ceiling=plaster
 set bass level=-6
 set guitar hand=finger drive=0
 

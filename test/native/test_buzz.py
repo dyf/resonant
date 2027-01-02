@@ -69,11 +69,11 @@ def test_only_the_snare():
         with pytest.raises(ValueError, match='buzz'):
             resonant.Session().add(piece).strike(piece, .5, at=0, buzz=True)
         with pytest.raises(ValueError, match='only the snare is buzzed'):
-            resonant.notation_score(f'resonant 1\nbar 4/4 120\n{piece} 5z | . | . | .\n')
+            resonant.notation_score(f'resonant 2\nbar 4/4 120\n{piece} 5z | . | . | .\n')
 
 
 def test_as_it_is_written():
-    text = 'resonant 1\nbar 4/4 120\nsnare 5z 4z@rim 7 . | 3z+12 | Xz | .\n'
+    text = 'resonant 2\nbar 4/4 120\nsnare 5z 4z@rim 7 . | 3z+12 | Xz | .\n'
     events = [e for e in resonant.notation_score(text)['events'] if e['piece'] == 'snare']
     assert [(e['vel'], bool(e.get('buzz'))) for e in events] == [(.5, True), (.4, True), (.7, False), (.3, True), (1, True)]
     again = resonant.standard_notation(text)

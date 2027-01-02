@@ -172,6 +172,41 @@ def test_render_result():
     assert s.render(seconds=0.5).stems is None
 
 
+def test_room():
+    """The room is heard in the mix, and not in the stems; it goes through a score and the notation; none is none."""
+    def session():
+        return resonant.Session(rate=48000, seed=2).add('tom1').strike('tom1', at=0.1)
+
+    dry = session().render(seconds=1, stems=True)
+    s = session().room(length=20, width=12, walls='brick').room(height=8)
+    assert s.room_settings == {'length': 20, 'width': 12, 'walls': 'brick', 'height': 8}
+    wet = s.render(seconds=1, stems=True)
+    assert np.array_equal(wet.stems['tom1'], dry.stems['tom1']) and not np.array_equal(wet.mix, dry.mix)
+    late = slice(int(0.8 * 48000), None)
+    assert np.sqrt(np.mean(wet.mix[:, late] ** 2)) > 1.5 * np.sqrt(np.mean(dry.mix[:, late] ** 2)), 'no echoes'
+    assert np.array_equal(resonant.Session().load_score(s.score()).render(seconds=1).mix, wet.mix)
+    assert np.array_equal(session().room().render(seconds=1).mix, session().room(length=6, width=5, height=2.7, distance=1, walls='plaster', floor='wood', ceiling='acoustic').render(seconds=1).mix)
+    for none in ({}, {'room': None}):
+        assert resonant.Session().load_score({'kit': {'tom1': {}}, **none}).room_settings is None
+    with pytest.raises(ValueError, match="the room's height is 90"):
+        s.room(height=90)
+    assert s.room_settings['height'] == 8
+    threads = [resonant.Session(threads=n).load_score(s.score()).render(seconds=1).mix for n in (1, 4)]
+    assert np.array_equal(*threads)
+
+
+def test_room_in_the_notation():
+    text = 'resonant 2\nset room length=12 walls=brick\nbar 4/4 120\nkick X | . | X | .\n'
+    s = resonant.Session().load_score(text)
+    assert s.room_settings == {'length': 12, 'walls': 'brick'} and list(s.kit) == ['kick']
+    assert 'set room length=12 walls=brick' in resonant.write_notation(s.score(), tempo=120)
+    assert 'set room length=6\n' in resonant.write_notation({**s.score(), 'room': {}}, tempo=120)
+    with pytest.raises(ValueError, match='the room is set before the first bar'):
+        resonant.Session().load_score(text + 'set room length=5\nbar\nkick X\n')
+    with pytest.raises(ValueError, match="the room's floor can't be"):
+        resonant.Session().load_score(text.replace('walls', 'floor').replace('brick', 'lava'))
+
+
 def test_master_settings():
     s = resonant.Session().add('snare').master(volume=0.5)
     assert s.master_settings == {'volume': 0.5} and s.score()['master'] == s.master_settings
@@ -263,6 +298,10 @@ MISTAKES = [
     ({'master': {'vol': 0.5}}, "the master has no setting 'vol': it has volume"),
     ({'master': {'room': 0.2}}, "the master has no setting 'room': it has volume"),
     ({'master': {'volume': 6}}, 'volume is 6: it goes from 0 to 1'),
+    ({'room': {'size': 3}}, "the room has no setting 'size': it has length, width, height, distance, walls, floor and ceiling"),
+    ({'room': {'length': 1}}, "the room's length is 1: it goes from 2 to 60"),
+    ({'room': {'walls': 'cheese'}}, "the room's walls can't be .*: it is one of concrete, brick, plaster"),
+    ({'room': 'big'}, 'room must be an object'),
     ({'bpm': 120}, "a score has no field 'bpm'"),
     ({'rate': 0}, 'rate is 0'),
     ({'seed': .5}, 'seed must be a whole number'),
