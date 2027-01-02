@@ -5,6 +5,7 @@ resonant 1
 # the notation has no sign for a repeat. The bass doubles the left hand and the drums are ours.
 seed 10
 set master volume=0.5
+set room length=30 width=18 height=12 distance=2 floor=audience ceiling=plaster
 set kick level=-5
 set snare level=-7
 set bass level=-4

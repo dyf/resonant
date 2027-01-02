@@ -420,6 +420,49 @@ def test_songs(page, server):
     assert not page.errors, page.errors
 
 
+def test_room(page, server):
+    """The room is heard in what the page sends out: after a snare stroke has died away, a hall still sounds. Its controls
+    set it; a song's room shows while it plays and goes back after."""
+    page.add_init_script("""const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (to, ...more) {
+        if (to === this.context.destination) { window.out = this.context.createAnalyser(); window.out.fftSize = 8192; connect.call(this, window.out); }
+        return connect.call(this, to, ...more);
+      };""")
+    page.goto(f'{server}/dist/resonant.html#engine=cpu')
+    page.wait_for_function('kitTiles().length === 11 && kitVoices.size >= 11', timeout=120000)
+    loud = """() => { const x = new Float32Array(out.fftSize); out.getFloatTimeDomainData(x); return Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length); }"""
+
+    def after(ms):
+        page.keyboard.press('k')
+        page.wait_for_timeout(ms)
+        return page.evaluate(loud)
+    page.keyboard.press('k')                               # starts the sound
+    page.wait_for_function('window.out !== undefined', timeout=60000)
+    page.wait_for_timeout(3000)
+    assert not page.is_visible('#roomControls')
+    dry = min(after(1000) for _ in range(3))
+    page.click('#roomOn button[data-v="1"]')
+    assert page.is_visible('#roomControls') and 'Echoes last about' in page.inner_text('#roomStat')
+    studio = page.inner_text('#roomStat')
+    for k, v in (('length', 0.9), ('width', 0.8), ('height', 0.8), ('distance', 0.6)):
+        page.evaluate('([k, v]) => { const e = document.getElementById(`room-${k}`); e.value = v; e.dispatchEvent(new Event("input")); }', [k, v])
+    for k in ('walls', 'floor', 'ceiling'):
+        page.select_option(f'#room-{k}', 'brick')
+    hall = page.inner_text('#roomStat')
+    assert hall != studio, hall
+    assert after(1000) > 5 * dry + 1e-4, (dry, 'the hall does not echo')
+    page.set_input_files('#songFile', {'name': 'mine.txt', 'mimeType': 'text/plain', 'buffer': b'resonant 1\nset room walls=carpet\nbar 1/4 120\nsnare X\n'})
+    page.wait_for_function('songPlayer.playing', timeout=60000)
+    assert page.input_value('#room-walls') == 'carpet' and page.inner_text('#room-length-m') == '6 m'
+    page.wait_for_function('!songPlayer.playing', timeout=20000)
+    assert page.input_value('#room-walls') == 'brick' and page.inner_text('#roomStat') == hall
+    page.click('#roomOn button[data-v="0"]')
+    assert not page.is_visible('#roomControls')
+    page.wait_for_timeout(1500)
+    assert after(1000) < 3 * dry + 1e-4, 'the room is still heard'
+    assert not page.errors, page.errors
+
+
 def test_cpu_voices_share_threads(page, server):
     """With fewer cores than voices (here: one thread to spare), CPU voices share the pool's threads, and each
     still plays: a thread holds several voices, each in its own slot."""

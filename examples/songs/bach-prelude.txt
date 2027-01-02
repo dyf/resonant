@@ -4,6 +4,7 @@ resonant 1
 # which print it was set from. The notes are all Bach's. How loud each is, the pedal and the tempo are ours: he marked none.
 seed 1
 set master volume=0.75
+set room length=7 width=5 height=3.2 distance=1.5 floor=carpet ceiling=plaster
 
 bar 4/4 66 "prelude"
 sustain 100 | . | . | .

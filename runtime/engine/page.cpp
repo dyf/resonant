@@ -230,6 +230,18 @@ API const char *pg_score(Page *p, const char *text) {
 API void pg_master(Page *p) { guard([&] { p->session.postMaster(); }); }
 API void pg_drop(Page *p, const char *piece) { guard([&] { p->session.drop(piece); }); }
 
+/** The room the band plays in (JSON, as a score's), or none (""): how long its echoes last at 1 kHz (s), -1 what is wrong. */
+API double pg_room(Page *p, const char *json) {
+  double s = 0;
+  if (!guard([&] {
+        if (!*json) return p->session.room(std::nullopt);
+        const RoomSpec r = roomOf(Json::parse(json));
+        p->session.room(r);
+        s = echoTime(r, 3);
+      })) return -1;
+  return s;
+}
+
 /* what a voice draws: valid until the next call that may change it */
 API const char *pg_engine(Page *p, const char *piece) {
   Voice *v = p->session.voice(piece);

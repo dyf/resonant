@@ -5,6 +5,7 @@ resonant 1
 # does this. The guitar's chords and the bass, which doubles the left hand, are ours.
 seed 9
 set master volume=0.72
+set room length=12 width=8 height=4 distance=1.2 floor=audience ceiling=plaster
 set bass level=-6
 set guitar hand=finger drive=0
 

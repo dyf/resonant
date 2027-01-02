@@ -35,6 +35,9 @@ const HINTS = {
 };
 const showHint = () => { $('hint').textContent = layout === 'kit' ? HINTS.kit : HINTS[specOf(shared.inst).kind] ?? HINTS.grid; };
 const shared = { inst: layout === 'kit' ? 'snare' : 'drum', backend: startEngine, tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, foot: false };
+/** The room the band plays in, or null (none); what the page's room is made of, kept while there is none. */
+let room = null;
+const ROOM = { length: 6, width: 5, height: 2.7, distance: 1, walls: 'plaster', floor: 'wood', ceiling: 'acoustic' }, roomUi = { ...ROOM };   // (as runtime/include/resonant/room.hpp RoomSpec)
 // the voice on show
 let voice = null, paused = false;
 const isStrings = (v) => v?.spec.kind === 'strings';
@@ -285,6 +288,7 @@ function ensureAudio() {
   return soundOn = audio.start().then(() => {
     session.setRate(audio.sampleRate);
     session.postMaster();
+    setRoom(room);
     return configureAll();   // the worklet sides of the voices are made now
   }).catch((e) => { console.warn(e); setStatus('Could not start audio in this browser.', true); });
 }
@@ -360,6 +364,7 @@ let songNow = null;           // the song starting or playing: { name }
 let songTimer = 0, opened = null;
 /** What a song has changed, to put back after it: piece -> { setting: [was, the song's] } ('': the page's own). */
 const changedBySong = new Map(), pedalled = new Set();
+let roomBefore, roomOfSong;   // the page's room (undefined: no song's has replaced it), and the song's
 const PAGES_OWN = ['backend', 'gridSize', 'simRate'];   // where and how finely a piece runs is the page's choice
 function remember(piece, k, was, now) {
   if (!changedBySong.has(piece)) changedBySong.set(piece, {});
@@ -367,6 +372,40 @@ function remember(piece, k, was, now) {
   c[k] = [c[k] ? c[k][0] : was, now];
 }
 function setMaster(k, v) { shared[k] = v; $(k).value = v; session.postMaster(); }
+/** The room's controls: its size and the listener's distance (m), and its surfaces. */
+const METRES = [['length', 'Length', 2, 60], ['width', 'Width', 2, 60], ['height', 'Height', 2, 30], ['distance', 'You are', 0.3, 30]];
+const SURFACES = ['concrete', 'brick', 'plaster', 'wood', 'glass', 'carpet', 'curtain', 'acoustic', 'audience'];
+/** Put the band in a room (a score's room: what it leaves out is as the page began; null: none), and show it. */
+function setRoom(r) {
+  room = r;
+  const s = session.room(r);
+  pressSegment('roomOn', r ? '1' : '0');
+  $('roomControls').hidden = $('roomStat').hidden = !r;
+  if (!r) return;
+  for (const [id] of METRES) {
+    const e = $(`room-${id}`);
+    e.value = Math.log(r[id] / e.dataset.lo) / Math.log(e.dataset.hi / e.dataset.lo);
+    $(`room-${id}-m`).textContent = `${+r[id].toFixed(1)} m`;
+  }
+  for (const id of ['walls', 'floor', 'ceiling']) $(`room-${id}`).value = r[id];
+  $('roomStat').textContent = s > 0 ? `Echoes last about ${s < 1 ? s.toFixed(2) : s.toFixed(1)} s.` : '';
+}
+function roomControls() {
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const change = (k, v) => setRoom({ ...Object.assign(roomUi, room, { [k]: v }) });
+  $('roomControls').replaceChildren(
+    ...METRES.map(([id, label, lo, hi]) => {   // (by ratio: a metre matters more in a small room)
+      const input = el('input', { id: `room-${id}`, type: 'range', min: 0, max: 1, step: 0.005 });
+      input.dataset.lo = lo; input.dataset.hi = hi;
+      input.addEventListener('input', () => change(id, +(lo * (hi / lo) ** +input.value).toFixed(1)));
+      return el('label', { className: 'sl' }, el('span', {}, label, ' ', el('span', { id: `room-${id}-m`, className: 'gl' }), id === 'distance' ? ' from the band' : ''), input);
+    }),
+    ...['walls', 'floor', 'ceiling'].map((id) => {
+      const pick = el('select', { id: `room-${id}` }, ...SURFACES.map((s) => new Option(s, s)));
+      pick.addEventListener('change', () => { change(id, pick.value); pick.blur(); });   // the letter keys play the kit again
+      return el('div', { className: 'grp' }, el('span', { textContent: `${id[0].toUpperCase()}${id.slice(1)}` }), el('div', { className: 'song one' }, pick));
+    }));
+}
 /** Change a piece's settings and what the page shows of them, as its controls would. */
 async function setPiece(inst, values, at) {
   Object.assign(settingsFor(inst), values);
@@ -388,6 +427,8 @@ function songOver() {
   songNow = null;
   clock.song(false);
   clearInterval(songTimer);
+  if (roomBefore !== undefined && room === roomOfSong) setRoom(roomBefore);
+  roomBefore = undefined;
   for (const [piece, c] of changedBySong) {
     const s = piece ? settingsFor(piece) : shared, back = Object.fromEntries(Object.entries(c).filter(([k, [, its]]) => s[k] === its).map(([k, [was]]) => [k, was]));
     if (!piece) for (const [k, v] of Object.entries(back)) setMaster(k, v);
@@ -416,6 +457,10 @@ async function startSong({ name, score }) {
     if (!audio.ready) throw new Error('The sound could not start in this browser.');
     const pieces = [...new Set([...Object.keys(s.kit ?? {}), ...(s.events ?? []).map((e) => e.piece)])];
     if (s.master?.volume != null) { remember('', 'vol', shared.vol, s.master.volume); setMaster('vol', s.master.volume); }
+    if (s.room) {
+      roomBefore = room;
+      setRoom(roomOfSong = { ...ROOM, ...s.room });
+    }
     for (const [p, values] of Object.entries(s.kit ?? {})) { await songSets(p, values); if (left()) return; }
     for (const p of pieces) { await session.voiceFor(p); if (left()) return; }
     // every voice in place
@@ -817,6 +862,8 @@ function keyHelp() {
 keyHelp();
 segmented('inst', (v) => { if (layout === 'kit' && !KIT_PIECES.includes(v)) setLayout('piece', v); else show(v); });
 segmented('layout', (v) => { setLayout(v); });
+roomControls();
+segmented('roomOn', (v) => setRoom(v === '1' ? { ...roomUi } : null));
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; session.postMaster(); });
 const gridSlider = $('gridsz');
 gridSlider.addEventListener('input', () => { const G = gridSlider.value; $('gridLab').textContent = `${voice?.spec.detail ? `${G} kHz` : `${G}×${G}`} · release to rebuild`; });

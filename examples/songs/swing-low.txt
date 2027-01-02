@@ -6,6 +6,7 @@ resonant 1
 # the page holds a note. Notes the page ties for the second verse's words are played apart, as the first verse sings them.
 seed 8
 set master volume=0.7
+set room length=24 width=12 height=9 distance=2 floor=audience ceiling=wood
 set kick level=-3
 set bass level=-4
 set hihat pedal=0.9

@@ -217,6 +217,14 @@ export class Band {
   }
   /** The sound card's rate, once the sound has started. */
   setRate(rate) { if (this.E) this.E.M._pg_rate(this.p, rate); }
+  /** The room the band plays in (as a score's; null: none). How long its echoes last at 1 kHz, s. */
+  room(r) {
+    if (!this.E) return 0;
+    const s = this.E.call('pg_room', this.p, r ? JSON.stringify(r) : '');
+    if (s < 0) console.warn('room:', this.E.str(this.E.M._pg_error()));
+    this.route();
+    return s;
+  }
   postMaster() { if (!this.E) return; this.putShared(this.raw); this.E.M._pg_master(this.p); this.route(); }
   drop(piece) { if (!this.E) return; this.E.call('pg_drop', this.p, piece); this.voices.delete(piece); this.route(); }
   close() { for (const p of [...this.voices.keys()]) this.drop(p); }

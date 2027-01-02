@@ -5,6 +5,7 @@ resonant 1
 # repeat. The notes are all Joplin's. His marks are kept (f, p, mf); the strokes' own strengths are ours.
 seed 3
 set master volume=0.65
+set room length=10 width=7 height=3.5 distance=1.2 floor=audience ceiling=wood
 
 bar 1/8 184 "pickup"
 piano {Eb2:5 Eb3:5}

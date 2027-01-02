@@ -52,7 +52,7 @@ if(SANITIZE)   # (their checks keep clang from vectorizing the loops that ask fo
 endif()
 
 set(RESONANT_SOURCES src/spec.cpp src/drum_spec.cpp src/cymbal_spec.cpp src/hihat_spec.cpp src/hammered.cpp src/params.cpp src/grid.cpp src/dsp.cpp src/core.cpp src/grid_kernels.cpp src/ears.cpp src/shell.cpp src/eigh.cpp
-  src/drum_head.cpp src/drum_wires.cpp src/drum_model.cpp src/drum_engine.cpp src/strings.cpp src/piano.cpp src/sim.cpp src/instruments.cpp src/physics.cpp src/json.cpp src/mixer.cpp src/voices.cpp src/session.cpp src/offline.cpp src/wire.cpp src/wgsl.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp src/score.cpp src/notation.cpp)
+  src/drum_head.cpp src/drum_wires.cpp src/drum_model.cpp src/drum_engine.cpp src/strings.cpp src/piano.cpp src/sim.cpp src/instruments.cpp src/physics.cpp src/json.cpp src/mixer.cpp src/room.cpp src/voices.cpp src/session.cpp src/offline.cpp src/wire.cpp src/wgsl.cpp src/pool.cpp src/crew.cpp src/wav.cpp src/midi.cpp src/score.cpp src/notation.cpp)
 add_library(resonant STATIC ${RESONANT_SOURCES} $<TARGET_OBJECTS:steps>)
 target_include_directories(resonant PUBLIC include PRIVATE "${KIT_DIR}")
 if(NOT EMSCRIPTEN)   # the mix's voice threads (src/pool.cpp; under Emscripten the voices run on the calling thread)
@@ -61,6 +61,9 @@ if(NOT EMSCRIPTEN)   # the mix's voice threads (src/pool.cpp; under Emscripten t
 endif()
 # no fused multiply-adds: every step IEEE-rounded, so that every build makes the same models (resonant/pmath.hpp)
 target_compile_options(resonant PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
+if(EMSCRIPTEN)   # (the room runs every sample on the page's audio thread: for speed there too, not for size. 3% of it against 8%)
+  set_source_files_properties(src/room.cpp PROPERTIES COMPILE_OPTIONS "-O2;-msimd128")
+endif()
 
 # what the runtime costs on top of the kernels (runtime/bench/bench.cpp): native only
 if(NOT EMSCRIPTEN)

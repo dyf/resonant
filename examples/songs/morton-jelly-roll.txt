@@ -6,6 +6,7 @@ resonant 1
 # The four bars that lead in, then the chorus twice, with both its endings. How loud each note is, is ours.
 seed 4
 set master volume=0.5
+set room length=18 width=11 height=5 distance=1.5 floor=audience ceiling=plaster
 set kick level=-4
 set snare level=-7
 set bass level=-4

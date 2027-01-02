@@ -5,6 +5,7 @@ resonant 1
 # Satie's ("slow and sorrowful"); how loud each is, the pedal and the slowing down are ours, near his marks.
 seed 2
 set master volume=0.9
+set room length=9 width=7 height=4 distance=2 floor=carpet ceiling=plaster
 
 bar 3/4 72 "opening"
 sustain 100 | . | .

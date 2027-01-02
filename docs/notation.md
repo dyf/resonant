@@ -32,6 +32,7 @@ Ten whole songs, from Bach to a tango, are in `examples/songs`, each written fro
 | `start 0.42` | when the first bar begins, in seconds (0 if not given) |
 | `seed 4` | for what the player scatters (where strokes land) |
 | `set hihat pedal=0.85` | a piece's settings, or `master`'s `volume` (0 to 1): from the next bar on |
+| `set room length=12 width=8` | the room the band plays in ([below](#the-room)): before the first bar |
 | `bar 4/4 112 "verse" x2` | a bar: its metre, tempo and name, and how often it is played. The metre and tempo stay until changed |
 | `snare . \| X \| . \| X` | what a piece plays in the bar |
 | `also voice keys` | sounds in the bar that the kit has not: noted, not played |
@@ -49,6 +50,25 @@ Ten whole songs, from Bach to a tango, are in `examples/songs`, each written fro
 - **Two lines for one piece** in a bar are two voices: a bass under a tune on the guitar.
 
 The settings are how the instruments are set up, not what is played, so a transcription can leave them out.
+
+## The room
+
+Without one, each instrument is heard alone and up close. `set room` puts the band in a room, and you in it with them:
+
+```
+set room length=12 width=8 height=3.5 distance=1.5 walls=brick floor=audience ceiling=wood
+```
+
+| | | if not given |
+|---|---|---|
+| `length`, `width` | 2 to 60 metres. The band is at one end of its length | 6, 5 |
+| `height` | 2 to 30 metres | 2.7 |
+| `distance` | how far you are from the band: 0.3 to 30 metres (and a metre less than the length at most). The further, the more you hear the room and the less the instruments themselves | 1 |
+| `walls`, `floor`, `ceiling` | `concrete`, `brick`, `plaster` (plasterboard), `wood` (boards), `glass`, `carpet`, `curtain` (heavy), `acoustic` (mineral wool) or `audience` (people in their seats) | `plaster`, `wood`, `acoustic` |
+
+There is no setting for how much echo there is or how long it lasts: that follows from these, as in a real room. Big
+and bare echoes for seconds, small and soft for a tenth of one. `distance` is how wet or dry it sounds.
+How it is worked out is in [instruments.md](instruments.md#the-room).
 
 ## Steps
 

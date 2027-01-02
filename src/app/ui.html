@@ -46,7 +46,7 @@ h1,h2{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:800;line
 .read{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
 .read b{font-family:"Big Shoulders Display",Impact,sans-serif;font-size:44px;line-height:1;white-space:nowrap}
 .read span{color:var(--mute);font-size:14px}
-#instControls{display:contents}
+#instControls,#roomControls{display:contents}
 .grp{display:grid;gap:6px}.grp>span{font-size:14px;font-weight:600}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .seg button{min-height:44px;border:0;background:transparent;color:var(--ink);font:600 14px "Instrument Sans",sans-serif;cursor:pointer;padding:0 4px}
@@ -69,7 +69,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .meter small{font-size:13px;color:var(--mute);line-height:1.35}
 /* the note's text changes with the load: a fixed four lines, so the controls below never move */
 #gpuNote{height:calc(4 * 1.35em);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4}.stat.bad{color:var(--red);font-weight:600}
-.song{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px}
+.song{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px}.song.one{grid-template-columns:minmax(0,1fr)}
 .song select{min-width:0;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:600 14px "Instrument Sans",sans-serif;padding:0 10px}
 #play[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
 #songStat{font-size:13px;color:var(--mute);overflow-wrap:anywhere}#songStat.bad{color:var(--red);font-weight:600}
@@ -108,6 +108,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <button data-v="0" aria-pressed="true">Vibration</button><button data-v="1" aria-pressed="false">Snapshot</button></div></div>
     <div id="instControls"></div>   <!-- the instrument on show's own controls (spec.controls) -->
     <label class="sl">Volume<input id="vol" type="range" min="0" max="1" step="0.01" value="0.6"><small><span>quiet</span><span>loud</span></small></label>
+    <div class="grp"><span>Room</span><div class="seg" id="roomOn">
+      <button data-v="0" aria-pressed="true" title="The kit alone, heard up close">None</button><button data-v="1" aria-pressed="false" title="The kit in a room of the size and surfaces below">Room</button></div>
+      <small id="roomStat" role="status" hidden></small></div>
+    <div id="roomControls" hidden></div>
     <div class="grp"><span>MIDI kit</span><div class="midi"><button id="midi" type="button">Connect</button><small id="midiStat">Play the kit from an electronic drum kit.</small></div></div>
     <p class="keys" id="keys"></p>
     <p class="stat" id="stat">Sound off until your first hit.</p>

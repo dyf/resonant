@@ -5,6 +5,7 @@ resonant 1
 # The bass and the drums are ours, and so is playing it all twice.
 seed 7
 set master volume=0.7
+set room length=9 width=6 height=3 distance=1 walls=wood floor=audience ceiling=plaster
 set kick level=-5
 set snare level=-4
 set floor level=-4

@@ -58,6 +58,10 @@ void Mixer::threads(unsigned n) {
   if (want <= 1) pool_.reset();
   else if (!pool_ || pool_->size() != want) pool_ = std::make_unique<Pool>(want);
 }
+void Mixer::room(const std::optional<RoomSpec> &r) {
+  before_ = std::move(room_);
+  if (r) room_ = std::make_unique<Room>(*r, rate_);
+}
 unsigned Mixer::threads() const { return pool_ ? pool_->size() : 1; }
 void Mixer::beside(const std::vector<std::function<void()>> &jobs) {
   if (pool_) return pool_->run(unsigned(jobs.size()), [&](unsigned i) { jobs[i](); });
@@ -292,6 +296,11 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
     const auto it = levels_.find(id);
     Level lv = it == levels_.end() ? Level{} : it->second;
     const auto [gl, gr] = panGains(lv.gain, lv.pan);
+    if (room_) {   // (a piece that moves: out of where it was and into where it is)
+      const auto [g0, p0] = lv.was.value_or(std::pair{lv.gain, lv.pan});
+      if (p0 == lv.pan) room_->hear(out.data(), g0, lv.gain, lv.pan, L);
+      else room_->hear(out.data(), g0, 0, p0, L), room_->hear(out.data(), 0, lv.gain, lv.pan, L);
+    }
     const double g0s = lv.was ? lv.was->first : lv.gain;   // two microphones' difference: the pan moves what they share
     for (unsigned i = 0; i < ep->side.size(); i++) {
       const double x = ep->side[i] * (g0s + (lv.gain - g0s) * double(i + 1) / L);
@@ -315,6 +324,16 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
       l_[i] = float(double(l_[i]) + x * gl);
       r_[i] = float(double(r_[i]) + x * gr);
     }
+  }
+  if (room_) room_->run(l_.data(), r_.data(), L);
+  if (before_) {
+    std::vector<float> l(L), r(L);
+    before_->run(l.data(), r.data(), L);
+    for (unsigned i = 0; i < L; i++) {
+      const double f = 1 - double(i + 1) / L;
+      l_[i] = float(double(l_[i]) + l[i] * f), r_[i] = float(double(r_[i]) + r[i] * f);
+    }
+    before_.reset();
   }
   bus_.run(l_.data(), r_.data(), L);   // the DC blocker, the gain, the limiter
   // what the voices reported meanwhile, in their order (a report may change what is mixed next: not this block)

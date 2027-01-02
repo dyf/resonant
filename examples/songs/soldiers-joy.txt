@@ -5,6 +5,7 @@ resonant 1
 # quarter. The bass is ours, and so is playing it all twice.
 seed 6
 set master volume=0.68
+set room length=12 width=9 height=5 distance=1.2 walls=wood floor=audience ceiling=wood
 set bass level=-5
 set guitar drive=0 pickup=0.3
 

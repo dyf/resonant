@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "resonant/instruments.hpp"
+#include "resonant/room.hpp"
 #include "resonant/score.hpp"
 
 namespace resonant {
@@ -122,7 +123,7 @@ struct Bar {
   double tempo = 120;
   std::string name;
   std::vector<std::string> also;                                     // sounds the kit has not
-  std::vector<std::tuple<std::string, std::string, Value>> sets;     // from this bar on: piece (or master), setting, value
+  std::vector<std::tuple<std::string, std::string, Value>> sets;     // from this bar on: piece (or master, or room), setting, value
 };
 struct Lane {
   std::string piece;
@@ -727,8 +728,9 @@ Music readMusic(std::string_view text) {
         }
       } else if (head == "set") {
         const auto w = words(rest);
-        if (w.size() < 2) bad("set takes a piece (or master) and its settings: set hihat pedal=0.8");
+        if (w.size() < 2) bad("set takes a piece (or master, or room) and its settings: set hihat pedal=0.8");
         const std::string who(w[0]);
+        if (who == "room" && !bars.empty()) bad("the room is set before the first bar: the band stays in it");
         for (std::size_t k = 1; k < w.size(); k++) {
           const std::size_t eq = w[k].find('=');
           if (eq == std::string_view::npos || eq + 1 == w[k].size()) bad("a setting is name=value, not " + inQuotes(w[k]));
@@ -738,6 +740,8 @@ Music readMusic(std::string_view text) {
             const double *d = std::get_if<double>(&v);
             if (key != "volume") bad("the master has no setting " + inQuotes(key) + ": it has volume");
             if (!d || *d < 0 || *d > 1) bad("the master's volume is 0 to 1, not " + inQuotes(w[k].substr(eq + 1)));
+          } else if (who == "room") {
+            roomOf(Json(Json::Object{{key, jsonOf(v)}}));
           } else {
             checkSettings(who, Json(Json::Object{{key, jsonOf(v)}}));
           }
@@ -842,7 +846,7 @@ Json scoreOf(const Music &m) {
   const Clock seconds(m.start, m.bars);
   const auto word = [](const char *s) { return Json(std::string(s)); };
 
-  Json::Object kit, master;
+  Json::Object kit, master, room;
   Json::Array events;
   const auto put = [](Json::Object &o, const std::string &k, Json v) {
     for (auto &[key, was] : o)
@@ -854,7 +858,7 @@ Json scoreOf(const Music &m) {
   for (std::size_t b = 0; b < m.bars.size(); b++)
     for (const auto &[who, key, v] : m.bars[b].sets) {
       if (b == 0) {
-        put(who == "master" ? master : settings[who], key, jsonOf(v));
+        put(who == "master" ? master : who == "room" ? room : settings[who], key, jsonOf(v));
         continue;
       }
       const std::string k = who == "master" && key == "volume" ? "vol" : key;   // (an event's name for it)
@@ -953,6 +957,7 @@ Json scoreOf(const Music &m) {
   Json::Object out;
   if (m.seed) out.emplace_back("seed", Json(*m.seed));
   if (!master.empty()) out.emplace_back("master", Json(std::move(master)));
+  if (!room.empty()) out.emplace_back("room", Json(std::move(room)));
   out.emplace_back("seconds", Json(seconds.end() + TAIL));
   out.emplace_back("kit", Json(std::move(kit)));
   out.emplace_back("events", Json(std::move(events)));
@@ -1465,6 +1470,10 @@ Written write(const Json &score, const Json &given) {
   };
   if (const Json *master = score.get("master"); master && master->isObject())
     for (const auto &[k, v] : master->object()) set(0, "master", k, v);
+  if (const Json *room = score.get("room"); room && room->isObject()) {
+    if (room->object().empty()) set(0, "room", "length", Json(RoomSpec{}.length));   // (a room, all as if not given)
+    for (const auto &[k, v] : room->object()) set(0, "room", k, v);
+  }
   if (const Json *kit = score.get("kit"); kit && kit->isObject())
     for (const auto &[p, settings] : kit->object())
       if (settings.isObject())

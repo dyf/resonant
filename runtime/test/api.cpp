@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "resonant/room.hpp"
 #include "resonant/params.hpp"
 #include "resonant/pmath.hpp"
 #include "resonant/spec.hpp"
@@ -189,6 +190,17 @@ API void rs_bus_run(double sr, float gain, float *l, float *r, unsigned n) {
   b.set(gain);
   for (unsigned i = 0; i < n; i += 1024) b.run(l + i, r + i, std::min(1024u, n - i));
 }
+
+/** A sound in a room (JSON, as a score's) at a pan: only what the room adds, in blocks of 128. */
+API void rs_room_run(const char *room, double rate, double pan, const float *x, float *l, float *r, unsigned n) {
+  resonant::Room R(resonant::roomOf(resonant::Json::parse(room)), rate);
+  for (unsigned i = 0; i < n; i += 128) {
+    const unsigned L = std::min(128u, n - i);
+    R.hear(x + i, 1, 1, pan, L);
+    R.run(l + i, r + i, L);
+  }
+}
+API double rs_room_echo(const char *room, unsigned octave) { return resonant::echoTime(resonant::roomOf(resonant::Json::parse(room)), octave); }
 
 // the blocks as objects, their state carried from call to call (for test/engine.js's stand-ins)
 API StringAmp *rs_dsp_amp_new(double fs, int guitar) { return new StringAmp(fs, guitar ? AmpKind::guitar : AmpKind::bass); }
