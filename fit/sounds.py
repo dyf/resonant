@@ -67,6 +67,23 @@ def background(x: np.ndarray, seconds: float = 2.0) -> np.ndarray | None:
     return out[n:n + m]
 
 
+def in_room(x: np.ndarray, room: tuple[tuple[float, float, float], ...]) -> np.ndarray:
+    """A dry sound as a room's microphone has it: with the room's tail. room: (Hz, the tail's energy over the sound's own in
+    dB, its 60 dB time in s), lowest first; straight lines between, and nothing of it an octave under the first."""
+    if not room:
+        return x
+    hz, db, t60 = np.array(room).T
+    n, m = 1 << int(np.ceil(np.log2(2 * len(x)))), len(x)
+    noise = np.fft.rfft(np.random.default_rng(5).standard_normal(m), n)
+    f = np.log2(np.maximum(np.fft.rfftfreq(n, 1 / FS), 1))
+    at, t, tail = np.log2(hz), np.arange(m) / FS, np.zeros(m)
+    for i, T in enumerate(t60):   # (each of them over its share of the pitches: one where it is, none at the next)
+        share = np.interp(f, [at[i - 1] if i else at[0] - 1, at[i], at[i + 1] if i + 1 < len(at) else at[i] + 9], [0, 1, 0 if i + 1 < len(at) else 1])
+        h = np.fft.irfft(noise * share, n)[:m] * 10**(-3 * t / T)
+        tail += h * 10**(db[i] / 20) / np.sqrt(np.sum(h**2) / np.maximum(np.mean(share**2), 1e-12))
+    return x + np.fft.irfft(np.fft.rfft(x, n) * np.fft.rfft(tail, n), n)[:m]
+
+
 def ear(f: np.ndarray) -> np.ndarray:
     """How strongly the ear hears a frequency (A-weighting), as a gain: 1 at 1 kHz."""
     q = np.maximum(f, 1.0) ** 2

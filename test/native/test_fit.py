@@ -21,7 +21,7 @@ from fit import fits, flac, recordings   # noqa: E402
 from fit.all import FITS   # noqa: E402
 from fit.loss import CYMBAL, DRUM, NAMES, PASS, RING, Target, faults, notes   # noqa: E402
 from fit.search import Param, cma   # noqa: E402
-from fit.sounds import FS, background, cut   # noqa: E402
+from fit.sounds import FS, background, cut, in_room   # noqa: E402
 
 
 # ---- the search ----
@@ -442,6 +442,24 @@ def test_silence_is_not_judged_against_a_recordings_noise():
     plain, told = Target(takes, low=100), Target(takes, low=100, background=b)
     assert told(clean(14)) < .75 * plain(clean(14)) and told(clean(14)) < .6 * told(clean(6))
     assert background(np.r_[1., np.zeros(2 * FS)]) is None and background(clean(.5)) is None   # an empty end; a stroke not over
+
+
+def test_a_dry_sound_is_heard_in_the_recordings_room():
+    """its tail as strong and as long as told, at the pitches it was told; the sound itself as it was"""
+    x = np.r_[np.random.default_rng(3).standard_normal(FS // 100), np.zeros(2 * FS)]
+    room = ((2000., -15., .8), (8000., -12., .5))
+    tail = in_room(x, room) - x
+    f = np.fft.rfftfreq(len(x), 1 / FS)
+
+    def band(y, c):
+        return np.fft.irfft(np.where((f > c / 1.1) & (f < c * 1.1), np.fft.rfft(y), 0), len(x))
+    for hz, db, t60 in room:
+        y, dry = band(tail, hz)**2, band(x, hz)**2
+        assert abs(10 * np.log10(y.sum() / dry.sum()) - db) < 1.5
+        early, late = y[int(.05 * FS):int(.15 * FS)].mean(), y[int(.3 * FS):int(.4 * FS)].mean()
+        assert abs(10 * np.log10(early / late) - 60 * .25 / t60) < 3
+    assert np.sum(band(tail, 500)**2) < 1e-4 * np.sum(band(x, 500)**2)
+    assert in_room(x, ()) is x and np.array_equal(in_room(x, room), x + tail)
 
 
 def test_other_drums_are_left_out():

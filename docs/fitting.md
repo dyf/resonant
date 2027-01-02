@@ -122,6 +122,12 @@ semitone (at half a point, the snare's hard stroke stayed 40 cents flat to bette
 A recording doesn't end in silence: there is the room, and the rest of the kit ringing along. So what it holds once its
 stroke is over is laid under ours too before they are compared; without it, fits made drums ring on to fill the noise. And the notes
 of the kit's other drums (a fit's `others`) are cut out of both: what looked like the snare's second tone, 181 Hz, is the high tom.
+
+The recordings of the toms and the snare were made in a room, and ours are dry. The room is in the recordings' tails: from 0.25 to
+0.55 s, over 1.4 kHz, every stroke of theirs dies away at much the same rate (60 dB in 0.7 to 0.95 s), some 13 to 16 dB under the
+stroke, hard or soft, toms or snare, its wires on or off. So a fit has a `room` (`fit/drums.py`), and ours are heard in it before they
+are compared, and in the report's clips and pictures. Measured from the toms alone, it also explained most of what the snare seemed
+to lack there. It is how they were recorded, not part of the instrument: nothing of it is in the kit.
 For the drums the balance of the thirds counts double, or a kick is fitted by giving up its click.
 
 It was tested on a listener's judgements of 54 pairs of clips (`uv run python -m fit verdicts`; the clips are not in the

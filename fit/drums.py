@@ -10,6 +10,9 @@ from .search import Param
 INCH = 0.0254
 TURN = 6.2832
 TOMS = (113.0, 180.0, 286.0, 547.0, 681.0, 993.0)   # Hz: the recorded kit's own toms, which ring along with its snare
+# the room over the toms and the snare (Hz, dB, s), from the recordings alone: from 0.25 to 0.55 s every stroke of theirs, hard or soft,
+# wires on or off, dies away at much the same rate, as far under its own beginning. Under 1 kHz the drums outlast it, and it is not known
+ROOM = ((1400.0, -15.0, 0.95), (2800.0, -16.0, 0.82), (5600.0, -13.0, 0.75), (8000.0, -13.0, 0.7), (11300.0, -24.0, 0.8))
 NAKED_DRUMS = (127.0, 151.0, 179.0, 196.0)          # the other kit's, with its kick: as loud at 0.5 s as at 0.3
 
 
@@ -125,32 +128,33 @@ HISS = ('floor.1', *(f'wires.{i}' for i in range(8)))   # not the heads, which a
 # settings: the controls nearest the recorded drum (its size, its note), where the search starts
 DRUMS = {
     'low-tom': Fit(
-        piece='floor', balance=BALANCE, settings={'size': 14, 'tension': 0.68}, low=40, note=(75, 170),
+        piece='floor', balance=BALANCE, settings={'size': 14, 'tension': 0.68}, room=ROOM, low=40, note=(75, 170),
         strokes=(Stroke('hard', ('low-tom-16', 'low-tom-14'), 1.0, 1.3), Stroke('soft', ('low-tom-5', 'low-tom-4'), 0.2, 1.3, 0.5)),
         held={'a': LOW_TOM},
         params=(Param('L', 10 * INCH, 14 * INCH, 'a 14 inch tom is 10 to 14 deep'), *heads((60, 180), (50, 300), (0.26, 0.6)), *stick(), *over(LOW_TOM),
                 Param('velocity:soft', 0.03, 0.5, 'a soft stroke against a hard one'))),
     'high-tom': Fit(
-        piece='tom1', balance=BALANCE, settings={'size': 12, 'tension': 0.91}, low=50, note=(120, 270),
+        piece='tom1', balance=BALANCE, settings={'size': 12, 'tension': 0.91}, room=ROOM, low=50, note=(120, 270),
         strokes=(Stroke('hard', ('high-tom-16', 'high-tom-15'), 1.0, 1.3), Stroke('soft', ('high-tom-5', 'high-tom-4'), 0.2, 1.3, 0.5)),
         held={'a': HIGH_TOM},
         params=(Param('L', 7 * INCH, 10 * INCH, 'a 12 inch tom is 7 to 10 deep'), *heads((80, 260), (65, 420), (0.26, 0.6)), *stick(), *over(HIGH_TOM),
                 Param('velocity:soft', 0.03, 0.5, 'a soft stroke against a hard one'))),
     'snare-off': Fit(
-        piece='snare', balance=BALANCE, settings={'snares': 0}, low=100, note=(195, 340), others=TOMS,
+        piece='snare', balance=BALANCE, settings={'snares': 0}, room=ROOM, low=100, note=(195, 340), others=TOMS,
         strokes=(Stroke('hard', ('snare-off-12', 'snare-off-11'), 1.0, 0.8), Stroke('soft', ('snare-off-4', 'snare-off-3'), 0.2, 0.8, 0.5)),
         params=(Param('a', 0.168, 0.178, 'a 14 inch drum: its head bends from a little inside the edge'), Param('L', 3.5 * INCH, 8 * INCH, 'a 14 inch snare drum is 3.5 (a piccolo) to 8 deep'), *heads((150, 420), (150, 700), (0.26, 0.6), snare=True), *stick(), *over(SNARE),
                 Param('velocity:soft', 0.03, 0.5, 'a soft stroke against a hard one'))),
-    # one drum, its wires on and thrown off
+    # one drum, its wires on and thrown off, struck and rolled
     'snare': Fit(
-        piece='snare', balance=BALANCE, low=100, note=(195, 340), others=TOMS,
+        piece='snare', balance=BALANCE, room=ROOM, low=100, note=(195, 340), others=TOMS,
         strokes=(Stroke('hard', ('snare-36', 'snare-34'), 1.0, 0.8), Stroke('soft', ('snare-12', 'snare-10'), 0.2, 0.8, 0.5),
-                 Stroke('hard-off', ('snare-off-12', 'snare-off-11'), 1.0, 0.8, 0.4, {'snares': 0}), Stroke('soft-off', ('snare-off-4', 'snare-off-3'), 0.2, 0.8, 0.2, {'snares': 0})),
+                 Stroke('hard-off', ('snare-off-12', 'snare-off-11'), 1.0, 0.8, 0.4, {'snares': 0}), Stroke('soft-off', ('snare-off-4', 'snare-off-3'), 0.2, 0.8, 0.2, {'snares': 0}),
+                 Stroke('buzz', ('snare-buzz-9', 'snare-buzz-8'), 0.4, 0.8, 0.5, gesture='buzz'), Stroke('soft-buzz', ('snare-buzz-5', 'snare-buzz-4'), 0.12, 0.8, 0.3, gesture='buzz')),   # (the hand that lets it bounce is fitted by snare-buzz)
         params=(Param('a', 0.168, 0.178, 'a 14 inch drum: its head bends from a little inside the edge'), Param('L', 3.5 * INCH, 8 * INCH, 'a 14 inch snare drum is 3.5 (a piccolo) to 8 deep'), *heads((150, 420), (150, 700), (0.26, 0.6), snare=True), *stick(), *over(SNARE), *wires(),
                 Param('velocity:soft', 0.03, 0.5, 'a soft stroke against a hard one'), Param('velocity:hard-off', 0.4, 1.0, 'another hard stroke'), Param('velocity:soft-off', 0.03, 0.5, 'another soft one'))),
     # the same drum, the stick pressed into it and left to bounce: only the hand is searched for
     'snare-buzz': Fit(
-        piece='snare', balance=BALANCE, low=100, note=(195, 340), others=TOMS,
+        piece='snare', balance=BALANCE, room=ROOM, low=100, note=(195, 340), others=TOMS,
         strokes=(Stroke('hard', ('snare-buzz-12', 'snare-buzz-11'), 1.0, 0.8, gesture='buzz'), Stroke('medium', ('snare-buzz-9', 'snare-buzz-8'), 0.4, 0.8, gesture='buzz'),
                  Stroke('soft', ('snare-buzz-5', 'snare-buzz-4'), 0.12, 0.8, gesture='buzz')),
         params=(Param('buzz.0', 0.3, 1.0, 'a full buzz is thrown a little slower than a full stroke'),
@@ -159,7 +163,7 @@ DRUMS = {
                 *(Param(f'velocity:{n}', lo, hi, 'how hard, of a full one') for n, lo, hi in (('medium', .2, .8), ('soft', .04, .4))))),
     # the hiss of its wires, on strokes and buzzes alike: the wires and the floor alone, the heads as they are
     'snare-hiss': Fit(
-        piece='snare', balance=BALANCE, low=100, note=(195, 340), others=TOMS,
+        piece='snare', balance=BALANCE, room=ROOM, low=100, note=(195, 340), others=TOMS,
         strokes=(Stroke('hard', ('snare-36', 'snare-34'), 1.0, 0.8), Stroke('soft', ('snare-12', 'snare-10'), 0.2, 0.8),
                  Stroke('buzz', ('snare-buzz-9', 'snare-buzz-8'), 0.4, 0.8, gesture='buzz'), Stroke('soft-buzz', ('snare-buzz-5', 'snare-buzz-4'), 0.12, 0.8, gesture='buzz'),
                  Stroke('hard-off', ('snare-off-12', 'snare-off-11'), 1.0, 0.8, 0.4, {'snares': 0})),

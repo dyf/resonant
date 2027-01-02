@@ -9,7 +9,7 @@ import numpy as np
 from . import recordings
 from .loss import CYMBAL, DRUM, HEARD, NAMES, PASS, PLACED, Target, weights
 from .search import Param, cma
-from .sounds import FS, background, cut, ear
+from .sounds import FS, background, cut, ear, in_room
 
 FAILED = 1e3          # a try that blew up or made no sound
 PITCH = 2.0           # a semitone of error in the note: at 0.5 a snare stayed 40 cents flat
@@ -57,6 +57,7 @@ class Fit:
     balance: float = 1.0             # how much its thirds' balance counts, over the loss's own weight
     placed: float = PLACED           # how much where each tone lies counts: 0 for a string or a piano
     others: tuple[float, ...] = ()   # Hz: tones of the kit's other drums, ringing along in the recordings: cut out of both before they are compared
+    room: tuple[tuple[float, float, float], ...] = ()   # the room the recordings were made in (sounds.in_room): ours are heard in it too, or a drum is made to ring as the room did
     note: tuple[float, float] | None = None   # Hz: where its note is; compared on its own, or a fit trades it for the rest
     recorded: dict = field(default_factory=dict)   # physical values of how it was recorded, for the sound as it is now too (a guitar without its amp)
     notes: tuple[str, ...] = ()      # the values that tune a cymbal: its shape, its metal, and which of its notes are struck and heard (`tuning`)
@@ -160,7 +161,7 @@ class Fit:
             s.gesture(self.piece, 'strike', at=.02, vel=velocity, u=[self.land[0] - self.land[1] * physics['strike'], 0.0])
         else:
             s.strike(self.piece, velocity, at=.02, **({'buzz': True} if stroke.gesture == 'buzz' else {}))
-        return np.asarray(s.render(seconds + .03, stems=True).stems[self.piece], float)
+        return in_room(np.asarray(s.render(seconds + .03, stems=True).stems[self.piece], float), self.room)
 
 
 def _controls(settings: dict) -> dict:
