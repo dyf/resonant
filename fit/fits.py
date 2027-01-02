@@ -49,6 +49,7 @@ class Fit:
     strokes: tuple[Stroke, ...]
     params: tuple[Param, ...]
     settings: dict = field(default_factory=dict)   # the piece's controls, as fitted
+    room: dict = field(default_factory=dict)       # the room it was recorded in, where both microphones are compared: {} none
     held: dict = field(default_factory=dict)       # physical values known, not searched for
     kept: dict = field(default_factory=dict)       # strokes' own values (`pedal:open`), not searched for either
     low: float = 50.0                # the lowest pitch compared (Hz): under the instrument's lowest note
@@ -161,6 +162,8 @@ class Fit:
             s.gesture(self.piece, 'strike', at=.02, vel=velocity, u=[self.land[0] - self.land[1] * physics['strike'], 0.0])
         else:
             s.strike(self.piece, velocity, at=.02, **({'buzz': True} if stroke.gesture == 'buzz' else {}))
+        if both and self.room:
+            s.room(**self.room)
         r = s.render(seconds + .03, stems=not both)
         return np.asarray(r.mix, float).T if both else np.asarray(r.stems[self.piece], float)
 

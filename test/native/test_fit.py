@@ -231,7 +231,7 @@ def test_the_pianos_wires():
     import json
 
     from fit import piano_wires as W
-    assert W.INC.read_text(encoding='utf-8') == W.table(json.loads(W.MEASURED.read_text(encoding='utf-8')))
+    assert W.INC.read_text(encoding='utf-8') == W.table(json.loads(W.MEASURED.read_text(encoding='utf-8')), json.loads(W.TUNING.read_text(encoding='utf-8')))
     t = np.arange(2 * FS) / FS
     for midi, hz, B in ((36, 65.1, 1e-4), (60, 261.4, 3e-4), (84, 1049., 2.5e-3)):
         x = sum(np.sin(2 * np.pi * k * hz * np.sqrt(1 + B * k * k) * t + k) / k for k in range(1, 30) if k * hz * np.sqrt(1 + B * k * k) < 20000)

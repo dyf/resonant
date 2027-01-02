@@ -55,7 +55,7 @@ recordings, and judged by ear; these fits repeat that in the open.
 
 - The piano's is one piano for nine notes, soft and hard, sixteen middling strokes, most on keys between those, and three keys let go. Its strings' pitches, lengths and weights are not
   searched for: `fit/piano_wires.py` works them out from the pitch and the stretch of 30 recorded notes (`fetch wires`). It
-  hears the recording's two microphones as one.
+  is played in a room like the one it was recorded in, which is the fit's alone: the piano itself comes without one.
 
 Tries take from a tenth of a second of one core (a note) to twenty seconds (the hi-hat's four strokes). On 20 cores
 8000 tries of the bass take about a quarter of an hour, 3000 of the crash or the ride about 40 minutes, and 2500 of the

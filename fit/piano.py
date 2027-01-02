@@ -16,6 +16,7 @@ NOTES = {'A0': (21, 27.1157, 2.5141e-4), 'C2': (36, 65.0229, 9.6012e-5), 'D#3': 
 BETWEEN = ('F#1', 'A1', 'D#2', 'F#2', 'A2', 'C3', 'F#3', 'A3', 'F#4', 'C5', 'A5', 'C6', 'A6')
 NOTES |= {k: (r['midi'], r['hz'], r['B']) for k, r in json.loads(MEASURED.read_text(encoding='utf-8')).items() if k in BETWEEN}
 ENDS = tuple(k for k in NOTES if k not in BETWEEN)
+ROOM = dict(length=7, width=5, height=2.8, distance=.3, floor='carpet', walls='plaster', ceiling='plaster')   # a room's, its microphones close: of eighteen tried, one of the two nearest
 HOW = {'soft': (4, 0.318), 'mid': (10, 0.5), 'hard': (16, 1.0)}   # the recording's layer, of 16; how hard, against a hard one
 
 
@@ -40,7 +41,7 @@ def places(name: str, *ranges: tuple[float, float]) -> tuple[Param, ...]:
 
 
 PIANO = {'piano': Fit(
-    piece='piano', fade=RING, placed=0, judge='keys',
+    piece='piano', room=ROOM, fade=RING, placed=0, judge='keys',
     strokes=(*(struck(n, how) for n in ENDS for how in ('soft', 'hard')), *(struck(n, 'mid') for n in (*BETWEEN, 'C2', 'C4', 'A4')), *(released(n) for n in ('D#3', 'C4', 'D#6'))),
     quiet=('piano-F#7-v16', 'piano-C7-v16', 'piano-C7-v4', 'piano-F#7-v4'),
     params=(
