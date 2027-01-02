@@ -44,7 +44,7 @@ stroke the metal stretches and its notes move and spread, so that a change of 2 
 jump about: 2800 tries found nothing.
 
 There is a fit for every instrument in the kit: `kick`, `low-tom`, `high-tom`, `snare` (and `snare-off`, with its wires
-off, and `snare-buzz`, its stick left to bounce), `bass`, `guitar`, `crash`, `ride`, `hihat` and `piano`. The values that ship were found by earlier scripts, with the same
+off, `snare-buzz`, its stick left to bounce, and `snare-hiss`, its wires and the floor alone), `bass`, `guitar`, `crash`, `ride`, `hihat` and `piano`. The values that ship were found by earlier scripts, with the same
 recordings, and judged by ear; these fits repeat that in the open.
 
 - The kick's hears only the microphone inside it: the recording's other one is a loudspeaker's cone, with a resonance

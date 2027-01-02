@@ -120,6 +120,8 @@ LOW_TOM = 7 * INCH
 HIGH_TOM = 6 * INCH
 SNARE = 7 * INCH
 
+HISS = ('floor.1', *(f'wires.{i}' for i in range(8)))   # not the heads, which are the same with the wires off, nor how long the wires are
+
 # settings: the controls nearest the recorded drum (its size, its note), where the search starts
 DRUMS = {
     'low-tom': Fit(
@@ -155,6 +157,13 @@ DRUMS = {
                 Param('buzz.1', 5, 300, 'the fingers hold the stick as a spring, so that it bounces 7 to 50 times a second'),
                 Param('buzz.2', 0.0005, 0.1, 'how the hand gives as the stick moves: hardly at all, to one that stops it in a few bounces'),
                 *(Param(f'velocity:{n}', lo, hi, 'how hard, of a full one') for n, lo, hi in (('medium', .2, .8), ('soft', .04, .4))))),
+    # the hiss of its wires, on strokes and buzzes alike: the wires and the floor alone, the heads as they are
+    'snare-hiss': Fit(
+        piece='snare', balance=BALANCE, low=100, note=(195, 340), others=TOMS,
+        strokes=(Stroke('hard', ('snare-36', 'snare-34'), 1.0, 0.8), Stroke('soft', ('snare-12', 'snare-10'), 0.2, 0.8),
+                 Stroke('buzz', ('snare-buzz-9', 'snare-buzz-8'), 0.4, 0.8, gesture='buzz'), Stroke('soft-buzz', ('snare-buzz-5', 'snare-buzz-4'), 0.12, 0.8, gesture='buzz'),
+                 Stroke('hard-off', ('snare-off-12', 'snare-off-11'), 1.0, 0.8, 0.4, {'snares': 0})),
+        params=tuple(q for q in wires() if q.id in HISS)),
     # no note: it glides, and two strokes of the real one differ by four semitones by that measure
     'kick': Fit(
         piece='kick', balance=BALANCE, low=20,   # (compared from 28, a fit hummed at 24)

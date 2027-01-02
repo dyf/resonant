@@ -99,8 +99,9 @@ DrumParams snareParams(const Settings &ui) {
   P.frontDist = 1;
   if (ui.word("kmic", "over") == "top") P.topMic = std::array<double, 3>{0.75, 0.06, 2.2};
   else P.topMic = std::array<double, 3>{2.777, 0.8429, 0};   // over the kit
-  P.floor = {0.5622, 0.6523};
-  if (on) P.wires = {0.0268, 31.71 * pm::pow(4, ui.num("wires", 0.5) - 0.5), 2.476e-05, 1.828e+04, 1.172e-06, 1.769, 0.0006023, 0.4356, 0.2778};
+  // the wires and the floor by fit snare-hiss, then a harder floor and tighter wires (0.70 and 28.6 Hz there) for the hiss of recorded rolls
+  P.floor = {0.5622, 0.9};
+  if (on) P.wires = {0.02895, 38 * pm::pow(4, ui.num("wires", 0.5) - 0.5), 2.476e-05, 3.521e+04, 9.552e-07, 1.624, 0.000605, 0.4947, 0.2778};
   // from the same drum's recorded buzzes: how loud a full one is, how they fade, and bounces 47 ms apart (theirs: about 50). The fit
   // alone took 38 N/m, bounces 56 ms apart, which a roll's strokes fall in with, so that it pulsed where the recorded rolls don't
   P.buzz = {0.58, 60, 0.003};
