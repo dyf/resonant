@@ -127,12 +127,13 @@ class Fit:
     def physics(self, values: dict[str, float], stroke: Stroke | None = None) -> dict:
         return self.split(values, stroke)[0]
 
-    def play(self, stroke: Stroke, values: dict[str, float] | None = None, seconds: float | None = None, quick: bool = False, on: tuple[str, int] | None = None, hit: tuple[float, float] = (1., 1.)) -> np.ndarray:
+    def play(self, stroke: Stroke, values: dict[str, float] | None = None, seconds: float | None = None, quick: bool = False, on: tuple[str, int] | None = None, hit: tuple[float, float] = (1., 1.),
+             both: bool = False) -> np.ndarray:
         """a stroke on the engine: with these values, or (None) as it plays now. quick: as the search plays it. on: ('gpu', 72),
-        another engine and grid than its own. hit: how hard and how far out, of what is fitted (HITS)"""
+        another engine and grid than its own. hit: how hard and how far out, of what is fitted (HITS). both: what each microphone hears, a column each"""
         if stroke.gesture == 'release':
             return self.let_go(stroke, values, seconds or stroke.heard)[0]
-        return self._render(stroke, values, seconds or stroke.heard, quick, on, hit)
+        return self._render(stroke, values, seconds or stroke.heard, quick, on, hit, both)
 
     def let_go(self, stroke: Stroke, values: dict[str, float] | None = None, seconds: float | None = None) -> tuple[np.ndarray, np.ndarray]:
         """a key held for half a second: (what is heard once its damper has settled, the note)"""
@@ -141,7 +142,7 @@ class Fit:
         x = self._render(stroke, values, .5 + land + (seconds or stroke.heard), False)
         return x[int((.52 + land) * FS):], x[:int(.52 * FS)]
 
-    def _render(self, stroke, values, seconds, quick, on=None, hit=(1., 1.)) -> np.ndarray:
+    def _render(self, stroke, values, seconds, quick, on=None, hit=(1., 1.), both=False) -> np.ndarray:
         import resonant
         physics, controls = (self.recorded, {}) if values is None else self.split(values, stroke)
         if hit != (1., 1.) and self.land and stroke.gesture == 'strike':
@@ -160,7 +161,8 @@ class Fit:
             s.gesture(self.piece, 'strike', at=.02, vel=velocity, u=[self.land[0] - self.land[1] * physics['strike'], 0.0])
         else:
             s.strike(self.piece, velocity, at=.02, **({'buzz': True} if stroke.gesture == 'buzz' else {}))
-        return np.asarray(s.render(seconds + .03, stems=True).stems[self.piece], float)
+        r = s.render(seconds + .03, stems=not both)
+        return np.asarray(r.mix, float).T if both else np.asarray(r.stems[self.piece], float)
 
 
 def _controls(settings: dict) -> dict:

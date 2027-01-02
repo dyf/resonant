@@ -1,20 +1,27 @@
-"""The grand piano's fit: nine notes across the keyboard, soft and hard, and three keys let go; one piano for all of them.
+"""The grand piano's fit: nine notes across the keyboard, soft and hard, sixteen of middling strength, most on keys between those,
+and three keys let go; one piano for all of them.
 
 Its strings' pitches, lengths and weights are not searched for: piano_wires.py works them out from the recordings.
 """
+import json
+
 from .fits import Fit, Stroke
 from .loss import RING
+from .piano_wires import MEASURED
 from .search import Param
 
 # MIDI note, and as recorded: the pitch (Hz) and how far a stiff string stretches its overtones (B)
 NOTES = {'A0': (21, 27.1157, 2.5141e-4), 'C2': (36, 65.0229, 9.6012e-5), 'D#3': (51, 155.346, 1.2568e-4), 'C4': (60, 261.418, 2.9374e-4), 'A4': (69, 440.090, 6.4663e-4),
          'F#5': (78, 741.200, 1.4217e-3), 'D#6': (87, 1249.35, 3.0729e-3), 'C7': (96, 2116.04, 5.2951e-3), 'F#7': (102, 2982.42, 1.2277e-2)}
-SOFT = 0.318   # a soft stroke, against a hard one
+BETWEEN = ('F#1', 'A1', 'D#2', 'F#2', 'A2', 'C3', 'F#3', 'A3', 'F#4', 'C5', 'A5', 'C6', 'A6')
+NOTES |= {k: (r['midi'], r['hz'], r['B']) for k, r in json.loads(MEASURED.read_text(encoding='utf-8')).items() if k in BETWEEN}
+ENDS = tuple(k for k in NOTES if k not in BETWEEN)
+HOW = {'soft': (4, 0.318), 'mid': (10, 0.5), 'hard': (16, 1.0)}   # the recording's layer, of 16; how hard, against a hard one
 
 
 def struck(name: str, how: str) -> Stroke:
     midi, *tuned = NOTES[name]
-    return Stroke(f'{name}-{how}', (f'piano-{name}-v{4 if how == "soft" else 16}',), SOFT if how == 'soft' else 1.0, note=midi, tuned=tuple(tuned),
+    return Stroke(f'{name}-{how}', (f'piano-{name}-v{HOW[how][0]}',), HOW[how][1], note=midi, tuned=tuple(tuned),
                   low=min(max(.8 * tuned[0], 40.0), 400.0), like=how)
 
 
@@ -34,7 +41,7 @@ def places(name: str, *ranges: tuple[float, float]) -> tuple[Param, ...]:
 
 PIANO = {'piano': Fit(
     piece='piano', fade=RING, placed=0, judge='keys',
-    strokes=(*(struck(n, how) for n in NOTES for how in ('soft', 'hard')), *(released(n) for n in ('D#3', 'C4', 'D#6'))),
+    strokes=(*(struck(n, how) for n in ENDS for how in ('soft', 'hard')), *(struck(n, 'mid') for n in (*BETWEEN, 'C2', 'C4', 'A4')), *(released(n) for n in ('D#3', 'C4', 'D#6'))),
     quiet=('piano-F#7-v16', 'piano-C7-v16', 'piano-C7-v4', 'piano-F#7-v4'),
     params=(
         Param('spread', 0.1, 2.0, 'what a tuner leaves between a key\'s strings'),
@@ -57,6 +64,7 @@ PIANO = {'piano': Fit(
         Param('tilt', 0.01, 0.35, 'no hammer strikes quite straight'),
         Param('speed', 1.5, 7.0, 'filmed: up to 6 m/s'),
         Param('velocity:soft', 0.12, 0.7, 'a soft stroke against a hard one'),
+        Param('velocity:mid', 0.3, 0.8, 'a middling one'),
         Param('knock', 3e-4, 0.1, 'the blow on the key bed'),
         Param('knockTime', 1.5e-3, 0.02, 'felt under the key'),
         Param('knockAt', 0.0, 0.01, 'about when the hammer strikes', log=False),

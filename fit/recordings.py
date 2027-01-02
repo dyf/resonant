@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .sounds import read
+from .sounds import channels
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = json.loads((Path(__file__).parent / 'recordings.json').read_text(encoding='utf-8'))
@@ -58,15 +58,16 @@ def fetch(names) -> list[str]:
     return got
 
 
-def load(name: str) -> np.ndarray:
-    """one channel at 48 kHz; decoded once, then kept beside the file"""
+def load(name: str, both: bool = False) -> np.ndarray:
+    """one channel at 48 kHz, or (both) each of them, a column each; decoded once, then kept beside the file"""
     p = path(name)
     if not p.exists():
         raise FileNotFoundError(f'{p} is not here: `python -m fit fetch` downloads what the fits need')
-    kept = p.with_suffix('.npy')
+    kept = p.with_suffix('.both.npy' if both else '.npy')
     if kept.exists() and kept.stat().st_mtime >= p.stat().st_mtime:
         return np.load(kept).astype(float)
-    x = read(p)
+    x = channels(p)
+    x = x if both else x.mean(1)
     if not np.abs(x).max(initial=0) > 0:
         raise ValueError(f'{name}: the recording is silent')
     part = kept.with_name(f'{kept.stem}.{os.getpid()}.npy')

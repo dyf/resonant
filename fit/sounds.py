@@ -10,9 +10,14 @@ FS = 48000
 
 def read(path: str | Path) -> np.ndarray:
     """A FLAC or WAV file as one channel at 48 kHz (the mean of its channels)."""
+    return channels(path).mean(1)
+
+
+def channels(path: str | Path) -> np.ndarray:
+    """Its channels, a column each, at 48 kHz."""
     data = Path(path).read_bytes()
     x, rate = flac(data) if data[:4] == b'fLaC' else wav(data)
-    return resample(x.mean(1), rate)
+    return np.stack([resample(c, rate) for c in x.T], 1)
 
 def resample(x: np.ndarray, rate: float) -> np.ndarray:
     if rate == FS or not len(x):

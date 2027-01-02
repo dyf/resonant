@@ -207,10 +207,10 @@ def test_a_pianos_own_score():
     """what the loss alone doesn't tell of a piano: played by itself it is 0, and each fault is told by its own part"""
     from fit.keys import SECONDS
     f = FITS['piano']
-    keep = tuple(s for s in f.strokes if s.name in ('C4-soft', 'C4-hard', 'D#6-hard', 'C4-let-go'))
+    keep = tuple(s for s in f.strokes if s.name in ('C4-soft', 'C4-hard', 'D#6-hard', 'C4-mid', 'C4-let-go'))
     f = dataclasses.replace(f, strokes=keep)
     v = f.start()
-    takes = {s.name: [f.play(s, v, SECONDS + .1)] for s in keep if s.gesture != 'release'}
+    takes = {s.name: [f.play(s, v, SECONDS + .1, both=True)] for s in keep if s.gesture != 'release'}
     after, struck = f.let_go(keep[-1], v, 1.)
     takes['C4-let-go'] = [np.r_[np.zeros(int(.09 * FS)), after], struck]
     j = fits.judge(f, takes)
@@ -220,6 +220,7 @@ def test_a_pianos_own_score():
     own = j.extra(hard, v)
     assert max(own.values()) < .01
     assert j.extra(hard, {**v, 'behind': .1, 'behindLoss': 40.})['haze'] > 1     # the strings behind the bridge gone from the wash
+    assert j.extra(hard, {**v, 'stringQ': v['stringQ'] / 3})['falls'] > 2       # steel that loses more: it dies away too soon
     assert j.extra(hard, {**v, 'strikeAt.1': .10})['overtones'] > 1             # struck nearer the end
     assert j.extra(keep[-1], {**v, 'damper.1': 5.})['fall'] > 1                 # a firmer damper
     assert total({**v, 'velocity:soft': .6}) > total(v) + .2                    # the soft stroke not soft
