@@ -5,7 +5,7 @@ resonant 1
 # The page has nothing under the leader; those chords, the low left hand, the bass and the drums are ours. So is the tempo, slower where
 # the page holds a note. Notes the page ties for the second verse's words are played apart, as the first verse sings them.
 seed 8
-set master volume=0.7 room=0.3
+set master volume=0.7
 set kick level=-3
 set bass level=-4
 set hihat pedal=0.9

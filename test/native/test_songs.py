@@ -182,7 +182,7 @@ BALANCE = {'kick': -0.8, 'snare': 0.0, 'hihat': -3.8, 'tom1': 3.9, 'floor': 1.5,
 def test_level_and_pan():
     """a piece's fader: dB on what it has in the kit's mix, not on its stem; its pan; both moved on the way without a click"""
     def play(at=None, **settings):
-        s = session().add('kick', **{} if at else settings).master(volume=0.05, room=0).strike('kick', 0.8, at=0.1)
+        s = session().add('kick', **{} if at else settings).master(volume=0.05).strike('kick', 0.8, at=0.1)
         if at:
             s.set('kick', at=at, **settings)
         return rendered(s, seconds=0.6, stems=True)

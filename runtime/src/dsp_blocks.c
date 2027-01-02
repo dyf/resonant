@@ -1,5 +1,5 @@
 /* Signal processing after the simulation: what runs per sample after the simulations: a pickup's derivative and gain, a string instrument's amp, the
- * sample-rate converter, and the master bus (a small room, a DC blocker, the gain, a look-ahead limiter).
+ * sample-rate converter, and the master bus (a DC blocker, the gain, a look-ahead limiter).
  * Each object is a struct the engine allocates and sets up through the functions below (runtime/src/dsp.cpp);
  * filter designs and the resampler's table are worked out there, at control rate, and handed over.
  */
@@ -199,55 +199,25 @@ void dsp_lim_run(dsp_lim *z, float *l, float *r, unsigned n) {
   }
 }
 
-/* ---- the master bus: a small room (Freeverb's combs and allpasses), a DC blocker, the gain, the limiter ---- */
-#define ROOM_LEN 8192
-typedef struct { float b[ROOM_LEN]; int n, i; float f; } dsp_line;
+/* ---- the master bus: a DC blocker, the gain, the limiter ---- */
 struct dsp_bus {
-  dsp_line c[2][8], a[2][4];
-  float fb, damp, send, gain;
+  float gain;
   float x1[2], y1[2];
   dsp_lim lim;
 };
 unsigned dsp_bus_size(void) { return sizeof(dsp_bus); }
 dsp_lim *dsp_bus_lim(dsp_bus *b) { return &b->lim; }
-void dsp_bus_init(dsp_bus *b, float sr) {
-  static const int combs[8] = { 1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617 }, aps[4] = { 556, 441, 341, 225 };
-  const float k = sr / 44100.0f;
-  for (int ch = 0; ch < 2; ch++) {
-    for (int i = 0; i < 8; i++) {
-      dsp_line *d = &b->c[ch][i];
-      int n = (int)((combs[i] + 23 * ch) * k + 0.5f); if (n < 1) n = 1; if (n > ROOM_LEN) n = ROOM_LEN;
-      d->n = n; d->i = 0; d->f = 0; for (int j = 0; j < ROOM_LEN; j++) d->b[j] = 0;
-    }
-    for (int i = 0; i < 4; i++) {
-      dsp_line *d = &b->a[ch][i];
-      int n = (int)((aps[i] + 23 * ch) * k + 0.5f); if (n < 1) n = 1; if (n > ROOM_LEN) n = ROOM_LEN;
-      d->n = n; d->i = 0; d->f = 0; for (int j = 0; j < ROOM_LEN; j++) d->b[j] = 0;
-    }
-    b->x1[ch] = 0; b->y1[ch] = 0;
-  }
-  b->fb = 0.8f; b->damp = 0.3f; b->send = 0.15f; b->gain = 1;
+void dsp_bus_init(dsp_bus *b) {
+  for (int ch = 0; ch < 2; ch++) { b->x1[ch] = 0; b->y1[ch] = 0; }
+  b->gain = 1;
 }
-void dsp_bus_set(dsp_bus *b, float gain, float send) { b->gain = gain; b->send = send; }
-/* l, r: the dry mix, in place; wet: the mono send to the room (before b->send) */
-void dsp_bus_run(dsp_bus *b, float *l, float *r, const float *wet, unsigned n) {
+void dsp_bus_set(dsp_bus *b, float gain) { b->gain = gain; }
+/* l, r: the mix, in place */
+void dsp_bus_run(dsp_bus *b, float *l, float *r, unsigned n) {
   for (unsigned i = 0; i < n; i++) {
-    const float x = wet[i] * b->send;
     for (int ch = 0; ch < 2; ch++) {
-      float y = 0;
-      for (int k = 0; k < 8; k++) {
-        dsp_line *c = &b->c[ch][k];
-        const float v = c->b[c->i];
-        c->f = v * (1 - b->damp) + c->f * b->damp;
-        c->b[c->i] = x + c->f * b->fb; c->i = c->i + 1 == c->n ? 0 : c->i + 1; y += v;
-      }
-      for (int k = 0; k < 4; k++) {
-        dsp_line *a = &b->a[ch][k];
-        const float v = a->b[a->i];
-        a->b[a->i] = y + v * 0.5f; a->i = a->i + 1 == a->n ? 0 : a->i + 1; y = v - y;
-      }
       float *o = ch ? r : l;
-      const float s = o[i] + y * 0.03f;
+      const float s = o[i];
       const float d = s - b->x1[ch] + 0.996f * b->y1[ch];   /* DC blocker */
       b->x1[ch] = s; b->y1[ch] = d;
       o[i] = d * b->gain;

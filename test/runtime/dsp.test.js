@@ -85,7 +85,7 @@ test('pickups, the resampler, the limiter and the bus', { skip }, () => {
     check('limiter', withHeap([l, r], (pl, pr) => { rt._rs_limiter_run(fs, pl, pr, l.length); return [back(Float32Array, pl, l.length), back(Float32Array, pr, l.length)]; }));
   }
   {
-    const n = 1024 * 23, l = x.slice(0, n), r = x.slice(400, 400 + n), wet = signal(n, fs, 0.4);
-    check('bus', withHeap([l, r, wet], (pl, pr, pw) => { rt._rs_bus_run(fs, 0.8, 0.3, pl, pr, pw, n); return [back(Float32Array, pl, n), back(Float32Array, pr, n)]; }));
+    const n = 1024 * 23, l = x.slice(0, n), r = x.slice(400, 400 + n);
+    check('bus', withHeap([l, r], (pl, pr) => { rt._rs_bus_run(fs, 0.8, pl, pr, n); return [back(Float32Array, pl, n), back(Float32Array, pr, n)]; }));
   }
 });

@@ -34,7 +34,7 @@ const HINTS = {
   piano: 'Click a key, harder nearer its front, or drag along them · Space is the right pedal · first click turns sound on',
 };
 const showHint = () => { $('hint').textContent = layout === 'kit' ? HINTS.kit : HINTS[specOf(shared.inst).kind] ?? HINTS.grid; };
-const shared = { inst: layout === 'kit' ? 'snare' : 'drum', backend: startEngine, tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, room: 0.15, foot: false };
+const shared = { inst: layout === 'kit' ? 'snare' : 'drum', backend: startEngine, tool: 'stick', snapshot: false, simRate: 48000, vol: 0.6, foot: false };
 // the voice on show
 let voice = null, paused = false;
 const isStrings = (v) => v?.spec.kind === 'strings';
@@ -379,7 +379,7 @@ function songSets(piece, values, at) {
   const own = {}, s = settingsFor(piece);
   for (const [k, v] of Object.entries(values)) {
     if (PAGES_OWN.includes(k)) continue;
-    if (k === 'vol' || k === 'room') { remember('', k, shared[k], v); setMaster(k, v); } else { remember(piece, k, s[k], v); own[k] = v; }
+    if (k === 'vol') { remember('', k, shared[k], v); setMaster(k, v); } else { remember(piece, k, s[k], v); own[k] = v; }
   }
   return Object.keys(own).length ? setPiece(piece, own, at) : null;
 }
@@ -416,7 +416,6 @@ async function startSong({ name, score }) {
     if (!audio.ready) throw new Error('The sound could not start in this browser.');
     const pieces = [...new Set([...Object.keys(s.kit ?? {}), ...(s.events ?? []).map((e) => e.piece)])];
     if (s.master?.volume != null) { remember('', 'vol', shared.vol, s.master.volume); setMaster('vol', s.master.volume); }
-    if (s.master?.room != null) { remember('', 'room', shared.room, s.master.room); setMaster('room', s.master.room); }
     for (const [p, values] of Object.entries(s.kit ?? {})) { await songSets(p, values); if (left()) return; }
     for (const p of pieces) { await session.voiceFor(p); if (left()) return; }
     // every voice in place
@@ -819,7 +818,6 @@ keyHelp();
 segmented('inst', (v) => { if (layout === 'kit' && !KIT_PIECES.includes(v)) setLayout('piece', v); else show(v); });
 segmented('layout', (v) => { setLayout(v); });
 $('vol').addEventListener('input', (e) => { shared.vol = +e.target.value; session.postMaster(); });
-$('room').addEventListener('input', (e) => { shared.room = +e.target.value; session.postMaster(); });
 const gridSlider = $('gridsz');
 gridSlider.addEventListener('input', () => { const G = gridSlider.value; $('gridLab').textContent = `${voice?.spec.detail ? `${G} kHz` : `${G}×${G}`} · release to rebuild`; });
 gridSlider.addEventListener('change', () => { (ui.gridSize ??= {})[voice.backend] = +gridSlider.value; configure(); });

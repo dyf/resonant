@@ -59,7 +59,7 @@ const std::vector<InstrumentDef> &instruments();
 const InstrumentDef *instrument(std::string_view id);
 
 /**
- * A piece's settings: values by control id over shared ones (the session's: backend, simRate, vol, room).
+ * A piece's settings: values by control id over shared ones (the session's: backend, simRate, vol).
  */
 class Settings {
  public:

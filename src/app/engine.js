@@ -33,7 +33,7 @@ export const specOf = (piece) => {
 /** A CPU voice's share of a thread, before it has said (src/instruments: spec.cpuCost). */
 export const cpuCost = (spec) => spec.cpuCost ?? 0.3;
 /** Settings every piece shares (each piece's own fall back to these). */
-export const SHARED_DEFAULTS = { backend: 'auto', simRate: 48000, vol: 0.6, room: 0.15, foot: false };
+export const SHARED_DEFAULTS = { backend: 'auto', simRate: 48000, vol: 0.6, foot: false };
 /** The most simulation samples one GPU batch produces (runtime/include/resonant/gpu.hpp TAPE_CAPACITY). */
 export const TAPE_CAPACITY = 4096;
 

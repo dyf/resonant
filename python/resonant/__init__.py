@@ -271,7 +271,7 @@ class Session:
         self.rate, self.backend, self.seed, self.threads = rate, backend, seed, int(threads)
         self.kit: dict[str, dict] = {}        # {piece: its settings}
         self.events: list[dict] = []
-        self.master_settings: dict[str, float] = {}   # the master's (volume, room)
+        self.master_settings: dict[str, float] = {}   # the master's (volume)
         self.seconds: float | None = None
         self.tail: float | None = None
         self.left_out = 0        # the notes of a MIDI file loaded that nothing in the kit plays
@@ -323,8 +323,8 @@ class Session:
         self.kit.setdefault(piece, {}).update(settings)
         return self
 
-    def master(self, volume: float | None = None, room: float | None = None) -> 'Session':
-        new = {k: v for k, v in (('volume', volume), ('room', room)) if v is not None}
+    def master(self, volume: float) -> 'Session':
+        new = {'volume': volume}
         _resonant.check_score(json.dumps({'master': new}))
         self.master_settings.update(new)
         return self

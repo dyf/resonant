@@ -184,10 +184,10 @@ API unsigned rs_resample_run(double inRate, double outRate, const float *x, unsi
   return unsigned(got.size());
 }
 API void rs_limiter_run(double sr, float *l, float *r, unsigned n) { Limiter(sr).run(l, r, n); }
-API void rs_bus_run(double sr, float gain, float send, float *l, float *r, const float *wet, unsigned n) {
+API void rs_bus_run(double sr, float gain, float *l, float *r, unsigned n) {
   Bus b(sr);
-  b.set(gain, send);
-  for (unsigned i = 0; i < n; i += 1024) b.run(l + i, r + i, wet + i, std::min(1024u, n - i));
+  b.set(gain);
+  for (unsigned i = 0; i < n; i += 1024) b.run(l + i, r + i, std::min(1024u, n - i));
 }
 
 // the blocks as objects, their state carried from call to call (for test/engine.js's stand-ins)
@@ -214,10 +214,10 @@ API dsp_lim *rs_dsp_lim_new(double sr, int *L) { auto *z = static_cast<dsp_lim *
 API void rs_dsp_lim_run(dsp_lim *z, float *l, float *r, unsigned n) { dsp_lim_run(z, l, r, n); }
 API float rs_dsp_lim_gain(dsp_lim *z) { return dsp_lim_gain(z); }
 API float rs_dsp_lim_min(dsp_lim *z, int clear) { return dsp_lim_min(z, clear); }
-API dsp_bus *rs_dsp_bus_new(double sr) { auto *b = static_cast<dsp_bus *>(std::malloc(dsp_bus_size())); dsp_bus_init(b, float(sr)); Limiter::init(dsp_bus_lim(b), sr); return b; }
+API dsp_bus *rs_dsp_bus_new(double sr) { auto *b = static_cast<dsp_bus *>(std::malloc(dsp_bus_size())); dsp_bus_init(b); Limiter::init(dsp_bus_lim(b), sr); return b; }
 API dsp_lim *rs_dsp_bus_lim(dsp_bus *b) { return dsp_bus_lim(b); }
-API void rs_dsp_bus_set(dsp_bus *b, float gain, float send) { dsp_bus_set(b, gain, send); }
-API void rs_dsp_bus_run(dsp_bus *b, float *l, float *r, const float *wet, unsigned n) { dsp_bus_run(b, l, r, wet, n); }
+API void rs_dsp_bus_set(dsp_bus *b, float gain) { dsp_bus_set(b, gain); }
+API void rs_dsp_bus_run(dsp_bus *b, float *l, float *r, unsigned n) { dsp_bus_run(b, l, r, n); }
 API void rs_dsp_free(void *p) { std::free(p); }
 API Pickup *rs_dsp_pickup_new(int kind, float g, float lows) { return new Pickup(kind, g, lows); }
 API void rs_dsp_pickup_run(Pickup *p, float *x, unsigned n) { p->run(x, n); }

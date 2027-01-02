@@ -3,7 +3,7 @@
   "seconds": 6,
   "backend": "cpu",
   "seed": 1,
-  "master": { "volume": 0.6, "room": 0.15 },
+  "master": { "volume": 0.6 },
   "kit": { "kick": {}, "snare": {}, "hihat": {}, "tom1": {}, "floor": {}, "crash": {}, "bass": {} },
   "events": [
     { "t": 0.00, "piece": "crash", "gesture": "strike", "vel": 0.9 },

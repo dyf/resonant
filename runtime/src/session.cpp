@@ -25,7 +25,6 @@ Session::Session(Audio &audio, std::uint32_t seed, GpuHost *gpu)
   shared_->set("backend", std::string("cpu"));
   shared_->set("simRate", 48000.0);
   shared_->set("vol", 0.6);
-  shared_->set("room", 0.15);
   shared_->set("foot", 0.0);
   audio_.onReport = [this](const std::string &id, const Report &r) { onReport(id, r); };
 }
@@ -237,7 +236,7 @@ void Session::tick(const Clock &clock) {
 }
 
 void Session::postMaster() {
-  audio_.master(masterGain(shared_->num("vol", NAN)), shared_->num("room", NAN));
+  audio_.master(masterGain(shared_->num("vol", NAN)));
 }
 
 Session::~Session() {

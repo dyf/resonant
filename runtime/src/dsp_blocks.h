@@ -38,9 +38,9 @@ void dsp_lim_run(dsp_lim *z, float *l, float *r, unsigned n);
 
 unsigned dsp_bus_size(void);
 dsp_lim *dsp_bus_lim(dsp_bus *b);
-void dsp_bus_init(dsp_bus *b, float sr);
-void dsp_bus_set(dsp_bus *b, float gain, float send);
-void dsp_bus_run(dsp_bus *b, float *l, float *r, const float *wet, unsigned n);
+void dsp_bus_init(dsp_bus *b);
+void dsp_bus_set(dsp_bus *b, float gain);
+void dsp_bus_run(dsp_bus *b, float *l, float *r, unsigned n);
 
 #ifdef __cplusplus
 }

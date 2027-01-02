@@ -29,17 +29,7 @@ std::pair<double, double> panGains(double gain, double pan) {
   return {gain * pm::cos(a) * std::numbers::sqrt2, gain * pm::sin(a) * std::numbers::sqrt2};
 }
 
-Mixer::Mixer(double rate, std::function<double()> now) : rate_(rate), now_(std::move(now)), bus_(rate) {
-  bus_.set(float(gain_), float(send_));
-}
-void Mixer::setGain(double g) {
-  gain_ = g;
-  bus_.set(float(gain_), float(send_));
-}
-void Mixer::setRoom(double v) {
-  send_ = v;
-  bus_.set(float(gain_), float(send_));
-}
+Mixer::Mixer(double rate, std::function<double()> now) : rate_(rate), now_(std::move(now)), bus_(rate) {}
 // a voice's entry, in its place (a voice replaced keeps it), or a new one at the end
 Mixer::Entry &Mixer::entry(const std::string &id) {
   for (auto &e : voices_)
@@ -189,7 +179,6 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
   if (L > 1024) throw std::invalid_argument("dsp: block too long");
   l_.assign(L, 0.0f);
   r_.assign(L, 0.0f);
-  wet_.assign(L, 0.0f);
   // the voices, side by side, each into its own block: the costliest (last block) started first
   order_.resize(voices_.size());
   for (unsigned i = 0; i < order_.size(); i++) order_[i] = i;
@@ -316,7 +305,6 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
         const double x = out[i], f = double(i + 1) / L;
         l_[i] = float(double(l_[i]) + x * (l0 + (gl - l0) * f));
         r_[i] = float(double(r_[i]) + x * (r0 + (gr - r0) * f));
-        wet_[i] = float(double(wet_[i]) + x * (g0 + (lv.gain - g0) * f));
       }
       it->second.was = {lv.gain, lv.pan};
       continue;
@@ -326,10 +314,9 @@ std::pair<const float *, const float *> Mixer::render(unsigned L) {
       const double x = out[i];
       l_[i] = float(double(l_[i]) + x * gl);
       r_[i] = float(double(r_[i]) + x * gr);
-      wet_[i] = float(double(wet_[i]) + x * lv.gain);
     }
   }
-  bus_.run(l_.data(), r_.data(), wet_.data(), L);   // the room, the DC blocker, the gain, the limiter
+  bus_.run(l_.data(), r_.data(), L);   // the DC blocker, the gain, the limiter
   // what the voices reported meanwhile, in their order (a report may change what is mixed next: not this block)
   std::vector<std::pair<std::string, std::vector<Report>>> reports;
   for (auto &e : voices_) {

@@ -5,7 +5,7 @@
 //   StringAmp  a bass's or guitar's amp (its filters designed here)
 //   Resampler  the simulation rate to the output rate (windowed sinc; its table made here)
 //   Limiter    the look-ahead peak limiter
-//   Bus        the master bus: room, DC blocker, gain, limiter
+//   Bus        the master bus: DC blocker, gain, limiter
 #pragma once
 #include <array>
 #include <cstddef>
@@ -134,9 +134,9 @@ class Limiter {
 class Bus {
  public:
   explicit Bus(double sr);
-  void set(float gain, float send);
-  /** l, r in place; wet: the room's send. */
-  void run(float *l, float *r, const float *wet, unsigned n);
+  void set(float gain);
+  /** l, r in place. */
+  void run(float *l, float *r, unsigned n);
 
  private:
   DspBlock<dsp_bus> b_;

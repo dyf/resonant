@@ -37,7 +37,7 @@ play on their own too: `resonant render python/resonant/library/blues.txt`.
 - **who plays**: now and then without the drums, the bass or the guitar, or one of them alone;
 - **how it is played**: the tempo and how it drifts, how far each player is ahead or behind and how loosely, light swing, accents, and dynamics: sections
   softer and louder, crescendos and fades;
-- **the sound**: each instrument's controls, within what real ones are set to, the microphones, the room, and each piece's level and pan.
+- **the sound**: each instrument's controls, within what real ones are set to, the microphones, and each piece's level and pan.
 
 All of it is in the text: timing as milliseconds, and strength as tenths. The engine reads the notation, so nothing is played that the text doesn't say.
 
