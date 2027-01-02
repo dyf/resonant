@@ -85,11 +85,11 @@ def test_kick_thump():
 
 
 # seconds to fall 60 dB, by octave band (the kick's: four recorded strokes of two kicks, 0.9 to 2.5. Known misses, fitted to the whole
-# sound: at 0.7 the kick's low octave drops out after 0.2 s, 0.6 at other strengths; the crash rings on at 8 kHz)
+# sound: at 0.7 the kick's low octave drops out after 0.2 s, 0.6 at other strengths)
 @pytest.mark.parametrize('piece,band,lo,hi', [
     ('kick', 63, 0.2, 2.5), ('snare', 250, 0.15, 0.5), ('snare', 500, 0.24, 0.8), ('snare', 4000, 0.35, 0.6),   # (from over the kit: 0.4, 0.25-0.8, 0.4-0.5; its low note too short)
     ('tom1', 125, 1.3, 3.5), ('tom2', 125, 1.5, 3.5), ('floor', 63, 1.5, 5.5),
-    ('crash', 1000, 2.8, 10.7), ('crash', 4000, 2.5, 7.5), ('crash', 8000, 1.7, 6.5),   # (real: 3.4-8.9, 3.1-6.3, 2.1-3.9)
+    ('crash', 1000, 2.8, 9.5), ('crash', 4000, 2.5, 6.3), ('crash', 8000, 1.7, 4.5),   # (real: 3.4-8.9, 3.1-6.3, 2.1-3.9)
     ('ride', 1000, 6, 25), ('ride', 4000, 3, 9), ('ride', 8000, 1.5, 2.8),
     ('tom1', 4000, 0.15, 0.4), ('tom2', 4000, 0.15, 0.4), ('floor', 4000, 0.15, 0.4),
     ('bass', 500, 3, 9),
@@ -392,7 +392,7 @@ def test_kick_click_collapses(band, a, b, hi):
     ('ride', 63, 0.1, 0.3, -36), ('ride', 63, 0.3, 1, -40), ('ride', 125, 0.03, 0.1, -33), ('ride', 125, 0.1, 0.3, -37)])
 def test_cymbals_do_not_boom(piece, band, a, b, hi):
     """a cymbal's lowest tones hardly sound: dB in an octave from a to b seconds, under the first 0.3 s, no more than
-    11 dB over the loudest of three real cymbals (each a kit's mean): the crash's 125 Hz octave is 9 over from
+    11 dB over the loudest of three real cymbals (each a kit's mean): the crash's 125 Hz octave is 8 over from
     0.1 to 0.3 s, the ride's up to 11, a known fault. The air runs round the rim from one face to the other (runtime/src/ears.cpp)"""
     got = []
     for vel in (0.5, 0.75, 1):

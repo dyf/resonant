@@ -23,12 +23,12 @@
   "sha": "68f9eee4a2007d756bc560f1fc2c56f1"
  },
  "all: left": {
-  "sha": "eaf2dfd0d6e9df38c8a91c47b99f8895",
+  "sha": "dfd78dcdde2549b8fb4a84f4b7fb3de7",
   "n": 24000,
   "peak": 0.9004064798355103
  },
  "all: right": {
-  "sha": "ae6d5202332d57f9f0368b11354a633f",
+  "sha": "3b2b5603e91f9bb3acffed77f7e3c892",
   "n": 24000,
   "peak": 0.9004083871841431
  },
@@ -38,9 +38,9 @@
   "peak": 0.19600671529769897
  },
  "all: stem crash": {
-  "sha": "2e70e4b0ce5147a8d8080c5c67af571e",
+  "sha": "fc29ff3917703c6e487f7529b3487d43",
   "n": 24000,
-  "peak": 0.4180276691913605
+  "peak": 0.2515760064125061
  },
  "all: stem drum": {
   "sha": "cacf1630f40cfc86641f7a5dbe59925c",
@@ -86,19 +86,19 @@
   "sha": "f84cc431092c95af9feec201800ee3fb"
  },
  "drums: left": {
-  "sha": "a5cdddc5bd5f3dfa8b9ef956248b208a",
+  "sha": "43d7e5a1d268a1bfd9bf1eb5cf205541",
   "n": 76800,
-  "peak": 0.9243375062942505
+  "peak": 0.9257988333702087
  },
  "drums: right": {
-  "sha": "50935f5ba53e4b4bc38b9f8f0ae332aa",
+  "sha": "b7b5774a9eaf90f21ed4f0f733a9cf51",
   "n": 76800,
   "peak": 0.8754044771194458
  },
  "drums: stem crash": {
-  "sha": "437996adb3d2140dbd2a4195a7994c33",
+  "sha": "380fda4e65e30ba4387af1034b7068e2",
   "n": 76800,
-  "peak": 0.291861891746521
+  "peak": 0.2131499946117401
  },
  "drums: stem drum": {
   "sha": "f486c3723de59dbc9e1fde32e7b5238f",
@@ -124,14 +124,14 @@
   "sha": "ad6d48dea0e87fffecd5cba351be3805"
  },
  "groove: left": {
-  "sha": "2b72d04b848170e3126ae90372c4ed9d",
+  "sha": "22d1a22a20f0e652de0f8d06cd100ddb",
   "n": 120000,
-  "peak": 0.9280482530593872
+  "peak": 0.9277085661888123
  },
  "groove: right": {
-  "sha": "6bf00efd69a1d5bddfb27bad2c5580e6",
+  "sha": "52e14e8de2e1dcc1fa0ac027733be5b1",
   "n": 120000,
-  "peak": 0.8988186717033386
+  "peak": 0.8919934630393982
  },
  "groove: stem bass": {
   "sha": "d68e844700ac5c226525b88b3b0c88e4",
@@ -139,9 +139,9 @@
   "peak": 0.18811357021331787
  },
  "groove: stem crash": {
-  "sha": "f843d36ab8b8e1d4f4d5dbf1070c60b7",
+  "sha": "79c40bddd44eead3df041a384efe86cf",
   "n": 120000,
-  "peak": 0.3784044086933136
+  "peak": 0.21583373844623566
  },
  "groove: stem floor": {
   "sha": "69cd115e99c7efec8b93d24df5135c42",
@@ -195,19 +195,19 @@
   "sha": "2339dedc95be41ea62c806d38ab7a75c"
  },
  "kinds: left": {
-  "sha": "f7ed1e2fd939bdda916395be1e1a1ab2",
+  "sha": "f65f51aac0015ed8be4d9ff474323bef",
   "n": 115200,
-  "peak": 0.9573699831962585
+  "peak": 0.9559097290039062
  },
  "kinds: right": {
-  "sha": "51c6ba482ff8180c12dc2c3d59e5531f",
+  "sha": "f58f8c0f0a89697ea9df167ac633ab20",
   "n": 115200,
-  "peak": 0.8542385697364807
+  "peak": 0.8325849175453186
  },
  "kinds: stem crash": {
-  "sha": "2c557af1f92aa925a28c6addba92e293",
+  "sha": "82a61a70dd16f3411407d97df226f23f",
   "n": 115200,
-  "peak": 1.1421518325805664
+  "peak": 0.7089089751243591
  },
  "kinds: stem drum": {
   "sha": "4f1d97ebe17fb36918401a5491c91bff",
@@ -230,7 +230,7 @@
   "peak": 0.48127326369285583
  },
  "kinds: stem ride": {
-  "sha": "b5074c58acd503209565513994eb316a",
+  "sha": "65a9eb9d3824217fd0a05f947c5dbd99",
   "n": 115200,
   "peak": 0.14557339251041412
  },

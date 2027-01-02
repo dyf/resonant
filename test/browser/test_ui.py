@@ -77,7 +77,7 @@ def test_simulation_rate_and_step_count_changes(page, server):
     for t in (1, 0, 0.4):                                     # thickness changes the steps per sample while it rings
         page.evaluate('t => { const w = document.getElementById("tension"); w.value = t; w.dispatchEvent(new Event("input")); }', t)
         page.wait_for_timeout(300)
-    wait_status(page, '240,000 steps a second')               # 6 steps per 40 kHz sample at thickness 0.4
+    wait_status(page, '280,000 steps a second')               # 7 steps per 40 kHz sample at thickness 0.4
     page.click('#engine button[data-v=gpu]')
     wait_status(page, 'Crash on the GPU', timeout=120000)
     page.mouse.click(cx + 40, cy - 40)

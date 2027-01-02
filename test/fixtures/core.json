@@ -1,2008 +1,2008 @@
 {
  "cymbal after setState, call 0": {
-  "sha": "af6f0e5e6d993a9d9eee314501ace659",
+  "sha": "2c1b0a892e05fa560f76061d13582bdd",
   "n": 128,
-  "peak": 0.000012541691830847412
+  "peak": 0.000009042150850291364
  },
  "cymbal after setState, call 1": {
-  "sha": "8f0a52b14d65ead9daf8742192d3e972",
+  "sha": "47a587a56bcd79f37633462707d34eca",
   "n": 128,
-  "peak": 0.000003160424967063591
+  "peak": 0.0000018319118453291594
  },
  "cymbal after setState, call 10": {
-  "sha": "a8e1cba8613d88f83ea815bc9d2882af",
+  "sha": "289c2245afdcb9dc6221b32214289fa6",
   "n": 128,
-  "peak": 0.000004407960659591481
+  "peak": 0.0000015004438864707481
  },
  "cymbal after setState, call 11": {
-  "sha": "c0bd61c8a55c6ea368ec6cfe365073d6",
+  "sha": "5c17892d8b5cf17d0e45c0e79f08464a",
   "n": 128,
-  "peak": 0.000004598690338752931
+  "peak": 0.000002174340579585987
  },
  "cymbal after setState, call 12": {
-  "sha": "866970f5a42408897f745e28e69b69cc",
+  "sha": "ccd0c34b8b71a1fcf83bcd08be5d30be",
   "n": 128,
-  "peak": 0.000003390878646314377
+  "peak": 0.0000012938694453623611
  },
  "cymbal after setState, call 13": {
-  "sha": "c4afa446af6ab913fc15148b6a92384e",
+  "sha": "201c8aaba3143c6d08eb4bc1808daafc",
   "n": 128,
-  "peak": 0.000003903413471562089
+  "peak": 9.857235454546753e-7
  },
  "cymbal after setState, call 14": {
-  "sha": "7955228703ae97b2a1a5e0aba520dc18",
+  "sha": "35301d7721225fc126a6b11823a4068d",
   "n": 128,
-  "peak": 0.000003899890998582123
+  "peak": 0.000001991819090108038
  },
  "cymbal after setState, call 15": {
-  "sha": "fa47d6f363a6052294fdf0bb7f3ff0d5",
+  "sha": "53602726402b840575f354eef080a6c7",
   "n": 128,
-  "peak": 0.0000010575337228146964
+  "peak": 0.0000023980198875506176
  },
  "cymbal after setState, call 16": {
-  "sha": "92f767f941a2b1b136a352736a259bb2",
+  "sha": "e4945fdef6740073f0f9320c9bc17f0d",
   "n": 128,
-  "peak": 0.000004594213805830805
+  "peak": 9.290271236750414e-7
  },
  "cymbal after setState, call 17": {
-  "sha": "9ab8231a57f96b5be9aa73a274f4a7fb",
+  "sha": "46118be604e167603d79d0ec4c8d7468",
   "n": 128,
-  "peak": 0.000003170217951264931
+  "peak": 0.0000012890160405731876
  },
  "cymbal after setState, call 18": {
-  "sha": "de7c271afb71ad0739e2e683a2787fd2",
+  "sha": "4f1ee0fd961a44c5332f6633ef953423",
   "n": 128,
-  "peak": 0.000001403320652570983
+  "peak": 0.0000023787251848261803
  },
  "cymbal after setState, call 19": {
-  "sha": "3e7bed112c1378e9465d14e8d5578074",
+  "sha": "af913183c7e41bafaeb5d37e7715e2d1",
   "n": 128,
-  "peak": 0.0000028676242891378934
+  "peak": 0.0000023225845779961674
  },
  "cymbal after setState, call 2": {
-  "sha": "ba262cd865b04c8dd7d14096f0283417",
+  "sha": "b6bebe2da461897beab626ca82d1a908",
   "n": 128,
-  "peak": 0.000003067324996663956
+  "peak": 0.0000022757942588214064
  },
  "cymbal after setState, call 20": {
-  "sha": "0ab4300b8745e6c55e73e84491cf83fc",
+  "sha": "39fd26be6ba17a8105cbf9807d0749a7",
   "n": 128,
-  "peak": 0.0000026674940727389185
+  "peak": 0.000001033259309224377
  },
  "cymbal after setState, call 21": {
-  "sha": "d2919cc33cdf0db4a174150a6d801b7b",
+  "sha": "0789c1adbb728430b94cb76d76323244",
   "n": 128,
-  "peak": 0.0000013500988416126347
+  "peak": 0.0000013552095197155722
  },
  "cymbal after setState, call 22": {
-  "sha": "12dabcb0f8b38a74419628aa65863694",
+  "sha": "df8ce5c6fd7a31e69e62e6f7c864c018",
   "n": 128,
-  "peak": 0.0000025458532491029473
+  "peak": 0.000001932882241817424
  },
  "cymbal after setState, call 23": {
-  "sha": "18314886062a034009140a027e0551b5",
+  "sha": "94cbbccc9a7ebe524c2bed7567ff3c29",
   "n": 128,
-  "peak": 0.0000016957544630713528
+  "peak": 0.0000010292868637407082
  },
  "cymbal after setState, call 24": {
-  "sha": "9f1d71507c01afe49ca3e3f15f75f97c",
+  "sha": "e0610ac2cee200d7a899d889e023f512",
   "n": 128,
-  "peak": 0.000002093390094159986
+  "peak": 9.285536179959308e-7
  },
  "cymbal after setState, call 25": {
-  "sha": "5bf3201ef0d2b54797f6802e1a421a85",
+  "sha": "f38e0932205c8a109447419a2039eeda",
   "n": 128,
-  "peak": 0.0000017973179637920111
+  "peak": 0.000001495843889642856
  },
  "cymbal after setState, call 26": {
-  "sha": "4f0491d56e49833280a295df7c9719bc",
+  "sha": "de5999170166c6c73dd1349f8c696035",
   "n": 128,
-  "peak": 0.0000019414258076722035
+  "peak": 0.000001541402980365092
  },
  "cymbal after setState, call 27": {
-  "sha": "d6ffe515030a888cacd04b029edc53f1",
+  "sha": "0b1e9eff6541492a067f2a2cc78dcaa7",
   "n": 128,
-  "peak": 0.0000022344513581629144
+  "peak": 5.079382958683709e-7
  },
  "cymbal after setState, call 28": {
-  "sha": "ff5d9babc4176e28055165117573d941",
+  "sha": "85228a0f3241a93fe5596ed3f0667d3b",
   "n": 128,
-  "peak": 0.0000012762972119162441
+  "peak": 0.0000010401211056887405
  },
  "cymbal after setState, call 29": {
-  "sha": "b0d20b17de645878060848dc61b53078",
+  "sha": "1bea28f3859365b70b40e0538367404a",
   "n": 128,
-  "peak": 0.0000010232975000690203
+  "peak": 0.0000011306475471428712
  },
  "cymbal after setState, call 3": {
-  "sha": "2e4a5caadee6960d542488a864c8a293",
+  "sha": "51d282be3a7123c4a64cb51ae10a4944",
   "n": 128,
-  "peak": 0.000003185000878147548
+  "peak": 0.0000022309031919576228
  },
  "cymbal after setState, call 30": {
-  "sha": "59109bfd98152451bb0213ae5a452a55",
+  "sha": "7ea09dc7bf79d6999436272ff512a750",
   "n": 128,
-  "peak": 0.000003143020876450464
+  "peak": 8.313356829603435e-7
  },
  "cymbal after setState, call 31": {
-  "sha": "b32b568903cb6394a81277d49fab4f5b",
+  "sha": "9025a9b81583cd69e382c18a33baca6e",
   "n": 128,
-  "peak": 0.000002082441369566368
+  "peak": 8.632015351395239e-7
  },
  "cymbal after setState, call 32": {
-  "sha": "f6315be21f288afb7d2154b756d97e60",
+  "sha": "2f8d0b6a6d91e32b400296fc125b118f",
   "n": 128,
-  "peak": 0.000002011037850024877
+  "peak": 9.806869911699323e-7
  },
  "cymbal after setState, call 33": {
-  "sha": "6b3a658d8f544eccae2a97008980fd9d",
+  "sha": "b40aa9dc38f95877aae959c5fcba2608",
   "n": 128,
-  "peak": 0.0000025428196295251837
+  "peak": 6.702802011204767e-7
  },
  "cymbal after setState, call 34": {
-  "sha": "e6ee34e97764fd9f4d947db8202d5747",
+  "sha": "20867e19f8e3838c4ca54830f520e93c",
   "n": 128,
-  "peak": 0.0000033832031931524398
+  "peak": 0.0000010367962204327341
  },
  "cymbal after setState, call 35": {
-  "sha": "2227165221196ab045842a4eae42a168",
+  "sha": "3311ce891d03f9aa3fd9e299d3fe73e4",
   "n": 128,
-  "peak": 0.000002349495844100602
+  "peak": 7.09793823716609e-7
  },
  "cymbal after setState, call 36": {
-  "sha": "02dadf7db466274895d808fa2d0608fd",
+  "sha": "9353131ff5ad294b69c0b23d9f8de34e",
   "n": 128,
-  "peak": 0.000003129382548650028
+  "peak": 4.994869300389837e-7
  },
  "cymbal after setState, call 37": {
-  "sha": "0b907d4916b8ad51602312c990b55199",
+  "sha": "04e4f64e374bc03417f14406054b6561",
   "n": 128,
-  "peak": 0.0000031247918741428293
+  "peak": 0.000001206323531732778
  },
  "cymbal after setState, call 38": {
-  "sha": "b7097254d67cab1257e465fdfabf3bba",
+  "sha": "6a72253da97dac5a912c4e1da69703b1",
   "n": 128,
-  "peak": 0.0000015288022723325412
+  "peak": 0.00000121044251955027
  },
  "cymbal after setState, call 39": {
-  "sha": "9797bd99073fc2f9edb37791a476dcef",
+  "sha": "71b47ed18a175006e0ec2342c9adcf3d",
   "n": 128,
-  "peak": 0.0000034942027014039923
+  "peak": 2.977269559778506e-7
  },
  "cymbal after setState, call 4": {
-  "sha": "f0b777cd88ee648f4008e8e5ab330b4a",
+  "sha": "4dac2cfcf8a6e1167ef8def07f2ca48f",
   "n": 128,
-  "peak": 0.0000026314303340768674
+  "peak": 8.14011571037554e-7
  },
  "cymbal after setState, call 5": {
-  "sha": "3421417abcae0ad58bc6050593755db1",
+  "sha": "fc7fecddbeb783e41256c3315c3cdf87",
   "n": 128,
-  "peak": 0.0000018854975678550545
+  "peak": 0.000001687536155259295
  },
  "cymbal after setState, call 6": {
-  "sha": "d3dcd3dbb9ef48d4a198e6798d91f90a",
+  "sha": "af12647f2c5da37bc339b22f5c6a92bb",
   "n": 128,
-  "peak": 0.0000018343895362704643
+  "peak": 0.0000017078530163416872
  },
  "cymbal after setState, call 7": {
-  "sha": "fa6ed03e49369c214abbc992a5a379fe",
+  "sha": "f64c95eb1834e3e01d229d4f223481ae",
   "n": 128,
-  "peak": 0.000004276776508049807
+  "peak": 0.0000015330953146985848
  },
  "cymbal after setState, call 8": {
-  "sha": "d03e3b98a2c0c102d035397348bb0fb9",
+  "sha": "e3cfacc0547ac4a31dc6ea468e6413e3",
   "n": 128,
-  "peak": 0.00000292299728243961
+  "peak": 0.0000012991109770155163
  },
  "cymbal after setState, call 9": {
-  "sha": "3cb29b88ba1f0d2fa946077d8a31bc7d",
+  "sha": "e091fbec59423c7aa8ce298f5c8f37b7",
   "n": 128,
-  "peak": 0.0000018956000076286728
+  "peak": 0.0000014350467836266034
  },
  "cymbal after setState: state": {
-  "sha": "5d7035886da6a55401c5594593f115fd"
+  "sha": "b16da55b0af6ea076b9f7949cbd63135"
  },
  "cymbal batch 0 (sample 0): samples": {
-  "sha": "64d19410c1a903ce8870b6a848558525",
+  "sha": "e360989b0b67a7d554a63896e3a73a0a",
   "n": 128,
-  "peak": 0.000014637538697570562
+  "peak": 0.000009051412234839518
  },
  "cymbal batch 0 (sample 0): state": {
-  "sha": "0e027597fb446f40fe395cd4ea1671eb"
+  "sha": "eb5ba8ae7af3ea50ea82f0625bee6223"
  },
  "cymbal batch 1 (sample 128): samples": {
-  "sha": "11054f0740934de6fd800f5d48a5866f",
+  "sha": "bee3c7cac6596ba3762423920ce94932",
   "n": 37,
-  "peak": 0.0000024350499643333023
+  "peak": 0.000001275168870051857
  },
  "cymbal batch 10 (sample 1394): samples": {
-  "sha": "66c76e0442b365c51e509ddc44f940cd",
+  "sha": "d2aa6c1d36340cde6f25761fa6c51ab3",
   "n": 1,
-  "peak": 0.0000029339678349060705
+  "peak": 9.112820720247328e-8
  },
  "cymbal batch 100 (sample 13787): samples": {
-  "sha": "43340c7210e5d26b7960053886619183",
+  "sha": "2bc254a3309c4a1a54d18ca5b3fd0295",
   "n": 256,
-  "peak": 4.48067510205874e-7
+  "peak": 4.357399348009494e-7
  },
  "cymbal batch 101 (sample 14043): samples": {
-  "sha": "280047535b0d776e35f6f46ea757ccb5",
+  "sha": "b68ad4d9f6fda14c97283603bda7c724",
   "n": 1,
-  "peak": 2.985881053518824e-7
+  "peak": 3.261048391323129e-7
  },
  "cymbal batch 102 (sample 14044): samples": {
-  "sha": "981d0fe0f7a6939c194ff971d358d55f",
+  "sha": "7461984e86c30c04dd426921d812fb66",
   "n": 90,
-  "peak": 2.8851837896581856e-7
+  "peak": 3.338266765240405e-7
  },
  "cymbal batch 103 (sample 14134): samples": {
-  "sha": "33d2f54c32cd3c9f814fb5fbef0fc4dd",
+  "sha": "8ceda894780ee66673c006e8aaf16676",
   "n": 128,
-  "peak": 4.20179958382505e-7
+  "peak": 3.7786782058901736e-7
  },
  "cymbal batch 104 (sample 14262): samples": {
-  "sha": "a8deabe495f8aa725e7e9241c5014615",
+  "sha": "3feb3a84322c9c123c59d60bbcf24914",
   "n": 333,
-  "peak": 3.8179518924152944e-7
+  "peak": 2.516651989026286e-7
  },
  "cymbal batch 105 (sample 14595): samples": {
-  "sha": "3090fbd13e4434c768599122ed808e45",
+  "sha": "37fbc8b50aba937a11acf9053f87336c",
   "n": 128,
-  "peak": 4.319721824685985e-7
+  "peak": 2.1092975543979264e-7
  },
  "cymbal batch 106 (sample 14723): samples": {
-  "sha": "9fbc48f5a9d52d43c0eed75a343b576f",
+  "sha": "d24655350f113121796f175bcc798343",
   "n": 37,
-  "peak": 3.1737289418742876e-7
+  "peak": 9.869113171134813e-8
  },
  "cymbal batch 107 (sample 14760): samples": {
-  "sha": "fa30c2542487900d6519f81d0b171e15",
+  "sha": "85c4102f516a4ef557bfc77de56300e9",
   "n": 256,
-  "peak": 3.619994402015436e-7
+  "peak": 1.6680284886660957e-7
  },
  "cymbal batch 108 (sample 15016): samples": {
-  "sha": "c195c07833059ce6a3820426b4091ea5",
+  "sha": "e456c15ffede26180ebd31944dd2dd27",
   "n": 1,
-  "peak": 3.2083735845844785e-7
+  "peak": 7.718833927583546e-8
  },
  "cymbal batch 109 (sample 15017): samples": {
-  "sha": "1e0ee407ebfa6ffbb74c43f94dfd2bb0",
+  "sha": "5aa954e54c58c0864de7a1e8be63cd8a",
   "n": 90,
-  "peak": 3.6439743666960567e-7
+  "peak": 2.3225862832987332e-7
  },
  "cymbal batch 11 (sample 1395): samples": {
-  "sha": "a184dc79554ba3e12599e2a893796d20",
+  "sha": "ec4d01a22af77051efb232d290fec2c0",
   "n": 90,
-  "peak": 0.0000028290958198340377
+  "peak": 7.334904807976272e-7
  },
  "cymbal batch 110 (sample 15107): samples": {
-  "sha": "d2074a5d44b239a85dd1ce5301750002",
+  "sha": "e43593db1fbadae76d79e95a226615f3",
   "n": 128,
-  "peak": 3.2213307576967054e-7
+  "peak": 1.8266284484980133e-7
  },
  "cymbal batch 111 (sample 15235): samples": {
-  "sha": "349d2fd8138cb4625d215134ab4e7d60",
+  "sha": "d501977694e73da69368046bf3d1ad5c",
   "n": 333,
-  "peak": 3.231984351259598e-7
+  "peak": 1.6246535494701675e-7
  },
  "cymbal batch 112 (sample 15568): samples": {
-  "sha": "2d554477ef8d6a97b2a573af71fc18c4",
+  "sha": "f7b7876c7b7b987294cfe7c07f7a39d4",
   "n": 128,
-  "peak": 2.0053698790434282e-7
+  "peak": 1.614836833141453e-7
  },
  "cymbal batch 112 (sample 15568): state": {
-  "sha": "df74b56828be6afb09d53b102760d77a"
+  "sha": "ad52ed9330fad206875178de89430a4e"
  },
  "cymbal batch 113 (sample 15696): samples": {
-  "sha": "912be86fcb82c62a21dc9f590553b9ed",
+  "sha": "e7ec7dca931bb41a64180e4f60319d25",
   "n": 37,
-  "peak": 1.3044581237409147e-7
+  "peak": 1.0655197968389984e-7
  },
  "cymbal batch 114 (sample 15733): samples": {
-  "sha": "461b2c79cd65e5b9b7119e55a32a6616",
+  "sha": "c6b37e9057548ec38fe3db47949116d8",
   "n": 256,
-  "peak": 2.0338684691978415e-7
+  "peak": 8.952252983362996e-8
  },
  "cymbal batch 115 (sample 15989): samples": {
-  "sha": "0ba65278c34bc3b889970f42d7ac32e0",
+  "sha": "0b1449d5bdde63401c73b70cea35e4e0",
   "n": 1,
-  "peak": 9.235009201802313e-8
+  "peak": 7.039079719106667e-8
  },
  "cymbal batch 116 (sample 15990): samples": {
-  "sha": "95e1b62ac077d39107d70a8d106eb8c8",
+  "sha": "b124340042a433dcffef38de435a4320",
   "n": 90,
-  "peak": 1.471177455414363e-7
+  "peak": 9.764151798208331e-8
  },
  "cymbal batch 117 (sample 16080): samples": {
-  "sha": "116bf8bc123051f39d192f617c519180",
+  "sha": "732174ac69383c1070bed5a9b22c9c3a",
   "n": 128,
-  "peak": 2.1753244539013394e-7
+  "peak": 1.0330708732908533e-7
  },
  "cymbal batch 118 (sample 16208): samples": {
-  "sha": "1404b222a969a6b5db797fcc27f1fc88",
+  "sha": "824d2717bbf7b69ca4be5d23b3b686d1",
   "n": 333,
-  "peak": 2.7771207555815636e-7
+  "peak": 1.769613788837887e-7
  },
  "cymbal batch 119 (sample 16541): samples": {
-  "sha": "1ae20aab5591d15f88f6f91e6e390c2a",
+  "sha": "a5b292b1eb0aa8ef23a48c5a3def953c",
   "n": 128,
-  "peak": 2.492612338755862e-7
+  "peak": 7.19707315965934e-8
  },
  "cymbal batch 12 (sample 1485): samples": {
-  "sha": "855d686babb5f9f63195f77c4b40bc0a",
+  "sha": "2d35c8737658b303e22605bf9985d8c4",
   "n": 128,
-  "peak": 0.000001914416543513653
+  "peak": 0.000001985451945074601
  },
  "cymbal batch 120 (sample 16669): samples": {
-  "sha": "476506f3d982ba5149f918263626f622",
+  "sha": "3f6316665f183519038f1ba7e916d3d7",
   "n": 37,
-  "peak": 1.3608196525183303e-7
+  "peak": 1.5868536706875602e-7
  },
  "cymbal batch 121 (sample 16706): samples": {
-  "sha": "2c6626e43edfec6a5f880a33f1547803",
+  "sha": "afb6a34b9b7436510a70fb706b1caf3d",
   "n": 256,
-  "peak": 2.508595571271144e-7
+  "peak": 1.8424934467020648e-7
  },
  "cymbal batch 122 (sample 16962): samples": {
-  "sha": "923fb085f647dc24b3e5c2272ab51141",
+  "sha": "0a37089e9cf343f530998abfd82d3e04",
   "n": 1,
-  "peak": 4.965217570429559e-9
+  "peak": 4.854083712757529e-8
  },
  "cymbal batch 123 (sample 16963): samples": {
-  "sha": "8249d4a193eaa41d12a9f7737f936863",
+  "sha": "1c0d6e75a50fb9c8d05f6a7130a8bed6",
   "n": 90,
-  "peak": 1.6387254220262548e-7
+  "peak": 1.597465342229043e-7
  },
  "cymbal batch 124 (sample 17053): samples": {
-  "sha": "3bcd4e1d90dd08562e7978082bad0e5b",
+  "sha": "00aae979c7e571e976b271f4de906f59",
   "n": 128,
-  "peak": 6.516997927974444e-7
+  "peak": 4.364042069937568e-7
  },
  "cymbal batch 125 (sample 17181): samples": {
-  "sha": "838443d0a6bc2851f8176d76d5db07ab",
+  "sha": "4b4660272e823d61e3625fcfb3c7cc3c",
   "n": 333,
-  "peak": 0.0000020794611828023335
+  "peak": 0.0000013234351854407578
  },
  "cymbal batch 126 (sample 17514): samples": {
-  "sha": "747fab38b54c08c56612fdc1bf8743b1",
+  "sha": "2e56cf2fd6b906795685d8933cd82947",
   "n": 128,
-  "peak": 0.000002392624992353376
+  "peak": 0.0000016187558458113926
  },
  "cymbal batch 127 (sample 17642): samples": {
-  "sha": "42a7524a1ddea6eb1a07108f1b199488",
+  "sha": "8a33dc44ca3b5d8b0fe8b8dda155554d",
   "n": 37,
-  "peak": 0.0000023788093130860943
+  "peak": 0.0000015896300737949787
  },
  "cymbal batch 128 (sample 17679): samples": {
-  "sha": "fd33cffa772c23ebec79153e1ca2dbb2",
+  "sha": "19b4cd90cd83e9b9c8229f1f238a9e98",
   "n": 256,
-  "peak": 0.000003481363364699064
+  "peak": 0.0000022094841369835194
  },
  "cymbal batch 128 (sample 17679): state": {
-  "sha": "61936729b73ad9aec5ad755873cf54ef"
+  "sha": "9dcce2eb187cf88cdcd7c86898d429b9"
  },
  "cymbal batch 129 (sample 17935): samples": {
-  "sha": "55988ad0993948617ac964f29eadf367",
+  "sha": "add5980f9815ec17f2a3e2357085db39",
   "n": 1,
-  "peak": 0.000003485124807411921
+  "peak": 0.0000021769390059489524
  },
  "cymbal batch 13 (sample 1613): samples": {
-  "sha": "ee696cde680f3d94a082d6c50cbcde81",
+  "sha": "8ceaa975bfc19fb687abb04329b3ea95",
   "n": 333,
-  "peak": 0.000004749591425934341
+  "peak": 0.0000018447132106302888
  },
  "cymbal batch 130 (sample 17936): samples": {
-  "sha": "c96a14b6649514a6c2eeb191c3b163f6",
+  "sha": "ab96e3d99c20360ad76c8425c56dbf8e",
   "n": 90,
-  "peak": 0.0000036034662116435356
+  "peak": 0.0000024643293272674782
  },
  "cymbal batch 131 (sample 18026): samples": {
-  "sha": "a271773768559825616e650ba05dd16b",
+  "sha": "da698fa58fdd22ca83bb3506a799046f",
   "n": 128,
-  "peak": 0.000003667644023153116
+  "peak": 0.0000024214584755100077
  },
  "cymbal batch 132 (sample 18154): samples": {
-  "sha": "904244441df1ef6b7b1321bb1012f75c",
+  "sha": "87a8e3eae119ca1eb6ddfb11c8c5d0d3",
   "n": 333,
-  "peak": 0.000004326762791606598
+  "peak": 0.000003009720785485115
  },
  "cymbal batch 133 (sample 18487): samples": {
-  "sha": "e48a83acc9d163e5e445f9a3eecd3142",
+  "sha": "9ef3922c6d66a672ccbff2b9db1c7284",
   "n": 128,
-  "peak": 0.000004328909653850133
+  "peak": 0.00000298137547360966
  },
  "cymbal batch 134 (sample 18615): samples": {
-  "sha": "23531d23e348be243b348879562ddc79",
+  "sha": "4701af9218582a2ffe7c3181eb6be6b2",
   "n": 37,
-  "peak": 0.000004484954388317419
+  "peak": 0.0000027995943128189538
  },
  "cymbal batch 135 (sample 18652): samples": {
-  "sha": "e7827620e46243abe2e43664b50372fc",
+  "sha": "ef97498637b704fe73003e9b5fbf2f64",
   "n": 256,
-  "peak": 0.00000454207611255697
+  "peak": 0.0000031741594739287393
  },
  "cymbal batch 136 (sample 18908): samples": {
-  "sha": "8edd9007a7f0c6fbdde0dc96bb37157f",
+  "sha": "c0a7fb53e5684c98c537cfeb3e6325ad",
   "n": 1,
-  "peak": 0.000003965410996897845
+  "peak": 0.0000030515241178363794
  },
  "cymbal batch 137 (sample 18909): samples": {
-  "sha": "c69a3e811a82f8ee9a4e593ec87d31ab",
+  "sha": "4113b441aa449d4d5c443656a9ec05bc",
   "n": 90,
-  "peak": 0.000004087403794983402
+  "peak": 0.000003129091510345461
  },
  "cymbal batch 138 (sample 18999): samples": {
-  "sha": "3b5855cda0e996c07db76647b60e3f52",
+  "sha": "f9bc1708f3c373f5b0f1dc068c3f8303",
   "n": 128,
-  "peak": 0.00000414884380006697
+  "peak": 0.0000028855247364845127
  },
  "cymbal batch 139 (sample 19127): samples": {
-  "sha": "8520ddc7cbffb65bcfd9625c7c6171f0",
+  "sha": "66ea94f1a5599b491396ccd2a15ccfab",
   "n": 333,
-  "peak": 0.000003922984888049541
+  "peak": 0.000003008083922395599
  },
  "cymbal batch 14 (sample 1946): samples": {
-  "sha": "5d1b41775e027015b1c7f3dcfe6e4d2f",
+  "sha": "1c3c8dc75d61b9dd23953c3d08222341",
   "n": 128,
-  "peak": 0.000002860809445337509
+  "peak": 0.000001882305468825507
  },
  "cymbal batch 140 (sample 19460): samples": {
-  "sha": "76650b33b4c7dc82812daeede5a836de",
+  "sha": "fb101f72b3fd0793a1124c4431ebdc01",
   "n": 128,
-  "peak": 0.00000296015582534892
+  "peak": 0.000002618271992105292
  },
  "cymbal batch 141 (sample 19588): samples": {
-  "sha": "1f8fe828e8bf1418c8fb4d822f479bd9",
+  "sha": "f6d15cc69bfebe05b380fc754d7a76bf",
   "n": 37,
-  "peak": 0.000002304712324985303
+  "peak": 0.0000024870050765457563
  },
  "cymbal batch 142 (sample 19625): samples": {
-  "sha": "231a91d6482f9ff914c627611555afd7",
+  "sha": "2a7ba92f178860771792838ec05facdf",
   "n": 256,
-  "peak": 0.000002101823611155851
+  "peak": 0.0000025430836103623733
  },
  "cymbal batch 143 (sample 19881): samples": {
-  "sha": "29e135a0a59f8fe7bc60bcef30365e56",
+  "sha": "094be63e0fb61e2e8886658e6e84270c",
   "n": 1,
-  "peak": 0.0000013524121413865942
+  "peak": 0.000002058741301880218
  },
  "cymbal batch 144 (sample 19882): samples": {
-  "sha": "5e5eb4e38714b5050769e45fa31b43e4",
+  "sha": "f6deb8edc16d3edde5c0c4fd0f794598",
   "n": 90,
-  "peak": 0.000001340365770374774
+  "peak": 0.000002055844333881396
  },
  "cymbal batch 144 (sample 19882): state": {
-  "sha": "7015b173f9e10a30dbb5a447f5b5a5a7"
+  "sha": "3adac032787a423affa698f9a42a1ac9"
  },
  "cymbal batch 145 (sample 19972): samples": {
-  "sha": "05c7ebb7ee49f87157db69c4b4bc1162",
+  "sha": "a8d9a7b9981904683e25280f33395184",
   "n": 128,
-  "peak": 8.10815549812105e-7
+  "peak": 0.000001825532308430411
  },
  "cymbal batch 146 (sample 20100): samples": {
-  "sha": "d194c74dd4b7797c036d10757c9f8ec7",
+  "sha": "3ab671eb959a2b99430be7993507b22d",
   "n": 333,
-  "peak": 0.0000011454819741629763
+  "peak": 0.000001778711748556816
  },
  "cymbal batch 147 (sample 20433): samples": {
-  "sha": "f435f0117ee3c240a0cbcd6c7ba14268",
+  "sha": "a71887c5ffc1330ecfd6900e688e0466",
   "n": 128,
-  "peak": 0.0000014829824976914097
+  "peak": 0.0000010110732091561658
  },
  "cymbal batch 148 (sample 20561): samples": {
-  "sha": "6c3523e2397d3d4caab0d2be2029a0fc",
+  "sha": "866ebf52b1b9df27fd58b2aa43a89b5b",
   "n": 37,
-  "peak": 0.0000015323911384257372
+  "peak": 8.720642767912068e-7
  },
  "cymbal batch 149 (sample 20598): samples": {
-  "sha": "54bcdb54a4ec0a362bc590040bf6ba37",
+  "sha": "56ca12f6b82f3d2eddee0308fec3b715",
   "n": 256,
-  "peak": 0.0000027417243018135196
+  "peak": 8.277243068732787e-7
  },
  "cymbal batch 15 (sample 2074): samples": {
-  "sha": "1c47a786ce920b4df5e1a455ff37fe35",
+  "sha": "fef083a9a194021e188e97809484624c",
   "n": 37,
-  "peak": 0.00000263619995166664
+  "peak": 3.852703684970038e-7
  },
  "cymbal batch 150 (sample 20854): samples": {
-  "sha": "a605332dc984e7236d387cacf530b85b",
+  "sha": "ee13afe04f88c6b91309947dac5bb88e",
   "n": 1,
-  "peak": 0.000002738375314947916
+  "peak": 5.29846140295831e-8
  },
  "cymbal batch 151 (sample 20855): samples": {
-  "sha": "6d9367bac2bbe4f56b7b73325c5eabec",
+  "sha": "d0c58a6fda3fb36763de75141b0ab8a1",
   "n": 90,
-  "peak": 0.0000027420203423389466
+  "peak": 1.0282133899863766e-7
  },
  "cymbal batch 152 (sample 20945): samples": {
-  "sha": "ef752edc0dc3200a2778a47bb9ceaaa7",
+  "sha": "f1710475caa4cfabd5a0dee82874f335",
   "n": 128,
-  "peak": 0.000002962011649287888
+  "peak": 2.6743927605821227e-7
  },
  "cymbal batch 153 (sample 21073): samples": {
-  "sha": "22cc6db112c8af0d6807ce4297b13da0",
+  "sha": "4f09428a5713ac05b22ab42360c2793a",
   "n": 333,
-  "peak": 0.000003731382093974389
+  "peak": 0.0000010148439741897164
  },
  "cymbal batch 154 (sample 21406): samples": {
-  "sha": "a5ba15715018e0da45a8cb9453f8f018",
+  "sha": "32d86d2bca8d727ba48cea93eba705c9",
   "n": 128,
-  "peak": 0.000003972972990595736
+  "peak": 0.000001305845330534794
  },
  "cymbal batch 155 (sample 21534): samples": {
-  "sha": "c6ade72c5d45414754553d3c5473beb3",
+  "sha": "09bd8f83de67d37006ecd1ac4a446f92",
   "n": 37,
-  "peak": 0.000004015738795715151
+  "peak": 0.000001428288669558242
  },
  "cymbal batch 156 (sample 21571): samples": {
-  "sha": "503053d9188cfbebfa5d1284139f8a81",
+  "sha": "7a3e650c10f2c93b314c39ca8254c799",
   "n": 256,
-  "peak": 0.000004030358013551449
+  "peak": 0.000001876178544080176
  },
  "cymbal batch 157 (sample 21827): samples": {
-  "sha": "ffafb0d251318efd0b04030b2a3efe50",
+  "sha": "3eafafad8d9409a6d33bb404c88e6c98",
   "n": 1,
-  "peak": 0.000003828413809969788
+  "peak": 0.0000018781162225423031
  },
  "cymbal batch 158 (sample 21828): samples": {
-  "sha": "02a6f242934cb76e0dd77894880207cd",
+  "sha": "8db906cd206604bf65f979cc717e4a73",
   "n": 90,
-  "peak": 0.000003897675014741253
+  "peak": 0.0000019186927602277137
  },
  "cymbal batch 159 (sample 21918): samples": {
-  "sha": "d986ece3c9fdf8fbb5aa836685cd9f27",
+  "sha": "1015116e7d6f4ea9ac8f6c9e9d9392fb",
   "n": 128,
-  "peak": 0.000003904772711393889
+  "peak": 0.000002198734819103265
  },
  "cymbal batch 16 (sample 2111): samples": {
-  "sha": "c4166d9f417aa2f65ddc4467f19f5924",
+  "sha": "d78909b92b95c3663fcd422340ea6167",
   "n": 256,
-  "peak": 0.0000035061277685599634
+  "peak": 0.0000020833040252909996
  },
  "cymbal batch 16 (sample 2111): state": {
-  "sha": "39827f5ef8c4b2c82506a52f22605bd4"
+  "sha": "49306e98c8ab83f4c4f9bfcd5ab689a2"
  },
  "cymbal batch 160 (sample 22046): samples": {
-  "sha": "2496e1ec26a79eeec7926091b3ed6a1e",
+  "sha": "01e6a52123c434cec982881ca04bccdd",
   "n": 333,
-  "peak": 0.0000036856297356280265
+  "peak": 0.0000024332423436135286
  },
  "cymbal batch 160 (sample 22046): state": {
-  "sha": "f00d195109ac3de856069c5fad4b9062"
+  "sha": "cc424ccabe3b892d9281fd8fcbd9698f"
  },
  "cymbal batch 161 (sample 22379): samples": {
-  "sha": "4870d7ac671ec266683ca85c9f5ece82",
+  "sha": "498d17c361473003d46f8f8310424711",
   "n": 128,
-  "peak": 0.0000030908088319847593
+  "peak": 0.00000257340479947743
  },
  "cymbal batch 162 (sample 22507): samples": {
-  "sha": "4072c51f7e27fd8cdf19e72b87f63549",
+  "sha": "b2fa721e17ce8dd8bfd3c6d9ccfc8a0e",
   "n": 37,
-  "peak": 0.0000026056413844344206
+  "peak": 0.0000026650600375432987
  },
  "cymbal batch 163 (sample 22544): samples": {
-  "sha": "4aafc8a5d3d37a9e289ce3dd89a4c81f",
+  "sha": "d8ba70345707c46fb9393a3eea19d356",
   "n": 256,
-  "peak": 0.0000024048010800470365
+  "peak": 0.000002705420683923876
  },
  "cymbal batch 164 (sample 22800): samples": {
-  "sha": "2242d577b636c3c6be76c812d0b4074d",
+  "sha": "1a0e9510caed531538fc4254b043d7d9",
   "n": 1,
-  "peak": 0.0000018371209762335639
+  "peak": 0.0000024348976239707554
  },
  "cymbal batch 165 (sample 22801): samples": {
-  "sha": "aa8663fdfd69e677bf13af204cf3b4a3",
+  "sha": "d0c2890d0dbedcb5dad9a26b989588d0",
   "n": 90,
-  "peak": 0.0000018311056919628754
+  "peak": 0.0000025678959900687914
  },
  "cymbal batch 166 (sample 22891): samples": {
-  "sha": "a72e50bbc8f92113b43abf2988678a74",
+  "sha": "fa2f474dc022fc6f33e40043d16d82f9",
   "n": 128,
-  "peak": 0.0000013824236475556972
+  "peak": 0.000002680333864191198
  },
  "cymbal batch 167 (sample 23019): samples": {
-  "sha": "77a6d3a3f6f1d00d7a9f899082d1a3f5",
+  "sha": "e1ddca95a2cbf1467592ac377f66a42e",
   "n": 333,
-  "peak": 8.741437227399729e-7
+  "peak": 0.0000026412428724142956
  },
  "cymbal batch 168 (sample 23352): samples": {
-  "sha": "2ea5b6fd30d33648fdc6c83d41a40405",
+  "sha": "f07168455f74390b1b0a64e3d6d12fc4",
   "n": 128,
-  "peak": 7.657247351744445e-7
+  "peak": 0.000002332905751245562
  },
  "cymbal batch 169 (sample 23480): samples": {
-  "sha": "c29a187987b19df6115353ffa511fe34",
+  "sha": "f7b9ddb2e2e9cabf696a187fb9de5c12",
   "n": 37,
-  "peak": 8.542768910047016e-7
+  "peak": 0.00000225326812142157
  },
  "cymbal batch 17 (sample 2367): samples": {
-  "sha": "086b54f4414d6b8a2fa14ed490bcc8ea",
+  "sha": "dd7248f36cada3fed33a8365f8758253",
   "n": 1,
-  "peak": 0.0000010493320132809458
+  "peak": 3.4292037298655487e-7
  },
  "cymbal batch 170 (sample 23517): samples": {
-  "sha": "5094b2530ce89cfc6cce39810105041c",
+  "sha": "c9e255fc1a7919a45f0985ba9a12e13e",
   "n": 256,
-  "peak": 0.000001935728732860298
+  "peak": 0.0000021018840925535187
  },
  "cymbal batch 171 (sample 23773): samples": {
-  "sha": "142b1dbed675494e52c70de66bc83a6d",
+  "sha": "a8f72d2fb7759b6f50d4dd7d058f6e6b",
   "n": 1,
-  "peak": 0.000001916901965159923
+  "peak": 0.0000017423820963813341
  },
  "cymbal batch 172 (sample 23774): samples": {
-  "sha": "ae7583dcf04f1dd1f8887016a9c958f2",
+  "sha": "62f0a4cb36a0284abf3eb68b0e9cbffc",
   "n": 90,
-  "peak": 0.0000020501472590694902
+  "peak": 0.0000017527969475850114
  },
  "cymbal batch 173 (sample 23864): samples": {
-  "sha": "60ef51e41ebbe28e3ddeab1f99ef5257",
+  "sha": "7af84ef1f640032744147b8f655557e0",
   "n": 128,
-  "peak": 0.000002321316742381896
+  "peak": 0.0000016497672277182573
  },
  "cymbal batch 174 (sample 23992): samples": {
-  "sha": "42f1b680c778f90e0981a7f1c8801536",
+  "sha": "f190676529e031bd554699c728604030",
   "n": 333,
-  "peak": 0.0000031310833037423436
+  "peak": 0.0000013940525604994036
  },
  "cymbal batch 175 (sample 24325): samples": {
-  "sha": "4edd30148dc3fa9cdbd4e4eb1ad5722e",
+  "sha": "9314d1e287ca785e62eb2bdc31ea5f45",
   "n": 128,
-  "peak": 0.000003359034735694877
+  "peak": 8.97105337571702e-7
  },
  "cymbal batch 176 (sample 24453): samples": {
-  "sha": "8d44ccf7d423bf156235f16bb04b4316",
+  "sha": "05873de906f3a15add2765911a617775",
   "n": 37,
-  "peak": 0.000003437731038502534
+  "peak": 5.869736128261138e-7
  },
  "cymbal batch 176 (sample 24453): state": {
-  "sha": "15d2431e1b6d174f37732a74670e1d38"
+  "sha": "cb3b3f59525edeeba701fb7c5476ea40"
  },
  "cymbal batch 177 (sample 24490): samples": {
-  "sha": "73d5910c752e8eeb7ca074fbc716f78a",
+  "sha": "902764cf1a362c6aea4744d6dc22ff01",
   "n": 256,
-  "peak": 0.0000036267847463022918
+  "peak": 3.894963072070823e-7
  },
  "cymbal batch 178 (sample 24746): samples": {
-  "sha": "11831f4a00fbadf1f038ee40b053e5b1",
+  "sha": "d165bb020778f0e8f0d44eeef676fcf0",
   "n": 1,
-  "peak": 0.0000034699464777077083
+  "peak": 1.1518252307496368e-7
  },
  "cymbal batch 179 (sample 24747): samples": {
-  "sha": "04743d4eddf2664a8b27e605f72644e4",
+  "sha": "9bfcf58e1e24252ec34ee83aaedbdd7a",
   "n": 90,
-  "peak": 0.0000035476070934237214
+  "peak": 1.08885103600187e-7
  },
  "cymbal batch 18 (sample 2368): samples": {
-  "sha": "53cfa443fe3cf12ab1c9fb3347a72b58",
+  "sha": "3b4eb36fff50da077cce55778774ee7e",
   "n": 90,
-  "peak": 0.0000018858041812563897
+  "peak": 0.0000018772401517708204
  },
  "cymbal batch 180 (sample 24837): samples": {
-  "sha": "5da5664a9a6ff544a91fe91988440715",
+  "sha": "6958d4d8bdca7d391950bf8cfde1e197",
   "n": 128,
-  "peak": 0.0000036015799196320586
+  "peak": 4.6916986207179434e-7
  },
  "cymbal batch 181 (sample 24965): samples": {
-  "sha": "c53ff5660d6fa67b83d4b6f7bae8196f",
+  "sha": "44082ee09b3fb41d971fdc6efb622a0e",
   "n": 333,
-  "peak": 0.0000035394152746448526
+  "peak": 9.895029506878927e-7
  },
  "cymbal batch 182 (sample 25298): samples": {
-  "sha": "547b6852e4b1bc10176492d03257e549",
+  "sha": "374cb18cb8a1c978df78d0ac6e12646c",
   "n": 128,
-  "peak": 0.000003063890517296386
+  "peak": 0.0000012066963108736672
  },
  "cymbal batch 183 (sample 25426): samples": {
-  "sha": "2a4c3f90c8048b2dfbf27c03e0ea6f92",
+  "sha": "6102c6fbca96f854d2955bff97358b87",
   "n": 37,
-  "peak": 0.0000027900284749193816
+  "peak": 0.0000012172140486654826
  },
  "cymbal batch 184 (sample 25463): samples": {
-  "sha": "a031ff9544b6b1cd840d3c8ab8f127d6",
+  "sha": "f6378dc1f377a4db719ad5f3740948a7",
   "n": 256,
-  "peak": 0.0000025838003239186946
+  "peak": 0.000001554703089823306
  },
  "cymbal batch 185 (sample 25719): samples": {
-  "sha": "3827a7ae4ee871261c64e35aea49c940",
+  "sha": "ffaf26c7a2e6c0ebdcaef4d6ae20dae2",
   "n": 1,
-  "peak": 0.000002018824034166755
+  "peak": 0.0000015473654002562398
  },
  "cymbal batch 186 (sample 25720): samples": {
-  "sha": "a2cf766c81d85620d7aa3b6d274d9cc4",
+  "sha": "7f240611567b28b668094a71b8583145",
   "n": 90,
-  "peak": 0.000002015466861848836
+  "peak": 0.0000017141953776445007
  },
  "cymbal batch 187 (sample 25810): samples": {
-  "sha": "8f4821826f7a6797c491667789e8c916",
+  "sha": "99434a40fdb03f5aca7136ffc3669c54",
   "n": 128,
-  "peak": 0.0000017861342485048226
+  "peak": 0.0000018211836732007214
  },
  "cymbal batch 188 (sample 25938): samples": {
-  "sha": "6f27c94348873b63eaddd2db0d045f7e",
+  "sha": "0cde949cf7097d18da2ff451c2c4f285",
   "n": 333,
-  "peak": 0.0000012650441476580454
+  "peak": 0.0000021436444512801245
  },
  "cymbal batch 189 (sample 26271): samples": {
-  "sha": "d75536cfa31cbe58120be3bdb2d3c396",
+  "sha": "d60513d6a0b61551d26f8cbf3f9ceb2c",
   "n": 128,
-  "peak": 2.874686231280066e-7
+  "peak": 0.0000021476221263583284
  },
  "cymbal batch 19 (sample 2458): samples": {
-  "sha": "e80a575a2abc028e434b24160033b303",
+  "sha": "ef3e92bf89fe29fb4e5719624a967647",
   "n": 128,
-  "peak": 0.0000032919574550760444
+  "peak": 0.0000016083506579889217
  },
  "cymbal batch 190 (sample 26399): samples": {
-  "sha": "09669be094c0612ecc5e429da3394b82",
+  "sha": "7857926a307032d52284ef79531eba89",
   "n": 37,
-  "peak": 3.279822635704477e-7
+  "peak": 0.000002062799012492178
  },
  "cymbal batch 191 (sample 26436): samples": {
-  "sha": "c97ebac4d612ca01646b5ced607b6a3c",
+  "sha": "0f26ae199cf382d193d5e76c0e2ce053",
   "n": 256,
-  "peak": 0.0000013032287142777932
+  "peak": 0.0000022409469693229767
  },
  "cymbal batch 192 (sample 26692): samples": {
-  "sha": "dec7571f721ac009d1b11e64bf08ea92",
+  "sha": "336bcfef0b921da813b1f133916a80ff",
   "n": 1,
-  "peak": 0.0000012879820587841095
+  "peak": 0.0000022245712898438796
  },
  "cymbal batch 192 (sample 26692): state": {
-  "sha": "abe54d0331e7b0d934e3137d9d2a942c"
+  "sha": "b73127eb717bff7ba5c17a10f535455b"
  },
  "cymbal batch 193 (sample 26693): samples": {
-  "sha": "00c270b0a31daf61993daf8caf07a718",
+  "sha": "29d1d70e6075869a90eb346befe5b53a",
   "n": 90,
-  "peak": 0.0000014581266896129819
+  "peak": 0.000002247292286483571
  },
  "cymbal batch 194 (sample 26783): samples": {
-  "sha": "03c54f0570628ef2708797e24b8aa275",
+  "sha": "5828ca4b22a765f7092fdfd9bdb0a049",
   "n": 128,
-  "peak": 0.0000017768608131518704
+  "peak": 0.00000216969942812284
  },
  "cymbal batch 195 (sample 26911): samples": {
-  "sha": "27e89a9a28b3c5d74c927b797e2cefb5",
+  "sha": "7228b76059bca8e61b2acb64de67489b",
   "n": 333,
-  "peak": 0.000002524753881516517
+  "peak": 0.0000020958038930984912
  },
  "cymbal batch 196 (sample 27244): samples": {
-  "sha": "92f3337d596723c536a8f43a0d9bf0c1",
+  "sha": "2be7f0815bf30c0dff30545f1e067ebd",
   "n": 128,
-  "peak": 0.0000028854615266027395
+  "peak": 0.000001927138328028377
  },
  "cymbal batch 197 (sample 27372): samples": {
-  "sha": "017396487e93136aead172d374ace93c",
+  "sha": "5a516e31ac574369700d5353c618fb14",
   "n": 37,
-  "peak": 0.0000029141094728402095
+  "peak": 0.0000017322288385912543
  },
  "cymbal batch 198 (sample 27409): samples": {
-  "sha": "0715cc6add40c638445395b1a3167945",
+  "sha": "435f9a4c5d19c0597f6642639e4da0a5",
   "n": 256,
-  "peak": 0.0000031333117931353627
+  "peak": 0.0000017350612324662507
  },
  "cymbal batch 199 (sample 27665): samples": {
-  "sha": "21ab7d768ed844383e93cb2d56e6f002",
+  "sha": "ff81676c5c3fd8be2e4be101ab9f3062",
   "n": 1,
-  "peak": 0.0000031381866847368656
+  "peak": 0.0000015186858490778832
  },
  "cymbal batch 2 (sample 165): samples": {
-  "sha": "4cbced297cf70b612b8fdbad32d4971e",
+  "sha": "3d35a49a20f6e5bf22ea7a7489ebed73",
   "n": 256,
-  "peak": 0.000005012086603528587
+  "peak": 0.000002814868821587879
  },
  "cymbal batch 20 (sample 2586): samples": {
-  "sha": "e5e065df14b506509cb93d4969399aa0",
+  "sha": "7c7eddc8eaa1cf579123591f54d68323",
   "n": 333,
-  "peak": 0.00000362472155757132
+  "peak": 0.0000019555525341274915
  },
  "cymbal batch 200 (sample 27666): samples": {
-  "sha": "ab927ab58ba8654d32c7faf5689f1ba0",
+  "sha": "76025c88c0f19640ff12963033a24270",
   "n": 90,
-  "peak": 0.0000031653207770432346
+  "peak": 0.00000151830079175852
  },
  "cymbal batch 201 (sample 27756): samples": {
-  "sha": "95bb87f3fc38c43381a5a584a064b765",
+  "sha": "e3b4591f1bd44443d27e1eea14870a03",
   "n": 128,
-  "peak": 0.0000032102100249176146
+  "peak": 0.0000012736486496578436
  },
  "cymbal batch 202 (sample 27884): samples": {
-  "sha": "20eda1960c3abcd8cbbf3d0124defa21",
+  "sha": "b19ef12d0383e02dd69f4c6d27463f43",
   "n": 333,
-  "peak": 0.0000032355374059989117
+  "peak": 0.0000011982003798038932
  },
  "cymbal batch 203 (sample 28217): samples": {
-  "sha": "7c7d07ee99d3aca4d79576b6ef8134ef",
+  "sha": "55b826366f4c6ce1d611741c281a34a0",
   "n": 128,
-  "peak": 0.000002995706381625496
+  "peak": 6.626181061619718e-7
  },
  "cymbal batch 204 (sample 28345): samples": {
-  "sha": "45100d7118ae1a7bc0bad389f5e88a5f",
+  "sha": "e024a646b6459b910add5305683a43da",
   "n": 37,
-  "peak": 0.0000028106305762776174
+  "peak": 5.225761583460553e-7
  },
  "cymbal batch 205 (sample 28382): samples": {
-  "sha": "6959d65f8bcaa7f33fb6603481366edf",
+  "sha": "98d6012d1a2992b3654ebd002ac45653",
   "n": 256,
-  "peak": 0.0000026796944894158514
+  "peak": 4.539957672022865e-7
  },
  "cymbal batch 206 (sample 28638): samples": {
-  "sha": "a2e5e053aa013f81ebf7ec68f925932b",
+  "sha": "770e3c83f60c58bbaca417dbae07be21",
   "n": 1,
-  "peak": 0.0000022430913304560818
+  "peak": 8.161292086583671e-9
  },
  "cymbal batch 207 (sample 28639): samples": {
-  "sha": "bfadd22c7f1d0fb1722fd9b139681224",
+  "sha": "5af08b76e334d0a7189803b61215c475",
   "n": 90,
-  "peak": 0.0000022573683509108378
+  "peak": 1.8969058146467432e-7
  },
  "cymbal batch 208 (sample 28729): samples": {
-  "sha": "751b8256688c822c126fca62d030b9c7",
+  "sha": "90df5e205c33c208c76408e73e068121",
   "n": 128,
-  "peak": 0.000001936703483806923
+  "peak": 2.648453119036276e-7
  },
  "cymbal batch 208 (sample 28729): state": {
-  "sha": "9ba159820100c124274c0a27efa2b171"
+  "sha": "cd36c1ae88e07e0edab78a25356d3459"
  },
  "cymbal batch 209 (sample 28857): samples": {
-  "sha": "dd5dd8399eb8eafd238275290d0489ee",
+  "sha": "ed5b173e6504a0bd3192249def9ffbbc",
   "n": 333,
-  "peak": 0.0000015576599707856076
+  "peak": 8.529250976607727e-7
  },
  "cymbal batch 21 (sample 2919): samples": {
-  "sha": "9efb8b05d2c72b5844316a8003411592",
+  "sha": "fb2f3808a925503f0f4aef3c3ce6dc9d",
   "n": 128,
-  "peak": 0.000003654618240034324
+  "peak": 0.000001405447505931079
  },
  "cymbal batch 210 (sample 29190): samples": {
-  "sha": "f576bbdb355126c14453d8898df0a68e",
+  "sha": "9d267ad0f7fbe1b9f306a8cfe2028621",
   "n": 128,
-  "peak": 5.470246833283454e-7
+  "peak": 9.919444892148022e-7
  },
  "cymbal batch 211 (sample 29318): samples": {
-  "sha": "efa6facbb4ac54137572bc72bbbe068d",
+  "sha": "f1fc12b53077e68f4745aae9cbc060aa",
   "n": 37,
-  "peak": 2.8193065304549236e-7
+  "peak": 0.000001015687416838773
  },
  "cymbal batch 212 (sample 29355): samples": {
-  "sha": "d4a59d506fd27ee549ce9fd2dd58b5fd",
+  "sha": "37d498a0d20512aeaffb2e230aa54e7c",
   "n": 256,
-  "peak": 6.374932013386569e-7
+  "peak": 0.0000013629983186547179
  },
  "cymbal batch 213 (sample 29611): samples": {
-  "sha": "a2b950b7b927a81248506fb5f95bb20e",
+  "sha": "c0aa61e98493dbe873a1037962cfaaa4",
   "n": 1,
-  "peak": 6.354255219775951e-7
+  "peak": 0.0000013139182328814059
  },
  "cymbal batch 214 (sample 29612): samples": {
-  "sha": "f3662a0357c82f9aabbb51245320f6bd",
+  "sha": "b7f0c239ff3ffaff3402c5b915d05b31",
   "n": 90,
-  "peak": 8.735002552384685e-7
+  "peak": 0.000001393201728205895
  },
  "cymbal batch 215 (sample 29702): samples": {
-  "sha": "6f96c0b87fa059c2ee19cff4ed15f8ef",
+  "sha": "66a4757348db562d21d1904012d75b48",
   "n": 128,
-  "peak": 0.0000012414294587870245
+  "peak": 0.000001462228851778491
  },
  "cymbal batch 216 (sample 29830): samples": {
-  "sha": "b6d6c202338a57e9220cb6f1896b13a2",
+  "sha": "ebbe6a8da02ba5de1bc9ebe31a32f6b3",
   "n": 333,
-  "peak": 0.0000020593333829310723
+  "peak": 0.0000017307093003182672
  },
  "cymbal batch 217 (sample 30163): samples": {
-  "sha": "4a2fdf7b832037e871aa923b2ae255d7",
+  "sha": "fc19485d7d3cfaac0a27c32311e32b47",
   "n": 128,
-  "peak": 0.000002294432078997488
+  "peak": 0.0000017470352986492799
  },
  "cymbal batch 218 (sample 30291): samples": {
-  "sha": "5328617f29d2a3ebf0434ad7b2aed1a4",
+  "sha": "7d658deb3c058f7c2fbabd1277bf8f14",
   "n": 37,
-  "peak": 0.0000023477380182157503
+  "peak": 0.0000018145183275919408
  },
  "cymbal batch 219 (sample 30328): samples": {
-  "sha": "95a74d4f7c9099a91d04f640a08d99b0",
+  "sha": "98ec30ed4afa513c2ba6b64419aee42a",
   "n": 256,
-  "peak": 0.000002745877736742841
+  "peak": 0.0000018862139086195384
  },
  "cymbal batch 22 (sample 3047): samples": {
-  "sha": "6f91c107a3701cc0cf361bdf9c2690ac",
+  "sha": "ed091a3d086494b8d23421c6bad61323",
   "n": 37,
-  "peak": 9.063289780897321e-7
+  "peak": 0.000001002638441605086
  },
  "cymbal batch 220 (sample 30584): samples": {
-  "sha": "ffc1b4f269eb7f8068a6a58aae8c9ef0",
+  "sha": "57719fec7bd48e3484d07353b770cbef",
   "n": 1,
-  "peak": 0.0000027094720280729234
+  "peak": 0.0000017539429109092453
  },
  "cymbal batch 221 (sample 30585): samples": {
-  "sha": "577a7b0fdc9ecfbdff06785a4c6fa46c",
+  "sha": "dbcb3ae997871b2269272fde31674c96",
   "n": 90,
-  "peak": 0.0000027401611077948473
+  "peak": 0.0000017579901623321348
  },
  "cymbal batch 222 (sample 30675): samples": {
-  "sha": "8ea32ab460f8664c9aeace7cb3d7960a",
+  "sha": "bd92bedf8f185ffcbe94cf65d208605c",
   "n": 128,
-  "peak": 0.0000028426652534108143
+  "peak": 0.0000017933766685018782
  },
  "cymbal batch 223 (sample 30803): samples": {
-  "sha": "8e625181e349aac773b0b445cacd028c",
+  "sha": "232b7c1c8b781c1f45c7f4ebbe56b18e",
   "n": 333,
-  "peak": 0.000002908538135670824
+  "peak": 0.0000018142436601920053
  },
  "cymbal batch 224 (sample 31136): samples": {
-  "sha": "fb5fe9f6424557a16f73f609a93cd694",
+  "sha": "34ff1223ee5c870b97b4b5a71ab30fc5",
   "n": 128,
-  "peak": 0.000002835395434885868
+  "peak": 0.0000015599709968228126
  },
  "cymbal batch 224 (sample 31136): state": {
-  "sha": "8b1dd8f4a626a89906cabbf74bf28fde"
+  "sha": "40757990663e0077ad40c5405708055f"
  },
  "cymbal batch 225 (sample 31264): samples": {
-  "sha": "e38237d80f5bada25931ab901b07d4fe",
+  "sha": "17c467959e30ba06b4212171f678b31b",
   "n": 37,
-  "peak": 0.000002687277856239234
+  "peak": 0.0000015533197483819094
  },
  "cymbal batch 226 (sample 31301): samples": {
-  "sha": "b140e89e26fa9d1418c484709db8bcce",
+  "sha": "223d90effdb922696c54be78d835b143",
   "n": 256,
-  "peak": 0.0000026225181954941945
+  "peak": 0.000001554565074002312
  },
  "cymbal batch 227 (sample 31557): samples": {
-  "sha": "e0fde9be611bdb796e20d92578de771f",
+  "sha": "9abbd4154288524a71276763f33891a3",
   "n": 1,
-  "peak": 0.000002314388893864816
+  "peak": 0.0000011580589216464432
  },
  "cymbal batch 228 (sample 31558): samples": {
-  "sha": "9cc2cc21ea78df3911e4a16071a9cb5e",
+  "sha": "9ee874ce7d847c4eebda87162dd74163",
   "n": 90,
-  "peak": 0.0000023100724320102017
+  "peak": 0.0000011990005077677779
  },
  "cymbal batch 229 (sample 31648): samples": {
-  "sha": "3e2b2f0d65fbc96eae440cf3ce42fbcb",
+  "sha": "09c924e49df0ed5caba54a0e4ae15143",
   "n": 128,
-  "peak": 0.000002131132305294159
+  "peak": 0.0000011348708994773915
  },
  "cymbal batch 23 (sample 3084): samples": {
-  "sha": "2a665c7a2aeca34c067c8b9f57a87296",
+  "sha": "b5839eb35c1cf8dae7790490e8d35d0a",
   "n": 256,
-  "peak": 0.0000032741238555900054
+  "peak": 0.0000015741583183626062
  },
  "cymbal batch 230 (sample 31776): samples": {
-  "sha": "d74c27c5f2207ea1666cd839d31459fd",
+  "sha": "23e07847d19ad49685da0ecc2a699092",
   "n": 333,
-  "peak": 0.000001769744926605199
+  "peak": 0.0000010460986459293053
  },
  "cymbal batch 231 (sample 32109): samples": {
-  "sha": "5ad1bd7df4ed22dc444ee523130c6730",
+  "sha": "1f1e42f0135cdf255dd3f6e187a3fdc4",
   "n": 128,
-  "peak": 0.0000010126010465683066
+  "peak": 5.979388788546203e-7
  },
  "cymbal batch 232 (sample 32237): samples": {
-  "sha": "6e5e94decdc5c254bb70a4ac609943f2",
+  "sha": "4a7f186a58c7804c8911d86d1eaaf8af",
   "n": 37,
-  "peak": 6.86130590565881e-7
+  "peak": 4.5010543203716225e-7
  },
  "cymbal batch 233 (sample 32274): samples": {
-  "sha": "c5392f7d14e3800124d74bad049b8777",
+  "sha": "9c46d648bb9cef98565c5e0ab80e11a4",
   "n": 256,
-  "peak": 5.534988645194971e-7
+  "peak": 4.4486054662229435e-7
  },
  "cymbal batch 234 (sample 32530): samples": {
-  "sha": "ebb21bd89e6b87fa5af10020f8b9a5bd",
+  "sha": "93a8f811060fedd480bf2d8e19c3cbf8",
   "n": 1,
-  "peak": 1.629126131774683e-7
+  "peak": 4.9265906909568e-8
  },
  "cymbal batch 235 (sample 32531): samples": {
-  "sha": "96376eb389bc707fad04e4454f01e3d4",
+  "sha": "f93e112c146a0574688baffc958b9016",
   "n": 90,
-  "peak": 4.056241778016556e-7
+  "peak": 6.875075797552199e-8
  },
  "cymbal batch 236 (sample 32621): samples": {
-  "sha": "7a3766690f1b1a3560eecf170a18971c",
+  "sha": "9a50ee5e5edf229e7aaa399e98701fc4",
   "n": 128,
-  "peak": 6.994661703174643e-7
+  "peak": 2.2421458822918794e-7
  },
  "cymbal batch 237 (sample 32749): samples": {
-  "sha": "f97597c62c904e3fd97754d3e65a43dc",
+  "sha": "9ea93dd4925170ccc512f9fe7b1431e0",
   "n": 333,
-  "peak": 0.0000015312321011151653
+  "peak": 5.897845767321996e-7
  },
  "cymbal batch 238 (sample 33082): samples": {
-  "sha": "eef91a315ada328248c7d98d6dd65f50",
+  "sha": "51dc85fc334ada236c1f006465d57a6e",
   "n": 128,
-  "peak": 0.0000017500069589004852
+  "peak": 7.665182693017414e-7
  },
  "cymbal batch 239 (sample 33210): samples": {
-  "sha": "5249fd5aca9e484ca7bdd0fd6f83a063",
+  "sha": "876f793d043a8734146b11f534828bff",
   "n": 37,
-  "peak": 0.0000018840036091205548
+  "peak": 8.112457976494625e-7
  },
  "cymbal batch 24 (sample 3340): samples": {
-  "sha": "84445089812514d567745939b712ca64",
+  "sha": "c236fbf8eac6cdd4f0865ccececef9e7",
   "n": 1,
-  "peak": 0.000002958980985567905
+  "peak": 5.601173711511365e-7
  },
  "cymbal batch 240 (sample 33247): samples": {
-  "sha": "5113ffadc7e03ad76874c6a4e1cab905",
+  "sha": "8bb167d008e7933b67f17d08fa2b5e8d",
   "n": 256,
-  "peak": 0.000002228723133157473
+  "peak": 0.0000010510154879739275
  },
  "cymbal batch 240 (sample 33247): state": {
-  "sha": "4ea1a0ce1998c381a987ec634dd50c7b"
+  "sha": "c57d1bcf41d4871dd6e859fc9c48aa82"
  },
  "cymbal batch 241 (sample 33503): samples": {
-  "sha": "9d61e3a7c8633c4a914232ae4f6c26c9",
+  "sha": "dda29db715b97b0f97759dc678fb8d8f",
   "n": 1,
-  "peak": 0.0000022155804799695034
+  "peak": 0.0000010515002486499725
  },
  "cymbal batch 242 (sample 33504): samples": {
-  "sha": "ab4159888a73d8ff653f4685bc843a2a",
+  "sha": "c42da929fd9bb2b08942b8dbe5047480",
   "n": 90,
-  "peak": 0.00000231076660384133
+  "peak": 0.0000011303663995931856
  },
  "cymbal batch 243 (sample 33594): samples": {
-  "sha": "85e0888860208da1aaf84644f5a52fcb",
+  "sha": "7752b237074c5ffe6c199b824d69af5f",
   "n": 128,
-  "peak": 0.000002547982603573473
+  "peak": 0.0000013032348533670302
  },
  "cymbal batch 244 (sample 33722): samples": {
-  "sha": "d2b66ca3999d03643c022bcf5379904d",
+  "sha": "d005fd324a5db25e8ed7dc44bf8f9dca",
   "n": 333,
-  "peak": 0.0000025810456918407
+  "peak": 0.000001456647055420035
  },
  "cymbal batch 245 (sample 34055): samples": {
-  "sha": "5870a725aaf66050a5a32b0066bef388",
+  "sha": "5ed541f04a5d388dd3c145bf902060cd",
   "n": 128,
-  "peak": 0.0000026224090561299818
+  "peak": 0.0000015474716974495095
  },
  "cymbal batch 246 (sample 34183): samples": {
-  "sha": "4851783dd215376bc7dde885d3419175",
+  "sha": "3ad829f95a6d8ecb28fa3d8eb109a7ae",
   "n": 37,
-  "peak": 0.000002538515218475368
+  "peak": 0.0000015970646245477838
  },
  "cymbal batch 247 (sample 34220): samples": {
-  "sha": "e33022ce906e63d998c1bc33dd6886d2",
+  "sha": "8da3f9f125e9660354951c5ea426a215",
   "n": 256,
-  "peak": 0.0000024533119358238764
+  "peak": 0.0000015974732150425552
  },
  "cymbal batch 248 (sample 34476): samples": {
-  "sha": "6a3c05facb9c1c46f31ad37b5ad7803a",
+  "sha": "a9d50ef2413ddd175a2223e437ee2fe9",
   "n": 1,
-  "peak": 0.0000022042058844817802
+  "peak": 0.000001566659307172813
  },
  "cymbal batch 249 (sample 34477): samples": {
-  "sha": "f413fc673c68a739dcd6fd9c06af9bff",
+  "sha": "546bc709e26afea42fa3e051a1f51912",
   "n": 90,
-  "peak": 0.0000022252750113693764
+  "peak": 0.0000015973056406437536
  },
  "cymbal batch 25 (sample 3341): samples": {
-  "sha": "a9faeeb9e36a360b59a864790ea140e3",
+  "sha": "9cb7e86258a66292de42f08c8f60cd9c",
   "n": 90,
-  "peak": 0.000003322819338791305
+  "peak": 0.0000016157623576873448
  },
  "cymbal batch 250 (sample 34567): samples": {
-  "sha": "cab09bb951c1b1fe00d27e903da63915",
+  "sha": "0fa5a3ec07cca390db77bfdae638c5eb",
   "n": 128,
-  "peak": 0.000002119773171216366
+  "peak": 0.000001631446139072068
  },
  "cymbal batch 251 (sample 34695): samples": {
-  "sha": "a237c534b4d7694033254e4eda24c64d",
+  "sha": "0c4103f99b6af8c03d74a03149af6323",
   "n": 333,
-  "peak": 0.000001856973995018052
+  "peak": 0.0000016002896927602706
  },
  "cymbal batch 252 (sample 35028): samples": {
-  "sha": "048f0f6b3922eea48669b86cc089f28a",
+  "sha": "d6d9eb2605851e88fadecdc14795ef8c",
   "n": 128,
-  "peak": 0.0000012072357549186563
+  "peak": 0.0000014675763395644026
  },
  "cymbal batch 253 (sample 35156): samples": {
-  "sha": "88aaf61048f413addd1b1b5f326f0c78",
+  "sha": "b639af2734c65fa1e9ed167c6d1a1b7c",
   "n": 37,
-  "peak": 9.828502243180992e-7
+  "peak": 0.0000013658478792422102
  },
  "cymbal batch 254 (sample 35193): samples": {
-  "sha": "3b478e5724d3c73d4cf1c86022f2b5b6",
+  "sha": "062a73f7e7e80715c4ff787c945b1625",
   "n": 256,
-  "peak": 8.464937195640232e-7
+  "peak": 0.0000012869553529526456
  },
  "cymbal batch 255 (sample 35449): samples": {
-  "sha": "becbc2faa5facc62e2a363ecfe05eab4",
+  "sha": "81d0406ed639d1d0c35d0b6ef8917779",
   "n": 1,
-  "peak": 1.5428707911269157e-7
+  "peak": 0.000001101428779293201
  },
  "cymbal batch 256 (sample 35450): samples": {
-  "sha": "121ad7d9653ca27311f7a942d7c70129",
+  "sha": "2553ce68089d0ed3ca923fe41314e128",
   "n": 90,
-  "peak": 1.6982738770821015e-7
+  "peak": 0.0000011119253713332
  },
  "cymbal batch 256 (sample 35450): state": {
-  "sha": "b0fdab84403b66d47c881085843aa661"
+  "sha": "5675e77168dc01e534792c4780414d65"
  },
  "cymbal batch 257 (sample 35540): samples": {
-  "sha": "32c3e4d853906dde086ad439dd16125f",
+  "sha": "9081ba3e41910dd0df15b0017c6d7933",
   "n": 128,
-  "peak": 3.242563479943783e-7
+  "peak": 0.000001085115968635364
  },
  "cymbal batch 258 (sample 35668): samples": {
-  "sha": "1f8a9db753d67bee1a96b31b8217db06",
+  "sha": "43fcaff6959233224cf9f9d35a9acd95",
   "n": 333,
-  "peak": 0.0000010882949936785735
+  "peak": 8.759503202782071e-7
  },
  "cymbal batch 259 (sample 36001): samples": {
-  "sha": "f5f29f7c0f1e490a089c2c27bf45ef31",
+  "sha": "8ebf5efc7098bb1ac4b093ec0c522cd7",
   "n": 128,
-  "peak": 0.000001320233764090517
+  "peak": 5.427502856036881e-7
  },
  "cymbal batch 26 (sample 3431): samples": {
-  "sha": "9f4ea9ea21f9cdbd105b1fe0c4b0bea6",
+  "sha": "e694e616b8588eaa40ceca8d2f1e6ce5",
   "n": 128,
-  "peak": 0.0000018471216662874212
+  "peak": 9.207593620885746e-7
  },
  "cymbal batch 260 (sample 36129): samples": {
-  "sha": "c6e48b3f3f2b67f2bf2d7c77559f7414",
+  "sha": "d867f6184890d9d15f7d9873f3a011f2",
   "n": 37,
-  "peak": 0.0000014668231642644969
+  "peak": 3.3451144076934725e-7
  },
  "cymbal batch 261 (sample 36166): samples": {
-  "sha": "495ac09ad2e82f3e44918db8fd0eb022",
+  "sha": "8439fd2ac9854019a5805d3e12b57bb9",
   "n": 256,
-  "peak": 0.000001794434865587391
+  "peak": 2.5485570631644805e-7
  },
  "cymbal batch 262 (sample 36422): samples": {
-  "sha": "e4aeb87c5aa801a3520ea394677f6c10",
+  "sha": "e91bcc20a2822d8c854ce08de744ab05",
   "n": 1,
-  "peak": 0.0000017611489511182299
+  "peak": 1.9346494184446783e-8
  },
  "cymbal batch 263 (sample 36423): samples": {
-  "sha": "a33c21381fb0be6506edb4d89345ba86",
+  "sha": "53fcea4502fda405528b7fa7550ae0d5",
   "n": 90,
-  "peak": 0.0000019276126295153517
+  "peak": 1.0476787792867981e-7
  },
  "cymbal batch 264 (sample 36513): samples": {
-  "sha": "ac0c889c3f18e59e1928a63b8ef08a28",
+  "sha": "6095ec890f7ca26bd659732ee075ed31",
   "n": 128,
-  "peak": 0.000002192038209614111
+  "peak": 2.846403788225871e-7
  },
  "cymbal batch 265 (sample 36641): samples": {
-  "sha": "8da82ce10f0dc28a4f3669135498343e",
+  "sha": "cd7b98896b9530ef140a6722aab9ae94",
   "n": 333,
-  "peak": 0.0000023777258775226073
+  "peak": 6.398118443939893e-7
  },
  "cymbal batch 266 (sample 36974): samples": {
-  "sha": "c8bf8637f706da5991a31d58830aa116",
+  "sha": "ce1ea89547dd984e7edba976b5e63f88",
   "n": 128,
-  "peak": 0.0000024027824565564515
+  "peak": 8.069031309787533e-7
  },
  "cymbal batch 267 (sample 37102): samples": {
-  "sha": "504909d5a78a78fdf4493a23d51db317",
+  "sha": "24236087e515e6650f76d353feb136bb",
   "n": 37,
-  "peak": 0.0000023199395400297362
+  "peak": 8.107780899990757e-7
  },
  "cymbal batch 268 (sample 37139): samples": {
-  "sha": "43e1e8614e4b6601256319ba9dec03d5",
+  "sha": "bb9c4b24d3220c9358d569b6c93e8865",
   "n": 256,
-  "peak": 0.00000226630845645559
+  "peak": 9.841691053225077e-7
  },
  "cymbal batch 269 (sample 37395): samples": {
-  "sha": "c75f02f1054d785f00e2627bbf81adf0",
+  "sha": "78fee05a48508b640680566296489645",
   "n": 1,
-  "peak": 0.000002132285089828656
+  "peak": 9.817661066335859e-7
  },
  "cymbal batch 27 (sample 3559): samples": {
-  "sha": "56aa129c37c02f2f5c0ad64f0dbc615d",
+  "sha": "24e2f42f181185134327cdce588e4391",
   "n": 333,
-  "peak": 0.0000036595170058717486
+  "peak": 0.0000019222882201574976
  },
  "cymbal batch 270 (sample 37396): samples": {
-  "sha": "e487d9524cf86c3a9c48de015fe887f9",
+  "sha": "ae848aed03e7ff579fb45f0c4c4fe9a1",
   "n": 90,
-  "peak": 0.000002154735057047219
+  "peak": 0.000001063046624949493
  },
  "cymbal batch 271 (sample 37486): samples": {
-  "sha": "2d5c71bfceaa26c2c5152bb0a3fba85b",
+  "sha": "85a2831e7e6694784fc788a8485992f1",
   "n": 128,
-  "peak": 0.000002042221922238241
+  "peak": 0.000001156321332018706
  },
  "cymbal batch 272 (sample 37614): samples": {
-  "sha": "8d2ecddac4174409878d64ee7436efbd",
+  "sha": "898d46ae36e70ba4b19d4adbed827b78",
   "n": 333,
-  "peak": 0.000001872489178822434
+  "peak": 0.0000012941272871103138
  },
  "cymbal batch 272 (sample 37614): state": {
-  "sha": "a04b907a58982c8f17a6298beebb9b11"
+  "sha": "296208f9b68ef54a086314d730564c9e"
  },
  "cymbal batch 273 (sample 37947): samples": {
-  "sha": "c067fe7a8618d8b08e8b765f79925824",
+  "sha": "665f330f286c1b2ff569baa00e1fcd50",
   "n": 128,
-  "peak": 0.0000013863372032574262
+  "peak": 0.0000013264769904708373
  },
  "cymbal batch 274 (sample 38075): samples": {
-  "sha": "11e3ed64189739c792a115d26a71f0ca",
+  "sha": "ae4e25ce2a13c2523327e25776e12e68",
   "n": 37,
-  "peak": 0.0000010828586027855636
+  "peak": 0.000001293695959247998
  },
  "cymbal batch 275 (sample 38112): samples": {
-  "sha": "633a27dcf1147d3fa682659c190193af",
+  "sha": "3ab7ba8fe5fd86d354bade38758291c1",
   "n": 256,
-  "peak": 0.000001033102421388321
+  "peak": 0.0000013572924899563077
  },
  "cymbal batch 276 (sample 38368): samples": {
-  "sha": "f9c25552bab7d5194cbeb39d662d7ac1",
+  "sha": "01e37920b428b46956f82b3dfc4f65af",
   "n": 1,
-  "peak": 4.777245976583799e-7
+  "peak": 0.0000013355661394598428
  },
  "cymbal batch 277 (sample 38369): samples": {
-  "sha": "ce147662f6bbf213e20de79227153806",
+  "sha": "6fe1eb11b4c2e1bd56b460c8026247c7",
   "n": 90,
-  "peak": 4.7236653699656017e-7
+  "peak": 0.0000013377136838244041
  },
  "cymbal batch 278 (sample 38459): samples": {
-  "sha": "7ae2d2108b0454fc6153f79e42e58c10",
+  "sha": "0a28509fc5bd1236b0a644aeb07b4cd8",
   "n": 128,
-  "peak": 2.0762928443218698e-7
+  "peak": 0.000001324947334069293
  },
  "cymbal batch 279 (sample 38587): samples": {
-  "sha": "03c82d1626595f4dac72404c18328222",
+  "sha": "cc3d93bb3f79f2104d5a3892bb4854e0",
   "n": 333,
-  "peak": 7.557366643595742e-7
+  "peak": 0.000001277321075576765
  },
  "cymbal batch 28 (sample 3892): samples": {
-  "sha": "fa0c705decc45bef5840a83389d6bc62",
+  "sha": "559d3922fb3cd65e1d0dd998d2f41d95",
   "n": 128,
-  "peak": 0.000002434994939903845
+  "peak": 0.0000010380526873632334
  },
  "cymbal batch 280 (sample 38920): samples": {
-  "sha": "dd9f204b45617a2890d4734bc4c889f1",
+  "sha": "dfcc6ff3e49a4abd0a4cdedd0452ce27",
   "n": 128,
-  "peak": 9.518607271274959e-7
+  "peak": 0.00000117303147817438
  },
  "cymbal batch 281 (sample 39048): samples": {
-  "sha": "4719ea3dc8f7194704f79288682d656c",
+  "sha": "5e3644c3a4cd51e931aeba146116b15e",
   "n": 37,
-  "peak": 0.0000010283130222887849
+  "peak": 0.000001095458628697088
  },
  "cymbal batch 282 (sample 39085): samples": {
-  "sha": "9c7ddece1d35a9d166c3dc2123d5bb13",
+  "sha": "e142178cdf184c67dc96fc78d729a30d",
   "n": 256,
-  "peak": 0.0000015066351579662296
+  "peak": 0.000001047546902555041
  },
  "cymbal batch 283 (sample 39341): samples": {
-  "sha": "d0c4a9903913df6a60db3e8fb0019cb5",
+  "sha": "9e9d0602d205ad35e186c159cc60edf4",
   "n": 1,
-  "peak": 0.0000014605017213398241
+  "peak": 8.642211355436302e-7
  },
  "cymbal batch 284 (sample 39342): samples": {
-  "sha": "8f2e16d7e49012e85958a338dcb0379f",
+  "sha": "2fa36134b164d3c97867bc7a6371694d",
   "n": 90,
-  "peak": 0.0000015664837746953708
+  "peak": 8.620850735496788e-7
  },
  "cymbal batch 285 (sample 39432): samples": {
-  "sha": "f5f232791c8a2852b185d530d96900cc",
+  "sha": "3e61d00ab6e6baf93cde6822a71fd2a9",
   "n": 128,
-  "peak": 0.0000018263235688209534
+  "peak": 8.066897407843499e-7
  },
  "cymbal batch 286 (sample 39560): samples": {
-  "sha": "582415b9c9b636746c57e9ca8144f200",
+  "sha": "96ecad0ed6d5d1a0fdddbb8d204f4b6b",
   "n": 333,
-  "peak": 0.000002039553464783239
+  "peak": 6.754152082066867e-7
  },
  "cymbal batch 287 (sample 39893): samples": {
-  "sha": "2a5b9a30ef168226ec57b2258c7b3ef4",
+  "sha": "ac4a4e1f2ad2d372a19cca08e76a7fd5",
   "n": 128,
-  "peak": 0.0000020989502900192747
+  "peak": 3.8628056131528865e-7
  },
  "cymbal batch 288 (sample 40021): samples": {
-  "sha": "16db3f28ba7b3d946439af66aa462cc5",
+  "sha": "72804376606afce6b8f3afbccbaa1e92",
   "n": 37,
-  "peak": 0.0000021073531115689548
+  "peak": 2.8835171406171867e-7
  },
  "cymbal batch 288 (sample 40021): state": {
-  "sha": "4abc3579c2861b6649e3102911aaba89"
+  "sha": "185af71aec67080e400eb3fe293106b1"
  },
  "cymbal batch 289 (sample 40058): samples": {
-  "sha": "ba98901894625ccd58208dfff5cd6017",
+  "sha": "d64766e0fc2060fc88da0bef859bdf34",
   "n": 256,
-  "peak": 0.0000021277176074363524
+  "peak": 2.272688277571433e-7
  },
  "cymbal batch 29 (sample 4020): samples": {
-  "sha": "9dc30fc0a1a7b4c1a4295bc62db075dd",
+  "sha": "e139062060f3bfb3e0d582081c88b41c",
   "n": 37,
-  "peak": 0.0000029460609312081942
+  "peak": 7.537927331213723e-7
  },
  "cymbal batch 290 (sample 40314): samples": {
-  "sha": "bdb02437ff765dd5e81a074250cc068b",
+  "sha": "ab7776740727e9ecd54d7f9501951717",
   "n": 1,
-  "peak": 0.0000019975248051196104
+  "peak": 2.137295673776407e-9
  },
  "cymbal batch 291 (sample 40315): samples": {
-  "sha": "e440bf06d9c02817fc894bb1e95e2e7d",
+  "sha": "d16ec6e5465c21d48ab5acba07900383",
   "n": 90,
-  "peak": 0.0000020160105123068206
+  "peak": 9.875861195496327e-8
  },
  "cymbal batch 292 (sample 40405): samples": {
-  "sha": "f2ed25cc44570a4d93dc5161fab06e11",
+  "sha": "184290969f2dd7d1545a73757bb1797c",
   "n": 128,
-  "peak": 0.000002010284788411809
+  "peak": 1.9066092704633775e-7
  },
  "cymbal batch 293 (sample 40533): samples": {
-  "sha": "544564f0ce185b0cc07f260dd9b7d1fe",
+  "sha": "6a6eb94462cb4565b2acc103e712aa95",
   "n": 333,
-  "peak": 0.0000018485793589206878
+  "peak": 5.348247213987634e-7
  },
  "cymbal batch 294 (sample 40866): samples": {
-  "sha": "af118fc073a06c13d83abe2b5ce48a60",
+  "sha": "82dc6acae8bca06b124d7797e08fcdfc",
   "n": 128,
-  "peak": 0.00000148836647895223
+  "peak": 6.377664476531208e-7
  },
  "cymbal batch 295 (sample 40994): samples": {
-  "sha": "ce327814e28caec1e78f5d059dc8b855",
+  "sha": "a1a8e2a35c9c44d11055e9fc98d16e5e",
   "n": 37,
-  "peak": 0.000001174114117930003
+  "peak": 6.144704229882336e-7
  },
  "cymbal batch 296 (sample 41031): samples": {
-  "sha": "7490c4b04da3c11e5fb53e7e7f0361f8",
+  "sha": "e5558ed677a426c503f45c0bbadd39c5",
   "n": 256,
-  "peak": 0.0000010832421821760363
+  "peak": 7.762698714941507e-7
  },
  "cymbal batch 297 (sample 41287): samples": {
-  "sha": "f69fb25f0cf817cb14c02133a8ff5dc5",
+  "sha": "ba0b6afc4925f1580c14475b76a611dd",
   "n": 1,
-  "peak": 7.566740691800078e-7
+  "peak": 7.649949225196906e-7
  },
  "cymbal batch 298 (sample 41288): samples": {
-  "sha": "719228a1ef7e786f964b72f3a2d73422",
+  "sha": "6f928498e76e8cdb7674d8ae1b336108",
   "n": 90,
-  "peak": 7.470999321412819e-7
+  "peak": 9.016400781547418e-7
  },
  "cymbal batch 299 (sample 41378): samples": {
-  "sha": "8a9d95ddae4c377d0b9dbdbb47ab925c",
+  "sha": "06e9d667329883c4448ef556ebaf9165",
   "n": 128,
-  "peak": 4.278699066162517e-7
+  "peak": 9.494528399045521e-7
  },
  "cymbal batch 3 (sample 421): samples": {
-  "sha": "41d3d604cbe018d0b30c46c18f3f16f2",
+  "sha": "7317c30e03fbd7ada0192b3b88a55aae",
   "n": 1,
-  "peak": 0.0000015677510418754537
+  "peak": 6.565163630511961e-7
  },
  "cymbal batch 30 (sample 4057): samples": {
-  "sha": "93a49b715b14da8657424b7ea19229aa",
+  "sha": "9857d612ea698ca7ba5ff4d4be02fd21",
   "n": 256,
-  "peak": 0.000002785222477541538
+  "peak": 0.000001988448730116943
  },
  "cymbal batch 300 (sample 41506): samples": {
-  "sha": "3ed50e2bc915a321e3b7c30133938388",
+  "sha": "2292382233cd317f8f7423a226baad46",
   "n": 333,
-  "peak": 4.63747710455209e-7
+  "peak": 0.0000011004418638549396
  },
  "cymbal batch 301 (sample 41839): samples": {
-  "sha": "c725632f46483f08840ef101d06cfae4",
+  "sha": "d3a8c23b661d5795e480c41ac86eebae",
   "n": 128,
-  "peak": 6.368782692334207e-7
+  "peak": 0.00000112974146304623
  },
  "cymbal batch 302 (sample 41967): samples": {
-  "sha": "22304d8ebe909fcda9a42b3bdf720564",
+  "sha": "af04e5354674488f06b6c8bcd7413ff1",
   "n": 37,
-  "peak": 6.87637907503813e-7
+  "peak": 0.0000010702042345656082
  },
  "cymbal batch 303 (sample 42004): samples": {
-  "sha": "19a7cc0c7debc10f58ca61d492e9c117",
+  "sha": "234274490b311946b21920e70b22f3cb",
   "n": 256,
-  "peak": 0.0000011498087815198232
+  "peak": 0.000001128988742493675
  },
  "cymbal batch 304 (sample 42260): samples": {
-  "sha": "d0b589b881a6ff2df1f94421241a19ea",
+  "sha": "70b936a57a4f6ccdad69d2718911bd92",
   "n": 1,
-  "peak": 0.0000011133025736853597
+  "peak": 0.0000011276699751761043
  },
  "cymbal batch 304 (sample 42260): state": {
-  "sha": "50acff63655fcc5a283fe9dfff5b335b"
+  "sha": "7046737263374d35b2c5129f676561a9"
  },
  "cymbal batch 305 (sample 42261): samples": {
-  "sha": "4c469a364ea3742d3e8ab408528e5870",
+  "sha": "b69c90f2c5ffff7c5b2c23733c7bce35",
   "n": 90,
-  "peak": 0.000001302420628235268
+  "peak": 0.0000011400055655030883
  },
  "cymbal batch 306 (sample 42351): samples": {
-  "sha": "4bb680f90882f420862896906684d000",
+  "sha": "c3320894fcded76f7c5d8ee0ab076974",
   "n": 128,
-  "peak": 0.0000014618083241657587
+  "peak": 0.0000011344244512656587
  },
  "cymbal batch 307 (sample 42479): samples": {
-  "sha": "30d714882d662db8867cb5f900de260e",
+  "sha": "fc9ef1e23902114fff2f9fd75b0d0ad3",
   "n": 333,
-  "peak": 0.0000017554492615090567
+  "peak": 0.000001066369236468745
  },
  "cymbal batch 308 (sample 42812): samples": {
-  "sha": "7d5fc463cbd0407a17ee2531933cbe00",
+  "sha": "8da0e0b17e5a2666cea1c1ade4c41938",
   "n": 128,
-  "peak": 0.0000018360414060225594
+  "peak": 0.0000010016798341894173
  },
  "cymbal batch 309 (sample 42940): samples": {
-  "sha": "1044ecf9c6f8665a8607551ef0ec7b7f",
+  "sha": "9c0bdb00cbce6e863bfc5a7a74d650e0",
   "n": 37,
-  "peak": 0.0000018947873741126386
+  "peak": 8.968517590801639e-7
  },
  "cymbal batch 31 (sample 4313): samples": {
-  "sha": "956603d11c0655aa8f0c97eb2918d76b",
+  "sha": "6bf8c1fce4b910e18bcc55f4aafa30e6",
   "n": 1,
-  "peak": 0.0000022395443011191674
+  "peak": 7.958163905641413e-8
  },
  "cymbal batch 310 (sample 42977): samples": {
-  "sha": "462bfbfbe805d0bbfe2e414bb2c19406",
+  "sha": "1d86ab918220452fa558e3f6d0f5fd17",
   "n": 256,
-  "peak": 0.000001970134462681017
+  "peak": 8.921963967623014e-7
  },
  "cymbal batch 311 (sample 43233): samples": {
-  "sha": "7f6ff3c1517e4d66fe69910f77dac420",
+  "sha": "d4399d1dd67c9ec8b8a899da3ca29877",
   "n": 1,
-  "peak": 0.0000017930922240338987
+  "peak": 7.466059628313815e-7
  },
  "cymbal batch 312 (sample 43234): samples": {
-  "sha": "56f8dc1e39e064d5afe79aa186663b40",
+  "sha": "b471a7a34065f2abbc734f09d74e1c5c",
   "n": 90,
-  "peak": 0.0000018703171917877626
+  "peak": 7.497326919292391e-7
  },
  "cymbal batch 313 (sample 43324): samples": {
-  "sha": "5387a9d1050a2a49ddad15874885a1bb",
+  "sha": "aa81945e664822daf204dc47e7da59fa",
   "n": 128,
-  "peak": 0.0000019409565084060887
+  "peak": 6.629365429944301e-7
  },
  "cymbal batch 314 (sample 43452): samples": {
-  "sha": "72e00e8069143bc29d65388ab9748377",
+  "sha": "2709ebf69a18064f1feb0e625ab6a0d4",
   "n": 333,
-  "peak": 0.000001820325451262761
+  "peak": 5.999092422825925e-7
  },
  "cymbal batch 315 (sample 43785): samples": {
-  "sha": "b04649739d269e0b10610270fddc06c7",
+  "sha": "056c382f0b2099aea76dda98dad4fc28",
   "n": 128,
-  "peak": 0.000001525034576843609
+  "peak": 3.3695175716275116e-7
  },
  "cymbal batch 316 (sample 43913): samples": {
-  "sha": "8498fd0bee01bd3ea1e709bd90890400",
+  "sha": "4a1242fd5c7dba2331b510084b80fcba",
   "n": 37,
-  "peak": 0.000001271403220926004
+  "peak": 2.3440328789092746e-7
  },
  "cymbal batch 317 (sample 43950): samples": {
-  "sha": "a2dc7e4c04bbcd46692b4f90cc5ce182",
+  "sha": "78a7b7c93a7acaa0df9733c35b0b319b",
   "n": 256,
-  "peak": 0.00000125243718684942
+  "peak": 2.3269187465757568e-7
  },
  "cymbal batch 318 (sample 44206): samples": {
-  "sha": "fa7d008e894ead2f7144fa69cb7ce90f",
+  "sha": "d44116e74e6d635ffbeb8361637083e2",
   "n": 1,
-  "peak": 9.308762969340023e-7
+  "peak": 3.536014148153299e-8
  },
  "cymbal batch 319 (sample 44207): samples": {
-  "sha": "21087f350bdf8f0e6c6bb2a47798ebda",
+  "sha": "1268073345f275a0a649bd8086d44125",
   "n": 90,
-  "peak": 9.262076900995453e-7
+  "peak": 1.6434057670267066e-7
  },
  "cymbal batch 32 (sample 4314): samples": {
-  "sha": "5cb4ce16fc4c588b38b3323992bfa985",
+  "sha": "ea03d73e8e590722c937d1ebadc44365",
   "n": 90,
-  "peak": 0.0000021928915430180496
+  "peak": 0.0000011627504363787011
  },
  "cymbal batch 32 (sample 4314): state": {
-  "sha": "4e03c501c6be84cb8372b5fe7c8a33d9"
+  "sha": "63b682ec3fd79fcebafc59a488f84e3b"
  },
  "cymbal batch 320 (sample 44297): samples": {
-  "sha": "d1442d558358a3d46194f6198dea4184",
+  "sha": "d88c0a34a80e5eda248e62581af2e510",
   "n": 128,
-  "peak": 6.912536036907113e-7
+  "peak": 2.1354478008106526e-7
  },
  "cymbal batch 320 (sample 44297): state": {
-  "sha": "a5a821cbe8ef93b0196f59eeca78644c"
+  "sha": "558392371e2c3ea45a47c405426fd89e"
  },
  "cymbal batch 321 (sample 44425): samples": {
-  "sha": "dc4ad1ee8478422c083ee8e0f7ac45c4",
+  "sha": "76d76a5c76ed70b8416702014f18d023",
   "n": 333,
-  "peak": 5.796055688733759e-7
+  "peak": 4.865211735705088e-7
  },
  "cymbal batch 322 (sample 44758): samples": {
-  "sha": "e8f332237f0e6fde9000577164021fa2",
+  "sha": "30c26247c0f45fac48351fae2cb58934",
   "n": 128,
-  "peak": 3.8064669638515625e-7
+  "peak": 5.337858510756632e-7
  },
  "cymbal batch 323 (sample 44886): samples": {
-  "sha": "d39cef4acbd9a0c11149eaf943be39f0",
+  "sha": "8442e6dd44dae1f001b3bc7c4924d133",
   "n": 37,
-  "peak": 3.723345116668497e-7
+  "peak": 5.636090349980805e-7
  },
  "cymbal batch 324 (sample 44923): samples": {
-  "sha": "cf654bc682672cc87cfb0f50a8f71d64",
+  "sha": "c9c7959547d10fce1b5cad4d520f8bdc",
   "n": 256,
-  "peak": 8.152138661898789e-7
+  "peak": 6.919783572811866e-7
  },
  "cymbal batch 325 (sample 45179): samples": {
-  "sha": "9f27dadd962bb31485e07f814b7e345f",
+  "sha": "39445e5979dc2aaf994e3874757361be",
   "n": 1,
-  "peak": 8.021170856409299e-7
+  "peak": 6.948065447431873e-7
  },
  "cymbal batch 326 (sample 45180): samples": {
-  "sha": "453305689134e531411af78da615a9f6",
+  "sha": "3842966b401e1d6515534cdc18bdb83f",
   "n": 90,
-  "peak": 0.0000010196039283982827
+  "peak": 7.516404707530455e-7
  },
  "cymbal batch 327 (sample 45270): samples": {
-  "sha": "e48f3851e179d7056106dc56b7630524",
+  "sha": "23bfcf58fab08984590ab0719d412377",
   "n": 128,
-  "peak": 0.0000011337961041135713
+  "peak": 8.205457788790227e-7
  },
  "cymbal batch 328 (sample 45398): samples": {
-  "sha": "4ff260cc73d36aee21d20a376b366215",
+  "sha": "36e77b969ec134073a0edb46c257eaf5",
   "n": 333,
-  "peak": 0.0000015250167280100868
+  "peak": 9.217201863975788e-7
  },
  "cymbal batch 329 (sample 45731): samples": {
-  "sha": "7e10ab4442a12062b4d95ff8997d00a6",
+  "sha": "ed99278989c2c8a08dfe4a432e020c0d",
   "n": 128,
-  "peak": 0.0000015895582237135386
+  "peak": 9.252176482732466e-7
  },
  "cymbal batch 33 (sample 4404): samples": {
-  "sha": "c998d199da8add53e713e8f03e08f713",
+  "sha": "8291961ecfe592593adfe191c54fafa4",
   "n": 128,
-  "peak": 0.000002878561645047739
+  "peak": 0.0000010865317108255113
  },
  "cymbal batch 330 (sample 45859): samples": {
-  "sha": "dd8f657470d0f02ae25235539ce3fcac",
+  "sha": "00c40d29976c94fa5437974a75859d11",
   "n": 37,
-  "peak": 0.0000016268435274469084
+  "peak": 9.095324458030518e-7
  },
  "cymbal batch 331 (sample 45896): samples": {
-  "sha": "21434663ad4ab18df84521199ce9f3c9",
+  "sha": "0482ba3ac4f9e7db9590b7611bf49ff8",
   "n": 256,
-  "peak": 0.0000017562946368343546
+  "peak": 9.80980303211254e-7
  },
  "cymbal batch 332 (sample 46152): samples": {
-  "sha": "0384bce5b4db13aff2884080fdca4700",
+  "sha": "f77b88411a06db769067260f9c1a8e2a",
   "n": 1,
-  "peak": 0.0000016985543425107608
+  "peak": 9.446396234125132e-7
  },
  "cymbal batch 333 (sample 46153): samples": {
-  "sha": "fae0603952bb72100b2adf28ff4d924b",
+  "sha": "76f9971e94ca990b1e4db09b6ddc7899",
   "n": 90,
-  "peak": 0.0000017250603150387178
+  "peak": 9.512042424830724e-7
  },
  "cymbal batch 334 (sample 46243): samples": {
-  "sha": "20f1fd1c9a063d38ffcf38483eedfdba",
+  "sha": "2e85739d9aadd5258051101837de53d4",
   "n": 128,
-  "peak": 0.0000018198708175987122
+  "peak": 9.005649985738273e-7
  },
  "cymbal batch 335 (sample 46371): samples": {
-  "sha": "a7c575cb6b8d9737074e61f6ae9be7f6",
+  "sha": "236eb69550d634db9b7f3325102a8e92",
   "n": 333,
-  "peak": 0.0000017995297412198852
+  "peak": 9.15092471132084e-7
  },
  "cymbal batch 336 (sample 46704): samples": {
-  "sha": "9400ad9b8f17aebc035abace15077419",
+  "sha": "b43c6afa73b5ea4b1cdafcdd14a86066",
   "n": 128,
-  "peak": 0.0000015376608644146472
+  "peak": 7.755044180157711e-7
  },
  "cymbal batch 336 (sample 46704): state": {
-  "sha": "16eac5cbbf379a9272e6aafb6669e8c9"
+  "sha": "adb4bdfc022b650b80960bb9f0ba747a"
  },
  "cymbal batch 337 (sample 46832): samples": {
-  "sha": "4bd123b8122dc4db1b67fc6114c51874",
+  "sha": "bd9dd66a97821dd65a1492f2d5738f1f",
   "n": 37,
-  "peak": 0.0000013759980674876715
+  "peak": 7.632411893609969e-7
  },
  "cymbal batch 338 (sample 46869): samples": {
-  "sha": "469d46b82c1b803bdc74d8cba30b6889",
+  "sha": "3f5620ee9f8de74c00676e33496660dc",
   "n": 256,
-  "peak": 0.0000013498384987542522
+  "peak": 7.697994419686438e-7
  },
  "cymbal batch 339 (sample 47125): samples": {
-  "sha": "db39888afbfc3c62f2871f7fed76d49d",
+  "sha": "d42aa88a95b30e50ff2678ec0d4ef45a",
   "n": 1,
-  "peak": 0.0000010311653113603825
+  "peak": 6.201281053108687e-7
  },
  "cymbal batch 34 (sample 4532): samples": {
-  "sha": "c4416714f7a23f411cdb5a4baea7142b",
+  "sha": "908390953fa5590ea43a8aa466d950d0",
   "n": 333,
-  "peak": 0.000002478454916854389
+  "peak": 0.000001607386366231367
  },
  "cymbal batch 340 (sample 47126): samples": {
-  "sha": "2e8accab1d5ea50482c98785d02f86f8",
+  "sha": "adc9a1df8e9b005a8b0376bd07e3accb",
   "n": 90,
-  "peak": 0.000001039236735778104
+  "peak": 6.163908210510272e-7
  },
  "cymbal batch 341 (sample 47216): samples": {
-  "sha": "e9ef8f643cff04292bd3295ffc79e79a",
+  "sha": "21428f85f9e633d2050484bfacd6b6ca",
   "n": 128,
-  "peak": 8.855033115651167e-7
+  "peak": 5.669566007782123e-7
  },
  "cymbal batch 342 (sample 47344): samples": {
-  "sha": "3f4d890dd38ee0a2343bbe74f88a9546",
+  "sha": "86dd7b1378d3c4f08dc10288da558ffc",
   "n": 333,
-  "peak": 7.261166388161655e-7
+  "peak": 4.849821380048525e-7
  },
  "cymbal batch 343 (sample 47677): samples": {
-  "sha": "18004c13f6b1a7278f8bb74948ab2e60",
+  "sha": "814956f15e33f8ebc64b3d7a9f602a68",
   "n": 128,
-  "peak": 1.7365157134463516e-7
+  "peak": 2.685262927570875e-7
  },
  "cymbal batch 344 (sample 47805): samples": {
-  "sha": "de7ff66efb435391937e9354bcbf1edf",
+  "sha": "d5f5b6491ff52210c7780caf4dcb120b",
   "n": 37,
-  "peak": 1.5587414736728533e-7
+  "peak": 1.6937977420639072e-7
  },
  "cymbal batch 345 (sample 47842): samples": {
-  "sha": "fd4613e2278838e5e03eed448b514550",
+  "sha": "11d1c598a93a5869dccbd6df09eaaaf0",
   "n": 158,
-  "peak": 4.0543565660300374e-7
+  "peak": 1.6902613708680292e-7
  },
  "cymbal batch 35 (sample 4865): samples": {
-  "sha": "7ff6b09283a1204911c132d87fd376d2",
+  "sha": "b4d5883cabea65d51fcddc5c1d395c0c",
   "n": 128,
-  "peak": 0.0000022069411897973623
+  "peak": 8.666696089676407e-7
  },
  "cymbal batch 36 (sample 4993): samples": {
-  "sha": "a3431e72ab7122b84569b65a0434a7f0",
+  "sha": "c078ca4bb21e799293d0a2c0eeae8c93",
   "n": 37,
-  "peak": 0.0000025752885903784772
+  "peak": 7.406341637761216e-7
  },
  "cymbal batch 37 (sample 5030): samples": {
-  "sha": "9e818122156195ec379332dbb64888a1",
+  "sha": "1da2e62b84ba6107cbe7092696041e96",
   "n": 256,
-  "peak": 0.0000023769903236825485
+  "peak": 0.000001392238800690393
  },
  "cymbal batch 38 (sample 5286): samples": {
-  "sha": "5a68bdf3d320a257bccc60537e3d21c0",
+  "sha": "00b88598c1d0c7b58cceb572994d22bb",
   "n": 1,
-  "peak": 3.9681913222011644e-7
+  "peak": 8.987202022581187e-7
  },
  "cymbal batch 39 (sample 5287): samples": {
-  "sha": "a8963946626d15ea7d2637a416a32db8",
+  "sha": "ba8160a9eb7d4e8c8e1ed2d4105046b4",
   "n": 90,
-  "peak": 0.0000017767657709555351
+  "peak": 8.629228887002682e-7
  },
  "cymbal batch 4 (sample 422): samples": {
-  "sha": "1c31ab1c45180e04b9761098bc62e3be",
+  "sha": "5d2307ec18ebbd1258235136a5004b36",
   "n": 90,
-  "peak": 0.0000015399677977256943
+  "peak": 0.0000014869177675791434
  },
  "cymbal batch 40 (sample 5377): samples": {
-  "sha": "246f0ad65c764c40e096f33d77a8361d",
+  "sha": "3758b226556f218485aba59505a42a8c",
   "n": 128,
-  "peak": 0.0000028864697014796548
+  "peak": 8.253620649156801e-7
  },
  "cymbal batch 41 (sample 5505): samples": {
-  "sha": "0834911ed6079b04a5d7c9224c8e0d46",
+  "sha": "ae56ac6e09527f3efc155890fcfc67c9",
   "n": 333,
-  "peak": 0.0000027278581455902895
+  "peak": 0.000001227794200531207
  },
  "cymbal batch 42 (sample 5838): samples": {
-  "sha": "770d3333439712c5a6f47a9ad21ef504",
+  "sha": "add15f4a1056b54d7bdac5323c513cd2",
   "n": 128,
-  "peak": 0.0000024565704279666534
+  "peak": 5.907054969611636e-7
  },
  "cymbal batch 43 (sample 5966): samples": {
-  "sha": "bec4f07e6cb9867f4baccea8e4c83f1f",
+  "sha": "886292b6c2fccf7cdc59a7115c0a83c6",
   "n": 37,
-  "peak": 8.808679012872744e-7
+  "peak": 4.6606174919361365e-7
  },
  "cymbal batch 44 (sample 6003): samples": {
-  "sha": "120021d0fe10215d92eaf5ad3aa77156",
+  "sha": "febaf85770cc33e3545c82b40785f67f",
   "n": 256,
-  "peak": 0.000003136384293611627
+  "peak": 0.0000013141823274054332
  },
  "cymbal batch 45 (sample 6259): samples": {
-  "sha": "a48b9811f51f5e9c07d142c4d2ce1f83",
+  "sha": "a2237ab21dc38b687134a899f5dfdb21",
   "n": 1,
-  "peak": 0.0000026320058168494143
+  "peak": 4.212467175079837e-8
  },
  "cymbal batch 46 (sample 6260): samples": {
-  "sha": "146641149789841f0fd1faec35cad0d7",
+  "sha": "e43a1c815603a51d3b33a891571141d6",
   "n": 90,
-  "peak": 0.000002638337491589482
+  "peak": 5.616941507469164e-7
  },
  "cymbal batch 47 (sample 6350): samples": {
-  "sha": "fba53dda62ca088b877f25123f660923",
+  "sha": "a0cd96685a97ca5dbaaa9192bedb3b00",
   "n": 128,
-  "peak": 0.000001381145921186544
+  "peak": 6.738026741004433e-7
  },
  "cymbal batch 48 (sample 6478): samples": {
-  "sha": "570d006323699fc6099ad72fcfb7a8ce",
+  "sha": "40ed59878b63963d0826ca17a2ee83cc",
   "n": 333,
-  "peak": 0.0000025966373868868686
+  "peak": 0.000001479226057199412
  },
  "cymbal batch 48 (sample 6478): state": {
-  "sha": "9ac3f5cb110529626d715a7e0359873e"
+  "sha": "b77ec999dfcb6fe3fb6cbe3bee276ba0"
  },
  "cymbal batch 49 (sample 6811): samples": {
-  "sha": "bd15165937db30309c31561ef3792e64",
+  "sha": "84cb1907b9d00ff082a9a0af89679989",
   "n": 128,
-  "peak": 0.0000017974226693695528
+  "peak": 7.862086590648687e-7
  },
  "cymbal batch 5 (sample 512): samples": {
-  "sha": "6af98c59c67696f75ffc9309bb1198c4",
+  "sha": "ee3b9200d7af3783a1f95b95cfc9cd3f",
   "n": 128,
-  "peak": 0.0000026709853955253493
+  "peak": 0.0000019544136193871964
  },
  "cymbal batch 50 (sample 6939): samples": {
-  "sha": "965384146db7afd11e88ac6abb4107a5",
+  "sha": "7e16be447bb9b25985e820f04bc6b3be",
   "n": 37,
-  "peak": 0.0000016597166450083023
+  "peak": 3.5744380966207245e-7
  },
  "cymbal batch 51 (sample 6976): samples": {
-  "sha": "e6c73cd3e0fa8ee6e85a5d82828232d8",
+  "sha": "09e7c80efc788c6fb7525c84da4fc0d2",
   "n": 256,
-  "peak": 0.0000022782812720834045
+  "peak": 0.0000014355605344462674
  },
  "cymbal batch 52 (sample 7232): samples": {
-  "sha": "6fe34941a6c3cf0455eebb31c8ff0e39",
+  "sha": "fd9ad65195e5f1f8820055dd3ad29abd",
   "n": 1,
-  "peak": 5.735187755817606e-7
+  "peak": 1.5409609943617397e-7
  },
  "cymbal batch 53 (sample 7233): samples": {
-  "sha": "047d40748ab6693712ec3770d4b3ea00",
+  "sha": "38e2131cd59117f0c911c1f443d62fa8",
   "n": 90,
-  "peak": 8.659211516715004e-7
+  "peak": 2.3033260276861256e-7
  },
  "cymbal batch 54 (sample 7323): samples": {
-  "sha": "8d0ae8a47041ef253121f0e00731a1ff",
+  "sha": "09e8535d5de87abd3bb45b3365419e34",
   "n": 128,
-  "peak": 0.0000022108590655989246
+  "peak": 8.415444767706504e-7
  },
  "cymbal batch 55 (sample 7451): samples": {
-  "sha": "6abb83f9abb9f125c48d9267aa8f9533",
+  "sha": "c522c0651724bbd4cd6159b62d330ed9",
   "n": 333,
-  "peak": 0.0000022132146568765165
+  "peak": 0.000001932340410348843
  },
  "cymbal batch 56 (sample 7784): samples": {
-  "sha": "83d87c6e8f927824b75212a545530f51",
+  "sha": "ce97cc61f300ea28c647c3c2490ba718",
   "n": 128,
-  "peak": 0.000002839598437276436
+  "peak": 0.0000016680123735568486
  },
  "cymbal batch 57 (sample 7912): samples": {
-  "sha": "024883ab86b93dc30f53678fa4c8c9e6",
+  "sha": "505083c919aca7d66dab285d84fbdd3c",
   "n": 37,
-  "peak": 0.0000013074919706923538
+  "peak": 0.0000020107750060560647
  },
  "cymbal batch 58 (sample 7949): samples": {
-  "sha": "06fa294109b45be64cc2445a0d100b07",
+  "sha": "751ba4cea78a3a613d5455626dbfd747",
   "n": 256,
-  "peak": 0.000003183218723279424
+  "peak": 0.0000020228521862009075
  },
  "cymbal batch 59 (sample 8205): samples": {
-  "sha": "12c93ce95ff045e7bf6bf6ae76495f47",
+  "sha": "dda9b7fd72c0d516355c5fd177117378",
   "n": 1,
-  "peak": 0.0000031872843919700244
+  "peak": 0.000001674279246799415
  },
  "cymbal batch 6 (sample 640): samples": {
-  "sha": "120172c7cc02262d67c03a4df942aa16",
+  "sha": "61c0e754ee0ed13cc88922870ada203b",
   "n": 333,
-  "peak": 0.00000469930773761007
+  "peak": 0.000002365721684327582
  },
  "cymbal batch 60 (sample 8206): samples": {
-  "sha": "65c68d8b355cef329056717b88ba01e1",
+  "sha": "56658621a0caf725c01e9d84605d24f2",
   "n": 90,
-  "peak": 0.0000032038499284681166
+  "peak": 0.0000018523977587392437
  },
  "cymbal batch 61 (sample 8296): samples": {
-  "sha": "d19de0e3a31b49ca912089e21a5f7297",
+  "sha": "1ed5a5c94af06b29daab31b2ebd8519e",
   "n": 128,
-  "peak": 0.000002712097284529591
+  "peak": 0.0000022538376924785553
  },
  "cymbal batch 62 (sample 8424): samples": {
-  "sha": "0f81d28f9220d6ba28bcdadc281e0898",
+  "sha": "1a20dd321c11ca0d8fa9f7d208ff14e3",
   "n": 333,
-  "peak": 0.0000033904270821949467
+  "peak": 0.0000023691420665272744
  },
  "cymbal batch 63 (sample 8757): samples": {
-  "sha": "de78ad24d37f3270bbbca7d2a6dbdd6c",
+  "sha": "96fd612ffe019b403d08a7c6b242d215",
   "n": 128,
-  "peak": 0.0000028216195460117888
+  "peak": 0.000002301595941389678
  },
  "cymbal batch 64 (sample 8885): samples": {
-  "sha": "55d58c6897a72a5221658c5d51bad9b9",
+  "sha": "67187fb7a634ca19d77665399bc83392",
   "n": 37,
-  "peak": 0.000002830532366715488
+  "peak": 0.0000022412987163988873
  },
  "cymbal batch 64 (sample 8885): state": {
-  "sha": "7921b2255394b971008c2d8e0cb2036f"
+  "sha": "fd1f7db01c65d45b6f5d165cd3f0b87c"
  },
  "cymbal batch 65 (sample 8922): samples": {
-  "sha": "ef41f269d717a60ddbbe3dc73c892ca7",
+  "sha": "045d9b6c9425fe2a64c0dd0f9fff01bb",
   "n": 256,
-  "peak": 0.0000029830716812284663
+  "peak": 0.000002026961055889842
  },
  "cymbal batch 66 (sample 9178): samples": {
-  "sha": "abf684723b654bf444b296de896597a4",
+  "sha": "1beee96f19e244df74cd29298853d853",
   "n": 1,
-  "peak": 0.0000020962370399502106
+  "peak": 0.0000019651495222205995
  },
  "cymbal batch 67 (sample 9179): samples": {
-  "sha": "4be10101b82ab3771edb9c934b817b89",
+  "sha": "21ab10079920f2dc384c8ff72aeaaf9c",
   "n": 90,
-  "peak": 0.000002432375140415388
+  "peak": 0.0000020310360469011357
  },
  "cymbal batch 68 (sample 9269): samples": {
-  "sha": "4e270607514e74473dad29e05429eb99",
+  "sha": "a8c5c6a4eed80b4a50ac7690141d51cc",
   "n": 128,
-  "peak": 0.0000025260246729885694
+  "peak": 0.000001971065557881957
  },
  "cymbal batch 69 (sample 9397): samples": {
-  "sha": "b6cc1c055e8ea2cd42766aa7dde254c3",
+  "sha": "726baa464cdc13f18b30a7fe64b52666",
   "n": 333,
-  "peak": 0.000001876387614174746
+  "peak": 0.0000018719932768362924
  },
  "cymbal batch 7 (sample 973): samples": {
-  "sha": "85aa2ea221e74a7e8e28d8d2e0a82281",
+  "sha": "64d47fc0a07983796ea12bde7620de29",
   "n": 128,
-  "peak": 0.000002165224714190117
+  "peak": 0.0000016167485910045798
  },
  "cymbal batch 70 (sample 9730): samples": {
-  "sha": "8afed2b4e59fc2f7fbd72704f93b4951",
+  "sha": "af00a0368706abc827edc2aedf8b9e97",
   "n": 128,
-  "peak": 0.0000014325679558169213
+  "peak": 0.000001631647933209024
  },
  "cymbal batch 71 (sample 9858): samples": {
-  "sha": "a5253922daee5eef1189bdbf3e5780df",
+  "sha": "fc29e51f8fcb7ca4886bb57865c38b02",
   "n": 37,
-  "peak": 0.0000011032188922399655
+  "peak": 0.0000014602821920561837
  },
  "cymbal batch 72 (sample 9895): samples": {
-  "sha": "00d6fedafc2b6c3129a48606cb34066b",
+  "sha": "ba8da5e0624aa088ee5aed500f10aeab",
   "n": 256,
-  "peak": 0.0000012036606449328247
+  "peak": 0.0000014518977877742145
  },
  "cymbal batch 73 (sample 10151): samples": {
-  "sha": "995823844e7365d4a12dd1130118366f",
+  "sha": "ad358a2260e274ba181298dc005dcd07",
   "n": 1,
-  "peak": 6.460277859332564e-7
+  "peak": 0.0000011899929859282565
  },
  "cymbal batch 74 (sample 10152): samples": {
-  "sha": "57b6414e5301f623fec04911516139c3",
+  "sha": "ddfd267e8b67d31df63930b3fd47c20e",
   "n": 90,
-  "peak": 8.505180630891118e-7
+  "peak": 0.000001191242404274817
  },
  "cymbal batch 75 (sample 10242): samples": {
-  "sha": "8165bfb4aa5f77fb4b5a624145cba873",
+  "sha": "831546a5af39793eb8e97229a3f33704",
   "n": 128,
-  "peak": 6.954439868422924e-7
+  "peak": 0.0000011552657497304608
  },
  "cymbal batch 76 (sample 10370): samples": {
-  "sha": "79d2133af27a03c6930ee5cc6f0dce31",
+  "sha": "f45a89df46a4c3cbdf9077859583bdaa",
   "n": 333,
-  "peak": 5.99236841480888e-7
+  "peak": 9.727715450935648e-7
  },
  "cymbal batch 77 (sample 10703): samples": {
-  "sha": "6d5971cdd5ec840b45c28f652d075047",
+  "sha": "68b38b4f57a7ef0e25c87f9a6eafe380",
   "n": 128,
-  "peak": 3.490861786303867e-7
+  "peak": 6.694029366371979e-7
  },
  "cymbal batch 78 (sample 10831): samples": {
-  "sha": "35b87e8c2ec209312e8078a1e10400af",
+  "sha": "03ea3de9e58cc02d488cf259d058dfb6",
   "n": 37,
-  "peak": 1.7333165658328653e-7
+  "peak": 5.486278951138956e-7
  },
  "cymbal batch 79 (sample 10868): samples": {
-  "sha": "ee353b984a9dcbe2dcba75ed36002577",
+  "sha": "92a8f67db6f9fcf8dd0bf30cdd8be3ff",
   "n": 256,
-  "peak": 5.501803457264032e-7
+  "peak": 5.154381028660282e-7
  },
  "cymbal batch 8 (sample 1101): samples": {
-  "sha": "fd4663d2fd26ef1dd3d8daf9765861ee",
+  "sha": "b08c4428bf7eb69150b3ba152897a58b",
   "n": 37,
-  "peak": 0.0000029451618956954917
+  "peak": 0.0000015563957731501432
  },
  "cymbal batch 80 (sample 11124): samples": {
-  "sha": "4bb945f3bfe6777b6386212ec8bdaaa3",
+  "sha": "7ca30d3a498206e617779301e8823686",
   "n": 1,
-  "peak": 4.4802894194617693e-7
+  "peak": 1.3907428808579425e-7
  },
  "cymbal batch 80 (sample 11124): state": {
-  "sha": "f2c2dbd7c8119c282cf10ca902baf950"
+  "sha": "64d5cc747b7c722bae0360fbb3ca44a6"
  },
  "cymbal batch 81 (sample 11125): samples": {
-  "sha": "1ee52d8290e55f65929c48f43368d048",
+  "sha": "ff5dcea60202bd68444d8e447dab0707",
   "n": 90,
-  "peak": 6.297960908341338e-7
+  "peak": 1.677231864505302e-7
  },
  "cymbal batch 82 (sample 11215): samples": {
-  "sha": "4a8ef02662395ff4b16909fbef103fc9",
+  "sha": "ff3a28fa958358eebd1d913442834edc",
   "n": 128,
-  "peak": 8.41070914248121e-7
+  "peak": 1.3381554708757903e-7
  },
  "cymbal batch 83 (sample 11343): samples": {
-  "sha": "a7c9232827cbbaf6a197e7e3cd4664d9",
+  "sha": "1deadbf39567255c7cad75f14baa5545",
   "n": 333,
-  "peak": 9.67079017755168e-7
+  "peak": 3.929894774046261e-7
  },
  "cymbal batch 84 (sample 11676): samples": {
-  "sha": "f585cb0b9efc2669221e650d9966cbb3",
+  "sha": "6f918d07c297b4e980667e7f68d45ee1",
   "n": 128,
-  "peak": 0.000001191383717014105
+  "peak": 3.318231733828725e-7
  },
  "cymbal batch 85 (sample 11804): samples": {
-  "sha": "8dbea85090275a70a0f0af37ea152afa",
+  "sha": "12e5c4c5197464c22595873ad89ee578",
   "n": 37,
-  "peak": 0.0000010937168326563551
+  "peak": 3.6743776377079485e-7
  },
  "cymbal batch 86 (sample 11841): samples": {
-  "sha": "07ce3cc8b4a612254b25789c83452d8d",
+  "sha": "392498396d137a528acfa49aeddaaf0c",
   "n": 256,
-  "peak": 0.0000011284247420917382
+  "peak": 4.5509082724493055e-7
  },
  "cymbal batch 87 (sample 12097): samples": {
-  "sha": "39097725581825da892a32276ec95e89",
+  "sha": "514e32cca1f625504b6c9eb6339fd335",
   "n": 1,
-  "peak": 0.000001089843749468855
+  "peak": 4.177709911346028e-7
  },
  "cymbal batch 88 (sample 12098): samples": {
-  "sha": "37382f8868cb3257a93e612747cf0c0f",
+  "sha": "4afe59c2139201c9c2b8d64524464b75",
   "n": 90,
-  "peak": 0.0000011221686690987553
+  "peak": 4.2943884182022884e-7
  },
  "cymbal batch 89 (sample 12188): samples": {
-  "sha": "7ac19b9305832acd78575e61811cc46c",
+  "sha": "afe34c15d80e0ce13983595789b2cd16",
   "n": 128,
-  "peak": 0.0000010814777624545968
+  "peak": 6.023490186635172e-7
  },
  "cymbal batch 9 (sample 1138): samples": {
-  "sha": "30f733ab25584f2e43aa40f9cdcbffcc",
+  "sha": "7984114aeb70df0f0a3b47208610161b",
   "n": 256,
-  "peak": 0.0000032090915738081094
+  "peak": 0.0000018985163023899077
  },
  "cymbal batch 90 (sample 12316): samples": {
-  "sha": "c8f2f2cc01af9ade85a07c2ba62f8ae3",
+  "sha": "b0abba4eeb68f28b4a7621d522a5d56f",
   "n": 333,
-  "peak": 0.0000010794047966555809
+  "peak": 6.268213041948911e-7
  },
  "cymbal batch 91 (sample 12649): samples": {
-  "sha": "ece3a7fd1daa6898b017504f6672d85f",
+  "sha": "d6da60ef1af094cd50ca633c5b8b3c54",
   "n": 128,
-  "peak": 9.657911732574576e-7
+  "peak": 6.724783361278242e-7
  },
  "cymbal batch 92 (sample 12777): samples": {
-  "sha": "0e4e15b00033626026daadf95dcea658",
+  "sha": "2fc1560fe75d9dd0df30acdc42f7e9f0",
   "n": 37,
-  "peak": 7.441846605615865e-7
+  "peak": 5.475858984027582e-7
  },
  "cymbal batch 93 (sample 12814): samples": {
-  "sha": "2a88cfa92c620320dd6e78fcca6c9e5f",
+  "sha": "43d4e3e9ff33251f040ce354d1dd3d92",
   "n": 256,
-  "peak": 6.223851869435748e-7
+  "peak": 6.559504299730179e-7
  },
  "cymbal batch 94 (sample 13070): samples": {
-  "sha": "f65d4d306a1af24dcc07d524a365ecab",
+  "sha": "6462e4d5e00d9362eb8ba00fd25ba4b0",
   "n": 1,
-  "peak": 4.572175669181888e-7
+  "peak": 4.5099480416865845e-7
  },
  "cymbal batch 95 (sample 13071): samples": {
-  "sha": "7f4c05527444b8ebcc24b0463e416156",
+  "sha": "e27299e2064f9fd8d03de75c923c65e4",
   "n": 90,
-  "peak": 5.533050853046007e-7
+  "peak": 5.503652005245385e-7
  },
  "cymbal batch 96 (sample 13161): samples": {
-  "sha": "16e963a3866a47e64ab119422737f665",
+  "sha": "2444429c0ef3a03d6dae78c32deee12f",
   "n": 128,
-  "peak": 4.2242112385793007e-7
+  "peak": 5.366777600102068e-7
  },
  "cymbal batch 96 (sample 13161): state": {
-  "sha": "9327fb759a7eb8e56eee683f84232cd4"
+  "sha": "04db9b28b10890935caac2c7bd9a39fa"
  },
  "cymbal batch 97 (sample 13289): samples": {
-  "sha": "81c5af014fdba356f337edb8c0eec692",
+  "sha": "a851c8d4f429f13de14d0092968f6b7b",
   "n": 333,
-  "peak": 2.879078238038346e-7
+  "peak": 5.90984654991189e-7
  },
  "cymbal batch 98 (sample 13622): samples": {
-  "sha": "3acc43968f403d3463ab6fabb479404e",
+  "sha": "8e5bf97c956e6ab58bce64a5105e4e80",
   "n": 128,
-  "peak": 2.58083161952527e-7
+  "peak": 5.055916290075402e-7
  },
  "cymbal batch 99 (sample 13750): samples": {
-  "sha": "6f35bebf23a90958eaa11f22264f9343",
+  "sha": "39c0a4497db72d487ec42e1efbb7bbd1",
   "n": 37,
-  "peak": 1.8143278168736288e-7
+  "peak": 5.719652449442947e-7
  },
  "cymbal just after setState: state": {
-  "sha": "d32b395f18542d2576d347c312656ca6"
+  "sha": "04afb7a2825d366e2959295eab97bcce"
  },
  "cymbal the end: state": {
-  "sha": "d32b395f18542d2576d347c312656ca6"
+  "sha": "04afb7a2825d366e2959295eab97bcce"
  },
  "drum (round) after setState, call 0": {
   "sha": "e29d9caac84d0108b3bb23b1121639b2",

@@ -485,7 +485,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
   and their dish is a cap curved the same all over, which holds all its stiff motion by one spring. Real ones curve
   unevenly: dished as deep as they are, ours would gather its tones at one pitch, so the fits chose plates only 3 to 4
   mm deep. The bell bends the plate's stiffness, not its shape in the air. One native thread
-  (Ryzen 9 9900X) plays the crash at 5.5, 3.6, 1.8 and 1.0 times real time on 36², 48², 56² and 64², the ride at 5.4, 3.6, 1.7 and 0.9;
+  (Ryzen 9 9900X) plays the crash at 5.5, 3.6, 1.8 and 0.85 times real time on 36², 48², 56² and 64², the ride at 5.4, 3.6, 1.7 and 0.9;
   the GPU (an RTX 5070 Ti) takes about 14 ms for 10.7 ms of a 64² cymbal, so live the page plays the crash on 52², at one step
   a sample, and the ride on 48², as on a CPU. (Its tap is so quick that from 50² to 60², at two steps a sample, it is
   some 6 dB too bright at 8 kHz; on 48² it is within 3 while it is struck.)

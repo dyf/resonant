@@ -1,4 +1,4 @@
-"""The loss against a listener: 53 pairs of clips, each with the one that was said to sound more like the recording. Run it
+"""The loss against a listener: 54 pairs of clips, each with the one that was said to sound more like the recording. Run it
 (`python -m fit verdicts`) on any change to loss.py.
 
 The clips are renders by earlier versions of the instruments, kept out of the repository as the recordings are
@@ -25,7 +25,8 @@ VERDICTS = {
         ('refit-open-OURS', 'physics-OURS'), ('refit-open-OURS', 'fade-OURS'), ('hihat-open-alone-OURS', 'hihat-t4-open-OURS'),
         ('hihat-dish-OURS', 'hihat-pitch-c-OURS'), ('hihat-dish-OURS', 'hihat-t4-open-OURS'),
         *(('hihat-air-OURS', c) for c in ('hihat-pitch-c-OURS', 'hihat-t4-open-OURS'))]),
-    'crash': (200, CYMBAL, ('crash-2', 'crash-1'), [('CRASH-OURS-14', 'CRASH-OURS-13'), ('crash2-OURS', 'crash-FITTED'), ('crash3-OURS', 'crash-FITTED')]),
+    'crash': (200, CYMBAL, ('crash-2', 'crash-1'), [('CRASH-OURS-14', 'CRASH-OURS-13'), ('crash2-OURS', 'crash-FITTED'), ('crash3-OURS', 'crash-FITTED'),
+        ('crash-splashy-OURS', 'crash-metallic-OURS')]),
     'ride': (200, CYMBAL, ('ride-2', 'ride-3'), [('ride6-OURS', 'ride4-OURS'), ('RIDE-OURS-APPROVED-15', 'RIDE-OURS-NEW-ENGINE')]),
     'high tom': (50, DRUM, ('high-tom-16', 'high-tom-15'), [('hightom2-OURS', 'hightom-OURS'), ('hightom8-OURS', 'hightom-OURS'), ('hightom8-OURS', 'hightom2-OURS')]),
     'low tom': (40, DRUM, ('low-tom-16', 'low-tom-14'), [('lowtom2-OURS', 'lowtom-OURS'), ('lowtom8-OURS', 'lowtom-OURS'), ('lowtom8-OURS', 'lowtom2-OURS'), ('lowtom8-OURS', 'lowtom4-OURS')]),
@@ -41,6 +42,9 @@ SAID = {
         'hihat-pitch-c-OURS': {'ring': True, 'tones': True},
         'hihat-dish-OURS': {'shimmer': False, 'pitch': False, 'ring': False, 'tones': False, 'tuned': False, 'top': False},   # (the one that sounded good)
         'hihat-air-OURS': {'shimmer': False, 'pitch': True, 'ring': False}},   # (good enough, its pitch still off)
+    # (the crash as a march plays it, at 0.8: too metallic; and the one fitted after that, which sounded good)
+    'crash': {'crash-metallic-OURS': {'shimmer': True, 'centre': True, 'pitch': True},
+        'crash-splashy-OURS': {'shimmer': False, 'centre': False, 'pitch': False, 'tones': False, 'top': False, 'hit': False}},
     # (the first was called good; the tone under the shimmer too low in the next two, offline and live, and the last two, a refit, still
     # flat: the loudest of those two's tones had gone up and their notes down. The pitch of the next refit was better, its shimmer too loud)
     'ride': {'RIDE-OURS-APPROVED-15': {'centre': False, 'tones': False, 'tuned': False, 'top': False}, 'ride-low-offline-OURS': {'centre': True}, 'ride-low-live-OURS': {'centre': True},
@@ -48,7 +52,7 @@ SAID = {
         'ride-bright-offline-OURS': {'tuned': False, 'top': True}, 'ride-bright-live-OURS': {'tuned': False, 'top': True}}}
 # as many as loss.py had right when it was made (splash-OURS over splash2-OURS is one it has the wrong way round since `pitch`:
 # the listener liked splash2's splash better, and said its main tone wasn't right)
-AGREES = 50
+AGREES = 51
 
 
 def folder():

@@ -10,9 +10,9 @@ namespace {
 struct Values : Metal {
   double felt;
 };
-const Values CRASH = {{.stiff = 1.617, .stretch = 81.05, .bell = 0.2044, .shoulder = 0.2107, .rim = 0.296, .uneven = 0.1336, .spot = 0.0647,
-                       .ring = 42.09, .metal = 1.387e-06, .air = 5.99e-05, .lift = 0.02295, .seat = 82.1, .heat = 2.342, .heatHz = 2439,
-                       .speed = 16.0, .touch = 0.4436, .high = 2.763, .strike = 0.97}, 0.0008775};
+const Values CRASH = {{.stiff = 1.92, .stretch = 722.5, .bell = 0.2155, .shoulder = 0.1393, .rim = 0.2204, .uneven = 0.1326, .spot = 0.06997,
+                       .ring = 26.63, .metal = 7.207e-06, .air = 4.217e-05, .lift = 0.01947, .seat = 60.7, .heat = 2.827, .heatHz = 2439,
+                       .speed = 10.16, .touch = 0.4136, .high = 6.515, .strike = 0.921}, 0.001105};
 const Values RIDE = {{.stiff = 1.2723, .stretch = 231.9, .bell = 0.186, .shoulder = 0.1158, .rim = 0.16, .uneven = 0.1276, .spot = 0.05633,
                       .ring = 44.69, .metal = 1.7025e-06, .air = 0.00020077, .lift = 0.020168, .seat = 25.0, .heat = 3.374, .heatHz = 2439,
                       .speed = 16.0, .touch = 0.1, .high = 2.571, .strike = 0.5206}, 0.001369};
