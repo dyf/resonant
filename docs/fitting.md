@@ -126,7 +126,8 @@ of the kit's other drums (a fit's `others`) are cut out of both: what looked lik
 The recordings of the toms and the snare were made in a room, and ours are dry. The room is in the recordings' tails: from 0.25 to
 0.55 s, over 1.4 kHz, every stroke of theirs dies away at much the same rate (60 dB in 0.7 to 0.95 s), some 13 to 16 dB under the
 stroke, hard or soft, toms or snare, its wires on or off. So a fit has a `room` (`fit/drums.py`), and ours are heard in it before they
-are compared, and in the report's clips and pictures. Measured from the toms alone, it also explained most of what the snare seemed
+are compared, and in the report's clips and pictures. The snare's note has such a tail as well: it falls 60 dB in 0.21 s to begin with, as ours
+does, then something at 220 Hz goes on, whatever the note was (226 Hz with the wires off, 234 with them on), and after the toms too. Measured from the toms alone, it also explained most of what the snare seemed
 to lack there. It is how they were recorded, not part of the instrument: nothing of it is in the kit.
 For the drums the balance of the thirds counts double, or a kick is fitted by giving up its click.
 

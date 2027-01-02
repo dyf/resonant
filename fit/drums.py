@@ -11,8 +11,9 @@ INCH = 0.0254
 TURN = 6.2832
 TOMS = (113.0, 180.0, 286.0, 547.0, 681.0, 993.0)   # Hz: the recorded kit's own toms, which ring along with its snare
 # the room over the toms and the snare (Hz, dB, s), from the recordings alone: from 0.25 to 0.55 s every stroke of theirs, hard or soft,
-# wires on or off, dies away at much the same rate, as far under its own beginning. Under 1 kHz the drums outlast it, and it is not known
-ROOM = ((1400.0, -15.0, 0.95), (2800.0, -16.0, 0.82), (5600.0, -13.0, 0.75), (8000.0, -13.0, 0.7), (11300.0, -24.0, 0.8))
+# wires on or off, dies away at much the same rate, as far under its own beginning. Under 1.4 kHz the toms outlast it, and it is from the
+# snare with its wires off: the tail of its note (226 Hz; 234 with them on) is at 220 Hz either way, and after both toms too
+ROOM = ((230.0, -20.0, 0.9), (500.0, -30.0, 0.6), (1000.0, -19.0, 0.9), (1400.0, -15.0, 0.95), (2800.0, -16.0, 0.82), (5600.0, -13.0, 0.75), (8000.0, -13.0, 0.7), (11300.0, -24.0, 0.8))
 NAKED_DRUMS = (127.0, 151.0, 179.0, 196.0)          # the other kit's, with its kick: as loud at 0.5 s as at 0.3
 
 

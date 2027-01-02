@@ -303,6 +303,9 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
 | Guitar's notes, the six strings' average | fall 8.9 dB in the first second, 11.2 in the next two | 8.5, 12.1 |
 
+The toms' and the snare's recordings have the room they were made in, and ours here are dry. So the real snare's note, its buzz and its
+top, and the toms' highs, seem to last longer than ours: heard in that room too ([fitting.md](fitting.md)), ours are within a few dB of them.
+
 The crash and the ride are fitted to recorded strokes (`runtime/src/cymbal_spec.cpp`, and docs/instruments.md): how
 stiff, uneven and dished each plate is, what it loses, the stroke, and where the microphone was. One score weighed the
 levels, the fades and the spectrogram, and how far single tones stand out of the splash: the first crash passed all but
@@ -337,8 +340,7 @@ Still short of the real ones:
   has no recording to compare with: the recorded ones all have something in them.
 - From in front, the kick's middle (above 200 Hz) is stronger than the recorded outside mic's by 10 to 20 dB. That mic was a
   "sub" mic, very likely a loudspeaker's cone, which hears little up there; the kit's is an ideal one.
-- The snare's note fades in 0.24 s against 0.4, and its buzz dies too fast, 4 to 9 dB short from 0.1 to 0.3 s. It is 3 to 5 dB
-  dull from 4 kHz up. (The recording's tone at 181 Hz is the high tom, ringing along.)
+- A hard stroke of the snare is 5 to 10 dB short in the octave round 500 Hz up to 0.3 s, and most of its strokes round 1 kHz after that.
 - Live, the page's snare has less of its highs: its bottom head goes to 6 kHz to begin with (8 to 14 where there is room), 17 offline. At 6 it
   is 7 dB short from 8 kHz up.
 - The guitar's low strings lose their highest overtones a little early.
