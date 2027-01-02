@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Driving rock in E minor: a riff, a verse on muted power chords, a wide-open chorus on the ride.
 set guitar drive=0.55 palm=0.2
 set bass hand=pick drive=0.35

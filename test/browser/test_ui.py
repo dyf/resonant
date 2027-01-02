@@ -410,10 +410,10 @@ def test_songs(page, server):
 
     def open_score(text):
         page.set_input_files('#songFile', {'name': 'mine.txt', 'mimeType': 'text/plain', 'buffer': text.encode()})
-    open_score('resonant 1\nbar 1/4 120\nsnare X.x.\nbass E1! - . E9')
+    open_score('resonant 2\nbar 1/4 120\nsnare X.x.\nbass E1! - . E9')
     page.wait_for_function('document.querySelector("#songStat").classList.contains("bad")')
     assert 'bass' in stat() and play.inner_text() == 'Play', stat()
-    open_score('resonant 1\nbar 1/4 120\nsnare X.x.\nbass E1! - . E1')
+    open_score('resonant 2\nbar 1/4 120\nsnare X.x.\nbass E1! - . E1')
     page.wait_for_function('songPlayer.playing', timeout=60000)
     page.wait_for_function('!songPlayer.playing', timeout=20000)      # to its end by itself
     assert play.inner_text() == 'Play' and page.input_value('#song') == 'file'
@@ -451,7 +451,7 @@ def test_room(page, server):
     hall = page.inner_text('#roomStat')
     assert hall != studio, hall
     assert after(1000) > 5 * dry + 1e-4, (dry, 'the hall does not echo')
-    page.set_input_files('#songFile', {'name': 'mine.txt', 'mimeType': 'text/plain', 'buffer': b'resonant 1\nset room walls=carpet\nbar 1/4 120\nsnare X\n'})
+    page.set_input_files('#songFile', {'name': 'mine.txt', 'mimeType': 'text/plain', 'buffer': b'resonant 2\nset room walls=carpet\nbar 1/4 120\nsnare X\n'})
     page.wait_for_function('songPlayer.playing', timeout=60000)
     assert page.input_value('#room-walls') == 'carpet' and page.inner_text('#room-length-m') == '6 m'
     page.wait_for_function('!songPlayer.playing', timeout=20000)

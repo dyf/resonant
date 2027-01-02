@@ -23,7 +23,7 @@ PASSAGES = sorted((R.ROOT / 'examples' / 'passages').glob('*.txt'))
 
 
 def song(*lines, bar='4/4 120'):
-    return '\n'.join(['resonant 1', f'bar {bar}', *lines]) + '\n'
+    return '\n'.join(['resonant 2', f'bar {bar}', *lines]) + '\n'
 
 
 def compare(a, b, **more):
@@ -88,7 +88,7 @@ def test_hihat():
     assert compare(shut, wide).distance == pytest.approx(1 / 4), 'open strokes are not shut ones, the first too'
     half = compare(shut, ['hihat 7 | 7 | 7 | 7', 'pedal 100 | . | 50 | .'])
     assert half.distance == pytest.approx(0.5 / 4 / 2)
-    set_ = 'resonant 1\nset hihat pedal=1\nbar 4/4 120\nhihat 7 | 7 | 7 | 7\n'
+    set_ = 'resonant 2\nset hihat pedal=1\nbar 4/4 120\nhihat 7 | 7 | 7 | 7\n'
     assert compare(shut, set_).distance == 0, 'as a setting or a move'
     foot = compare(['pedal . | f . | . | f .'], ['pedal . | f . | . | .'])
     assert foot.distance == pytest.approx(1 / 3) and foot.missed[0].name == 'hihat foot'

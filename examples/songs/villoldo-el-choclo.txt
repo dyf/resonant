@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # El Choclo ("the ear of corn"). Ángel Villoldo, first played 1903. A tango, for piano, guitar and bass.
 # The piano has both hands as printed in the edition of 1913 (New York: Jos. W. Stern & Co., arranged by Eugene Platzmann; on Wikimedia
 # Commons), without the four bars he put before it and the two small grace notes near the end. The page writes the middle part twice and so

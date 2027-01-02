@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Sixteenths, ghost drags, and the hi-hat opened for one stroke by its pedal.
 bar 4/4 98 "a"
 hihat 8565 | 8585 | 8565 | 8568

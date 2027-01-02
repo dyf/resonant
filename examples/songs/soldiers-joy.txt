@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Soldier's Joy (traditional; in print since the 1700s). An old-time fiddle tune, for guitar and bass.
 # The guitar has the tune from Francis O'Neill's The Dance Music of Ireland (Chicago, 1907), number 868, an octave down, as guitars read it.
 # Read from Frank Nordberg's copy in ABC (John Chambers's tune collection, trillian.mit.edu). O'Neill beats it in two; here each beat is a

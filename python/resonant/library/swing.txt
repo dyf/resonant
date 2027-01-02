@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # A twelve-bar jazz blues in F: ride and foot, a feathered kick, four in the bar on the bass, chords pushed off the beat.
 set guitar hand=finger drive=0 tone=0.25 pickup=0.1
 set bass tone=0.15 where=0.4

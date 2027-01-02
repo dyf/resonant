@@ -687,12 +687,13 @@ Json jsonOf(const Value &v) {
   return Json(std::get<std::string>(v));
 }
 
-Music readMusic(std::string_view text) {
+/** notes: what an older version says that is no longer in the notation, and is left out. */
+Music readMusic(std::string_view text, std::vector<std::string> *notes) {
   Music m;
   std::vector<SourceBar> bars;
   std::vector<std::pair<std::size_t, int>> repeats;   // a bar's place in `bars`, and how many times in all
   std::vector<std::tuple<std::string, std::string, Value>> sets;
-  bool versioned = false;
+  int version = 0;   // (1: no room, and a reverb effect in the mix, master's room)
   int number = 0;
   for (std::size_t i = 0; i <= text.size();) {
     std::size_t j = text.find('\n', i);
@@ -709,10 +710,10 @@ Music readMusic(std::string_view text) {
       const std::size_t space = std::min(line.find_first_of(" \t"), line.size());
       const std::string head(line.substr(0, space));
       const std::string_view rest = line.substr(space);
-      if (!versioned) {
+      if (!version) {
         const auto w = words(rest);
-        if (head != "resonant" || w.size() != 1 || w[0] != "1") bad("the first line is the notation's version: resonant 1");
-        versioned = true;
+        if (head != "resonant" || w.size() != 1 || (w[0] != "1" && w[0] != "2")) bad("the first line is the notation's version: resonant 2 (or 1)");
+        version = w[0] == "1" ? 1 : 2;
         continue;
       }
       if (head == "start" || head == "seed") {
@@ -730,12 +731,17 @@ Music readMusic(std::string_view text) {
         const auto w = words(rest);
         if (w.size() < 2) bad("set takes a piece (or master, or room) and its settings: set hihat pedal=0.8");
         const std::string who(w[0]);
+        if (who == "room" && version < 2) bad("the room came with version 2 of the notation: the first line is resonant 2");
         if (who == "room" && !bars.empty()) bad("the room is set before the first bar: the band stays in it");
         for (std::size_t k = 1; k < w.size(); k++) {
           const std::size_t eq = w[k].find('=');
           if (eq == std::string_view::npos || eq + 1 == w[k].size()) bad("a setting is name=value, not " + inQuotes(w[k]));
           const std::string key(w[k].substr(0, eq));
           const Value v = settingValue(w[k].substr(eq + 1));
+          if (who == "master" && key == "room" && version < 2) {
+            if (notes) notes->push_back("line " + std::to_string(number) + ": the master's room is left out: it was a reverb effect, in version 1 of the notation only. set room, in version 2, puts the band in a room");
+            continue;
+          }
           if (who == "master") {
             const double *d = std::get_if<double>(&v);
             if (key != "volume") bad("the master has no setting " + inQuotes(key) + ": it has volume");
@@ -796,7 +802,7 @@ Music readMusic(std::string_view text) {
       onLine(number, why.what());
     }
   }
-  if (!versioned) bad("line 1: the first line is the notation's version: resonant 1");
+  if (!version) bad("line 1: the first line is the notation's version: resonant 2");
   if (bars.empty()) bad("it has no bars");
   if (!sets.empty()) bad("the last set has no bar after it");
 
@@ -1010,7 +1016,7 @@ std::vector<std::vector<Span>> voicesOf(const Lane &lane) {
 }
 
 std::string text(const Music &m) {
-  std::string out = "resonant 1\n";
+  std::string out = "resonant 2\n";
   if (m.start != 0) out += "start " + shown(m.start) + "\n";
   if (m.seed) out += "seed " + shown(*m.seed) + "\n";
   // every voice's cells: by bar, by beat, what is written at each step that says something
@@ -1548,7 +1554,7 @@ bool isNotation(std::string_view s) {
   }
   return false;
 }
-Json notationScore(std::string_view s) { return scoreOf(readMusic(s)); }
-std::string standardNotation(std::string_view s) { return text(readMusic(s)); }
+Json notationScore(std::string_view s, std::vector<std::string> *notes) { return scoreOf(readMusic(s, notes)); }
+std::string standardNotation(std::string_view s, std::vector<std::string> *notes) { return text(readMusic(s, notes)); }
 
 }  // namespace resonant

@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # The Irish Washerwoman (traditional; in print since the 1700s). A double jig, for guitar, bass and drums.
 # The guitar has the tune from Francis O'Neill's The Dance Music of Ireland (Chicago, 1907), number 317, where it is called The Irishwoman,
 # an octave down, as guitars read it. Read from Frank Nordberg's copy in ABC (John Chambers's tune collection, trillian.mit.edu).

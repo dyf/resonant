@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # The Trio of The Jelly Roll Blues ("Fox Trot"). Ferd. "Jelly Roll" Morton, published 1915. For piano, bass and drums.
 # From the band parts arranged by F. Henri Klickmann (Chicago: Will Rossiter, 1915; on Wikimedia Commons, from the Digital Public Library of America).
 # The piano has the tune as the first violin part has it, over the piano part's own chords; the bass part sounds an octave below the page,

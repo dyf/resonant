@@ -5,7 +5,7 @@ beat. It is for people and agents to write, and for a model to write from a reco
 something that can be heard or can be left out.
 
 ```
-resonant 1
+resonant 2
 set hihat pedal=0.85
 bar 4/4 112 "groove"
 kick X | ...7 | X.7. | .
@@ -28,7 +28,7 @@ Ten whole songs, from Bach to a tango, are in `examples/songs`, each written fro
 
 | line | |
 |---|---|
-| `resonant 1` | the first line: the notation and its version |
+| `resonant 2` | the first line: the notation and its [version](#versions) |
 | `start 0.42` | when the first bar begins, in seconds (0 if not given) |
 | `seed 4` | for what the player scatters (where strokes land) |
 | `set hihat pedal=0.85` | a piece's settings, or `master`'s `volume` (0 to 1): from the next bar on |
@@ -202,3 +202,11 @@ And by writing the songs (`examples/songs`). All of these can be written, but on
 - **Grace notes, turns and rolls.** A grace note is a short step of its own before the beat, a turn is a triplet, and a snare roll is its strokes, each buzzed (`4z`) or, in an open roll, plain.
 - **A note held for as long as the player likes, and slowing down.** Each is a new tempo on a bar.
 - **Other chord names.** There is no `G7` or `Gm`: write the frets.
+
+## Versions
+
+- **2** has the room (`set room`).
+- **1** had none. Its master had a `room`, 0 to 1, for a reverb effect that is no longer in the mix.
+
+Version 1 still plays, its master's `room` left out with a warning; everything else in it means the same. What writes the
+notation writes version 2. A JSON score has no version, and a master's `room` in one is a mistake.

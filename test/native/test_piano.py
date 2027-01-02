@@ -170,7 +170,7 @@ def test_seen():
 
 # ---- written, compared and read ----
 
-SONG = """resonant 1
+SONG = """resonant 2
 bar 4/4 120
 piano {C4 E4:6 G4} - | - . | A0 C8:10 | .
 sustain 100 | . 0 | 50 | 0
@@ -212,7 +212,7 @@ def test_written_from_times():
     ('piano (Em) | . | . | .', 'piano'), ('piano C9 | . | . | .', 'C9'), ('piano C4^1 | . | . | .', 'piano'), ('piano C4@G | . | . | .', 'piano'), ('sustain 120 | . | . | .', '120')])
 def test_what_it_cannot_play_is_refused(line, says):
     with pytest.raises(ValueError, match=says):
-        events(f'resonant 1\nbar 4/4 120\n{line}\n')
+        events(f'resonant 2\nbar 4/4 120\n{line}\n')
 
 
 @pytest.mark.parametrize('gesture, fields, says', [
@@ -227,7 +227,7 @@ def test_gestures_it_has_not(gesture, fields, says):
 def test_compared():
     """a missed note costs; the pedal counts for how long the notes last"""
     import resonant
-    song = lambda *lines: '\n'.join(['resonant 1', 'bar 4/4 120', *lines]) + '\n'
+    song = lambda *lines: '\n'.join(['resonant 2', 'bar 4/4 120', *lines]) + '\n'
     two = song('piano C4 | . | E4 | .')
     d = lambda a, b: resonant.compare_scores(a, b).distance
     assert d(two, two) == 0 and d(two, song('piano C4 | . | . | .')) == pytest.approx(1 / 3)

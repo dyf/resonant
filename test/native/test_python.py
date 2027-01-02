@@ -196,7 +196,7 @@ def test_room():
 
 
 def test_room_in_the_notation():
-    text = 'resonant 1\nset room length=12 walls=brick\nbar 4/4 120\nkick X | . | X | .\n'
+    text = 'resonant 2\nset room length=12 walls=brick\nbar 4/4 120\nkick X | . | X | .\n'
     s = resonant.Session().load_score(text)
     assert s.room_settings == {'length': 12, 'walls': 'brick'} and list(s.kit) == ['kick']
     assert 'set room length=12 walls=brick' in resonant.write_notation(s.score(), tempo=120)

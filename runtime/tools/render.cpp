@@ -89,7 +89,9 @@ int main(int argc, char **argv) {
     const std::string text = ss.str();
     const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t *>(text.data()), text.size());
     unsigned leftOut = 0;
-    Json score = isMidi(bytes) ? midiScore(bytes, &leftOut) : scoreFrom(text);   // a MIDI file plays as its score
+    std::vector<std::string> notes;
+    Json score = isMidi(bytes) ? midiScore(bytes, &leftOut) : scoreFrom(text, &notes);   // a MIDI file plays as its score
+    for (const std::string &n : notes) std::cerr << pos[0] << ": " << n << "\n";
     if (leftOut) std::cerr << pos[0] << ": " << leftOut << " notes left out: nothing in the kit plays them\n";
     if (!backend.empty()) {   // the score's backend, replaced
       checkScore(score);

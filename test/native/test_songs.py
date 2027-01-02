@@ -163,7 +163,7 @@ def test_the_balance():
     """the kit's levels against each other, as approved by ear (issue 110): the drums over the bass and the guitar, the
     cymbals under them. By loudness: a drum's peak is 21 dB over its energy, a strummed guitar's 8"""
     import resonant
-    s = session().load_score('resonant 1\nset guitar drive=0.3\nbar 4/4 120 x2\nkick X | . | X | .\nsnare . | 9 | . | 9\n'
+    s = session().load_score('resonant 2\nset guitar drive=0.3\nbar 4/4 120 x2\nkick X | . | X | .\nsnare . | 9 | . | 9\n'
                              'hihat 86 | 86 | 86 | 86\nbass E1:8 E1:8 | E1:8 E1:8 | G1:8 G1:8 | A1:8 A1:8\n'
                              'guitar (0-2-2-1-0-0):8 - | u(0-2-2-1-0-0):8 - | (3-2-0-0-0-3):8 - | u(3-2-0-0-0-3):8 -\n'
                              'piano {E3:8 B3:8 E4:8 G#4:8} - | {E3:8 B3:8 E4:8 G#4:8} - | {G3:8 B3:8 D4:8 G4:8} - | {G3:8 B3:8 D4:8 G4:8} -\n'

@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Gymnopédie No. 1. Erik Satie, 1888. For piano.
 # From the Mutopia Project's edition by Evin Robertson (SatieE/gymnopedie_1), made from a reprint of the original and given to the public
 # domain. The piece is written once, with its second ending: it has one repeat, which the notation has no sign for. The notes are all

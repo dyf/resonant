@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Sixteenth-note funk: ghost notes, an opened hi-hat, a hammered bass line, scratched guitar chords.
 set guitar drive=0.2 pickup=0.9
 set bass hand=slap

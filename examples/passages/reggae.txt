@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # One drop: nothing on one, the kick and side stick together on three, the guitar's chops up between the beats.
 set hihat pedal=0.85
 bar 4/4 74 x2

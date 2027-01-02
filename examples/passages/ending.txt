@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # A big finish: slowing down, a roll, and the crash grabbed.
 set hihat pedal=0.9
 bar 4/4 120

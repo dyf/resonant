@@ -1,5 +1,5 @@
 # Every piece of the kit, swung and played loosely: the milliseconds are how far off the beat each thing lands.
-resonant 1
+resonant 2
 seed 4
 set guitar drive=0.3
 set hihat pedal=0.85

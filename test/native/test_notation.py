@@ -21,7 +21,7 @@ PASSAGES = sorted((R.ROOT / 'examples' / 'passages').glob('*.txt'))
 
 
 def song(*lines, bar='4/4 120'):
-    return '\n'.join(['resonant 1', f'bar {bar}', *lines]) + '\n'
+    return '\n'.join(['resonant 2', f'bar {bar}', *lines]) + '\n'
 
 
 def events(*lines, bar='4/4 120', piece=None):
@@ -49,7 +49,7 @@ def test_strokes_and_time():
 def test_bars():
     """tempos and metres carry on, a bar can be played again, and a song can begin late"""
     import resonant
-    s = resonant.notation_score('resonant 1\nstart 0.5\nset snare tension=0.7\nbar 2/4 120 "a" x2\nkick X | .\n'
+    s = resonant.notation_score('resonant 2\nstart 0.5\nset snare tension=0.7\nbar 2/4 120 "a" x2\nkick X | .\n'
                                 'set snare tension=0.4\nset master volume=0.5\nbar 60\nkick X | .\nbar 1/4\nkick X\n')
     assert [e['t'] for e in s['events'] if 'gesture' in e] == [0.5, 1.5, 2.5, 4.5]
     assert s['kit']['snare'] == {'tension': 0.7} and s['seconds'] == 5.5 + 2
@@ -77,7 +77,7 @@ def test_joined_notes_stay_on_their_string():
     e = events('guitar G3@D | /C4 | hA3 | .')
     assert [(x.get('on'), x['pitch'], x.get('from'), x.get('slide')) for x in e] == [
         (True, 55, None, None), (True, 60, 55, True), (False, 55, None, None), (True, 57, 60, None), (False, 60, None, None), (False, 57, None, None)]
-    text = 'resonant 1\nset guitar drive=0\nbar 4/4 120\nguitar G3@D | /C4 | hA3 | .\n'
+    text = 'resonant 2\nset guitar drive=0\nbar 4/4 120\nguitar G3@D | /C4 | hA3 | .\n'
     s = session().load_score(resonant.notation_score(text))
     x = rendered(s, stems=True).stems['guitar']
     for t, hz in ((0.15, 196.0), (0.75, 261.6), (1.2, 220.0)):   # each held note's pitch, from its spectrum's lowest strong peak
@@ -131,7 +131,7 @@ def written(rng):
     ms = lambda: rng.choice(['', '', '', f'+{rng.randint(1, 9)}', f'-{rng.randint(1, 9)}'])
     vel = lambda: rng.choice(['', '!', f':{rng.randint(1, 10)}'])
     bar = lambda: rng.choice([4, 4, 3, 7])
-    lines, beats = ['resonant 1'], 0
+    lines, beats = ['resonant 2'], 0
     if rng.random() < 0.3:
         lines.append(f'start {rng.randint(1, 99) / 100}')
     ringing = {}
@@ -271,9 +271,9 @@ def test_mistakes(lines, why):
 
 def test_header_mistakes():
     import resonant
-    for text, why in (('resonant 2\nbar 4/4 100\n', "line 1: the first line is the notation's version: resonant 1"),
-                      ('resonant 1\n', 'it has no bars'), ('resonant 1\nbar 4/4\n', 'line 2: the first bar says its metre and tempo'),
-                      ('resonant 1\nkick X\n', 'comes before the first bar'), ('resonant 1\nset snare tensoin=1\nbar 4/4 100\n', "line 2: snare has no setting 'tensoin'")):
+    for text, why in (('resonant 3\nbar 4/4 100\n', "line 1: the first line is the notation's version: resonant 2"),
+                      ('resonant 2\n', 'it has no bars'), ('resonant 2\nbar 4/4\n', 'line 2: the first bar says its metre and tempo'),
+                      ('resonant 2\nkick X\n', 'comes before the first bar'), ('resonant 2\nset snare tensoin=1\nbar 4/4 100\n', "line 2: snare has no setting 'tensoin'")):
         with pytest.raises(ValueError) as e:
             resonant.notation_score(text)
         assert why in str(e.value)
@@ -309,9 +309,25 @@ def test_named_chords():
 def test_the_text_itself():
     """load_score takes the text as well as its file, indented or not"""
     import resonant
-    s = resonant.Session().load_score("""resonant 1
+    s = resonant.Session().load_score("""resonant 2
         bar 4/4 120 x2
         kick X | . | X | .
         hihat X7 | X7 | X7 | X7""")
     assert [e['t'] for e in s.events if e['piece'] == 'kick'] == [0, 1, 2, 3] and len(s.events) == 20
     assert resonant.Session().load_score('{"events":\n[{"t": 1, "piece": "kick", "gesture": "strike", "vel": 1}]}').events[0]['t'] == 1
+
+
+def test_version_1_still_plays():
+    """The same music in both versions, but for the reverb effect version 1 had, which is left out and said so."""
+    import resonant
+    music = 'set snare tension=0.6\nbar 4/4 120\nkick X | . | X | .\nsnare . | X | . | X\n'
+    now = 'resonant 2\nset master volume=0.5\n' + music
+    with pytest.warns(UserWarning, match="line 2: the master's room is left out"):
+        old = resonant.notation_score('resonant 1\nset master volume=0.5 room=0.2\n' + music)
+    assert old == resonant.notation_score(now)
+    with pytest.warns(UserWarning, match='left out'):
+        assert resonant.standard_notation('resonant 1\nset master room=0.2\n' + music).startswith('resonant 2\nset snare tension=0.6\n')
+    with pytest.raises(ValueError, match="the master has no setting 'room'"):   # (not in version 2)
+        resonant.notation_score('resonant 2\nset master room=0.2\n' + music)
+    with pytest.raises(ValueError, match='the room came with version 2 of the notation'):
+        resonant.notation_score('resonant 1\nset room length=12\n' + music)

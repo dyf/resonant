@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # The Stars and Stripes Forever. John Philip Sousa, 1896. For piano, bass and drums.
 # The piano plays Sousa's own piano score (Cincinnati: The John Church Company, 1897), from the Mutopia Project's edition by Benjamin
 # Bloomfield (SousaJP/TheStarsAndStripesForever), given to the public domain. Every strain is written once, with its second ending:

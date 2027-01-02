@@ -95,14 +95,21 @@ def midi_score(data: bytes | str | PathLike) -> dict:
     return json.loads(_resonant.midi_score(bytes(data))[0])
 
 
+def _noted(made: tuple[str, list[str]]) -> str:
+    """what was made of a text, a warning for each thing an older version of the notation says that is left out"""
+    for note in made[1]:
+        warnings.warn(note, stacklevel=3)
+    return made[0]
+
+
 def notation_score(text: str) -> dict:
     """A text in the music notation (docs/notation.md) as the score it plays: its kit, its events, its seconds."""
-    return json.loads(_resonant.notation_score(text))
+    return json.loads(_noted(_resonant.notation_score(text)))
 
 
 def standard_notation(text: str) -> str:
     """The same music in the notation's one standard spelling: two texts that say the same come out the same."""
-    return _resonant.standard_notation(text)
+    return _noted(_resonant.standard_notation(text))
 
 
 def write_notation(score: str | PathLike | dict, tempo: float | None = None, metre: str | None = None) -> str:
@@ -285,7 +292,7 @@ class Session:
         """A score: replaces the pieces, master, room and events. A path to a text in the notation (docs/notation.md), to
         JSON (docs/headless.md) or to a MIDI file; or the text itself; or a dict, as the JSON has it:
 
-            s.load_score('''resonant 1
+            s.load_score('''resonant 2
             bar 4/4 120 x4
             kick X | . | X | .
             snare . | X | . | X

@@ -202,7 +202,8 @@ export class Band {
     await this.ready;
     const text = this.E.str(this.E.call('pg_score', this.p, typeof score === 'string' ? score : JSON.stringify(score)));
     if (!text) throw new Error(this.E.str(this.E.M._pg_error()));
-    const s = JSON.parse(text);
+    const s = JSON.parse(text), notes = this.E.str(this.E.M._pg_score_notes(this.p));
+    if (notes) console.warn(notes.trim());
     for (const e of s.events ?? []) if (e.gesture === 'note' && e.pitch == null && e.s != null) e.pitch = specOf(e.piece).open[e.s] + (e.fret ?? 0);
     return s;
   }

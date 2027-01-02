@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # A train beat in G: two-beat bass, a guitar that plays bass note then chord, a flatpicked break.
 set guitar drive=0.12 tone=0.75 where=0.7
 set bass tone=0.25

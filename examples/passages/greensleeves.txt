@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Greensleeves (traditional), on the guitar alone, its time pulled about: the first note is before the first bar.
 set guitar hand=finger drive=0
 bar 1/8 150 "pickup"

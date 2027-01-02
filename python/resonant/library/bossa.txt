@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # A bossa nova in D minor: a side stick, eighths on the closed hi-hat, thumbed bass and plucked chords; a tune in the middle.
 set guitar hand=finger drive=0 tone=0.4
 set bass hand=thumb

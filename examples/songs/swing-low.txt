@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Swing Low, Sweet Chariot. A spiritual credited to Wallace Willis, 1860s. For piano, bass and drums.
 # The tune and its answering voices are as first printed, in Jubilee Songs: As Sung by the Jubilee Singers, of Fisk University (New York:
 # Biglow & Main, 1872), page 6: the leader alone, then everyone. Chorus, first verse, chorus.

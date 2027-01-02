@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # Travis picking: the thumb's steady bass under a tune on the upper strings, some notes ringing over the next.
 start 0.25
 set guitar hand=finger drive=0

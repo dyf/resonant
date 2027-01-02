@@ -1,4 +1,4 @@
-resonant 1
+resonant 2
 # A slow head-nodder in C minor: a heavy kick, a cracking snare, one bass figure, a chopped guitar phrase.
 set guitar hand=finger drive=0 tone=0.3
 set bass tone=0.05 age=0.9 pickup=0

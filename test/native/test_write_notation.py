@@ -130,7 +130,7 @@ def test_what_it_leaves_out():
         text = resonant.write_notation(s, tempo=120, metre='4/4')
     for what in ("the snare's gridSize", "the bass's backend", 'a finger on the snare', 'settings changed inside a bar', 'scratches on the guitar'):
         assert what in str(said[0].message)
-    assert text.splitlines() == ['resonant 1', 'seed 3', 'set master volume=0.5', 'set snare tension=0.7', 'bar 4/4 120', 'snare 4 | . | . | .', 'bass E1 | - | . | A1',
+    assert text.splitlines() == ['resonant 2', 'seed 3', 'set master volume=0.5', 'set snare tension=0.7', 'bar 4/4 120', 'snare 4 | . | . | .', 'bass E1 | - | . | A1',
                                  'set snare tension=0.4', 'bar', 'snare 4 | . | . | .', 'bass - | - | - | -']
 
 
@@ -196,7 +196,7 @@ def test_midi(tmp_path):
                  kick(0) + kick(420) + kick(420) + kick(420) + kick(60 * 3) + kick(180) + kick(180 + 720)])
     (tmp_path / 'a.mid').write_bytes(data)
     text = resonant.write_notation(tmp_path / 'a.mid')
-    assert text.splitlines() == ['resonant 1', 'bar 3/4 90', 'kick X | X | X', 'bar 6/8 260', 'kick X | X | X | . | . | .', 'bar', 'kick X | . | . | . | . | .']
+    assert text.splitlines() == ['resonant 2', 'bar 3/4 90', 'kick X | X | X', 'bar 6/8 260', 'kick X | X | X | . | . | .', 'bar', 'kick X | . | . | . | . | .']
     assert resonant.compare_scores(tmp_path / 'a.mid', text).distance < 1e-3
     with cores(1):
         run = subprocess.run([sys.executable, '-m', 'resonant', 'notation', str(tmp_path / 'a.mid')], capture_output=True, text=True, env={**os.environ, 'PYTHONPATH': str(PY)})
@@ -207,7 +207,7 @@ def test_midi(tmp_path):
 
 def test_nothing_and_mistakes():
     import resonant
-    assert resonant.write_notation({'events': []}) == 'resonant 1\nbar 4/4 120\n'
+    assert resonant.write_notation({'events': []}) == 'resonant 2\nbar 4/4 120\n'
     one = {'events': [{'t': 0.7, 'piece': 'kick', 'gesture': 'strike', 'vel': 1}]}
     assert resonant.compare_scores(one, resonant.write_notation(one)).distance < 1e-3
     for bad, why in (({'tempo': 5}, 'a tempo is 10 to 1000'), ({'metre': '4'}, 'a metre is beats in the bar'), ({'metre': '4/5'}, 'a metre is')):
