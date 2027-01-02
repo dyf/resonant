@@ -58,8 +58,9 @@ _X, _R = -0.52, 0.44   # the hi-hat's top cymbal on its grid: its middle, its ra
 
 CYMBALS = {
     'crash': Fit(
-        piece='crash', settings={'mic': [0.442, 0.769]}, low=90, lone=CYMBAL, strokes=struck('crash'), land=(0.0, 1.0),
-        params=(*metal((0.6, 2.0), (30, 1000)), *STAND, *stick(), Param('strike', 0.55, 0.99, 'on the edge, or half way in'), *over((1.5, 8.0)), *SOFTER)),
+        piece='crash', settings={'mic': [0.7656, 0.2021]}, low=90, lone=CYMBAL, strokes=struck('crash'), land=(0.0, 1.0), hits=HITS[:2],
+        # (stiffer than 1.95, the page's 48 cells would take two steps a sample, and half the speed)
+        params=(*metal((0.6, 1.92), (30, 1000)), *STAND, *stick(), Param('strike', 0.55, 0.99, 'on the edge, or half way in'), *over((1.5, 8.0)), *SOFTER)),
     'ride': Fit(
         piece='ride', settings={'mic': [0.6706, 0.9996]}, low=90,   # (compared from 200, a fit boomed at 125)
         lone=CYMBAL, strokes=struck('ride'), land=(0.0, 1.0), hits=HITS[:3], rough={'gridSize': {'cpu': 48}},

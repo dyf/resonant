@@ -184,7 +184,7 @@ def written(rng):
                     elif on and r < 0.5: steps.append('-')
                     else:
                         on = None
-                        steps.append(rng.choice(['.', '.', 'x', 'X', 'g', '5' + ms(), '7@0.1,-0.2' + ms(), '{4-20 8}'] + (['6@side' + ms()] if name == 'snare' else [])))
+                        steps.append(rng.choice(['.', '.', 'x', 'X', 'g', '5' + ms(), '7@0.1,-0.2' + ms(), '{4-20 8}'] + (['6@side' + ms(), '4z' + ms(), '3z@rim'] if name == 'snare' else [])))
                 cells.append(' '.join(steps))
             lines.append(f'{name} ' + ' | '.join(cells))
             ringing[key] = None if again else on

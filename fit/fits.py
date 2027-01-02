@@ -31,7 +31,7 @@ class Stroke:
     weight: float = 1.0
     settings: dict = field(default_factory=dict)   # controls that differ for it, over the fit's (a snare with its wires off)
     note: int | None = None          # a string's: the MIDI pitch played
-    gesture: str = 'strike'          # or 'foot': the hi-hat's pedal stamped down; 'release': a piano's key let go (takes: what is left, and the note)
+    gesture: str = 'strike'          # or 'buzz': the snare's stick left to bounce; 'foot': the hi-hat's pedal stamped down; 'release': a piano's key let go (takes: what is left, and the note)
     low: float | None = None         # the lowest pitch compared, where it isn't the fit's
     mic: str = ''                    # loudness is compared between strokes that the same microphone heard
     like: str = ''                   # strokes with values of their own in common: `velocity:soft` is every soft one's
@@ -159,7 +159,7 @@ class Fit:
         elif self.land and 'strike' in physics:
             s.gesture(self.piece, 'strike', at=.02, vel=velocity, u=[self.land[0] - self.land[1] * physics['strike'], 0.0])
         else:
-            s.strike(self.piece, velocity, at=.02)
+            s.strike(self.piece, velocity, at=.02, **({'buzz': True} if stroke.gesture == 'buzz' else {}))
         return np.asarray(s.render(seconds + .03, stems=True).stems[self.piece], float)
 
 

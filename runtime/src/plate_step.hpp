@@ -658,8 +658,10 @@ class Strokes {
 
   /** The sticks through step s, and how hard each presses the plate, u (before: where that was a step ago). A hard stroke's contact is
    * so stiff that at one or two steps a sample the few cells under the tip would run away with it. So there the stick takes shorter steps than
-   * the plate, which meanwhile moves on under it as it was going, and gives way to the push. */
-  void step(const PlateIn &in, const float *u, const float *before, Cell G, unsigned s, Sticks &sticks, Pushes &pushes) const {
+   * the plate, which meanwhile moves on under it as it was going, and gives way to the push. Whether it looked at `before`: then no part may
+   * move its cells there till every part is past this. */
+  bool step(const PlateIn &in, const float *u, const float *before, Cell G, unsigned s, Sticks &sticks, Pushes &pushes) const {
+    bool lookedBack = false;
     for (int h = 0; h < 4; h++) {
       const float since = float(s) - in.time[h].start;
       if (!(since >= 0 && since < in.time[h].last) || foot_[h].sum <= 0) continue;
@@ -674,7 +676,7 @@ class Strokes {
       float plate = 0, moving = 0, force = 0;
       if (touches) {
         plate = under(foot_[h], u, G);
-        if (finer_ > 1) moving = (plate - under(foot_[h], before, G)) * each;
+        if (finer_ > 1) moving = (plate - under(foot_[h], before, G)) * each, lookedBack = true;
         if (since < 1) stick.place = -plate;   // it meets the plate however far that has swung
       }
       stick.speed *= each;
@@ -703,6 +705,7 @@ class Strokes {
         pushes.struck = true;
       }
     }
+    return lookedBack;
   }
 
  private:

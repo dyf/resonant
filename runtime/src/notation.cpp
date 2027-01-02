@@ -97,6 +97,7 @@ struct Item {
   int vel = 7, ms = 0;
   std::string spot = {};                         // a stroke: a named spot, or "x,y"; a note: its string's name
   int value = 0;                                 // a pedal: 0 (the hi-hat's: open) to 100 (shut; a piano's: all the way down); a note: its pitch
+  bool buzz = false;                             // a stroke: the stick pressed and left to bounce
   bool up = false;                               // a strum upwards
   char join = 0;                                 // a note from the one before it on its string: h hammered, / slid to
   std::vector<std::optional<int>> frets = {};    // a chord (a scratch: the strings it is on)
@@ -355,6 +356,11 @@ class LineReader {
     else if (w[0] == 'X') i.vel = 10, w.remove_prefix(1);
     else if (w[0] >= '1' && w[0] <= '9') i.vel = w[0] - '0', w.remove_prefix(1);
     else bad(where + "a stroke is x, X (an accent), g (a ghost note) or 1 to 9 (tenths); choke grabs a cymbal; . is nothing");
+    if (i.kind == Item::STROKE && w.starts_with('z')) {
+      if (def_.id != "snare") bad(where + "only the snare is buzzed (z)");
+      i.buzz = true;
+      w.remove_prefix(1);
+    }
     const After a = after(w, where);
     if (a.vel) bad(where + "a stroke's velocity is its own character: 1 to 9, or X");
     if (a.bend || a.vib) bad(where + "only strings bend");
@@ -604,7 +610,7 @@ std::vector<Span> standard(const std::vector<Span> &given) {
   for (Span &s : spans) std::stable_sort(s.items.begin(), s.items.end(), LineReader::earlier);
   const auto key = [](const Span &s) {
     const Item &i = s.items.front();
-    return std::tuple(int(i.kind), i.ms, i.value, i.spot, i.frets, i.vel, i.up);
+    return std::tuple(int(i.kind), i.ms, i.value, i.spot, i.frets, i.vel, i.up, i.buzz);
   };
   std::stable_sort(spans.begin(), spans.end(), [&](const Span &a, const Span &b) {
     if (a.at != b.at) return a.at < b.at;
@@ -879,6 +885,7 @@ Json scoreOf(const Music &m) {
         const double end = s.rings() ? seconds(s.end) : 0;
         if (i.kind == Item::STROKE) {
           a.fields = {{"gesture", word("strike")}, {"vel", Json(i.vel / 10.0)}};
+          if (i.buzz) a.fields.emplace_back("buzz", Json(true));
           if (!i.spot.empty()) {   // a named spot is where a player aims; a place is exact
             const auto u = *reader.spot(i);
             a.fields.emplace_back(i.spot.find(',') == std::string::npos ? "where" : "u", Json(Json::Array{Json(u[0]), Json(u[1])}));
@@ -962,7 +969,7 @@ std::string bent(double bend, double vib) { return (bend != 0 ? "^" + shown(bend
 std::string written(const Item &i) {
   std::string s;
   switch (i.kind) {
-    case Item::STROKE: return (i.vel == 10 ? "X" : std::to_string(i.vel)) + (i.spot.empty() ? "" : "@" + i.spot) + offBy(i.ms);
+    case Item::STROKE: return (i.vel == 10 ? "X" : std::to_string(i.vel)) + (i.buzz ? "z" : "") + (i.spot.empty() ? "" : "@" + i.spot) + offBy(i.ms);
     case Item::CHOKE: return "choke" + offBy(i.ms);
     case Item::PEDAL: return std::to_string(i.value) + offBy(i.ms);
     case Item::FOOT: return "f" + offBy(i.ms);
@@ -1187,6 +1194,7 @@ class Listener {
     const bool on = !e.get("on") || e.truthy("on");
     if (g == "strike") {
       i.vel = tenths(e, 1);
+      i.buzz = e.truthy("buzz");
       const Json *u = e.get("u"), *at = u ? u : e.get("where");
       if (at && at->isArray()) {
         const double x = at->array()[0].number(), y = at->array()[1].number();
@@ -1373,7 +1381,7 @@ std::vector<Span> placed(const std::string &key, std::vector<Heard> heard, const
     if (!s.rings()) {
       const auto same = std::find_if(out.begin(), out.end(), [&](const Span &x) { return x.at == s.at && !x.rings() && x.items.front().ms == h.item.ms && x.items.front().spot == h.item.spot && x.items.front().value == h.item.value; });
       if (same == out.end()) out.push_back(std::move(s));
-      else same->items.front().vel = std::max(same->items.front().vel, h.item.vel);   // (two at the same ms: the harder)
+      else if (same->items.front().vel < h.item.vel) same->items.front().vel = h.item.vel, same->items.front().buzz = h.item.buzz;   // (two at the same ms: the harder)
       continue;
     }
     When now = from;

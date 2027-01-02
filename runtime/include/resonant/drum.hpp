@@ -90,6 +90,9 @@ struct DrumParams {
   // far the strainer pulls their ends past the head (m), the touch's stiffness (N/m a point) and loss (s), the wires' own
   // losses (1/s; and as they bend, m2/s), how unlike each other they are (share), their length (m)
   std::array<double, 9> wires = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+  // a buzz: the stick pressed into the head and left to bounce, on while the other hand's stick strikes. How fast a full one is thrown (of a full stroke's speed), how
+  // stiffly the fingers hold it to the head (N/m), how the hand gives (N s/m)
+  std::array<double, 3> buzz = {0, 0, 0};
   bool operator==(const DrumParams &) const = default;
 };
 /** The snare wires: how many, and the points along each that can touch the head. */
@@ -224,8 +227,9 @@ class DrumEngine {
   void setTop(std::span<const float> w);   // TOP then TOS (micWeights)
   void setOutside(const Outside &o);
 
-  /** The beater leaves the pedal at v m/s; hold > 0 keeps pushing it (N). Takes effect at the next run. */
-  void stroke(double v, double hold = 0);
+  /** The beater leaves the pedal at v m/s; hold > 0 keeps pushing it (N); buzz: pressed, and left to bounce (DrumParams::buzz).
+   *  Takes effect at the next run. */
+  void stroke(double v, double hold = 0, bool buzz = false);
   void release();
   bool holding() const;
   void reset();
@@ -253,6 +257,7 @@ class DrumEngine {
   struct Touch {   // of the beater, at the next run's start
     bool stroke;
     double v = 0, hold = 0;
+    bool buzz = false;
   };
   std::vector<Touch> touches_;
   Outside outside_;

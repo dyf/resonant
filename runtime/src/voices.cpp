@@ -105,7 +105,7 @@ void Voice::moveRod(double rate) {
 void Voice::gesture(const Gesture &e) {
   if (std::find(def.gestures.begin(), def.gestures.end(), e.gesture) == def.gestures.end()) return;
   const PedalRates &R = pedalRates();
-  if (e.gesture == "strike") return strike(e.u, e.vel, e.at);
+  if (e.gesture == "strike") return e.buzz ? buzz(e.u, e.vel, e.at) : strike(e.u, e.vel, e.at);
   if (e.gesture == "press") return setFinger(e.on, e.u, e.rub);
   if (e.gesture == "pedal") {
     pedal_ = e.value;
@@ -261,6 +261,13 @@ class DrumVoice : public Voice {
  protected:
   void strike(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) override {
     DrumStroke s{drumPhysics(def.id, *ui_).speed * vel.value_or(NAN), 0, nullptr, nullptr, at};
+    landing(u, s);
+    send(s);
+  }
+  void buzz(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) override {
+    const DrumPhysics d = drumPhysics(def.id, *ui_);
+    if (d.P.buzz[0] <= 0) return strike(u, vel, at);
+    DrumStroke s{d.speed * d.P.buzz[0] * vel.value_or(NAN), 0, nullptr, nullptr, at, true};
     landing(u, s);
     send(s);
   }

@@ -55,6 +55,10 @@ film (0.06 mm), the air between them, and 20 steel wires lying across the bottom
   its top: at 8 kHz it is a little darker, at 4 clearly so.
 - **The contact** is solved at each step's end for all 560 points together, since a push at one moves the head under the rest: five
   passes, in a quarter of the points at a time by symmetry, on six combinations of the wires' rows that say all 20 of them.
+- **Buzzed strokes** (`5z` in the notation) press the stick into the head and leave it to bounce, which a closed roll is made of.
+  The fingers hold it to the head as a spring does, so that its bounces come as often when they are low as when they are high, and lift
+  it once it lies still. How stiffly they hold it and how they give come from the same drum's recorded buzzes (`physics`' `buzz`). One stick goes on bouncing as the other strikes, so a roll has no gaps;
+  a third stroke takes over the older of the two.
 - **Snares off** lifts the wires away: a high, ringing tom, for about a tenth of the work.
 - **The mic** hangs over the kit, 0.8 m above the head and off to one side, and hears the bottom head's sound (the wires' buzz) off the
   floor, 3.8 ms later (`floorMic`). Close, 6 cm over the head, or a metre in front are the other two.
@@ -378,7 +382,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
 
 - **Keys:** J kick, K snare, L hi-hat, ; crash, ' ride, U I O the toms, F the hi-hat foot; with shift,
   softer. They play their piece wherever it is (building it the first time), whatever control has focus.
-- **Songs** (`app/player.js`): the page plays a score live on the kit, four of `examples/` or one you open (its
+- **Songs** (`app/player.js`): the page plays a score live on the kit, those of `app/songs.js` (from `examples/`) or one you open (its
   format: [notation.md](notation.md), or JSON: [headless.md](headless.md)), and you can play along. The engine reads it as the native renderers do,
   mistakes included; each event goes to its voice about a tenth of a second early, with its time. What the song sets
   (the hi-hat's pedal, say) goes back when it is over.
@@ -481,7 +485,7 @@ does their pickup and rate conversion, so the page does no per-sample work.
   and their dish is a cap curved the same all over, which holds all its stiff motion by one spring. Real ones curve
   unevenly: dished as deep as they are, ours would gather its tones at one pitch, so the fits chose plates only 3 to 4
   mm deep. The bell bends the plate's stiffness, not its shape in the air. One native thread
-  (Ryzen 9 9900X) plays the crash at 5.5, 3.6, 1.8 and 1.0 times real time on 36², 48², 56² and 64², the ride at 5.4, 3.6, 1.7 and 0.9;
+  (Ryzen 9 9900X) plays the crash at 5.5, 3.6, 1.8 and 0.85 times real time on 36², 48², 56² and 64², the ride at 5.4, 3.6, 1.7 and 0.9;
   the GPU (an RTX 5070 Ti) takes about 14 ms for 10.7 ms of a 64² cymbal, so live the page plays the crash on 52², at one step
   a sample, and the ride on 48², as on a CPU. (Its tap is so quick that from 50² to 60², at two steps a sample, it is
   some 6 dB too bright at 8 kHz; on 48² it is within 3 while it is struck.)

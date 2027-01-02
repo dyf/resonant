@@ -132,7 +132,7 @@ python/                 the Python package: resonant.Session and the resonant co
 docs/                   notation.md (the music notation), songs.md (songs from a seed), headless.md (scores, the command, Python), instruments.md (the physics),
                         architecture.md (how the parts fit, adding an instrument), fitting.md (fitting to recordings),
                         development.md (this); history/: the plans the engine was built from, as a record
-examples/               scores to render; passages/: short pieces in the notation, in different styles
+examples/               scores to render; passages/: short pieces in the notation, in different styles; songs/: ten public-domain songs
 fit/                    fitting instruments to recordings (docs/fitting.md); keys.py, piano.py and piano_wires.py: the piano
 build/build.js          write the controls and the GPU's kernels out as C++ data (kit-data.js); build the engine (runtime.js: Emscripten, and natively); esbuild bundles;
                         inline into one HTML

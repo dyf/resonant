@@ -114,7 +114,7 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
 
 | gesture | played on | fields |
 |---|---|---|
-| `strike` | drums, cymbals | `vel` 0 to 1 (1 if not given); `where` [x, y]: near that spot, scattered; or `u` [x, y]: exactly there (the centre is [0, 0], the rim 1 from it) |
+| `strike` | drums, cymbals | `vel` 0 to 1 (1 if not given); `where` [x, y]: near that spot, scattered; or `u` [x, y]: exactly there (the centre is [0, 0], the rim 1 from it); `buzz` (the snare's): the stick is pressed into the head and left to bounce |
 | `press` | drums, cymbals | `on`: a finger rests at `u`, or lifts; `rub` 0 to 1: how fast it moves |
 | `pedal` | hi-hat | `value` 0 (open) to 1 (closed); `fast`, `follow`: how quickly the rod goes there |
 | `pedal` | piano | `value` 0 (up) to 1 (down): the right pedal goes part way too; `which`: `sustain` (if not given), `sostenuto` or `soft` |
@@ -294,10 +294,10 @@ Karoryfer Samples, CC0), and Karoryfer's Black and Blue Basses and Black and Gre
 | Toms' highs, 60 dB down at 4 kHz (from over the kit) | 0.4–0.46 s | 0.18–0.32 s |
 | Hi-hat closed, half, open (4 kHz) | 0.3–0.5, 1.6–1.9, ~5 s | 0.30, 1.6, 5.5 s |
 | Hi-hat closed, 250 Hz from 0.3 to 0.6 s, under the stroke's loudest octave | 41–69 dB | 58 dB |
-| Crash at 1, 4, 8 kHz | 3.4–8.9, 2.5–6.3, 1.7–3.9 s | 10.7, 7.5, 7.5 s |
+| Crash at 1, 4, 8 kHz | 3.4–8.9, 2.5–6.3, 1.7–3.9 s | 7.9, 4.8, 3.7 s |
 | Ride at 1, 4, 8 kHz | 7–23, 4–8, ~2 s | 9.8, 4.3, 1.9 s |
 | Ride at 8 kHz, from its first 30 ms to 0.1–0.3, 0.3–1, 1–2.5 s | falls 14–17, 25–30, 42–47 dB | 11, 25, 42 |
-| Crash at 125 Hz, from 0.1 to 0.3, 0.3 to 1 s, under its first 0.3 s | 31–43, 33–50 dB | 18, 28 dB |
+| Crash at 125 Hz, from 0.1 to 0.3, 0.3 to 1 s, under its first 0.3 s | 31–43, 33–50 dB | 23, 27 dB |
 | Ride at 125 Hz, the same | 37–46, 40–47 dB | 28, 35 dB |
 | Guitar at 1, 4 kHz (low E) | 2.8–5.8, 1.2–2.4 s | 3.7, 0.9 s |
 | Guitar's 5th to 9th overtones, over the six strings | fall 9–29 dB a second | 13–19 |
@@ -346,13 +346,14 @@ Still short of the real ones:
 - The open hi-hat's 500 Hz to 1 kHz fades too fast (2.3 to 2.5 s against 4.3), and its 4 kHz too slowly (4.4 against 3.6).
 - The hi-hat's foot is weak in its low thump, and a faint hiss stays after it until the pair is quite still.
 - On the 72² grid the page plays it on, the hi-hat is duller above about 8 kHz than offline.
-- On the 48² grid the page plays it on without a GPU, the crash is about 4 dB short from 4 kHz up, and 5 at 14 kHz.
+- On the 48² grid the page plays it on without a GPU, the crash is about 3 dB short from 4 kHz up, and 5 at 14 kHz. Its lowest tones are
+  a quarter of a semitone high there, in the middle of them.
 - The piano's wash, what sounds between a note's tones, is about right as the hammer lands, then dies away too soon: from 0.3 to 0.8 s
   it is 10 to 30 dB short above 1 kHz. Its lowest octave has 5 to 10 dB too much at 250 Hz, and over 1 kHz.
 - Several of the piano's values ended at the end of what a real one's can be: its dampers' strength at the top, length, place
   and how slowly they settle, the soundboard's thickness and the bass bridge's place. They sound right with the rest, but say little about that piano.
-- The crash rings too long: about 10 s at 500 Hz against 5–7, and 7.5 s at 8 kHz against 2–4. Its 125 Hz octave is 9 dB over the loudest
-  real crash's, and a hard stroke starts about 3 semitones high.
+- The crash's splash is some 4 dB too loud over 5 kHz on the hardest strokes, and on softer ones its top fades at not quite the right speed.
+  Its 125 Hz octave is 8 dB over the loudest real crash's. Its metal ended as stiff as it may be and still play live at one step a sample.
 - On 36² cells, the coarsest a CPU falls back to, the crash and the ride ring more as separate tones than as a wash.
 - The ride's shimmer starts 3 to 4 dB too loud over 5 kHz, and a soft stroke is thin: a real one's octave at 250 Hz is 29 dB under the
   whole when it is struck hard and 13 when soft, and ours hardly changes. Its 125 Hz octave is some 9 dB over the loudest real ride's.

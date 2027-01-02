@@ -23,8 +23,8 @@ function scenario(instrument, G, R, ui, tol, early = null) {
     batches: [{ k: 40 }, { k: 40, finger: [c - 4, c + 2], rub: 0.7 }, { k: 40 }] };
 }
 // A cymbal is heard by a microphone in the air. The GPU sums what it hears of the lows four samples at a time
-// (runtime/gpu/ear.wgsl), which is off by a thousandth or two of the peak. The levels by octave are checked below
-const HEARD = 2e-3, FIRM = 6e-3;
+// (runtime/gpu/ear.wgsl), which is off by two or three thousandths of the peak, the more the farther off it is. The levels by octave are checked below
+const HEARD = 3e-3, FIRM = 6e-3, SOFT = 1.2e-2;   // (soft: a felt stick's stroke is nearly all lows)
 const CASES = {
   'drum-round': scenario('drum', 64, 28, UI, 1e-4),
   'drum-heart': scenario('drum', 64, 28, { ...UI, shape: 'heart' }, 1e-4),
@@ -38,7 +38,7 @@ CASES['drum-retuned'] = { ...scenario('drum', 64, 28, UI, 1e-4), batches: [{ k: 
 CASES['cymbal-retuned'] = { ...scenario('cymbal', 28, 12, UI, HEARD), batches: [{ k: 200 }, { k: 900, ui: { tension: 0.2 } }, { k: 600 }] };
 // strokes as they are played: the stick on the plate as long as it wants (it bounces), in batches as long as the renderer's
 for (const [name, shape, hard] of [['crash', 'crash', 1], ['ride', 'ride', 1], ['felt', 'crash', 0]])
-  CASES[`cymbal-stroke-${name}`] = { ...scenario('cymbal', 64, 27.5, { ...UI, shape, size: 18, damp: 0, hard }, FIRM), hits: [{ x: 37.3, y: 28.9, w: 0.6, amp: 0.8, durS: 9600, startS: 20 }], batches: [{ k: 400 }, { k: 400 }] };
+  CASES[`cymbal-stroke-${name}`] = { ...scenario('cymbal', 64, 27.5, { ...UI, shape, size: 18, damp: 0, hard }, hard ? FIRM : SOFT), hits: [{ x: 37.3, y: 28.9, w: 0.6, amp: 0.8, durS: 9600, startS: 20 }], batches: [{ k: 400 }, { k: 400 }] };
 // the hi-hat: two plates, contact between facing cells, the rod carrying the top one
 function hihat(G, R, ui, from, to, tol, hit = true) {
   const z = (p) => (skip ? 0 : GRIDS.hihat.rodTarget(p)), c = G / 2;
@@ -84,7 +84,9 @@ function voice(sc) {
     for (const h of sc.hits) ex.hit(h);
     return ex;
   };
-  return { sc, spec, grid, fresh, K: spec.id === 'drum' ? 1 : 6 };   // (K: enough for the stiffest setting)
+  // as many steps a sample as the engine would take at the stiffest of its settings, 6 at the least
+  const most = Math.max(...[{}, ...sc.batches].map((b) => spec.steps({ ...sc.ui, ...b.ui }, fs, sc.R)));
+  return { sc, spec, grid, fresh, K: spec.id === 'drum' ? 1 : Math.max(6, most) };
 }
 const steer = (ex, b) => {
   if (b.act) Object.assign(ex.act, b.act);   // the pedal: a new target and rate

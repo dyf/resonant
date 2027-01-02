@@ -79,7 +79,7 @@ def sounds(kit: dict, events: list[dict], end: float) -> list[Sound]:
             if g == 'strike':
                 at = e.get('where') or e.get('u')
                 near = [n for n, xy in info['spots'].items() if at and np.hypot(xy[0] - at[0], xy[1] - at[1]) <= NEAR_SPOT]
-                out.append(Sound(t, piece, 'stroke', float(e.get('vel', 1)), how=near[0] if near else ''))
+                out.append(Sound(t, piece, 'stroke', float(e.get('vel', 1)), how=' '.join([*near[:1], *(['buzz'] if e.get('buzz') else [])])))
             elif g == 'pedal' and info['kind'] == 'piano':
                 which = e.get('which', 'sustain')
                 if which == 'soft':

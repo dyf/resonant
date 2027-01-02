@@ -65,6 +65,8 @@ const std::vector<DrumField> DRUM = {
      "the snare wires: their weight, a wire's own note, how far they are pulled past the head, the touch's stiffness and "
      "loss, the wires' own loss and as they bend, how unlike each other they are, their length",
      [](D &d) -> S { return d.P.wires[0] > 0 ? S(d.P.wires) : S(); }, 9},   // (none on a drum without, or with them thrown off)
+    {"buzz", "share, N/m, N s/m", 0, 2000, "a buzz: how fast a full one is thrown (of `speed`), how stiffly the fingers hold the stick to the head, how the hand gives",
+     [](D &d) -> S { return d.P.buzz[0] > 0 ? S(d.P.buzz) : S(); }, 3},   // (only the snare's stick is pressed)
     {"hitK", "N/m^p", 1e4, 1e13, "how stiff the beater's or stick's touch is", [](D &d) -> S { return {&d.beater.K, 1}; }, 1},
     {"hitP", "", 1, 4, "how that stiffens as it is pressed: force = K x^p", [](D &d) -> S { return {&d.beater.p, 1}; }, 1},
     {"hitLoss", "s/m", 0, 2, "what the touch loses", [](D &d) -> S { return {&d.beater.lam, 1}; }, 1},

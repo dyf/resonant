@@ -64,7 +64,7 @@ unsigned cymbalRun(CymbalState &S, const Part &part) {
     const float *u = S.moved + now * NN;
     float *next = S.moved + (1 - now) * NN;   // (a step ago, until the sweep)
     Pushes pushes;
-    strokes.step(in, u, next, G, s, sticks, pushes);
+    const bool lookedBack = strokes.step(in, u, next, G, s, sticks, pushes);
     if (finger) pushes.finger = fingerForce(in, s);
     if (stretches) stretchPull(S, u, s, &stretch, part);
     if (s % in.K == 0) {   // a sample
@@ -75,6 +75,7 @@ unsigned cymbalRun(CymbalState &S, const Part &part) {
       part.wait();
       if (part.first()) S.tape[made] = hear(S, in, G, (at + made) % EAR_RING, sticks);
     }
+    else if (lookedBack) part.wait();   // (the sweeps write over what the stick looked at; a sample's waits do as well)
     const float mu2 = in.mu2 + in.mu2_step * float(s);
     if (pushes.struck) sweep<Touch::hits>(S, bends, pushes, mu2, u, next, part);
     else if (finger) sweep<Touch::finger>(S, bends, pushes, mu2, u, next, part);

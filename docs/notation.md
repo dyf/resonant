@@ -20,7 +20,8 @@ floor . | . | xxX | .
 
 It plays wherever a score does: `resonant render song.txt`, `resonant-render song.txt out.wav`, and Python's
 `Session().load_score('song.txt')`, which also takes the text itself. The page opens one too. `examples/song.txt` and
-`examples/funk.txt` play the whole kit, `examples/piano.txt` is a piece for the piano, and eleven passages in different styles are in `examples/passages`. A JSON score
+`examples/funk.txt` play the whole kit, `examples/piano.txt` is a piece for the piano, and eleven passages in different styles are in `examples/passages`.
+Ten whole songs, from Bach to a tango, are in `examples/songs`, each written from an old edition. A JSON score
 (`docs/headless.md`) has only times.
 
 ## Lines
@@ -66,6 +67,7 @@ The settings are how the instruments are set up, not what is played, so a transc
 |---|---|
 | `1` to `9`, `X` | a stroke and how hard, in tenths; `X` is 10. `x` is 7, `g` (a ghost note) 3 |
 | `X..g` | steps may be written without spaces when each is a single character |
+| `5z` | the snare buzzed: the stick pressed into the head and left to bounce. A roll is buzzes in a row, 15 to 20 a second: `4z 4z 4z 4z`, or as hands play it, a few ms out and not all as hard: `4z+3 3z-5 4z 5z+2` |
 | `6@side`, `X@rim`, `8@bell` | a stroke on a named spot: the snare's `side` (a side stick) and `rim`, the ride's `bell` |
 | `7@0.3,-0.1` | a stroke on an exact spot: the centre is 0,0 and the rim 1 from it |
 | `choke` | a crash or ride grabbed, until the next `.` |
@@ -171,3 +173,12 @@ Found by writing the passages. The first three need work in the engine too.
 - **A setting changed inside a bar.** It waits for the next.
 - **Velocities finer than tenths**, and times finer than a millisecond.
 - **Swing as a rule.** It is written as played, in triplets or milliseconds.
+
+And by writing the songs (`examples/songs`). All of these can be written, but only the long way:
+
+- **A section played again.** `x2` repeats one bar, so a strain that comes back is written out again. The songs play each strain once instead.
+- **A note held into the next bar stays at its place among its piece's lines.** A bar with fewer voices keeps an empty line (`piano . | .`)
+  to hold the place.
+- **Grace notes, turns and rolls.** A grace note is a short step of its own before the beat, a turn is a triplet, and a snare roll is its strokes, each buzzed (`4z`) or, in an open roll, plain.
+- **A note held for as long as the player likes, and slowing down.** Each is a new tempo on a bar.
+- **Other chord names.** There is no `G7` or `Gm`: write the frets.

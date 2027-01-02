@@ -118,7 +118,9 @@ void checkSetting(const std::string &id, const InstrumentDef &def, const std::st
 }
 
 /** The fields a gesture takes, beside t, piece and gesture. */
-std::vector<std::string> fieldsOf(const std::string &gesture, bool piano) {
+std::vector<std::string> fieldsOf(const std::string &gesture, const InstrumentDef &def) {
+  const bool piano = def.kind == "piano";
+  if (gesture == "strike" && def.id == "snare") return {"vel", "where", "u", "buzz"};
   if (gesture == "strike") return {"vel", "where", "u"};
   if (gesture == "press") return {"on", "u", "rub"};
   if (gesture == "pedal" && piano) return {"value", "which"};
@@ -136,7 +138,7 @@ void checkGesture(const Json &e, const Piece &p, const InstrumentDef &def) {
   if (!name || !name->isString()) bad("an event for " + p.id + " needs a gesture (" + joined(def.gestures) + ") or a set");
   const std::string &g = name->string();
   if (!has(def.gestures, g)) bad(p.id + " has no gesture " + inQuotes(g) + ": it takes " + joined(def.gestures));
-  const std::vector<std::string> fields = fieldsOf(g, def.kind == "piano");
+  const std::vector<std::string> fields = fieldsOf(g, def);
   const std::string on = p.id + " " + g + ": ";
   const StringsDef *strings = def.kind == "strings" ? &stringsDef(def.id) : nullptr;
   const double frets = strings ? strings->P->frets : 0, count = strings ? double(strings->open.size()) : 0;
@@ -145,7 +147,7 @@ void checkGesture(const Json &e, const Piece &p, const InstrumentDef &def) {
     if (!has(fields, k)) bad(p.id + " " + g + " has no field " + inQuotes(k) + ": it takes " + joined(fields));
     if (k == "vel" || k == "rub" || k == "value") number(v, on + k, 0, 1);
     else if (k == "where" || k == "u") spot(v, on + k);
-    else if (k == "on" || k == "down" || k == "fast" || k == "follow" || k == "slide" || k == "up" || k == "mute") flag(v, on + k);
+    else if (k == "on" || k == "down" || k == "fast" || k == "follow" || k == "slide" || k == "up" || k == "mute" || k == "buzz") flag(v, on + k);
     else if (k == "pitch" || k == "from") whole(v, on + k, 0, 127);
     else if (k == "s") whole(v, on + k, 0, count - 1);
     else if (k == "fret") whole(v, on + k, 0, frets);

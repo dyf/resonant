@@ -1,0 +1,185 @@
+resonant 1
+# Prelude in C major, BWV 846, from The Well-Tempered Clavier, book 1. Johann Sebastian Bach, 1722. For piano.
+# From the Mutopia Project's edition by Tobias Erbsland (BachJS/BWV846/wtk1-prelude1), which is in the public domain; it does not say
+# which print it was set from. The notes are all Bach's. How loud each is, the pedal and the tempo are ours: he marked none.
+seed 1
+set master volume=0.75 room=0.25
+
+bar 4/4 66 "prelude"
+sustain 100 | . | . | .
+piano C4:5 | - | C4:5 | -
+piano . E4:4 - - | - | . E4:4 - - | -
+piano . . G4:4 C5:4 | E5:5 G4:4 C5:4 E5:4 | . . G4:4 C5:4 | E5:5 G4:4 C5:4 E5:4
+bar
+sustain 0 100 . . | . | . | .
+piano C4:5 | - | C4:5 | -
+piano . D4:4 - - | - | . D4:4 - - | -
+piano . . A4:4 D5:4 | F5:5 A4:4 D5:4 F5:4 | . . A4:4 D5:4 | F5:5 A4:4 D5:4 F5:4
+bar
+sustain 0 100 . . | . | . | .
+piano B3:5 | - | B3:5 | -
+piano . D4:4 - - | - | . D4:4 - - | -
+piano . . G4:4 D5:4 | F5:5 G4:4 D5:4 F5:4 | . . G4:4 D5:4 | F5:5 G4:4 D5:4 F5:4
+bar
+sustain 0 100 . . | . | . | .
+piano C4:5 | - | C4:5 | -
+piano . E4:4 - - | - | . E4:4 - - | -
+piano . . G4:4 C5:4 | E5:5 G4:4 C5:4 E5:4 | . . G4:4 C5:4 | E5:5 G4:4 C5:4 E5:4
+bar
+sustain 0 100 . . | . | . | .
+piano C4:6 | - | C4:6 | -
+piano . E4:5 - - | - | . E4:5 - - | -
+piano . . A4:5 E5:5 | A5:6 A4:5 E5:5 A5:5 | . . A4:5 E5:5 | A5:6 A4:5 E5:5 A5:5
+bar
+sustain 0 100 . . | . | . | .
+piano C4:6 | - | C4:6 | -
+piano . D4:5 - - | - | . D4:5 - - | -
+piano . . Gb4:5 A4:5 | D5:6 Gb4:5 A4:5 D5:5 | . . Gb4:5 A4:5 | D5:6 Gb4:5 A4:5 D5:5
+bar
+sustain 0 100 . . | . | . | .
+piano B3:6 | - | B3:6 | -
+piano . D4:5 - - | - | . D4:5 - - | -
+piano . . G4:5 D5:5 | G5:6 G4:5 D5:5 G5:5 | . . G4:5 D5:5 | G5:6 G4:5 D5:5 G5:5
+bar
+sustain 0 100 . . | . | . | .
+piano B3:5 | - | B3:5 | -
+piano . C4:4 - - | - | . C4:4 - - | -
+piano . . E4:4 G4:4 | C5:5 E4:4 G4:4 C5:4 | . . E4:4 G4:4 | C5:5 E4:4 G4:4 C5:4
+bar
+sustain 0 100 . . | . | . | .
+piano A3:5 | - | A3:5 | -
+piano . C4:4 - - | - | . C4:4 - - | -
+piano . . E4:4 G4:4 | C5:5 E4:4 G4:4 C5:4 | . . E4:4 G4:4 | C5:5 E4:4 G4:4 C5:4
+bar
+sustain 0 100 . . | . | . | .
+piano D3:5 | - | D3:5 | -
+piano . A3:4 - - | - | . A3:4 - - | -
+piano . . D4:4 Gb4:4 | C5:5 D4:4 Gb4:4 C5:4 | . . D4:4 Gb4:4 | C5:5 D4:4 Gb4:4 C5:4
+bar
+sustain 0 100 . . | . | . | .
+piano G3:5 | - | G3:5 | -
+piano . B3:4 - - | - | . B3:4 - - | -
+piano . . D4:4 G4:4 | B4:5 D4:4 G4:4 B4:4 | . . D4:4 G4:4 | B4:5 D4:4 G4:4 B4:4
+bar
+sustain 0 100 . . | . | . | .
+piano G3:6 | - | G3:6 | -
+piano . Bb3:5 - - | - | . Bb3:5 - - | -
+piano . . E4:5 G4:5 | Db5:6 E4:5 G4:5 Db5:5 | . . E4:5 G4:5 | Db5:6 E4:5 G4:5 Db5:5
+bar
+sustain 0 100 . . | . | . | .
+piano F3:5 | - | F3:5 | -
+piano . A3:4 - - | - | . A3:4 - - | -
+piano . . D4:4 A4:4 | D5:5 D4:4 A4:4 D5:4 | . . D4:4 A4:4 | D5:5 D4:4 A4:4 D5:4
+bar
+sustain 0 100 . . | . | . | .
+piano F3:6 | - | F3:6 | -
+piano . Ab3:5 - - | - | . Ab3:5 - - | -
+piano . . D4:5 F4:5 | B4:6 D4:5 F4:5 B4:5 | . . D4:5 F4:5 | B4:6 D4:5 F4:5 B4:5
+bar
+sustain 0 100 . . | . | . | .
+piano E3:5 | - | E3:5 | -
+piano . G3:4 - - | - | . G3:4 - - | -
+piano . . C4:4 G4:4 | C5:5 C4:4 G4:4 C5:4 | . . C4:4 G4:4 | C5:5 C4:4 G4:4 C5:4
+bar
+sustain 0 100 . . | . | . | .
+piano E3:5 | - | E3:5 | -
+piano . F3:4 - - | - | . F3:4 - - | -
+piano . . A3:4 C4:4 | F4:5 A3:4 C4:4 F4:4 | . . A3:4 C4:4 | F4:5 A3:4 C4:4 F4:4
+bar
+sustain 0 100 . . | . | . | .
+piano D3:5 | - | D3:5 | -
+piano . F3:4 - - | - | . F3:4 - - | -
+piano . . A3:4 C4:4 | F4:5 A3:4 C4:4 F4:4 | . . A3:4 C4:4 | F4:5 A3:4 C4:4 F4:4
+bar
+sustain 0 100 . . | . | . | .
+piano G2:4 | - | G2:4 | -
+piano . D3:3 - - | - | . D3:3 - - | -
+piano . . G3:3 B3:3 | F4:4 G3:3 B3:3 F4:3 | . . G3:3 B3:3 | F4:4 G3:3 B3:3 F4:3
+
+bar "over the bass G"
+sustain 0 100 . . | . | . | .
+piano C3:4 | - | C3:4 | -
+piano . E3:3 - - | - | . E3:3 - - | -
+piano . . G3:3 C4:3 | E4:4 G3:3 C4:3 E4:3 | . . G3:3 C4:3 | E4:4 G3:3 C4:3 E4:3
+bar
+sustain 0 100 . . | . | . | .
+piano C3:5 | - | C3:5 | -
+piano . G3:4 - - | - | . G3:4 - - | -
+piano . . Bb3:4 C4:4 | E4:5 Bb3:4 C4:4 E4:4 | . . Bb3:4 C4:4 | E4:5 Bb3:4 C4:4 E4:4
+bar
+sustain 0 100 . . | . | . | .
+piano F2:5 | - | F2:5 | -
+piano . F3:4 - - | - | . F3:4 - - | -
+piano . . A3:4 C4:4 | E4:5 A3:4 C4:4 E4:4 | . . A3:4 C4:4 | E4:5 A3:4 C4:4 E4:4
+bar
+sustain 0 100 . . | . | . | .
+piano Gb2:6 | - | Gb2:6 | -
+piano . C3:5 - - | - | . C3:5 - - | -
+piano . . A3:5 C4:5 | Eb4:6 A3:5 C4:5 Eb4:5 | . . A3:5 C4:5 | Eb4:6 A3:5 C4:5 Eb4:5
+bar
+sustain 0 100 . . | . | . | .
+piano Ab2:6 | - | Ab2:6 | -
+piano . F3:5 - - | - | . F3:5 - - | -
+piano . . B3:5 C4:5 | D4:6 B3:5 C4:5 D4:5 | . . B3:5 C4:5 | D4:6 B3:5 C4:5 D4:5
+bar
+sustain 0 100 . . | . | . | .
+piano G2:6 | - | G2:6 | -
+piano . F3:5 - - | - | . F3:5 - - | -
+piano . . G3:5 B3:5 | D4:6 G3:5 B3:5 D4:5 | . . G3:5 B3:5 | D4:6 G3:5 B3:5 D4:5
+bar
+sustain 0 100 . . | . | . | .
+piano G2:6 | - | G2:6 | -
+piano . E3:5 - - | - | . E3:5 - - | -
+piano . . G3:5 C4:5 | E4:6 G3:5 C4:5 E4:5 | . . G3:5 C4:5 | E4:6 G3:5 C4:5 E4:5
+bar
+sustain 0 100 . . | . | . | .
+piano G2:6 | - | G2:6 | -
+piano . D3:5 - - | - | . D3:5 - - | -
+piano . . G3:5 C4:5 | F4:6 G3:5 C4:5 F4:5 | . . G3:5 C4:5 | F4:6 G3:5 C4:5 F4:5
+bar
+sustain 0 100 . . | . | . | .
+piano G2:7 | - | G2:7 | -
+piano . D3:6 - - | - | . D3:6 - - | -
+piano . . G3:6 B3:6 | F4:7 G3:6 B3:6 F4:6 | . . G3:6 B3:6 | F4:7 G3:6 B3:6 F4:6
+bar
+sustain 0 100 . . | . | . | .
+piano G2:7 | - | G2:7 | -
+piano . Eb3:6 - - | - | . Eb3:6 - - | -
+piano . . A3:6 C4:6 | Gb4:7 A3:6 C4:6 Gb4:6 | . . A3:6 C4:6 | Gb4:7 A3:6 C4:6 Gb4:6
+bar
+sustain 0 100 . . | . | . | .
+piano G2:7 | - | G2:7 | -
+piano . E3:6 - - | - | . E3:6 - - | -
+piano . . G3:6 C4:6 | G4:7 G3:6 C4:6 G4:6 | . . G3:6 C4:6 | G4:7 G3:6 C4:6 G4:6
+bar
+sustain 0 100 . . | . | . | .
+piano G2:7 | - | G2:7 | -
+piano . D3:6 - - | - | . D3:6 - - | -
+piano . . G3:6 C4:6 | F4:7 G3:6 C4:6 F4:6 | . . G3:6 C4:6 | F4:7 G3:6 C4:6 F4:6
+bar
+sustain 0 100 . . | . | . | .
+piano G2:6 | - | G2:6 | -
+piano . D3:5 - - | - | . D3:5 - - | -
+piano . . G3:5 B3:5 | F4:6 G3:5 B3:5 F4:5 | . . G3:5 B3:5 | F4:6 G3:5 B3:5 F4:5
+bar 63
+sustain 0 100 . . | . | . | .
+piano C2:6 | - | C2:6 | -
+piano . C3:5 - - | - | . C3:5 - - | -
+piano . . G3:5 Bb3:5 | E4:6 G3:5 Bb3:5 E4:5 | . . G3:5 Bb3:5 | E4:6 G3:5 Bb3:5 E4:5
+bar 58
+sustain 0 100 . . | . | 0 100 . . | .
+piano C2:5 | - | - | -
+piano . C3:4 - - | - | - | -
+piano . . F3:4 A3:4 | C4:5 F4:4 C4:4 A3:4 | C4:5 A3:4 F3:4 A3:4 | F3:5 D3:4 F3:4 D3:4
+bar 50
+sustain 0 100 . . | . | 0 100 . . | .
+piano C2:5 | - | - | -
+piano . B2:4 - - | - | - | -
+piano . . G4:4 B4:4 | D5:5 F5:4 D5:4 B4:4 | D5:5 B4:4 G4:4 B4:4 | D4:5 F4:4 E4:4 D4:4
+
+bar 52 "end"
+sustain 0 100 . . . . . . | . | . | .
+piano {C2:6 C3:5+70 E4:5+140 G4:5+210 C5:5+280} | - | - | -
+bar
+sustain . | . | . | 0
+piano - | - | - | -

@@ -315,6 +315,19 @@ def test_a_shimmer_too_loud_or_too_quiet_is_heard():
     assert target.terms(splash(.25))['top'] < .1
 
 
+def test_a_click_as_the_stick_lands_is_heard():
+    """and a duller hit than the recording's is not held against it"""
+    t, rng = np.arange(2 * FS) / FS, np.random.default_rng(4)
+    X, f = np.fft.rfft(rng.normal(size=2 * FS)), np.fft.rfftfreq(2 * FS, 1 / FS)
+    high = np.fft.irfft(X * (f > 8000))
+    splash = lambda g: (np.fft.irfft(X * (f <= 8000)) + high * (.3 + (g - .3) * (t < .09))) * np.exp(-3 * t) * .1
+    target = Target([splash(.3), splash(.32)], lone=CYMBAL)
+    click, dull = target.terms(splash(1.2)), target.terms(splash(.1))
+    assert click['hit'] > 2 and any(w.startswith("the hit's brightness") for w in faults(click))
+    assert click['top'] < .1 and dull['hit'] == 0
+    assert Target([splash(.3)], lone=DRUM).terms(splash(1.2))['hit'] == 0
+
+
 def test_tuning_says_how_far_and_which_way():
     """a cymbal's notes, all moved together, and its loudest tones made higher instead"""
     t = np.arange(int(2 * FS)) / FS

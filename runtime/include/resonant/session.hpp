@@ -166,6 +166,7 @@ struct Gesture {
   std::optional<double> at;
   std::array<double, 2> u{0, 0};   // strike, press: where (instrument units)
   std::optional<double> vel;
+  bool buzz = false;   // strike: the stick pressed into the head and left to bounce (the snare's)
   bool on = true;   // press, note, chord: on or off
   double rub = 0;
   double value = 0;   // pedal
@@ -260,6 +261,7 @@ class Voice {
 
  protected:
   virtual void strike(std::array<double, 2>, std::optional<double>, std::optional<double>) {}
+  virtual void buzz(std::array<double, 2> u, std::optional<double> vel, std::optional<double> at) { strike(u, vel, at); }
   virtual void setFinger(bool, std::array<double, 2>, double) {}
   virtual void setRod(double, double) {}
   std::array<double, 2> gridPos(std::array<double, 2> u) const;
@@ -336,7 +338,7 @@ class Session {
   /** A gesture for a piece; nullptr if it could not play. */
   Voice *perform(const std::string &piece, Gesture e);
   /** A piece struck where its player usually lands (where: a place of the player's own), scattered a little. */
-  Voice *play(const std::string &piece, double vel, std::optional<double> at, std::optional<std::array<double, 2>> where);
+  Voice *play(const std::string &piece, double vel, std::optional<double> at, std::optional<std::array<double, 2>> where, bool buzz = false);
   /**
    * Change a piece's settings as its controls would. values: an object of settings (mic:
    * [x, y]; gridSize: { cpu: G }; numbers, words).
