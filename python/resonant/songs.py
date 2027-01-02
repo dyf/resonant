@@ -596,7 +596,7 @@ def played(bars: list[Bar], harder: list[float], triplets: bool, c: Chance) -> d
     return {'loose_ms': tight, 'swing': swing}
 
 
-# ---- the instruments, the room and the mix ----
+# ---- the instruments and the mix ----
 
 def _number(x: float) -> str:
     return f'{round(x, 2) + 0.0:g}'   # (never -0)
@@ -626,7 +626,7 @@ PANS = {p['id']: p['pan'] for p in _resonant.pieces()}
 
 
 def kit(settings: dict, pieces: set[str], c: Chance) -> dict[str, dict[str, str]]:
-    """a kit, an amp, a room and a mix of the song's own, around how the song sets them. The ranges are those of real
+    """a kit, an amp and a mix of the song's own, around how the song sets them. The ranges are those of real
     instruments as they are played, narrower than the controls'."""
     out = {p: dict(settings.get(p, {})) for p in sorted(pieces)}
     around = c.weighed({'over': 0.75, 'top': 0.25})   # the drums' microphones
@@ -663,7 +663,7 @@ def kit(settings: dict, pieces: set[str], c: Chance) -> dict[str, dict[str, str]
         s['level'] = _number(round(c.near(fader(p, s) if p in STRINGS else 0, 1.5, -16, 0 if p in ('hihat', 'crash', 'ride') else 12), 1))
         if c.happens(0.7):
             s['pan'] = _number(c.near(PANS[p], 0.18, -0.8, 0.8))
-    out['master'] = {'volume': f'{c.between(0.4, 0.7):.2f}', 'room': f'{c.weighed({0.0: 0.15, 0.1: 0.35, 0.2: 0.3, 0.35: 0.2}) + c.between(0, 0.1):.2f}'}
+    out['master'] = {'volume': f'{c.between(0.4, 0.7):.2f}'}
     return out
 
 

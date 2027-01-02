@@ -115,7 +115,7 @@ test('GPU voices sound as the CPU\'s: a finger on a ringing ride', { skip, timeo
 
 test('GPU voices sound as the CPU\'s: the kit with gestures and settings mid-score', { skip, timeout: 900000 }, async () => {
   await compare('drums', {
-    seconds: 1.6, seed: 11, master: { volume: 0.5, room: 0.3 },
+    seconds: 1.6, seed: 11, master: { volume: 0.5 },
     kit: { snare: { tension: 0.3 }, hihat: { ...HATS, pedal: 0.2 }, drum: { ...GRID, shape: 'star', mic: [0.1, -0.2] }, ride: { ...GRID, hard: 0.2 }, kick: { kmic: 'front' }, tom1: {}, bass: {}, guitar: {} },
     events: [
       hit(0, 'snare', 0.9), hit(0.02, 'drum', 1, { u: [0.1, 0.05] }), hit(0.03, 'ride', 0.7, { where: [0.5, 0.2] }), hit(0.04, 'kick'), hit(0.3, 'tom1', 0.9),

@@ -31,7 +31,7 @@ Ten whole songs, from Bach to a tango, are in `examples/songs`, each written fro
 | `resonant 1` | the first line: the notation and its version |
 | `start 0.42` | when the first bar begins, in seconds (0 if not given) |
 | `seed 4` | for what the player scatters (where strokes land) |
-| `set hihat pedal=0.85` | a piece's settings, or `master`'s `volume` and `room`: from the next bar on |
+| `set hihat pedal=0.85` | a piece's settings, or `master`'s `volume` (0 to 1): from the next bar on |
 | `bar 4/4 112 "verse" x2` | a bar: its metre, tempo and name, and how often it is played. The metre and tempo stay until changed |
 | `snare . \| X \| . \| X` | what a piece plays in the bar |
 | `also voice keys` | sounds in the bar that the kit has not: noted, not played |

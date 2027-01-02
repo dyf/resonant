@@ -69,14 +69,14 @@ class Audio {
   virtual void to(const std::string &id, const VoiceMsg &m) = 0;
   virtual void mix(const std::string &id, double gain, double pan) = 0;
   virtual void drop(const std::string &id) = 0;
-  virtual void master(double gain, double room) = 0;
+  virtual void master(double gain) = 0;
   std::function<void(const std::string &id, const Report &r)> onReport;
   std::function<void(const std::string &id)> onUnder;
 };
 
 /**
  * The mix: the simulating voices, in the order they came (a voice replaced keeps its place),
- * each with a level and a constant-power pan, through the master bus (the room, a DC blocker, the gain, the
+ * each with a level and a constant-power pan, through the master bus (a DC blocker, the gain, the
  * limiter).
  */
 class Mixer : public Audio {
@@ -89,12 +89,7 @@ class Mixer : public Audio {
   void voice(const std::string &id, const VoiceSetup &d) override;
   void to(const std::string &id, const VoiceMsg &m) override;
   void mix(const std::string &id, double gain, double pan) override { setMix(id, gain, pan); }
-  void master(double gain, double room) override {
-    setGain(gain);
-    setRoom(room);
-  }
-  void setGain(double g);
-  void setRoom(double v);
+  void master(double gain) override { bus_.set(float(gain)); }
   void setMix(const std::string &id, double gain, double pan) { Level &l = levels_[id]; l.gain = gain; l.pan = pan; }
   /** Add (or replace, in its place) a voice's sim. */
   Source *add(const std::string &id, std::unique_ptr<Source> sim);
@@ -152,9 +147,8 @@ class Mixer : public Audio {
   std::vector<unsigned> order_;
   // the block's work for the pool: (voice, 0) renders voice, (voice, h > 0) is its helper h
   std::map<std::string, Level> levels_;
-  double gain_ = 1, send_ = 0.15;
   Bus bus_;
-  std::vector<float> l_, r_, wet_;
+  std::vector<float> l_, r_;
 };
 
 /**
@@ -303,7 +297,7 @@ class GpuHost {
  * resonant/score.hpp, checks names against them). */
 inline constexpr std::array<const char *, 6> ANY_PIECE_SETTINGS{"level", "pan", "backend", "mic", "gridSize", "simRate"};
 /** What a set event may name besides: the master's. */
-inline constexpr std::array<const char *, 2> MASTER_SETTINGS{"vol", "room"};
+inline constexpr std::array<const char *, 1> MASTER_SETTINGS{"vol"};
 
 /**
  * The session: the kit's pieces, each one's settings (over the shared ones) and voice, on the CPU or the GPU
@@ -348,7 +342,7 @@ class Session {
   void put(const std::string &piece, const Json &values);
   /** The GPU's voices, once the GPU has opened (the page opens it after the session starts). */
   void setGpu(GpuHost *gpu) { gpu_ = gpu; }
-  /** The master level and room to the mix. */
+  /** The master level to the mix. */
   void postMaster();
   /** Advance the voices that simulate outside the mix by the clock: every GPU voice's batch in one submit. */
   void tick(const Clock &clock);
@@ -422,7 +416,7 @@ class Offline {
    */
   void observe(std::vector<double> times, std::vector<std::string> pieces = {});
   /**
-   * Render a score (docs/headless.md): { seconds?, tail?, backend?, master: { volume, room }, kit: { piece:
+   * Render a score (docs/headless.md): { seconds?, tail?, backend?, master: { volume }, kit: { piece:
    * settings }, events: [{ t, piece, gesture, ... } | { t, piece, set }] }.
    */
   Result render(const Json &score, bool stems = false);

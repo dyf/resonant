@@ -375,7 +375,7 @@ notes; the picker, the key hint and the MIDI map all come from it. The page's vi
 the piece under it and selects it) or one piece large (a click on its name, or `#view=piece` in the address). The
 selected piece's controls and readouts are in the panel; the others keep sounding and keep their own settings. The audio
 thread (`cpu/worklet.js`) mixes all voices, each at its level and pan as the drummer hears them, and the mix
-gets a small room (Freeverb's combs and allpasses; the Room control), a DC blocker and a look-ahead limiter
+goes through a DC blocker, its gain and a look-ahead limiter, with no reverb or other effect
 (`dsp/`). Everything per sample after the simulations runs in WebAssembly: the CPU voices do their own pickup,
 amp and rate conversion in their thread; the GPU voices send the page their raw samples and the audio thread
 does their pickup and rate conversion, so the page does no per-sample work.

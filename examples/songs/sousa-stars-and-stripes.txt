@@ -4,7 +4,7 @@ resonant 1
 # Bloomfield (SousaJP/TheStarsAndStripesForever), given to the public domain. Every strain is written once, with its second ending:
 # the notation has no sign for a repeat. The bass doubles the left hand and the drums are ours.
 seed 10
-set master volume=0.5 room=0.2
+set master volume=0.5
 set kick level=-5
 set snare level=-7
 set bass level=-4

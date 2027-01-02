@@ -58,13 +58,13 @@ test('dsp: pickup differences and gain', { skip }, () => {
   assert.deepEqual([...y], [3, 4, 5, 6]);
 });
 
-test('dsp: the bus passes a quiet tone (with a little room), blocks DC and stays under the ceiling', { skip }, () => {
+test('dsp: the bus passes a quiet tone, blocks DC and stays under the ceiling', { skip }, () => {
   const sr = 48000, bus = new Bus(sr);
-  bus.set(1, 0);
+  bus.set(1);
   let last = 0, top = 0;
   for (let b = 0; b < 400; b++) {
-    const [l, r, wet] = bus.views(128);
-    for (let i = 0; i < 128; i++) { const t = b * 128 + i; l[i] = r[i] = 0.5 + (b > 200 ? 3 : 0.2) * Math.sin(t * 0.05); wet[i] = 0; }
+    const [l, r] = bus.views(128);
+    for (let i = 0; i < 128; i++) { const t = b * 128 + i; l[i] = r[i] = 0.5 + (b > 200 ? 3 : 0.2) * Math.sin(t * 0.05); }
     bus.run(128);
     const [L] = bus.views(128);
     if (b === 199) last = L.reduce((s, v) => s + v, 0) / 128;

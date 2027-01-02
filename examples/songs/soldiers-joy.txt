@@ -4,7 +4,7 @@ resonant 1
 # Read from Frank Nordberg's copy in ABC (John Chambers's tune collection, trillian.mit.edu). O'Neill beats it in two; here each beat is a
 # quarter. The bass is ours, and so is playing it all twice.
 seed 6
-set master volume=0.68 room=0.15
+set master volume=0.68
 set bass level=-5
 set guitar drive=0 pickup=0.3
 

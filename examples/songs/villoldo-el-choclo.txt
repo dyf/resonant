@@ -4,7 +4,7 @@ resonant 1
 # Commons), without the four bars he put before it and the two small grace notes near the end. The page writes the middle part twice and so
 # does this. The guitar's chords and the bass, which doubles the left hand, are ours.
 seed 9
-set master volume=0.72 room=0.2
+set master volume=0.72
 set bass level=-6
 set guitar hand=finger drive=0
 

@@ -186,10 +186,10 @@ float Limiter::gain() const { return dsp_lim_gain(b_.get()); }
 void Limiter::run(float *l, float *r, unsigned n) { dsp_lim_run(b_.get(), l, r, n); }
 
 Bus::Bus(double sr) : b_(dsp_bus_size()) {
-  dsp_bus_init(b_.get(), float(sr));
+  dsp_bus_init(b_.get());
   Limiter::init(dsp_bus_lim(b_.get()), sr);
 }
-void Bus::set(float gain, float send) { dsp_bus_set(b_.get(), gain, send); }
-void Bus::run(float *l, float *r, const float *wet, unsigned n) { dsp_bus_run(b_.get(), l, r, wet, n); }
+void Bus::set(float gain) { dsp_bus_set(b_.get(), gain); }
+void Bus::run(float *l, float *r, unsigned n) { dsp_bus_run(b_.get(), l, r, n); }
 
 }  // namespace resonant

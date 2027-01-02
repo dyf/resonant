@@ -143,7 +143,7 @@ def test_errors():
     with pytest.raises(ValueError, match='no setting'):
         resonant.Session().load_score({'kit': {'snare': {'tensoin': 1}}})
     # what any piece takes, and the master's in a set event
-    resonant.Session().add('snare', backend='cpu', mic=[0, 0], gridSize={'cpu': 48}).set('snare', at=0.1, vol=0.5, room=0)
+    resonant.Session().add('snare', backend='cpu', mic=[0, 0], gridSize={'cpu': 48}).set('snare', at=0.1, vol=0.5)
     with pytest.raises(ValueError, match='no setting'):   # (the master's in a piece's own settings)
         resonant.Session().add('snare', vol=0.5)
     with pytest.raises(ValueError, match='observe'):
@@ -173,8 +173,8 @@ def test_render_result():
 
 
 def test_master_settings():
-    s = resonant.Session().add('snare').master(volume=0.5, room=0.2)
-    assert s.master_settings == {'volume': 0.5, 'room': 0.2} and s.score()['master'] == s.master_settings
+    s = resonant.Session().add('snare').master(volume=0.5)
+    assert s.master_settings == {'volume': 0.5} and s.score()['master'] == s.master_settings
     g = resonant.Session().load_score({'kit': {'snare': {}}, 'master': {'volume': 0.3}})
     assert g.master_settings == {'volume': 0.3}
 
@@ -260,7 +260,8 @@ MISTAKES = [
     ({'kit': {'hihat': {'foot': True}}}, 'foot is a gesture, not a setting'),
     ({'kit': {'snare': {'backend': 'tpu'}}}, "backend is 'cpu' or 'gpu'"),
     ({'kit': ['snare']}, 'kit must be an object'),
-    ({'master': {'vol': 0.5}}, "the master has no setting 'vol': it has volume and room"),
+    ({'master': {'vol': 0.5}}, "the master has no setting 'vol': it has volume"),
+    ({'master': {'room': 0.2}}, "the master has no setting 'room': it has volume"),
     ({'master': {'volume': 6}}, 'volume is 6: it goes from 0 to 1'),
     ({'bpm': 120}, "a score has no field 'bpm'"),
     ({'rate': 0}, 'rate is 0'),

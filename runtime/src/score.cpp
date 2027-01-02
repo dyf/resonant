@@ -224,7 +224,7 @@ void checkScore(const Json &score) {
     } else if (k == "master") {
       if (!v.isObject()) bad("master must be an object, not " + v.dump());
       for (const auto &[m, x] : v.object()) {
-        if (m != "volume" && m != "room") bad("the master has no setting " + inQuotes(m) + ": it has volume and room");
+        if (m != "volume") bad("the master has no setting " + inQuotes(m) + ": it has volume");
         number(x, "the master's " + m, 0, 1);
       }
     } else if (k == "kit") {

@@ -32,7 +32,7 @@ struct MixDrop {
   std::string id;
 };
 struct MixMaster {
-  double gain, room;
+  double gain;
 };
 using ToMix = std::variant<MixVoice, MixTo, MixLevel, MixDrop, MixMaster>;
 
@@ -65,7 +65,7 @@ class WireAudio : public Audio {
   void to(const std::string &id, const VoiceMsg &m) override { send_(encode(ToMix{MixTo{id, m}})); }
   void mix(const std::string &id, double gain, double pan) override { send_(encode(ToMix{MixLevel{id, gain, pan}})); }
   void drop(const std::string &id) override { send_(encode(ToMix{MixDrop{id}})); }
-  void master(double gain, double room) override { send_(encode(ToMix{MixMaster{gain, room}})); }
+  void master(double gain) override { send_(encode(ToMix{MixMaster{gain}})); }
   void receive(std::span<const std::uint8_t> b);
 
  private:

@@ -80,13 +80,13 @@ export class Pickup {
 }
 export class Bus {
   constructor(sr, most = 4096) {
-    this.h = rt._rs_dsp_bus_new(sr); this.most = most; this.buf = rt._malloc(12 * most);
+    this.h = rt._rs_dsp_bus_new(sr); this.most = most; this.buf = rt._malloc(8 * most);
     this.limiter = new Limiter(sr, rt._rs_dsp_bus_lim(this.h));
   }
-  set(gain, send) { rt._rs_dsp_bus_set(this.h, gain, send); }
-  /** Views of the left, right and room-send buffers, n long (valid until the engine's memory grows). */
-  views(n) { return [0, 1, 2].map((k) => f32(this.buf + 4 * k * this.most, n)); }
-  run(n) { rt._rs_dsp_bus_run(this.h, this.buf, this.buf + 4 * this.most, this.buf + 8 * this.most, n); }
+  set(gain) { rt._rs_dsp_bus_set(this.h, gain); }
+  /** Views of the left and right buffers, n long (valid until the engine's memory grows). */
+  views(n) { return [0, 1].map((k) => f32(this.buf + 4 * k * this.most, n)); }
+  run(n) { rt._rs_dsp_bus_run(this.h, this.buf, this.buf + 4 * this.most, n); }
   close() { rt._rs_dsp_free(this.h); rt._free(this.buf); }
 }
 // ---- what the instruments' controls set

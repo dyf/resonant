@@ -1,7 +1,7 @@
 resonant 1
 # a slow song for the piano alone: the left hand rolls the chords, the right sings, and the pedal changes with the harmony
 seed 7
-set master volume=0.6 room=0.2
+set master volume=0.6
 
 bar 4/4 69 "opening"
 piano D2:5 A2:4 | D3:4 F#3:4 | A3:4 F#3:4 | D3:4 A2:4

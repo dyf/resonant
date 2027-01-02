@@ -736,7 +736,8 @@ Music readMusic(std::string_view text) {
           const Value v = settingValue(w[k].substr(eq + 1));
           if (who == "master") {
             const double *d = std::get_if<double>(&v);
-            if ((key != "volume" && key != "room") || !d || *d < 0 || *d > 1) bad("the master has volume and room, 0 to 1 each");
+            if (key != "volume") bad("the master has no setting " + inQuotes(key) + ": it has volume");
+            if (!d || *d < 0 || *d > 1) bad("the master's volume is 0 to 1, not " + inQuotes(w[k].substr(eq + 1)));
           } else {
             checkSettings(who, Json(Json::Object{{key, jsonOf(v)}}));
           }
@@ -1479,8 +1480,8 @@ Written write(const Json &score, const Json &given) {
     while (b + 1 < m.bars.size() && std::abs(clock.bar(b + 1) - t) <= std::abs(clock.bar(b) - t)) b++;
     if (std::abs(clock.bar(b) - t) > 0.001) w.leftOut["settings changed inside a bar (moved to its start or end)"]++;
     for (const auto &[k, v] : s->object()) {
-      const bool master = k == "vol" || k == "room";
-      set(b, master ? "master" : *e.str("piece"), k == "vol" ? "volume" : k, v);
+      const bool master = k == "vol";
+      set(b, master ? "master" : *e.str("piece"), master ? "volume" : k, v);
     }
   }
 

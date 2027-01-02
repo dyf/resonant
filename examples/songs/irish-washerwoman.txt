@@ -4,7 +4,7 @@ resonant 1
 # an octave down, as guitars read it. Read from Frank Nordberg's copy in ABC (John Chambers's tune collection, trillian.mit.edu).
 # The bass and the drums are ours, and so is playing it all twice.
 seed 7
-set master volume=0.7 room=0.15
+set master volume=0.7
 set kick level=-5
 set snare level=-4
 set floor level=-4

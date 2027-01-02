@@ -5,7 +5,7 @@ resonant 1
 # as it does; and the drums are the drum part: the snare's eighths, its rolls (buzzed, in 32nds), the bass drum and the cymbal.
 # The four bars that lead in, then the chorus twice, with both its endings. How loud each note is, is ours.
 seed 4
-set master volume=0.5 room=0.2
+set master volume=0.5
 set kick level=-4
 set snare level=-7
 set bass level=-4

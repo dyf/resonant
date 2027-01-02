@@ -94,7 +94,7 @@ round differently from WebAssembly; the snare, hi-hat and cymbals are chaotic, s
 ```json
 {
   "rate": 48000, "seconds": 4, "backend": "cpu", "seed": 1,
-  "master": { "volume": 0.6, "room": 0.15 },
+  "master": { "volume": 0.6 },
   "kit": { "kick": {}, "snare": { "tension": 0.7 }, "crash": { "backend": "gpu" } },
   "events": [
     { "t": 0.0, "piece": "kick", "gesture": "strike", "vel": 1 },
@@ -218,7 +218,7 @@ stems (with `stems=True`), the observations and inspections asked for, the rate,
 `set`, `strike`, ..., `load_score`), not at the render, but for a stroke off its instrument: a piece's settings are its instrument's controls
 (`resonant pieces --controls`) and `level` (dB, -60 to 12: its fader in the mix), `pan` (-1 left to 1 right), `backend`, `mic`, `gridSize`, `simRate` (32,000 to 192,000 Hz), and `physics`, its physical values by name
 (`docs/fitting.md`); a `set` event may name the
-master's `vol` and `room` too. On the CPU an offline render gives the cymbals finer grids than the
+master's `vol` too. On the CPU an offline render gives the cymbals finer grids than the
 page plays live (`.fine` in `runtime/src/*_spec.cpp`, else the GPU's grid: hi-hat 128, crash and ride 64; the page plays the
 hi-hat on 72 live and the cymbals on 48, the crash on a GPU on 52, finer grids being too slow for real time with the whole kit; the least a crash or ride takes is 36);
 `gridSize={"cpu": 44}` chooses another (the GPU takes an even one, the hi-hat a multiple of 4: the next below). The snare has no grid: its size is how high its bottom head goes, in kHz (17 offline, 6 live to
